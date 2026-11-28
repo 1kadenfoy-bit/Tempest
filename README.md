@@ -36,6 +36,9 @@ on the web; Kaden designs and tests.
 
 ## Design
 
-The live v8 canvas is "Tempest: GUI template v8" on claude.ai. Versions 1 to
-7 and their comments are on "Weather app: GUI template". When the design
-changes, Kaden exports the changed screens into `design/`.
+The starting design is Template v8: Kaden's 27 screens in `design/v8/`, with
+the tokens in `design/tokens.json`, written out in `docs/02-design-spec.md`.
+The app has moved on from it since: Kaden's rules for each area
+(`docs/wishes/`) changed much of the look and behaviour, and screens v8 never
+had were built in the plainest way from existing parts. Where a rule and a v8
+screen disagree, the rule wins (`docs/06-decisions-and-open-items.md`).
