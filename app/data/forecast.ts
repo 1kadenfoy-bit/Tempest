@@ -137,8 +137,22 @@ export async function loadObserved() {
   } catch (err) {
     observedFor = '';
     console.warn('no observed precipitation', err);
+    // Asked again soon, then less often, and at once when the signal is back
+    // (before Nov 28 a drop mid-load left the model's guess in its place until the pin moved).
+    clearTimeout(observedRetry.timer);
+    const wait = retryDelay(observedRetry.tries++);
+    if (wait !== null && navigator.onLine) observedRetry.timer = window.setTimeout(() => void loadObserved(), wait);
+    return;
   }
+  clearTimeout(observedRetry.timer);
+  observedRetry = { timer: 0, tries: 0 };
 }
+let observedRetry = { timer: 0, tries: 0 };
+addEventListener('online', () => {
+  if (!observedRetry.tries) return;
+  observedRetry.tries = 0;
+  void loadObserved();
+});
 /**
  * The runs a saved area holds, by model, for use without signal: the area
  * the pin is in (else the newest saved), its first model and any later ones.
@@ -237,6 +251,7 @@ export async function loadRun() {
       void loadSeries();
       void app.loadSummarySeries();
     }
+    runsCame();
     app.renderRunAge();
     document.body.dataset.run = 'ready';
     return;
@@ -260,9 +275,27 @@ export async function loadRun() {
     return;
   }
   document.body.dataset.run = 'error';
+  retryRuns();
   if (S.active.frames) { app.renderRunAge(); return; }
   $('run-age').textContent = 'Weather unavailable · tap to retry';
-  S.scrubber.setStatus('Could not reach the weather data');
+  S.scrubber.setStatus(navigator.onLine ? 'Could not reach the weather data' : 'No signal · the weather will load when it is back');
+}
+
+/**
+ * No run reached and nothing saved: asked again soon, then less often, and
+ * not at all after six tries (core/time/retry.ts); at once when the signal
+ * comes back, or on a tap. Before Nov 28 the app stayed on "Weather
+ * unavailable" until tapped, or for up to 10 minutes.
+ */
+let runsRetry = { timer: 0, tries: 0 };
+function retryRuns(): void {
+  clearTimeout(runsRetry.timer);
+  const wait = retryDelay(runsRetry.tries++);
+  if (wait !== null && navigator.onLine) runsRetry.timer = window.setTimeout(() => void loadRun(), wait);
+}
+function runsCame(): void {
+  clearTimeout(runsRetry.timer);
+  runsRetry = { timer: 0, tries: 0 };
 }
 export let seriesSeq = 0;
 /**
@@ -293,7 +326,20 @@ function resumeSeries() {
   void loadSeries();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeSeries(); });
-addEventListener('online', resumeSeries);
+/**
+ * The signal is back: what did not come is asked for now, not at the next
+ * try (which can be a minute or more away): the runs when none was reached
+ * (or the app fell back on a saved area), and the pin's forecast.
+ */
+addEventListener('online', () => {
+  S.profiles.connectionBack();
+  if (document.body.dataset.run === 'error' || (S.usingSaved && !savedOnlyActive())) { runsRetry.tries = 0; void loadRun(); return; }
+  if (seriesRetry.key) {
+    clearTimeout(seriesRetry.timer);
+    seriesRetry = { timer: 0, key: '', tries: 0, stopped: false };
+    void loadSeries();
+  }
+});
 
 /** One model's part of the pin's series, for the active layer. */
 export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean, lat: number, lng: number, onPartial?: (s: PointSeries) => void, onLater?: (s: PointSeries) => void): Promise<PointSeries> {
@@ -325,6 +371,10 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     const quick = await Promise.race([profP, new Promise<null>((res) => setTimeout(() => res(null), 5000))]);
     if (quick) return overlay(quick, own);
     void profP.then((prof) => { if (prof) onLater?.(overlay(prof, own)); });
+    // Only the quick part (no profile, no past hours): shown, but not kept as
+    // whole; the series asks the service again (before Nov 28 it was kept until
+    // the next run, after a dropped connection too).
+    if (!S.usingSaved) partialSeries.add(own);
     return own;
   }
   // Hour by hour from the map files (minutes) only when the service is out for long (its hourly or daily limit).
@@ -343,6 +393,9 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     return fetchPointSeries(S.runs[m]!, precip.needs, lat, lng);
   }
 }
+
+/** A model's part of the pin's series that holds only the map files' amounts while the service did not answer. */
+const partialSeries = new WeakSet<PointSeries>();
 
 /** `base` with `top`'s values wherever `top` has that time (same place). */
 export function overlay(base: PointSeries, top: PointSeries): PointSeries {
@@ -431,6 +484,8 @@ export async function loadSeries() {
       if (mine !== seriesSeq) return;
       console.error(err);
       if (S.usingSaved) { S.scrubber.setStatus('The pin is outside the saved area'); return; }
+      // No signal: said as such (not "busy"), and asked for again once it is back.
+      if (!navigator.onLine) { retrySeries(key); S.scrubber.setStatus('No signal · the pin’s forecast will load when it is back'); app.renderReadout(); return; }
       if (retrySeries(key)) { S.scrubber.setStatus('The forecast service is busy · trying again shortly'); return; }
       S.scrubber.setStatus(STOPPED_STATUS);
       app.renderReadout();
@@ -449,8 +504,9 @@ export async function loadSeries() {
     S.series = stitch(parts);
     // Kept only when whole: a stretch that did not come is asked for again
     // (parts already read come from memory), never remembered as missing.
-    document.body.dataset.seriesComplete = String(parts.every(Boolean));
-    if (parts.every(Boolean)) { if (S.series) S.store.put(key, S.series); clearTimeout(seriesRetry.timer); seriesRetry = { timer: 0, key: '', tries: 0, stopped: false }; }
+    const whole = parts.every((x) => x && !partialSeries.has(x));
+    document.body.dataset.seriesComplete = String(whole);
+    if (whole) { if (S.series) S.store.put(key, S.series); clearTimeout(seriesRetry.timer); seriesRetry = { timer: 0, key: '', tries: 0, stopped: false }; }
     else if (!S.usingSaved) retrySeries(key);
   }
   S.scrubber.setStatus('');
