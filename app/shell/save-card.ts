@@ -7,6 +7,7 @@
 // The drawing tool (Maps) and the saving engine (Data) are called through
 // app/map/draw-shape.ts (Maps) and app/offline/engine.ts (Data), wired by the lead.
 import type { LayerChoice, LayerEstimate, LayerTimeRange, SaveEstimate, SaveRequest, SaveShape } from '../../core/offline/save-request';
+import { dayStart } from '../../core/time/window';
 import { formatCursorTime } from '../../core/units/format';
 import { MODELS as REGISTRY } from '../../adapters/openmeteo-maps/models';
 import { modelsFor } from '../data/forecast';
@@ -185,13 +186,13 @@ export function openSaveCard(onShowSaved: () => void): void {
     const days = $q('.ofl-days');
     days.replaceChildren();
     const span = axis.to - axis.from;
-    const d = new Date(axis.from);
-    d.setHours(24, 0, 0, 0);
+    // Midnight is BC midnight, whatever zone the phone is set to. Noon of the next day lands inside it even across a clock change.
+    const nextMidnight = (t: number) => dayStart(new Date(dayStart(new Date(t)).getTime() + 36 * H)).getTime();
     // A label every few days when the axis is long, so they never run together (about 40 px each).
     const perDay = (axisEl.clientWidth || 358) / (span / (24 * H));
     const every = Math.max(1, Math.ceil(40 / perDay));
     let n = 0;
-    for (let t = d.getTime(); t < axis.to; t += 24 * H, n++) {
+    for (let t = nextMidnight(axis.from); t < axis.to; t = nextMidnight(t), n++) {
       if (n % every) continue;
       const tick = document.createElement('span');
       tick.style.left = `${((t - axis.from) / span) * 100}%`;
