@@ -2,7 +2,7 @@
 // Types only, no logic: the drawing tool (Maps) makes a SaveShape, the card
 // (Interface) builds a SaveRequest, the saving engine (Data) estimates and runs
 // it, and the Notification Centre (Interface) shows the job's progress.
-// Owned by Data; changes approved by the lead.
+// Owned by Data.
 
 /** A point as [longitude, latitude], in degrees. */
 export type LngLat = [number, number];

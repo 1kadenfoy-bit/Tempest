@@ -1,5 +1,5 @@
 // Recorded weather: a saved set of forecast answers the app replays instead of
-// asking the forecast servers. For working on the app (section chats) and for
+// asking the forecast servers. For working on the app (the dev server) and for
 // tests: it loads at once, shows the same weather every time, and spends none
 // of the servers' free daily limits.
 //

@@ -62,7 +62,7 @@ The task: record a new weather day with the recorder and workflow from task 2 in
 
 ## 4. Faster, steadier test runs (Performance and the test setup; Sonnet)
 
-- [ ] Done
+- [x] Done (Nov 28, PR #45: the four machines balanced on the Nov 28 green run, the consistency checks wait inside the page, the map panel picture waits for the finished panel; `docs/testing.md`)
 
 ```
 You are working on Tempest. I'm Kaden; I design and test, I don't read code. Talk to me in plain language.
@@ -95,7 +95,7 @@ For each one that finds a bug, show me what happens before you fix it.
 
 ## 6. The save card's "midnight" in BC time (Interface; Sonnet)
 
-- [ ] Done
+- [x] Done (Nov 28, PR #47: BC midnight; the time-zone check opens the card on a Tokyo phone)
 
 ```
 You are working on Tempest. I'm Kaden; I design and test, I don't read code. Talk to me in plain language.
@@ -103,4 +103,42 @@ You are working on Tempest. I'm Kaden; I design and test, I don't read code. Tal
 Read CLAUDE.md, then docs/working.md, and follow it: start from the latest main, read the area guide (docs/sections/<area>.md) and my rules (docs/wishes/<area>.md) for every area you touch, work with me on your preview address, run the checks, open a pull request and merge it once GitHub's tests pass. Then tell me it's live.
 
 The task: the Save for offline card works out "midnight" in the phone's own time zone (app/shell/save-card.ts), while every other time in the app is shown in BC time (core/units/format.ts). Make it BC time like the rest, and extend the time-zone check in e2e/consistency.spec.ts to open the save card on a phone set to another zone. In BC nothing should look different; show me the card before and after.
+```
+
+## 7. The rain total after the pin moves away and back (Data, with Weather; Opus, high effort)
+
+- [ ] Done
+
+Seen on GitHub on Nov 28 (PR #48, a docs-only change; the test passed on the
+runs before and after): `e2e/consistency.spec.ts` › "quick taps end on the
+last choice", at "back at your location". After the pin was dropped
+elsewhere and brought back with the locate button, the Last 24 h total read
+0.9 mm instead of 1.0 mm, and the chart was drawn differently. The pin's
+numbers seem to depend, sometimes, on where it was just before.
+
+```
+You are working on Tempest. I'm Kaden; I design and test, I don't read code. Talk to me in plain language.
+
+Read CLAUDE.md, then docs/working.md, and follow it: start from the latest main, read the area guide (docs/sections/<area>.md) and my rules (docs/wishes/<area>.md) for every area you touch, work with me on your preview address, run the checks, open a pull request and merge it once GitHub's tests pass. Then tell me it's live.
+
+The task: the precipitation at my location sometimes reads differently after the pin has been somewhere else and comes back (docs/tasks/test-upkeep.md, task 7). On GitHub on Nov 28 the "quick taps" check in e2e/consistency.spec.ts read "0.9 mm rain" for the last 24 h instead of "1.0 mm rain", and a different chart, after the pin was dropped elsewhere and brought back with the locate button. It passes most runs.
+1. Find why. Likely places: how the pin's series is kept and reused between places (app/data/forecast.ts, profile-source.ts, api-cache.ts), and the observed past (ECCC precipitation analysis, adapters/eccc-geomet/hrdpa*). A pin's numbers must depend only on the place, the time and the settings, never on where it was before.
+2. Make it fail on purpose first (for example by holding one answer back in the test, the way e2e/signal.spec.ts does), show me what happens, then fix it.
+3. Never skip, loosen or delete the check. Run the consistency tests several times on GitHub to show it holds.
+```
+
+## 8. The home screen layout check fails now and then (Interface; Sonnet)
+
+- [ ] Done
+
+Seen on GitHub on Nov 28 (main, run 246, after PR #47): `e2e/shell.spec.ts`
+› "home: shell sits where the v8 template puts it". The sheet's top was at
+522 instead of 524 when the 5 s wait ended. It passed on the runs before.
+
+```
+You are working on Tempest. I'm Kaden; I design and test, I don't read code. Talk to me in plain language.
+
+Read CLAUDE.md, then docs/working.md, and follow it: start from the latest main, read the area guide (docs/sections/<area>.md) and my rules (docs/wishes/<area>.md) for every area you touch, work with me on your preview address, run the checks, open a pull request and merge it once GitHub's tests pass. Then tell me it's live.
+
+The task: the "home: shell sits where the v8 template puts it" check in e2e/shell.spec.ts failed once on GitHub on Nov 28 (main, run 246): the sheet's top was at 522 instead of 524 after 5 seconds (docs/tasks/test-upkeep.md, task 8). Find why it is sometimes 2 px off: the sheet still moving, a line of text wrapping differently, or a real layout difference. If the sheet really sits in a different place sometimes, that is a bug to fix; if the check reads too early, make it wait for the right moment. Never loosen the expected position.
 ```

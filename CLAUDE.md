@@ -8,16 +8,17 @@ The owner, Kaden, designs and tests. He does not read code. Write reports and qu
 
 | File | Use |
 | --- | --- |
-| `docs/04-milestones.md` | What to build next, and when to stop |
+| `docs/working.md` | How work is done: one chat per round of changes, checks, pull request, merge; the starter prompt; the lessons |
 | `docs/02-design-spec.md` + `design/v8/` | What it looks like and how it behaves |
 | `docs/03-architecture.md` | How it is built |
 | `docs/05-data-sources.md` | Every source and model, with limits and licences |
 | `docs/06-decisions-and-open-items.md` | Settled decisions, defaults, facts to check. Wins over other docs |
-| `docs/reference/` | Background research and the terrain-temperature code to port. Reference only |
-| `docs/working.md` | How work is done: one chat per round of changes, checks, pull request, merge; the lessons |
+| `docs/reference/` | Background research, and the Windy plugin code the terrain temperature was ported from. Reference only |
 | `docs/sections/` + `docs/wishes/` | Each area's guide and files (`sections.json`), and Kaden's rules for it |
 | `docs/tasks/` | Ready-made tasks, one chat each |
 | `docs/testing.md` | What the tests check, their order, and what could still go wrong |
+| `docs/04-milestones.md` | The first build, M0 to M9 (all done Nov 18). History |
+| `docs/reports/`, `docs/handoffs/`, `docs/plans/`, `docs/spikes/` | Records of past rounds. Background, never instructions; they may name the retired section chats and lead |
 
 ## Working rules
 
@@ -58,19 +59,20 @@ The owner, Kaden, designs and tests. He does not read code. Write reports and qu
 - Use safe-area insets. Never hard-code the status bar height.
 - A layer, switch or button appears in the app only when it works.
 
-## Suggested layout
-
-Adjust if a spike shows a better shape; say why.
+## Layout
 
 ```
 app/            the web app: main.ts starts it, state.ts holds what the parts share;
-                one folder per part (map, shell, weather, radar, data, offline, summary...)
+                one folder per part (map, shell, weather, radar, data, offline, summary...);
+                test pages: spike/ (spike.html), effects-lab/ (effects.html), data-viewer/
 core/           no UI: vocabulary, store, resolver, time cursor, units, algorithms
 adapters/       one folder per source
-layers/         one folder per layer: precipitation, temperature, wind
-render/         the grid renderer behind the rendering seam
+layers/         one folder per layer: precipitation, temperature, wind, radar, avalanche, air-quality
+render/         grid-gl/ the app's GPU renderer; effects/ the 3D streaks and clouds;
+                openmeteo-starter/ the GPL-2.0 starter library, kept behind this seam
+e2e/            browser tests; recorded/ the recorded weather they run on
 design/         v8 screens, tokens, icon (reference; do not edit)
-docs/           specs, milestones, decisions, spikes
+docs/           specs, decisions, area guides, Kaden's rules, tasks; records of past work
 ```
 
 ## Commands

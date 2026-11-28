@@ -1,7 +1,7 @@
 // Tells the Notification Centre about a save running in the background
 // (docs/plans/offline-save.md): "Download started" at once, a progress bar only
 // if it takes a while, and a second notification when it finishes or fails.
-// The lead wires this to the real SaveJob; it only needs the job's own calls.
+// app/main.ts wires this to the real SaveJob; it only needs the job's own calls.
 import type { SaveJob } from '../../core/offline/save-request';
 import { notify, updateNotification } from './store';
 

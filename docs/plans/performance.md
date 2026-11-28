@@ -1,5 +1,7 @@
 # Plan: evaluate the app's performance
 
+> **History (done Nov 27).** The measuring round is finished: the report and ranked fix list are `docs/reports/performance/report.md`, and the fixes are tasks in `docs/tasks/performance-fixes.md`. The section chats and the lead named here are retired (`docs/working.md`).
+
 Nov 27, 2026 · agreed with Kaden. Measure first, fix after: this plan ends
 with a report and a ranked fix list, not with fixes. The Performance chat does
 it (`docs/sections/performance.md`).

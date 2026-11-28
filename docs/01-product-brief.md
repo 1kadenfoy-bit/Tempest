@@ -57,4 +57,4 @@ Kaden left the technology to Claude. These are research recommendations he has n
 
 ## How the build runs
 
-Claude Code on the web builds it in milestones and stops after each one for Kaden to check (`docs/04-milestones.md`). Settled decisions, defaults taken on Kaden's behalf, and open items are in `docs/06-decisions-and-open-items.md`.
+Claude Code on the web builds it. The first build ran in milestones, stopping after each one for Kaden to check (`docs/04-milestones.md`, all done Nov 18); since then each round of changes is one chat that works with Kaden on its preview address (`docs/working.md`). Settled decisions, defaults taken on Kaden's behalf, and open items are in `docs/06-decisions-and-open-items.md`.

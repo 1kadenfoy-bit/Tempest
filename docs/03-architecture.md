@@ -1,9 +1,12 @@
 # Tempest: architecture and technical spec
 
-> **Amended Nov 15, 2026 for the Claude Code handoff.** The body below is the original research-based spec. Where it disagrees with these notes or with `docs/06-decisions-and-open-items.md`, the notes win.
+> **Amended Nov 15, 2026, and Nov 28.** The body below is the original research-based spec. Where it disagrees with these notes or with `docs/06-decisions-and-open-items.md`, the notes win. The code is the final word on what is built; `CLAUDE.md` has the folder layout and the rules.
+>
+> - **What is built (Nov 28):** a home-screen web app (no Capacitor wrapper yet), on MapLibre GL JS, published on GitHub Pages (`docs/hosting.md`). Layers: precipitation, temperature, wind, radar, avalanche, air quality (`layers/`). The drawing is the app's own GPU renderer (`render/grid-gl/`); the GPL-2.0 starter library only reads Open-Meteo's map files, behind `render/openmeteo-starter/`. Effects (3D wind streaks, clouds) are in `render/effects/`. Saved areas and the app's offline copy work through a service worker (`public/sw.js`). Garmin and the home server are not started.
+> - **How work is done** is `docs/working.md` (one chat per round), not the "Working with Claude Code" section below.
 >
 > - The app is called Tempest. The interface is Template v8 (`docs/02-design-spec.md`), not the earlier concept canvas.
-> - Build order is in `docs/04-milestones.md`. The two "Build order" sections below are background only.
+> - Build order was `docs/04-milestones.md` (all done). The two "Build order" sections below are background only.
 > - Layer order: Precipitation, Temperature, Wind first. Cloud and Radar next, then Avalanche, Air quality, Sun, Marine and a Forecast layer, each when designed.
 > - Colour scales are continuous ramps coloured on the device (`design/tokens.json`). Only avalanche danger is stepped.
 > - Time control: one scrubber for all layers, with one window control that sets the chart span and the week-strip box.

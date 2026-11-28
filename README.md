@@ -1,62 +1,44 @@
-# Tempest: handoff bundle for Claude Code
+# Tempest
 
-Everything a coding agent needs to build Tempest. Put the contents of this folder at the top level of a new GitHub repository, then start Claude Code on the web with the kickoff prompt.
+A personal, map-first weather app for mountain days in BC: one full-screen
+map, one weather layer at a time, a pin, a time scrubber. Built by Claude Code
+on the web; Kaden designs and tests.
+
+- **The app:** https://1kadenfoy-bit.github.io/Tempest/ (published from `main`
+  on every merge; `docs/hosting.md`).
+- **A chat's work in progress:** `https://1kadenfoy-bit.github.io/Tempest/preview/<name>/`
+  (`docs/working.md`, "The preview address").
+
+## Where to start
+
+| You want | Read |
+| --- | --- |
+| The standing rules and commands | `CLAUDE.md` (read automatically every session) |
+| How a round of work runs, and the starter prompt | `docs/working.md` |
+| Which area a change belongs to, and its files | `docs/sections/README.md`, `docs/sections/sections.json` |
+| Kaden's rules for an area | `docs/wishes/<area>.md` |
+| What the tests check | `docs/testing.md` |
+| Ready-made tasks | `docs/tasks/` |
+| Settled decisions (these win over every other doc) | `docs/06-decisions-and-open-items.md` |
 
 ## What is here
 
 | Path | What it is |
 | --- | --- |
-| `KICKOFF_PROMPT.md` | The prompt to paste, and follow-up prompts for later milestones |
-| `CLAUDE.md` | Standing rules. Claude Code reads this automatically every session |
-| `docs/01-product-brief.md` | What the app is for and what it must do |
-| `docs/02-design-spec.md` | Template v8, written out: shell, behaviour, layers, panels |
-| `docs/03-architecture.md` | Stack, data contract, layers, offline, speed, spikes |
-| `docs/04-milestones.md` | Build order with a stop after each milestone |
-| `docs/05-data-sources.md` | Every source and model, ranked, with access and licences |
-| `docs/06-decisions-and-open-items.md` | Settled decisions, defaults taken, facts still to check |
-| `docs/reference/` | The full research report, and the terrain-temperature code from the Windy plugin |
-| `design/v8/png/` | The 27 v8 screens as images |
-| `design/v8/html/` | The same screens as static HTML, for exact sizes and colours |
-| `design/tokens.json` | Colours, type, spacing, radii and the three data colour ramps |
-| `design/icon/` | The Tempest icon as SVG and PNG |
+| `app/`, `core/`, `adapters/`, `layers/`, `render/` | The app (layout in `CLAUDE.md`) |
+| `e2e/` | Browser tests at 390 × 844 (Playwright) |
+| `recorded/` | Recorded weather the tests and the dev server run on |
+| `tools/` | Build-time scripts: base map, recordings, test plan, area check |
+| `design/` | Kaden's v8 screens, tokens and icon. Reference only; nobody edits it |
+| `docs/01` to `docs/06` | Product brief, design spec, architecture, milestones (all done), data sources, decisions |
+| `docs/reports/`, `docs/handoffs/`, `docs/plans/`, `docs/spikes/` | Records of past work. History, not instructions |
+| `docs/reference/` | The research report and the Windy plugin code the terrain temperature was ported from |
 
-## Starting the build
+## Design
 
-1. **Create an empty GitHub repository** named `tempest`. Public is simplest: one starter library is GPL-2.0, and an open repo settles that if the app is shared.
-2. **Add these files** to it, keeping the folders as they are.
-3. **Open Claude Code on the web** and choose the repository.
-4. **Set the environment's network access.** The default setting allows package registries and GitHub but blocks the weather and map servers the app needs. In the environment's settings, change Network access to **Full**. To keep it tighter, choose **Custom**, keep the default package-manager list ticked, and add the domains below.
-5. **Paste the kickoff prompt** from `KICKOFF_PROMPT.md`.
-6. Claude Code works through milestone M0 and stops. Open the preview on your phone, read the report, then paste the "Next milestone" prompt.
-
-### Domains for a custom allowlist
-
-A starting list. Claude Code will tell you if it hits another.
-
-```
-api.open-meteo.com
-openmeteo.s3.amazonaws.com
-tiles.mapterhorn.com
-download.mapterhorn.com
-build.protomaps.com
-protomaps.github.io
-api.weather.gc.ca
-geo.weather.gc.ca
-dd.weather.gc.ca
-avcan-services-api.prod.avalanche.ca
-weather.prod.avalanche.ca
-overpass-api.de
-```
-
-Updated in M0 (Nov 15, 2026): Open-Meteo's map data moved to the S3 bucket, Avalanche Canada's API moved, and the browser fonts come from protomaps.github.io. A personal "tempest" cloud environment with most of these hosts was created during M0.
-
-## What you will be asked for
-
-- A look at each milestone on your phone, and a go or a list of changes.
-- A hosting account, if the preview host needs one (M0 will say).
-- Confirmation of the defaults in `docs/06-decisions-and-open-items.md`, section 2.
-- New designs when the build reaches a screen or layer that v8 does not cover.
-
-## Where the design lives
-
-The live v8 canvas is "Tempest: GUI template v8" on claude.ai. Versions 1 to 7 and their comments are on "Weather app: GUI template". When the design changes, export the changed screens into `design/` and tell Claude Code with prompt 4.
+The starting design is Template v8: Kaden's 27 screens in `design/v8/`, with
+the tokens in `design/tokens.json`, written out in `docs/02-design-spec.md`.
+The app has moved on from it since: Kaden's rules for each area
+(`docs/wishes/`) changed much of the look and behaviour, and screens v8 never
+had were built in the plainest way from existing parts. Where a rule and a v8
+screen disagree, the rule wins (`docs/06-decisions-and-open-items.md`).

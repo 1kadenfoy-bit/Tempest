@@ -9,7 +9,7 @@
 // Licence: Open Government Licence - British Columbia (to be confirmed against
 // the data catalogue, which this machine cannot reach). The outlines come from
 // the province's base mapping and may be older than today's ice; the map says so
-// in its credits (see the handoff).
+// in its credits (docs/handoffs/maps/2026-11-26-game-look-satellite-shapes.md).
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));

@@ -1,19 +1,19 @@
-// The section check: what a section chat runs when Kaden is happy with its
-// work, before it writes its handoff note (docs/sections/README.md).
+// The area check: what a chat runs before it opens its pull request
+// (docs/working.md, step 4).
 //
-//   npm run check:section -- <section>        (maps, interface, weather, effects, data, performance)
-//   npm run check:section -- <section> --area (the area check only, in seconds)
-//   npm run check:section -- <section> --no-browser
+//   npm run check:section -- <area>        (maps, interface, weather, effects, data, performance)
+//   npm run check:section -- <area> --area (the file list only, in seconds)
+//   npm run check:section -- <area> --no-browser
 //
-// The section is guessed from the branch name (claude/tempest-<section>...)
-// when not given. Steps, stopping at the first failure:
-//   1. Area: every file changed since this branch left main belongs to the
-//      section (docs/sections/sections.json). Another section's file fails;
-//      a shared file (the lead's) is listed for the handoff note.
+// Steps, stopping at the first failure:
+//   1. Files: every file changed since this branch left main, sorted by the
+//      area that owns it (docs/sections/sections.json). Other areas' files
+//      add their browser tests; shared files are listed to explain in the
+//      pull request; files no area lists are listed to add there.
 //   2. Typecheck, lint (with the architecture rules), unit tests.
-//   3. Build, then last time's failed browser tests, then the section's own
+//   3. Build, then last time's failed browser tests, then the area's own
 //      browser tests and those of other areas it changed, on recorded weather.
-// The full browser suite runs when the lead integrates (and in CI).
+// The full browser suite runs on GitHub for every pull request (CI).
 import { execSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
@@ -89,7 +89,7 @@ for (const [label, cmd, cmdArgs] of steps) {
   console.log(`\n== ${label}`);
   const r = spawnSync(cmd, cmdArgs, { stdio: 'inherit' });
   if (r.status !== 0) {
-    console.log(`\nFAIL: ${label}. Fix it before the handoff (never by loosening or skipping a test).`);
+    console.log(`\nFAIL: ${label}. Fix it before the pull request (never by loosening or skipping a test).`);
     process.exit(1);
   }
 }

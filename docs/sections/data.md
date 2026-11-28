@@ -1,16 +1,16 @@
-# Section brief: Data
+# Area guide: Data
 
 Where the numbers come from:
 - the forecast models and their runs;
 - new data sources, turned into the app's standard shapes;
 - caching and the one read path;
 - saved areas for use without signal;
-- recorded weather for the other sections and the tests.
+- recorded weather for the dev server and the tests.
 
-Read `docs/sections/README.md` first. It covers the loop with Kaden, recorded
-weather, the live view, the checks and the handoff.
+Read `docs/working.md` first. It covers the round with Kaden, recorded
+weather, the preview address and the checks.
 
-## What you own
+## Its files
 
 The exact list is `data` in `docs/sections/sections.json`.
 
@@ -23,30 +23,27 @@ The exact list is `data` in `docs/sections/sections.json`.
 | Saved areas and the region file; the app's offline copy | `app/offline/`, `core/offline/`, `core/region-file/`, `public/sw.js` (stamped per build by `tools/stamp-sw.ts`, so each version installs whole) |
 | Recorded weather | `app/data/recorded.ts`, `app/data/recorded-replay.ts`, `public/recorded-sw.js`, `tools/record-weather.mjs`, `tools/record/`, `recorded/`; the workflow `.github/workflows/record-weather.yml` |
 | Browser tests | `e2e/offline.spec.ts`, `e2e/models.spec.ts`, `e2e/consistency.spec.ts`, `e2e/requests.spec.ts` (the server budget: runs early on every branch); the sequences (Nov 28): `e2e/signal.spec.ts` (signal lost mid-load), `e2e/new-run.spec.ts` (a new run while open), `e2e/save-interrupted.spec.ts` (closed mid-save), `e2e/update.spec.ts` (a new version over the offline copy); shared readers `e2e/readings.ts`, `e2e/save-area.ts` |
-| A data viewer page (yours to build) | `data-viewer.html`, `app/data-viewer/` |
+| The data viewer page | `data-viewer.html`, `app/data-viewer/` |
 
 ## Showing work without the app
 
 Data work often has nothing to see in the app yet. Show Kaden:
 - tables of what a source returns, in the chat;
-- the source's output on a bare data viewer page: a plain map with the
-  features, plus a table. This is your first task when he asks for one.
+- the source's output on the data viewer page (`data-viewer.html`): a plain
+  map with the features, plus a table.
 
-Drawing a new source nicely in the app is another section's job:
-- Weather on the map for weather;
+Drawing a new source nicely in the app belongs to another area (read its
+guide and rules too):
+- Weather on the map for weather, avalanche, air quality and fire;
 - Maps for places and routes;
-- Weather on the map for avalanche, air quality and fire bulletins;
 - Interface for weather alerts.
-
-They can start from your recorded sample before your work is integrated.
 
 ## How a new source joins
 
 Example: plane routes.
 1. **Check it first:** terms, licence, attribution, rate limits, whether it
    may be saved offline, CORS for a browser.
-   - Record what you found in the handoff.
-   - The lead copies it into `docs/05-data-sources.md`.
+   - Record what you found in `docs/05-data-sources.md`.
 2. **New server:** Kaden must allow its host in the environment's network
    settings. Name the host.
 3. **An adapter** in `adapters/<source>/` turns it into one of the five
@@ -54,12 +51,12 @@ Example: plane routes.
    - it carries the source's licence and attribution as metadata (the credits
      screen is built from it);
    - it comes with recorded answers in `fixtures/` and unit tests.
-4. **New variable names** go in `core/vocabulary.ts` (the lead approves),
-   with one name, one unit and one meaning.
+4. **New variable names** go in `core/vocabulary.ts` (shared), with one
+   name, one unit and one meaning.
 
 ## Recorded weather
 
-You keep the recorded sets.
+The Data area keeps the recorded sets.
 - `npm run weather:record -- --set=<name> --description="..."` records one:
   the tour (layers, spots, hours, the summary), then every browser test on
   the new set, each filling what it reads (`docs/testing.md`, "Recording a
@@ -75,7 +72,7 @@ You keep the recorded sets.
   bytes (`app/data/recorded-replay.ts`), so a change in how files are read
   does not need a new recording.
 - Record interesting days when they come: a storm, a big wind, deep cold. Tell
-  Kaden so the other sections can use them.
+  Kaden.
 - **When the Open-Meteo daily limit is spent** (shared by every chat), the
   recorder reads the map files instead. It still works, but it is slower and
   bigger.
@@ -83,7 +80,7 @@ You keep the recorded sets.
   good, so replace sets rarely. The recorder reports the size and stops over
   120 MB on disk (`--max-mb=`; Kaden, Nov 28: a set covering every test is about 110 MB, 75 MB in git).
 
-## Rules for this section
+## Rules for this area
 
 - **One read path for live and saved data.** Offline is not a separate mode.
 - **Respect each source's limits and terms.** Cache politely, and never fetch

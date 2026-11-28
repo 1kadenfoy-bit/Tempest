@@ -1,4 +1,4 @@
-# Section brief: Weather on the map
+# Area guide: Weather on the map
 
 Each forecast and observed weather layer, from its colours to its numbers:
 - the fills drawn on the GPU, colour ramps and legends;
@@ -6,10 +6,10 @@ Each forecast and observed weather layer, from its colours to its numbers:
 - radar pictures and weather stations;
 - each layer's readout, chart, summary, cards and settings.
 
-Read `docs/sections/README.md` first. It covers the loop with Kaden, recorded
-weather, the live view, the checks and the handoff.
+Read `docs/working.md` first. It covers the round with Kaden, recorded
+weather, the preview address and the checks.
 
-## What you own
+## Its files
 
 The exact list is `weather` in `docs/sections/sections.json`.
 
@@ -22,51 +22,52 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Lines and wind on the terrain | `app/map/freezing-line.ts`, `app/map/wind-field.ts` |
 | Weather maths | `core/temperature/`, `core/wind/`, `core/precip/`, `core/elevation/`, `core/color/` |
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/` |
-| Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety chat, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `adapters/avalanche-org/` (US, new), `public/ates/`, `tools/ates-index.mjs` |
-| Air quality and fires (from the Safety chat, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
+| Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
+| Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
 | Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts` |
 
 ## Connection points
 
 - **Data comes by variable name only** (`core/vocabulary.ts`). A layer never
   names a provider.
-  - Need a new variable, such as cloud cover? Ask the Data section, or Kaden,
-    who passes it on.
-  - While iterating you may use Data's recorded sample.
-- **The layer template** (`layers/contract.ts`, the lead's) is what you fill.
+  - A new variable is added in the Data area first
+    (`docs/sections/data.md`, "How a new source joins").
+- **The layer template** (`layers/contract.ts`, shared) is what a layer fills.
   The interface draws it.
 - **A new layer joins the app in two places:**
   - the list in `app/main.ts` (`S.layers`);
   - and, if it fills the map, `updateFills` in `app/weather/fills.ts`.
 
-  Name both in the handoff.
+  Name both in the pull request.
 - **Colours:** the ramps come from `design/tokens.json` (`data.*`), coloured
   on the device from a lookup strip.
   - New ramps or colour schemes are Kaden's call. Show him options side by
-    side; the lead puts his pick in the tokens.
+    side; his pick goes into the tokens.
 - **The wind's animation** is Effects' 3D streaks (`render/effects/`). The
   wind layer hands them its forecast wind (`onForecastWind` in
   `app/weather/fills.ts`); the flat flow canvas is gone (Nov 27).
 
 ## Ideas waiting
 
-- **Cloud layer.** It needs cloud cover variables from Data (low, mid and
-  high cloud).
+- **Cloud layer.** The cloud cover variables exist (`cloud_cover`, and low,
+  mid and high, in `core/vocabulary.ts`; the Effects clouds use them). The
+  layer waits for a design.
 - **Sun and UV, and a new-snow totals map.**
 - **Colour scheme options** for Kaden to compare, from the same recorded day.
 - **Compare two models,** in `docs/04-milestones.md` and waiting for a design.
-- **From the Safety chat** (ask Kaden which comes first):
+- **From the Safety area** (ask Kaden which comes first):
   - **Avalanche Canada's daily forecasts** started Nov 25. Check the layer
     against the first real ones.
   - **US avalanche forecasts** (avalanche.org, the National Avalanche Center)
-    as a second source in the avalanche source menu. They are readable from
-    the browser. NWAC's observations are not: they need permission. Do not
+    as a second source in the avalanche source menu (`adapters/avalanche-org/`,
+    not built yet). They are readable from the browser. NWAC's observations
+    are not: they need permission. Do not
     build those without it.
   - **BC Wildfire overlays:** fire danger rating, bans and restricted areas.
   - **Air quality's open questions:** keep CAMS in the source menu? Smoke
     only, or all PM2.5, by default?
 
-## Rules for this section
+## Rules for this area
 
 **Safety data is shown exactly as issued** (avalanche, terrain ratings, air
 quality, fire):
@@ -78,8 +79,8 @@ quality, fire):
 When a source's words or colours look odd, show them anyway and tell Kaden.
 For these sources, permission and terms come first:
 - read each source's terms before using it, and record them;
-- where a source asks to be contacted (Avalanche Canada), Kaden writes and you
-  draft;
+- where a source asks to be contacted, Kaden writes and the chat
+  drafts;
 - never work around a source that refuses access;
 - online only unless the source allows saving. The latest bulletins and fires
   may be kept automatically, with their fetch time.
