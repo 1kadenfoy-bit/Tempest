@@ -307,7 +307,9 @@ Reference: `12-AppIcon`, files in `design/icon/`.
 
 ## 9. Not designed yet
 
-These have no v8 screen. Do not invent a finished design. When a milestone needs one, build the plainest version from existing components (grow panel, rows, cards), say so in the milestone report, and expect Kaden to redesign it.
+These have no v8 screen. Do not invent a finished design. When a round needs one, build the plainest version from existing components (grow panel, rows, cards), say so in the pull request, and expect Kaden to redesign it.
+
+Built since in that plain way (Nov 28): the alerts (now in the Notification Centre), search, app settings, the saved areas list, the light theme, the forecast summary window, and the Radar, Avalanche and Air quality layers. Kaden's rules for each are in `docs/wishes/` and win over the guidance below.
 
 | Piece | Guidance until it is designed |
 | --- | --- |

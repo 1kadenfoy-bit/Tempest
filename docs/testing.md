@@ -9,7 +9,7 @@ one, or "not covered" where none does yet.
 | Step | What | Time |
 | --- | --- | --- |
 | Typecheck, lint | The code is consistent; the architecture rules hold | under a minute |
-| Unit tests | The calculations, without a browser (388 checks) | under 10 s |
+| Unit tests | The calculations, without a browser (396 checks on Nov 28) | under 10 s |
 | Browser tests | The app itself at 390 × 844, on recorded weather | about 10 min on each of 4 GitHub machines |
 
 **The order (Kaden, Nov 27): the tests most likely to fail go first,** on
@@ -250,14 +250,16 @@ show up in a test.
   chart's dotted 0° line was drawn differently on the first draw and on every
   redraw after it, for example after zooming. Found by the zoom check; each
   draw now starts fresh (`app/shell/scrubber.ts`, `app/summary/summary-window.ts`).
-- **Three of the four tests failing on main fail for one reason:** the
-  recording is missing what they read now (above). Not an app bug.
+- **Three of the four tests failing on main (Nov 27) failed for one reason:**
+  the recording was missing what they read (above). Not an app bug; green
+  since the Nov 28 set.
 - **The effects lab's "paused" check** counted redraws from a terrain piece
   arriving late on GitHub's slower machines. The check now starts once the
   map has every piece in view; it still allows at most 2 frames.
-- **The save card's "midnight"** (`app/shell/save-card.ts`) uses the phone's
-  own time zone, while every other time uses BC's. The same in BC; a day off
-  for a phone set elsewhere. Not covered; for the Interface area to decide.
+- **The save card's "midnight"** (`app/shell/save-card.ts`) used the phone's
+  own time zone, while every other time uses BC's: a day off for a phone set
+  elsewhere. Fixed Nov 28 (task 6): BC midnight, and the time-zone check in
+  `e2e/consistency.spec.ts` opens the card on a phone set to Tokyo.
 - **The forecast-summary tests used live weather**, so they failed when the
   point service refused (it refused this build machine all day on Nov 27).
   Since Nov 28 they run on the recording, which holds the forecast where they

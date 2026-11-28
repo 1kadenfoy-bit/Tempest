@@ -1,5 +1,5 @@
 {
-  "$comment": "Who owns which files. Read by tools/check-section.mjs (the area check) and by every section chat. A section edits its own paths freely; 'shared' paths only with a reason written in its handoff note (the lead decides at integration); another section's paths never. design/ is Kaden's and nobody edits it. Patterns: * is any characters but /, ** is any depth.",
+  "$comment": "Which files belong to which area (docs/sections/README.md). Read by tools/check-section.mjs (npm run check:section -- <area>) and tools/test-plan.mjs, to run the browser tests of every area a branch changes. Since Nov 27 one chat per round may change any area's files (docs/working.md); it reads each area's guide and Kaden's rules first. design/ is Kaden's and nobody edits it. Patterns: * is any characters but /, ** is any depth.",
   "sections": {
     "maps": {
       "title": "Maps",
@@ -235,7 +235,7 @@
     }
   },
   "shared": {
-    "$comment": "The lead's files: the connection points between sections and the project's setup. A section may change one only when its work cannot be seen without it, and says why in its handoff note.",
+    "$comment": "Files no area owns: the connection points between areas and the project's setup and docs. Change one when the task needs it and say why in the pull request.",
     "paths": [
       "app/main.ts",
       "app/state.ts",
@@ -261,7 +261,9 @@
       "tools/vite-plugin-app-manifest.ts",
       "CLAUDE.md",
       "README.md",
-      "KICKOFF_PROMPT.md",
+      "docs/plans/**",
+      "docs/handoffs/README.md",
+      "docs/reports/README.md",
       "docs/0*.md",
       "docs/sections/**",
       "docs/model-data.md",

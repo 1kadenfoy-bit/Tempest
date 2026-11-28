@@ -1,4 +1,4 @@
-# Section brief: Interface
+# Area guide: Interface
 
 Everything around the map that Kaden touches:
 - the top bar, the pin's readout, the sheet and its time scrubber and chart;
@@ -7,10 +7,10 @@ Everything around the map that Kaden touches:
 - app settings, the forecast summary window, the theme (light and dark), and
   the credits screen.
 
-Read `docs/sections/README.md` first. It covers the loop with Kaden, recorded
-weather, the live view, the checks and the handoff.
+Read `docs/working.md` first. It covers the round with Kaden, recorded
+weather, the preview address and the checks.
 
-## What you own
+## Its files
 
 The exact list is `interface` in `docs/sections/sections.json`.
 
@@ -28,14 +28,14 @@ The exact list is `interface` in `docs/sections/sections.json`.
 
 ## Connection points
 
-- **The layer template** (`layers/contract.ts`, the lead's) decides what a
+- **The layer template** (`layers/contract.ts`, shared) decides what a
   layer gives you:
   - a readout, a legend, a chart, a summary;
   - cards described as data;
   - its settings.
 
-  You decide how they look. A new kind of card, or a new slot, is a template
-  change: ask the lead and say why in the handoff.
+  The Interface decides how they look. A new kind of card, or a new slot, is
+  a template change: say why in the pull request.
 - **Every layer's numbers and words come from its own folder,** owned by
   Weather on the map. Do not change what a layer says; change how
   the interface shows it.
@@ -44,10 +44,10 @@ The exact list is `interface` in `docs/sections/sections.json`.
 - **Tokens:** every colour, size, radius and font comes from
   `design/tokens.json`. Never type a colour or size by hand in CSS or code.
 - **The shell's reference pictures** (`e2e/shell.spec.ts-snapshots/`) are
-  yours.
+  the Interface's.
   - When Kaden approves a visual change, refresh them with
     `npx playwright test e2e/shell.spec.ts --update-snapshots`.
-  - Say so in the handoff.
+  - Say so in the pull request.
 
 ## Ideas waiting
 
@@ -63,7 +63,7 @@ The exact list is `interface` in `docs/sections/sections.json`.
 - Screens with no v8 design use the plainest version built from existing parts
   (CLAUDE.md, "No invented designs").
 
-## Rules for this section
+## Rules for this area
 
 - **Design rules from CLAUDE.md:**
   - 44 px minimum touch targets, 56 px thumb buttons.
@@ -73,8 +73,8 @@ The exact list is `interface` in `docs/sections/sections.json`.
 - **One time cursor for the whole app.** Never give a panel its own clock.
 - **Safety data is shown exactly as issued.** You can lay it out, never
   restyle its colours or words.
-- **Weather alerts are yours** (from Nov 22, when the Safety chat closed): the
-  ECCC alert badge and the alerts section of the Notification Centre
+- **Weather alerts are the Interface's** (from Nov 22, when the Safety area closed): the
+  ECCC alert badge and the alerts part of the Notification Centre
   (`app/alerts/`, `core/alerts/`, `adapters/eccc-alerts/`,
   `e2e/alerts.spec.ts`). Shown exactly as issued: ECCC's words, its colour
   level, issue and expiry times, the link, and the age when offline. Never

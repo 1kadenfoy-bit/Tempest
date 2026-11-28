@@ -3,8 +3,8 @@
 // app/main.ts starts the app: it creates these once, in order, then each part
 // (map, weather fills, forecast data, interface, offline, safety layers) reads
 // and changes the state here and redraws through `app`. Parts never import
-// main.ts. Owned by the lead (docs/sections/README.md): a section that needs a
-// new field or call says so in its handoff note.
+// main.ts. A shared file (docs/sections/README.md): a change that needs a new
+// field or call says why in its pull request.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { TimeCursor } from '../core/time/cursor';
 import type { Timeline } from '../core/time/timeline';

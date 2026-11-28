@@ -62,7 +62,7 @@ The task: record a new weather day with the recorder and workflow from task 2 in
 
 ## 4. Faster, steadier test runs (Performance and the test setup; Sonnet)
 
-- [ ] Done
+- [x] Done (Nov 28, PR #45: the four machines balanced on the Nov 28 green run, the consistency checks wait inside the page, the map panel picture waits for the finished panel; `docs/testing.md`)
 
 ```
 You are working on Tempest. I'm Kaden; I design and test, I don't read code. Talk to me in plain language.
@@ -95,7 +95,7 @@ For each one that finds a bug, show me what happens before you fix it.
 
 ## 6. The save card's "midnight" in BC time (Interface; Sonnet)
 
-- [ ] Done
+- [x] Done (Nov 28, PR #47: BC midnight; the time-zone check opens the card on a Tokyo phone)
 
 ```
 You are working on Tempest. I'm Kaden; I design and test, I don't read code. Talk to me in plain language.

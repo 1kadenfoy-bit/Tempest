@@ -1,6 +1,8 @@
 # Tempest: milestones
 
-Build in this order. **Stop at the end of every milestone** and wait for Kaden's go-ahead. This file replaces the two "Build order" sections in `docs/03-architecture.md`.
+> **All done (Nov 15 to 18, 2026).** M0 to M9 are built, each with its report in `docs/reports/m0/` to `m9/`. Since then the app has grown past this list (radar, avalanche and terrain ratings, air quality and fires, weather stations, 3D terrain and effects, the forecast summary, the Notification Centre, satellite). New work goes in rounds, one chat each (`docs/working.md`), not in milestones; ready-made tasks are in `docs/tasks/`. This file is the record of the build order and what each milestone had to prove.
+
+Built in this order, stopping at the end of every milestone for Kaden's go-ahead. This file replaced the two "Build order" sections in `docs/03-architecture.md`.
 
 ## How every milestone ends
 
@@ -124,4 +126,4 @@ These have no v8 design. Build the plainest version from existing components and
 
 ## After that
 
-Not scheduled. Each waits for a design from Kaden: Cloud, Radar, Avalanche, Air quality, Sun, Marine, Forecast, overlays, compare two models, the full forecast window, routes and trails, the Capacitor wrapper for the app stores.
+Not scheduled as milestones. Built since, without a v8 design (the plainest version from existing parts): Radar, Avalanche with terrain ratings, Air quality and fires, weather stations, the forecast summary window, trails, huts and peaks. Still waiting: Cloud, Sun, Marine, compare two models, routes, the Capacitor wrapper for the app stores.

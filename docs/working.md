@@ -14,6 +14,14 @@ section chats knew lives in files, not in chats:
 1. **Kaden starts a new chat** and pastes the starter prompt below, with the
    task: a few lines of his own, or one from a task list (such as
    `docs/tasks/performance-fixes.md`).
+
+   ```
+   You are working on Tempest. I'm Kaden; I design and test, I don't read code. Talk to me in plain language.
+
+   Read CLAUDE.md, then docs/working.md, and follow it: start from the latest main, read the area guide (docs/sections/<area>.md) and my rules (docs/wishes/<area>.md) for every area you touch, work with me on your preview address, run the checks, open a pull request and merge it once GitHub's tests pass. Then tell me it's live.
+
+   The task:
+   ```
 2. **The chat starts from the latest `main`** (`git fetch origin main && git merge origin/main`)
    and reads:
    - CLAUDE.md;
@@ -39,6 +47,19 @@ section chats knew lives in files, not in chats:
      which rule.
 7. **One chat, one round.** When the topic changes, or the chat gets long and
    slow, Kaden starts a new one.
+
+## What is current, what is history
+
+- **Current:** `CLAUDE.md`, this file, `docs/testing.md`, the area guides
+  (`docs/sections/`), Kaden's rules (`docs/wishes/`), the task lists
+  (`docs/tasks/`), and `docs/01` to `docs/06`
+  (`docs/06-decisions-and-open-items.md` wins where they disagree).
+- **History:** `docs/reports/`, `docs/handoffs/`, `docs/plans/` and
+  `docs/spikes/` record past rounds: what was found and why. They may name
+  the retired section chats, the lead, or files since moved. Read them for
+  background, never as instructions.
+- **When your round makes a current doc wrong, fix it in the same pull
+  request.** Tick a finished task off in its task list.
 
 ## Two chats at once
 
@@ -78,7 +99,9 @@ the areas it touches before changing anything.
 `http://localhost:5173/?weather=recorded`.
 - It loads at once, shows the same weather every time, and does not spend the
   forecast servers' free limit, which every chat shares.
-- `recorded/default/meta.json` says which day the set holds.
+- `recorded/default/meta.json` says which day the set holds. The run age in
+  the top bar says "· recorded" while it is on; `?weather=live` goes back.
+- New sets: `docs/sections/data.md`, "Recorded weather".
 
 **The preview address.** Every push to the chat's branch publishes that
 version at:
@@ -92,6 +115,9 @@ version at:
   published.
 - It reads live weather from Kaden's phone, keeps no offline copy, and never
   mixes with the installed app.
+- If the branch fails to build, its preview is missing until it builds again:
+  check the "Publish to GitHub Pages" run when Kaden says the link is gone or
+  unchanged.
 
 **Pictures.** Playwright screenshots at 390 × 844, compared with
 `design/v8/png` where a v8 screen exists.

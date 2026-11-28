@@ -1,6 +1,6 @@
 # Tempest: decisions and open items
 
-Nov 15, 2026. Newer decisions replace older ones. When a document in this repo disagrees with this file, this file wins.
+Started Nov 15, 2026; kept up to date since. Newer decisions replace older ones. When a document in this repo disagrees with this file, this file wins.
 
 ## 1. Settled by Kaden
 
@@ -9,8 +9,8 @@ Nov 15, 2026. Newer decisions replace older ones. When a document in this repo d
 | Name | Tempest |
 | Icon | "Wind over peaks", chosen for now |
 | Design | Template v8 is the only design to build from |
-| Builder | Claude Code on the web, stopping at each milestone |
-| Building in sections (Nov 19) | Kaden works directly with one chat per section (Maps, Interface, Weather on the map, Effects, Data; Safety until Nov 22, when Kaden closed it: avalanche, terrain ratings, air quality and fire went to Weather on the map, weather alerts to Interface) on the cheaper model, iterating on recorded weather in the Claude app's live view; when he is happy a section runs its checks and writes a handoff note; the main chat integrates on his word and publishes. See `docs/sections/README.md`. Section branches are not published; the Pages address shows main |
+| Builder | Claude Code on the web. The milestones M0 to M9 ran Nov 15 to 18, each stopping for Kaden; since then work goes in rounds (next row) |
+| How work is done (Nov 27) | One new chat per round of changes: it starts from the latest `main`, works with Kaden on its preview address, runs the checks, opens a pull request and merges it once GitHub's tests pass (`docs/working.md`). Replaces the section chats and the lead (Nov 19 to 27). The app is still divided into areas (Maps, Interface, Weather on the map, Effects, Data, Performance; `docs/sections/`), each with its files and Kaden's rules. Every pushed branch is published as a preview for Kaden (`docs/working.md`) |
 | Product | Personal, shareable with friends, never sold. No tracking, background work or push alerts |
 | Offline | Only for hand-saved areas, with chosen layers and a time window |
 | Top bar | Sits just below the phone's status bar |
@@ -35,11 +35,11 @@ Nov 15, 2026. Newer decisions replace older ones. When a document in this repo d
 | Panning (Nov 16, after M4) | Colour should be there while panning, not only after letting go: the fill reaches a margin past the screen and refreshes during long pans |
 | Map detail (Nov 15, after M1) | North Vancouver area at the base map's finest level (zoom 15), Horseshoe Bay to Deep Cove up to Cypress, Grouse and Seymour |
 | Layer plan | As in `docs/01-product-brief.md` |
-| Kaden's rules by section (from Nov 20) | Each section chat keeps Kaden's rules for its part of the app in `docs/wishes/<section>.md`; integrated so far: Maps (3D by default, terrain from BC's BEC map and glacier outlines only, blue water, peaks with heights, trails and huts, the Map panel's View, Ground and Overlays; from Nov 26 rules 1 to 23: the Geographical Adventures look on both Terrain and Satellite, the same sky for both, Plain removed, a water glint like the game's that never washes the map out, the temporary Tune panel); Interface (Notification Centre bell, status line, source button with Auto, gear for settings, search button, pin as name · value · elevation, credits folded, saved data in settings; from Nov 26 rules 8 and 20 to 32: the map panel's layout and grow, the Save for offline card, the Notification Centre, no "Soon" labels, the thumb buttons following the card, coloured layer circles); and Effects (Nov 26 rules 1 to 4: streaks keep the same density while zooming, stay where Kaden looks when tilted, his chosen starting look; clouds show the weather's height and cover). Weather and Data have no rules yet. Those files are the current word; they win over older rows here |
+| Kaden's rules by area (from Nov 20) | Kaden's rules for each area are in `docs/wishes/<area>.md`. Those files are the current word and win over older rows here; a chat reads them for every area it touches and writes new rules there (`docs/working.md`, "Kaden's rules") |
 
 ## 2. Defaults taken on Kaden's behalf
 
-Kaden asked not to be interrupted, so these were chosen for him. Each is easy to change. Raise them in the M0 report so he can confirm.
+Kaden asked not to be interrupted, so these were chosen for him. Each is easy to change. Those not yet confirmed are listed in section 4.
 
 | Topic | Default | Why |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Kaden asked not to be interrupted, so these were chosen for him. Each is easy to
 | Snow ratio (M5; default changed Nov 16) | 7:1 (fixed; Open-Meteo's conversion), Kuchera (per hour from the column's warmest temperature), or 10:1. Default Kuchera: Kaden asked for the most reliable, and a 2026 comparison of 10 methods over 14 storms found Kuchera among the most accurate (US Northeast; not yet checked in BC) | HRDPS has no ratio of its own; "Model's own" would have meant 7:1 |
 | Wind at the terrain (M7) | The model's 10 m wind at 10 m above the model's own ground, then its pressure-level winds above that, read at the real ground height (east and north parts blended, never speeds). The model's ground is estimated by smoothing the terrain over one model cell (2.5 km for HRDPS), since the files carry no model terrain or surface pressure. Ground below the model's ground keeps the 10 m wind | Ridges stand in the stronger wind aloft; sheltered valleys do not. Matches the design's "ridge vs valley" card and its footer |
 | Gusts at the terrain (M7) | The wind at the terrain times the model's 10 m gust factor, capped at 1.5, and never less than the 10 m gust's excess over the wind | Uncapped, a 40 km/h ridge wind under a gusty valley read as 90 km/h gusts (Mt Seymour, Nov 15). Exposed ridges see factors of about 1.3 to 1.6 |
-| Wind flow (M7; particles after Kaden, Nov 17) | Particles carried by the wind, each trailing a fading tail of about half a second: about one per 800 square pixels (about 400 on a phone), moving at 2.2 px a second per km/h, living 3 to 6 seconds, at most 60 frames a second. Hidden while the map moves; stopped when the app is hidden or wind is not shown. Arrows every 52 px when the animation is off | Kaden asked for a particle simulation that stays light: tails are kept as each particle's last 10 positions and drawn in five strokes, with no full-screen fading buffer |
+| Wind flow (M7; particles after Kaden, Nov 17; **replaced Nov 27** by the 3D wind streaks, Effects rules 5 to 9, `docs/wishes/effects.md`; the flat flow, its arrows and their two settings are gone. Kept as history) | Particles carried by the wind, each trailing a fading tail of about half a second: about one per 800 square pixels (about 400 on a phone), moving at 2.2 px a second per km/h, living 3 to 6 seconds, at most 60 frames a second. Hidden while the map moves; stopped when the app is hidden or wind is not shown. Arrows every 52 px when the animation is off | Kaden asked for a particle simulation that stays light: tails are kept as each particle's last 10 positions and drawn in five strokes, with no full-screen fading buffer |
 | Wind direction (M7) | Eight compass points with degrees ("SW 230°"). A direction shift is a change of 60° or more to another compass point that holds for 3 hours, ignoring winds under 5 km/h | Light winds turn about without meaning anything |
 | Rain or snow (Nov 16, after M5) | One rule everywhere: the wet-bulb temperature at the ground, from the profile, at each spot's real height. All snow at 0 °C or below, all rain from 1 °C, mixed between; the snow line (0.5 °C) runs down the middle of the mixed band. The map, the pin's readout, chart, totals and the table all use it. Without a profile (rare) the model's own split is used | Kaden saw the snow line and the orange band disagree when zoomed in: they came from two methods |
 | Mixed totals (Nov 16, after M5) | Totals read only rain and snow: a mixed hour is split by its snow share | Kaden: "4 cm snow / 2 mm mixed" should read as rain |
@@ -87,7 +87,7 @@ Kaden asked not to be interrupted, so these were chosen for him. Each is easy to
 | Expired (M8) | An area is marked Expired when every hour it holds has passed | |
 | Run refresh (M6) | Look for new runs every 10 minutes while the app is on screen | Open-Meteo's 12Z HRDPS stalled on Nov 16 |
 | Air quality (Nov 18; no v8 design) | Map: PM2.5 near the ground for the cursor's hour, from ECCC's RAQDPS (wildfire smoke by default; All PM2.5 in settings), or CAMS global (all PM2.5, 40 km) from the source button. Colours: ECCC's own PM2.5 scale (1–500 µg/m³), blended continuously; nothing drawn under 1. The layer's hours are its source's own (ECCC: 2 days back through earlier runs, 72 h ahead). AQHI: nearest station within 100 km, observed and forecast, as issued (whole number as ECCC shows it, the API's unrounded value beside it). Fires: BC Wildfire Service points and perimeters, neutral marks, status in words; shown when their issued dates say they were burning on the cursor's BC day (the out day counts as out); without an out date, from now on unless Out. Online only; fires kept on the phone | Plainest version from existing parts until Kaden designs it |
-| Renderer licence | Start with the GPL-2.0 library behind one seam; replace it with the app's own renderer by M3 | Keeps the choice open if the app is shared |
+| Renderer licence | The GPL-2.0 library stays behind one seam (`render/openmeteo-starter/`). Since M3 it only reads Open-Meteo's map files; the drawing is the app's own (`render/grid-gl/`) | Keeps the choice open if the app is shared |
 
 ## 3. Replaced by v8
 
@@ -112,18 +112,17 @@ Do not build these, even where older text mentions them.
 - Whether any paid source is worth it after a season on the free ones.
 - Capacitor and the app stores.
 - Maps rule 4 ("almost cartoonish" terrain colours) against the game's natural palette, and each terrain hue (Maps' proposals). Asked Nov 22.
-- How see-through clouds are over the weather colours (Effects; they draw over the fills today), and whether the 3D wind streaks replace the flat wind flow when tilted.
-- When the temporary Tune button goes (Maps rule 21).
+- How see-through clouds are over the weather colours (Effects; they draw over the fills today). Settled Nov 27: the 3D wind streaks replaced the flat wind flow everywhere (Effects rules).
 - Colours for the Avalanche and Air quality circles in the layer menu (no token ramp exists).
 
 ## 5. Facts to check before relying on them
 
-These came from research and were not all confirmed. Check each at the milestone that first needs it and record the result in `docs/spikes/`.
+These came from research and were not all confirmed. Check each before relying on it and record the result here or in `docs/05-data-sources.md`.
 
 - Whether Open-Meteo's map files offer HRDPS as its own model, and whether partial reads work in an iPhone web view.
 - The starter library's current name and API. Last seen: npm package `@openmeteo/weather-map-layer`, an `om://` protocol registered with MapLibre's `addProtocol`, data under `openmeteo-data-spatial.b-cdn.net`. It is young and changes often; read its README first.
 - Real download sizes for a saved area. M8, Nov 17: an 8 × 6 km box with all three layers for 3 days was 7.3 MB (weather 1.9, map 1.6, terrain 3.0, labels 0.9); the estimate said about 7.
-- Avalanche Canada's terms, including keeping bulletins offline. Kaden should email them before the avalanche layer. Read Nov 17 (`docs/05-data-sources.md`, Avalanche): no licence for the API, website material not to be reproduced without written consent, nothing on offline. Nov 17: Kaden decided no email is needed for a personal hobby app using the public API, as long as requests are polite; the latest bulletins and reports are now kept on the phone automatically.
+- Avalanche Canada's terms, including keeping bulletins offline. Settled Nov 17 (`docs/05-data-sources.md`, Avalanche): no licence for the API, website material not to be reproduced without written consent, nothing on offline. Kaden decided no email is needed for a personal hobby app using the public API, as long as requests are polite; the latest bulletins and reports are kept on the phone automatically.
 - Avalanche Canada's ATES (terrain complexity) data. Nov 17: Kaden decided no permission email is needed (personal hobby app, public government-funded service; polite requests, attribution, shown as published). Built from the per-area KMZ files on Avalanche Canada's services API (`docs/05-data-sources.md`, Avalanche). Still unconfirmed: the colours for Non-avalanche (class 0) and Extreme (class 4) zones. No file on Nov 17 has either; Tempest would show them white and red (placeholders in `core/avalanche/ates.ts`), named in words in the legend. Check if one appears.
 - The ATES area index (`public/ates/index.json`) is a copy made by hand: refresh it about monthly in winter with `tools/ates-index.mjs` (see `docs/05-data-sources.md`). A new area is missing from the map until then.
 - Mapterhorn's coverage and resolution in BC.
@@ -137,8 +136,7 @@ These came from research and were not all confirmed. Check each at the milestone
 
 ## 6. Things only Kaden can do
 
-1. Create the GitHub repository and connect it to Claude Code on the web.
-2. Set the cloud environment's network access so the weather and map servers are reachable (see `README.md`).
-3. Create a hosting account if the preview host needs one.
-4. Test each milestone on his phone and say go or change.
-5. Email Avalanche Canada about data terms before the avalanche layer (draft questions in `docs/reports/avalanche/report.md`).
+1. Try each round's work on its preview address and say go or change.
+2. Approve a new server for the cloud environment's network settings when a chat names one.
+3. Start the "Record weather" workflow on GitHub when a new recorded day is needed (`docs/sections/data.md`).
+4. Design new screens and layers, and export them into `design/`.

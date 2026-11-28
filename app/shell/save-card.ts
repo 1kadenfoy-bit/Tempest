@@ -5,7 +5,7 @@
 // the map first; there is no starting area.
 //
 // The drawing tool (Maps) and the saving engine (Data) are called through
-// app/map/draw-shape.ts (Maps) and app/offline/engine.ts (Data), wired by the lead.
+// app/map/draw-shape.ts (Maps) and app/offline/engine.ts (Data), wired in app/main.ts.
 import type { LayerChoice, LayerEstimate, LayerTimeRange, SaveEstimate, SaveRequest, SaveShape } from '../../core/offline/save-request';
 import { dayStart } from '../../core/time/window';
 import { formatCursorTime } from '../../core/units/format';

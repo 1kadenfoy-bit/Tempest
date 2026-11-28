@@ -5,7 +5,7 @@
 // This file only starts the app, in order, and keeps the few calls that touch
 // every part (the active layer, a layer's settings, the readout, units and
 // theme, the map's stacking order). Each part lives in its section's folder
-// and shares state through app/state.ts. Owned by the lead
+// and shares state through app/state.ts. A shared file
 // (docs/sections/README.md).
 import './shell/shell.css';
 import { S, app, $ } from './state';
@@ -352,7 +352,7 @@ function recolourForTheme(t: Theme) {
 
 // The map's stacking order, bottom to top: the base map's ground and water,
 // the weather fills, the hillshade and contours, the lines (freezing or snow
-// line, saved areas), the labels. Sections add to it here, through the lead.
+// line, saved areas), the labels. Every area adds to it here.
 S.map.on('load', () => {
   const map = S.map;
   const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;

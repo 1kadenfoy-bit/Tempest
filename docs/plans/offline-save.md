@@ -1,5 +1,7 @@
 # Plan: the new "Save for offline" flow
 
+> **History (done Nov 26).** The new Save for offline flow is built: the card (`app/shell/save-card.ts`), the tracing (`app/map/draw-shape.ts`) and the engine (`app/offline/`). The lead and the section chats named here are retired (`docs/working.md`). Kept for the reasoning; the code and `docs/wishes/` are the current word.
+
 Nov 22, 2026 · decided by the lead at Kaden's request. Every chat on this work
 reads this file. The types they hand each other are in
 `core/offline/save-request.ts`.

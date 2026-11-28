@@ -42,7 +42,7 @@ Each line after the number is what to paste after the starter prompt.
 
 - [ ] **1. The glow without copying the frame back** (Maps, Opus).
   Performance fix 1 in docs/reports/performance/report.md: make the same glow
-  (app/map/tuner.ts) inside the map's own drawing on the graphics chip, with no
+  (app/map/bloom.ts) inside the map's own drawing on the graphics chip, with no
   copy of the frame back to the processor. Same look, the same strength (Maps
   rules 19, 21, 23), and no white pulse while panning. Compare screenshots at
   rest pixel by pixel, and `?perf` with and without `&off=bloom`, before and
