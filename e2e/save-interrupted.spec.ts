@@ -27,10 +27,12 @@ test('closing the app while an area is saved leaves nothing half-saved, and the 
   // terrain pieces are kept, and the map's labels (the last step) are on their
   // way, held here so the moment is the same on any machine (on GitHub's
   // machines the last steps took less time than one look at the storage).
+  // (Held only from the press of Save: earlier, the map's own label downloads
+  // were held while the area was traced, and the tracing did not take.)
   const held: Route[] = [];
-  let holding = true;
+  let holding = false;
   await context.route('https://protomaps.github.io/**', (r) => (holding ? void held.push(r) : r.fallback()));
-  await startSaving(page);
+  await startSaving(page, async () => { holding = true; });
   await expect.poll(async () => held.length > 0 && (await stored(page)).pieces > 0, { timeout: upTo(600_000, 300_000) }).toBe(true);
   const during = await stored(page);
   console.log(`while saving: ${during.files.length} files, ${(during.bytes / 1e6).toFixed(1)} MB, ${during.pieces} map pieces`);

@@ -28,7 +28,7 @@ export async function stored(page: Page) {
  * Trace an area on the save card and press Save: the same area, layers and
  * time frame as e2e/offline.spec.ts, which the recorded weather holds.
  */
-export async function startSaving(page: Page) {
+export async function startSaving(page: Page, beforeSave?: () => Promise<void>) {
   await page.click('#settings-button');
   await page.locator('#save-data').click();
   const card = page.locator('.ofl-card');
@@ -49,6 +49,7 @@ export async function startSaving(page: Page) {
   await page.mouse.move(axis.x + axis.width - 1, end.y + end.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('.ofl-go')).toContainText(/Save data · [\d.]+ [kM]B/, { timeout: 60_000 });
+  await beforeSave?.();
   await page.locator('.ofl-go').click();
   await expect(card).toBeHidden();
 }
