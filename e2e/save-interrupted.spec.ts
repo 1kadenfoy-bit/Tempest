@@ -1,4 +1,4 @@
-import { expect, test, type Page, upTo } from './fixtures';
+import { expect, test, type Page, type Route, upTo } from './fixtures';
 import { startSaving, stored } from './save-area';
 
 // The app is closed while an area is being saved (docs/testing.md, "Sequences
@@ -23,16 +23,23 @@ test('closing the app while an area is saved leaves nothing half-saved, and the 
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForTimeout(2000);
 
-  // Save, and close the app late in the save: its weather and base map are
-  // written, and its terrain pieces are being kept.
+  // Save, and close the app late in the save: its weather, base map and
+  // terrain pieces are kept, and the map's labels (the last step) are on their
+  // way, held here so the moment is the same on any machine (on GitHub's
+  // machines the last steps took less time than one look at the storage).
+  const held: Route[] = [];
+  let holding = true;
+  await context.route('https://protomaps.github.io/**', (r) => (holding ? void held.push(r) : r.fallback()));
   await startSaving(page);
-  await expect.poll(async () => (await stored(page)).pieces, { timeout: upTo(600_000, 300_000) }).toBeGreaterThan(0);
+  await expect.poll(async () => held.length > 0 && (await stored(page)).pieces > 0, { timeout: upTo(600_000, 300_000) }).toBe(true);
   const during = await stored(page);
   console.log(`while saving: ${during.files.length} files, ${(during.bytes / 1e6).toFixed(1)} MB, ${during.pieces} map pieces`);
   expect(during.areas, 'not listed as saved before it is whole').toEqual([]);
   await page.close();
 
-  // Opened again.
+  // Opened again (the labels answer again).
+  holding = false;
+  for (const r of held.splice(0)) await r.fallback().catch(() => undefined);
   page = await context.newPage();
   await open(page);
   // Nothing of the unfinished save is used, or left on the phone.

@@ -66,6 +66,16 @@ export class ProfileSource {
     console.warn('point API unavailable for now', err);
   }
 
+  /**
+   * The signal is back: a wait set because the connection had dropped (not a
+   * refusal with its own time, the limits) ends now, so what did not come is
+   * asked of the service again rather than read in part from the map files
+   * (Nov 28, e2e/signal.spec.ts).
+   */
+  connectionBack(): void {
+    if (this.apiDownUntil - Date.now() <= 15_000) this.apiDownUntil = 0;
+  }
+
   /** The point API is out for more than a few minutes (its hourly or daily limit): the map files are worth their slowness. */
   get apiLongDown(): boolean { return this.apiDownUntil - Date.now() > 5 * 60_000; }
 

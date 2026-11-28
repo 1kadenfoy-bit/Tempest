@@ -288,6 +288,13 @@ as `consistency`), with its age and a next update. Found and fixed:
   (`adapters/eccc-geomet/hrdpa.ts`);
 - the pin's height never came when its terrain piece failed: the pin's wheel
   spun for good (`app/shell/pin.ts`);
+- after the signal came back, the pin's forecast could be finished from the
+  map files alone (no past hours) and kept as whole until the next run: the
+  last 24 h then read "Dry" where the uninterrupted app said "1.0 mm rain,
+  10 cm snow". A dropped connection had counted as the service being down for
+  15 s; it now ends when the signal returns, and a series holding only the map
+  files' part is asked for again rather than kept (`app/data/forecast.ts`,
+  `profile-source.ts`; found on GitHub's machines, where it showed now and then);
 - the chart said "Loading the pin's forecast…" or "the forecast service is
   busy" with no signal, and nothing at all before a run was known; it now says
   "No signal · … will load when it is back" (`app/shell/scrubber.ts` showed
@@ -312,8 +319,9 @@ the map files, and the log lists them.)
 
 **`e2e/save-interrupted.spec.ts`: the app closed while an area is saved**
 (about 3.5 minutes: two saves of the `offline` test's area). The app is
-closed late in the save (weather and base map written, terrain pieces being
-kept) and opened again. Checks: the area was never listed while unfinished;
+closed late in the save (weather, base map and terrain pieces kept, the map's
+labels held on their way so the moment is the same on any machine) and opened
+again. Checks: the area was never listed while unfinished;
 nothing of it is left on the phone; the Notification Centre says it did not
 finish; without signal there is no saved area to fall back on; the save
 started again finishes and works without signal. Found and fixed: the

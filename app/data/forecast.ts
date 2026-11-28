@@ -332,6 +332,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) resu
  * (or the app fell back on a saved area), and the pin's forecast.
  */
 addEventListener('online', () => {
+  S.profiles.connectionBack();
   if (document.body.dataset.run === 'error' || (S.usingSaved && !savedOnlyActive())) { runsRetry.tries = 0; void loadRun(); return; }
   if (seriesRetry.key) {
     clearTimeout(seriesRetry.timer);
@@ -370,6 +371,10 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     const quick = await Promise.race([profP, new Promise<null>((res) => setTimeout(() => res(null), 5000))]);
     if (quick) return overlay(quick, own);
     void profP.then((prof) => { if (prof) onLater?.(overlay(prof, own)); });
+    // Only the quick part (no profile, no past hours): shown, but not kept as
+    // whole; the series asks the service again (before Nov 28 it was kept until
+    // the next run, after a dropped connection too).
+    if (!S.usingSaved) partialSeries.add(own);
     return own;
   }
   // Hour by hour from the map files (minutes) only when the service is out for long (its hourly or daily limit).
@@ -388,6 +393,9 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     return fetchPointSeries(S.runs[m]!, precip.needs, lat, lng);
   }
 }
+
+/** A model's part of the pin's series that holds only the map files' amounts while the service did not answer. */
+const partialSeries = new WeakSet<PointSeries>();
 
 /** `base` with `top`'s values wherever `top` has that time (same place). */
 export function overlay(base: PointSeries, top: PointSeries): PointSeries {
@@ -496,8 +504,9 @@ export async function loadSeries() {
     S.series = stitch(parts);
     // Kept only when whole: a stretch that did not come is asked for again
     // (parts already read come from memory), never remembered as missing.
-    document.body.dataset.seriesComplete = String(parts.every(Boolean));
-    if (parts.every(Boolean)) { if (S.series) S.store.put(key, S.series); clearTimeout(seriesRetry.timer); seriesRetry = { timer: 0, key: '', tries: 0, stopped: false }; }
+    const whole = parts.every((x) => x && !partialSeries.has(x));
+    document.body.dataset.seriesComplete = String(whole);
+    if (whole) { if (S.series) S.store.put(key, S.series); clearTimeout(seriesRetry.timer); seriesRetry = { timer: 0, key: '', tries: 0, stopped: false }; }
     else if (!S.usingSaved) retrySeries(key);
   }
   S.scrubber.setStatus('');
