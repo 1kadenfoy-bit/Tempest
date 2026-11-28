@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { HOME, YOU, dragChart, jump, pick, readings, settled, steady, type MapHandle } from './readings';
 import { useRecordedWeather } from './recorded';
@@ -106,6 +107,19 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   expect(errors).toEqual([]);
 });
 
+// Opens Save for offline and reads its day marks: the labels and where each sits on the strip.
+async function saveCardDays(page: Page) {
+  await page.click('#settings-button');
+  await page.locator('#save-data').click();
+  await expect(page.locator('.ofl-card')).toBeVisible();
+  const marks = page.locator('.ofl-days span');
+  await expect(marks.first()).toBeVisible();
+  const out = await marks.evaluateAll((els) => els.map((e) => ({ text: e.textContent ?? '', left: (e as HTMLElement).style.left })));
+  const ofl = page.locator('.ofl-card');
+  await ofl.screenshot({ path: `test-results/screens/save-card-days-${(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).replace('/', '-')}.png` });
+  return { labels: out.map((m) => m.text), lefts: out.map((m) => m.left) };
+}
+
 test('the phone’s time zone does not change the times or days shown', async ({ page, browser }) => {
   test.setTimeout(240_000);
   await page.goto(HOME);
@@ -113,6 +127,8 @@ test('the phone’s time zone does not change the times or days shown', async ({
   await page.click('#sheet-handle');
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
   const inBc = { ...(await readings(page)), cards: await page.locator('.details .card-title').allTextContents() };
+  const saveCardBc = await saveCardDays(page);
+  expect(saveCardBc.labels.length, 'the save card shows day labels').toBeGreaterThan(1);
 
   // The same app on a phone set to Tokyo time, on the same recorded weather and clock.
   const tokyo = await browser.newContext({
@@ -128,6 +144,8 @@ test('the phone’s time zone does not change the times or days shown', async ({
     await expect(other.locator('body')).toHaveAttribute('data-details', 'ready');
     const inTokyo = { ...(await readings(other)), cards: await other.locator('.details .card-title').allTextContents() };
     expect(inTokyo).toEqual(inBc);
+    // The Save for offline card puts its day marks at BC midnight, not the phone's.
+    expect(await saveCardDays(other)).toEqual(saveCardBc);
   } finally {
     await tokyo.close();
   }
