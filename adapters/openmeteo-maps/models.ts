@@ -83,8 +83,8 @@ export const MODELS: Record<ModelId, ModelSpec> = {
   },
 };
 
-/** The fallback chain, in order: each takes over where the one before ends or is missing. */
-export const CHAIN: ModelId[] = ['hrdps', 'rdps', 'gdps'];
+// The fallback chains (HRDPS, then RDPS, then GDPS over BC) are in the source
+// catalogue (./catalogue.ts, CHAINS); the picker chooses one for the area.
 
 export const modelForMapModel = (m: string): ModelSpec | undefined => Object.values(MODELS).find((x) => x.mapModel === m || x.profileMapModel === m);
 
@@ -109,5 +109,26 @@ export const originators = {
     licence: 'CC BY 4.0',
     attribution: 'Copyright © ECMWF',
     link: 'https://www.ecmwf.int/en/forecasts/datasets/open-data',
+  },
+  // The makers of the catalogue's US and European models (./catalogue.ts).
+  // Open-Meteo's licence page (read Dec 3, 2026, from its website's source)
+  // lists NOAA NCEP with a link to weather.gov's disclaimer (US government
+  // work, public domain) and DWD under CC BY with a link to DWD's copyright
+  // page, which asks for "Deutscher Wetterdienst" as the source.
+  noaa: {
+    id: 'noaa-models',
+    name: 'NOAA National Centers for Environmental Prediction',
+    provides: 'HRRR, RRFS and GFS forecast models (United States and the world)',
+    licence: 'Public domain (US government work)',
+    attribution: 'Forecast data from NOAA/NCEP',
+    link: 'https://www.weather.gov/disclaimer',
+  },
+  dwd: {
+    id: 'dwd-models',
+    name: 'Deutscher Wetterdienst',
+    provides: 'ICON-D2, ICON-EU and ICON forecast models (the Alps, Europe and the world)',
+    licence: 'CC BY 4.0',
+    attribution: 'Source: Deutscher Wetterdienst (DWD)',
+    link: 'https://www.dwd.de/EN/service/copyright/copyright_node.html',
   },
 } as const;

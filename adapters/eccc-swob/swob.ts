@@ -36,6 +36,7 @@
 
 import type { Box, Station, StationLatest, StationObservation } from '../../core/stations/stations';
 import { newest } from '../../core/stations/stations';
+import { CANADA } from '../../core/sources/areas';
 
 export const source = {
   id: 'eccc-swob',
@@ -46,6 +47,11 @@ export const source = {
   licence: 'Open Government Licence – Canada (ECCC stations); partner stations: their own notice, shown with each station',
   attribution: 'Contains information from Environment and Climate Change Canada (surface weather observations)',
   link: 'https://eccc-msc.github.io/open-data/msc-data/obs_station/readme_obs_insitu_en',
+  kind: 'stations',
+  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth'],
+  area: CANADA,
+  time: { kind: 'observed', stepMinutes: 60 },
+  gridKm: null,
   offline: false,
 } as const;
 

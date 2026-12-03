@@ -19,6 +19,7 @@
 
 import type { IssuedAlert } from '../../core/alerts/alerts';
 import { date, str } from '../read-json';
+import { CANADA } from '../../core/sources/areas';
 
 export const source = {
   id: 'eccc-alerts',
@@ -31,6 +32,11 @@ export const source = {
   attribution: 'Contains information from Environment and Climate Change Canada (public weather alerts)',
   // The collection's own canonical link (its metadata, Nov 17, 2026).
   link: 'https://eccc-msc.github.io/open-data/msc-data/readme_en',
+  kind: 'alerts',
+  variables: ['weather alerts'],
+  area: CANADA,
+  time: { kind: 'issued' },
+  gridKm: null,
   offline: false,
 } as const;
 

@@ -21,6 +21,7 @@
 // Online only: GeoMet asks not to be bulk-copied.
 import type { GridField, PointSeries } from '../../core/vocabulary';
 import { readGeoTiff } from './geotiff';
+import { CANADA_AND_US } from '../../core/sources/areas';
 
 export const source = {
   id: 'eccc-raqdps',
@@ -30,6 +31,12 @@ export const source = {
   licence: 'Open Government Licence – Canada',
   attribution: 'Contains information from Environment and Climate Change Canada (RAQDPS FireWork)',
   link: 'https://eccc-msc.github.io/open-data/msc-data/nwp_raqdps/readme_raqdps_en/',
+  kind: 'air-model',
+  variables: ['pm2_5', 'pm2_5_smoke'],
+  // RAQDPS runs on the regional (North American) grid; declared as Canada and the US.
+  area: CANADA_AND_US,
+  time: { kind: 'forecast', reachHours: 72, stepMinutes: 60, perDay: 2 },
+  gridKm: 10,
   offline: false,
 } as const;
 

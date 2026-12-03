@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { pick, pickModels } from '../../core/sources/catalogue';
+import { areaContains } from '../../core/sources/area';
+import { ADAPTER_SOURCES, OTHER_SOURCES, WEATHER_BOX, autoChain, catalogue } from './catalogue';
+import fillsText from '../weather/fills.ts?raw';
+import { TEMPERATURE_PROFILE, modelEntries } from '../../adapters/openmeteo-maps/catalogue';
+import { MODELS } from '../../adapters/openmeteo-maps/models';
+import { credits } from '../sources/credits';
+
+// Every adapter file that declares a source, read as text (as the credits test does).
+const adapterFiles = import.meta.glob('../../adapters/*/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const declared = Object.entries(adapterFiles)
+  .filter(([path]) => !path.endsWith('.test.ts'))
+  .flatMap(([path, text]) => {
+    const m = /export const source = \{\s*id: '([^']+)'/.exec(text);
+    return m ? [{ path, id: m[1]! }] : [];
+  });
+
+const ids = (l: { id: string }[]) => l.map((s) => s.id);
+const models = (lon: number, lat: number, needs: string[] = []) => ids(pickModels(catalogue(), { where: { lon, lat }, needs }));
+const NOW = new Date('2026-12-03T12:00:00Z');
+
+describe('the source catalogue', () => {
+  it('lists every adapter that declares a source', () => {
+    const listed = new Set(ADAPTER_SOURCES.map((s) => s.id));
+    expect(declared.length).toBeGreaterThanOrEqual(15);
+    for (const d of declared) expect(listed, `${d.path} declares ${d.id}`).toContain(d.id);
+  });
+
+  it('gives every source a kind, an area, a time, a sharpness and the offline flag, next to its licence', () => {
+    for (const s of catalogue().sources) {
+      expect(s.kind, s.id).toBeTruthy();
+      expect(s.variables.length, s.id).toBeGreaterThan(0);
+      expect(s.area.world || s.area.rings.length > 0, `${s.id} has an area`).toBe(true);
+      expect(s.time.kind, s.id).toBeTruthy();
+      expect(s.gridKm === null || s.gridKm > 0, s.id).toBe(true);
+      expect(typeof s.offline, s.id).toBe('boolean');
+      expect(s.licence, s.id).not.toBe('');
+      expect(s.attribution, s.id).not.toBe('');
+      expect(s.link, s.id).toMatch(/^https:\/\//);
+    }
+    expect(new Set(catalogue().sources.map((s) => s.id)).size).toBe(catalogue().sources.length);
+  });
+
+  it('declares the areas the task names', () => {
+    const area = (id: string) => catalogue().sources.find((s) => s.id === id)!.area.name;
+    expect(area('eccc-radar')).toBe('Canada and the United States');
+    for (const id of ['eccc-alerts', 'eccc-swob', 'avcan-weather', 'eccc-aqhi', 'eccc-hrdpa', 'avalanche-canada', 'avalanche-canada-min', 'avalanche-canada-ates']) expect(area(id), id).toBe('Canada');
+    for (const id of ['bc-wildfire', 'bc-geonames', 'bc-terrain-zones', 'sentinel-2-cloudless']) expect(area(id), id).toBe('British Columbia');
+    for (const id of ['openmeteo-maps', 'openmeteo-api', 'openmeteo-air', 'mapterhorn']) expect(area(id), id).toBe('The world');
+    expect(OTHER_SOURCES.length).toBe(4);
+  });
+
+  it('reads the models’ outlines from the starter library', () => {
+    const byId = new Map(modelEntries().map((m) => [m.id, m]));
+    expect(byId.get('gdps')!.area.world).toBe(true);
+    expect(byId.get('gfs')!.area.world).toBe(true);
+    expect(byId.get('icon')!.area.world).toBe(true);
+    const hrdps = byId.get('hrdps')!.area;
+    const rdps = byId.get('rdps')!.area;
+    const hrrr = byId.get('hrrr')!.area;
+    const d2 = byId.get('icon-d2')!.area;
+    const eu = byId.get('icon-eu')!.area;
+    expect(areaContains(hrdps, -122.95, 50.12)).toBe(true); // Whistler
+    expect(areaContains(hrdps, -111.6, 40.6)).toBe(false); // the Wasatch
+    expect(areaContains(rdps, -149.9, 61.2)).toBe(true); // Anchorage
+    expect(areaContains(rdps, 7.75, 46.0)).toBe(false); // RDPS's ring goes round the pole: closed over it, Europe stays out
+    expect(areaContains(rdps, 0, 89.5)).toBe(true);
+    expect(areaContains(hrrr, -111.6, 40.6)).toBe(true);
+    expect(areaContains(d2, 7.75, 46.0)).toBe(true); // Zermatt
+    expect(areaContains(d2, 18.9, 69.6)).toBe(false); // Tromsø
+    expect(areaContains(eu, 18.9, 69.6)).toBe(true);
+  });
+
+  it('carries the height data each model’s files hold', () => {
+    const byId = new Map(modelEntries().map((m) => [m.id, m]));
+    expect(byId.get('hrdps')!.variables).toContain(TEMPERATURE_PROFILE);
+    expect(byId.get('ecmwf')!.variables).not.toContain(TEMPERATURE_PROFILE);
+    expect(byId.get('hrrr')!.profileLevels).not.toContain(985);
+    expect(byId.get('icon-d2')!.profileLevels).toEqual([1000, 950, 850, 700, 600]);
+    // The new models are catalogue entries only: no menu shows them yet.
+    expect(modelEntries().filter((m) => m.shown).map((m) => m.id).sort()).toEqual(Object.keys(MODELS).sort());
+  });
+});
+
+describe('the picker on the real catalogue', () => {
+  it('over BC gives today’s chain: HRDPS, then RDPS, then GDPS', () => {
+    // The same box the weather is drawn in (app/weather/fills.ts, read as text so the map code need not load).
+    const m = /export const BC_BOX[^=]*= \[([^\]]+)\]/.exec(fillsText);
+    expect(m && m[1]!.split(',').map(Number)).toEqual(WEATHER_BOX);
+    expect(autoChain()).toEqual(['hrdps', 'rdps', 'gdps']);
+    // Every BC place too, and with the profile the temperature and wind layers need.
+    for (const [lon, lat] of [[-122.95, 50.12], [-118.2, 51.0], [-115.06, 49.5], [-122.7, 58.8], [-133.7, 59.58], [-132.1, 53.25], [-123.37, 48.43], [-127.0, 55.0]] as const) {
+      expect(models(lon, lat), `${lon},${lat}`).toEqual(['hrdps', 'rdps', 'gdps']);
+      expect(models(lon, lat, [TEMPERATURE_PROFILE]), `${lon},${lat}`).toEqual(['hrdps', 'rdps', 'gdps']);
+    }
+  });
+
+  it('hands over in time over BC as the HRDPS card says: RDPS after 48 h, GDPS after 84 h', () => {
+    const at = (h: number) => ids(pickModels(catalogue(), { where: { box: WEATHER_BOX }, time: new Date(NOW.getTime() + h * 3_600_000), now: NOW }));
+    expect(at(6)[0]).toBe('hrdps');
+    expect(at(60)[0]).toBe('rdps');
+    expect(at(120)[0]).toBe('gdps');
+  });
+
+  it('puts Canada’s models first where they reach into the US', () => {
+    expect(models(-121.8, 48.78)[0]).toBe('hrdps'); // Mount Baker
+  });
+
+  it('gives HRRR, then RRFS (NAM’s successor), then GFS, in the rest of the US', () => {
+    expect(models(-111.6, 40.6)).toEqual(['hrrr', 'rrfs', 'gfs', 'gdps']); // the Wasatch
+    expect(models(-106.0, 39.6)).toEqual(['hrrr', 'rrfs', 'gfs', 'gdps']); // Colorado
+  });
+
+  it('gives ICON-D2, then ICON-EU, then ICON in the Alps; ICON-EU in the rest of Europe', () => {
+    expect(models(7.75, 46.0)).toEqual(['icon-d2', 'icon-eu', 'icon', 'gdps']); // Zermatt
+    expect(models(18.9, 69.6)).toEqual(['icon-eu', 'icon', 'gdps']); // Tromsø
+  });
+
+  it('gives RDPS, then GDPS, in Alaska; GDPS everywhere else', () => {
+    expect(models(-149.9, 61.2)).toEqual(['rdps', 'gdps']);
+    expect(models(-70.0, -33.0)).toEqual(['gdps']); // the Andes
+    expect(models(86.9, 27.98)).toEqual(['gdps']); // Everest
+  });
+
+  it('never picks ECMWF IFS by itself: it stays a choice for precipitation', () => {
+    for (const [lon, lat] of [[-122.95, 50.12], [7.75, 46.0], [86.9, 27.98]] as const) expect(models(lon, lat)).not.toContain('ecmwf');
+  });
+
+  it('gives every station network, avalanche service and alert source with data for the place', () => {
+    const at = (kind: Parameters<typeof pick>[1]['kind'], lon: number, lat: number) => ids(pick(catalogue(), { kind, where: { lon, lat } }));
+    expect(at('stations', -122.95, 50.12)).toEqual(['eccc-swob', 'avcan-weather']);
+    expect(at('avalanche', -122.95, 50.12)).toEqual(['avalanche-canada']);
+    expect(at('alerts', -122.95, 50.12)).toEqual(['eccc-alerts']);
+    expect(at('radar', -111.6, 40.6)).toEqual(['eccc-radar']);
+    expect(at('stations', -111.6, 40.6)).toEqual([]);
+    expect(at('fires', -115.57, 51.18)).toEqual([]); // Banff: BC Wildfire stops at the border
+    expect(at('air-model', -122.95, 50.12)).toEqual(['eccc-raqdps', 'openmeteo-air']);
+    expect(at('air-model', 7.75, 46.0)).toEqual(['openmeteo-air']);
+  });
+
+  it('credits the new models’ makers', () => {
+    const names = credits().map((c) => `${c.name} ${c.attribution}`).join(' | ');
+    expect(names).toContain('NOAA');
+    expect(names).toContain('Deutscher Wetterdienst');
+  });
+});

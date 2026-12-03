@@ -9,6 +9,7 @@
 // call per 10, per place. `cell_selection=nearest` reads the nearest model
 // cell, as the app reads the map files, so both agree for the same run.
 import type { PointSeries, VariableName } from '../../core/vocabulary';
+import { WORLD } from '../../core/sources/area';
 
 export const source = {
   id: 'openmeteo-api',
@@ -18,6 +19,11 @@ export const source = {
   licence: 'CC BY 4.0',
   attribution: 'Weather data by Open-Meteo.com (CC BY 4.0), from Environment and Climate Change Canada models',
   link: 'https://open-meteo.com/',
+  kind: 'forecast-service',
+  variables: ['point forecasts of every Open-Meteo model in the catalogue'],
+  area: WORLD,
+  time: { kind: 'forecast' },
+  gridKm: null,
   offline: false,
   terms: 'Free for non-commercial use; 10,000 calls a day; no uptime guarantee.',
 } as const;

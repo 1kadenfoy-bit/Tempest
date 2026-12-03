@@ -5,6 +5,8 @@
 // README: the raw S3 bucket is open to any site (CORS *). The official
 // data-spatial.open-meteo.com host only answers *.open-meteo.com pages.
 
+import { WORLD } from '../../core/sources/area';
+
 export const source = {
   id: 'openmeteo-maps',
   name: 'Open-Meteo gridded map files',
@@ -13,6 +15,11 @@ export const source = {
   licence: 'CC BY 4.0',
   attribution: 'Weather data by Open-Meteo.com (CC BY 4.0), from Environment and Climate Change Canada models',
   link: 'https://open-meteo.com/',
+  kind: 'forecast-service',
+  variables: ['grid fields of every Open-Meteo model in the catalogue'],
+  area: WORLD,
+  time: { kind: 'forecast' },
+  gridKm: null,
   offline: true,
   terms: 'Free for non-commercial use; no uptime guarantee.',
 } as const;

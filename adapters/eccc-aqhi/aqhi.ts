@@ -16,6 +16,7 @@
 //   Valley, South Okanagan), the nearest about 83 km away.
 import type { AqhiForecast, AqhiObserved } from '../../core/air/state';
 import { kmBetween } from '../../core/air/fires';
+import { CANADA } from '../../core/sources/areas';
 
 export const source = {
   id: 'eccc-aqhi',
@@ -25,6 +26,11 @@ export const source = {
   licence: 'Open Government Licence – Canada',
   attribution: 'Contains information from Environment and Climate Change Canada (AQHI)',
   link: 'https://api.weather.gc.ca/collections/aqhi-observations-realtime',
+  kind: 'air-index',
+  variables: ['AQHI'],
+  area: CANADA,
+  time: { kind: 'issued', stepMinutes: 60 },
+  gridKm: null,
   offline: false,
 } as const;
 

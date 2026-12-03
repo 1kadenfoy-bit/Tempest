@@ -180,6 +180,7 @@
         "core/store/**",
         "core/time/**",
         "core/geo/grid-request*",
+        "core/sources/**",
         "core/offline/**",
         "core/region-file/**",
         "app/data/**",

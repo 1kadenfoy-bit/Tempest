@@ -40,6 +40,42 @@ For BC mountains the working stack is HRDPS for the next 48 hours, RDPS to day 3
 | 8 | [HRDPS West (experimental)](https://eccc-msc.github.io/open-data/msc-data/nwp_hrdps/readme_hrdps-datamart-alpha_en) | ECCC | 1 km | 48 h | 2 a day | Finest terrain detail over BC; experimental, on a test server |
 | 9 | [HRRR](https://wherobots.com/discover/hrrr/) | NOAA | 3 km | 18 to 48 h | Hourly | Rapid updates, but a US domain; only useful near the border |
 
+### Models by region (Dec 3, 2026)
+
+The source catalogue (`adapters/openmeteo-maps/catalogue.ts`; `docs/03-architecture.md`, "The resolver") holds these chains. The picker gives Canada's over BC, as before. The US and European models are catalogue entries only until Auto by area (`docs/tasks/globe.md`, task 6).
+
+| Region | Chain, finest first | Map files (surface; profile) | Grid | Reach | Runs a day | Maker |
+| --- | --- | --- | --- | --- | --- | --- |
+| Canada | HRDPS, RDPS, GDPS | `cmc_gem_hrdps`; `cmc_gem_rdps_10km`; `cmc_gem_gdps_15km` and `cmc_gem_gdps_15km_upper_level` | 2.5, 10, 15 km | 48 h, 84 h, 10 days | 4, 4, 2 | ECCC |
+| United States | HRRR, RRFS, GFS | `ncep_hrrr_conus`; `ncep_rrfs_conus`; `ncep_gfs013` and `ncep_gfs025` | 3, 3, 13 km (GFS profile 25 km) | 18 h (48 h from the 00, 06, 12, 18 Z runs), 84 h, 16 days | 24, 4, 4 | NOAA NCEP |
+| Europe | ICON-D2, ICON-EU, ICON | `dwd_icon_d2`; `dwd_icon_eu`; `dwd_icon` | 2, 7, 13 km | 48 h, 5 days, 7.5 days | 8, 8, 4 | DWD |
+| World | GDPS | as above | 15 km | 10 days | 2 | ECCC |
+
+- **Areas.** Each model's outline is its grid's, read from the starter library. HRDPS reaches into the northern US (Seattle, Mount Baker, New England): there Canada's chain leads. RDPS's square grid reaches over the North Pole into Europe north of about 49° N; there ICON-EU's sharper grid wins.
+- **NAM 3 km.** It is not in the map files (no `latest.json`, nothing under `data_spatial/`); NOAA retired it on Nov 3, 2026. Its successor **RRFS** fits between HRRR and GFS instead: 3 km on HRRR's grid, 84 h, four runs a day, the full profile. It is in the map files and the point service (`ncep_rrfs_conus`), and new: operational since Nov 3, 2026.
+- **ICON's files were old again.** On the evening of Dec 3 the newest ICON-D2, ICON-EU and ICON runs in the map files were from Nov 30, as on the morning. A run that old must count as missing (task 6).
+- **NOAA and DWD credits.** NOAA's forecasts are a US government work, in the public domain (weather.gov disclaimer, which Open-Meteo's licence page links). DWD's are CC BY 4.0 with "Deutscher Wetterdienst" as the source (Open-Meteo's licence page; DWD's copyright page could not be reached from the build machine). Both are in the credits.
+
+#### Height data (temperature, height and humidity on pressure levels)
+
+The temperature and wind layers need the profile on the app's 14 levels, 1015 to 600 hPa (`core/vocabulary.ts`). Read Dec 3, 2026 from each model's newest `latest.json` in the map files:
+
+| Model | Levels in the files | The app's levels missing | Wind stored as |
+| --- | --- | --- | --- |
+| HRDPS | 28 | none | speed and direction |
+| RDPS | 31 | none | speed and direction |
+| GDPS (upper-level files, every 3 h) | 31 | none | speed and direction |
+| HRRR | 39 | 1015, 985, 970 | east and north parts |
+| RRFS | 39 | 1015, 985, 970 | speed and direction |
+| GFS (only in `ncep_gfs025`; `ncep_gfs013` has none) | 44 | 1015, 985, 970 | east and north parts |
+| ICON-D2 | 11 (200 to 1000 hPa) | 1015, 985, 970, 925, 900, 875, 800, 750, 650: keeps only 1000, 950, 850, 700, 600 | east and north parts |
+| ICON-EU | 17 | 1015, 985, 970, 875, 750, 650 | east and north parts |
+| ICON | 18 | 1015, 985, 970, 875, 750, 650 | east and north parts |
+| ECMWF IFS | none | all (precipitation only) | speed and direction |
+
+- **What it means for task 8.** Every new model has a profile, but on fewer levels near the ground. Terrain correction must then work from the levels a model has (not yet checked in `core/temperature/`); with ICON-D2's five levels below 4 km it will be coarser. The reader turns east and north parts into speed and direction (the starter library's derivation rules), so wind needs no change.
+- **The point forecast service.** Its server code (open-meteo on GitHub, read Dec 3) gives HRRR 39 pressure levels (temperature, height, humidity, wind), GFS 44, and pressure-level variables for the ICON family; ICON-D2 answered with height data at 46.5° N 8° E on Dec 3. A live call on Dec 3 (`gfs_seamless`, the Wasatch) returned temperature and height at 700 and 850 hPa for 10 days. The other models could not be called live: the free daily limit was spent on the build machine. Point-service names: `gfs_hrrr`, `ncep_rrfs_conus`, `gfs_global`, `icon_d2`, `icon_eu`, `icon_global`.
+
 ### Ensembles, for probability layers
 
 | Rank | Ensemble | Members | Grid | Range | Notes |
@@ -400,6 +436,8 @@ Most sources only ask for attribution. The ones below carry extra terms; record 
 | Open-Meteo | Free for non-commercial use within the rate limits; CC BY 4.0 attribution; no uptime guarantee |
 | ECCC GeoMet and Datamart | Free and anonymous with attribution; no bulk retrieval of WMS tiles |
 | ECMWF open data | CC BY 4.0 since 1 Oct 2025 |
+| NOAA NCEP models (HRRR, RRFS, GFS) | US government work, public domain; credited "Forecast data from NOAA/NCEP" |
+| DWD models (ICON-D2, ICON-EU, ICON) | CC BY 4.0; credited "Source: Deutscher Wetterdienst (DWD)" |
 | Open-Meteo weather-map-layer | GPL-2.0: sharing the app may oblige sharing its source |
 | WeatherLayers GL; maplibre-gl-wind | MPL-2.0; MIT |
 | OpenStreetMap | ODbL with attribution |
