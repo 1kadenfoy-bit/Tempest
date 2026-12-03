@@ -82,9 +82,10 @@ test('theme: light from the tokens, remembered; credits from the sources', async
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await background(page)).toBe('rgba(255, 255, 255, 0.96)');
   expect(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content)).toBe('#E6EAE2');
-  // The map's ground follows the theme.
+  // The map's ground follows the theme: the light ground token (#E6EAE2) in grey, since the
+  // app opens on a condition layer and the map is grey under it (Kaden's maps rule 24, Dec 3).
   const ground = await page.evaluate(() => String((window as unknown as { tempestMap: { getPaintProperty(l: string, p: string): unknown } }).tempestMap.getPaintProperty('background', 'background-color')));
-  expect(ground.toLowerCase()).toBe('#e6eae2');
+  expect(ground.toLowerCase()).toBe('#e9e9e9');
 
   // Credits: generated from each source's metadata.
   // Folded away at the bottom until asked for.

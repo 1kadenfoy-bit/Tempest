@@ -271,5 +271,5 @@ export async function applyIconGrey(map: MapLibreMap, theme: Theme): Promise<voi
     }
   }
   // Not loaded yet (the sprite is still on its way): the next rest of the map tries again.
-  if (found) iconsDone = key;
+  if (found) { iconsDone = key; map.triggerRepaint(); }
 }
