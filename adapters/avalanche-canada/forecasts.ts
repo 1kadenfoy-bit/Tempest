@@ -25,6 +25,7 @@
 
 import { BANDS, localDate, rating, type AvalancheProblem, type Bulletin, type BulletinDay, type ForecastRegion } from '../../core/avalanche/danger';
 import { arr, date, obj, str } from '../read-json';
+import { CANADA } from '../../core/sources/areas';
 
 export const source = {
   id: 'avalanche-canada',
@@ -36,6 +37,11 @@ export const source = {
   attribution: 'Avalanche forecasts by Avalanche Canada and its partners (Parks Canada, Kananaskis Country, Avalanche Québec)',
   link: 'https://avalanche.ca/api-docs',
   terms: 'A public API with no stated limits; the website’s Terms of Use (avalanche.ca/terms-of-use) say its material may not be reproduced without written consent. Shown as issued, online only.',
+  kind: 'avalanche',
+  variables: ['danger ratings', 'avalanche problems', 'forecast regions'],
+  area: CANADA,
+  time: { kind: 'issued', perDay: 1 },
+  gridKm: null,
   offline: false,
 } as const;
 

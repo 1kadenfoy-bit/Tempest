@@ -8,6 +8,8 @@
 // sooner). TIME is the end of the 6 hours, every 6 h at 00, 06, 12, 18 UTC,
 // for the past 30 days. Online only: GeoMet asks that it not be bulk-copied.
 
+import { CANADA } from '../../core/sources/areas';
+
 export const source = {
   id: 'eccc-hrdpa',
   name: 'ECCC precipitation analysis (HRDPA)',
@@ -16,6 +18,11 @@ export const source = {
   licence: 'Open Government Licence – Canada',
   attribution: 'Contains information from Environment and Climate Change Canada (HRDPA)',
   link: 'https://eccc-msc.github.io/open-data/msc-data/nwp_hrdpa/readme_hrdpa_en',
+  kind: 'observed-precipitation',
+  variables: ['precipitation'],
+  area: CANADA,
+  time: { kind: 'observed', pastHours: 48, stepMinutes: 360, perDay: 4 },
+  gridKm: 2.5,
   offline: false,
 } as const;
 

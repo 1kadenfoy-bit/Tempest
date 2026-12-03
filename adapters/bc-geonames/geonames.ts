@@ -24,6 +24,7 @@
 //   Columbia.
 
 import { expandQuery, type Place, type PlaceKind } from '../../core/search/search';
+import { BC } from '../../core/sources/areas';
 
 export const source = {
   id: 'bc-geonames',
@@ -34,6 +35,11 @@ export const source = {
   attribution: 'Contains information licensed under the Open Government Licence – British Columbia (BC Geographical Names)',
   link: 'https://www2.gov.bc.ca/gov/content/governments/celebrating-british-columbia/historic-places/geographical-names',
   terms: 'Official names as the BC Geographical Names Office records them; asked only while searching',
+  kind: 'places',
+  variables: ['place names'],
+  area: BC,
+  time: { kind: 'fixed' },
+  gridKm: null,
   offline: false,
 } as const;
 

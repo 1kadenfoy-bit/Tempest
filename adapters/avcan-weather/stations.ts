@@ -35,6 +35,7 @@
 // if the phone's browser cannot read it, simply shows ECCC's stations alone.
 
 import type { Station, StationObservation } from '../../core/stations/stations';
+import { CANADA } from '../../core/sources/areas';
 
 export const source = {
   id: 'avcan-weather',
@@ -46,6 +47,11 @@ export const source = {
   attribution: 'Weather station data from Avalanche Canada',
   link: 'https://avalanche.ca/weather/stations',
   terms: 'https://avalanche.ca/terms-of-use',
+  kind: 'stations',
+  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth'],
+  area: CANADA,
+  time: { kind: 'observed', stepMinutes: 60 },
+  gridKm: null,
   offline: false,
 } as const;
 

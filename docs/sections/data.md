@@ -19,6 +19,7 @@ The exact list is `data` in `docs/sections/sections.json`.
 | Runs, the time line joining the models, the pin's series | `app/data/forecast.ts`, `app/data/profile-source.ts` |
 | Fetching politely and keeping answers | `app/data/api-cache.ts`, `kept-fetch.ts`, `connection.ts` |
 | Open-Meteo map files and point API, ECCC precipitation analysis | `adapters/openmeteo-maps/`, `adapters/openmeteo-api/`, `adapters/eccc-geomet/hrdpa*`, `render/openmeteo-starter/` |
+| The source catalogue and its picker (Data rule 4): what each source gives, where, when, how sharp, offline; the model chains | `core/sources/` (picker, areas), `app/data/catalogue.ts` (the list), each adapter's `source`, `adapters/openmeteo-maps/catalogue.ts` (the models); `docs/03-architecture.md`, "The resolver" and "How to add a source" |
 | Store, time, grid requests; the run timetable and retries (when to ask again, Data rule 1) | `core/store/`, `core/time/` (`run-schedule.ts`, `retry.ts`), `core/geo/grid-request*` |
 | Saved areas and the region file; the app's offline copy | `app/offline/`, `core/offline/`, `core/region-file/`, `public/sw.js` (stamped per build by `tools/stamp-sw.ts`, so each version installs whole) |
 | Recorded weather | `app/data/recorded.ts`, `app/data/recorded-replay.ts`, `public/recorded-sw.js`, `tools/record-weather.mjs`, `tools/record/`, `recorded/`; the workflow `.github/workflows/record-weather.yml` |
@@ -47,7 +48,9 @@ Example: plane routes.
 2. **New server:** Kaden must allow its host in the environment's network
    settings. Name the host.
 3. **An adapter** in `adapters/<source>/` turns it into one of the five
-   standard shapes (`docs/03-architecture.md`):
+   standard shapes (`docs/03-architecture.md`, "How to add a source"):
+   - its `source` declares its kind, variables, area, time, sharpness and
+     offline use for the source catalogue (`app/data/catalogue.ts`);
    - it carries the source's licence and attribution as metadata (the credits
      screen is built from it);
    - it comes with recorded answers in `fixtures/` and unit tests.

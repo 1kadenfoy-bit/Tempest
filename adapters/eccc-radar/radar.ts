@@ -16,6 +16,8 @@
 //   20 km away, so its answer is used only when it is next to the pin.
 // - ECCC's usage policy prohibits bulk downloading of WMS tiles: online only.
 
+import { CANADA_AND_US } from '../../core/sources/areas';
+
 export const source = {
   id: 'eccc-radar',
   name: 'ECCC radar composite',
@@ -25,6 +27,12 @@ export const source = {
   attribution: 'Contains information from Environment and Climate Change Canada (radar composite)',
   link: 'https://eccc-msc.github.io/open-data/msc-data/obs_radar/readme_radar_geomet_en',
   terms: 'Bulk downloading of GeoMet map tiles is prohibited, so radar is shown online only and is never saved.',
+  kind: 'radar',
+  variables: ['radar rain rate', 'radar snow rate', 'radar precipitation type'],
+  // The North American composite: its published box is 170° W to 50° W, 17° N to 67° N (GetCapabilities, Dec 3, 2026).
+  area: CANADA_AND_US,
+  time: { kind: 'observed', pastHours: 3, stepMinutes: 6 },
+  gridKm: 1,
   offline: false,
 } as const;
 

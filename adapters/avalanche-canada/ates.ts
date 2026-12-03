@@ -36,6 +36,7 @@
 // types only, so tools/ates-index.mjs can load it in Node directly.
 
 import type { AtesArea, AtesPoint, AtesPointKind, AtesRating, PolygonRings, Position } from '../../core/avalanche/ates';
+import { CANADA } from '../../core/sources/areas';
 
 export const source = {
   id: 'avalanche-canada-ates',
@@ -47,6 +48,11 @@ export const source = {
   attribution: 'Avalanche terrain ratings by Avalanche Canada (ATES areas from the Trip Planner)',
   link: 'https://avalanche.ca/planning/trip-planner',
   terms: 'The website’s Terms of Use (avalanche.ca/terms-of-use) say its material may not be reproduced without written consent; shown unchanged, with a link to the Trip Planner.',
+  kind: 'avalanche-terrain',
+  variables: ['terrain ratings'],
+  area: CANADA,
+  time: { kind: 'fixed' },
+  gridKm: null,
   offline: true,
 } as const;
 

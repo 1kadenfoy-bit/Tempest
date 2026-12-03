@@ -85,17 +85,51 @@ Inside the app everything is SI units, UTC and plain latitude and longitude. Dis
 
 ### The resolver
 
-A layer never names a provider. It asks for "precipitation, this box, these times", and the resolver answers from a catalogue in which each source declares:
+A layer never names a provider. It asks for "precipitation, this box, these times", and the resolver answers from a catalogue. Since Dec 3, 2026 the catalogue and its picker are real (Data rule 4).
 
-- the variables and heights it carries
+**The catalogue** (`app/data/catalogue.ts`). Every source declares, next to its licence and attribution (`core/sources/catalogue.ts`, `SourceEntry`):
 
-- the area it covers and its grid spacing
+| Field | What it says | Example |
+| --- | --- | --- |
+| `kind` | What it gives | `model`, `stations`, `avalanche`, `alerts`, `radar`… |
+| `variables` | Vocabulary names, or plain names where there is none | `precipitation`, `temperature profile`; `danger ratings` |
+| `area` | Its outline (`core/sources/area.ts`) | Canada, BC, the world, or a model's grid outline |
+| `time` | Forecast reach, look-back, time step, runs a day | HRDPS: forecast, 48 h, hourly, 4 runs |
+| `gridKm` | How sharp; none for points and shapes | 2.5 |
+| `offline` | May be kept on the phone | Map files yes, radar no |
 
-- its time range, time step and latest run
+- **Adapters declare themselves.** Each adapter's `source` object carries these fields. The models' entries are in `adapters/openmeteo-maps/catalogue.ts`, their outlines read from the starter library through `render/openmeteo-starter/` (`domainOutline`). Sources without an adapter (terrain heights, the base map, the terrain zones, the satellite picture) are declared in `app/data/catalogue.ts`.
+- **The areas.** Canada, BC and the US are simplified outlines drawn by hand (`core/sources/areas.ts`): land borders within about 20 km, coasts 20 to 50 km out to sea. A model's outline is its grid's, so it is exact.
+- **The chains.** Models that hand over to each other, finest first: Canada (HRDPS, RDPS, GDPS), the US (HRRR, RRFS, GFS), Europe (ICON-D2, ICON-EU, ICON), and the world (GDPS). ECMWF IFS is in no chain: a choice for precipitation only.
 
-- whether it may be stored offline
+**The picker** (`core/sources/catalogue.ts`, pure, unit-tested). For a kind, a place or box and a time:
 
-It uses the chosen model where it covers the request, falls back along a set chain (HRDPS, then RDPS, then a global model) and marks the seam on screen. It answers from the on-device store first and the network second.
+- **Models** (and air-quality models): one chain, in hand-over order.
+  - **Which chain:** every chain with a regional model covering the place (for a box: 90% of it, so a sliver at the edge is left out). Kilometre-scale leads (4 km or finer) go first, and among them the chain's order decides: Canada's first, then the US, then Europe (Seattle gets HRDPS, not HRRR). Among coarser leads the finer wins (in northern Europe ICON-EU's 7 km beats RDPS, whose grid reaches over the pole). With none, the world chain.
+  - **Then the world model** (GDPS) as the last fallback, as today.
+  - **With a time:** models whose reach ends before it are left out, so the first one serves that time. The app's time line still joins the real runs (`core/time/timeline.ts`), marks the seams and names a missing model.
+- **One-of-a-kind sources** (stations, avalanche, alerts, fires…): every source with data for the place or box, and for the time (observations only look back).
+
+**In the app today.** The map is held to BC, so Auto asks the picker once for the weather's box (`autoChain()` in `app/data/catalogue.ts`) and gets HRDPS, RDPS, GDPS, as before. Unit tests prove it for the box and for places across BC. The new models are catalogue entries only: no menu shows them until Auto by area (`docs/tasks/globe.md`, task 6). Layers outside their sources' areas follow in task 10.
+
+### How to add a source
+
+1. **Check it first** (`docs/sections/data.md`, "How a new source joins"): terms, licence, attribution, limits, offline use, CORS. Write it in `docs/05-data-sources.md`. A new server needs Kaden's approval in the environment's network settings.
+2. **Another Open-Meteo model:** one entry in `DECLARED` in `adapters/openmeteo-maps/catalogue.ts` (map-file name, point-service name, grid, reach, runs, the profile levels its files carry, how wind is stored), and its place in a chain in `CHAINS`. The outline comes from the starter library. A new maker also gets an entry in `originators` (`adapters/openmeteo-maps/models.ts`), which puts it in the credits.
+3. **Anything else:** an adapter in `adapters/<source>/` that turns the answers into the standard shape for its kind (the five shapes above; stations in `core/stations/`, bulletins in `core/avalanche/`), with recorded answers in `fixtures/` and unit tests.
+4. **Its `source` declaration:** `id` first, then name, licence, attribution, link, and the catalogue fields (`kind`, `variables`, `area`, `time`, `gridKm`, `offline`). Use an area from `core/sources/areas.ts` or add one there, with test places inside and outside it in `core/sources/catalogue.test.ts`.
+5. **List it** in `app/data/catalogue.ts` and in `app/sources/credits.ts`. Unit tests fail until both list every adapter.
+6. **Show it** only when it works: a layer, a station network or a model appears in the app once the screen that uses it is ready (Design rules).
+
+### The standard formats outside Canada
+
+Checked Dec 3, 2026, for an American or European source:
+
+- **Stations** (`core/stations/`): nothing Canadian built in. Any network fits: its own id, provider name, attribution and link per station; metric values; missing values as none, never zero. Stale after 2 hours, which suits hourly networks.
+- **Avalanche bulletins** (`core/avalanche/`):
+  - **American centres** (avalanche.org) fit as they are: the same North American danger scale, colours and three elevation bands. Only the band words differ ("Near Treeline" where Avalanche Canada says "Treeline"), so a bulletin should carry the issuer's own band names when the first American source is added.
+  - **European services** (EAWS) do not fit yet. They rate above and below an elevation they choose (for example above and below 2,200 m) instead of three bands, and use the European scale's own colours. A European source needs the bulletin to carry its elevation split and its issuer's colours, shown as issued (Data rules). Not built now: there is no second source yet (Architecture rules: no interface without two real implementations).
+  - Already general: the bulletin's own time zone, the issuer's own words for ratings, problems and advice, and region outlines joined by id.
 
 ### What adding a source costs
 
@@ -106,7 +140,7 @@ It uses the chosen model where it covers the request, falls back along a set cha
 | A new kind of data, such as waves | New vocabulary entries, usually a new layer | None in existing layers |
 | A one-off source, such as avalanche forecasts | One adapter; the resolver has a single candidate | Its own layer only |
 
-A new model appears in the source menu of every layer whose needs it meets. A derived layer lists it only if it supplies the inputs: terrain-corrected temperature needs a temperature profile.
+A new model appears in the source menu of every layer whose needs it meets, once the app shows it (`shown` in its catalogue entry; until task 6 only HRDPS, RDPS, GDPS and ECMWF IFS). A derived layer lists it only if it supplies the inputs: terrain-corrected temperature needs a temperature profile.
 
 ### Transforms
 

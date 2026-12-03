@@ -35,9 +35,24 @@ export default tseslint.config(
       'no-restricted-globals': ['error', 'window', 'document', 'navigator', 'localStorage'],
     },
   },
-  // The GPL-2.0 starter library is only reachable through render/.
+  // The PMTiles writer (saved areas) borrows the file format's tile numbering
+  // (zxyToTileId, pure arithmetic) from the pmtiles package: allowed there only.
   {
-    files: ['app/**/*.ts', 'layers/**/*.ts', 'adapters/**/*.ts', 'core/**/*.ts'],
+    files: ['core/pmtiles/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          { group: ['**/app/**', '**/layers/**', '**/render/**', '**/adapters/**'], message: 'core must not import UI, layers, renderer or adapters.' },
+          { group: ['maplibre-gl', '@openmeteo/*'], message: 'core must not import map or provider libraries.' },
+        ],
+      }],
+    },
+  },
+  // The GPL-2.0 starter library is only reachable through render/. (Core's own
+  // block above already forbids it; listing core here too replaced that block's
+  // rule, so core's import rules went unchecked until Dec 3, 2026.)
+  {
+    files: ['app/**/*.ts', 'layers/**/*.ts', 'adapters/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [

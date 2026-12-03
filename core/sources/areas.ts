@@ -1,0 +1,100 @@
+// The areas sources declare, besides the model outlines the starter library
+// gives (adapters/openmeteo-maps/catalogue.ts). Drawn by hand, simplified:
+// - land borders (the 49th parallel, the Great Lakes, Maine, the Alaska
+//   panhandle, the Rockies' divide) within about 20 km;
+// - coasts run 20 to 50 km out to sea, so no shore falls outside.
+// Enough to say which country's or province's data a place can have; not a
+// map. Corners are [longitude, latitude].
+import { union, type Area, type Ring } from './area';
+
+/** The Alaska panhandle border, from the Yukon–BC–Alaska corner (60° N) south to Portland Canal. */
+const PANHANDLE: Ring = [
+  [-139.05, 60.0], [-137.53, 58.9], [-136.5, 59.45], [-135.5, 59.8], [-135.15, 59.62], [-134.4, 59.25],
+  [-133.6, 58.75], [-133.25, 58.4], [-132.5, 57.6], [-131.85, 56.75], [-130.8, 56.3], [-130.0, 55.92],
+  [-130.1, 55.25], [-130.6, 54.7],
+];
+
+/** BC's coast, offshore, from Dixon Entrance round Haida Gwaii and Vancouver Island to Juan de Fuca Strait. */
+const BC_COAST: Ring = [
+  [-133.3, 54.5], [-133.6, 53.9], [-133.2, 52.8], [-131.0, 51.6], [-129.0, 50.6], [-126.3, 49.0], [-125.2, 48.45],
+];
+
+/** Canada and the lower 48, west to east: Juan de Fuca Strait, the 49th parallel, the lakes, the St Lawrence, Maine. */
+const CANADA_US: Ring = [
+  [-124.75, 48.5], [-123.3, 48.25], [-123.15, 48.7], [-123.32, 49.0], [-95.15, 49.0], [-95.15, 49.38],
+  [-94.7, 48.75], [-93.0, 48.62], [-92.0, 48.35], [-90.8, 48.2], [-89.6, 48.0], [-88.4, 48.3], [-86.0, 47.6],
+  [-84.8, 46.7], [-84.4, 46.5], [-83.6, 46.0], [-83.0, 45.8], [-82.5, 45.3], [-82.3, 44.0], [-82.42, 43.0],
+  [-82.5, 42.6], [-83.15, 42.0], [-82.7, 41.68], [-81.5, 42.0], [-79.8, 42.5], [-78.92, 42.85], [-79.05, 43.25],
+  [-78.0, 43.6], [-76.9, 43.65], [-76.4, 44.1], [-75.9, 44.3], [-74.7, 45.0], [-71.5, 45.0], [-71.0, 45.3],
+  [-70.25, 45.9], [-70.0, 46.7], [-69.2, 47.45], [-68.3, 47.3], [-67.8, 47.1], [-67.8, 45.7], [-67.4, 45.15],
+  [-66.95, 44.8], [-67.1, 44.4],
+];
+
+/** BC's border with Alberta: the Rockies' divide from 49° N to 120° W, then 120° W north to 60° N. */
+const BC_ALBERTA: Ring = [
+  [-114.07, 49.0], [-114.7, 49.6], [-115.3, 50.6], [-116.3, 51.45], [-117.3, 52.15], [-118.2, 52.6],
+  [-118.5, 52.9], [-119.5, 53.5], [-120.0, 53.8], [-120.0, 60.0],
+];
+
+const close = (ring: Ring): Ring => [...ring, ring[0]!];
+
+export const BC: Area = {
+  name: 'British Columbia',
+  rings: [close([
+    ...CANADA_US.slice(0, 4), ...BC_ALBERTA, ...PANHANDLE, ...BC_COAST,
+  ])],
+};
+
+export const CANADA: Area = {
+  name: 'Canada',
+  rings: [close([
+    [-141.0, 69.65], [-141.0, 60.3], ...PANHANDLE, ...BC_COAST, ...CANADA_US,
+    // Nova Scotia, Newfoundland and Labrador, offshore.
+    [-66.2, 43.2], [-63.0, 43.3], [-59.5, 43.8], [-57.5, 45.7], [-53.0, 46.4], [-52.3, 47.5], [-53.0, 49.5],
+    [-55.0, 51.5], [-55.3, 53.5], [-59.0, 55.5], [-61.5, 57.5], [-64.6, 60.4],
+    // Baffin Island and Ellesmere, on the line halfway to Greenland.
+    [-64.0, 62.0], [-62.5, 64.0], [-59.5, 66.5], [-63.5, 68.5], [-64.5, 70.5], [-68.5, 74.0], [-73.5, 76.0],
+    [-74.0, 78.0], [-70.5, 79.5], [-66.0, 81.0], [-61.5, 82.0], [-60.0, 82.5], [-60.0, 84.0],
+    // The Arctic Ocean, back to the Yukon–Alaska line.
+    [-141.0, 84.0],
+  ])],
+};
+
+/** The lower 48 states. */
+const CONUS: Area = {
+  name: 'The lower 48 states',
+  rings: [close([
+    ...CANADA_US,
+    // The Atlantic coast, offshore.
+    [-69.5, 42.0], [-71.5, 40.8], [-73.8, 39.5], [-75.4, 36.9], [-75.3, 35.2], [-80.5, 32.0], [-80.2, 28.5],
+    [-79.9, 25.0], [-81.8, 24.4], [-82.9, 24.6],
+    // The Gulf of Mexico.
+    [-83.2, 27.5], [-84.0, 29.5], [-88.5, 29.9], [-89.4, 28.8], [-91.5, 29.2], [-94.0, 29.3], [-97.0, 27.0], [-97.15, 25.95],
+    // Mexico, east to west.
+    [-98.3, 26.1], [-99.5, 27.5], [-100.9, 29.0], [-101.4, 29.8], [-102.7, 29.75], [-103.1, 29.0], [-104.5, 29.6],
+    [-104.9, 30.6], [-106.5, 31.78], [-108.2, 31.78], [-108.2, 31.33], [-111.07, 31.33], [-114.8, 32.5], [-117.1, 32.72],
+    // The Pacific coast, offshore.
+    [-117.8, 32.4], [-119.6, 33.2], [-120.8, 34.4], [-122.2, 36.5], [-123.3, 38.0], [-124.6, 40.4], [-124.8, 43.0],
+    [-124.4, 46.0], [-125.0, 48.4],
+  ])],
+};
+
+const ALASKA: Area = {
+  name: 'Alaska',
+  rings: [
+    close([
+      [-141.0, 69.65], [-141.0, 60.3], ...PANHANDLE, [-133.3, 54.5], [-134.5, 55.5], [-136.5, 57.0], [-139.0, 59.0],
+      [-144.0, 59.6], [-148.0, 59.0], [-152.5, 56.5], [-157.0, 55.0], [-162.0, 54.0], [-166.5, 53.3], [-172.0, 52.0],
+      [-180.0, 51.3], [-180.0, 56.0], [-171.5, 57.0], [-172.5, 63.5], [-168.97, 65.8], [-169.0, 68.9], [-166.0, 69.5],
+      [-161.0, 71.0], [-156.5, 71.6], [-150.0, 71.0],
+    ]),
+    // The western Aleutians, past the 180° line.
+    close([[172.0, 52.2], [180.0, 51.3], [180.0, 53.2], [172.0, 53.3]]),
+  ],
+};
+
+const HAWAII: Area = { name: 'Hawaii', rings: [close([[-160.6, 18.7], [-154.6, 18.7], [-154.6, 22.4], [-160.6, 22.4]])] };
+
+export const US: Area = union('The United States', CONUS, ALASKA, HAWAII);
+
+export const CANADA_AND_US: Area = union('Canada and the United States', CANADA, US);

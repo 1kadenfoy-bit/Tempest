@@ -7,7 +7,8 @@ import type { LayerSlots } from '../../layers/contract';
 import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { buildTimeline, orderFor, segmentAt } from '../../core/time/timeline';
 import { areaContains, areaParts } from '../../core/offline/saved-area';
-import { CHAIN, MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
+import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
+import { autoChain } from './catalogue';
 import { MODELS, fetchPointSeries } from '../../adapters/openmeteo-maps/point-series';
 import { fetchRunMetadata, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { fetchApiRun } from '../../adapters/openmeteo-api/point-series';
@@ -59,6 +60,10 @@ export function mapTime(t: Date): Date {
   return first && t < first ? first : t;
 }
 
+/** The models that hand over to each other for the weather's area, from the source catalogue's picker (HRDPS, RDPS, GDPS over BC). */
+let chainOnce: ModelId[] | null = null;
+const chainForArea = (): ModelId[] => (chainOnce ??= autoChain());
+
 /** Join the models for the active layer into one time line, and set the cursor's steps to it. */
 export function rebuildTimeline() {
   const layer = S.active;
@@ -66,7 +71,7 @@ export function rebuildTimeline() {
   const forProfile = usesProfile(layer);
   const runFor = (m: ModelId) => (forProfile ? S.profileRuns[m] ?? S.runs[m] : S.runs[m]);
   const choice = offered.includes(modelChoice(layer) as ModelId) ? modelChoice(layer) : 'hrdps';
-  const chain = CHAIN.filter((m) => offered.includes(m));
+  const chain = chainForArea().filter((m) => offered.includes(m));
   const order = orderFor(choice, chain, (m) => !!runFor(m as ModelId));
   const modelRuns = Object.fromEntries(order.map((m) => {
     const r = runFor(m as ModelId);

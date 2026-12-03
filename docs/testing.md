@@ -213,6 +213,7 @@ show up in a test.
 | Safety data re-scored or recoloured | `avalanche`, `alerts`, `air-quality` (ECCC's own colours and words) |
 | Readouts blended between model steps | `shell`: one cursor (steps are whole hours) |
 | Auto picks the wrong model past HRDPS's end | `offline` (RDPS past HRDPS), `models` |
+| The source catalogue's picker gives BC a different chain, or picks a source outside its area (Data rule 4) | unit tests (`app/data/catalogue.test.ts`: HRDPS, RDPS, GDPS over BC's box and places; `core/sources/catalogue.test.ts`: the picker and the outlines of BC, Canada and the US); `models` and `offline` in the browser |
 | Recorded weather quietly replaced by live (tests pass, then break days later) | strict recorded weather (above) |
 | The app asks the free servers more than it needs to (the same answer again before new data could exist, retries that never stop), using up the shared limits (Data rule 1) | `requests`: the server budget |
 | A new run is looked for later than before (the timetable too late) | `requests`: HRDPS looked for within 10 min once possible; unit tests (`core/time/run-schedule`): never later than the fastest run seen Nov 20 to 27 |

@@ -24,6 +24,7 @@
 //   purposes" only; a third-party copy of the related historical dataset
 //   lists the Open Government Licence – British Columbia. Not confirmed.
 import { FIRE_CENTRES, issuedDate, type Fire } from '../../core/air/fires';
+import { BC } from '../../core/sources/areas';
 
 export const source = {
   id: 'bc-wildfire',
@@ -34,6 +35,11 @@ export const source = {
   attribution: 'Contains information licensed under the Open Government Licence – British Columbia (BC Wildfire Service)',
   link: 'https://wildfiresituation.nrs.gov.bc.ca/',
   terms: 'BC Wildfire Service: the data may not reflect the current fire situation and is for reference only.',
+  kind: 'fires',
+  variables: ['fire locations', 'fire perimeters'],
+  area: BC,
+  time: { kind: 'live' },
+  gridKm: null,
   offline: false,
 } as const;
 

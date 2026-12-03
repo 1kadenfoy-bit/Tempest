@@ -16,6 +16,7 @@
 // - Every place in a request counts as a call against Open-Meteo's free daily
 //   limit, which the weather shares; the map keeps to at most 64 places a view.
 import type { GridField, PointSeries } from '../../core/vocabulary';
+import { WORLD } from '../../core/sources/area';
 
 export const source = {
   id: 'openmeteo-air',
@@ -26,6 +27,11 @@ export const source = {
   attribution: 'Air quality data by Open-Meteo.com (CC BY 4.0); contains modified Copernicus Atmosphere Monitoring Service information 2026',
   link: 'https://open-meteo.com/en/docs/air-quality-api',
   terms: 'Free for non-commercial use; each place asked counts against the 10,000 calls a day shared with the weather.',
+  kind: 'air-model',
+  variables: ['pm2_5'],
+  area: WORLD,
+  time: { kind: 'forecast', reachHours: 108, pastHours: 48, stepMinutes: 60, perDay: 2 },
+  gridKm: 40,
   offline: false,
 } as const;
 

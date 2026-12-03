@@ -21,6 +21,7 @@
 
 import type { FieldReport } from '../../core/avalanche/danger';
 import { arr, obj, str } from '../read-json';
+import { CANADA } from '../../core/sources/areas';
 
 export const source = {
   id: 'avalanche-canada-min',
@@ -32,6 +33,11 @@ export const source = {
   terms: 'An undocumented endpoint, subject to change without notice. Shown as written, online only.',
   attribution: 'Field reports from the Mountain Information Network (Avalanche Canada), by their authors',
   link: 'https://avalanche.ca/mountain-information-network',
+  kind: 'field-reports',
+  variables: ['field reports'],
+  area: CANADA,
+  time: { kind: 'observed', pastHours: 31 * 24 },
+  gridKm: null,
   offline: false,
 } as const;
 

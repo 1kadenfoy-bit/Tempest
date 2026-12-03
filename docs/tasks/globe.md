@@ -271,7 +271,14 @@ Each block after the number is what to paste after the starter prompt.
     (Maps rule 24).
   - **Pictures:** the shell's pixel pictures change. Update them under Maps
     rule 24 and name it.
-- [ ] **2. Sources by place and time** (Data; Opus).
+- [x] **2. Sources by place and time** (Data; Opus).
+  Done Dec 3, 2026. The catalogue and picker are in `core/sources/` and
+  `app/data/catalogue.ts`; every adapter declares its area; HRRR, RRFS
+  (NAM's successor: NAM is retired and has no map files), GFS, ICON-D2,
+  ICON-EU and ICON are catalogue entries; NOAA and DWD are in the credits;
+  height data per model in `docs/05-data-sources.md`; the checklist and the
+  format check in `docs/03-architecture.md`. Over BC the picker gives HRDPS,
+  RDPS, GDPS.
   From docs/tasks/globe.md (Data rule 4). Make real the catalogue and
   resolver that docs/03-architecture.md describes.
   - **The catalogue.** Every source declares, next to its licence and
@@ -297,7 +304,7 @@ Each block after the number is what to paste after the starter prompt.
 
     | Region | Chain |
     | --- | --- |
-    | United States | HRRR, then GFS (check whether NAM 3 km fits between) |
+    | United States | HRRR, then GFS (check whether NAM 3 km fits between; Dec 3: NAM is retired, its successor RRFS fits) |
     | Europe | ICON-D2, ICON-EU, ICON |
     | World | GDPS |
 

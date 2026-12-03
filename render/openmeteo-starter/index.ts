@@ -8,6 +8,7 @@ import {
   defaultDerivationRules,
   defaultOmProtocolSettings,
   domainOptions,
+  getDomainBoundary,
   getProtocolInstance,
   type OmProtocolSettings,
 } from '@openmeteo/weather-map-layer';
@@ -101,3 +102,13 @@ export async function readRegularGrid(
   return Object.fromEntries(variables.map((v) => [v, regridNative(box, v, bbox, nx, ny)]));
 }
 export { coveringRanges } from './om-reader';
+
+/**
+ * A model's area outline as a closed ring of [longitude, latitude] corners,
+ * as the starter library computes it from the model's grid (the source
+ * catalogue reads it, adapters/openmeteo-maps/catalogue.ts). A ring going
+ * once round a pole ends 360° east of where it starts.
+ */
+export function domainOutline(model: string): [number, number][] {
+  return getDomainBoundary(domainFor(model)).map(([lon, lat]) => [lon, lat]);
+}
