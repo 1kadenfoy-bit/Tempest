@@ -73,6 +73,12 @@ the old wording moves to "Changed".
 31. (Nov 26) The map layers, locate and search buttons ride with the weather card while it is dragged (no waiting for release), and fade out as it nears full height.
 32. (Nov 26) Each weather layer's icon sits in a circle filled with that layer's own colours (from the token ramps; radar uses precipitation's). Avalanche and air quality stay neutral until Kaden picks colours.
 
+## The world (Dec 3)
+
+33. (Dec 3) There is a condition layer called **Map**: it shows just the map data (terrain or satellite, in its own colours), with no weather. It takes the place of an on/off switch for the condition layer.
+34. (Dec 3) Layer tiles are **never greyed out**. A layer with no data where you are looking shows the grey map there (for now).
+35. (Dec 3) Times are shown in the **local time of the place** (the pin's) by default. A setting to show UTC comes later.
+
 ## Changed
 - Rules 8 and 27: unbuilt tiles were shown dimmed and marked "Soon", until Nov 22.
 
