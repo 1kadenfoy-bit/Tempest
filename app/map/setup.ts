@@ -14,6 +14,7 @@ import { applyBaseTheme, applyIconGrey, topoStyle } from './style';
 import { setMapLayer } from './grey-map';
 import { applyTerrainTheme } from './terrain';
 import { hasBuildingHeights, TILT } from './three-d';
+import { globeProjection, minZoomFor } from './globe';
 import { mapPanelBody } from '../shell/map-panel';
 import { closePanel, isOpenFrom, openPanel } from '../shell/panel';
 import { icons } from '../shell/icons';
@@ -33,14 +34,15 @@ export const buildingsOk = () => hasBuildingHeights(S.basemap.manifest.vector_la
 export function createMap(): MapLibreMap {
   const map = new maplibregl.Map({
   container: 'map',
-  style: topoStyle(S.basemap.source, S.settings.theme()),
+  // ?globe: MapLibre's globe (app/map/globe.ts); without it the flat map, as before.
+  style: { ...topoStyle(S.basemap.source, S.settings.theme()), ...globeProjection() },
   center: S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
   zoom: 11,
   // Start tilted when a 3D switch is on, so 3D is what you see on opening.
   pitch: S.prefs.terrain3d || (buildingsOk() && S.prefs.buildings3d) ? TILT : 0,
   // Tilt far enough in 3D for the sky and haze to show (app/map/atmosphere.ts).
   maxPitch: 80,
-  minZoom: 4,
+  minZoom: minZoomFor(),
   maxZoom: 16,
   maxBounds: [[-145, 44], [-108, 63]],
   attributionControl: false,
