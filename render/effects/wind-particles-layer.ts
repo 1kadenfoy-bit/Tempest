@@ -9,6 +9,7 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import { HeightGrid } from './height-grid';
 import { linkProgram } from '../webgl';
+import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, projectFor3D, scaleZ, setGlobeUniforms } from '../globe';
 import { ParticleSim, TRAIL_POINTS, VERTEX_FLOATS, VERTS_PER_SEGMENT, type ParticleLook, type ParticleView, type WindFn } from './particles';
 
 const MAX_PARTICLES = 4000;
@@ -19,20 +20,23 @@ const OVERSCAN = 0.15;
 /** Metres around the equator, for turning mercator units into metres. */
 const EQUATOR_M = 40_075_016.686;
 
-const VERT = `#version 300 es
-uniform mat4 u_matrix;
-uniform vec2 u_viewport;
+/**
+ * The streak's quad, in screen space around the projected line. `place`
+ * projects a position (mercator x, y; height in mercator units): the camera's
+ * matrix on the flat map, MapLibre's projectTileFor3D on the globe.
+ */
+const STREAK = `uniform vec2 u_viewport;
 uniform float u_widthPx;
-in vec3 a_pos;
-in vec3 a_other;
-in float a_side;
-in float a_alpha;
-in float a_width;
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_other;
+layout(location = 2) in float a_side;
+layout(location = 3) in float a_alpha;
+layout(location = 4) in float a_width;
 out float v_alpha;
 out float v_side;
 void main() {
-  vec4 ca = u_matrix * vec4(a_pos, 1.0);
-  vec4 cb = u_matrix * vec4(a_other, 1.0);
+  vec4 ca = place(a_pos);
+  vec4 cb = place(a_other);
   vec2 sa = ca.xy / ca.w * u_viewport * 0.5;
   vec2 sb = cb.xy / cb.w * u_viewport * 0.5;
   vec2 d = sb - sa;
@@ -44,6 +48,16 @@ void main() {
   v_alpha = a_alpha;
   v_side = a_side;
 }`;
+
+const VERT = `#version 300 es
+uniform mat4 u_matrix;
+vec4 place(vec3 p) { return u_matrix * vec4(p, 1.0); }
+${STREAK}`;
+
+/** On the globe: heights go to projectTileFor3D in metres (u_metresPerUnit: the scale they were written with). */
+const GLOBE_BODY = `uniform float u_metresPerUnit;
+vec4 place(vec3 p) { return projectTileFor3D(p.xy, p.z * u_metresPerUnit); }
+${STREAK}`;
 
 const FRAG = `#version 300 es
 precision mediump float;
@@ -77,6 +91,14 @@ export class WindParticlesLayer implements CustomLayerInterface {
   private ibo: WebGLBuffer | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private loc: Record<string, WebGLUniformLocation | null> = {};
+  private globe: VariantPrograms<{ program: WebGLProgram; loc: Record<string, WebGLUniformLocation | null> }> | null = null;
+  /** The flat matrix scaled to take metres, and a clip-space point, for placing streaks on the globe on the CPU. */
+  private fallback = new Float64Array(16);
+  private globeMain: ArrayLike<number> = this.fallback;
+  private globeTransition = 1;
+  /** Made once: nothing is allocated per frame. */
+  private globeClip = (x: number, y: number, z: number, out: Float64Array): void =>
+    projectFor3D(this.globeMain, this.fallback, this.globeTransition, x, y, z * this.sim.unitMetres, out);
   private verts = new Float32Array(this.sim.maxVertices * VERTEX_FLOATS);
   private wind: WindFn = (_x, _y, out) => { out[0] = 0; out[1] = 0; };
   private look: ParticleLook = { count: 1200, trailSeconds: 0.7, pxPerKmh: 2.2, speedScale: 1, clearance: 60, widthPx: 2.4, brightness: 0.9 };
@@ -196,6 +218,10 @@ export class WindParticlesLayer implements CustomLayerInterface {
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
     ({ program: this.program, loc: this.loc } = linkProgram(g, VERT, FRAG, ['u_matrix', 'u_viewport', 'u_widthPx'], 'wind particles'));
+    this.globe = new VariantPrograms(
+      (sd) => linkProgram(g, globeVertex(sd, GLOBE_BODY), FRAG, [...GLOBE_UNIFORMS, 'u_viewport', 'u_widthPx', 'u_metresPerUnit'], 'wind particles (globe)'),
+      (p) => g.deleteProgram(p.program),
+    );
 
     // Four vertices and six indices per segment, built once.
     const segs = MAX_PARTICLES * (TRAIL_POINTS - 1);
@@ -214,12 +240,12 @@ export class WindParticlesLayer implements CustomLayerInterface {
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, this.ibo);
     g.bufferData(g.ELEMENT_ARRAY_BUFFER, idx, g.STATIC_DRAW);
     const stride = VERTEX_FLOATS * 4;
-    const attr = (name: string, size: number, offset: number) => {
-      const l = g.getAttribLocation(this.program!, name);
+    // Fixed attribute locations (the shaders' layout), so the flat and globe programs share this vertex array.
+    const attr = (l: number, size: number, offset: number) => {
       g.enableVertexAttribArray(l);
       g.vertexAttribPointer(l, size, g.FLOAT, false, stride, offset * 4);
     };
-    attr('a_pos', 3, 0); attr('a_other', 3, 3); attr('a_side', 1, 6); attr('a_alpha', 1, 7); attr('a_width', 1, 8);
+    attr(0, 3, 0); attr(1, 3, 3); attr(2, 1, 6); attr(3, 1, 7); attr(4, 1, 8);
     g.bindVertexArray(null);
 
     document.addEventListener('visibilitychange', this.onVisible);
@@ -233,6 +259,7 @@ export class WindParticlesLayer implements CustomLayerInterface {
     const g = this.gl;
     if (g) {
       if (this.program) g.deleteProgram(this.program);
+      this.globe?.dispose();
       if (this.vbo) g.deleteBuffer(this.vbo);
       if (this.ibo) g.deleteBuffer(this.ibo);
       if (this.vao) g.deleteVertexArray(this.vao);
@@ -246,6 +273,7 @@ export class WindParticlesLayer implements CustomLayerInterface {
     if (!map || !this.program || !this.visible) return;
     const now = performance.now();
     const t0 = now;
+    const globe = isGlobe(options);
     if (this.running && !document.hidden) {
       // The first frame after a pause, or a stalled tab, must not jump the particles.
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
@@ -255,16 +283,26 @@ export class WindParticlesLayer implements CustomLayerInterface {
       if (this.times.length > 90) this.times.shift();
       const unitsPerPx = 1 / (512 * 2 ** map.getZoom());
       this.view.matrix = options.defaultProjectionData.mainMatrix as unknown as Float32Array;
+      this.view.clip = globe ? this.clipOnGlobe(options, map) : undefined;
       if (dt > 0) this.sim.step(dt, this.look, this.wind, this.groundAt, unitsPerPx, this.view);
     }
     const count = this.sim.write(this.verts, this.look, this.groundAt);
     this.work = this.work * 0.9 + (performance.now() - t0) * 0.1;
     if (count > 0) {
-      g.useProgram(this.program);
-      g.uniformMatrix4fv(this.loc.u_matrix!, false, options.defaultProjectionData.mainMatrix as unknown as Float32Array);
+      let loc = this.loc;
+      if (globe) {
+        const p = this.globe!.get(options.shaderData);
+        loc = p.loc;
+        g.useProgram(p.program);
+        setGlobeUniforms(g, loc, options.defaultProjectionData, metresPerUnitAt(map.getCenter().lat));
+        g.uniform1f(loc.u_metresPerUnit!, this.sim.unitMetres);
+      } else {
+        g.useProgram(this.program);
+        g.uniformMatrix4fv(loc.u_matrix!, false, options.defaultProjectionData.mainMatrix as unknown as Float32Array);
+      }
       const w = g.drawingBufferWidth, h = g.drawingBufferHeight;
-      g.uniform2f(this.loc.u_viewport!, w, h);
-      g.uniform1f(this.loc.u_widthPx!, this.look.widthPx * (w / Math.max(1, map.getCanvas().clientWidth)));
+      g.uniform2f(loc.u_viewport!, w, h);
+      g.uniform1f(loc.u_widthPx!, this.look.widthPx * (w / Math.max(1, map.getCanvas().clientWidth)));
       g.bindVertexArray(this.vao);
       g.bindBuffer(g.ARRAY_BUFFER, this.vbo);
       g.bufferSubData(g.ARRAY_BUFFER, 0, this.verts, 0, count * VERTEX_FLOATS);
@@ -279,6 +317,16 @@ export class WindParticlesLayer implements CustomLayerInterface {
     }
     // The next frame, only while running and visible.
     if (this.running && !document.hidden) map.triggerRepaint();
+  }
+
+  /** Where a streak lands on screen on the globe, for keeping them spread over it (as the globe shader places them). */
+  private clipOnGlobe(options: CustomRenderMethodInput, map: MapLibreMap): ParticleView['clip'] {
+    const data = options.defaultProjectionData;
+    this.fallback.set(data.fallbackMatrix as ArrayLike<number>);
+    scaleZ(this.fallback, 1 / metresPerUnitAt(map.getCenter().lat));
+    this.globeMain = data.mainMatrix as ArrayLike<number>;
+    this.globeTransition = data.projectionTransition;
+    return this.globeClip;
   }
 }
 

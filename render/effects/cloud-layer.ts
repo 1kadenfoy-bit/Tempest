@@ -16,6 +16,7 @@
 // with the map. Nothing is drawn or redrawn while paused or hidden.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import { linkProgram } from '../webgl';
+import { GLOBE_UNIFORMS, GlobeGrid, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, setGlobeUniforms } from '../globe';
 
 export type CloudKind = 'low' | 'mid' | 'high';
 
@@ -101,6 +102,23 @@ out vec3 v_km;
 void main() {
   gl_Position = u_matrix * vec4(a_pos, u_z, 1.0);
   v_km = vec3((a_pos - u_origin) * u_kmPerUnit, u_z * u_kmPerUnit);
+}`;
+
+/**
+ * On the globe: the sheet is a grid of cells over the box u_box (so it bends
+ * with the ball), at its height in metres through MapLibre's projectTileFor3D.
+ * The pattern is worked out in the same flat kilometres as on the flat map.
+ */
+const GLOBE_BODY = `uniform vec2 u_origin;
+uniform float u_z;
+uniform float u_kmPerUnit;
+uniform vec4 u_box;
+layout(location = 0) in vec2 a_grid;
+out vec3 v_km;
+void main() {
+  vec2 p = mix(u_box.xy, u_box.zw, a_grid);
+  gl_Position = projectTileFor3D(p, u_z * u_kmPerUnit * 1000.0);
+  v_km = vec3((p - u_origin) * u_kmPerUnit, u_z * u_kmPerUnit);
 }`;
 
 /** Shared by both shaders: the noise, and where a point of ground sits in the cloud pattern. */
@@ -268,6 +286,8 @@ interface Program {
   loc: Record<string, WebGLUniformLocation | null>;
 }
 
+interface GlobePrograms { flat: Program; volume: Program }
+
 const UNIFORMS = ['u_matrix', 'u_origin', 'u_z', 'u_kmPerUnit', 'u_noise', 'u_drift', 'u_wind', 'u_cam', 'u_threshold', 'u_soft', 'u_thick', 'u_scale', 'u_stretch', 'u_dark', 'u_shade', 'u_seed', 'u_time', 'u_evolve', 'u_oct', 'u_slab', 'u_steps', 'u_sun'];
 
 export class CloudLayer implements CustomLayerInterface {
@@ -279,6 +299,8 @@ export class CloudLayer implements CustomLayerInterface {
   private gl: WebGL2RenderingContext | null = null;
   private flat: Program | null = null;
   private volume: Program | null = null;
+  private globe: VariantPrograms<GlobePrograms> | null = null;
+  private readonly globeGrid = new GlobeGrid(32);
   private noise: WebGLTexture | null = null;
   private vbo: WebGLBuffer | null = null;
   private vao: WebGLVertexArrayObject | null = null;
@@ -321,6 +343,14 @@ export class CloudLayer implements CustomLayerInterface {
     this.gl = g;
     this.flat = this.build(g, FRAG_FLAT);
     this.volume = this.build(g, FRAG_VOLUME);
+    const globeProgram = (sd: CustomRenderMethodInput['shaderData'], frag: string): Program => {
+      const { program, loc } = linkProgram(g, globeVertex(sd, GLOBE_BODY), frag, [...UNIFORMS, ...GLOBE_UNIFORMS, 'u_box'], 'clouds (globe)');
+      return { prog: program, loc };
+    };
+    this.globe = new VariantPrograms(
+      (sd) => ({ flat: globeProgram(sd, FRAG_FLAT), volume: globeProgram(sd, FRAG_VOLUME) }),
+      (p) => { g.deleteProgram(p.flat.prog); g.deleteProgram(p.volume.prog); },
+    );
 
     // A small picture of random numbers: the noise reads it (smoothed) instead of working numbers out per pixel.
     const size = 256;
@@ -356,6 +386,8 @@ export class CloudLayer implements CustomLayerInterface {
     if (g) {
       if (this.flat) g.deleteProgram(this.flat.prog);
       if (this.volume) g.deleteProgram(this.volume.prog);
+      this.globe?.dispose();
+      this.globeGrid.dispose(g);
       if (this.noise) g.deleteTexture(this.noise);
       if (this.vbo) g.deleteBuffer(this.vbo);
       if (this.vao) g.deleteVertexArray(this.vao);
@@ -390,8 +422,10 @@ export class CloudLayer implements CustomLayerInterface {
     quad.set([cx - half, cy - half, cx + half, cy - half, cx - half, cy + half, cx - half, cy + half, cx + half, cy - half, cx + half, cy + half]);
 
     // The camera's place, to draw the sheets farthest first, to fade distant cloud and to look through the low
-    // cloud: behind and above the map's middle, at the distance the map's field of view puts it.
-    const matrix = options.defaultProjectionData.mainMatrix as unknown as ArrayLike<number>;
+    // cloud: behind and above the map's middle, at the distance the map's field of view puts it. On the globe
+    // the main matrix is the ball's, so the flat map's (the one the globe blends into) gives the camera.
+    const globe = isGlobe(options);
+    const matrix = (globe ? options.defaultProjectionData.fallbackMatrix : options.defaultProjectionData.mainMatrix) as unknown as ArrayLike<number>;
     const exact = cameraFromMatrix(matrix);
     // The matrix gives the camera exactly; if it ever cannot, fall back on working it out from zoom and tilt.
     let camX: number, camY: number, camZ: number;
@@ -439,12 +473,20 @@ export class CloudLayer implements CustomLayerInterface {
     for (const kind of active) {
       const st = STYLE[kind], sheet = this.sheets[kind];
       const solid = kind === 'low' && steps > 0;
-      const P = solid ? this.volume! : this.flat!;
+      const gp = globe ? this.globe!.get(options.shaderData) : null;
+      const P = gp ? (solid ? gp.volume : gp.flat) : solid ? this.volume! : this.flat!;
       const L = P.loc;
       const baseKm = drawnHeight(sheet.baseM) / 1000;
       const depthKm = Math.max(0.1, this.look.lowDepthM / 1000);
       g.useProgram(P.prog);
-      g.uniformMatrix4fv(L.u_matrix!, false, options.defaultProjectionData.mainMatrix as unknown as Float32Array);
+      if (gp) {
+        setGlobeUniforms(g, L, options.defaultProjectionData, metresPerUnitAt(c.lat));
+        // The box, kept to one turn of the world and to the map's top and bottom.
+        const h = Math.min(half, 0.5);
+        g.uniform4f(L.u_box!, cx - h, Math.max(0, cy - half), cx + h, Math.min(1, cy + half));
+      } else {
+        g.uniformMatrix4fv(L.u_matrix!, false, options.defaultProjectionData.mainMatrix as unknown as Float32Array);
+      }
       g.uniform2f(L.u_origin!, ORIGIN_X, ORIGIN_Y);
       g.uniform1f(L.u_kmPerUnit!, KM_PER_UNIT);
       g.uniform1i(L.u_noise!, 0);
@@ -470,7 +512,12 @@ export class CloudLayer implements CustomLayerInterface {
         g.uniform1i(L.u_steps!, steps);
         g.uniform3f(L.u_sun!, SUN[0], SUN[1], SUN[2]);
       }
-      g.drawArrays(g.TRIANGLES, 0, 6);
+      if (gp) {
+        this.globeGrid.draw(g);
+        g.bindVertexArray(this.vao);
+      } else {
+        g.drawArrays(g.TRIANGLES, 0, 6);
+      }
     }
     g.depthMask(true);
     g.bindVertexArray(null);
