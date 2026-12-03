@@ -108,6 +108,17 @@ test('weather stations: switch on, markers with measured values, tap one for its
   await expect(panel.locator('canvas.station-chart')).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/station.png` });
+  // Kaden's weather rule 1 (Dec 3): the panel stands on the bottom edge wherever
+  // the marker is, and scrolled to its end, its last line is on screen.
+  const fit = await panel.evaluate((p) => {
+    const body = p.querySelector('.panel-body')!;
+    body.scrollTop = body.scrollHeight;
+    const kids = p.querySelectorAll('.station-panel > *');
+    return { bottom: p.getBoundingClientRect().bottom, last: kids[kids.length - 1]!.getBoundingClientRect().bottom, screen: innerHeight, anchored: p.style.bottom !== '' };
+  });
+  expect(fit.anchored).toBe(true);
+  expect(fit.bottom).toBeLessThanOrEqual(fit.screen);
+  expect(fit.last).toBeLessThanOrEqual(fit.bottom);
   await page.keyboard.press('Escape');
   await expect(page.locator('#place-text')).toHaveText(pinBefore ?? '');
 });

@@ -172,6 +172,8 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
         const el = document.createElement('button');
         el.type = 'button';
         el.className = 'station-marker';
+        // Its panel stands on the bottom edge with the screen's full height, wherever the marker is (Kaden, Dec 3).
+        el.dataset.panelAnchor = 'bottom';
         el.dataset.station = data.station.id;
         el.innerHTML = '<span class="station-dot"></span><span class="station-value"></span>';
         el.addEventListener('click', (e) => { e.stopPropagation(); open(s!); });
