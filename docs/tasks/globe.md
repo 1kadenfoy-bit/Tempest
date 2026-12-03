@@ -106,17 +106,17 @@ MapLibre GL JS 6.18 (installed) can draw a globe (`projection: {type:
 
 - **Follow the globe already:** MapLibre's own layers (map, hillshade,
   contours, lines, radar pictures, markers).
-- **Must change: the app's own weather drawing.** This means the
+- **Changed in task 3: the app's own weather drawing.** This means the
   precipitation, temperature and wind colours (`render/grid-gl/`) and the
-  wind streaks and clouds (`render/effects/`). Today they are drawn for the
-  flat map only.
+  wind streaks and clouds (`render/effects/`). Until task 3 they were drawn
+  for the flat map only.
   - **The globe code:** MapLibre hands such layers its globe code
     (`shaderData.vertexShaderPrelude`, `projectTile`, `projectTileFor3D`).
   - **Bending:** each picture must be cut into a fine mesh so it bends around
     the ball.
   - **In 3D:** the colours are painted into the terrain's tiles
-    (`renderToTerrainTile`). That should follow the globe unchanged; still
-    to check.
+    (`renderToTerrainTile`). Checked in task 3: it follows the globe
+    unchanged.
 - **One sun for the whole screen.** The sun is worked out for the middle of
   the screen only (`app/map/sun.ts`), so the whole screen is either day or
   night.
@@ -320,8 +320,33 @@ Each block after the number is what to paste after the starter prompt.
     docs/03-architecture.md.
   - **In BC nothing changes on screen:** the picker gives today's chain.
     Tests prove it.
-- [ ] **3. Weather drawing ready for a globe** (Weather on the map and
-  Effects; Opus).
+- [x] **3. Weather drawing ready for a globe** (Weather on the map and
+  Effects; Opus). Done Dec 3, 2026. `?globe` on the address turns the globe
+  on (`app/map/globe.ts`); without it nothing changes. The globe code is in
+  `render/globe.ts`, shared by the fills (`render/grid-gl/surface.ts`) and
+  the effects; the tests are `e2e/globe.spec.ts`. What was found:
+  - **Where the globe is round.** MapLibre 6.18's globe is fully round up
+    to zoom 11, blends into the flat map between zoom 11 and 12, and is
+    flat from 12. The app opens at zoom 11, so its opening view is already
+    on the ball.
+  - **Heights in 3D.** For a custom layer, MapLibre's flat matrix takes
+    heights in map units, while `projectTileFor3D` passes metres to both
+    the ball and the flat map it blends into. `render/globe.ts` scales the
+    flat matrix to take metres, so the streaks and clouds keep their height
+    through the blend.
+  - **3D draping** follows the globe unchanged.
+  - **With ?globe** the map may zoom out to zoom 1, so the ball shows; the
+    bounds stay BC's until task 5.
+  - **For task 5:** in 3D on the globe MapLibre warns "calculateFogMatrix is
+    not supported on globe projection" (the sky and haze); the camera in a
+    tilted 3D view sits slightly differently on the globe than on the flat
+    map (MapLibre's own camera, not the weather drawing).
+  - **Not covered by the recorded weather:** the recorded day holds no
+    colours far out (dry where the tests look, and temperature and wind
+    are read only for views other tests visit), so the zoomed-out and 3D
+    tests paint a checkerboard of rain into the precipitation layer and
+    check each square's colour, on the flat map and the globe.
+  The task as given:
   From docs/tasks/globe.md. Make the app's own weather drawing work on
   MapLibre's globe.
   - **What changes:** the precipitation, temperature and wind colours
