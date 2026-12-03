@@ -1,8 +1,10 @@
-// WebGL 2 pieces the grid layers share: one vertex shader that places Web
-// Mercator 0..1 positions, programs, number textures read with texelFetch,
-// colour lookup strips, and drawing one box of the map.
+// WebGL 2 pieces the map's own layers share (render/grid-gl, render/effects):
+// building programs, and for the grid layers one vertex shader that places
+// Web Mercator 0..1 positions, number textures read with texelFetch, colour
+// lookup strips, and drawing one box of the map.
+import type { RGBA } from '../core/color/ramp';
 
-export type RGBA = [number, number, number, number];
+export type { RGBA };
 
 /** Passes each corner's Web Mercator position to the fragment shader as v_merc. */
 const VERT = `#version 300 es
@@ -28,23 +30,29 @@ export const toMercY = (lat: number) => {
 
 export type Uniforms = Record<string, WebGLUniformLocation | null>;
 
-/** Compile and link the shared vertex shader with a fragment shader, and look up its uniforms. */
-export function buildProgram(g: WebGL2RenderingContext, fragment: string, uniforms: readonly string[]): { program: WebGLProgram; loc: Uniforms } {
+/** Compile and link a program and look up its uniforms. `name` starts any error message. */
+export function linkProgram(g: WebGL2RenderingContext, vertex: string, fragment: string, uniforms: readonly string[], name?: string): { program: WebGLProgram; loc: Uniforms } {
+  const prefix = name ? `${name} ` : '';
   const compile = (type: number, src: string) => {
     const sh = g.createShader(type)!;
     g.shaderSource(sh, src);
     g.compileShader(sh);
-    if (!g.getShaderParameter(sh, g.COMPILE_STATUS)) throw new Error(`shader: ${g.getShaderInfoLog(sh)}`);
+    if (!g.getShaderParameter(sh, g.COMPILE_STATUS)) throw new Error(`${prefix}shader: ${g.getShaderInfoLog(sh)}`);
     return sh;
   };
   const program = g.createProgram()!;
-  g.attachShader(program, compile(g.VERTEX_SHADER, VERT));
+  g.attachShader(program, compile(g.VERTEX_SHADER, vertex));
   g.attachShader(program, compile(g.FRAGMENT_SHADER, fragment));
   g.linkProgram(program);
-  if (!g.getProgramParameter(program, g.LINK_STATUS)) throw new Error(`program: ${g.getProgramInfoLog(program)}`);
-  const loc: Uniforms = { u_matrix: g.getUniformLocation(program, 'u_matrix') };
+  if (!g.getProgramParameter(program, g.LINK_STATUS)) throw new Error(`${prefix}program: ${g.getProgramInfoLog(program)}`);
+  const loc: Uniforms = {};
   for (const u of uniforms) loc[u] = g.getUniformLocation(program, u);
   return { program, loc };
+}
+
+/** A grid layer's program: the shared vertex shader with a fragment shader. */
+export function buildProgram(g: WebGL2RenderingContext, fragment: string, uniforms: readonly string[]): { program: WebGLProgram; loc: Uniforms } {
+  return linkProgram(g, VERT, fragment, ['u_matrix', ...uniforms]);
 }
 
 function clampToEdge(g: WebGL2RenderingContext, filter: number): void {

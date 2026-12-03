@@ -35,39 +35,42 @@ export function trailColours(theme: Theme): { trail: string; track: string } {
   return { trail: mix(ground, ink, theme === 'dark' ? 0.8 : 0.7), track: mix(ground, ink, theme === 'dark' ? 0.5 : 0.45) };
 }
 
-/** A little tent, drawn on a canvas the same way. */
-function tentImage(colour: string): ImageData {
+/** A 48 px map icon in one colour, drawn once on a canvas so it follows the theme's ink. */
+function iconImage(colour: string, draw: (g: CanvasRenderingContext2D) => void): ImageData {
   const size = 48;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
   g.fillStyle = colour;
-  g.beginPath();
-  g.moveTo(24, 8); g.lineTo(44, 40); g.lineTo(4, 40);
-  g.closePath();
-  g.fill();
-  g.globalCompositeOperation = 'destination-out';
-  g.beginPath();
-  g.moveTo(24, 22); g.lineTo(31, 40); g.lineTo(17, 40);
-  g.closePath();
-  g.fill();
+  draw(g);
   return g.getImageData(0, 0, size, size);
 }
 
-/** A little hut, drawn once on a canvas so it follows the theme's ink. */
+/** A little tent. */
+function tentImage(colour: string): ImageData {
+  return iconImage(colour, (g) => {
+    g.beginPath();
+    g.moveTo(24, 8); g.lineTo(44, 40); g.lineTo(4, 40);
+    g.closePath();
+    g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath();
+    g.moveTo(24, 22); g.lineTo(31, 40); g.lineTo(17, 40);
+    g.closePath();
+    g.fill();
+  });
+}
+
+/** A little hut. */
 function hutImage(colour: string): ImageData {
-  const size = 48;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d')!;
-  g.fillStyle = colour;
-  g.beginPath();
-  g.moveTo(24, 6); g.lineTo(43, 24); g.lineTo(37, 24); g.lineTo(37, 40); g.lineTo(11, 40); g.lineTo(11, 24); g.lineTo(5, 24);
-  g.closePath();
-  g.fill();
-  g.globalCompositeOperation = 'destination-out';
-  g.fillRect(20, 28, 8, 12);
-  return g.getImageData(0, 0, size, size);
+  return iconImage(colour, (g) => {
+    g.beginPath();
+    g.moveTo(24, 6); g.lineTo(43, 24); g.lineTo(37, 24); g.lineTo(37, 40); g.lineTo(11, 40); g.lineTo(11, 24); g.lineTo(5, 24);
+    g.closePath();
+    g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    g.fillRect(20, 28, 8, 12);
+  });
 }
 
 const peakLabel = (system: UnitSystem): unknown[] => [

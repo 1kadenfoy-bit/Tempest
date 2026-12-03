@@ -61,3 +61,18 @@ export function rampColor(ramp: Ramp, value: number, alpha?: AlphaRamp): RGBA {
 export function lookupStrip(ramp: Ramp, min: number, max: number, size = 256, alpha?: AlphaRamp): RGBA[] {
   return Array.from({ length: size }, (_, i) => rampColor(ramp, min + ((max - min) * i) / (size - 1), alpha));
 }
+
+/** A continuous ramp as design/tokens.json gives it: [value, position on the legend bar] stops, one colour each. */
+export interface TokenRamp { valueStops: number[][]; dark: string[] }
+
+/** Each token value paired with its own colour, so a value on a stop lands exactly on that colour. */
+export function tokenRamp(t: TokenRamp): Ramp {
+  const n = t.dark.length;
+  return { valueStops: (t.valueStops as [number, number][]).map(([v], i) => [v, i / (n - 1)] as [number, number]), colors: t.dark };
+}
+
+/** CSS gradient of a token ramp, each colour where the legend bar places its value: for the legend and the layer menu. */
+export function tokenGradient(t: TokenRamp): string {
+  const stops = (t.valueStops as [number, number][]).map(([, pos], i) => `${t.dark[i]} ${(pos * 100).toFixed(1)}%`);
+  return `linear-gradient(90deg, ${stops.join(', ')})`;
+}

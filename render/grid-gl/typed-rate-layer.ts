@@ -10,7 +10,7 @@
 // picture; readouts never see the blend.
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
 import { DrapeRevision, tileMatrix } from './terrain-drape';
-import { GLSL_LON_LAT, bindTexture, blendOver, buildProgram, drawBox, floatTexture, stripTexture, toMercX, toMercY, type RGBA, type Uniforms } from './gl';
+import { GLSL_LON_LAT, bindTexture, blendOver, buildProgram, drawBox, floatTexture, stripTexture, toMercX, toMercY, type RGBA, type Uniforms } from '../webgl';
 
 export interface DrawField {
   /** Identifies the grid's box and spacing, so steps on the same grid can blend. */

@@ -1,7 +1,7 @@
 // Temperature colours: one continuous diverging ramp from the tokens, neutral
 // at 0 °C, saturating at −20 and +25 °C. The device colours raw values.
 import tokens from '../../design/tokens.json';
-import { lookupStrip, type Ramp } from '../../core/color/ramp';
+import { lookupStrip, tokenGradient, tokenRamp, type Ramp } from '../../core/color/ramp';
 
 const t = tokens.data.temperature;
 export const TEMP_RANGE = t.range as [number, number];
@@ -12,8 +12,7 @@ export const TEMP_RANGE = t.range as [number, number];
  * the neutral colour.
  */
 export function temperatureRamp(): Ramp {
-  const n = t.dark.length;
-  return { valueStops: (t.valueStops as [number, number][]).map(([v], i) => [v, i / (n - 1)] as [number, number]), colors: t.dark };
+  return tokenRamp(t);
 }
 
 /** Overall strength of the fill, so the hillshade and contours read through. */
@@ -25,6 +24,5 @@ export function temperatureRenderStyle() {
 
 /** CSS gradient of the ramp, for the legend and the layer menu. */
 export function temperatureGradient(): string {
-  const stops = (t.valueStops as [number, number][]).map(([, pos], i) => `${t.dark[i]} ${(pos * 100).toFixed(1)}%`);
-  return `linear-gradient(90deg, ${stops.join(', ')})`;
+  return tokenGradient(t);
 }

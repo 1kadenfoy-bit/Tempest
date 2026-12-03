@@ -15,6 +15,7 @@
 // fixed to the land: panning moves the map over the clouds, not the clouds
 // with the map. Nothing is drawn or redrawn while paused or hidden.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
+import { linkProgram } from '../webgl';
 
 export type CloudKind = 'low' | 'mid' | 'high';
 
@@ -310,21 +311,8 @@ export class CloudLayer implements CustomLayerInterface {
   get isRunning(): boolean { return this.running; }
 
   private build(g: WebGL2RenderingContext, frag: string): Program {
-    const compile = (type: number, src: string) => {
-      const sh = g.createShader(type)!;
-      g.shaderSource(sh, src);
-      g.compileShader(sh);
-      if (!g.getShaderParameter(sh, g.COMPILE_STATUS)) throw new Error(`clouds shader: ${g.getShaderInfoLog(sh)}`);
-      return sh;
-    };
-    const prog = g.createProgram()!;
-    g.attachShader(prog, compile(g.VERTEX_SHADER, VERT));
-    g.attachShader(prog, compile(g.FRAGMENT_SHADER, frag));
-    g.linkProgram(prog);
-    if (!g.getProgramParameter(prog, g.LINK_STATUS)) throw new Error(`clouds program: ${g.getProgramInfoLog(prog)}`);
-    const loc: Program['loc'] = {};
-    for (const u of UNIFORMS) loc[u] = g.getUniformLocation(prog, u);
-    return { prog, loc };
+    const { program, loc } = linkProgram(g, VERT, frag, UNIFORMS, 'clouds');
+    return { prog: program, loc };
   }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
