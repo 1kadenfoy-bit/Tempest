@@ -8,6 +8,9 @@ the old wording moves to "Changed".
 ## Views
 
 1. The map opens in 3D by default. (Nov 20, 2026)
+25. The map is a globe: zoom out to see the whole Earth and look anywhere in the world. Areas keep their true size and shape, never stretched. BC keeps all its detail. The map comes from Protomaps' map for the whole globe, BC included. Plan: docs/tasks/globe.md. (Dec 3, 2026)
+26. With day/night sync on, the day, dusk, night and mountain shadows still show under a condition layer, over the grey map. (Dec 3, 2026)
+27. The sun, the night and the mountain shadows work anywhere on the globe; zoomed out, the night side of the Earth darkens along the real line between day and night. (Dec 3, 2026)
 
 ## Colours and look
 
@@ -18,7 +21,7 @@ the old wording moves to "Changed".
 7. Never assume a terrain type. Terrain colours come only from real data, and where there is no data the ground stays plain. (Nov 20, 2026)
 8. The three zones come from the BC government's biogeoclimatic (BEC) map: alpine, parkland (the treeline mix) and forest, as issued. (Nov 20, 2026)
 10. Natural terrain types (forest, treeline, alpine and the rest) blend smoothly into each other along their edges, with rounded, not sharp, corners, so the map looks natural; urban areas stay crisp. (Nov 20, 2026)
-14. Lakes, rivers and the sea are a clear blue, not black. (Nov 20, 2026)
+14. Lakes, rivers and the sea are a clear blue, not black, on the Map layer. Under any other condition layer they are a grey blue (rule 24). (Nov 20, 2026; grey blue under a layer from Dec 3)
 15. Glaciers come from the BC government's outlines, with rounded edges, not from OpenStreetMap. (Nov 20, 2026)
 16. Roads are drawn a bit narrower than Protomaps draws them (about 30% less). (Nov 21, 2026)
 17. Water gets a sun glint and sheen like the video (Geographical Adventures). No glare or shine ever washes the map out or makes labels or the map hard to read; the shine is on water only. (Nov 22, 2026)
@@ -28,7 +31,7 @@ the old wording moves to "Changed".
 21. There is no tuning panel or Tune button on the map page any more (removed Nov 27, 2026). The look it settled stays fixed (rule 23), and what its switches did (satellite, sun and shadows, overlays) is in the map panel.
 22. The map is shown in 2D while a shape is drawn for offline saving (the tilt comes back afterwards). One finger draws, two fingers pan and zoom. (Nov 22, 2026)
 23. The map's settings (until Kaden changes them): haze 0.85, relief strength 1.2, shadow and light tint 0.55, mountain shadows 0.65, bloom 0.65. (Nov 22, 2026)
-24. Every combination (dark or light theme; day/night sync off, by day, at dusk or at night; with or without a weather layer) keeps the desired look, and the map's details stay easy to read. So: the glow is only a hint on the light theme and is softened under a weather layer that colours the whole map; the terrain colours are quietened (not hidden) under such a layer so the weather colours read true; the night is a clear blue dusk on both themes. (Nov 27, 2026)
+24. Every combination (dark or light theme; day/night sync off, by day, at dusk or at night; the Map layer or another condition layer) keeps the desired look, and the map's details stay easy to read. Under a condition layer other than Map, the map is grey (terrain colours, roads, labels and the satellite picture), with water a grey blue, so the layer's colours are the only colour on screen and gaps in its data show; the relief shading stays, in grey. The Map layer shows the map in its own colours. The glow is only a hint on the light theme and is softened under a condition layer; the night is a clear blue dusk on both themes. (Nov 27, 2026; grey map from Dec 3)
 
 ## The Map panel
 
@@ -44,6 +47,8 @@ the old wording moves to "Changed".
 
 ## Changed
 
+- Rule 24 said "the terrain colours are quietened (not hidden) under such a layer so the weather colours read true", until Dec 3, 2026 (under a condition layer the map is now grey, with water a grey blue).
+- Rule 14 said only "Lakes, rivers and the sea are a clear blue, not black.", until Dec 3, 2026 (under a condition layer water is a grey blue).
 - Rule 21 was: "There is a temporary tuning panel on the map page (a Tune button). It is now mainly for the wind's look (Effects rule 7), with the wind sliders first; below them stay: overlays off (the map's peaks, trails and so on), weather layers off (the weather fills, wind flow, lines, avalanche, smoke and radar), satellite on, sun and shadows, and sliders for haze, lighting and bloom. It goes away once the look is settled. (Nov 22, 2026; wind added Nov 27)" until Nov 27, 2026 (Kaden removed the Tune button).
 - Rule 21 was: "There is a temporary tuning panel on the map page (a Tune button) with: overlays off (the map's peaks, trails and so on), weather layers off (the weather fills, wind flow, lines, avalanche, smoke and radar), satellite on, sun and shadows, and sliders for haze, lighting and bloom, so Kaden can play with the design. It goes away once the look is settled." until Nov 27, 2026 (the panel now tunes the wind's look first).
 - Rule 12 said "Cast shadows are for later." until Nov 26, 2026 (they are built: rule 20).

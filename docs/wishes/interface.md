@@ -10,7 +10,7 @@ the old wording moves to "Changed".
 1. (Nov 20) The warning icon is the **Notification Centre**. It shows a notification (bell) icon at rest. While a warning is in force it changes to the warning icon; once the warning has passed it goes back to the bell.
 2. (Nov 20) The **layer name** stays at the top and describes the layer it is on. Below it: how old the data is, and when the next update should arrive. The run number is dropped. Layers we can refresh whenever show when the next refresh will happen.
 3. (Nov 20) The **source button** (right of the layer name) is always shown, even with only one source. It lists the sources that can be used for the layer.
-4. (Nov 20, widened Nov 21) The source list **always has Auto** as its first choice, even for layers with one source today. Auto works two ways: (1) it picks the best model for each time (high resolution first, lower resolution once the high resolution ones stop predicting); (2) it uses every source that has good data for the area, so two avalanche forecasts that cover different regions would both show.
+4. (Nov 20, widened Nov 21 and Dec 3) The source list **always has Auto** as its first choice, even for layers with one source today. Auto works three ways: (1) it picks the best model for each time (high resolution first, lower resolution once the high resolution ones stop predicting); (2) it picks the best model for the area being looked at, anywhere in the world (docs/tasks/globe.md); (3) it uses every source that has good data for the area, so two avalanche forecasts that cover different regions would both show.
 5. (Nov 20) Where it makes sense to combine sources, the list lets him choose one, neither or both (for example a Canadian and an American avalanche source).
 6. (Nov 20) The button at the top right is the **app settings** button, drawn as a **gear**.
 7. (Nov 20) The **status line** gives just the age of the data and when the next update comes. The source button beside it says which data. With Auto, it shows the times of the model currently being viewed.
@@ -73,6 +73,12 @@ the old wording moves to "Changed".
 31. (Nov 26) The map layers, locate and search buttons ride with the weather card while it is dragged (no waiting for release), and fade out as it nears full height.
 32. (Nov 26) Each weather layer's icon sits in a circle filled with that layer's own colours (from the token ramps; radar uses precipitation's). Avalanche and air quality stay neutral until Kaden picks colours.
 
+## The world (Dec 3)
+
+33. (Dec 3) There is a condition layer called **Map**: it shows just the map data (terrain or satellite, in its own colours), with no weather. It takes the place of an on/off switch for the condition layer.
+34. (Dec 3) Layer tiles are **never greyed out**. A layer with no data where you are looking shows the grey map there (for now).
+35. (Dec 3) Times are shown in the **local time of the place** (the pin's) by default. A setting to show UTC comes later.
+
 ## Changed
 - Rules 8 and 27: unbuilt tiles were shown dimmed and marked "Soon", until Nov 22.
 
@@ -80,6 +86,7 @@ the old wording moves to "Changed".
 - Rule 9 showed nothing at all while loading, for a few hours on Nov 21, before the spinning wheel.
 - Rule 9 also showed the layer's own extra notes ("feels −6", "0 °C at 1,150 m", "snow line") and "…" while loading, until Nov 21.
 - Rule 4 said Auto only appears where a layer has several sources, until Nov 21.
+- Rule 4 said Auto works two ways (the best model for each time; every source with good data for the area), until Dec 3, 2026 (Auto now also picks the best model for the area being looked at).
 - Rule 8: Boundaries was one tile (with Parks, Provincial and regional, Municipal options in a row that opened under it) until Nov 20; it is now three tiles. Rule 8a also had option rows for trail names, peak heights and boundary kinds that opened under their tiles (until Nov 20).
 - Rule 8 was: "Search sits where the map layers button is. The map layers' settings move into the settings window." (Nov 20, until later the same day)
 - Rule 9 was: "The pin on the user's location shows just the layer's data (temperature, wind speed and so on) and the elevation. No 'You' label." (Nov 20, until later the same day)
