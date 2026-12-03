@@ -10,7 +10,8 @@
 // gusts).
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
 import { DrapeRevision, tileMatrix } from './terrain-drape';
-import { GLSL_LON_LAT, bindTexture, blendOver, buildProgram, drawBox, floatTexture, stripTexture, toMercX, toMercY, type RGBA, type Uniforms } from '../webgl';
+import { GridSurface, frameTarget, type DrawTarget } from './surface';
+import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY, type RGBA } from '../webgl';
 
 export interface ElevationMosaic {
   /** Web Mercator 0..1 box: west x, north y, east x, south y. */
@@ -125,8 +126,7 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
   readonly renderingMode = '2d' as const;
   private map: MapLibreMap | null = null;
   private gl: WebGL2RenderingContext | null = null;
-  private program: WebGLProgram | null = null;
-  private buffer: WebGLBuffer | null = null;
+  private surface: GridSurface;
   private strip: WebGLTexture | null = null;
   private demTex: WebGLTexture | null = null;
   private dem: ElevationMosaic | null = null;
@@ -134,7 +134,6 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
   private profPrev: { lattice: L; tex: WebGLTexture } | null = null;
   private fadeStart = 0;
   private readonly fadeMs = 200;
-  private loc: Uniforms = {};
   private drape = new DrapeRevision();
   private _visible: boolean;
   private _choice = false;
@@ -145,15 +144,14 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
 
   constructor(readonly id: string, private style: ProfileStyle, private spec: ProfileLayerSpec) {
     this._visible = spec.visible;
+    this.surface = new GridSurface(spec.fragment, ['u_dem', 'u_profA', 'u_profB', 'u_strip', 'u_demBox', 'u_demSize', 'u_lattice', 'u_nodes', 'u_t', 'u_range', 'u_opacity', spec.choice]);
   }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
-    ({ program: this.program, loc: this.loc } = buildProgram(g, this.spec.fragment,
-      ['u_dem', 'u_profA', 'u_profB', 'u_strip', 'u_demBox', 'u_demSize', 'u_lattice', 'u_nodes', 'u_t', 'u_range', 'u_opacity', this.spec.choice]));
-    this.buffer = g.createBuffer();
+    this.surface.onAdd(g);
     this.strip = stripTexture(g, this.strip, [this.style.strip]);
     this.uploadDem();
   }
@@ -162,8 +160,7 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
     const g = this.gl;
     if (!g) return;
     for (const t of [this.demTex, this.strip, this.profCur?.tex, this.profPrev?.tex]) if (t) g.deleteTexture(t);
-    if (this.buffer) g.deleteBuffer(this.buffer);
-    if (this.program) g.deleteProgram(this.program);
+    this.surface.dispose();
     this.demTex = this.strip = null;
     this.profCur = this.profPrev = null;
     this.gl = null;
@@ -206,7 +203,7 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
   }
 
   render(gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
-    this.draw(gl as WebGL2RenderingContext, options.defaultProjectionData.mainMatrix as unknown as Float32Array, true);
+    this.draw(gl as WebGL2RenderingContext, frameTarget(options), true);
   }
 
   /**
@@ -216,20 +213,18 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
    * per frame and still arrive unevenly. Steps change at once instead.
    */
   renderToTerrainTile(gl: WebGL2RenderingContext, input: CustomTerrainRenderInput): void {
-    this.draw(gl, tileMatrix(input.tileID), false);
+    this.draw(gl, { matrix: tileMatrix(input.tileID) }, false);
   }
 
   get terrainTileRevision(): number { return this.drape.value; }
 
-  private draw(g: WebGL2RenderingContext, matrix: Float32Array, fade: boolean): void {
+  private draw(g: WebGL2RenderingContext, target: DrawTarget, fade: boolean): void {
     const cur = this.profCur;
-    if (!this.visible || !this.program || !cur || !this.demTex || !this.dem) return;
+    if (!this.visible || !this.surface.ready || !cur || !this.demTex || !this.dem) return;
     const t = fade ? Math.min(1, (performance.now() - this.fadeStart) / this.fadeMs) : 1;
     const prev = t < 1 ? this.profPrev : null;
     const l = cur.lattice;
-    const loc = this.loc;
-    g.useProgram(this.program);
-    g.uniformMatrix4fv(loc.u_matrix!, false, matrix);
+    const loc = this.surface.begin(g, target);
     g.uniform4f(loc.u_demBox!, ...this.dem.merc);
     g.uniform2f(loc.u_demSize!, this.dem.width, this.dem.height);
     g.uniform4f(loc.u_lattice!, l.lons[0]!, l.lats[0]!, l.lons[1]! - l.lons[0]!, l.lats[1]! - l.lats[0]!);
@@ -249,7 +244,7 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
     const x0 = Math.max(mx0, toMercX(l.lons[0]!)), x1 = Math.min(mx1, toMercX(l.lons[l.lons.length - 1]!));
     const y0 = Math.max(my0, toMercY(l.lats[l.lats.length - 1]!)), y1 = Math.min(my1, toMercY(l.lats[0]!));
     if (x1 <= x0 || y1 <= y0) return;
-    drawBox(g, this.program, this.buffer, x0, y0, x1, y1);
+    this.surface.box(g, x0, y0, x1, y1);
     if (t < 1) this.drape.changed(this.map);
   }
 }

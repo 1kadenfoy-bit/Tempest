@@ -10,7 +10,8 @@
 // picture; readouts never see the blend.
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
 import { DrapeRevision, tileMatrix } from './terrain-drape';
-import { GLSL_LON_LAT, bindTexture, blendOver, buildProgram, drawBox, floatTexture, stripTexture, toMercX, toMercY, type RGBA, type Uniforms } from '../webgl';
+import { GridSurface, frameTarget, type DrawTarget } from './surface';
+import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY, type RGBA } from '../webgl';
 
 export interface DrawField {
   /** Identifies the grid's box and spacing, so steps on the same grid can blend. */
@@ -109,6 +110,8 @@ void main() {
   fragColor = vec4(c.rgb * a, a);
 }`;
 
+const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize'];
+
 interface GpuField { field: DrawField; tex: WebGLTexture }
 
 export class TypedRateLayer implements CustomLayerInterface {
@@ -116,14 +119,12 @@ export class TypedRateLayer implements CustomLayerInterface {
   readonly renderingMode = '2d' as const;
   private map: MapLibreMap | null = null;
   private gl: WebGL2RenderingContext | null = null;
-  private program: WebGLProgram | null = null;
-  private buffer: WebGLBuffer | null = null;
+  private surface = new GridSurface(FRAG, UNIFORMS);
   private strip: WebGLTexture | null = null;
   private current: GpuField[] = [];
   private previous: GpuField[] = [];
   private fadeStart = 0;
   private readonly fadeMs = 200;
-  private loc: Uniforms = {};
   private drape = new DrapeRevision();
 
   constructor(readonly id: string, private style: TypedRateStyle) {}
@@ -132,9 +133,7 @@ export class TypedRateLayer implements CustomLayerInterface {
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
-    ({ program: this.program, loc: this.loc } = buildProgram(g, FRAG,
-      ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize']));
-    this.buffer = g.createBuffer();
+    this.surface.onAdd(g);
     this.uploadStrip();
   }
 
@@ -145,8 +144,7 @@ export class TypedRateLayer implements CustomLayerInterface {
     if (this.strip) g.deleteTexture(this.strip);
     if (this.shareTex) g.deleteTexture(this.shareTex);
     this.shareTex = null;
-    if (this.buffer) g.deleteBuffer(this.buffer);
-    if (this.program) g.deleteProgram(this.program);
+    this.surface.dispose();
     this.current = [];
     this.previous = [];
   }
@@ -191,7 +189,7 @@ export class TypedRateLayer implements CustomLayerInterface {
   }
 
   render(gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
-    this.draw(gl as WebGL2RenderingContext, options.defaultProjectionData.mainMatrix as unknown as Float32Array, true);
+    this.draw(gl as WebGL2RenderingContext, frameTarget(options), true);
   }
 
   /**
@@ -201,28 +199,26 @@ export class TypedRateLayer implements CustomLayerInterface {
    * per frame and still arrive unevenly. Steps change at once instead.
    */
   renderToTerrainTile(gl: WebGL2RenderingContext, input: CustomTerrainRenderInput): void {
-    this.draw(gl, tileMatrix(input.tileID), false);
+    this.draw(gl, { matrix: tileMatrix(input.tileID) }, false);
   }
 
   get terrainTileRevision(): number { return this.drape.value; }
 
-  private draw(g: WebGL2RenderingContext, matrix: Float32Array, fade: boolean): void {
-    if (!this.program || !this.current.length) return;
+  private draw(g: WebGL2RenderingContext, target: DrawTarget, fade: boolean): void {
+    if (!this.surface.ready || !this.current.length) return;
     const t = fade ? Math.min(1, (performance.now() - this.fadeStart) / this.fadeMs) : 1;
-    g.useProgram(this.program);
-    // Projects 0..1 web-mercator coordinates (MapLibre 6: defaultProjectionData.mainMatrix).
-    g.uniformMatrix4fv(this.loc.u_matrix!, false, matrix);
-    g.uniform1f(this.loc.u_max!, this.style.max);
-    g.uniform1f(this.loc.u_opacity!, this.style.opacity);
-    g.uniform2f(this.loc.u_share!, this.style.mixedFrom, this.style.secondFrom);
-    g.uniform1f(this.loc.u_t!, t);
-    bindTexture(g, 2, this.strip, this.loc.u_strip);
+    const loc = this.surface.begin(g, target);
+    g.uniform1f(loc.u_max!, this.style.max);
+    g.uniform1f(loc.u_opacity!, this.style.opacity);
+    g.uniform2f(loc.u_share!, this.style.mixedFrom, this.style.secondFrom);
+    g.uniform1f(loc.u_t!, t);
+    bindTexture(g, 2, this.strip, loc.u_strip);
     const sf = this.shareField;
-    g.uniform1i(this.loc.u_hasShare!, sf && this.shareTex ? 1 : 0);
-    bindTexture(g, 3, this.shareTex ?? this.strip, this.loc.u_shareTex);
+    g.uniform1i(loc.u_hasShare!, sf && this.shareTex ? 1 : 0);
+    bindTexture(g, 3, this.shareTex ?? this.strip, loc.u_shareTex);
     if (sf) {
-      g.uniform4f(this.loc.u_shareBox!, ...sf.merc);
-      g.uniform2f(this.loc.u_shareSize!, sf.width, sf.height);
+      g.uniform4f(loc.u_shareBox!, ...sf.merc);
+      g.uniform2f(loc.u_shareSize!, sf.width, sf.height);
     }
     blendOver(g);
 
@@ -230,12 +226,12 @@ export class TypedRateLayer implements CustomLayerInterface {
       const f = cur.field;
       const prev = t < 1 ? this.previous.find((p) => p.field.gridKey === f.gridKey) : undefined;
       const [w, s, e, n] = f.bbox;
-      bindTexture(g, 0, cur.tex, this.loc.u_cur);
-      bindTexture(g, 1, prev ? prev.tex : cur.tex, this.loc.u_prev);
-      g.uniform1i(this.loc.u_hasPrev!, prev ? 1 : 0);
-      g.uniform4f(this.loc.u_bbox!, w, s, e, n);
-      g.uniform2f(this.loc.u_size!, f.nx, f.ny);
-      drawBox(g, this.program, this.buffer, toMercX(w), toMercY(n), toMercX(e), toMercY(s));
+      bindTexture(g, 0, cur.tex, loc.u_cur);
+      bindTexture(g, 1, prev ? prev.tex : cur.tex, loc.u_prev);
+      g.uniform1i(loc.u_hasPrev!, prev ? 1 : 0);
+      g.uniform4f(loc.u_bbox!, w, s, e, n);
+      g.uniform2f(loc.u_size!, f.nx, f.ny);
+      this.surface.box(g, toMercX(w), toMercY(n), toMercX(e), toMercY(s));
     }
     if (t < 1) this.drape.changed(this.map);
   }
