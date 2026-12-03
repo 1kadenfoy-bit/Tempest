@@ -109,6 +109,7 @@
         "e2e/wind.spec.ts",
         "e2e/radar.spec.ts",
         "e2e/stations.spec.ts",
+        "e2e/globe.spec.ts",
         "docs/reports/weather-*/**",
         "docs/handoffs/weather/**",
         "docs/reports/stations/**",
@@ -143,6 +144,7 @@
       "specs": [
         "e2e/temperature.spec.ts",
         "e2e/wind.spec.ts",
+        "e2e/globe.spec.ts",
         "e2e/radar.spec.ts",
         "e2e/stations.spec.ts",
         "e2e/avalanche.spec.ts",
@@ -165,7 +167,8 @@
         "docs/wishes/effects.md"
       ],
       "specs": [
-        "e2e/effects.spec.ts"
+        "e2e/effects.spec.ts",
+        "e2e/globe.spec.ts"
       ]
     },
     "data": {
@@ -247,6 +250,8 @@
       "core/geo/**",
       "adapters/read-json.ts",
       "render/webgl.ts",
+      "render/globe.ts",
+      "render/globe.test.ts",
       "package.json",
       "package-lock.json",
       "vite.config.ts",
