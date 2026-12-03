@@ -367,9 +367,9 @@ export async function updateFills(moving = false) {
     return;
   }
   hideRadar();
-  // Avalanche: issued bulletins, not model grids; the weather fills step aside.
+  // Avalanche: issued bulletins, not model grids; the weather fills step aside. The Map layer: no weather at all.
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());
-  if (S.active.id === 'avalanche' || S.active.id === airQuality.id) {
+  if (S.active.id === 'avalanche' || S.active.id === airQuality.id || S.active.mapOnly) {
     windLayer.visible = false;
     windLayer.setProfiles(null);
     tempLayer.visible = false;

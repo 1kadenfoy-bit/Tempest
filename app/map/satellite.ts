@@ -31,6 +31,8 @@ let loaded: Promise<{ manifest: SatelliteManifest; entries: BasemapFile[] } | nu
 const archives = new Map<string, PMTiles>();
 let protocolOn = false;
 let ready = false;
+/** The picture's year, once its list of files is read (the Map layer's top bar names it). */
+let year: number | null = null;
 
 /** Where the picture's files are. A section preview reads them from the main site (the publish removes its own copy to stay under the site's size limit): VITE_SATELLITE_BASE at build time. */
 const base = () => new URL((import.meta.env.VITE_SATELLITE_BASE as string | undefined) ?? 'satellite/', document.baseURI).href;
@@ -43,6 +45,7 @@ function load() {
       const entries: BasemapFile[] = manifest.files.flatMap((f) => (f.areas?.length
         ? f.areas.map((a) => ({ file: f.file, minzoom: f.minzoom, maxzoom: f.maxzoom, tile: f.tile, bbox: a.bbox, bytes: 0 }))
         : [{ file: f.file, minzoom: f.minzoom, maxzoom: f.maxzoom, tile: f.tile, ...(f.bbox ? { bbox: f.bbox } : {}), bytes: 0 }]));
+      year = manifest.year;
       return { manifest, entries };
     })
     .catch(() => null);
@@ -73,6 +76,9 @@ async function enlarge(parent: ArrayBuffer, scale: number, dx: number, dy: numbe
     return null;
   }
 }
+
+/** The year the satellite picture was taken, or null until its files are listed. */
+export const satelliteYear = () => year;
 
 /** True once the satellite picture is in the map and can be shown. */
 export const satelliteReady = () => ready;

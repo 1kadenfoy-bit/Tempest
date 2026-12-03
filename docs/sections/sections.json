@@ -48,6 +48,7 @@
       "brief": "docs/sections/interface.md",
       "paths": [
         "app/shell/**",
+        "layers/map/**",
         "app/settings/**",
         "app/summary/**",
         "app/theme/**",

@@ -4,7 +4,7 @@
 import { S } from '../state';
 import { tuning } from './tuning';
 import type { Theme } from '../theme/tokens';
-import { onWeatherCover, weatherCover } from './ground-veil';
+import { onWeatherCover, weatherCover } from './grey-map';
 
 /**
  * How much of the bloom each theme takes. On the light theme nearly the whole map is

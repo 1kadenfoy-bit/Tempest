@@ -252,6 +252,7 @@ Reference: `03-LayerMenu`. Grows from the layer name. Tiles in two columns, grou
 
 | Group | Layers | State |
 | --- | --- | --- |
+| Core | Map (the map alone, no weather; the first tile, Interface rule 33, Dec 3) | No v8 design: the plainest version from existing parts |
 | Core | Precipitation, Temperature, Wind | Designed. Build these. |
 | Core | Cloud, Radar | Not designed yet |
 | Later | Avalanche (stepped, as issued), Air quality (includes fires), Sun, Marine | Not designed yet |

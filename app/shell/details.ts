@@ -16,6 +16,7 @@ import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { nameNear } from './pin';
 import { openSummaryFrom } from '../summary/wiring';
+import { mapSourceLine } from './map-source';
 
 // Point details (v8 06/07, 15/16, 20/21): the subject, the layer's cards in the
 // standard order, In view, and the footer with Layer settings.
@@ -58,7 +59,9 @@ export function renderDetails() {
   const own = S.active.id === 'precipitation' ? extra : [];
   const after = S.active.id === 'precipitation' ? [] : extra;
   // Radar is observed and an avalanche bulletin is issued: their own lines only (no model, run or bands of the app's).
-  const footLines = S.active.frames || S.active.id === 'avalanche' || S.active.id === airQuality.id ? extra : [...own, `${model} · ${runText}${elev}`, ...after, `Elevation bands approximate (${bands.region})`];
+  // The Map layer: where the map comes from, and the pin's height.
+  const footLines = S.active.mapOnly ? [mapSourceLine(), ...(p.elevation === null ? [] : [`Elevation ${formatElevation(p.elevation)}`])]
+    : S.active.frames || S.active.id === 'avalanche' || S.active.id === airQuality.id ? extra : [...own, `${model} · ${runText}${elev}`, ...after, `Elevation bands approximate (${bands.region})`];
   for (const text of footLines) {
     const l = document.createElement('span');
     l.textContent = text;

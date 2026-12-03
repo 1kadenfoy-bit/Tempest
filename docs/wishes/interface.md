@@ -37,7 +37,7 @@ the old wording moves to "Changed".
 
 ## Layer menu
 
-14. (Nov 21) Each layer tile in the layer menu has its **icon on the left and its name on the right**. No colour bars under the name. Approved icons: Precipitation (cloud with drops), Temperature (thermometer), Wind (curling lines), Radar (rings with a sweep), Avalanche (mountain with tumbling snow), Air quality (haze lines with particles).
+14. (Nov 21) Each layer tile in the layer menu has its **icon on the left and its name on the right**. No colour bars under the name. Approved icons: Map (the map panel's Terrain mountain, Dec 3), Precipitation (cloud with drops), Temperature (thermometer), Wind (curling lines), Radar (rings with a sweep), Avalanche (mountain with tumbling snow), Air quality (haze lines with particles).
 
 ## Opening and closing windows
 

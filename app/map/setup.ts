@@ -10,7 +10,8 @@ import { applyMapSettings } from './map-settings';
 import { registerWaterImages } from './water';
 import { refreshBloom, setupBloom } from './bloom';
 import { showShape, startDrawing } from './draw-shape';
-import { applyBaseTheme, topoStyle } from './style';
+import { applyBaseTheme, applyIconGrey, topoStyle } from './style';
+import { setMapLayer } from './grey-map';
 import { applyTerrainTheme } from './terrain';
 import { hasBuildingHeights, TILT } from './three-d';
 import { mapPanelBody } from '../shell/map-panel';
@@ -57,6 +58,8 @@ map.touchZoomRotate.disableRotation();
 map.touchPitch.disable();
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 registerWaterImages(map);
+// The base map's icons come in colour: grey them once loaded, if the map is grey (a cheap check at each rest).
+map.on('idle', () => void applyIconGrey(map, S.settings.theme()));
 // A hook for tests of the drawing tool until the save card calls it (docs/plans/offline-save.md).
 (window as unknown as { tempestDraw: { startDrawing: typeof startDrawing; showShape: typeof showShape } }).tempestDraw = { startDrawing, showShape };
 (window as unknown as { tempestMap: typeof map }).tempestMap = map;
@@ -96,12 +99,24 @@ export function locate(fly: boolean) {
   );
 }
 
-/** Theme changed: the base map, terrain and 3D buildings follow. */
-export function recolourMap(t: Theme): void {
-  applyBaseTheme(S.map, t);
+/** Theme changed: the base map, terrain and 3D buildings follow. `sprite` false: the grey map turned on or off, the icons stay. */
+export function recolourMap(t: Theme, sprite = true): void {
+  applyBaseTheme(S.map, t, sprite);
+  // The icons: at once; a new theme's sprite is greyed once it has loaded (the map's next rest).
+  if (!sprite) void applyIconGrey(S.map, t);
   applyTerrainTheme(S.map, t);
   S.threeD.applyTheme(t);
   refreshBloom();
+}
+
+/**
+ * The condition layer shown changed: the map turns grey under any layer but
+ * Map, and back to its own colours on Map (app/map/grey-map.ts). Before the
+ * map exists only the choice is noted, so the style is built grey or not.
+ */
+export function showMapFor(layerId: string): void {
+  const changed = setMapLayer(layerId);
+  if (changed && S.mapReady) recolourMap(S.settings.theme(), false);
 }
 
 /** The locate button, the place line and the map panel. */

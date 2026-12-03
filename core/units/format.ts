@@ -227,6 +227,11 @@ export function formatDateTime(d: Date, timeZone = TIME_ZONE): string {
   return `${p}, ${full.slice(full.indexOf(' ') + 1)}`;
 }
 
+/** "Dec 3, 2026": a calendar day with no time of its own (the base map's build day), read in UTC so it never slips a day. */
+export function formatCalendarDay(d: Date): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(d);
+}
+
 /** "4 PM" on the same BC day as `ref`, else "Fri 4 PM". */
 export function formatWhen(t: Date, ref: Date, timeZone = TIME_ZONE): string {
   const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(d);

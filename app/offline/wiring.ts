@@ -87,7 +87,7 @@ export function openSaveBox() {
   openSaveMode(S.map, {
     firstHours: hoursTo(first),
     endHours: Math.max(hoursTo(first), ...rest.map(hoursTo)),
-    layers: S.layers.map((l) => ({ id: l.id, title: l.title, variables: [...new Set(l.saveNeeds)], onlineOnly: onlineOnly(l) })),
+    layers: S.layers.filter((l) => !l.mapOnly).map((l) => ({ id: l.id, title: l.title, variables: [...new Set(l.saveNeeds)], onlineOnly: onlineOnly(l) })),
     initial: S.active.id,
     // Each model's cells over the box (as saved: 4 bytes a value), for its share of the hours.
     weatherBytes: (bb, hours, variables) => {

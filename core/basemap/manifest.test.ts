@@ -40,3 +40,11 @@ describe('base map manifest', () => {
     expect(ancestorOf(15, 10363, 22448, 13)).toMatchObject({ x: 2590, y: 5612, scale: 4, dx: 3, dy: 0 });
   });
 });
+
+import { basemapBuilt } from './manifest';
+describe('the base map build day', () => {
+  it('reads the day from a Protomaps daily build name, and nothing from anything else', () => {
+    expect(basemapBuilt({ source: 'https://build.protomaps.com/20261203.pmtiles' })?.toISOString()).toBe('2026-12-03T00:00:00.000Z');
+    expect(basemapBuilt({ source: 'x' })).toBeNull();
+  });
+});

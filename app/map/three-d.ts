@@ -14,6 +14,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { colorToken, type Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
 import { mix } from './style';
+import { greyMapOn, greyOf } from './grey-map';
 import { TERRAIN_3D_SOURCE } from './terrain';
 
 export interface ThreeDState { terrain: boolean; buildings: boolean }
@@ -44,7 +45,10 @@ export function isFlat(map: MapLibreMap): boolean {
 }
 
 /** Raised buildings: neutral, from the ground and ink tokens (colour is for data). */
-const buildingColour = (theme: Theme) => mix(colorToken('map-ground', theme), colorToken('ink', theme), theme === 'dark' ? 0.22 : 0.16);
+const buildingColour = (theme: Theme) => {
+  const c = mix(colorToken('map-ground', theme), colorToken('ink', theme), theme === 'dark' ? 0.22 : 0.16);
+  return greyMapOn() ? greyOf(c) : c;
+};
 
 export function setupThreeD(map: MapLibreMap, thumbs: HTMLElement, theme: () => Theme, onFlatChange: (flat: boolean) => void) {
   const reset = document.createElement('button');
@@ -118,7 +122,7 @@ export function setupThreeD(map: MapLibreMap, thumbs: HTMLElement, theme: () => 
       sync();
     },
     flat: () => flat,
-    /** Recolour the raised buildings for a theme. */
+    /** Recolour the raised buildings for a theme (and for the grey map turning on or off). */
     applyTheme(t: Theme) {
       if (map.getLayer(BUILDINGS_LAYER)) map.setPaintProperty(BUILDINGS_LAYER, 'fill-extrusion-color', buildingColour(t));
     },
