@@ -240,4 +240,3 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
   };
 }
 
-export type StationsOverlay = ReturnType<typeof setupStations>;

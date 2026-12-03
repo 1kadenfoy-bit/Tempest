@@ -138,11 +138,6 @@ export function tileUrl(layer: string, style: string, time: Date, size = 512): s
   return `${source.baseUrl}?${params}&bbox={bbox-epsg-3857}`;
 }
 
-/** ECCC's legend image for a product (linked from the layer's details). */
-export function legendUrl(p: RadarProduct): string {
-  return `${source.baseUrl}?${new URLSearchParams({ version: '1.3.0', service: 'WMS', request: 'GetLegendGraphic', sld_version: '1.1.0', layer: p.layer, format: 'image/png', STYLE: p.style })}`;
-}
-
 export function featureInfoUrl(layer: string, lat: number, lon: number, time: Date): string {
   const d = 0.01;
   const params = new URLSearchParams({

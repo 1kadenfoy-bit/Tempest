@@ -92,15 +92,6 @@ export function interpolateProfile(grid: NodeGrid, iLat: number, wLat: number, i
   }
 }
 
-/** Temperature (°C) and the interpolated profile at one point. */
-export function samplePoint(grid: NodeGrid, lat: number, lon: number, elevation: number): { temp: number; profile: Profile } {
-  const [iLat, wLat] = cellOf(grid.lats, lat);
-  const [iLon, wLon] = cellOf(grid.lons, lon);
-  const profile = newProfile(grid.profiles[0]!.gh.length);
-  interpolateProfile(grid, iLat, wLat, iLon, wLon, profile);
-  return { temp: sampleProfile(profile.gh, profile.temp, elevation), profile };
-}
-
 /**
  * The whole raster. `rowLats` and `colLons` give each output row's and
  * column's coordinates; `elevation` holds each pixel's ground height

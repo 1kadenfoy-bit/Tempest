@@ -4,7 +4,6 @@
 import { applyTokens, solidToken, type Theme } from './tokens';
 
 export type ThemeChoice = 'dark' | 'light' | 'system';
-export const THEME_CHOICES: readonly ThemeChoice[] = ['dark', 'light', 'system'];
 
 /** The theme to show for a choice; "system" follows the phone's light or dark setting. */
 export function resolveTheme(choice: ThemeChoice | undefined, prefersLight: boolean): Theme {

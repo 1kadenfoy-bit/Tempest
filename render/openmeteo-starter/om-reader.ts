@@ -101,18 +101,9 @@ export async function readBoxFast(model: string, fileUrl: string, variables: str
   return { model, ranges, values };
 }
 
-/** Several steps' files at once (one reader per file, a shared limit across them). */
-export async function readStepsFast(model: string, fileUrls: string[], variables: string[], ranges: { start: number; end: number }[], onStep?: (i: number, box: NativeBox) => void): Promise<NativeBox[]> {
-  return limited(fileUrls.map((url, i) => async () => {
-    const box = await readBoxFast(model, url, variables, ranges);
-    onStep?.(i, box);
-    return box;
-  }), 2);
-}
-
 /**
  * Values at one point from many steps' files: the nearest model cell, as the
- * library's readPointSeries gives, but with small blocks and in parallel.
+ * starter library's reader gives (sampleNative), but with small blocks and in parallel.
  * The library's per-hour conversion divides by the step length, so with
  * hourly files the stored values are the same (checked Nov 17).
  */

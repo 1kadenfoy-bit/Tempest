@@ -12,8 +12,6 @@ import {
   type OmProtocolSettings,
 } from '@openmeteo/weather-map-layer';
 
-export { renderer } from './about';
-
 // Reader settings. Since M3 the app draws with its own renderer
 // (render/grid-gl); the starter library only reads the model files.
 const settings: OmProtocolSettings = {
@@ -29,40 +27,6 @@ const settings: OmProtocolSettings = {
 /** Whether the page can share decoded data with workers (the fast path). */
 export function fastPathAvailable(): boolean {
   return typeof SharedArrayBuffer !== 'undefined' && globalThis.crossOriginIsolated === true;
-}
-
-/**
- * Values of several variables at one point, one per file, from the nearest
- * grid cell (as Open-Meteo's point forecast does for precipitation). Reads only
- * the few bytes around the point from each file, six files at a time.
- */
-export async function readPointSeries(
-  model: string,
-  fileUrls: string[],
-  variables: string[],
-  lat: number,
-  lon: number,
-  stepHours = 1,
-): Promise<Record<string, number[]>> {
-  const domain = domainOptions.find((d) => d.value === model);
-  if (!domain) throw new Error(`Unknown model ${model}`);
-  const d = 0.05;
-  const ranges = GridFactory.create(domain.grid).getCoveringRanges(lat - d, lon - d, lat + d, lon + d);
-  const grid = GridFactory.create(domain.grid, ranges);
-  const reader = getProtocolInstance(settings).omFileReader;
-  const out: Record<string, number[]> = Object.fromEntries(variables.map((v) => [v, new Array<number>(fileUrls.length).fill(NaN)]));
-  let next = 0;
-  const worker = async () => {
-    while (next < fileUrls.length) {
-      const i = next++;
-      for (const v of variables) {
-        const data = await reader.readVariable(fileUrls[i]!, v, ranges, undefined, { deltaTimeHours: stepHours, domain });
-        out[v]![i] = data.values ? grid.getInterpolatedValue(data.values, lat, lon, 'nearest') : NaN;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, worker));
-  return out;
 }
 
 /** A box of the model's own grid cells, as read from one step's file. */

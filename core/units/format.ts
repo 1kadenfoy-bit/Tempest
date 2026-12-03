@@ -5,7 +5,6 @@
 // data, colours and thresholds stay metric underneath.
 
 export type UnitSystem = 'metric' | 'imperial';
-export const UNIT_SYSTEMS: readonly UnitSystem[] = ['metric', 'imperial'];
 
 let current: UnitSystem = 'metric';
 
@@ -233,16 +232,6 @@ export function formatWhen(t: Date, ref: Date, timeZone = TIME_ZONE): string {
   const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(d);
   const full = formatCursorTime(t, timeZone);
   return day(t) === day(ref) ? full.slice(full.indexOf(' ') + 1) : full;
-}
-
-/** "2.4" (one decimal, for stat cards whose unit sits under the value). */
-export function formatOneDecimal(n: number): string {
-  return oneDecimal.format(n);
-}
-
-/** "1,180" (whole number with separators, for stat cards). */
-export function formatWhole(n: number): string {
-  return intl.format(Math.round(n));
 }
 
 /** Wind speed: "28 km/h" or "17 mph". Whole units; model wind is not finer than that. */

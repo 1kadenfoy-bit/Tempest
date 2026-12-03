@@ -9,7 +9,7 @@ import type { LayerSlots, PinData, WindowSummary } from '../contract';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
 import { WIND_RANGE, windGradient, windRamp } from './fill';
 
-export { windRenderStyle, WIND_RANGE } from './fill';
+export { windRenderStyle } from './fill';
 
 /**
  * Everything the wind needs: the profile (level heights; temperature comes
