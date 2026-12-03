@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures';
+import { expect, pickLayer, test, type Page } from './fixtures';
 
 // The lasting speed checks (Performance section, docs/wishes/performance.md).
 // GitHub's machines draw the map in software, many times slower than a phone,
@@ -39,12 +39,6 @@ async function settled(page: Page) {
   await page.waitForTimeout(2500);
 }
 
-async function pick(page: Page, name: string) {
-  await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).last().click();
-  await expect(page.locator('#layer-name')).toHaveText(name);
-}
-
 /** Map redraws, downloads and long stalls (over 50 ms) of the page during `ms`. */
 async function quiet(page: Page, ms: number) {
   const requests: string[] = [];
@@ -69,7 +63,7 @@ test('untouched, the app does no work; hidden, nothing at all', async ({ page })
   await page.goto(HOME);
   await settled(page);
   for (const name of ['Precipitation', 'Temperature']) {
-    if (name !== 'Precipitation') { await pick(page, name); await settled(page); }
+    if (name !== 'Precipitation') { await pickLayer(page, name); await settled(page); }
     const q = await quiet(page, 5000);
     console.log(`${name}, untouched for 5 s: ${q.renders} map redraws, ${q.requests.length} downloads, ${q.longTasks} long stalls`);
     expect(q.renders, `${name}: the map redraws while untouched`).toBe(0);
@@ -78,7 +72,7 @@ test('untouched, the app does no work; hidden, nothing at all', async ({ page })
   }
 
   // Wind animates its streaks while shown; once the app is hidden, everything stops.
-  await pick(page, 'Wind');
+  await pickLayer(page, 'Wind');
   await settled(page);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
@@ -103,7 +97,7 @@ test('going round the layers again and again does not keep taking memory', async
     return usedSize / 1e6;
   };
   const round = async () => {
-    for (const name of ['Temperature', 'Wind', 'Precipitation']) { await pick(page, name); await settled(page); }
+    for (const name of ['Temperature', 'Wind', 'Precipitation']) { await pickLayer(page, name); await settled(page); }
   };
   // The first round loads each layer's data once: kept on purpose (memory caches).
   await round();

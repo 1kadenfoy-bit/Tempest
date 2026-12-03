@@ -1,5 +1,6 @@
 // Saving an area as a finger does, and what the app then keeps on the phone:
-// shared by the tests that save (e2e/save-interrupted.spec.ts, e2e/update.spec.ts).
+// shared by the tests that save (e2e/offline.spec.ts, e2e/save-interrupted.spec.ts,
+// e2e/update.spec.ts).
 import { expect, type Page } from './fixtures';
 
 /** What the app keeps on the phone for saved areas: its files and the saved map pieces' addresses. */
@@ -25,8 +26,9 @@ export async function stored(page: Page) {
 }
 
 /**
- * Trace an area on the save card and press Save: the same area, layers and
- * time frame as e2e/offline.spec.ts, which the recorded weather holds.
+ * Trace an area on the save card, tick Temperature and Wind, stretch the time
+ * frame to its end, and press Save: an area the recorded weather holds.
+ * `beforeSave` runs just before the press.
  */
 export async function startSaving(page: Page, beforeSave?: () => Promise<void>) {
   await page.click('#settings-button');
