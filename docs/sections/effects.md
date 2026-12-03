@@ -13,7 +13,7 @@ The exact list is `effects` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| The effects (MapLibre custom layers, WebGL): wind streaks, clouds, rain and snow | `render/effects/` |
+| The effects (MapLibre custom layers, WebGL): wind streaks, clouds, rain and snow | `render/effects/` (programs built with `render/webgl.ts`, shared with the weather renderer) |
 | The wind streaks' look (fixed values settled with Kaden, Effects rules 3 and 7) and the forecast wind they follow | `app/effects/wind-look.ts`, `app/effects/index.ts` |
 | Wiring the effects into the app | `app/effects/` |
 | The effects lab, to build and judge effects on their own | `effects.html`, `app/effects-lab/` |

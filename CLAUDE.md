@@ -68,7 +68,7 @@ app/            the web app: main.ts starts it, state.ts holds what the parts sh
 core/           no UI: vocabulary, store, resolver, time cursor, units, algorithms
 adapters/       one folder per source
 layers/         one folder per layer: precipitation, temperature, wind, radar, avalanche, air-quality
-render/         grid-gl/ the app's GPU renderer; effects/ the 3D streaks and clouds;
+render/         grid-gl/ the app's GPU renderer; effects/ the 3D streaks and clouds; webgl.ts what both share;
                 openmeteo-starter/ the GPL-2.0 starter library, kept behind this seam
 e2e/            browser tests; recorded/ the recorded weather they run on
 design/         v8 screens, tokens, icon (reference; do not edit)
