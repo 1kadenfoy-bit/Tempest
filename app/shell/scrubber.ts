@@ -8,6 +8,7 @@ import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, for
 import type { WindowSummary } from '../../layers/contract';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
+import { fitCanvas } from './dom';
 
 export interface ScrubberLayer {
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, start: Date, end: Date): void;
@@ -87,16 +88,9 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     }
 
     // Chart
-    const dpr = window.devicePixelRatio || 1;
     const w = chart.clientWidth;
     const h = chart.clientHeight;
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
-    const ctx = canvas.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    const ctx = fitCanvas(canvas, w, h)!;
     // Each draw starts from the canvas's own settings: a line style left by
     // the last draw (round line ends) changed the 0° guide's dashes on every
     // redraw after the first (found by e2e/consistency.spec.ts, Nov 27).

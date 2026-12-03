@@ -243,6 +243,7 @@
       "core/vocabulary.ts",
       "core/units/**",
       "core/geo/**",
+      "adapters/read-json.ts",
       "package.json",
       "package-lock.json",
       "vite.config.ts",

@@ -15,7 +15,8 @@ import { centreName, parsePerimeters, parsePoints, perimetersUrl, pointsUrl, sou
 import { fetchKept, keptAnswer, failureReason } from '../data/kept-fetch';
 import { openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
-import { anchorAt, el } from '../avalanche/dom';
+import { anchorAt } from '../avalanche/dom';
+import { el } from '../shell/dom';
 
 /** BC Wildfire refreshes about every 15 minutes; asking every 30 is polite. */
 const TTL = 30 * 60_000;

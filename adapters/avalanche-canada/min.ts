@@ -20,6 +20,7 @@
 //   https://avalanche.ca/mountain-information-network/submissions/{id} (200).
 
 import type { FieldReport } from '../../core/avalanche/danger';
+import { arr, obj, str } from '../read-json';
 
 export const source = {
   id: 'avalanche-canada-min',
@@ -49,10 +50,6 @@ export function submissionsUrl(days: number, now: Date): string {
 
 export const reportPage = (id: string) => `https://avalanche.ca/mountain-information-network/submissions/${encodeURIComponent(id)}`;
 
-type Obj = Record<string, unknown>;
-const obj = (v: unknown): Obj => (v && typeof v === 'object' ? (v as Obj) : {});
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** One report as published; null without an id or a place. */
 export function parseSubmission(json: unknown): FieldReport | null {

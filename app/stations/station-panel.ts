@@ -10,18 +10,10 @@ import {
   formatTemp, speedValue, tempValue, unitLabel,
 } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
+import { canvasBox, css, el } from '../shell/dom';
 
 const H = 3_600_000;
 export const CHART_HOURS = 48;
-
-const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
 
 function fact(label: string, value: string, warn = false): HTMLElement {
   const f = el('div', 'fact');
@@ -127,25 +119,6 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   };
 }
 
-/** A canvas sized to its box, redrawn when the box changes (as the detail cards do). */
-function canvasBox(height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
-  const c = el('canvas', 'card-canvas station-chart');
-  c.style.height = `${height}px`;
-  const paint = () => {
-    const w = c.clientWidth;
-    if (!w) return;
-    const dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(height * dpr);
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, height);
-    draw(ctx, w, height);
-  };
-  new ResizeObserver(paint).observe(c);
-  return c;
-}
-
 /**
  * Temperature as a line (top), wind as bars with the gust as a tick above
  * each (middle), and the hour's precipitation as bars (bottom, only when the
@@ -159,7 +132,7 @@ export function stationChart(obs: StationObservation[], start: Date, end: Date):
   const strips = [hasTemp ? 90 : 0, hasWind ? 60 : 0, hasPrecip ? 36 : 0];
   const gap = 10, axis = 18, left = 40;
   const height = strips.reduce((a, b) => a + b, 0) + gap * (strips.filter(Boolean).length - 1) + axis;
-  return canvasBox(height, (ctx, w, h) => {
+  return canvasBox('card-canvas station-chart', height, (ctx, w, h) => {
     const ink = css('--ink'), ink2 = css('--ink-2'), card = css('--card');
     const right = w - 4;
     const span = end.getTime() - start.getTime();

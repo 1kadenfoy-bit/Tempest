@@ -23,7 +23,8 @@ import { closePanel, openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
 import { maplibregl } from '../map/maplibre';
 import { issuedHtml } from './html';
-import { anchorAt, el } from './dom';
+import { anchorAt } from './dom';
+import { el } from '../shell/dom';
 import { setupAtes } from './ates';
 
 /** Bulletins change once or twice a day: asking every 30 minutes is plenty, and polite. */

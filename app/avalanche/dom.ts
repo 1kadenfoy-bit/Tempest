@@ -1,12 +1,6 @@
-// Small DOM helpers shared by the avalanche layer's panels (forecasts,
-// reports, terrain ratings).
-
-export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-};
+// The small anchor the avalanche layer's panels (forecasts, reports, terrain
+// ratings) and the fire panel grow from.
+import { el } from '../shell/dom';
 
 /**
  * A small anchor for a panel to grow from (removed when the panel closes). It

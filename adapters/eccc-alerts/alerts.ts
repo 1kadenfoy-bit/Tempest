@@ -18,6 +18,7 @@
 //   statements have no colour.
 
 import type { IssuedAlert } from '../../core/alerts/alerts';
+import { date, str } from '../read-json';
 
 export const source = {
   id: 'eccc-alerts',
@@ -72,11 +73,6 @@ export function warningsPage(province: string): string {
 }
 
 type Props = Record<string, unknown>;
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
-const date = (v: unknown) => {
-  const d = new Date(str(v));
-  return Number.isNaN(d.getTime()) ? null : d;
-};
 
 /** The alerts in an items answer, as issued. Features missing their times or title are skipped. */
 export function parseAlerts(json: unknown): IssuedAlert[] {
