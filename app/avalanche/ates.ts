@@ -28,7 +28,8 @@ import { savedOnlyActive } from '../data/connection';
 import { openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
 import type { maplibregl } from '../map/maplibre';
-import { anchorAt, el } from './dom';
+import { anchorAt } from './dom';
+import { el } from '../shell/dom';
 
 /** Zones appear from here; below it, only the areas' outlines. */
 export const FETCH_ZOOM = 10;

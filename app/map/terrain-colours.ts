@@ -28,9 +28,6 @@ export const TERRAIN: Record<TerrainClass, { label: string; colour: string; kind
   urban:    { label: 'Urban',                     colour: '#B38E95', kinds: ['residential', 'kindergarten', 'commercial', 'retail', 'marketplace', 'industrial', 'quarry', 'landfill', 'construction', 'brownfield', 'school', 'university', 'college', 'hospital', 'pedestrian', 'platform', 'railway', 'pier', 'dam', 'aerodrome', 'military', 'naval_base', 'zoo'], natural: false },
 };
 
-/** Kinds the base map has but which only say "this is a protected or named area", not what covers the ground: left clear. */
-export const DESIGNATION_KINDS = ['park', 'national_park', 'nature_reserve', 'protected_area', 'other'];
-
 /** Woods and scrub from OpenStreetMap, drawn under the BC zones: the zones win where they exist. */
 export const UNDER_ZONES: TerrainClass[] = ['forest', 'treeline'];
 

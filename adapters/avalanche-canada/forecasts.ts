@@ -24,6 +24,7 @@
 //   (e.g. 2026-11-17T23:30:34Z for Tuesday in America/Vancouver).
 
 import { BANDS, localDate, rating, type AvalancheProblem, type Bulletin, type BulletinDay, type ForecastRegion } from '../../core/avalanche/danger';
+import { arr, date, obj, str } from '../read-json';
 
 export const source = {
   id: 'avalanche-canada',
@@ -41,14 +42,6 @@ export const source = {
 export const areasUrl = (lang = 'en') => `${source.baseUrl}/forecasts/${lang}/areas`;
 export const productsUrl = (lang = 'en') => `${source.baseUrl}/forecasts/${lang}/products`;
 
-type Obj = Record<string, unknown>;
-const obj = (v: unknown): Obj => (v && typeof v === 'object' ? (v as Obj) : {});
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
-const date = (v: unknown) => {
-  const d = new Date(str(v));
-  return Number.isNaN(d.getTime()) ? null : d;
-};
 const display = (v: unknown) => str(obj(v).display).trim();
 
 /** Forecast area outlines. Features without an id or a polygon are skipped. */

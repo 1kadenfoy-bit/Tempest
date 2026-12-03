@@ -102,13 +102,6 @@ export async function settled(page: Page) {
   await page.waitForTimeout(300);
 }
 
-/** Pick a layer the way a finger does: the menu, then its tile. */
-export async function pick(page: Page, name: string) {
-  await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).last().click();
-  await expect(page.locator('#layer-name')).toHaveText(name);
-}
-
 /** Drag the chart left by a share of its width: forward in time. */
 export async function dragChart(page: Page, share: number) {
   const c = (await page.locator('#chart').boundingBox())!;

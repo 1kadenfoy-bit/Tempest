@@ -18,7 +18,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | The layers: precipitation, temperature, wind, radar, and new ones (cloud, sun, snow…) | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/map/image-frames.ts`, `adapters/eccc-radar/` |
-| The GPU renderer | `render/grid-gl/` |
+| The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`); WebGL helpers shared with Effects in `render/webgl.ts` |
 | Lines and wind on the terrain | `app/map/freezing-line.ts`, `app/map/wind-field.ts` |
 | Weather maths | `core/temperature/`, `core/wind/`, `core/precip/`, `core/elevation/`, `core/color/` |
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/` |

@@ -6,42 +6,15 @@ import type { BandsInfo, Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { icons } from './icons';
+import { canvasBox, css, el } from './dom';
 
 const H = 3_600_000;
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
 
 function head(title: string, meta?: string) {
   const h = el('div', 'card-head');
   h.append(el('span', 'card-title', title));
   if (meta) h.append(el('span', 'card-meta', meta));
   return h;
-}
-
-const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-/** A canvas sized to its box, redrawn when the box changes. */
-function canvasCard(height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
-  const c = el('canvas', 'card-canvas');
-  c.style.height = `${height}px`;
-  const paint = () => {
-    const w = c.clientWidth;
-    if (!w) return;
-    const dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(height * dpr);
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, height);
-    draw(ctx, w, height);
-  };
-  new ResizeObserver(paint).observe(c);
-  return c;
 }
 
 /** Elevation range for the visuals: the bands, the pin and the level line in view. */
@@ -63,7 +36,7 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 }
 
 function drawElevationTime(c: Extract<Card, { kind: 'elevation-time' }>, bands: BandsInfo, start: Date, end: Date) {
-  return canvasCard(150, (ctx, w, h) => {
+  return canvasBox('card-canvas', 150, (ctx, w, h) => {
     const plotH = h - 22;
     const levels = c.level.filter((v): v is number => v !== null);
     const [lo, hi] = heightRange(bands, c.you.elevation, levels);
@@ -143,7 +116,7 @@ function drawElevationTime(c: Extract<Card, { kind: 'elevation-time' }>, bands: 
 }
 
 function drawValueElevation(c: Extract<Card, { kind: 'value-elevation' }>, bands: BandsInfo) {
-  return canvasCard(150, (ctx, w, h) => {
+  return canvasBox('card-canvas', 150, (ctx, w, h) => {
     const left = 70, bottom = h - 20, top = 6, right = w - 10;
     const [lo, hi] = heightRange(bands, c.you.elevation, []);
     const pts = c.points.filter((p) => p.elevation >= lo - 200 && p.elevation <= hi + 200);

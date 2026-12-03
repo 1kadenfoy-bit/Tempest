@@ -58,10 +58,10 @@ function headline(ctx: DetailContext): Card {
   }
   // What comes next: two dry hours in a row ends it; the first wet hour starts it.
   if (now === 'dry') {
-    const k = s.times.findIndex((t, j) => j > i && typeAt(ctx, j) !== 'dry');
+    const k = s.times.findIndex((_, j) => j > i && typeAt(ctx, j) !== 'dry');
     parts.push(k > 0 ? `${typeAt(ctx, k)[0]!.toUpperCase() + typeAt(ctx, k).slice(1)} starts about ${formatWhen(s.times[k - 1]!, s.times[i]!)}.` : 'Dry to the model’s end.');
   } else {
-    const k = s.times.findIndex((t, j) => j > i && typeAt(ctx, j) === 'dry' && (j + 1 >= s.times.length || typeAt(ctx, j + 1) === 'dry'));
+    const k = s.times.findIndex((_, j) => j > i && typeAt(ctx, j) === 'dry' && (j + 1 >= s.times.length || typeAt(ctx, j + 1) === 'dry'));
     parts.push(k > 0 ? `Eases by ${formatWhen(s.times[k - 1]!, s.times[i]!)}.` : 'Continues to the model’s end.');
   }
   return { kind: 'headline', value: now === 'dry' ? 'Dry' : now[0]!.toUpperCase() + now.slice(1), sentence: parts.join(' ') };

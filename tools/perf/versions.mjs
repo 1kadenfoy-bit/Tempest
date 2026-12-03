@@ -9,14 +9,10 @@
 // (a git worktree per version, app/perf copied in, built with npx vite build).
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { KADEN } from './kaden-setup.mjs';
 
 const versions = process.argv.filter((a) => a.startsWith('--v=')).map((a) => { const [name, url] = a.slice(4).split('@'); return { name, url }; });
 const dir = 'docs/reports/performance/data/versions';
-const KADEN = {
-  terrain3d: true, buildings3d: true, hillshade: true, contours: true, stations: false, layer: 'precipitation',
-  mapSettings: { ground: 'shaded', trails: true, trailNames: true, huts: true, camps: true, peaks: false, peakHeights: true, contours: true, smallRoads: true, skiLifts: false, parkBoundaries: false, regionBoundaries: true, municipalBoundaries: true, sun: true },
-  features: {},
-};
 const setups = [{ name: 'default', prefs: { layer: 'precipitation' } }, { name: 'kaden', prefs: KADEN }];
 const runs = [];
 for (const v of versions) for (const s of setups) {

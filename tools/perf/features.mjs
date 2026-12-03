@@ -9,6 +9,7 @@
 // Needs the built app served: npm run build, then npx vite preview.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { KADEN as KADEN_SETUP } from './kaden-setup.mjs';
 
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const url = arg('url', 'http://localhost:4173/');
@@ -18,13 +19,8 @@ const repeat = Number(arg('repeat', '1'));
 const mode = arg('mode', 'cost');
 const dir = arg('dir', `docs/reports/performance/data/features-${process.argv.find((x) => x.startsWith('--mode=tour')) ? 'tour' : 'cost'}${process.argv.includes('--flat') ? '-flat' : ''}`);
 
-// Kaden's setup from his first speed test (Nov 27): 3D terrain and buildings on,
-// sun on, Terrain ground, peaks off, clouds, wind streaks and water switches off.
-const KADEN = {
-  terrain3d: true, buildings3d: true, hillshade: true, contours: true, stations: false, layer: 'precipitation',
-  mapSettings: { ground: 'shaded', trails: true, trailNames: true, huts: true, camps: true, peaks: false, peakHeights: true, contours: true, smallRoads: true, skiLifts: false, parkBoundaries: false, regionBoundaries: true, municipalBoundaries: true, sun: true },
-  features: {},
-};
+// Kaden's setup (kaden-setup.mjs), with 3D off under --flat.
+const KADEN = { ...KADEN_SETUP };
 // --flat: every run with 3D terrain and buildings off (the app's default), to see each layer's own drawing cost
 // (with 3D on, MapLibre keeps the flat layers as pictures on the terrain and does not redraw them every frame).
 const flat = process.argv.includes('--flat');

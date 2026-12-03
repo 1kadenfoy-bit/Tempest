@@ -17,6 +17,7 @@
 //   forest    every other BEC zone
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rounded, simplify, roundPoint as round, ringArea as area } from './lib/geometry.mjs';
+import { getJson } from './lib/get-json.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? true]; }));
 const cfg = JSON.parse(readFileSync(new URL('./regions.json', import.meta.url), 'utf8'));
@@ -33,19 +34,7 @@ export const classOf = (p) => (ALPINE.has(p.ZONE) ? 'alpine' : /parkland/i.test(
 
 function polygons(geom) { return geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates; }
 
-async function get(url) {
-  for (let n = 1; n <= 4; n++) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(240000) });
-      if (r.ok) return await r.json();
-      throw new Error(`HTTP ${r.status}`);
-    } catch (e) {
-      if (n === 4) throw e;
-      console.error(`retrying (${n}): ${e.message}`);
-      await new Promise((r) => setTimeout(r, 2000 * n));
-    }
-  }
-}
+const get = (url) => getJson(url, 240000);
 
 const seen = new Map(); // feature id -> { cls, label, polygons }
 for (const r of regions) {

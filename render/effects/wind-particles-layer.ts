@@ -8,6 +8,7 @@
 // while the page is hidden.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import { HeightGrid } from './height-grid';
+import { linkProgram } from '../webgl';
 import { ParticleSim, TRAIL_POINTS, VERTEX_FLOATS, VERTS_PER_SEGMENT, type ParticleLook, type ParticleView, type WindFn } from './particles';
 
 const MAX_PARTICLES = 4000;
@@ -194,20 +195,7 @@ export class WindParticlesLayer implements CustomLayerInterface {
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
-    const compile = (type: number, src: string) => {
-      const s = g.createShader(type)!;
-      g.shaderSource(s, src);
-      g.compileShader(s);
-      if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(`wind particles shader: ${g.getShaderInfoLog(s)}`);
-      return s;
-    };
-    const p = g.createProgram()!;
-    g.attachShader(p, compile(g.VERTEX_SHADER, VERT));
-    g.attachShader(p, compile(g.FRAGMENT_SHADER, FRAG));
-    g.linkProgram(p);
-    if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(`wind particles program: ${g.getProgramInfoLog(p)}`);
-    this.program = p;
-    for (const u of ['u_matrix', 'u_viewport', 'u_widthPx']) this.loc[u] = g.getUniformLocation(p, u);
+    ({ program: this.program, loc: this.loc } = linkProgram(g, VERT, FRAG, ['u_matrix', 'u_viewport', 'u_widthPx'], 'wind particles'));
 
     // Four vertices and six indices per segment, built once.
     const segs = MAX_PARTICLES * (TRAIL_POINTS - 1);
@@ -227,7 +215,7 @@ export class WindParticlesLayer implements CustomLayerInterface {
     g.bufferData(g.ELEMENT_ARRAY_BUFFER, idx, g.STATIC_DRAW);
     const stride = VERTEX_FLOATS * 4;
     const attr = (name: string, size: number, offset: number) => {
-      const l = g.getAttribLocation(p, name);
+      const l = g.getAttribLocation(this.program!, name);
       g.enableVertexAttribArray(l);
       g.vertexAttribPointer(l, size, g.FLOAT, false, stride, offset * 4);
     };

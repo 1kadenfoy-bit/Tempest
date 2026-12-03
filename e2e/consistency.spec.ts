@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
-import { HOME, YOU, dragChart, jump, pick, readings, settled, steady, type MapHandle } from './readings';
+import { expect, pickLayer, test } from './fixtures';
+import { HOME, YOU, dragChart, jump, readings, settled, steady, type MapHandle } from './readings';
 import { useRecordedWeather } from './recorded';
 
 // Is the number on screen the right one? These tests check that what the app
@@ -33,7 +33,7 @@ test('zooming, panning and tilting the map never change the numbers', async ({ p
   });
 
   for (const name of ['Precipitation', 'Temperature', 'Wind']) {
-    if (name !== 'Precipitation') await pick(page, name);
+    if (name !== 'Precipitation') await pickLayer(page, name);
     await settled(page);
     const first = await steady(page);
     expect(first.readout, `${name}: a value at the pin`).toMatch(/\d|Dry|Calm/);
@@ -66,10 +66,10 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   // dropped pin: the recorded set holds the point forecast for your location
   // only, and precipitation reads the map files elsewhere.)
   const rainAtYou = await steady(page);
-  await pick(page, 'Temperature');
+  await pickLayer(page, 'Temperature');
   await settled(page);
   const tempAtYou = await steady(page);
-  await pick(page, 'Precipitation');
+  await pickLayer(page, 'Precipitation');
   await settled(page);
   expect(await steady(page), 'precipitation again').toEqual(rainAtYou);
   await page.mouse.click(250, 330);
@@ -82,11 +82,11 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
 
   // Layers chosen one after another without waiting: what each started
   // loading must not land on top of the last one chosen.
-  for (const name of ['Temperature', 'Wind', 'Precipitation', 'Wind', 'Temperature']) await pick(page, name);
+  for (const name of ['Temperature', 'Wind', 'Precipitation', 'Wind', 'Temperature']) await pickLayer(page, name);
   await settled(page);
   expect(await steady(page), 'temperature after quick layer changes').toEqual(tempAtYou);
   await expect(page.locator('body')).toHaveAttribute('data-layer', 'temperature');
-  await pick(page, 'Precipitation');
+  await pickLayer(page, 'Precipitation');
   await settled(page);
 
   // The pin dropped in three places one after another: the last place wins.
@@ -175,12 +175,12 @@ test('imperial units show the same weather, converted', async ({ page, context }
   test.setTimeout(180_000);
   const temp = (t: string) => Number(t.replace('−', '-').match(/-?\d+/)![0]);
   await page.goto(HOME);
-  await pick(page, 'Temperature');
+  await pickLayer(page, 'Temperature');
   await settled(page);
   await steady(page); // parts of a forecast still land after "ready" on a slow machine (seen Nov 28: 1 km/h, then 5)
   const c = (await page.locator('.readout-text strong').textContent())!;
   const high = (await page.locator('#summary-before').textContent())!;
-  await pick(page, 'Wind');
+  await pickLayer(page, 'Wind');
   await settled(page);
   await steady(page);
   const kmh = (await page.locator('.readout-text strong').textContent())!;
@@ -195,7 +195,7 @@ test('imperial units show the same weather, converted', async ({ page, context }
   await steady(page);
   const mph = (await page.locator('.readout-text strong').textContent())!;
   const gustsMph = (await page.locator('#summary-before').textContent())!;
-  await pick(page, 'Temperature');
+  await pickLayer(page, 'Temperature');
   await settled(page);
   await steady(page);
   const f = (await page.locator('.readout-text strong').textContent())!;

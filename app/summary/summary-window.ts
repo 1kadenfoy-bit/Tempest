@@ -16,6 +16,7 @@ import { formatAxisTime, formatCursorTime, formatRelative, formatSpan } from '..
 import type { LayerSlots, PinData, WindowSummary } from '../../layers/contract';
 import { icons } from '../shell/icons';
 import { closePanel, openPanel } from '../shell/panel';
+import { el, fitCanvas } from '../shell/dom';
 import { isIncluded, setIncluded, summaryCandidates, type SummaryChoice } from './choice';
 
 const H = 3_600_000;
@@ -44,13 +45,6 @@ export interface SummaryWindowDeps {
   /** The window opened, or its strips changed: load what they need. */
   load(): void;
 }
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-};
 
 const CHECK = icons.check;
 
@@ -203,16 +197,9 @@ export function setupSummaryWindow(deps: SummaryWindowDeps) {
     summaryLines(s.summary, status ? { kind: 'whole', lines: [], label: '' } : s.layer.summary(pin, start, t, end, settings), start, end, t);
     s.status.textContent = status;
     s.root.dataset.state = status ? 'waiting' : 'ready';
-    const dpr = window.devicePixelRatio || 1;
     const w = s.chart.clientWidth, h = s.chart.clientHeight;
-    if (s.canvas.width !== Math.round(w * dpr) || s.canvas.height !== Math.round(h * dpr)) {
-      s.canvas.width = Math.round(w * dpr);
-      s.canvas.height = Math.round(h * dpr);
-    }
-    const ctx = s.canvas.getContext('2d');
+    const ctx = fitCanvas(s.canvas, w, h);
     if (ctx) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
       // Each draw starts from the canvas's own settings (as the sheet's chart, app/shell/scrubber.ts).
       ctx.save();
       if (!status) s.layer.drawChart(ctx, w, h, pin, start, end);

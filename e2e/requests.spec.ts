@@ -1,4 +1,4 @@
-import { expect, reportDir, test, type BrowserContext, type Page, type Request } from './fixtures';
+import { expect, reportDir, pickLayer, test, type BrowserContext, type Page, type Request } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { nextRunPossibleAt } from '../core/time/run-schedule';
 
@@ -115,12 +115,6 @@ async function calm(page: Page, c: Counter) {
   }
 }
 
-async function pick(page: Page, name: string) {
-  await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).last().click();
-  await expect(page.locator('#layer-name')).toHaveText(name);
-}
-
 /** Let the page's clock run, half a minute at a time, with a moment for each answer to land. */
 async function runClock(page: Page, minutes: number, c: Counter, phase: (minute: number) => string) {
   for (let k = 0; k < minutes * 2; k++) {
@@ -144,7 +138,7 @@ test('a normal session, then an hour untouched, stays within each server’s bud
   await calm(page, c);
 
   c.phase = 'layers';
-  for (const name of ['Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Precipitation']) { await pick(page, name); await calm(page, c); }
+  for (const name of ['Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Precipitation']) { await pickLayer(page, name); await calm(page, c); }
 
   c.phase = 'pin';
   for (const [x, y] of [[250, 330], [120, 300], [300, 420]] as const) { await page.mouse.click(x, y); await calm(page, c); }
@@ -173,7 +167,7 @@ test('a normal session, then an hour untouched, stays within each server’s bud
   await page.keyboard.press('Escape');
   await calm(page, c);
   // Temperature at that pin: nothing can come while the service refuses (Nov 27).
-  await pick(page, 'Temperature');
+  await pickLayer(page, 'Temperature');
   await calm(page, c);
 
   // When each model's next run could be there, from the runs the set holds

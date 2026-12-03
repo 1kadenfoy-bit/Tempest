@@ -184,19 +184,10 @@ export function tilesForShape(shape: SaveShape, minZoom: number, maxZoom: number
         let touches = false;
         for (let i = 0; i < pts.length && !touches; i++) touches = segmentTouchesBox(pts[i]!, pts[(i + 1) % pts.length]!, x, y);
         // A tile the outline never touches is either wholly inside it or outside: look at its centre.
-        if (!touches) touches = pointInRingXY([x + 0.5, y + 0.5], pts);
+        if (!touches) touches = pointInRing([x + 0.5, y + 0.5], pts);
         if (touches) out.push({ z, x, y });
       }
     }
   }
   return out;
-}
-
-function pointInRingXY(p: [number, number], r: [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const a = r[i]!, b = r[j]!;
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
-  }
-  return inside;
 }

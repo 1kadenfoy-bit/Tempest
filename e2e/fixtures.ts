@@ -10,7 +10,7 @@
 // live and kept (e2e/recorded.ts). Checks do not stop a test then (they are
 // "soft"): a check that fails on the new day must not stop the test before
 // it has asked for everything it reads.
-import { expect as baseExpect, test as base } from '@playwright/test';
+import { expect as baseExpect, test as base, type Page } from '@playwright/test';
 import { RECORDING, useRecordedWeather, type Missing } from './recorded';
 
 export * from '@playwright/test';
@@ -35,6 +35,13 @@ export const test = base.extend<{ weather: string }>({
     }
   },
 });
+
+/** Choose a condition layer from the layer menu. */
+export async function pickLayer(page: Page, name: string) {
+  await page.click('#layer-button');
+  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).last().click();
+  await expect(page.locator('#layer-name')).toHaveText(name);
+}
 
 /**
  * Where a test's report pictures go: test-results/reports/<name> on every run,

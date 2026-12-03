@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page } from './fixtures';
+import { expect, pickLayer, test, type BrowserContext } from './fixtures';
 
 // Radar (no v8 design): ECCC's GeoMet is stubbed with answers saved on
 // Nov 17, 2026, moved to the present, so the test never depends on live
@@ -49,12 +49,6 @@ async function stubGeoMet(context: BrowserContext) {
   });
   return asked;
 }
-
-const pickLayer = async (page: Page, name: string) => {
-  await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).last().click();
-  await expect(page.locator('#layer-name')).toHaveText(name);
-};
 
 test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, online only', async ({ page, context }) => {
   test.setTimeout(120_000);

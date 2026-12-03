@@ -255,9 +255,3 @@ export const temperature: LayerSlots = {
   settings,
   settingsNote,
 };
-
-/** The pin's temperature and feels-like at a step, for tests and checks. */
-export function pinTemperature(pin: PinData, i: number): { temp: number; feels: number; kind: string } | null {
-  const v = pinValues(pin);
-  return v ? { temp: v.temp[i]!, feels: v.feels[i]!, kind: v.kind[i]! } : null;
-}

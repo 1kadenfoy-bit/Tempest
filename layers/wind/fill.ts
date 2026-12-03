@@ -2,15 +2,14 @@
 // so strong wind stands out without washing out everyday values. The device
 // colours raw speeds; readouts always show the real value.
 import tokens from '../../design/tokens.json';
-import { lookupStrip, type Ramp } from '../../core/color/ramp';
+import { lookupStrip, tokenGradient, tokenRamp, type Ramp } from '../../core/color/ramp';
 
 const t = tokens.data.wind;
 export const WIND_RANGE = t.range as [number, number];
 
 /** Each token value paired with its own colour (the token's positions are where it sits on the 0 to 60 bar). */
 export function windRamp(): Ramp {
-  const n = t.dark.length;
-  return { valueStops: (t.valueStops as [number, number][]).map(([v], i) => [v, i / (n - 1)] as [number, number]), colors: t.dark };
+  return tokenRamp(t);
 }
 
 /** Overall strength of the fill, so the hillshade and the flow read through. */
@@ -22,6 +21,5 @@ export function windRenderStyle() {
 
 /** CSS gradient of the ramp, for the legend and the layer menu. */
 export function windGradient(): string {
-  const stops = (t.valueStops as [number, number][]).map(([, pos], i) => `${t.dark[i]} ${(pos * 100).toFixed(1)}%`);
-  return `linear-gradient(90deg, ${stops.join(', ')})`;
+  return tokenGradient(t);
 }

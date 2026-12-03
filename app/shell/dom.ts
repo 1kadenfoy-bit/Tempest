@@ -1,0 +1,46 @@
+// Small helpers for building panels and drawing on canvases, shared by the
+// sheet, the detail cards, the summary window and the panels.
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+/** A design token's current value (a variable on the page, set by the theme), for drawing on canvas. */
+export const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/**
+ * Size a canvas's pixels to w × h on this screen (sharp at any pixel density)
+ * and clear it. The context draws in screen points.
+ */
+export function fitCanvas(c: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
+  const dpr = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+  }
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+  }
+  return ctx;
+}
+
+/** A canvas of a fixed height, sized to its box and redrawn when the box changes. Each draw starts from the canvas's own settings. */
+export function canvasBox(cls: string, height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
+  const c = el('canvas', cls);
+  c.style.height = `${height}px`;
+  const paint = () => {
+    const w = c.clientWidth;
+    if (!w) return;
+    const ctx = fitCanvas(c, w, height)!;
+    ctx.save();
+    draw(ctx, w, height);
+    ctx.restore();
+  };
+  new ResizeObserver(paint).observe(c);
+  return c;
+}

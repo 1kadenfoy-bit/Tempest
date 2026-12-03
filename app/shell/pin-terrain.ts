@@ -4,7 +4,6 @@
 // what the map shows. Nothing is drawn where the map has no ground type (water,
 // outside the BC zones with no OpenStreetMap cover): then it says nothing.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { L } from '../map/layer-ids';
 import { TERRAIN, type TerrainClass } from '../map/terrain-colours';
 
 /** The word the pin shows for each ground type. */
@@ -38,6 +37,3 @@ export function terrainAt(map: MapLibreMap, lng: number, lat: number): string | 
   }
   return null;
 }
-
-// Keep the layer-id list honest: the ones used above are the map's own ground layers.
-export const GROUND_LAYERS_USED: readonly string[] = ORDER.filter((id) => (L.groundColour as readonly string[]).includes(id));

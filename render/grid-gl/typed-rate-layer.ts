@@ -10,8 +10,7 @@
 // picture; readouts never see the blend.
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
 import { DrapeRevision, tileMatrix } from './terrain-drape';
-
-export type RGBA = [number, number, number, number];
+import { GLSL_LON_LAT, bindTexture, blendOver, buildProgram, drawBox, floatTexture, stripTexture, toMercX, toMercY, type RGBA, type Uniforms } from '../webgl';
 
 export interface DrawField {
   /** Identifies the grid's box and spacing, so steps on the same grid can blend. */
@@ -37,15 +36,6 @@ export interface TypedRateStyle {
   opacity: number;
 }
 
-const VERT = `#version 300 es
-in vec2 a_pos;
-uniform mat4 u_matrix;
-out vec2 v_merc;
-void main() {
-  v_merc = a_pos;
-  gl_Position = u_matrix * vec4(a_pos, 0.0, 1.0);
-}`;
-
 const FRAG = `#version 300 es
 precision highp float;
 in vec2 v_merc;
@@ -64,6 +54,7 @@ uniform bool u_hasShare;
 uniform vec4 u_shareBox;
 uniform vec2 u_shareSize;
 out vec4 fragColor;
+${GLSL_LON_LAT}
 
 // The second kind's share from a field on the terrain (wet-bulb at the ground),
 // when one covers this pixel; -1 when not.
@@ -95,8 +86,8 @@ vec2 bilinear(highp sampler2D tex, vec2 uv) {
 }
 
 void main() {
-  float lon = v_merc.x * 360.0 - 180.0;
-  float lat = degrees(atan(sinh(3.14159265358979 * (1.0 - 2.0 * v_merc.y))));
+  vec2 ll = lonLat(v_merc);
+  float lon = ll.x, lat = ll.y;
   vec2 uv = vec2((lon - u_bbox.x) / (u_bbox.z - u_bbox.x), (lat - u_bbox.y) / (u_bbox.w - u_bbox.y)) * u_size;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > u_size.x || uv.y > u_size.y) discard;
   vec2 v = bilinear(u_cur, uv);
@@ -118,12 +109,6 @@ void main() {
   fragColor = vec4(c.rgb * a, a);
 }`;
 
-const toMercX = (lon: number) => (lon + 180) / 360;
-const toMercY = (lat: number) => {
-  const r = (lat * Math.PI) / 180;
-  return (1 - Math.log(Math.tan(Math.PI / 4 + r / 2)) / Math.PI) / 2;
-};
-
 interface GpuField { field: DrawField; tex: WebGLTexture }
 
 export class TypedRateLayer implements CustomLayerInterface {
@@ -138,7 +123,7 @@ export class TypedRateLayer implements CustomLayerInterface {
   private previous: GpuField[] = [];
   private fadeStart = 0;
   private readonly fadeMs = 200;
-  private loc: Record<string, WebGLUniformLocation | null> = {};
+  private loc: Uniforms = {};
   private drape = new DrapeRevision();
 
   constructor(readonly id: string, private style: TypedRateStyle) {}
@@ -147,22 +132,8 @@ export class TypedRateLayer implements CustomLayerInterface {
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
-    const compile = (type: number, src: string) => {
-      const sh = g.createShader(type)!;
-      g.shaderSource(sh, src);
-      g.compileShader(sh);
-      if (!g.getShaderParameter(sh, g.COMPILE_STATUS)) throw new Error(`shader: ${g.getShaderInfoLog(sh)}`);
-      return sh;
-    };
-    const p = g.createProgram()!;
-    g.attachShader(p, compile(g.VERTEX_SHADER, VERT));
-    g.attachShader(p, compile(g.FRAGMENT_SHADER, FRAG));
-    g.linkProgram(p);
-    if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(`program: ${g.getProgramInfoLog(p)}`);
-    this.program = p;
-    for (const u of ['u_matrix', 'u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize']) {
-      this.loc[u] = g.getUniformLocation(p, u);
-    }
+    ({ program: this.program, loc: this.loc } = buildProgram(g, FRAG,
+      ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize']));
     this.buffer = g.createBuffer();
     this.uploadStrip();
   }
@@ -194,14 +165,7 @@ export class TypedRateLayer implements CustomLayerInterface {
     const g = this.gl;
     if (!g) return;
     if (!f) { this.drape.changed(this.map); return; }
-    if (!this.shareTex) this.shareTex = g.createTexture();
-    g.bindTexture(g.TEXTURE_2D, this.shareTex);
-    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-    g.texImage2D(g.TEXTURE_2D, 0, g.R32F, f.width, f.height, 0, g.RED, g.FLOAT, f.data);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    this.shareTex = floatTexture(g, this.shareTex, 1, f.width, f.height, f.data);
     this.drape.changed(this.map);
   }
 
@@ -217,42 +181,13 @@ export class TypedRateLayer implements CustomLayerInterface {
     if (!g) return;
     for (const f of this.previous) g.deleteTexture(f.tex);
     this.previous = this.current;
-    this.current = fields.map((field) => ({ field, tex: this.uploadField(field) }));
+    this.current = fields.map((field) => ({ field, tex: floatTexture(g, null, 2, field.nx, field.ny, field.data) }));
     this.fadeStart = performance.now();
     this.drape.changed(this.map);
   }
 
-  private uploadField(f: DrawField): WebGLTexture {
-    const g = this.gl!;
-    const tex = g.createTexture()!;
-    g.bindTexture(g.TEXTURE_2D, tex);
-    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RG32F, f.nx, f.ny, 0, g.RG, g.FLOAT, f.data);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
-    return tex;
-  }
-
   private uploadStrip(): void {
-    const g = this.gl;
-    if (!g) return;
-    const rows = this.style.strips;
-    const w = rows[0].length;
-    const bytes = new Uint8Array(w * 3 * 4);
-    rows.forEach((row, r) => row.forEach((c, i) => {
-      const o = (r * w + i) * 4;
-      bytes[o] = c[0]; bytes[o + 1] = c[1]; bytes[o + 2] = c[2]; bytes[o + 3] = Math.round(c[3] * 255);
-    }));
-    if (!this.strip) this.strip = g.createTexture();
-    g.bindTexture(g.TEXTURE_2D, this.strip);
-    g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, 3, 0, g.RGBA, g.UNSIGNED_BYTE, bytes);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    if (this.gl) this.strip = stripTexture(this.gl, this.strip, this.style.strips);
   }
 
   render(gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
@@ -271,8 +206,7 @@ export class TypedRateLayer implements CustomLayerInterface {
 
   get terrainTileRevision(): number { return this.drape.value; }
 
-  private draw(gl: WebGL2RenderingContext, matrix: Float32Array, fade: boolean): void {
-    const g = gl as WebGL2RenderingContext;
+  private draw(g: WebGL2RenderingContext, matrix: Float32Array, fade: boolean): void {
     if (!this.program || !this.current.length) return;
     const t = fade ? Math.min(1, (performance.now() - this.fadeStart) / this.fadeMs) : 1;
     g.useProgram(this.program);
@@ -282,43 +216,26 @@ export class TypedRateLayer implements CustomLayerInterface {
     g.uniform1f(this.loc.u_opacity!, this.style.opacity);
     g.uniform2f(this.loc.u_share!, this.style.mixedFrom, this.style.secondFrom);
     g.uniform1f(this.loc.u_t!, t);
-    g.activeTexture(g.TEXTURE2);
-    g.bindTexture(g.TEXTURE_2D, this.strip);
-    g.uniform1i(this.loc.u_strip!, 2);
+    bindTexture(g, 2, this.strip, this.loc.u_strip);
     const sf = this.shareField;
     g.uniform1i(this.loc.u_hasShare!, sf && this.shareTex ? 1 : 0);
-    g.activeTexture(g.TEXTURE3);
-    g.bindTexture(g.TEXTURE_2D, this.shareTex ?? this.strip);
-    g.uniform1i(this.loc.u_shareTex!, 3);
+    bindTexture(g, 3, this.shareTex ?? this.strip, this.loc.u_shareTex);
     if (sf) {
       g.uniform4f(this.loc.u_shareBox!, ...sf.merc);
       g.uniform2f(this.loc.u_shareSize!, sf.width, sf.height);
     }
-    g.enable(g.BLEND);
-    g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
-    g.disable(g.DEPTH_TEST);
-    g.disable(g.STENCIL_TEST);
+    blendOver(g);
 
     for (const cur of this.current) {
       const f = cur.field;
       const prev = t < 1 ? this.previous.find((p) => p.field.gridKey === f.gridKey) : undefined;
       const [w, s, e, n] = f.bbox;
-      const x0 = toMercX(w), x1 = toMercX(e), y0 = toMercY(n), y1 = toMercY(s);
-      g.bindBuffer(g.ARRAY_BUFFER, this.buffer);
-      g.bufferData(g.ARRAY_BUFFER, new Float32Array([x0, y0, x1, y0, x0, y1, x0, y1, x1, y0, x1, y1]), g.STREAM_DRAW);
-      const aPos = g.getAttribLocation(this.program, 'a_pos');
-      g.enableVertexAttribArray(aPos);
-      g.vertexAttribPointer(aPos, 2, g.FLOAT, false, 0, 0);
-      g.activeTexture(g.TEXTURE0);
-      g.bindTexture(g.TEXTURE_2D, cur.tex);
-      g.uniform1i(this.loc.u_cur!, 0);
-      g.activeTexture(g.TEXTURE1);
-      g.bindTexture(g.TEXTURE_2D, prev ? prev.tex : cur.tex);
-      g.uniform1i(this.loc.u_prev!, 1);
+      bindTexture(g, 0, cur.tex, this.loc.u_cur);
+      bindTexture(g, 1, prev ? prev.tex : cur.tex, this.loc.u_prev);
       g.uniform1i(this.loc.u_hasPrev!, prev ? 1 : 0);
       g.uniform4f(this.loc.u_bbox!, w, s, e, n);
       g.uniform2f(this.loc.u_size!, f.nx, f.ny);
-      g.drawArrays(g.TRIANGLES, 0, 6);
+      drawBox(g, this.program, this.buffer, toMercX(w), toMercY(n), toMercX(e), toMercY(s));
     }
     if (t < 1) this.drape.changed(this.map);
   }

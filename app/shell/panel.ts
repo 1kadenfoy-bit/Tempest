@@ -104,7 +104,12 @@ export function openPanel(opts: PanelOptions): void {
   if (opts.origin.dataset.panelAnchor === 'top') panel.style.top = 'calc(var(--safe-top) + 8px)';
   // The map layers button asks for the bottom, so the panel opens the same wherever the sheet has put the button.
   else if (fromBottom || opts.origin.dataset.panelAnchor === 'bottom') panel.style.bottom = 'calc(var(--bottom-inset) + 16px - var(--viewport-gap))';
-  else panel.style.top = `${r.top}px`;
+  else {
+    panel.style.top = `${r.top}px`;
+    // Never taller than the room below its top: it scrolls instead of running off the screen.
+    const room = `min(100%, 100dvh) - var(--bottom-inset)`;
+    panel.style.maxHeight = `min(calc(${room} - var(--safe-top) - 32px), calc(${room} - ${Math.round(r.top)}px - 16px))`;
+  }
   const shape = opts.shape ?? opts.origin;
   const morph = opts.morph !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches && growsFrom(shape);
   if (morph) panel.dataset.morph = 'true';

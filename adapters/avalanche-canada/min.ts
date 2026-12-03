@@ -20,6 +20,7 @@
 //   https://avalanche.ca/mountain-information-network/submissions/{id} (200).
 
 import type { FieldReport } from '../../core/avalanche/danger';
+import { arr, obj, str } from '../read-json';
 
 export const source = {
   id: 'avalanche-canada-min',
@@ -47,13 +48,8 @@ export function submissionsUrl(days: number, now: Date): string {
   return `${source.baseUrl}?${new URLSearchParams({ fromdate: bcDate(from), todate: bcDate(now) })}`;
 }
 
-export const submissionUrl = (id: string) => `${source.baseUrl}/${encodeURIComponent(id)}`;
 export const reportPage = (id: string) => `https://avalanche.ca/mountain-information-network/submissions/${encodeURIComponent(id)}`;
 
-type Obj = Record<string, unknown>;
-const obj = (v: unknown): Obj => (v && typeof v === 'object' ? (v as Obj) : {});
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** One report as published; null without an id or a place. */
 export function parseSubmission(json: unknown): FieldReport | null {
@@ -103,10 +99,4 @@ export async function fetchSubmissions(days: number, now = new Date(), fetchFn: 
   const res = await fetchFn(submissionsUrl(days, now));
   if (!res.ok) throw new Error(`MIN reports: HTTP ${res.status}`);
   return parseSubmissions(await res.json());
-}
-
-export async function fetchSubmission(id: string, fetchFn: typeof fetch = fetch): Promise<FieldReport | null> {
-  const res = await fetchFn(submissionUrl(id));
-  if (!res.ok) throw new Error(`MIN report: HTTP ${res.status}`);
-  return parseSubmission(await res.json());
 }
