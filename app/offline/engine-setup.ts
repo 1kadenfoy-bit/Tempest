@@ -17,7 +17,7 @@ export function setupSaveEngine(): void {
   configureSaveEngine({
     runs: () => Object.fromEntries(CHAIN.map((m) => [m, S.runs[m]])),
     chain: CHAIN,
-    layers: () => S.layers.map((l) => ({ id: l.id, needs: l.saveNeeds })),
+    layers: () => S.layers.filter((l) => !l.mapOnly).map((l) => ({ id: l.id, needs: l.saveNeeds })),
     cells: (m, bbox) => coveringRanges(MODELS[m as ModelId].mapModel, bbox).reduce((n, r) => n * (r.end - r.start), 1),
     tilesForShape: (shape, lo, hi) => tilesForShape(shape, lo, hi).map((t) => [t.z, t.x, t.y] as [number, number, number]),
     storedBytes: (tiles) => S.basemap.storedBytes(tiles),

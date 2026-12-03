@@ -16,7 +16,7 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | Base map style and colours (Protomaps, OpenStreetMap) | `app/map/style.ts` |
 | Reading the base map pieces, overzoom, byte-range reads | `app/map/basemap-router.ts`, `overzoom.ts`, `range-source.ts`, `maplibre.ts` |
 | Terrain: hillshade, contours, 3D terrain and buildings, the compass | `app/map/terrain.ts`, `terrain-source.ts`, `three-d.ts`, `elevation.ts` |
-| The look (after Geographical Adventures): lighting, sun and mountain shadows, sky and haze, water, glow, terrain colours, the ground veil under weather | `app/map/look.ts`, `sun.ts`, `shadows.ts`, `shadow-mask.ts`, `atmosphere.ts`, `water.ts`, `bloom.ts`, `tuning.ts` (the settled values), `terrain-colours.ts`, `ground-veil.ts` |
+| The look (after Geographical Adventures): lighting, sun and mountain shadows, sky and haze, water, glow, terrain colours, the grey map under every condition layer but Map (Dec 3; it replaced the ground veil) | `app/map/look.ts`, `sun.ts`, `shadows.ts`, `shadow-mask.ts`, `atmosphere.ts`, `water.ts`, `bloom.ts`, `tuning.ts` (the settled values), `terrain-colours.ts`, `grey-map.ts` |
 | Satellite ground, trails, huts and peaks, what the map panel's switches do | `app/map/satellite.ts`, `places.ts`, `map-settings.ts` |
 | Tracing the area to save | `app/map/draw-shape.ts` |
 | Place search and names | `app/search/`, `core/search/`, `adapters/bc-geonames/` |
@@ -29,6 +29,15 @@ Not Maps', though they sit in `app/map/`:
   its switches do.
 
 ## Connection points
+
+- **The grey map** (`app/map/grey-map.ts`, Dec 3). Under every condition
+  layer but Map, the map's own colours turn grey and water a grey blue
+  (rules 14, 24). Every module that builds a map colour asks `greyMapOn()`:
+  the base style (`style.ts`, including the base map's icons), the relief and
+  the satellite picture (`look.ts`), trails and labels (`places.ts`), water
+  (`water.ts`) and 3D buildings (`three-d.ts`). A new map layer with colours
+  of its own does the same. The night wash and mountain shadows are not
+  greyed (rule 26); the weather layers' colours are never touched.
 
 - **The stacking order** (what draws under what) is in the `load` handler of
   `app/main.ts` (a shared file). Weather fills sit under the hillshade and

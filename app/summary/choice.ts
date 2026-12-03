@@ -11,16 +11,17 @@ export const DEFAULT_SUMMARY: readonly string[] = ['precipitation', 'temperature
 /** The window's choice as remembered: on or off by layer id. A layer not in it takes its default. */
 export type SummaryChoice = Record<string, boolean>;
 
-type ChartLayer = Pick<LayerSlots, 'id' | 'frames'>;
+type ChartLayer = Pick<LayerSlots, 'id' | 'frames' | 'mapOnly'>;
 
 /**
  * Layers that can have a strip: their chart works at the pin on the forecast's
  * time line. An observed layer with its own frames (radar) is left out: it has
  * only the last few hours, its own 6-minute steps, and its value at the pin is
- * read one frame at a time while it is the layer on the map.
+ * read one frame at a time while it is the layer on the map. The Map layer
+ * has no weather, so no strip either.
  */
 export function summaryCandidates<L extends ChartLayer>(layers: readonly L[]): L[] {
-  return layers.filter((l) => !l.frames);
+  return layers.filter((l) => !l.frames && !l.mapOnly);
 }
 
 /** Is this layer's strip shown, by the remembered choice or its default. */

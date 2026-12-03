@@ -244,7 +244,8 @@ What Kaden can try along the way:
 
 Each block after the number is what to paste after the starter prompt.
 
-- [ ] **1. The Map layer and the grey map** (Interface, Maps, Weather; Opus).
+- [x] **1. The Map layer and the grey map** (Interface, Maps, Weather; Opus).
+  Done Dec 3, 2026.
   From docs/tasks/globe.md. Two changes (Maps rules 14, 24, 26; Interface
   rules 33, 34).
   - **The Map layer.** A new condition layer called **Map** shows just the

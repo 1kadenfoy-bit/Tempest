@@ -74,3 +74,10 @@ describe('formatDateTime', () => {
     expect(formatDateTime(new Date('2026-10-01T23:00:00Z'), 'America/Vancouver')).toBe('Thu Oct 1, 4 PM');
   });
 });
+
+import { formatCalendarDay } from './format';
+describe('calendar days', () => {
+  it('reads a day stored as midnight UTC as that day, wherever the phone is', () => {
+    expect(formatCalendarDay(new Date(Date.UTC(2026, 11, 3)))).toBe('Dec 3, 2026');
+  });
+});

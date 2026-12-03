@@ -13,6 +13,7 @@ import { formatElevation, unitSystem, type UnitSystem } from '../../core/units/f
 import { mix } from './style';
 import { L } from './layer-ids';
 import { applyMapSettings } from './map-settings';
+import { greyMapOn, greyOf } from './grey-map';
 
 const PEAKS = L.peaks;
 const HUTS = L.huts;
@@ -28,11 +29,12 @@ type PeakRow = [name: string, elevation: number | null, lng: number, lat: number
 type HutRow = [name: string, kind: string, lng: number, lat: number];
 interface Places { peaks: PeakRow[]; huts: HutRow[] }
 
-/** Trails and track colours: the ink pulled toward the ground, so they read without a new colour. */
+/** Trails and track colours: the ink pulled toward the ground, so they read without a new colour. Grey on the grey map. */
 export function trailColours(theme: Theme): { trail: string; track: string } {
   const ground = colorToken('map-ground', theme);
   const ink = colorToken('ink', theme);
-  return { trail: mix(ground, ink, theme === 'dark' ? 0.8 : 0.7), track: mix(ground, ink, theme === 'dark' ? 0.5 : 0.45) };
+  const g = greyMapOn() ? greyOf : (c: string) => c;
+  return { trail: g(mix(ground, ink, theme === 'dark' ? 0.8 : 0.7)), track: g(mix(ground, ink, theme === 'dark' ? 0.5 : 0.45)) };
 }
 
 /** A 48 px map icon in one colour, drawn once on a canvas so it follows the theme's ink. */
@@ -105,9 +107,10 @@ function toGeoJson(p: Places) {
 }
 
 function textPaint(theme: Theme) {
+  const g = greyMapOn() ? greyOf : (c: string) => c;
   return {
-    'text-color': colorToken('ink', theme),
-    'text-halo-color': theme === 'dark' ? colorToken('water') : colorToken('map-ground', 'light'),
+    'text-color': g(colorToken('ink', theme)),
+    'text-halo-color': g(theme === 'dark' ? colorToken('water') : colorToken('map-ground', 'light')),
     'text-halo-width': 1.5,
   };
 }

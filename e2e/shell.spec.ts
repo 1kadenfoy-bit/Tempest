@@ -83,6 +83,82 @@ test('precipitation: top bar, readout, summary and fills', async ({ page }) => {
   await page.screenshot({ path: 'test-results/screens/m2-home.png' });
 });
 
+// The Map layer and the grey map (Kaden's interface rule 33, maps rules 14, 24 and 26; Dec 3).
+test('the Map layer shows the map in its own colours; every other layer turns the map grey', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(HOME);
+  await mapReady(page);
+  // The app still opens on precipitation, with the map grey and the water a grey blue.
+  await expect(page.locator('#layer-name')).toHaveText('Precipitation');
+  const paint = () => page.evaluate(() => {
+    const m = (window as unknown as { tempestMap: { getPaintProperty(l: string, p: string): unknown } }).tempestMap;
+    return { forest: String(m.getPaintProperty('zone_forest', 'fill-color')), water: String(m.getPaintProperty('water', 'fill-color')), relief: String(m.getPaintProperty('hillshade', 'hillshade-shadow-color')) };
+  });
+  const isGrey = (c: string) => {
+    if (c.startsWith('#')) return c.slice(1, 3) === c.slice(3, 5) && c.slice(3, 5) === c.slice(5, 7);
+    const n = (c.match(/[\d.]+/g) ?? []).map(Number);
+    return n[0] === n[1] && n[1] === n[2];
+  };
+  const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const grey = await paint();
+  expect(isGrey(grey.forest)).toBe(true);
+  expect(isGrey(grey.relief)).toBe(true);
+  const [wr, , wb] = rgb(grey.water);
+  expect(wb).toBeGreaterThan(wr!);
+
+  // Map is the first tile, with the Terrain mountain icon.
+  await page.click('#layer-button');
+  const menu = page.getByRole('dialog', { name: 'Condition layer' });
+  await expect(menu.locator('.layer-tile').first()).toHaveText('Map');
+  await expect(menu.locator('.layer-tile').first().locator('svg')).toHaveCount(1);
+  await menu.locator('.layer-tile').first().click();
+  await expect(page.locator('#layer-name')).toHaveText('Map');
+  await expect(page.locator('body')).toHaveAttribute('data-layer', 'map');
+
+  // The map's own colours come back: green forest, clear blue water.
+  await expect.poll(async () => isGrey((await paint()).forest)).toBe(false);
+  const colour = await paint();
+  const [fr, fg] = rgb(colour.forest);
+  expect(fg).toBeGreaterThan(fr! + 20);
+  expect(rgb(colour.water)[2]! - rgb(colour.water)[0]!).toBeGreaterThan(wb! - wr!);
+
+  // The pin: place · elevation, no value.
+  await expect(page.locator('.readout-text strong')).toHaveCount(0);
+  await expect(page.locator('.readout-text')).toHaveText(/^.+ · [\d,]+ m$/);
+  // The top bar: how old the map is, and the source button lists Auto and the map's source.
+  await expect(page.locator('#run-age')).toHaveText(/^Map data/);
+  await expect(page.locator('#model-pill')).toHaveText('Auto');
+  await page.click('#model-pill');
+  const source = page.getByRole('dialog', { name: 'Source' });
+  await expect(source.locator('.model-row .model-name')).toHaveText(['Auto', 'Protomaps']);
+  await page.keyboard.press('Escape');
+  await expect(source).toHaveCount(0);
+
+  // The time bar has no chart and no model hand-overs, but still moves the one time cursor.
+  await expect(page.locator('#chart-seams span')).toHaveCount(0);
+  const before = await page.locator('#cursor-time').textContent();
+  const chart = (await page.locator('#chart').boundingBox())!;
+  await page.mouse.move(chart.x + chart.width - 20, chart.y + chart.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(chart.x + chart.width - 120, chart.y + chart.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('#cursor-time')).not.toHaveText(before!);
+
+  // The weather fills step aside: nothing of the precipitation layer is drawn.
+  expect(await page.evaluate(() => document.body.dataset.fill)).toBe('');
+
+  // Back to a condition layer: grey again. The choice is remembered.
+  await page.reload();
+  await mapReady(page);
+  await expect(page.locator('#layer-name')).toHaveText('Map');
+  expect(isGrey((await paint()).forest)).toBe(false);
+  await page.click('#layer-button');
+  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
+  await expect.poll(async () => isGrey((await paint()).forest)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('one cursor: drag the chart, Now, play', async ({ page }) => {
   await page.goto(HOME);
   await ready(page);

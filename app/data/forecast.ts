@@ -84,7 +84,8 @@ export function rebuildTimeline() {
   if (S.active.id === airQuality.id) { S.cursor.setSteps(S.air.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
   S.cursor.setSteps([...S.pastSteps, ...S.timeline.steps], S.cursor.time ?? new Date());
   S.scrubber.setTimeline({
-    seams: S.timeline.seams.map((x) => ({ time: x.time, label: REGISTRY[x.to as ModelId]?.label ?? x.to })),
+    // The Map layer has no weather: the time bar moves the time only, so no model hand-overs are marked.
+    seams: layer.mapOnly ? [] : S.timeline.seams.map((x) => ({ time: x.time, label: REGISTRY[x.to as ModelId]?.label ?? x.to })),
   });
 }
 export async function loadPinGround() {
@@ -276,7 +277,7 @@ export async function loadRun() {
   }
   document.body.dataset.run = 'error';
   retryRuns();
-  if (S.active.frames) { app.renderRunAge(); return; }
+  if (S.active.frames || S.active.mapOnly) { app.renderRunAge(); return; }
   $('run-age').textContent = 'Weather unavailable · tap to retry';
   S.scrubber.setStatus(navigator.onLine ? 'Could not reach the weather data' : 'No signal · the weather will load when it is back');
 }
@@ -446,8 +447,8 @@ export function stitch(parts: (PointSeries | null)[]): PointSeries | null {
 }
 
 export async function loadSeries() {
-  // Radar has no forecast at the pin, and air quality reads its own: drop any series still on its way.
-  if (S.active.frames || S.active.id === airQuality.id) { ++seriesSeq; S.scrubber.setStatus(''); return; }
+  // Radar has no forecast at the pin, air quality reads its own, and the Map layer has no weather: drop any series still on its way.
+  if (S.active.frames || S.active.id === airQuality.id || S.active.mapOnly) { ++seriesSeq; S.scrubber.setStatus(''); return; }
   const p = S.pin.get();
   if (!S.run || !p || !S.timeline.segments.length) return;
   void loadObserved();

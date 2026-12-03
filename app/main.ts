@@ -20,6 +20,7 @@ import { wind } from '../layers/wind';
 import { avalanche, setAvalancheCursor } from '../layers/avalanche';
 import { setAvalanchePin } from '../core/avalanche/danger';
 import { airQuality } from '../layers/air-quality';
+import { map as mapLayer } from '../layers/map';
 import { formatElevation } from '../core/units/format';
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
@@ -27,9 +28,8 @@ import { savedOnlyActive } from './data/connection';
 import { loadPinGround, loadRun, loadSeries, rebuildTimeline, seriesRetry } from './data/forecast';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
-import { setGroundVeil } from './map/ground-veil';
 import { setupThreeD } from './map/three-d';
-import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolourMap, setupMapControls } from './map/setup';
+import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolourMap, setupMapControls, showMapFor } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempLayer, updateFills, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
@@ -97,6 +97,8 @@ Object.assign(S, {
 S.basemap = await loadBasemap(document.baseURI);
 // Saved areas: their base map files are read first, inside their boxes.
 await registerSavedAreas();
+// The map is built grey under any condition layer but Map (app/map/grey-map.ts).
+showMapFor(S.prefs.layer);
 S.map = createMap();
 
 // Weather stations: an overlay over every layer (map panel), online only.
@@ -123,8 +125,10 @@ S.air = setupAir(S.map, {
 });
 
 // The condition layers that work, in menu order. One is shown at a time.
-S.layers = [precipitation, temperature, wind, radar, avalanche, airQuality];
+// Map first: the map alone, no weather (Interface rule 33). The app still opens on precipitation.
+S.layers = [mapLayer, precipitation, temperature, wind, radar, avalanche, airQuality];
 S.active = S.layers.find((l) => l.id === S.prefs.layer) ?? precipitation;
+showMapFor(S.active.id);
 /** The Wind animation is on while the Wind layer is shown, and back to the saved choice after (Kaden, Nov 27). */
 function holdWindAnimation() { features.hold('wind', S.active.id === 'wind' ? true : null); }
 holdWindAnimation();
@@ -300,7 +304,8 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
 function setActive(l: LayerSlots) {
   if (l === S.active) return;
   S.active = l;
-  setGroundVeil(l.id, S.settings.theme());
+  // The map turns grey under a condition layer, and back to its colours on Map.
+  showMapFor(l.id);
   holdWindAnimation();
   syncStreaks();
   S.prefs.layer = l.id;

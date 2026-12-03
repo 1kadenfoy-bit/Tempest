@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VariableName } from '../../core/vocabulary';
 import { DEFAULT_SUMMARY, includedLayers, isIncluded, needsSeries, setIncluded, summaryCandidates, unionNeeds } from './choice';
 
-const layer = (id: string, pinNeeds: VariableName[] = [], frames?: { windowHours: number; loopHours: number; stepMinutes: number }) => ({ id, pinNeeds, frames });
+const layer = (id: string, pinNeeds: VariableName[] = [], frames?: { windowHours: number; loopHours: number; stepMinutes: number }, mapOnly?: boolean) => ({ id, pinNeeds, frames, mapOnly });
 // The app's layers in menu order, plus a layer added later (it must appear, off).
 const LAYERS = [
   layer('precipitation', ['precipitation', 'snowfall_water_equivalent', 'temperature_850hPa']),
@@ -14,8 +14,8 @@ const LAYERS = [
 ];
 
 describe('the forecast summary window’s layers', () => {
-  it('lists every layer whose chart works on the forecast’s time line, in the app’s order', () => {
-    expect(summaryCandidates(LAYERS).map((l) => l.id)).toEqual(['precipitation', 'temperature', 'wind', 'avalanche', 'air-quality']);
+  it('lists every layer whose chart works on the forecast’s time line, in the app’s order (not radar, not the Map layer)', () => {
+    expect(summaryCandidates([layer('map', [], undefined, true), ...LAYERS]).map((l) => l.id)).toEqual(['precipitation', 'temperature', 'wind', 'avalanche', 'air-quality']);
   });
 
   it('shows precipitation, temperature and wind until changed; the rest start off', () => {

@@ -79,6 +79,12 @@ export interface LayerSlots extends DetailSlots {
   /** Small values under a week-strip day (temperature: high and low), or null. */
   weekDay?(pin: PinData, dayStart: Date, dayEnd: Date): string | null;
   /**
+   * The map itself, with no weather (the Map layer): no series to load, no
+   * fill, no strip in the forecast summary, nothing to save. The time bar
+   * still moves the one time cursor (the sun and the night follow it).
+   */
+  mapOnly?: boolean | undefined;
+  /**
    * Time behaviour of an observed layer with its own frames (radar): the
    * cursor steps through the frames instead of the forecast, the chart spans
    * `windowHours`, and Play loops over the last `loopHours`.

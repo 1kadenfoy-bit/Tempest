@@ -17,6 +17,7 @@ import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarOffline
 import { ATES_ICON } from '../avalanche/ates';
 import { icons } from './icons';
 import { layerMenuBody } from './layer-menu';
+import { mapAgeLine, mapSource } from './map-source';
 import { modelInfoBody, modelMenuBody, sourceMenuBody } from './model-menu';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { savePrefs } from './prefs';
@@ -64,6 +65,8 @@ export function showLayer() {
   // An issued layer names its source instead of a model.
   if (S.active.id === 'avalanche') $('model-pill-label').textContent = autoOn('avalanche') ? 'Auto' : AVALANCHE_SOURCES[0]!.short;
   if (S.active.id === airQuality.id) $('model-pill-label').textContent = autoOn(airQuality.id) ? 'Auto' : S.air.short();
+  // The Map layer names the map's source (Protomaps, or the satellite picture's maker).
+  if (S.active.mapOnly) $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
   document.body.dataset.layer = S.active.id;
 }
 export function renderRunAge() {
@@ -85,6 +88,13 @@ export function renderRunAge() {
     // The source button names Avalanche Canada, so the line keeps the age.
     $('run-age').textContent = a.text.replace(`${AVALANCHE_SOURCES[0]!.label} · issued `, 'Issued ');
     $('run-age').dataset.stale = String(a.stale);
+    return;
+  }
+  if (S.active.mapOnly) {
+    // The Map layer: how old the map shown is. It comes with the app, so there is no next update.
+    $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
+    $('run-age').textContent = mapAgeLine();
+    $('run-age').dataset.stale = 'false';
     return;
   }
   if (S.active.id === airQuality.id) {
@@ -199,6 +209,8 @@ layerBtn.addEventListener('click', (e) => {
   });
 });
 
+// The Map layer's status line and source follow the ground (Terrain or Satellite).
+mapSettings.onChange(() => { if (S.active.mapOnly) { showLayer(); renderRunAge(); } });
 // The status line follows the connection coming and going.
 window.addEventListener('online', () => renderRunAge());
 window.addEventListener('offline', () => renderRunAge());
@@ -236,6 +248,14 @@ modelBtn().addEventListener('click', () => {
       renderRunAge();
       void app.updateFills();
     })) });
+    return;
+  }
+  if (layer.mapOnly) {
+    // The Map layer: Auto, then the source of the ground shown (Interface rules 3 and 4; no v8 design, the radar menu's form).
+    const src = mapSource();
+    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+      { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id) },
+    ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
   if (layer.frames) {
