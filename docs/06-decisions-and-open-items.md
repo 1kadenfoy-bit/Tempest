@@ -35,6 +35,7 @@ Started Nov 15, 2026; kept up to date since. Newer decisions replace older ones.
 | Panning (Nov 16, after M4) | Colour should be there while panning, not only after letting go: the fill reaches a margin past the screen and refreshes during long pans |
 | Map detail (Nov 15, after M1) | North Vancouver area at the base map's finest level (zoom 15), Horseshoe Bay to Deep Cove up to Cypress, Grouse and Seymour |
 | Layer plan | As in `docs/01-product-brief.md` |
+| The world on a globe (Dec 3) | The map becomes a globe covering the whole world (Maps rule 25), and Auto picks the best model for the area on screen (Interface rule 4). BC keeps all its detail. Planned in `docs/tasks/globe.md`, whose open choices are listed under section 4 |
 | Kaden's rules by area (from Nov 20) | Kaden's rules for each area are in `docs/wishes/<area>.md`. Those files are the current word and win over older rows here; a chat reads them for every area it touches and writes new rules there (`docs/working.md`, "Kaden's rules") |
 
 ## 2. Defaults taken on Kaden's behalf
@@ -114,6 +115,7 @@ Do not build these, even where older text mentions them.
 - Maps rule 4 ("almost cartoonish" terrain colours) against the game's natural palette, and each terrain hue (Maps' proposals). Asked Nov 22.
 - How see-through clouds are over the weather colours (Effects; they draw over the fills today). Settled Nov 27: the 3D wind streaks replaced the flat wind flow everywhere (Effects rules).
 - Colours for the Avalanche and Air quality circles in the layer menu (no token ramp exists).
+- The eight choices for the world on a globe (Dec 3): the map up close outside BC, which clock, layers that only work in some places, the world model, overlapping regions, the pin when looking elsewhere, ground colours and search outside BC. Each has a recommendation in `docs/tasks/globe.md`, "Decisions for Kaden"; the tasks follow it unless Kaden says otherwise.
 
 ## 5. Facts to check before relying on them
 

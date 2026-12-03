@@ -11,7 +11,7 @@ Open it, check the conditions that matter for the day, close it.
 - **Who it is for:** Kaden. It may be shared with friends. It will never be sold.
 - **Activities, in priority order:** general weather, ski touring, hiking, paddling, running.
 - **Model:** a Windy-style topo map with one weather layer on top, and only the layers this use needs.
-- **Where:** online everywhere; offline only for areas saved by hand.
+- **Where:** online everywhere; offline only for areas saved by hand. Since Dec 3 the map is to cover the whole world on a globe, with BC keeping the most detail and Auto picking the best model for the area on screen (`docs/tasks/globe.md`).
 - **Not in scope:** location tracking, background activity, push alerts, accounts, a backend server. The app runs only while open.
 - **Separate from the Windy terrain-temperature plugin.** That plugin's temperature method carries over (`docs/reference/windy-plugin/`).
 

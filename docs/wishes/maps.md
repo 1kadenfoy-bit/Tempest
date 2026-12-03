@@ -8,6 +8,7 @@ the old wording moves to "Changed".
 ## Views
 
 1. The map opens in 3D by default. (Nov 20, 2026)
+25. The map is a globe: zoom out to see the whole Earth and look anywhere in the world. Areas keep their true size and shape, never stretched. BC keeps all its detail. Plan: docs/tasks/globe.md. (Dec 3, 2026)
 
 ## Colours and look
 
