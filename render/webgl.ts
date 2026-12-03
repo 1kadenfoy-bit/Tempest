@@ -2,7 +2,9 @@
 // building programs, and for the grid layers one vertex shader that places
 // Web Mercator 0..1 positions, number textures read with texelFetch, colour
 // lookup strips, and drawing one box of the map.
+import type { CustomRenderMethodInput } from 'maplibre-gl';
 import type { RGBA } from '../core/color/ramp';
+import { GLOBE_UNIFORMS, globeVertex } from './globe';
 
 export type { RGBA };
 
@@ -53,6 +55,25 @@ export function linkProgram(g: WebGL2RenderingContext, vertex: string, fragment:
 /** A grid layer's program: the shared vertex shader with a fragment shader. */
 export function buildProgram(g: WebGL2RenderingContext, fragment: string, uniforms: readonly string[]): { program: WebGLProgram; loc: Uniforms } {
   return linkProgram(g, VERT, fragment, ['u_matrix', ...uniforms]);
+}
+
+/**
+ * The globe's vertex shader for the grid layers: a grid of cells (a_grid,
+ * 0..1) stretched over the box u_box (Web Mercator: west x, north y, east x,
+ * south y), placed by MapLibre's projectTile. Passes v_merc as VERT does, so
+ * the same fragment shaders serve the flat map and the globe.
+ */
+const GLOBE_BODY = `layout(location = 0) in vec2 a_grid;
+uniform vec4 u_box;
+out vec2 v_merc;
+void main() {
+  v_merc = mix(u_box.xy, u_box.zw, a_grid);
+  gl_Position = projectTile(v_merc);
+}`;
+
+/** A grid layer's program for the globe: MapLibre's prelude, the grid vertex shader, and the layer's fragment shader. */
+export function buildGlobeProgram(g: WebGL2RenderingContext, shaderData: CustomRenderMethodInput['shaderData'], fragment: string, uniforms: readonly string[]): { program: WebGLProgram; loc: Uniforms } {
+  return linkProgram(g, globeVertex(shaderData, GLOBE_BODY), fragment, [...GLOBE_UNIFORMS, 'u_box', ...uniforms], 'globe');
 }
 
 function clampToEdge(g: WebGL2RenderingContext, filter: number): void {
