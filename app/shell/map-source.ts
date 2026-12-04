@@ -17,7 +17,8 @@ export function mapSource(): MapSource {
     const year = satelliteYear();
     return { id: 'sentinel-2-cloudless', label: 'Sentinel-2 cloudless', short: 'EOX', detail: 'Satellite picture by EOX, from Copernicus Sentinel-2', age: year ? `picture of ${year}` : 'picture of one year' };
   }
-  const built = basemapBuilt(S.basemap.manifest);
+  // The hosted map (task 5) names no date for its data; our own files do.
+  const built = S.basemap.hosted ? null : basemapBuilt(S.basemap.manifest);
   return { id: 'protomaps', label: 'Protomaps', short: 'OSM', detail: 'OpenStreetMap map data, drawn by Protomaps', age: built ? `map data of ${formatCalendarDay(built)}` : 'map data' };
 }
 

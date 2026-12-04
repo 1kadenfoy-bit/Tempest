@@ -49,12 +49,18 @@ jobs:
         run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Protomaps' hosted map (app/map/hosted-map.ts): the key from the repository
+          # variable PROTOMAPS_KEY (Settings, Secrets and variables, Actions, Variables).
+          # Empty: the app reads our own BC map files, as before. The tests' builds
+          # (ci.yml) never carry it.
+          VITE_PROTOMAPS_KEY: ${{ vars.PROTOMAPS_KEY }}
       # Previews: the six chat branches (claude/...) pushed most recently, in the
       # last 3 days, each at preview/<name>/ (the branch name without "claude/").
       # One chat per round of changes (docs/working.md), so the names change.
       - name: Previews of recent chat branches
         env:
           REPO: ${{ github.event.repository.name }}
+          VITE_PROTOMAPS_KEY: ${{ vars.PROTOMAPS_KEY }}
         run: |
           git fetch --quiet --depth=1 origin '+refs/heads/claude/*:refs/remotes/origin/claude/*' || true
           since=$(date -u -d '3 days ago' +%s)

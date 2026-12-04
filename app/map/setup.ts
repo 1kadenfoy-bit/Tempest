@@ -34,7 +34,7 @@ export const buildingsOk = () => hasBuildingHeights(S.basemap.manifest.vector_la
 export function createMap(): MapLibreMap {
   const map = new maplibregl.Map({
   container: 'map',
-  // ?globe: MapLibre's globe (app/map/globe.ts); without it the flat map, as before.
+  // MapLibre's globe (app/map/globe.ts; ?flat for the flat map).
   style: { ...topoStyle(S.basemap.source, S.settings.theme()), ...globeProjection() },
   center: S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
   zoom: 11,
@@ -44,7 +44,7 @@ export function createMap(): MapLibreMap {
   maxPitch: 80,
   minZoom: minZoomFor(),
   maxZoom: 16,
-  maxBounds: [[-145, 44], [-108, 63]],
+  // No bounds: the whole Earth (Maps rule 25). The weather stays over BC until task 8 (app/weather/fills.ts).
   attributionControl: false,
   // Memory on phones. Safari reloads the page when it runs out, which 3D on
   // an iPhone did while zooming in (Nov 21). Drawing at 2x instead of the

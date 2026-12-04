@@ -3,7 +3,8 @@ import { expect, pickLayer, test } from './fixtures';
 import { YOU, dragChart, jump, settled, steady } from './readings';
 
 // The weather's own drawing on MapLibre's globe (docs/tasks/globe.md, task 3).
-// The hidden `?globe` switch turns the globe on. Each check opens the same view
+// The globe is on since task 5 (Maps rule 25); the hidden `?flat`
+// switch draws the flat map to compare. Each check opens the same view
 // on the flat map and on the globe, hides the base map so the weather colours
 // are all that is drawn, and reads the colours at the same places on the
 // ground (found with the map's own project(), which knows the globe). A
@@ -117,7 +118,8 @@ async function paintChecker(page: Page, c: Checker) {
  * weather has colour.
  */
 async function shoot(page: Page, o: { globe: boolean; layer: string; view: View; places: [number, number][]; ahead?: number; terrain?: boolean; checker?: Checker }): Promise<Shot> {
-  await page.goto(`/?insets=47,34${o.globe ? '&globe' : ''}`);
+  // The globe is on for everyone since task 5 (Maps rule 25); `?flat` draws the flat map to compare.
+  await page.goto(`/?insets=47,34${o.globe ? '' : '&flat'}`);
   await settled(page);
   expect(await page.evaluate(() => (window as unknown as Win).tempestMap.getProjection()?.type ?? 'mercator')).toBe(o.globe ? 'globe' : 'mercator');
   if (o.terrain) await terrainOn(page);

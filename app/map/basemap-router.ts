@@ -1,7 +1,15 @@
-// One MapLibre source over the base map files listed in tiles/basemap.json.
-// Each tile request goes to the file that holds it; above the zoom stored
-// everywhere (13), tiles come from a detail file where one exists, or are
-// enlarged from their zoom-13 ancestor.
+// One MapLibre source for the base map, read in this order (one read path for
+// live and saved, CLAUDE.md):
+// 1. a saved area's own file, inside its box;
+// 2. Protomaps' hosted map, for the whole globe, BC included (task 5,
+//    docs/tasks/globe.md), when the build carries a key (VITE_PROTOMAPS_KEY,
+//    from the repository variable PROTOMAPS_KEY) and the phone is online;
+// 3. our own BC files listed in tiles/basemap.json: each tile request goes to
+//    the file that holds it; above the zoom stored everywhere (13), tiles come
+//    from a detail file where one exists, or are enlarged from their zoom-13
+//    ancestor. They also stand in when the hosted map cannot be reached.
+// The browser tests never read the hosted map (their builds carry no key, and
+// an automated browser is refused it), so they draw from our own files only.
 import type { VectorSourceSpecification } from 'maplibre-gl';
 import { PMTiles, findTile, zxyToTileId, type RangeResponse, type Source } from 'pmtiles';
 import { ancestorOf, baseMaxZoom, filesForTile, type BasemapFile, type BasemapManifest } from '../../core/basemap/manifest';
@@ -9,13 +17,19 @@ import { maplibregl } from './maplibre';
 import { overzoomTile } from './overzoom';
 import { RangeOrWholeSource } from './range-source';
 import { ensureTerrainProtocol } from './terrain-tiles';
+import { ensureOsmGlaciersProtocol } from './osm-glaciers';
+import { HOSTED_TILES, hostedKey } from './hosted-map';
 
 const PROTOCOL = 'basemap';
-/** Labels and lines keep sharpening by enlarging up to this zoom. */
+/** Labels and lines keep sharpening by enlarging up to this zoom. Also the hosted map's closest zoom. */
 const SOURCE_MAXZOOM = 15;
 
 export interface Basemap {
   manifest: BasemapManifest;
+  /** Whether the map is read from Protomaps' hosted map (else from our own BC files). */
+  hosted: boolean;
+  /** A tile as the map draws it (saved, hosted or our own files), for other sources over the same pieces (app/map/osm-glaciers.ts). */
+  tile(z: number, x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer>;
   source: VectorSourceSpecification;
   /** A stored tile (decompressed), from a saved area first, else the hosted files; no enlarging. */
   storedTile(z: number, x: number, y: number): Promise<ArrayBuffer | undefined>;
@@ -72,23 +86,81 @@ export async function loadBasemap(baseUrl: string): Promise<Basemap> {
     return undefined;
   }
 
-  maplibregl.addProtocol(PROTOCOL, async (params, abort) => {
-    const m = /(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
-    if (!m) throw new Error(`bad tile url ${params.url}`);
-    const [z, x, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
-    const direct = await stored_tile(z, x, y, abort.signal);
-    if (direct) return { data: direct };
-    if (z <= stored) return { data: new ArrayBuffer(0) };
+  const key = hostedKey();
+  /** Set when the hosted map refused the key: our own files for the rest of the visit. */
+  let hostedRefused = false;
+
+  /** A tile from the hosted map; undefined when it cannot be reached (offline, refused), so our own files stand in. */
+  async function hosted_tile(z: number, x: number, y: number, signal: AbortSignal): Promise<ArrayBuffer | undefined> {
+    if (!key || hostedRefused || (typeof navigator !== 'undefined' && navigator.onLine === false)) return undefined;
+    try {
+      const res = await fetch(`${HOSTED_TILES}${z}/${x}/${y}.mvt?key=${encodeURIComponent(key)}`, { signal });
+      if (res.ok) return await res.arrayBuffer();
+      // No tile there: nothing to draw.
+      if (res.status === 404 || res.status === 204) return new ArrayBuffer(0);
+      if (res.status === 401 || res.status === 403) {
+        hostedRefused = true;
+        console.warn(`Protomaps' hosted map refused the key (${res.status}): drawing from Tempest's own BC map files`);
+      }
+    } catch (err) {
+      if (signal.aborted) throw err;
+    }
+    return undefined;
+  }
+
+  /** Saved area, then the hosted map, then our own files (enlarged above the zoom they store). */
+  async function read_tile(z: number, x: number, y: number, signal: AbortSignal): Promise<ArrayBuffer> {
+    const savedHere = filesForTile({ ...manifest, files: saved }, z, x, y);
+    for (const f of savedHere) {
+      const t = await archive(f.file).getZxy(z, x, y, signal).catch(() => undefined);
+      if (t?.data) return t.data;
+    }
+    const online = await hosted_tile(z, x, y, signal);
+    if (online) return online;
+    const direct = await stored_tile(z, x, y, signal);
+    if (direct) return direct;
+    if (z <= stored) return new ArrayBuffer(0);
     // Enlarge from the deepest stored ancestor: a detail file's zoom-14 tile, or zoom 13.
     for (let az = z - 1; az >= stored; az--) {
       const a = ancestorOf(z, x, y, az);
-      const parent = await stored_tile(a.z, a.x, a.y, abort.signal);
+      const parent = await stored_tile(a.z, a.x, a.y, signal);
       if (parent) {
         const out = overzoomTile(new Uint8Array(parent), a.scale, a.dx, a.dy);
-        return { data: out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer };
+        return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
       }
     }
-    return { data: new ArrayBuffer(0) };
+    return new ArrayBuffer(0);
+  }
+
+  // Two sources can ask for the same piece at once (the map and the glaciers
+  // outside BC): one read serves both, and is cancelled only when both cancel.
+  // Each gets its own copy, as MapLibre hands the bytes on to its worker.
+  const reading = new Map<string, { promise: Promise<ArrayBuffer>; abort: AbortController; users: number }>();
+  function shared_tile(z: number, x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+    const id = `${z}/${x}/${y}`;
+    let r = reading.get(id);
+    if (!r) {
+      const abort = new AbortController();
+      const promise = read_tile(z, x, y, abort.signal);
+      const entry = { promise, abort, users: 0 };
+      reading.set(id, entry);
+      // Kept a moment after it arrives, for the other source's request.
+      const drop = () => setTimeout(() => { if (reading.get(id) === entry) reading.delete(id); }, 2000);
+      promise.then(drop, () => { if (reading.get(id) === entry) reading.delete(id); });
+      r = entry;
+    }
+    const entry = r;
+    entry.users++;
+    signal?.addEventListener('abort', () => {
+      if (--entry.users <= 0) { entry.abort.abort(); if (reading.get(id) === entry) reading.delete(id); }
+    }, { once: true });
+    return entry.promise.then((b) => b.slice(0));
+  }
+
+  maplibregl.addProtocol(PROTOCOL, async (params, abort) => {
+    const m = /(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
+    if (!m) throw new Error(`bad tile url ${params.url}`);
+    return { data: await shared_tile(Number(m[1]), Number(m[2]), Number(m[3]), abort.signal) };
   });
 
   /** A tile's place in a file, from its index alone. */
@@ -109,7 +181,9 @@ export async function loadBasemap(baseUrl: string): Promise<Basemap> {
     return null;
   }
 
-  return {
+  const basemap: Basemap = {
+    hosted: !!key,
+    tile: shared_tile,
     storedTile: (z, x, y) => stored_tile(z, x, y),
     async storedBytes(tiles) {
       const seen = new Set<string>();
@@ -146,8 +220,12 @@ export async function loadBasemap(baseUrl: string): Promise<Basemap> {
       tiles: [`${PROTOCOL}://{z}/{x}/{y}`],
       minzoom: 0,
       maxzoom: SOURCE_MAXZOOM,
-      bounds: manifest.bbox,
+      // The hosted map covers the whole globe; our own files only BC's box.
+      ...(key ? {} : { bounds: manifest.bbox }),
       attribution: manifest.attribution,
     },
   };
+  // Glaciers outside BC read the same pieces.
+  ensureOsmGlaciersProtocol(basemap);
+  return basemap;
 }

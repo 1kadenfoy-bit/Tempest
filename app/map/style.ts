@@ -10,6 +10,7 @@ import { mix } from './style-mix';
 import { waterLayers } from './water';
 import { NATURAL, TERRAIN, UNDER_ZONES, kindColourExpression, terrainColour, type TerrainClass } from './terrain-colours';
 import { greyMapOn, greyPaint, greyPixels, greyWater } from './grey-map';
+import { OSM_GLACIERS_MINZOOM, OSM_GLACIERS_PROTOCOL } from './glacier-filter';
 export { mix };
 
 /**
@@ -165,6 +166,8 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     zoneFeather('feather_zone_alpine', 'alpine', 'alpine'),
     fill('terrain_over', overNatural),
     feather('feather_osm', 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', overNatural.flatMap((c) => TERRAIN[c].kinds)]], kindColourExpression(overNatural, theme)),
+    // Glaciers outside BC: OpenStreetMap's outlines, from zoom 8 (the land cover draws them further out); none inside BC (app/map/osm-glaciers.ts).
+    { id: 'glaciers-osm', type: 'fill', source: OSM_GLACIERS_SOURCE, 'source-layer': 'landuse', minzoom: OSM_GLACIERS_MINZOOM, filter: ['==', ['get', 'kind'], 'glacier'], paint: { 'fill-color': tint('ice', theme, ground) } } as LayerSpecification,
     // Glaciers: the BC government's outlines (tile layer 'glaciers'), a clean rounded edge, under the built-up land.
     { id: 'glaciers-fill', type: 'fill', source: ZONES_SOURCE, 'source-layer': 'glaciers', paint: { 'fill-color': tint('ice', theme, ground), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 8, 1] } } as LayerSpecification,
     fill('terrain_urban', ['urban']),
@@ -191,6 +194,7 @@ function baseLayers(theme: Theme): LayerSpecification[] {
 const KEEP_BLUE = new Set(['water', 'water_shine']);
 
 const ZONES_SOURCE = 'terrain-tiles';
+const OSM_GLACIERS_SOURCE = 'osm-glaciers';
 /**
  * The zones and glaciers are cut into map tiles up to this zoom and enlarged
  * beyond it. Their shapes are simplified to 120-300 m, so deeper pieces add
@@ -208,7 +212,12 @@ export function topoStyle(source: VectorSourceSpecification, theme: Theme = 'dar
     version: 8,
     glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
     sprite: spriteUrl(theme),
-    sources: { protomaps: source, [ZONES_SOURCE]: { type: 'vector', tiles: [TERRAIN_TILES], minzoom: 0, maxzoom: ZONES_MAXZOOM, attribution: 'BC zones and glaciers © Province of BC (OGL-BC)' } },
+    sources: {
+      protomaps: source,
+      [ZONES_SOURCE]: { type: 'vector', tiles: [TERRAIN_TILES], minzoom: 0, maxzoom: ZONES_MAXZOOM, attribution: 'BC zones and glaciers © Province of BC (OGL-BC)' },
+      // The same pieces as the base map, read once for both (app/map/basemap-router.ts); its credit is the base map's.
+      [OSM_GLACIERS_SOURCE]: { type: 'vector', tiles: [`${OSM_GLACIERS_PROTOCOL}://{z}/{x}/{y}`], minzoom: OSM_GLACIERS_MINZOOM, maxzoom: source.maxzoom ?? 15, ...(source.bounds ? { bounds: source.bounds } : {}) },
+    },
     layers: baseLayers(theme),
   };
 }
