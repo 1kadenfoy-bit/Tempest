@@ -1,5 +1,5 @@
 {
-  "$comment": "About how long each browser test file takes on one of GitHub's machines (seconds, one test at a time; the sum of each file's tests in the last green run, the pull request run of Nov 28, 2026, 16:33 UTC). tools/test-plan.mjs splits the files among the machines with it so they finish together. A file not listed counts 60 s. Update a number when a file's time changes a lot (the CI log prints each test's time). The four sequence tests of Nov 28 (signal, new-run, save-interrupted, update) are estimates from the build machine, times 1.3, until a green run measures them.",
+  "$comment": "About how long each browser test file takes on one of GitHub's machines (seconds, one test at a time; the sum of each file's tests in the last green run, the pull request run of Nov 28, 2026, 16:33 UTC). tools/test-plan.mjs splits the files among the machines with it so they finish together. A file not listed counts 60 s. Update a number when a file's time changes a lot (the CI log prints each test's time). The four sequence tests of Nov 28 (signal, new-run, save-interrupted, update) are estimates from the build machine, times 1.3, until a green run measures them. The globe test (Dec 3) is an estimate the same way.",
   "seconds": {
     "e2e/3d.spec.ts": 145,
     "e2e/air-quality.spec.ts": 49,
@@ -25,6 +25,7 @@
     "e2e/summary.spec.ts": 69,
     "e2e/temperature.spec.ts": 15,
     "e2e/update.spec.ts": 260,
-    "e2e/wind.spec.ts": 78
+    "e2e/wind.spec.ts": 78,
+    "e2e/globe.spec.ts": 480
   }
 }

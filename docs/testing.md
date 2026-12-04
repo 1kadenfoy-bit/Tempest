@@ -198,6 +198,29 @@ measured on the phone with `?perf`):
 machines are on UTC, so before, a mistake that only shows in BC time could not
 show up in a test.
 
+## The weather on the globe (Dec 3, globe task 3)
+
+**`e2e/globe.spec.ts`: do the weather's colours sit in the right places on
+MapLibre's globe?** Each check opens the same view twice, on the flat map and
+with `?globe`, hides the base map so only the weather is drawn, and reads the
+colours at the same places on the ground (the map's own `project()`, which
+knows the globe):
+- **2D, zoomed in, real weather:** temperature around the pin at zoom 11
+  (the globe fully round) and 11.5 (half way to flat); the pin's value is the
+  same on both;
+- **2D, zoomed out:** a checkerboard of rain painted into the precipitation
+  layer over BC, at zoom 4.6 on both maps and at zoom 2.5 on the whole ball:
+  each square has rain or none where it should, in the same colour;
+- **3D terrain:** the same checkerboard, close in on the pin and far out,
+  draped over the terrain on both maps;
+- **the effects:** the wind streaks move and are drawn on the ball, close in
+  and far out, with the clouds on.
+
+The recorded day holds no colours far out (dry where the tests look, and
+temperature and wind are read only for views other tests visit), so the
+zoomed-out and 3D checks paint the checkerboard instead of reading the
+weather. Taking the globe code out makes the checks fail (tried Dec 3).
+
 ## What could go wrong, and what guards it
 
 ### Is the data correct, and is it shown correctly?
@@ -213,6 +236,7 @@ show up in a test.
 | Safety data re-scored or recoloured | `avalanche`, `alerts`, `air-quality` (ECCC's own colours and words) |
 | Readouts blended between model steps | `shell`: one cursor (steps are whole hours) |
 | Auto picks the wrong model past HRDPS's end | `offline` (RDPS past HRDPS), `models` |
+| The weather's colours misplaced or missing on the globe (`?globe`), flat or in 3D | `globe` |
 | The source catalogue's picker gives BC a different chain, or picks a source outside its area (Data rule 4) | unit tests (`app/data/catalogue.test.ts`: HRDPS, RDPS, GDPS over BC's box and places; `core/sources/catalogue.test.ts`: the picker and the outlines of BC, Canada and the US); `models` and `offline` in the browser |
 | Recorded weather quietly replaced by live (tests pass, then break days later) | strict recorded weather (above) |
 | The app asks the free servers more than it needs to (the same answer again before new data could exist, retries that never stop), using up the shared limits (Data rule 1) | `requests`: the server budget |
@@ -254,6 +278,14 @@ show up in a test.
 - **Three of the four tests failing on main (Nov 27) failed for one reason:**
   the recording was missing what they read (above). Not an app bug; green
   since the Nov 28 set.
+- **Open (Dec 4): the wind streaks sometimes stop for good on the build
+  machine.** `e2e/wind.spec.ts:50` (the streaks moving again after the app is
+  shown) failed in 3 of 6 runs of main and 3 of 4 of the globe branch (some one
+  test at a time). When it fails, the streak layer is gone from the map, though
+  the app still holds it, so nothing draws it again. Nothing in the app
+  removes it on purpose; the cause was not found (with a recorder attached it
+  passed every time). Worth a look in an Effects round: a phone could lose the
+  streaks the same way.
 - **The effects lab's "paused" check** counted redraws from a terrain piece
   arriving late on GitHub's slower machines. The check now starts once the
   map has every piece in view; it still allows at most 2 frames.

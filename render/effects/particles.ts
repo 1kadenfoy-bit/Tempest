@@ -24,6 +24,12 @@ export type GroundFn = (x: number, y: number) => number;
 export interface ParticleView {
   /** Column-major matrix from mercator position (x, y, z in mercator units) to clip space. */
   matrix: ArrayLike<number>;
+  /**
+   * On MapLibre's globe, which no matrix describes: writes the clip space x,
+   * y and w of a mercator position (z in mercator units) into `out`. Used in
+   * place of `matrix` when set.
+   */
+  clip?: ((x: number, y: number, z: number, out: Float64Array) => void) | undefined;
   /** The top of the usable screen in clip space (-1 to 1; above it is sky or too far to matter). */
   topNdcY: number;
   /** A mercator position under a random point of the usable screen. */
@@ -90,6 +96,7 @@ export class ParticleSim {
   private cells = new Uint16Array(CELLS_X * CELLS_Y);
   /** Metres per mercator unit at the view's latitude, for turning heights into z. */
   private metresPerUnit = 1;
+  private clipOut = new Float64Array(3);
   private seed = 0x9e3779b9;
 
   constructor(max: number) {
@@ -122,6 +129,9 @@ export class ParticleSim {
     this.metresPerUnit = metresPerUnit;
   }
 
+  /** The scale the heights were written with (metres per mercator unit). */
+  get unitMetres(): number { return this.metresPerUnit; }
+
   /** Put particle `i` at a fresh spot on the screen: of a few tries, the one in the emptiest cell. */
   private spawn(i: number, view: ParticleView, stagger: boolean, ground: GroundFn, look: ParticleLook): void {
     let best = -1, bx = 0, by = 0;
@@ -144,10 +154,20 @@ export class ParticleSim {
   private cellOf(view: ParticleView, x: number, y: number, ground: GroundFn, look: ParticleLook): number {
     const m = view.matrix;
     const z = (ground(x, y) + look.clearance) / this.metresPerUnit;
-    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
-    if (!(w > 0)) return -1;
-    const nx = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w;
-    const ny = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w;
+    let w: number, nx: number, ny: number;
+    if (view.clip) {
+      const c = this.clipOut;
+      view.clip(x, y, z, c);
+      w = c[2]!;
+      if (!(w > 0)) return -1;
+      nx = c[0]! / w;
+      ny = c[1]! / w;
+    } else {
+      w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+      if (!(w > 0)) return -1;
+      nx = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w;
+      ny = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w;
+    }
     if (nx < -1 + EDGE || nx > 1 - EDGE || ny < -1 + EDGE || ny > view.topNdcY - EDGE) return -1;
     const cx = Math.min(CELLS_X - 1, Math.floor(((nx + 1) / 2) * CELLS_X));
     const cy = Math.min(CELLS_Y - 1, Math.floor(((ny + 1) / (view.topNdcY + 1)) * CELLS_Y));

@@ -19,6 +19,17 @@ The exact list is `effects` in `docs/sections/sections.json`.
 | The effects lab, to build and judge effects on their own | `effects.html`, `app/effects-lab/` |
 | Browser test | `e2e/effects.spec.ts` |
 
+## On the globe
+
+With `?globe` (`docs/tasks/globe.md`, task 3) the streaks and clouds are
+placed by MapLibre's `projectTileFor3D`, in a second program built from the
+globe code MapLibre hands each frame (`render/globe.ts`); on the flat map they
+draw as before. Heights reach the globe code in metres. The streaks' spread
+over the screen uses the same placement on the processor
+(`ParticleView.clip`), and the cloud sheets are grids of cells that bend with
+the ball. `e2e/globe.spec.ts` checks they draw there. The effects lab has no
+globe.
+
 ## The effects lab
 
 The biggest risk is speed and battery on a phone. The test machine draws with

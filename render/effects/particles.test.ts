@@ -75,6 +75,29 @@ describe('particles', () => {
     }
   });
 
+  it('on the globe the screen is found by its projection, not the matrix', () => {
+    // The matrix shows a wide square; the projection (as on the globe, which no matrix describes) a small one.
+    const half = 0.003;
+    const small = screenOf(0.5, 0.5, half).matrix;
+    const view: ParticleView = {
+      ...screenOf(0.5, 0.5, half),
+      matrix: screenOf(0.5, 0.5, 0.1).matrix,
+      clip: (x, y, z, out) => {
+        const m = small;
+        out[0] = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+        out[1] = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+        out[2] = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+      },
+    };
+    const sim = make(40);
+    run(sim, windOf(100, 0), 20, view, { ...look, count: 40 });
+    for (let i = 0; i < 40; i++) {
+      const [x, y] = sim.position(i);
+      expect(Math.abs(x - 0.5)).toBeLessThanOrEqual(half * 1.2);
+      expect(Math.abs(y - 0.5)).toBeLessThanOrEqual(half * 1.2);
+    }
+  });
+
   it('after zooming out, the particles spread over the larger view again', () => {
     const n = 400;
     const l = { ...look, count: n };

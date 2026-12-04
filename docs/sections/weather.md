@@ -18,13 +18,13 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | The layers: precipitation, temperature, wind, radar, and new ones (cloud, sun, snow…) | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/map/image-frames.ts`, `adapters/eccc-radar/` |
-| The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`); WebGL helpers shared with Effects in `render/webgl.ts` |
+| The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`; every fill draws its boxes through `surface.ts`: flat, into a 3D terrain tile, or on the globe); WebGL helpers shared with Effects in `render/webgl.ts` and, for the globe, `render/globe.ts` |
 | Lines and wind on the terrain | `app/map/freezing-line.ts`, `app/map/wind-field.ts` |
 | Weather maths | `core/temperature/`, `core/wind/`, `core/precip/`, `core/elevation/`, `core/color/` |
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/` |
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
 | Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
-| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts` |
+| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts` |
 
 ## Connection points
 
@@ -46,6 +46,17 @@ The exact list is `weather` in `docs/sections/sections.json`.
 - **The wind's animation** is Effects' 3D streaks (`render/effects/`). The
   wind layer hands them its forecast wind (`onForecastWind` in
   `app/weather/fills.ts`); the flat flow canvas is gone (Nov 27).
+
+## On the globe
+
+MapLibre's globe (`?globe` on the address until task 5 of
+`docs/tasks/globe.md` turns it on) is round up to zoom 11 and flat from 12.
+On the globe a fill is drawn with the globe code MapLibre hands it each frame,
+as a grid of cells over its box so it bends with the ball
+(`render/grid-gl/surface.ts`, `render/globe.ts`). The fragment shaders are the
+same everywhere, so a colour is worked out the same way flat, in 3D and on the
+globe. A new fill draws its boxes through `GridSurface` and gets this for free.
+`e2e/globe.spec.ts` checks where the colours land.
 
 ## Ideas waiting
 
