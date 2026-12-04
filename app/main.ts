@@ -33,7 +33,7 @@ import { addTerrain } from './map/terrain';
 import { setupThreeD } from './map/three-d';
 import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolourMap, setupMapControls, showMapFor } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
-import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempLayer, updateFills, windLayer } from './weather/fills';
+import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
 import { hydrateIcons } from './shell/icons';
 import { applyInsetOverride } from './shell/insets';
@@ -380,6 +380,9 @@ S.map.on('load', () => {
   map.addLayer(precipLayer, underShading);
   map.addLayer(tempLayer, underShading);
   map.addLayer(windLayer, underShading);
+  // Zoomed out on the globe: temperature and wind on the model's own ground (globe task 8).
+  map.addLayer(tempGroundLayer, underShading);
+  map.addLayer(windGroundLayer, underShading);
   addFreezingLineLayers(firstLabel);
   S.avy.addLayers(underShading, firstLabel);
   S.air.addLayers(underShading, firstLabel);

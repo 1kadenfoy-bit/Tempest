@@ -12,8 +12,8 @@ export type BBox = [west: number, south: number, east: number, north: number];
 /** `shift`: degrees of longitude to add when drawing, so the piece lands where the screen shows it (a view past the 180° line). */
 export interface GridRequest { bbox: BBox; nx: number; ny: number; key: string; shift: number; spacing: number }
 
-/** From this spacing on (the globe zoomed out), a grid cell is the mean of the model cells inside it rather than a blend of the nearest. */
-export const MEAN_FROM = 0.25;
+/** From this spacing on (the grids below zoom 4, the globe zoomed out), a grid cell is the mean of the model cells inside it rather than a blend of the nearest. */
+export const MEAN_FROM = 0.125;
 
 /** The map's own edge: Web Mercator stops at about 85.05° north and south, and so does the globe's picture. */
 export const MAP_LAT = 85.05;
@@ -22,17 +22,18 @@ export const WORLD_LIMIT: BBox = [-180, -MAP_LAT, 180, MAP_LAT];
 
 /**
  * Grid spacing in degrees of latitude for a zoom: model-native close in,
- * coarser far out. On a phone a cell stays about 2 screen points or less
- * (zoom 4: 0.09° is 2 points; zoom 3: 0.25° is 3 points; zoom 2 and below
- * the whole Earth is a ball a few hundred points across).
+ * coarser far out. From zoom 4 in, as before Dec 4. Below zoom 4 (the globe
+ * zoomed out, task 8) a cell stays about 2.5 screen points or less across at
+ * the view's middle latitude `lat` (the map is drawn larger towards the poles
+ * at the same zoom): one of 0.125°, 0.25°, 0.5° or 1°.
  */
-export function spacingForZoom(zoom: number): number {
+export function spacingForZoom(zoom: number, lat = 0): number {
   if (zoom >= 8) return 0.0225; // about 2.5 km, HRDPS's own spacing
   if (zoom >= 6.5) return 0.045;
   if (zoom >= 4) return 0.09;
-  if (zoom >= 3) return 0.25;
-  if (zoom >= 2) return 0.5;
-  return 1;
+  const degPerPoint = (360 / (512 * 2 ** zoom)) * Math.cos((Math.min(80, Math.abs(lat)) * Math.PI) / 180);
+  const want = 2.5 * degPerPoint;
+  return [1, 0.5, 0.25].find((d) => d <= want) ?? 0.125;
 }
 
 /** At most this many cells in one grid (a 1° whole Earth is about 61,000). */
@@ -50,13 +51,14 @@ export const askable = (lat: number, lon: number): { lat: number; lon: number } 
  */
 export const snapFor = (spacing: number): number => Math.max(1, spacing * 10);
 
-export function gridRequest(view: BBox, zoom: number, limit: BBox, snap = snapFor(spacingForZoom(zoom))): GridRequest | null {
+export function gridRequest(view: BBox, zoom: number, limit: BBox, snap?: number, lat = 0): GridRequest | null {
+  snap ??= snapFor(spacingForZoom(zoom, lat));
   const w = Math.max(limit[0], Math.floor(view[0] / snap) * snap);
   const s = Math.max(limit[1], Math.floor(view[1] / snap) * snap);
   const e = Math.min(limit[2], Math.ceil(view[2] / snap) * snap);
   const n = Math.min(limit[3], Math.ceil(view[3] / snap) * snap);
   if (w >= e || s >= n) return null;
-  let dLat = spacingForZoom(zoom);
+  let dLat = spacingForZoom(zoom, lat);
   // Square-ish cells on the ground: longitude steps widen with latitude.
   const widen = 1 / Math.max(0.05, Math.cos((((s + n) / 2) * Math.PI) / 180));
   const size = (d: number) => ({ nx: Math.max(2, Math.round((e - w) / (d * widen))), ny: Math.max(2, Math.round((n - s) / d)) });
@@ -83,9 +85,11 @@ export function gridRequests(view: BBox, zoom: number, limit: BBox = WORLD_LIMIT
     if (e <= 180) pieces.push({ box: [w, vs, e, vn], shift: k });
     else pieces.push({ box: [w, vs, 180, vn], shift: k }, { box: [-180, vs, e - 360, vn], shift: k + 360 });
   }
+  // The view's middle latitude sets the spacing below zoom 4 (the same for both pieces).
+  const lat = (Math.max(-MAP_LAT, vs) + Math.min(MAP_LAT, vn)) / 2;
   const out: GridRequest[] = [];
   for (const p of pieces) {
-    const r = gridRequest(p.box, zoom, limit);
+    const r = gridRequest(p.box, zoom, limit, undefined, lat);
     if (r) out.push({ ...r, shift: p.shift });
   }
   return out;

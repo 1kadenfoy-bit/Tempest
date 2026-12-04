@@ -173,6 +173,9 @@ export class TypedRateLayer implements CustomLayerInterface {
     this.drape.changed(this.map);
   }
 
+  /** The boxes shown, where the screen shows them (for tests: two pieces across the 180° line). */
+  get boxes(): [number, number, number, number][] { return this.current.map((f) => f.field.bbox); }
+
   /** Show these fields; the previous ones on the same grid fade out under them. */
   setFields(fields: DrawField[]): void {
     const g = this.gl;

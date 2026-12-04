@@ -66,26 +66,26 @@ export async function readNativeBox(model: string, fileUrl: string, variables: s
  * speckle from picking one model cell in ten; otherwise the model cells are
  * blended linearly, as before.
  */
-export function regridNative(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number, mean = false): Float32Array {
+export function regridNative(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number, mean = false, missing = 0): Float32Array {
   const grid = GridFactory.create(domainFor(box.model).grid, box.ranges);
   const src = box.values[variable];
   const [w, s, e, n] = bbox;
   const dst = new Float32Array(nx * ny);
   if (!src || !src.length) return dst;
-  if (mean) return meanRegrid(grid, src, bbox, nx, ny, dst);
+  if (mean) return meanRegrid(grid, src, bbox, nx, ny, dst, missing);
   for (let j = 0; j < ny; j++) {
     const lat = s + ((j + 0.5) / ny) * (n - s);
     for (let i = 0; i < nx; i++) {
       const lon = w + ((i + 0.5) / nx) * (e - w);
       const val = grid.getLinearInterpolatedValue(src, lat, lon);
-      dst[j * nx + i] = Number.isFinite(val) ? val : 0;
+      dst[j * nx + i] = Number.isFinite(val) ? val : missing;
     }
   }
   return dst;
 }
 
 /** Each cell the mean of the model cells inside it; a cell holding none is blended linearly. */
-function meanRegrid(grid: ReturnType<typeof GridFactory.create>, src: Float32Array, bbox: [number, number, number, number], nx: number, ny: number, dst: Float32Array): Float32Array {
+function meanRegrid(grid: ReturnType<typeof GridFactory.create>, src: Float32Array, bbox: [number, number, number, number], nx: number, ny: number, dst: Float32Array, missing: number): Float32Array {
   const [w, s, e, n] = bbox;
   const sum = new Float64Array(nx * ny);
   const count = new Uint32Array(nx * ny);
@@ -107,7 +107,7 @@ function meanRegrid(grid: ReturnType<typeof GridFactory.create>, src: Float32Arr
       const k = j * nx + i;
       if (count[k]) { dst[k] = sum[k]! / count[k]!; continue; }
       const val = grid.getLinearInterpolatedValue(src, s + ((j + 0.5) / ny) * (n - s), w + ((i + 0.5) / nx) * (e - w));
-      dst[k] = Number.isFinite(val) ? val : 0;
+      dst[k] = Number.isFinite(val) ? val : missing;
     }
   }
   return dst;

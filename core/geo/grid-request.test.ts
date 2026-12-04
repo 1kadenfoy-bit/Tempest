@@ -24,11 +24,15 @@ describe('grid request', () => {
 });
 
 describe('weather everywhere (globe task 8)', () => {
-  it('grows coarser zoomed out: 0.25°, 0.5° and 1°', () => {
-    expect(spacingForZoom(4)).toBe(0.09);
-    expect(spacingForZoom(3.5)).toBe(0.25);
-    expect(spacingForZoom(2.2)).toBe(0.5);
+  it('grows coarser zoomed out, about 2.5 screen points a cell: 0.125°, 0.25°, 0.5° and 1°', () => {
+    expect(spacingForZoom(4, 50)).toBe(0.09); // zoom 4 and in: as before, at any latitude
+    expect(spacingForZoom(3.5)).toBe(0.125);
+    expect(spacingForZoom(2.2)).toBe(0.25);
+    expect(spacingForZoom(1)).toBe(0.5);
     expect(spacingForZoom(0)).toBe(1);
+    // Towards the poles the map is drawn larger at the same zoom, so the cells are finer.
+    expect(spacingForZoom(2.2, 60)).toBe(0.125);
+    expect(spacingForZoom(0, 60)).toBe(0.5);
   });
   it('asks for the whole Earth once when the view goes round it, at 1° and no more than the cap', () => {
     const rs = gridRequests([-180, -34.78, 180, 90], 0);
@@ -42,7 +46,7 @@ describe('weather everywhere (globe task 8)', () => {
     expect(rs.map((r) => [r.bbox, r.shift])).toEqual([[[174, 41, 180, 54], 0], [[-180, 41, -176, 54], 360]]);
     // West of the line: the same, with the left piece shifted back.
     const ws = gridRequests([-197.7, 28.25, -142.3, 72.28], 3);
-    expect(ws.map((r) => [r.bbox[0], r.bbox[2], r.shift])).toEqual([[160, 180, -360], [-180, -140, 0]]);
+    expect(ws.map((r) => [r.bbox[0], r.bbox[2], r.shift])).toEqual([[161.25, 180, -360], [-180, -141.25, 0]]);
   });
   it('leaves a view inside -180..180 as one piece, as before', () => {
     const rs = gridRequests([-123.3, 49.2, -122.6, 49.7], 10);

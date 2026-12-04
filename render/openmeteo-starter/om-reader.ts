@@ -12,6 +12,16 @@ import type { NativeBox } from './index';
 /** 8 kB blocks: one compressed chunk of a small box is a few kB. */
 const BLOCK = 8 * 1024;
 const cache = new LruBlockCache(BLOCK, 4096);
+/**
+ * Wide boxes (the globe zoomed out, Dec 4, task 8) read most of a variable's
+ * chunks: larger blocks then mean far fewer requests. Measured Dec 4 on the
+ * build machine for a third of the Earth, GDPS's 10 m wind and gust: 8 kB
+ * blocks, 212 requests, 1.7 MB, 12.9 s; 32 kB, 82 requests, 2.6 MB, 5.5 s;
+ * 64 kB, 44 requests, 2.6 MB, 3.2 s. Kept apart, so close-in reads keep their
+ * small blocks.
+ */
+const WIDE_BLOCK = 64 * 1024;
+const wideCache = new LruBlockCache(WIDE_BLOCK, 512);
 // One reader per file, keeping the file's size: the library keeps 64 by default,
 // fewer than the steps of one pin's series (HRDPS 48, RDPS 84), so each new read
 // of a series asked every file's size again (thousands of HEAD requests an hour,
@@ -92,9 +102,9 @@ async function readOne(root: OmFileReader, variable: string, ranges: { start: nu
  * in parallel. Plain (instantaneous) variables only: amounts need the
  * library's per-step conversion and go through readNativeBox.
  */
-export async function readBoxFast(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[]): Promise<NativeBox> {
+export async function readBoxFast(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[], wide = false): Promise<NativeBox> {
   const values: Record<string, Float32Array> = {};
-  await pool.withReader(fileUrl, cache, async (root) => {
+  await pool.withReader(fileUrl, wide ? wideCache : cache, async (root) => {
     const got = await limited(variables.map((v) => () => readOne(root, v, ranges)));
     variables.forEach((v, i) => { values[v] = got[i]!; });
   });

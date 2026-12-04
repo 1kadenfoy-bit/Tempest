@@ -23,7 +23,7 @@ Started Nov 15, 2026; kept up to date since. Newer decisions replace older ones.
 | Details | Standard cards in a fixed order for every layer |
 | Model cautions | One tap away behind the model's i, never in the layer details |
 | Precipitation | Fixed 0.1 mm/h cutoff. Snow line shown by default. Snow in cm only in totals |
-| Temperature | Always 2 m above the terrain, terrain-corrected. No height control |
+| Temperature | Always 2 m above the terrain, terrain-corrected. No height control. Zoomed out below zoom 4 (the globe, Dec 4, globe task 8; Weather rule 2), the map shows the model's own 2 m temperature (and wind its own 10 m wind) instead; the pin stays terrain-corrected |
 | Sheet, pulled up (Nov 15, after M1) | Nothing in the scrubber part changes as the sheet rises; the window row stays. Pulling up only exposes more below. Replaces "the window row is hidden when the sheet is pulled up" in the design spec |
 | Sheet, tucked away (Nov 15, after M1) | The sheet can be slid down until only its handle shows, to clear the map; tap or drag the handle to bring it back |
 | Page zoom (Nov 15, after M1) | Pinching zooms the map only; the interface itself never zooms, including over open panels |
