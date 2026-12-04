@@ -48,6 +48,21 @@ export interface AppState {
   /** GDPS's separate profile files (its 3-hourly steps), by model. */
   profileRuns: Partial<Record<ModelId, RunMetadata>>;
   timeline: Timeline;
+  /**
+   * Auto by area (task 6): the models Auto hands over between for the box on
+   * screen, chosen again each time the map comes to rest (app/data/forecast.ts,
+   * viewSettled), and that box.
+   */
+  viewChain: ModelId[];
+  viewBox?: [number, number, number, number];
+  /** A model chosen by hand that does not cover the screen: Auto stands in, and the top bar says so. Null otherwise. */
+  standIn: string | null;
+  /** The model chosen by hand for the active layer when it does not hold the screen, as last checked ('' otherwise). */
+  handAside?: string;
+  /** The pin's own time line: the best models at the pin (the map's time line when they are the same). */
+  pinTimeline: Timeline;
+  /** Where the pin was when its time line was made. */
+  pinPlace: string;
   /** The first model's run on the time line (saving, offline). */
   run: RunMetadata | null;
   /** The hours before the forecast the cursor can reach (pin only). */

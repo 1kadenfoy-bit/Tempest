@@ -22,6 +22,15 @@ on:
       max_mb:
         description: Stop if the set is bigger than this many MB (it is stored in git for good)
         default: '120'
+      spots:
+        description: The tour's places (tools/record/tour.spec.ts), comma-separated
+        default: 'seymour,bowen,manning'
+      layers:
+        description: The tour's layers, comma-separated
+        default: 'precipitation,temperature,wind,radar,avalanche,air-quality'
+      tests:
+        description: Only these browser test files fill the set, comma-separated (empty for every test)
+        default: ''
 
 # One recording at a time.
 concurrency:
@@ -58,9 +67,11 @@ jobs:
       - name: Browser
         run: npx playwright install --with-deps chromium
       - name: Record the tour
-        run: node tools/record-weather.mjs --step=tour --set="$SET" --description="$DESCRIPTION"
+        run: node tools/record-weather.mjs --step=tour --set="$SET" --description="$DESCRIPTION" --spots="$SPOTS" --layers="$LAYERS"
         env:
           DESCRIPTION: ${{ inputs.description }}
+          SPOTS: ${{ inputs.spots }}
+          LAYERS: ${{ inputs.layers }}
       - uses: actions/upload-artifact@v7
         with:
           name: set-after-tour
@@ -100,7 +111,9 @@ jobs:
           path: recorded/${{ inputs.set }}/
       # Checks that fail on the new day do not stop the recording: they are listed in the pull request.
       - name: Every browser test, filling what the set lacks
-        run: node tools/record-weather.mjs --step=tests --set="$SET" --shard=${{ matrix.shard }}/4
+        run: node tools/record-weather.mjs --step=tests --set="$SET" --shard=${{ matrix.shard }}/4 --tests="$TESTS"
+        env:
+          TESTS: ${{ inputs.tests }}
       - uses: actions/upload-artifact@v7
         with:
           name: fill-${{ matrix.shard }}

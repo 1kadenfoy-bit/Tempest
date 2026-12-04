@@ -238,7 +238,8 @@ export function openSaveCard(onShowSaved: () => void): void {
   // ── Layer rows ──────────────────────────────────────────────────────
   const rowsEl = $q('.ofl-rows');
   const loadRange = async (r: RowState) => {
-    const range = await layerTimeRange(r.layer, r.model);
+    // The area's own region's models (task 6), once it is drawn; the screen's before.
+    const range = await layerTimeRange(r.layer, r.model, shape?.bbox);
     // A layer with no data yet has no reach (the engine says null).
     if (range) ranges.set(r.layer, range); else ranges.delete(r.layer);
     // The axis spans every layer's reach; the frame stays inside it.
@@ -292,7 +293,7 @@ export function openSaveCard(onShowSaved: () => void): void {
     void d.shape.then((s) => {
       if (drawing !== d) return;
       drawing = null;
-      if (s) { shape = s; showShape(S.map, s); refreshEstimate(); }
+      if (s) { shape = s; showShape(S.map, s); refreshEstimate(); for (const r of rows) void loadRange(r); }
       paint();
     });
   };

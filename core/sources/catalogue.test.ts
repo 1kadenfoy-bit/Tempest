@@ -154,6 +154,25 @@ describe('the picker: models', () => {
     expect(handOvers(chain, NOW).map((x) => [x.id, (x.until.getTime() - NOW.getTime()) / 3_600_000])).toEqual([['n-fine', 48], ['n-reg', 84], ['n-world', 240]]);
   });
 
+  it('keeps the model that led while it still holds most of the box (task 6: no flicker at an edge)', () => {
+    // The north fine model holds 10/12 of this box, under the 0.9 a newcomer needs.
+    const edge: [number, number, number, number] = [-130.8, 46, -126.8, 58];
+    expect(ids(pickModels(cat, { where: { box: edge } }))[0]).toBe('n-reg');
+    // Having led, it keeps the lead there.
+    expect(ids(pickModels(cat, { where: { box: edge }, keep: 'n-fine' }))[0]).toBe('n-fine');
+    // Further out, it gives way.
+    expect(ids(pickModels(cat, { where: { box: [-133, 46, -129, 58] }, keep: 'n-fine' }))[0]).toBe('n-reg');
+    // A sharper class of model takes over at once: from the 10 km regional model to the fine one.
+    expect(ids(pickModels(cat, { where: { box: [-125, 52, -121, 56] }, keep: 'n-reg' }))[0]).toBe('n-fine');
+    // From the world model too.
+    expect(ids(pickModels(cat, { where: { box: [-125, 52, -121, 56] }, keep: 'n-world' }))[0]).toBe('n-fine');
+    // Where two chains' fine models both hold it, the one that goes first takes over (Canada's first).
+    expect(ids(pickModels(cat, { where: { box: [-122, 47, -118, 49] }, keep: 's-fine' }))[0]).toBe('n-fine');
+    // Coming the other way, the north model, still holding most of the box, stays.
+    expect(ids(pickModels(cat, { where: { box: [-122, 44.2, -118, 48.2] }, keep: 'n-fine' }))[0]).toBe('n-fine');
+    expect(ids(pickModels(cat, { where: { box: [-122, 44.2, -118, 48.2] } }))[0]).toBe('s-fine');
+  });
+
   it('never picks a model outside every chain (a choice by hand only)', () => {
     expect(ids(pickModels(cat, { where: { lon: 20, lat: 0 } }))).not.toContain('only-precip');
   });

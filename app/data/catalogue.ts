@@ -3,8 +3,8 @@
 // licence and attribution, and the model chains. The picker
 // (core/sources/catalogue.ts) reads only this. A new adapter adds its
 // `source` here (a unit test checks that every adapter folder is listed).
-import { pick, pickModels, type Catalogue, type ModelChain, type SourceEntry } from '../../core/sources/catalogue';
-import { WORLD, type Box } from '../../core/sources/area';
+import { MIN_COVER, pick, pickModels, type Catalogue, type ModelChain, type SourceEntry } from '../../core/sources/catalogue';
+import { WORLD, areaContains, coverage, type Box } from '../../core/sources/area';
 import { BC } from '../../core/sources/areas';
 import { CHAINS, modelEntries } from '../../adapters/openmeteo-maps/catalogue';
 import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
@@ -84,19 +84,68 @@ export function catalogue(): Catalogue {
 }
 
 /**
- * The weather's area while the map is held to BC (app/weather/fills.ts's
- * BC_BOX; core/search/search.ts has the same). Auto by area (task 6) asks
- * with the box on screen instead.
+ * The weather's area while the weather colours stay over BC (app/weather/
+ * fills.ts's BC_BOX, until task 8). Auto starts with it until the map first
+ * comes to rest; from then on it asks with the box on screen.
  */
 export const WEATHER_BOX: Box = [-139.1, 48.2, -114, 60];
 
+const toIds = (list: SourceEntry[]): ModelId[] => list.map((s) => s.id).filter((id): id is ModelId => id in MODELS);
+
 /**
- * The models Auto hands over between for an area, as the app's model ids:
- * the picker's chain, keeping only the models the app shows today. Over BC
- * this is HRDPS, then RDPS, then GDPS, as before the catalogue.
+ * The models Auto hands over between for a box on the map (task 6), as the
+ * app's model ids: the sharpest model that holds the box (all but a sliver,
+ * MIN_COVER) leads its chain; the world model comes last. `keep`: the model
+ * that led last time keeps the lead while it still holds the box, so nothing
+ * flickers while panning. Over BC: HRDPS, then RDPS, then GDPS.
  */
-export function autoChain(box: Box = WEATHER_BOX): ModelId[] {
-  return pickModels(catalogue(), { where: { box } }).map((s) => s.id).filter((id): id is ModelId => id in MODELS);
+export function autoChain(box: Box = WEATHER_BOX, keep?: string): ModelId[] {
+  return toIds(pickModels(catalogue(), { where: { box }, ...(keep ? { keep } : {}) }));
+}
+
+/** The models Auto hands over between at one place (the pin). */
+export function chainAt(lon: number, lat: number): ModelId[] {
+  return toIds(pickModels(catalogue(), { where: { lon, lat } }));
+}
+
+const entry = (id: string) => catalogue().sources.find((s) => s.kind === 'model' && s.id === id);
+
+/** Whether a model's area holds the box (all but a sliver): a model chosen by hand stands only where it does. */
+export function modelCovers(id: string, box: Box): boolean {
+  const s = entry(id);
+  return !!s && coverage(s.area, box) >= MIN_COVER;
+}
+
+/** Whether a model's area holds a place. */
+export function modelCoversAt(id: string, lon: number, lat: number): boolean {
+  const s = entry(id);
+  return !!s && areaContains(s.area, lon, lat);
+}
+
+/**
+ * The models a saved area keeps (task 6: "a saved area saves its own
+ * region's models"): the first two regional models of the area's chain, so
+ * "Model end" is the end of the second. Over BC: HRDPS, then RDPS, as before.
+ * World models are not saved (10 days of a coarse model would mostly add
+ * size; GDPS's saved steps do not match, Nov 26). `usable`: drops models
+ * whose run is missing or too old.
+ */
+export function saveChain(box: Box, usable: (m: ModelId) => boolean = () => true): ModelId[] {
+  return autoChain(box).filter((m) => !worldModel(m) && usable(m)).slice(0, 2);
+}
+
+/** A model whose area is the whole Earth (GDPS, GFS, ICON; ECMWF IFS, which is in no chain, too). */
+export const worldModel = (m: string): boolean => m === 'ecmwf' || !!entry(m)?.area.world;
+
+/**
+ * The model menu's models for a chain (task 6: "the models that cover the
+ * screen"): the chain's own, with ECMWF IFS (the world, precipitation only)
+ * before the world model, as v8 04 lists them. Over BC: HRDPS, RDPS, ECMWF
+ * IFS, GDPS, as before.
+ */
+export function menuModels(chain: readonly ModelId[]): ModelId[] {
+  const world = chain.filter((m) => m === 'gdps');
+  return [...chain.filter((m) => m !== 'gdps' && m !== 'ecmwf'), 'ecmwf', ...world];
 }
 
 export { pick };

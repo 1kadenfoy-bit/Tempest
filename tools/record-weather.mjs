@@ -22,7 +22,7 @@
 // After step 1 the set is merged too, so step 2 starts from it.
 //
 // Options: --set=<name> (default "default"), --description=<text>,
-// --spots=seymour,bowen,manning (default all), --layers=<ids> (default all),
+// --spots=seymour,bowen,manning (default; zermatt and aspen for the "world" set), --layers=<ids> (default all),
 // --play=<seconds per layer> (default 25), --step=tour|tests|merge (one step
 // only; the "Record weather" workflow runs them on separate machines),
 // --shard=<i>/<n> (step 2 on one machine of n), --tests=<files> (step 2 with
@@ -64,8 +64,8 @@ function prepare() {
   mkdirSync(dir, { recursive: true });
   const now = new Date();
   now.setSeconds(0, 0);
-  const names = { seymour: 'Mt Seymour', bowen: 'Bowen Island', manning: 'Manning Park' };
-  const at = { seymour: [49.3895, -122.948], bowen: [49.38, -123.28], manning: [49.07, -120.8] };
+  const names = { seymour: 'Mt Seymour', bowen: 'Bowen Island', manning: 'Manning Park', zermatt: 'Zermatt', aspen: 'Aspen' };
+  const at = { seymour: [49.3895, -122.948], bowen: [49.38, -123.28], manning: [49.07, -120.8], zermatt: [46.0207, 7.7491], aspen: [39.1869, -106.8183] };
   writeFileSync(join(dir, 'meta.json'), JSON.stringify({
     name: set,
     description,

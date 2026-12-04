@@ -19,8 +19,11 @@ export interface EngineLayer { id: string; needs: readonly VariableName[]; own?:
 export interface SaveEngineEnv {
   /** The current run of each model, by id ("hrdps", "rdps"…). */
   runs(): Record<string, RunMetadata | undefined>;
-  /** The chain "auto" follows, best model first. */
-  chain: readonly string[];
+  /**
+   * The chain "auto" follows, best model first: a list, or the chain for a
+   * box (task 6: a saved area saves its own region's models).
+   */
+  chain: readonly string[] | ((bbox?: SaveShape['bbox']) => readonly string[]);
   layers(): EngineLayer[];
   /** Model cells covering a box, for the model with this id. */
   cells(model: string, bbox: SaveShape['bbox']): number;
@@ -46,12 +49,14 @@ const MAP_MAX_ZOOM = 15;
 const TERRAIN_AVG_BYTES = 1.4e5;
 const TERRAIN_MAX_ZOOM = 12;
 
-function context(e: SaveEngineEnv): PlanContext {
+const chainFor = (e: SaveEngineEnv, bbox?: SaveShape['bbox']): readonly string[] => (typeof e.chain === 'function' ? e.chain(bbox) : e.chain);
+
+function context(e: SaveEngineEnv, bbox?: SaveShape['bbox']): PlanContext {
   const runs = Object.fromEntries(Object.entries(e.runs()).flatMap(([id, r]) => (r ? [[id, { model: id, referenceTime: r.referenceTime, validTimes: r.validTimes }]] : [])));
   return {
     now: e.now?.() ?? new Date(),
     runs,
-    chain: e.chain,
+    chain: chainFor(e, bbox),
     layers: Object.fromEntries(e.layers().map((l) => [l.id, { id: l.id, needs: l.needs, ...(l.own ? { own: l.own } : {}) }])),
     cells: (m, bbox) => e.cells(m, bbox),
     mapBytes: async (shape) => {
@@ -61,14 +66,14 @@ function context(e: SaveEngineEnv): PlanContext {
   };
 }
 
-/** How far a layer can reach on the scrubber, with its age; null when it has no data. */
-export function layerTimeRange(layer: string, model: LayerChoice['model']): LayerTimeRange | null {
-  return range(layer, model, context(need()));
+/** How far a layer can reach on the scrubber, with its age; null when it has no data. `bbox`: the area drawn, whose region's models Auto saves. */
+export function layerTimeRange(layer: string, model: LayerChoice['model'], bbox?: SaveShape['bbox']): LayerTimeRange | null {
+  return range(layer, model, context(need(), bbox));
 }
 
 /** Size of a save before it starts, as the card asks it again whenever the shape, ticks, models or span change. */
 export function estimateSave(req: SaveRequest): Promise<SaveEstimate> {
-  return estimate(req, context(need()));
+  return estimate(req, context(need(), req.shape.bbox));
 }
 
 let counter = 0;
@@ -81,7 +86,7 @@ export function startSave(req: SaveRequest): SaveJob {
   const listeners = new Set<(p: SaveProgress) => void>();
   const emit = (p: SaveProgress) => listeners.forEach((fn) => fn(p));
   const done = (async () => {
-    const ctx = context(e);
+    const ctx = context(e, req.shape.bbox);
     const chosen = req.layers.map((c) => ({ choice: c, layer: e.layers().find((l) => l.id === c.layer) })).filter((x) => x.layer);
     if (!chosen.length) throw new Error('Choose a layer to save');
     // The models the save needs: the chain for "auto", else the ones named, in the chain's order.
@@ -90,7 +95,7 @@ export function startSave(req: SaveRequest): SaveJob {
       if (layer!.own) continue;
       for (const run of modelsFor(choice.model, ctx)) ids.add(run.model);
     }
-    const runs = e.chain.filter((m) => ids.has(m)).flatMap((m) => { const r = e.runs()[m]; return r ? [r] : []; });
+    const runs = ctx.chain.filter((m) => ids.has(m)).flatMap((m) => { const r = e.runs()[m]; return r ? [r] : []; });
     const weatherChosen = chosen.filter((x) => !x.layer!.own);
     if (weatherChosen.length && !runs.length) throw new Error('No forecast is available for those layers');
     if (weatherChosen.length && !planSegments(runs.map((r) => ({ model: r.model, referenceTime: r.referenceTime, validTimes: r.validTimes })), req.from, req.to).length) {

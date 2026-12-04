@@ -8,11 +8,12 @@ import type { LayerSlots } from '../../layers/contract';
 import { isAmount } from '../../core/vocabulary';
 import { areaParts, tilesInBox, type SavedArea } from '../../core/offline/saved-area';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
-import type { ModelId } from '../../adapters/openmeteo-maps/models';
 import { source as radarSource } from '../../adapters/eccc-radar/radar';
 import { airQuality } from '../../layers/air-quality';
 import { coveringRanges } from '../../render/openmeteo-starter';
 import { setSavedAreaCount } from '../data/connection';
+import { saveChain, WEATHER_BOX } from '../data/catalogue';
+import { tooOld } from '../data/forecast';
 import { radar } from '../radar/frames';
 import { nameNear } from '../shell/pin';
 import { openPanel } from '../shell/panel';
@@ -55,9 +56,9 @@ export async function tidyAfterClose(): Promise<void> {
   }
 }
 export const H_MS = 3_600_000;
-/** The chain a save holds: HRDPS, then RDPS for the hours past its end. */
-export function saveRuns(): RunMetadata[] {
-  return (['hrdps', 'rdps'] as ModelId[]).flatMap((m) => { const r = S.runs[m]; return r ? [r] : []; });
+/** The chain a save holds: the area's region's first two models (task 6; over BC HRDPS, then RDPS for the hours past its end). */
+export function saveRuns(bbox: [number, number, number, number] = S.viewBox ?? WEATHER_BOX): RunMetadata[] {
+  return saveChain(bbox, (m) => !!S.runs[m] && !tooOld(m)).flatMap((m) => { const r = S.runs[m]; return r ? [r] : []; });
 }
 export const hoursTo = (r: RunMetadata) => Math.round((r.validTimes[r.validTimes.length - 1]!.getTime() - Date.now()) / H_MS);
 
@@ -67,7 +68,7 @@ export async function saveChoice(bbox: Box, layers: string[], hours: number | nu
   // Amounts need the per-step conversion; plain values (profiles, wind) do not.
   const amounts = [...new Set(chosen.flatMap((l) => l.saveNeeds.filter(isAmount)))];
   const plain = [...new Set(chosen.flatMap((l) => l.saveNeeds.filter((v) => !isAmount(v))))];
-  return saveArea({ bbox, hours, runs: saveRuns(), variables: amounts, plainVariables: plain, name, layers, basemap: S.basemap, style: S.map.getStyle(), onProgress: (p) => onProgress(progressText(p)) });
+  return saveArea({ bbox, hours, runs: saveRuns(bbox), variables: amounts, plainVariables: plain, name, layers, basemap: S.basemap, style: S.map.getStyle(), onProgress: (p) => onProgress(progressText(p)) });
 }
 
 export async function afterSavedChange() {

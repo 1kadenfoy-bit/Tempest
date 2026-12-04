@@ -106,11 +106,21 @@ export interface PickRequest {
    * edge may be left out"). One-of-a-kind sources need only some of it.
    */
   minCover?: number;
+  /**
+   * The model that led last time (task 6: "it keeps its choice while that
+   * model still holds the screen"). Its chain stays first while that model
+   * still holds KEEP_COVER of the box (a newcomer needs `minCover`), unless a
+   * sharper class of model (a kilometre-scale model over a coarser one; a
+   * finer coarse one) or a chain that goes first (Canada's) holds it.
+   */
+  keep?: string;
 }
 
 /** Models at least this sharp are compared by region first (Canada's first, then the order of the chains). */
 export const KM_SCALE = 4;
 export const MIN_COVER = 0.9;
+/** The share of a box the model that led last time must still hold to keep the lead (task 6: no flicker at an edge). */
+export const KEEP_COVER = 0.75;
 
 function share(area: Area, where: Where): number {
   return 'box' in where ? coverage(area, where.box) : areaContains(area, where.lon, where.lat) ? 1 : 0;
@@ -152,30 +162,40 @@ export function servesAt(s: SourceEntry, time: Date, now: Date): boolean {
  * beats its 10 km). With no candidate, the world chain.
  *
  * With a time, models whose reach ends before it are left out, so the first
- * model returned is the one that serves that time.
+ * model returned is the one that serves that time. With `keep`, the chain
+ * led by that model stays first while it still holds the box (task 6).
  */
 export function pickModels(cat: Catalogue, req: Omit<PickRequest, 'kind'> & { kind?: 'model' | 'air-model' }): SourceEntry[] {
   const kind = req.kind ?? 'model';
   const byId = new Map(cat.sources.filter((s) => s.kind === kind).map((s) => [s.id, s]));
   const minCover = req.minCover ?? MIN_COVER;
-  const usable = (id: string) => {
+  const usable = (id: string, least = minCover) => {
     const s = byId.get(id);
-    return s && carries(s, req.needs) && share(s.area, req.where) >= minCover ? s : null;
+    return s && carries(s, req.needs) && share(s.area, req.where) >= least ? s : null;
   };
-  const membersOf = (c: ModelChain) => c.models.map(usable).filter((s): s is SourceEntry => !!s);
-  const candidates = cat.chains
-    .filter((c) => !c.world)
-    .map((c) => ({ chain: c, members: membersOf(c) }))
-    .map((x) => ({ ...x, lead: x.members.find((s) => !s.area.world) }))
-    .filter((x): x is typeof x & { lead: SourceEntry } => !!x.lead)
-    .map((x) => ({ ...x, members: x.members.slice(x.members.indexOf(x.lead)) }));
+  const membersOf = (c: ModelChain, least = minCover) => c.models.map((id) => usable(id, least)).filter((s): s is SourceEntry => !!s);
+  const candidate = (c: ModelChain, least = minCover) => {
+    const members = membersOf(c, least);
+    const lead = members.find((s) => !s.area.world);
+    return lead ? { chain: c, lead, members: members.slice(members.indexOf(lead)) } : null;
+  };
+  const candidates = cat.chains.filter((c) => !c.world).map((c) => candidate(c)).filter((x): x is NonNullable<typeof x> => !!x);
   const tier = (s: SourceEntry) => ((s.gridKm ?? Infinity) <= KM_SCALE ? 0 : 1);
   const km = (s: SourceEntry) => s.gridKm ?? Infinity;
   candidates.sort((a, b) => tier(a.lead) - tier(b.lead) || (tier(a.lead) === 0
     ? a.chain.priority - b.chain.priority || km(a.lead) - km(b.lead)
     : km(a.lead) - km(b.lead) || a.chain.priority - b.chain.priority));
-  const world = cat.chains.filter((c) => c.world).flatMap(membersOf);
-  const chosen = candidates[0]?.members ?? [];
+  // The model that led last time keeps the lead while it still holds most of
+  // the box (KEEP_COVER: a newcomer needs minCover), unless a sharper class of
+  // model, or a chain that goes first (Canada's), now holds it.
+  const keptChain = req.keep ? cat.chains.find((c) => !c.world && c.models.includes(req.keep!)) : undefined;
+  const kept = keptChain ? candidate(keptChain, Math.min(minCover, KEEP_COVER)) : null;
+  const best = candidates[0];
+  const sharper = (a: SourceEntry, b: SourceEntry) => tier(a) < tier(b) || (tier(a) === 1 && tier(b) === 1 && km(a) < km(b));
+  const keep = kept && kept.lead.id === req.keep && (!best || (!sharper(best.lead, kept.lead) && best.chain.priority >= kept.chain.priority));
+  const lead = keep ? kept : best;
+  const world = cat.chains.filter((c) => c.world).flatMap((c) => membersOf(c));
+  const chosen = lead?.members ?? [];
   const order = [...chosen, ...world.filter((w) => !chosen.includes(w))];
   const { time, now } = req;
   return time && now ? order.filter((s) => servesAt(s, time, now)) : order;

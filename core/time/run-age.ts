@@ -25,3 +25,14 @@ export function nearestStepIndex(validTimes: readonly Date[], now: Date): number
   });
   return best;
 }
+
+/**
+ * A run too old to show (docs/tasks/globe.md, task 6): older than a day plus
+ * one of the model's cycles, when a newer run should long have come. It then
+ * counts as missing and is named, as a missing model is: ICON's map files
+ * were three and four days old on Dec 3 and 4, 2026. HRDPS (4 runs a day)
+ * turns too old after 30 h, GDPS (2 a day) after 36 h, HRRR (24) after 25 h.
+ */
+export function runTooOld(referenceTime: Date, now: Date, runsPerDay: number): boolean {
+  return now.getTime() - referenceTime.getTime() > (24 + 24 / Math.max(1, runsPerDay)) * HOUR;
+}

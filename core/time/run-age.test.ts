@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRunAge, nearestStepIndex, runAgeHours } from './run-age';
+import { formatRunAge, nearestStepIndex, runAgeHours, runTooOld } from './run-age';
 
 const run = new Date('2026-11-15T12:00:00Z');
 
@@ -28,3 +28,17 @@ describe('nearest step', () => {
     expect(nearestStepIndex([], run)).toBe(-1);
   });
 });
+
+describe('runs too old to show (globe task 6)', () => {
+  const now = new Date('2026-12-04T16:00:00Z');
+  it('counts a run older than a day and a cycle as missing', () => {
+    // ICON-D2's files on Dec 4: the Nov 30 15Z run.
+    expect(runTooOld(new Date('2026-11-30T15:00:00Z'), now, 8)).toBe(true);
+    // HRDPS, four runs a day: 30 h.
+    expect(runTooOld(new Date('2026-12-03T12:00:00Z'), now, 4)).toBe(false);
+    expect(runTooOld(new Date('2026-12-03T09:00:00Z'), now, 4)).toBe(true);
+    // GDPS, two a day: 36 h.
+    expect(runTooOld(new Date('2026-12-03T06:00:00Z'), now, 2)).toBe(false);
+  });
+});
+
