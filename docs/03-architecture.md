@@ -247,7 +247,10 @@ Globe task 5 (`docs/tasks/globe.md`, Maps rule 25).
 
 - **The globe.** The style's projection is MapLibre's globe (`app/map/globe.ts`),
   with no bounds and zoom 0 as the smallest, where the whole Earth fits on a
-  phone. MapLibre keeps it round up to zoom 11, blends to flat by zoom 12.
+  phone. It is round up to zoom 10 and flat from zoom 11 (MapLibre's own
+  globe blends until zoom 12; the app opens at zoom 11, and the blend drew
+  every frame about 40% slower there, so the app's globe finishes a zoom
+  sooner).
   `?flat` on the address draws the flat map, to compare speed.
 - **Space around the ball.** No v8 design: the map's container shows the
   `water` token behind the globe (`app/main.css`), and MapLibre draws its own
