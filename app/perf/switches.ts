@@ -23,6 +23,8 @@ export const SWITCHES: Record<string, (map: MapLibreMap) => number> = {
   haze: () => { tuning.set({ haze: 0 }); return 1; },
   /** The mountains' cast shadows (the sun's shadow picture). */
   shadows: (map) => hide(map, (l) => l.id === 'sun-cast'),
+  /** The night side of the globe, zoomed out (the night picture; app/map/night.ts). */
+  night: (map) => hide(map, (l) => l.id === 'sun-night-globe'),
   /** The water's waves, glints and shore shine. */
   water: (map) => hide(map, (l) => ['water_waves', 'water_glint', 'water_shine'].includes(l.id)),
   /** The BC terrain zones and glaciers (ground colours from zones/terrain.pmtiles). */

@@ -119,7 +119,7 @@ MapLibre GL JS 6.18 (installed) can draw a globe (`projection: {type:
     unchanged.
 - **One sun for the whole screen.** The sun is worked out for the middle of
   the screen only (`app/map/sun.ts`), so the whole screen is either day or
-  night.
+  night. (Task 7 gave the globe, zoomed out, each place's own night.)
 
 ### The map
 
@@ -536,7 +536,17 @@ Each block after the number is what to paste after the starter prompt.
     `npm run weather:record -- --set=alps`. Tests read recorded weather only.
   - **Docs.** Update the "Models" and "Save window" rows of
     docs/06-decisions-and-open-items.md.
-- [ ] **7. Sun, night and shadows on the whole globe** (Maps; Opus).
+- [x] **7. Sun, night and shadows on the whole globe** (Maps; Opus). Done
+  Dec 4, 2026. What was built (`docs/03-architecture.md`, "The sun on the
+  globe"):
+  - **Zoomed out** (below zoom 8) the night is a picture of the whole world,
+    each place darkened by its own sun (`app/map/night.ts`, `solar.ts`), with
+    the night wash's colour and strength. Close in, the wash is as before.
+  - **Mountain shadows** already read the world's terrain heights: checked at
+    Aspen, on the Map layer and under precipitation.
+  - **Still from the middle of the screen:** the relief lighting, the sky and
+    the water's shine (one screen close in spans too little to matter).
+  - **Test:** `e2e/3d.spec.ts`, "sun on the globe".
   From docs/tasks/globe.md (Maps rules 26, 27).
   - **Today:** the sun is worked out for the middle of the screen
     (app/map/sun.ts), so the whole screen is day or night.
