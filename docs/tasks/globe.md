@@ -398,7 +398,53 @@ Each block after the number is what to paste after the starter prompt.
   - **Safety bulletins.** They keep their issue times as issued.
   - **Tests.** Test a place outside BC through the tests' own setup: the map
     stays held to BC until task 5. In BC nothing may change.
-- [ ] **5. The globe and Protomaps' map** (Maps; Opus).
+- [x] **5. The globe and Protomaps' map** (Maps; Opus). Done Dec 4, 2026.
+  What was built and found (`docs/03-architecture.md`, "The globe and the
+  base map"; `docs/05-data-sources.md`):
+  - **The globe** is on for everyone, with no bounds, down to zoom 0 (the
+    whole Earth fits on a phone; zoom 1 does not at BC's latitude). `?flat`
+    draws the flat map to compare. Space: the `water` token behind the ball
+    and MapLibre's own atmosphere glow at its rim (no v8 design).
+  - **The hosted map, checked Dec 4 with Kaden's key:** Basemap layers
+    4.15.1 (our BC files 4.15.x, the same nine layers; a North Shore zoom-15
+    piece held the same features in both); the whole planet; zoom 0 to 15.
+    protomaps.com and api.protomaps.com were added to the environment's
+    network. The key is the repository variable `ProtomapsAPIKey`.
+  - **Offline:** Protomaps' terms of use forbid keeping copies of what it
+    serves ("stream catching"), so saved areas copy our own BC files as
+    before and areas outside BC save the weather only. The publish keeps
+    copying the BC files.
+  - **Ground outside BC** comes from the same style layers as in BC (land
+    cover, OpenStreetMap land use); OpenStreetMap's glaciers are added
+    outside BC only. The land cover's "barren" (deserts and bare mountains
+    alike) draws as bare rock: the Sahara is rock-coloured, not sand.
+  - **Checked on the globe:** the pin, radar pictures, the 3D view, drawing
+    an area to save and flying to a search result (their browser tests
+    pass); the shell's pixel pictures did not change past their tolerance
+    at the opening zoom (11), so none was refreshed.
+  - **Speed** (build machine, software drawing, recorded weather, back to
+    back):
+
+    | | main | branch (globe) | branch `?flat` |
+    | --- | --- | --- | --- |
+    | Yardstick | 16.7 ms | 17 ms | 17.9 ms |
+    | One frame, flat / tilted | 247 / 267 ms | 368 / 394 ms | 286 / 289 ms |
+    | Pan, pinch, tilt (fps) | 3.7, 3.8, 0.7 | 2.6, 2.5, 0.5 | 3.7, 3.7, 0.7 |
+    | Drag time: caught up | 0.53 s | 0.73 s | 0.61 s |
+
+    The globe cost about half as much again per frame here, as in task 3.
+    The cause: MapLibre's globe still bends towards the ball at zoom 11, where
+    the app opens, and the bend cuts the base map's shapes finer. Its tests
+    timed out on GitHub's machines. So the app's globe is round up to zoom 10
+    and flat from 11 (MapLibre's own: flat from 12; `app/map/globe.ts`). At
+    zoom 11 a phone's screen spans about 10 km, where the flat map's stretch
+    cannot be seen. After the change: one frame 289 / 317 ms (`?flat` 265 /
+    310 ms), pan, pinch, tilt 3.1, 3.2, 0.6 fps (`?flat` 3.2, 3.6, 0.6).
+    The globe tests' zoomed-in views moved from zoom 11 and 11.5 to 10 and
+    10.5 (round and half way, as before), and the recorded weather gained
+    the pieces they read (docs/testing.md, "The Nov 28 set").
+    The iPhone's `?perf` was not run in this chat.
+  The task as given:
   From docs/tasks/globe.md (Maps rule 25). Needs Kaden's Protomaps key.
   - **The globe.**
     - Turn on the globe projection, which task 3 made ready.

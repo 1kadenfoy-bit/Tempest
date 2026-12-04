@@ -17,10 +17,16 @@ const dir = `${root}recorded/${set}/`;
 const NEVER_LIVE = new Set(['api.open-meteo.com', 'air-quality-api.open-meteo.com']);
 
 let replay = null;
+// The answers' bytes: bodies.bin, or the parts index.json lists (each under
+// GitHub's 100 MiB, tools/record/bodies.mjs), where offsets count across them.
+let parts = [{ file: 'bodies.bin', start: 0, bytes: Infinity }];
 function loadReplay() {
   replay ??= fetch(`${dir}index.json`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : { entries: {} }))
-    .then((index) => makeReplay(index.entries));
+    .then((index) => {
+      if (index.parts) { let start = 0; parts = index.parts.map((p) => { const q = { file: p.file, start, bytes: p.bytes }; start += p.bytes; return q; }); }
+      return makeReplay(index.entries);
+    });
   return replay;
 }
 
@@ -35,9 +41,11 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(answer(req, url));
 });
 
-/** Bytes [offset, offset + length) of the set's bodies.bin, where every answer's bytes sit. */
-async function slice({ offset, length }) {
-  const res = await fetch(`${dir}bodies.bin`, { headers: { range: `bytes=${offset}-${offset + length - 1}` } });
+/** Bytes [offset, offset + length) of the set's answers, from the part that holds them (no answer spans two). */
+async function slice({ offset: at, length }) {
+  const part = parts.find((p) => at < p.start + p.bytes) ?? parts[parts.length - 1];
+  const offset = at - part.start;
+  const res = await fetch(`${dir}${part.file}`, { headers: { range: `bytes=${offset}-${offset + length - 1}` } });
   const body = await res.arrayBuffer();
   return res.status === 200 ? body.slice(offset, offset + length) : body; // a server without range reads
 }

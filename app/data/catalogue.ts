@@ -50,6 +50,14 @@ export const OTHER_SOURCES: readonly SourceEntry[] = [
     link: linkIn(BASEMAP_ATTRIBUTION, 'openstreetmap') ?? 'https://openstreetmap.org/copyright',
   },
   {
+    // The same map data for the whole globe, from Protomaps' servers (app/map/hosted-map.ts, task 5).
+    // Protomaps' terms forbid keeping copies of what it serves, so saved areas keep our own BC files.
+    id: 'protomaps-hosted', name: 'Protomaps hosted map', kind: 'basemap', variables: ['roads', 'places', 'water', 'land cover'], area: WORLD,
+    time: { kind: 'fixed' }, gridKm: null, offline: false,
+    licence: 'OpenStreetMap data: Open Database Licence (ODbL); free for non-commercial use with a key', attribution: plainText(BASEMAP_ATTRIBUTION),
+    link: 'https://protomaps.com/api',
+  },
+  {
     id: 'bc-terrain-zones', name: 'BC biogeoclimatic zones (forest, parkland, alpine)', kind: 'terrain-zones', variables: ['terrain zones'], area: BC,
     time: { kind: 'fixed' }, gridKm: 0.3, offline: true,
     licence: 'Open Government Licence – British Columbia', attribution: 'Contains information licensed under the Open Government Licence – British Columbia (BEC zones, DataBC)',

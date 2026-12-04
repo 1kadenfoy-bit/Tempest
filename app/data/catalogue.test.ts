@@ -47,8 +47,8 @@ describe('the source catalogue', () => {
     expect(area('eccc-radar')).toBe('Canada and the United States');
     for (const id of ['eccc-alerts', 'eccc-swob', 'avcan-weather', 'eccc-aqhi', 'eccc-hrdpa', 'avalanche-canada', 'avalanche-canada-min', 'avalanche-canada-ates']) expect(area(id), id).toBe('Canada');
     for (const id of ['bc-wildfire', 'bc-geonames', 'bc-terrain-zones', 'sentinel-2-cloudless']) expect(area(id), id).toBe('British Columbia');
-    for (const id of ['openmeteo-maps', 'openmeteo-api', 'openmeteo-air', 'mapterhorn']) expect(area(id), id).toBe('The world');
-    expect(OTHER_SOURCES.length).toBe(4);
+    for (const id of ['openmeteo-maps', 'openmeteo-api', 'openmeteo-air', 'mapterhorn', 'protomaps-hosted']) expect(area(id), id).toBe('The world');
+    expect(OTHER_SOURCES.length).toBe(5); // the hosted map joined in globe task 5 (Maps rule 25)
   });
 
   it('reads the models’ outlines from the starter library', () => {

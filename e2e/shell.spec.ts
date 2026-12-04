@@ -15,6 +15,9 @@ type MapHandle = {
   getLayoutProperty(layer: string, prop: string): string;
   jumpTo(o: object): void;
   queryRenderedFeatures(): unknown[];
+  loaded(): boolean;
+  isMoving(): boolean;
+  areTilesLoaded(): boolean;
 };
 const onMap = <T>(page: Page, fn: (m: MapHandle, arg: string) => T, arg = '') =>
   page.evaluate(({ src, a }) => {
@@ -289,7 +292,12 @@ test('North Shore has the finest map detail (zoom 15)', async ({ page }) => {
   // Lonsdale Quay, North Vancouver.
   await onMap(page, (m) => m.jumpTo({ center: [-123.081, 49.31], zoom: 15.5 }));
   await page.waitForTimeout(500);
-  await page.waitForFunction(() => document.body.dataset.idle === 'true');
+  // The map's pieces at this zoom have arrived (data-idle alone was set on opening and stays set:
+  // on a slow machine the count was taken before the zoom-15 pieces came, Dec 4).
+  await page.waitForFunction(() => {
+    const m = (window as unknown as { tempestMap: MapHandle }).tempestMap;
+    return document.body.dataset.idle === 'true' && m.loaded() && !m.isMoving() && m.areTilesLoaded();
+  }, undefined, { timeout: 60_000 });
   await page.waitForTimeout(1000);
   expect(await onMap(page, (m) => m.queryRenderedFeatures().length)).toBeGreaterThan(50);
   await page.screenshot({ path: 'test-results/screens/m1-north-shore-z15.png' });

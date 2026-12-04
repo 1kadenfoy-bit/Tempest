@@ -402,6 +402,20 @@ in git; its largest file (`bodies.bin`) is 98.6 MiB, just under GitHub's
 100 MiB limit for one file. The models' runs: HRDPS, RDPS, GDPS and ECMWF
 00Z.
 
+**Added to on Dec 4 (globe task 5).** The globe now turns flat by zoom 11,
+so the globe tests' zoomed-in views moved from zoom 11 to 10, which reads a
+wider area. The pieces they lacked were asked live and kept with
+`node tools/record-weather.mjs --set=default --add --step=tests
+--tests=e2e/globe.spec.ts,e2e/consistency.spec.ts`, then `--step=merge`:
+179 answers, 2.6 MB, from the same Nov 28 runs (still on Open-Meteo's
+servers then). That took the set past GitHub's 100 MiB limit for one file,
+so a set's answers are now kept in parts under it: `bodies.bin`, then
+`bodies-2.bin`, listed with their sizes in `index.json`'s `parts`; an
+answer's offset counts across the parts as one file
+(`tools/record/bodies.mjs`, read the same way by `e2e/recorded.ts`, the
+speed runs and the dev server's `public/recorded-sw.js`). `bodies.bin` did
+not change; the new answers are in `bodies-2.bin`.
+
 **Tests whose expectation was tied to the Nov 20 day** (changed with Kaden's
 word, Nov 28):
 - `alerts`: the "fetched" time had to have minutes. The new clock stands at

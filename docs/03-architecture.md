@@ -2,7 +2,7 @@
 
 > **Amended Nov 15, 2026, and Nov 28.** The body below is the original research-based spec. Where it disagrees with these notes or with `docs/06-decisions-and-open-items.md`, the notes win. The code is the final word on what is built; `CLAUDE.md` has the folder layout and the rules.
 >
-> - **What is built (Nov 28):** a home-screen web app (no Capacitor wrapper yet), on MapLibre GL JS, published on GitHub Pages (`docs/hosting.md`). Layers: precipitation, temperature, wind, radar, avalanche, air quality (`layers/`). The drawing is the app's own GPU renderer (`render/grid-gl/`); the GPL-2.0 starter library only reads Open-Meteo's map files, behind `render/openmeteo-starter/`. Effects (3D wind streaks, clouds) are in `render/effects/`. Both draw on MapLibre's globe too (Dec 3, `?globe` until the globe is turned on): on the globe each layer builds a second program from the globe code MapLibre hands it and draws its picture as a grid of small cells that bends with the ball (`render/globe.ts`); on the flat map and into 3D terrain tiles it draws as before. Saved areas and the app's offline copy work through a service worker (`public/sw.js`). Garmin and the home server are not started.
+> - **What is built (Nov 28):** a home-screen web app (no Capacitor wrapper yet), on MapLibre GL JS, published on GitHub Pages (`docs/hosting.md`). Layers: precipitation, temperature, wind, radar, avalanche, air quality (`layers/`). The drawing is the app's own GPU renderer (`render/grid-gl/`); the GPL-2.0 starter library only reads Open-Meteo's map files, behind `render/openmeteo-starter/`. Effects (3D wind streaks, clouds) are in `render/effects/`. Both draw on MapLibre's globe too (Dec 3; the globe is on for everyone since Dec 4, `?flat` draws the flat map to compare): on the globe each layer builds a second program from the globe code MapLibre hands it and draws its picture as a grid of small cells that bends with the ball (`render/globe.ts`); on the flat map and into 3D terrain tiles it draws as before. Saved areas and the app's offline copy work through a service worker (`public/sw.js`). Garmin and the home server are not started.
 > - **How work is done** is `docs/working.md` (one chat per round), not the "Working with Claude Code" section below.
 >
 > - The app is called Tempest. The interface is Template v8 (`docs/02-design-spec.md`), not the earlier concept canvas.
@@ -26,7 +26,7 @@ Kaden left the stack to Claude; these are the research picks, all free for perso
 | App | TypeScript web app, wrapped with Capacitor for iOS and Android | Tauri 2, then React Native | The open weather-rendering tools are all JavaScript; one codebase serves phone, browser and desktop; Claude Code can run and check it in a browser |
 | First install on iOS | Home-screen web app (PWA) | Native build with a paid Apple developer account | Avoids the yearly fee while prototyping |
 | Map engine | MapLibre GL JS | MapLibre Native | Custom protocols read PMTiles and weather files; hillshade and 3D terrain built in |
-| Base map | Protomaps (OpenStreetMap) as PMTiles | CanVec vectors | Free daily builds; any area can be cut out |
+| Base map | Protomaps' hosted map (OpenStreetMap) for the whole globe, with our own BC PMTiles for saved areas and tests | CanVec vectors | Same Basemap layers (version 4) both ways; the hosted map needs a free key; daily builds can be cut out by area |
 | Terrain | Mapterhorn terrain PMTiles; contours drawn on the device with maplibre-contour | NRCan HRDEM and LidarBC lidar for regular zones | One terrain file serves hillshade, contours and 3D |
 | Forecast data | Open-Meteo | Raw GRIB from ECCC and ECMWF, processed on a home server | About 49 models, ensembles, history, gridded map files |
 | Canada-only data | ECCC GeoMet, OGC API and Datamart | None needed | Radar, alerts, smoke, rivers, stations |
@@ -238,8 +238,46 @@ starts, changes.
 - **Tests.** Unit tests: `core/units/time-zone.test.ts`, `core/geo/zone.test.ts`
   (they run on a Vancouver phone, `vite.config.ts`). Browser test:
   `e2e/place-clock.spec.ts` puts the pin in Switzerland through the test's own
-  geolocation (the map stays held to BC until the globe) and checks a BC pin
+  geolocation (written while the map was held to BC) and checks a BC pin
   is unchanged.
+
+### The globe and the base map (Dec 4, 2026)
+
+Globe task 5 (`docs/tasks/globe.md`, Maps rule 25).
+
+- **The globe.** The style's projection is MapLibre's globe (`app/map/globe.ts`),
+  with no bounds and zoom 0 as the smallest, where the whole Earth fits on a
+  phone. It is round up to zoom 10 and flat from zoom 11 (MapLibre's own
+  globe blends until zoom 12; the app opens at zoom 11, and the blend drew
+  every frame about 40% slower there, so the app's globe finishes a zoom
+  sooner).
+  `?flat` on the address draws the flat map, to compare speed.
+- **Space around the ball.** No v8 design: the map's container shows the
+  `water` token behind the globe (`app/main.css`), and MapLibre draws its own
+  atmosphere glow at the rim from the sky's `atmosphere-blend`
+  (`app/map/atmosphere.ts`). On the globe MapLibre has no fog in 3D; it warns
+  "calculateFogMatrix is not supported on globe projection" once.
+- **Reading the base map** (`app/map/basemap-router.ts`), one path for live
+  and saved, in this order: a saved area's own file; Protomaps' hosted map
+  (`app/map/hosted-map.ts`) when the build has a key and the phone is online;
+  our own BC files, which also stand in when the hosted map cannot be reached
+  or refuses the key. Two sources over the same pieces (the map and the
+  glaciers outside BC) share one read.
+- **The key.** The repository variable `ProtomapsAPIKey`, put into the
+  publish's builds as `VITE_PROTOMAPS_KEY` (`.github/workflows/pages.yml`).
+  Protomaps locks it to the app's addresses. Builds without it (the tests',
+  a local build) read our own files only, as before; an automated browser
+  is refused the key unless the address says `?basemap=hosted`, and
+  `?basemap=own` asks for our own files anywhere.
+- **Offline.** Protomaps' terms forbid keeping copies of what its servers
+  send, so a saved area copies its map from our own BC files, as before;
+  outside BC it keeps the weather only. The publish keeps copying the BC
+  files (about 680 MB).
+- **Glaciers outside BC** (`app/map/osm-glaciers.ts`): a source over the same
+  pieces that keeps only OpenStreetMap's glaciers, from zoom 7, and drops any
+  whose middle is inside BC (`core/basemap/region.ts`, on BC's simplified
+  outline in `core/sources/areas.ts`, within about 20 km). Inside BC the
+  government's outlines stay the only glaciers (Maps rule 15).
 
 ### Build order
 
@@ -377,7 +415,7 @@ Suggested targets on the phone: 60 frames a second panning with one weather fill
 
 | Data | Format | Read by |
 | --- | --- | --- |
-| Base map, terrain, trails, roads | PMTiles, one file per region | Byte ranges, through a custom map protocol |
+| Base map, terrain, trails, roads | PMTiles, one file per region; the hosted map's pieces online (not kept) | Byte ranges, through a custom map protocol |
 | Weather grids for saved and regular regions | One small binary file per variable and model run, all time steps | Loaded whole into memory |
 | Weather grids while browsing elsewhere | The provider's own chunked files | Partial reads, short-lived cache |
 | Avalanche regions, alerts, fires, closures | GeoJSON | Loaded whole |

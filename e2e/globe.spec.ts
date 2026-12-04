@@ -3,15 +3,18 @@ import { expect, pickLayer, test } from './fixtures';
 import { YOU, dragChart, jump, settled, steady } from './readings';
 
 // The weather's own drawing on MapLibre's globe (docs/tasks/globe.md, task 3).
-// The hidden `?globe` switch turns the globe on. Each check opens the same view
+// The globe is on since task 5 (Maps rule 25); the hidden `?flat`
+// switch draws the flat map to compare. Each check opens the same view
 // on the flat map and on the globe, hides the base map so the weather colours
 // are all that is drawn, and reads the colours at the same places on the
 // ground (found with the map's own project(), which knows the globe). A
 // colour in the wrong place, or none, differs from the flat map's there.
 //
-// MapLibre's globe is fully round up to zoom 11 and turns into the flat map
-// between zoom 11 and 12, so the app's opening view (zoom 11) is already on
-// the ball; zoom 11.5 is half way.
+// The globe is fully round up to zoom 10 and turns into the flat map between
+// zoom 10 and 11 (app/map/globe.ts, since Dec 4: the app's opening view, zoom
+// 11, is flat, for speed). Zoomed in on the ball is zoom 10; zoom 10.5 is half
+// way. (Until Dec 4 these were zoom 11 and 11.5, MapLibre's own globe; the
+// boxes were halved in size with them, so they cover the same screen.)
 
 test.use({ geolocation: YOU, permissions: ['geolocation'] });
 
@@ -117,9 +120,12 @@ async function paintChecker(page: Page, c: Checker) {
  * weather has colour.
  */
 async function shoot(page: Page, o: { globe: boolean; layer: string; view: View; places: [number, number][]; ahead?: number; terrain?: boolean; checker?: Checker }): Promise<Shot> {
-  await page.goto(`/?insets=47,34${o.globe ? '&globe' : ''}`);
+  // The globe is on for everyone since task 5 (Maps rule 25); `?flat` draws the flat map to compare.
+  await page.goto(`/?insets=47,34${o.globe ? '' : '&flat'}`);
   await settled(page);
-  expect(await page.evaluate(() => (window as unknown as Win).tempestMap.getProjection()?.type ?? 'mercator')).toBe(o.globe ? 'globe' : 'mercator');
+  // The globe's projection blends 'vertical-perspective' (the ball) into 'mercator' (flat).
+  const projection = await page.evaluate(() => JSON.stringify((window as unknown as Win).tempestMap.getProjection()?.type ?? 'mercator'));
+  expect(projection.includes('vertical-perspective'), `the projection ${projection}`).toBe(o.globe);
   if (o.terrain) await terrainOn(page);
   if (o.layer !== 'Precipitation') await pickLayer(page, o.layer);
   // Ahead in time first, then the view: the order e2e/consistency.spec.ts takes, so the recorded weather holds it.
@@ -175,8 +181,8 @@ const OUT: View = { center: [-124, 53.5], zoom: 4.6 };
 const OUT_CHECKER: Checker = { box: [-133.5, 49, -115.5, 59], cols: 12, rows: 10 };
 const BALL: View = { center: [-124, 53.5], zoom: 2.5 };
 const BALL_CHECKER: Checker = { box: [-136, 48, -112, 60], cols: 6, rows: 4 };
-const IN: View = { center: [YOU.longitude, YOU.latitude], zoom: 11 };
-const IN_CHECKER: Checker = { box: pinBox(0.06, 0.035), cols: 8, rows: 6 };
+const IN: View = { center: [YOU.longitude, YOU.latitude], zoom: 10 };
+const IN_CHECKER: Checker = { box: pinBox(0.12, 0.07), cols: 8, rows: 6 };
 
 /**
  * The checkerboard sits where it should on both maps: rain in the wet
@@ -205,8 +211,8 @@ test('globe, 2D: temperature zoomed in sits where the flat map puts it, on the b
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const places = lattice(pinBox(0.05, 0.03), 7);
-  for (const zoom of [11, 11.5]) {
+  const places = lattice(pinBox(0.1, 0.06), 7);
+  for (const zoom of [10, 10.5]) {
     const view: View = { center: [YOU.longitude, YOU.latitude], zoom };
     const flat = await shoot(page, { globe: false, layer: 'Temperature', view, places });
     const globe = await shoot(page, { globe: true, layer: 'Temperature', view, places });
@@ -275,7 +281,7 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
     w.setRunning(!stop);
     w.map.getLayer('clouds').implementation.setRunning(!stop);
   }, on);
-  // On the ball at the opening zoom, then far out: the streaks keep moving, and they are drawn on screen.
+  // Zoomed in on the ball, then far out: the streaks keep moving, and they are drawn on screen.
   for (const view of [IN, { center: [-123, 50], zoom: 3 }]) {
     await jump(page, view);
     const a = await frames();

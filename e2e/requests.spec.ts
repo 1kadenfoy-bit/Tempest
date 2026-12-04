@@ -1,6 +1,7 @@
 import { expect, reportDir, pickLayer, test, type BrowserContext, type Page, type Request } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { nextRunPossibleAt } from '../core/time/run-schedule';
+import { readBodies } from './recorded';
 
 // How much the app asks the weather and safety servers (Data rule 1,
 // docs/wishes/data.md). Their free limits are shared by the app, the tests and
@@ -42,7 +43,7 @@ function recordedRun(set: string, model: string): Date {
   const { entries } = JSON.parse(readFileSync(`recorded/${set}/index.json`, 'utf8')) as { entries: Record<string, { offset: number; length: number }> };
   const e = entries[`GET https://openmeteo.s3.amazonaws.com/data_spatial/${model}/latest.json`];
   if (!e) throw new Error(`the set "${set}" has no newest run for ${model}`);
-  const body = readFileSync(`recorded/${set}/bodies.bin`).subarray(e.offset, e.offset + e.length);
+  const body = readBodies(`recorded/${set}`).subarray(e.offset, e.offset + e.length);
   return new Date((JSON.parse(body.toString('utf8')) as { reference_time: string }).reference_time);
 }
 

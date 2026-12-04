@@ -124,13 +124,21 @@ export function startDrawing(map: MapLibreMap): Drawing {
     trace = [[ll.lng, ll.lat]];
   };
 
-  const move = (e: PointerEvent) => {
-    if (finished || e.pointerId !== tracing || pointers.size !== 1 || !last) return;
+  /** Adds a point of the stroke, if it moved far enough from the last one. */
+  const add = (e: PointerEvent) => {
     const p = at(e);
-    if (Math.hypot(p.x - last.x, p.y - last.y) < MIN_STEP_PX) return;
+    if (!last || Math.hypot(p.x - last.x, p.y - last.y) < MIN_STEP_PX) return;
     last = p;
     const ll = map.unproject([p.x, p.y]);
     trace.push([ll.lng, ll.lat]);
+  };
+
+  const move = (e: PointerEvent) => {
+    if (finished || e.pointerId !== tracing || pointers.size !== 1 || !last) return;
+    // A busy page hands over a fast finger's moves bundled, one event a frame: every position
+    // in the bundle counts, so the stroke keeps its shape however slowly the map draws.
+    const all = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    for (const ev of all.length ? all : [e]) add(ev);
     schedule();
   };
 
@@ -139,8 +147,11 @@ export function startDrawing(map: MapLibreMap): Drawing {
     pointers.delete(e.pointerId);
     if (pointers.size === 0) claim(true);
     if (finished || !wasTracing) return;
+    if (pointers.size === 0) add(e); // where the finger lifted
     const closed = shapeFromTrace(trace);
-    if (!closed) { reset(); return; } // a tap or a line: draw again
+    // A tap or a line: draw again. How many points it had is noted for the tests.
+    if (!closed) { document.body.dataset.drawRejected = String(trace.length); reset(); return; }
+    delete document.body.dataset.drawRejected;
     finish(closed);
   };
 

@@ -1,7 +1,10 @@
 @import 'maplibre-gl/dist/maplibre-gl.css';
 
 html, body { margin: 0; height: 100%; background: var(--map-ground); color: var(--ink); font: var(--type-body); }
-#map { position: fixed; inset: 0; }
+/* Space around the globe (Maps rule 25): no v8 design, so the plainest version, the
+   darkest token behind the ball (the water token: near black on dark, a pale blue on
+   light), with MapLibre's own atmosphere glow at its rim (app/map/atmosphere.ts). */
+#map { position: fixed; inset: 0; background: var(--water); }
 .pill {
   position: fixed;
   left: var(--screen-edge);
