@@ -2,6 +2,8 @@
 // at a time. Pure: no map, no network. Nothing here rates or recolours a
 // fire; the app only chooses which issued fires apply to the cursor's time.
 
+import { formatIsoDay } from '../units/format';
+
 export interface Fire {
   /** The fire number, e.g. "K61186" (letter = fire centre). */
   id: string;
@@ -42,10 +44,9 @@ export function issuedDate(v: unknown): string | null {
   return m ? m[1]! : null;
 }
 
-const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', year: 'numeric', month: '2-digit', day: '2-digit' });
-/** The BC calendar date of a time, YYYY-MM-DD. */
-export function bcDate(t: Date): string {
-  return dayFormat.format(t);
+/** The calendar date of a time at the place (the pin's zone: the day the time cursor shows), YYYY-MM-DD. BC Wildfire's dates are calendar days, compared with it as issued. */
+export function placeDate(t: Date): string {
+  return formatIsoDay(t);
 }
 
 const H = 3_600_000;
@@ -59,7 +60,7 @@ const H = 3_600_000;
  * past it needs a discovery date.
  */
 export function burningAt(f: Fire, t: Date, now: Date): boolean {
-  const d = bcDate(t);
+  const d = placeDate(t);
   if (f.ignition && f.ignition > d) return false;
   if (f.out) return f.out > d;
   if (t.getTime() >= now.getTime() - H) return f.status !== 'Out';

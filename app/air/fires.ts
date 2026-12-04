@@ -9,8 +9,8 @@
 // Kept on the phone (app/data/kept-fetch.ts): the latest list, so without
 // signal the fires still show, with the time they were fetched.
 import type { Map as MapLibreMap, GeoJSONSource } from 'maplibre-gl';
-import { bcDate, burningAt, fireTitle, type Fire } from '../../core/air/fires';
-import { formatCursorTime, formatHectares, formatWhen } from '../../core/units/format';
+import { placeDate, burningAt, fireTitle, type Fire } from '../../core/air/fires';
+import { formatHectares, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import { centreName, parsePerimeters, parsePoints, perimetersUrl, pointsUrl, source, type Perimeter } from '../../adapters/bc-wildfire/fires';
 import { fetchKept, keptAnswer, failureReason } from '../data/kept-fetch';
 import { openPanel } from '../shell/panel';
@@ -134,7 +134,7 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
     if (loading) return loading;
     loading = (async () => {
       try {
-        const since = bcDate(new Date(Date.now() - SINCE_DAYS * 86_400_000));
+        const since = placeDate(new Date(Date.now() - SINCE_DAYS * 86_400_000));
         const got = opts.online() ? await fetchKept(pointsUrl(since), 'bc-fires') : await keptAnswer('bc-fires');
         if (got) {
           list = parsePoints(got.json);
@@ -184,8 +184,8 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
     const now = new Date();
     const body = el('div', 'panel-groups air-fire');
     // Shown as burning on a past day, but declared out since: say so, so the status words are not misread.
-    if (cursor && f.out && f.out > bcDate(cursor)) {
-      body.append(el('p', 'avy-flag', `By its issued dates this fire was burning on ${formatCursorTime(cursor).split(' ')[0]} ${dateText(bcDate(cursor)).replace(/, \d{4}$/, '')}, the day under the time cursor. It has since been declared out; the status below is the latest issued.`));
+    if (cursor && f.out && f.out > placeDate(cursor)) {
+      body.append(el('p', 'avy-flag', `By its issued dates this fire was burning on ${formatIssuedWeekday(placeDate(cursor))} ${dateText(placeDate(cursor)).replace(/, \d{4}$/, '')}, the day under the time cursor. It has since been declared out; the status below is the latest issued.`));
     }
     const facts: [string, string][] = [
       ['Status (latest)', f.status || '–'],

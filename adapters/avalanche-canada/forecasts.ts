@@ -26,6 +26,7 @@
 import { BANDS, localDate, rating, type AvalancheProblem, type Bulletin, type BulletinDay, type ForecastRegion } from '../../core/avalanche/danger';
 import { arr, date, obj, str } from '../read-json';
 import { CANADA } from '../../core/sources/areas';
+import { ISSUER_ZONE } from './min';
 
 export const source = {
   id: 'avalanche-canada',
@@ -90,7 +91,7 @@ export function parseProduct(json: unknown): Bulletin | null {
   const issued = date(r.dateIssued);
   const validUntil = date(r.validUntil);
   const areaId = str(obj(p.area).id);
-  const timeZone = str(r.timezone) || 'America/Vancouver';
+  const timeZone = str(r.timezone) || ISSUER_ZONE;
   if (!issued || !validUntil || !areaId) return null;
   const days: BulletinDay[] = [];
   for (const d of arr(r.dangerRatings)) {

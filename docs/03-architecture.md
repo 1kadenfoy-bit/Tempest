@@ -184,6 +184,63 @@ Every layer is one folder that fills the same template; the shell does the rest.
 
 Both techniques are proven: [WeatherLayers GL](https://docs.weatherlayers.com/weatherlayers-gl/layers/data-properties) blends two data images with one weight, and the [original WebGL wind map](https://blog.mapbox.com/how-i-built-a-wind-map-with-webgl-b63022b5537f) keeps particle positions in a texture.
 
+### The clock follows the place
+
+Times are shown in the local time of the pin's place (Interface rule 35;
+globe task 4, Dec 4, 2026). Stored data stays in UTC, with no zone in it (the
+weather adapters ask Open-Meteo for GMT); only what is shown, and where a day
+starts, changes.
+
+- **One zone, one place.** `core/units/format.ts` holds the zone (`timeZone()`,
+  `setTimeZone()`, `onTimeZoneChange()`). It starts on BC's (`DEFAULT_TIME_ZONE`)
+  and the pin sets it: `renderPlace` in `app/main.ts` looks the pin's position
+  up and sets the zone, and a change redraws the time bar, the readout, the
+  cards and the summary.
+- **Every time goes through format.ts.** `formatCursorTime`, `formatWhen`,
+  `formatDateTime`, `formatTimeRange`, `formatAxisTime`, `formatDayLabel`,
+  `formatHourOfDay` and `formatIsoDay` read the zone when none is passed.
+  `core/time/window.ts` (`dayStart`, `weekRange`) and the scrubber's short
+  week labels read it too. No file but `format.ts` and the issuers' own zones
+  (below) names a zone.
+- **Finding the zone.** `core/geo/zone.ts` (`zoneAt(lat, lon)`) wraps
+  `@photostructure/tz-lookup`, which ships its table inside the app: it works
+  with no network, for saved areas too. Checked Dec 4, 2026:
+  - **What it is:** a maintained fork of `tz-lookup` (the original was last
+    released in 2022). 11.8.0 was published Nov 5, 2026. CC0-1.0, no
+    dependencies, about 88 KB unpacked (the README says 72 KB packed).
+  - **How current:** its borders are built from timezone-boundary-builder, the
+    same data `geo-tz` uses. The zone names come from the browser's own time
+    zone data, so a rule change (BC's daylight time) is the browser's.
+  - **How exact:** the table is simplified. Its README measures about 10% of
+    inhabited places named by a neighbour's zone, about 5% when zones with the
+    same clock are not counted. Near a border the clock can be a zone off. It
+    gets BC right where it matters: Pacific for the coast and the Interior,
+    Dawson Creek for the Peace, Edmonton (Mountain) for the east Kootenay.
+  - **Not chosen:** `geo-tz` (exact, but about 900 KB and written for Node),
+    and the original `tz-lookup` (not updated since 2022, older borders).
+- **The short name.** When the zone's clock differs from the phone's at that
+  moment, the time carries the zone's name: "Wed 9 AM CET", a range once at its
+  end ("Thu 5 PM – Sat 5 PM CET"). The browser's own names are used: US and
+  Canadian ones (PST, MDT) from its en-US names, European ones (CET, CEST) from
+  en-GB; anywhere else it is the offset ("GMT+9"). Two zones with the same
+  clock (the phone in Paris, the pin in Zurich) show no name. The chart's axis
+  and the week strip never carry it.
+- **Issued times stay as issued.** A safety source keeps its own days and times
+  (Interface rule 35; CLAUDE.md, "Data rules"):
+  - Avalanche bulletins show their issue and expiry times in the bulletin's own
+    zone (`Bulletin.timeZone`), and its days are read in that zone
+    (`localDate`). Avalanche Canada's reports are asked for by its own
+    calendar (`ISSUER_ZONE` in `adapters/avalanche-canada/min.ts`).
+  - BC Wildfire's dates are calendar days. A fire counts as burning on the
+    day under the time cursor, in the place's zone (`placeDate`), which is
+    BC's for every fire it issues.
+  - ECCC's alert and AQHI times are instants and show in the place's time.
+- **Tests.** Unit tests: `core/units/time-zone.test.ts`, `core/geo/zone.test.ts`
+  (they run on a Vancouver phone, `vite.config.ts`). Browser test:
+  `e2e/place-clock.spec.ts` puts the pin in Switzerland through the test's own
+  geolocation (the map stays held to BC until the globe) and checks a BC pin
+  is unchanged.
+
 ### Build order
 
 *Superseded by `docs/04-milestones.md`; kept as background.*

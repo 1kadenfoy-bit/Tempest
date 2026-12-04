@@ -7,7 +7,7 @@ import {
   BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, avalancheFailed, avalanchePin, bulletinAt, dayAt, localDate, ratingFor, ratingLabel, shownAt, titleParts,
   type BandChoice, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
-import { formatCursorTime, formatDateTime, formatWhen } from '../../core/units/format';
+import { formatDateTime, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import type { Card, DetailContext, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 
 export const id = 'avalanche';
@@ -140,7 +140,7 @@ export function summary(cursor: Date, s: Record<string, string | boolean>): Wind
   const shown = shownAt(b, cursor, bandChoice(s));
   return {
     kind: 'whole',
-    lines: [shown ? ratingLabel(shown.rating) : 'No forecast for this day', `Issued ${formatDateTime(b.issued)}`],
+    lines: [shown ? ratingLabel(shown.rating) : 'No forecast for this day', `Issued ${formatDateTime(b.issued, b.timeZone)}`],
     label: b.owner,
   };
 }
@@ -159,7 +159,7 @@ export function details(ctx: DetailContext): Card[] {
   const d = dayAt(b, ctx.cursor);
   const cards: Card[] = [];
   if (d.kind === 'none') {
-    cards.push({ kind: 'headline', value: 'No forecast', sentence: `${b.owner} has issued no rating for ${formatCursorTime(ctx.cursor).split(' ')[0]} in ${titleParts(b.title).short}. Its bulletin covers ${b.days.map((x) => x.label).join(', ')}.` });
+    cards.push({ kind: 'headline', value: 'No forecast', sentence: `${b.owner} has issued no rating for ${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))} in ${titleParts(b.title).short}. Its bulletin covers ${b.days.map((x) => x.label).join(', ')}.` });
   } else {
     const ratings = d.kind === 'day' ? d.day.ratings : { alp: d.rating, tln: d.rating, btl: d.rating };
     const shown = ratingFor(ratings, choice);
@@ -167,7 +167,7 @@ export function details(ctx: DetailContext): Card[] {
     cards.push({ kind: 'headline', value: ratingLabel(shown.rating), sentence: `${d.kind === 'day' ? BAND_NAMES[shown.band] : 'All bands'}, ${when}, as issued by ${b.owner} for ${titleParts(b.title).short}.` });
     cards.push({ kind: 'stats', title: 'Danger by elevation', meta: d.kind === 'day' ? d.day.label : 'Seasonal', stats: BANDS.map((k) => stat(ratings[k], BAND_NAMES[k])) });
   }
-  cards.push({ kind: 'status', icon: 'info', text: `Issued ${formatDateTime(b.issued)} · valid until ${formatDateTime(b.validUntil)}`, note: `${b.owner}${b.forecaster && b.forecaster !== b.owner ? ` · ${b.forecaster}` : ''}` });
+  cards.push({ kind: 'status', icon: 'info', text: `Issued ${formatDateTime(b.issued, b.timeZone)} · valid until ${formatDateTime(b.validUntil, b.timeZone)}`, note: `${b.owner}${b.forecaster && b.forecaster !== b.owner ? ` · ${b.forecaster}` : ''}` });
   if (b.problems.length) cards.push({ kind: 'status', icon: 'snowflake', text: `Avalanche problems: ${b.problems.map((p) => p.name).join(', ')}` });
   if (b.days.length) {
     cards.push({

@@ -77,7 +77,7 @@ the old wording moves to "Changed".
 
 33. (Dec 3) There is a condition layer called **Map**: it shows just the map data (terrain or satellite, in its own colours), with no weather. It takes the place of an on/off switch for the condition layer.
 34. (Dec 3) Layer tiles are **never greyed out**. A layer with no data where you are looking shows the grey map there (for now).
-35. (Dec 3) Times are shown in the **local time of the place** (the pin's) by default. A setting to show UTC comes later.
+35. (Dec 3) Times are shown in the **local time of the place** (the pin's) by default. A setting to show UTC comes later. (Dec 4) When that clock differs from the phone's, the time carries the zone's short name ("Wed 9 AM CET"). Safety bulletins keep their issue times as issued, in the issuer's own zone.
 
 ## Changed
 - Rules 8 and 27: unbuilt tiles were shown dimmed and marked "Soon", until Nov 22.

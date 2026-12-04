@@ -74,18 +74,109 @@ export function formatDistance(km: number, u: UnitSystem = current, whole = fals
   return `${formatDistanceNumber(km, u, whole)} ${unitLabel('distance', u)}`;
 }
 
-const TIME_ZONE = 'America/Vancouver';
+// ---- The clock follows the place --------------------------------------------
+// Every time on screen is read in the local time of the pin's place (Interface
+// rule 35). The zone is kept here, once; the pin sets it (setTimeZone) and
+// every formatter, day start and week strip reads it. Stored data has no zone
+// in it (UTC all the way), so only what is shown changes.
+
+/** The zone before any place is known: BC, where the app starts. */
+export const DEFAULT_TIME_ZONE = 'America/Vancouver';
+
+let place = DEFAULT_TIME_ZONE;
+const zoneListeners = new Set<(zone: string) => void>();
+
+/** The IANA zone every time is shown in: the pin's place. */
+export function timeZone(): string {
+  return place;
+}
+
+/** True when the browser knows the zone's name. */
+function knownZone(zone: string): boolean {
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; }
+}
+
+/** Show times in this zone from now on. A name the browser does not know is ignored. Returns whether the zone changed. */
+export function setTimeZone(zone: string): boolean {
+  if (zone === place || !knownZone(zone)) return false;
+  place = zone;
+  for (const fn of zoneListeners) fn(zone);
+  return true;
+}
+
+/** Called after the zone changes, so what is on screen can be shown again. Returns a stop function. */
+export function onTimeZoneChange(fn: (zone: string) => void): () => void {
+  zoneListeners.add(fn);
+  return () => { zoneListeners.delete(fn); };
+}
+
+let phoneZone: string | null = null;
+/** The phone's own zone (what its clock says). Tests may set one; `null` goes back to the browser's. */
+export function setPhoneTimeZone(zone: string | null): void {
+  phoneZone = zone;
+}
+export function phoneTimeZone(): string {
+  return phoneZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** One formatter per locale, zone and options: building them is the slow part of formatting a time. */
+function dtf(locale: string, timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${timeZone}|${JSON.stringify(options)}`;
+  let f = formatters.get(key);
+  if (!f) { f = new Intl.DateTimeFormat(locale, { timeZone, ...options }); formatters.set(key, f); }
+  return f;
+}
+const zoneText = (d: Date, timeZone: string, locale: string, style: 'short' | 'longOffset') =>
+  dtf(locale, timeZone, { timeZoneName: style }).formatToParts(d).find((x) => x.type === 'timeZoneName')?.value ?? '';
+
+/**
+ * The zone's short name at a moment, "CET" or "PST" or "MDT", or "" when its
+ * clock reads the same as the phone's then (no need to name it). The browser
+ * has abbreviations only for some places (en-US: the US and Canada; en-GB:
+ * Europe); anywhere else it gives "GMT+9".
+ */
+export function zoneTag(d: Date, timeZone: string = place): string {
+  if (zoneText(d, timeZone, 'en-US', 'longOffset') === zoneText(d, phoneTimeZone(), 'en-US', 'longOffset')) return '';
+  let name = zoneText(d, timeZone, 'en-US', 'short');
+  if (/^GMT[+\-\u2212]/.test(name)) name = zoneText(d, timeZone, 'en-GB', 'short') || name;
+  return name;
+}
+const tagged = (text: string, tag: string) => (tag ? `${text} ${tag}` : text);
 
 function parts(d: Date, timeZone: string) {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(d);
+  const p = dtf('en-US', timeZone, { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(d);
   const get = (t: string) => p.find((x) => x.type === t)?.value ?? '';
   return { weekday: get('weekday'), hour: get('hour'), minute: get('minute'), period: get('dayPeriod').toUpperCase() };
 }
-
-/** "Fri 5 PM", or "Fri 5:30 PM" off the hour. Times are shown in BC time. */
-export function formatCursorTime(d: Date, timeZone = TIME_ZONE): string {
+/** "Fri 5 PM", without the zone's name. */
+function clock(d: Date, timeZone: string): string {
   const { weekday, hour, minute, period } = parts(d, timeZone);
   return `${weekday} ${hour}${minute === '00' ? '' : `:${minute}`} ${period}`;
+}
+/** The calendar day a moment falls on in a zone, "2026-11-14": for comparing days. */
+function dayKey(d: Date, timeZone: string): string {
+  return dtf('en-CA', timeZone, { dateStyle: 'short' }).format(d);
+}
+
+/** "2026-11-14": the calendar day of a moment in a zone (the place's by default). For comparing a moment with days a source issued. */
+export function formatIsoDay(d: Date, timeZone: string = place): string {
+  return dtf('en-CA', timeZone, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+/** "Wed": the weekday of an issued calendar day ("2026-11-14"), whatever zone the phone or the place is in. */
+export function formatIssuedWeekday(isoDay: string): string {
+  return dtf('en-US', 'UTC', { weekday: 'short' }).format(new Date(`${isoDay}T12:00:00Z`));
+}
+
+/** The hour of day (0 to 23) in the place's zone. */
+export function formatHourOfDay(d: Date, timeZone: string = place): number {
+  return Number(dtf('en-CA', timeZone, { hour: 'numeric', hourCycle: 'h23' }).format(d));
+}
+
+/** "Fri 5 PM", or "Fri 5:30 PM" off the hour, in the place's time; with the zone's name ("Fri 5 PM CET") when that clock differs from the phone's. */
+export function formatCursorTime(d: Date, timeZone: string = place): string {
+  return tagged(clock(d, timeZone), zoneTag(d, timeZone));
 }
 
 /** "now", "in 6 h", "3 h ago", "in 2 d". */
@@ -163,18 +254,16 @@ export function formatCm(cm: number, u: UnitSystem = current): string {
 }
 
 /** Chart axis label: "Fri" at midnight, "12 PM" at noon, else "3 PM". */
-export function formatAxisTime(d: Date, timeZone = TIME_ZONE): string {
+export function formatAxisTime(d: Date, timeZone: string = place): string {
   const { weekday, hour, period } = parts(d, timeZone);
   if (hour === '12' && period === 'AM') return weekday;
   return `${hour} ${period}`;
 }
 
 /** Week strip day label: "Today", else "Wed 11". */
-export function formatDayLabel(d: Date, today: Date, timeZone = TIME_ZONE): string {
-  const fmt = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', day: 'numeric' });
-  const key = (x: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(x);
-  if (key(d) === key(today)) return 'Today';
-  const p = fmt.formatToParts(d);
+export function formatDayLabel(d: Date, today: Date, timeZone: string = place): string {
+  if (dayKey(d, timeZone) === dayKey(today, timeZone)) return 'Today';
+  const p = dtf('en-US', timeZone, { weekday: 'short', day: 'numeric' }).formatToParts(d);
   return `${p.find((x) => x.type === 'weekday')?.value} ${p.find((x) => x.type === 'day')?.value}`;
 }
 
@@ -215,14 +304,15 @@ export function formatDegrees(c: number, plus = true, u: UnitSystem = current): 
   return `${formatTempNumber(c, plus, u)}°`;
 }
 
-/** "Thu 5 PM – Sat 5 PM". */
-export function formatTimeRange(a: Date, b: Date, timeZone = TIME_ZONE): string {
-  return `${formatCursorTime(a, timeZone)} – ${formatCursorTime(b, timeZone)}`;
+/** "Thu 5 PM – Sat 5 PM", the zone's name once at the end ("Thu 5 PM – Sat 5 PM CET") when both ends share it. */
+export function formatTimeRange(a: Date, b: Date, timeZone: string = place): string {
+  const ta = zoneTag(a, timeZone), tb = zoneTag(b, timeZone);
+  return ta === tb ? tagged(`${clock(a, timeZone)} – ${clock(b, timeZone)}`, tb) : `${formatCursorTime(a, timeZone)} – ${formatCursorTime(b, timeZone)}`;
 }
 
-/** "Thu Oct 1, 4 PM": a time that may be weeks away (issued bulletins). */
-export function formatDateTime(d: Date, timeZone = TIME_ZONE): string {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(d).replace(',', '');
+/** "Thu Oct 1, 4 PM": a time that may be weeks away (issued bulletins). Pass the issuer's own zone to show a bulletin's time as issued. */
+export function formatDateTime(d: Date, timeZone: string = place): string {
+  const p = dtf('en-US', timeZone, { weekday: 'short', month: 'short', day: 'numeric' }).format(d).replace(',', '');
   const full = formatCursorTime(d, timeZone);
   return `${p}, ${full.slice(full.indexOf(' ') + 1)}`;
 }
@@ -232,11 +322,10 @@ export function formatCalendarDay(d: Date): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(d);
 }
 
-/** "4 PM" on the same BC day as `ref`, else "Fri 4 PM". */
-export function formatWhen(t: Date, ref: Date, timeZone = TIME_ZONE): string {
-  const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(d);
+/** "4 PM" on the same day (in the place's time) as `ref`, else "Fri 4 PM"; the zone's name follows when it differs from the phone's. */
+export function formatWhen(t: Date, ref: Date, timeZone: string = place): string {
   const full = formatCursorTime(t, timeZone);
-  return day(t) === day(ref) ? full.slice(full.indexOf(' ') + 1) : full;
+  return dayKey(t, timeZone) === dayKey(ref, timeZone) ? full.slice(full.indexOf(' ') + 1) : full;
 }
 
 /** Wind speed: "28 km/h" or "17 mph". Whole units; model wind is not finer than that. */

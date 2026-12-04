@@ -21,7 +21,8 @@ import { avalanche, setAvalancheCursor } from '../layers/avalanche';
 import { setAvalanchePin } from '../core/avalanche/danger';
 import { airQuality } from '../layers/air-quality';
 import { map as mapLayer } from '../layers/map';
-import { formatElevation } from '../core/units/format';
+import { zoneAt } from '../core/geo/zone';
+import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/format';
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
@@ -219,7 +220,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
 // Pin
 let lastPlace = '';
 let seriesTimer = 0;
+// The clock follows the place (Interface rule 35): the pin's zone sets how every time is shown.
+// A new zone changes the words of the time bar, the cards and the summary, so they are drawn again.
+onTimeZoneChange(() => { renderReadout(); S.scrubber.refresh(); scheduleDetails(); refreshSummary(); });
 const renderPlace = (p: PinState) => {
+  const zone = zoneAt(p.lat, p.lng);
+  if (zone) setTimeZone(zone);
   setAvalanchePin(p.lng, p.lat);
   const label = pinLabel(p).long;
   const text = p.elevation === null ? label : `${label} · ${formatElevation(p.elevation)}`;
