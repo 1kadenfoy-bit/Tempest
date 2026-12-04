@@ -35,7 +35,7 @@ Started Nov 15, 2026; kept up to date since. Newer decisions replace older ones.
 | Panning (Nov 16, after M4) | Colour should be there while panning, not only after letting go: the fill reaches a margin past the screen and refreshes during long pans |
 | Map detail (Nov 15, after M1) | North Vancouver area at the base map's finest level (zoom 15), Horseshoe Bay to Deep Cove up to Cypress, Grouse and Seymour |
 | Layer plan | As in `docs/01-product-brief.md` |
-| The world on a globe (Dec 3) | The map becomes a globe covering the whole world (Maps rule 25), with Protomaps' hosted map for the whole globe, BC included; our own BC map files stay for the tests and, if needed, offline saving. Sources are picked by place and time, each translated into the app's standard format (Data rule 4); Auto picks the best model for the area on screen (Interface rule 4). Times in local time, UTC setting later (Interface rule 35). A Map layer, and a grey map under every other condition layer (Interface 33, Maps 24). Planned in `docs/tasks/globe.md` |
+| The world on a globe (Dec 3) | The map becomes a globe covering the whole world (Maps rule 25), with Protomaps' hosted map for the whole globe, BC included; our own BC map files stay for the tests and offline saving (Dec 4, task 5: Protomaps' terms forbid keeping its hosted map on the phone, so saved areas outside BC keep the weather only; the publish keeps copying the BC files). Sources are picked by place and time, each translated into the app's standard format (Data rule 4); Auto picks the best model for the area on screen (Interface rule 4). Times in local time, UTC setting later (Interface rule 35). A Map layer, and a grey map under every other condition layer (Interface 33, Maps 24). Planned in `docs/tasks/globe.md` |
 | Kaden's rules by area (from Nov 20) | Kaden's rules for each area are in `docs/wishes/<area>.md`. Those files are the current word and win over older rows here; a chat reads them for every area it touches and writes new rules there (`docs/working.md`, "Kaden's rules") |
 
 ## 2. Defaults taken on Kaden's behalf
@@ -143,4 +143,4 @@ These came from research and were not all confirmed. Check each before relying o
 2. Approve a new server for the cloud environment's network settings when a chat names one.
 3. Start the "Record weather" workflow on GitHub when a new recorded day is needed (`docs/sections/data.md`).
 4. Design new screens and layers, and export them into `design/`.
-5. Make a free Protomaps account and a key locked to the app's address, before task 5 of `docs/tasks/globe.md`.
+5. Keep the Protomaps key: the repository variable `ProtomapsAPIKey` (done Dec 4), locked to `1kadenfoy-bit.github.io` and `localhost` on Protomaps' account page.
