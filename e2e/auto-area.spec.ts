@@ -39,13 +39,15 @@ test('the Alps: Auto takes the Alps’ models, and names any too old to use', as
   await openAt(page, ZERMATT);
   await page.waitForFunction(() => document.body.dataset.viewChain === 'icon-d2,icon-eu,icon,gdps', null, { timeout: 60_000 });
   await expect(page.locator('#model-pill-label')).toHaveText('Auto');
-  // The model under the cursor is the first of the chain with a usable run; those before it are named.
-  const inView = await body(page, 'modelInView');
-  expect(['icon-d2', 'icon-eu', 'icon', 'gdps']).toContain(inView);
-  const label: Record<string, string> = { 'icon-d2': 'ICON-D2', 'icon-eu': 'ICON-EU', icon: 'ICON' };
-  for (const m of ['icon-d2', 'icon-eu', 'icon'].slice(0, ['icon-d2', 'icon-eu', 'icon', 'gdps'].indexOf(inView))) {
-    await expect(page.locator('#run-age')).toContainText(label[m]!);
-  }
+  // ICON's map files were still from Nov 30 when the set was recorded (Dec 4): all three are too old,
+  // count as missing and are named; the world model shows.
+  await page.waitForFunction(() => document.body.dataset.modelInView === 'gdps', null, { timeout: 30_000 });
+  await expect(page.locator('#run-age')).toContainText('ICON-D2, ICON-EU, ICON too old');
+  await page.click('#model-pill');
+  const old = page.getByRole('dialog', { name: 'Model' }).locator('.model-row', { hasText: 'ICON-D2' });
+  await expect(old).toBeDisabled();
+  await expect(old).toContainText('too old');
+  await page.keyboard.press('Escape');
   // The menu lists Auto, then the models that cover the screen.
   expect(await menuRows(page)).toEqual(['Auto', 'ICON-D2', 'ICON-EU', 'ICON', 'ECMWF IFS', 'GDPS']);
 });

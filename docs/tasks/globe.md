@@ -491,7 +491,30 @@ Each block after the number is what to paste after the starter prompt.
   - **Speed:** run `?perf` on the iPhone before and after.
   - **Docs:** update docs/01-product-brief.md, docs/03-architecture.md and
     docs/05-data-sources.md.
-- [ ] **6. Auto by area** (Data, Interface; Opus).
+- [x] **6. Auto by area** (Data, Interface; Opus). Done Dec 4, 2026. What was
+  built (`docs/03-architecture.md`, "Auto by area"; the "Models" and "Save
+  window" rows of `docs/06-decisions-and-open-items.md`):
+  - **The models** of the US and Europe joined the app's model list
+    (`adapters/openmeteo-maps/models.ts`), with info cards.
+  - **The choice** is made each time the map comes to rest
+    (`viewSettled`). The model that led keeps the lead while it holds three
+    quarters of the screen, unless a sharper class of model or Canada's
+    chain holds it. HRRR's grid reaches about 50.5° N on the coast, so it
+    holds the North Shore too; Canada's chain goes first there.
+  - **Old runs:** older than a day and a cycle (`runTooOld`). ICON's map files
+    were still from Nov 30 on Dec 4, so in the Alps Auto names ICON-D2,
+    ICON-EU and ICON "too old" and shows GDPS.
+  - **Missing pressure levels** are filled from the levels a model has
+    (`fillLevels`), so the pin's temperature works with the US and European
+    models.
+  - **Not done here:** the menu lists only the screen's chain (not every
+    model reaching the screen: GFS and ICON reach everywhere and would change
+    BC's menu); weather colours outside BC wait for task 8; saving outside BC
+    saves the area's region models' map files (precipitation checked by
+    unit tests only).
+  - **Tests:** `e2e/auto-area.spec.ts` on the new "world" set (Zermatt and
+    Aspen), recorded on GitHub with the workflow's new `spots`, `layers`
+    and `tests` inputs.
   From docs/tasks/globe.md (Interface rule 4). Auto uses the picker from
   task 2 for the area on screen.
   - **Which model.** The sharpest model whose area holds the whole screen
