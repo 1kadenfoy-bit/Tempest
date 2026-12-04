@@ -6,6 +6,7 @@
 // does, app/data/recorded.ts); the stopwatch runs.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readBodies } from '../record/bodies.mjs';
 
 const NEVER_LIVE = new Set(['api.open-meteo.com', 'air-quality-api.open-meteo.com']);
 const keyOf = (method, url, range) => `${method} ${url}${range ? ` ${range}` : ''}`;
@@ -14,7 +15,7 @@ export async function useRecordedWeather(context, set = 'default') {
   const dir = join('recorded', set);
   const meta = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'));
   const { entries } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
-  const bodies = readFileSync(join(dir, 'bodies.bin'));
+  const bodies = readBodies(dir);
   await context.addInitScript((fixed) => {
     const Real = Date;
     class Frozen extends Real {

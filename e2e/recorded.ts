@@ -38,16 +38,26 @@ export const RECORDED_HOSTS = new Set([
 /** The set being recorded (RECORD=<set>), or null when only replaying. */
 export const RECORDING = process.env.RECORD || null;
 
+/**
+ * Every answer's bytes in a set: bodies.bin, or the parts index.json lists
+ * (each under GitHub's 100 MiB), joined; offsets count across them
+ * (tools/record/bodies.mjs).
+ */
+export function readBodies(dir: string, index: { parts?: { file: string }[] } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')) as { parts?: { file: string }[] }): Buffer {
+  return Buffer.concat((index.parts ?? [{ file: 'bodies.bin' }]).map((p) => readFileSync(join(dir, p.file))));
+}
+
 /** The sets, read once per test process (a set is tens of MB). */
 const sets = new Map<string, { meta: RecordedMeta; replay: Replay; bodies: Buffer }>();
 function load(set: string) {
   let s = sets.get(set);
   if (!s) {
     const dir = join('recorded', set);
+    const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')) as { entries: Record<string, RecordedEntry>; parts?: { file: string }[] };
     s = {
       meta: JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as RecordedMeta,
-      replay: makeReplay((JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')) as { entries: Record<string, RecordedEntry> }).entries),
-      bodies: readFileSync(join(dir, 'bodies.bin')),
+      replay: makeReplay(index.entries),
+      bodies: readBodies(dir, index),
     };
     sets.set(set, s);
   }

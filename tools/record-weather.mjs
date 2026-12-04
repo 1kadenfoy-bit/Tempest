@@ -15,7 +15,8 @@
 //             views the consistency checks move to, and any new test, with
 //             no change here. Checks do not stop a test while recording;
 //             their failures are listed, as a hint for the next chat;
-//   3. merge  each step's answers go into the set (bodies.bin, index.json),
+//   3. merge  each step's answers go into the set (bodies*.bin, index.json;
+//             tools/record/bodies.mjs),
 //             the same bytes kept once; then the size, what the servers
 //             refused, and whether a model's new run came out meanwhile.
 // After step 1 the set is merged too, so step 2 starts from it.
@@ -33,9 +34,10 @@
 // (npm run tiles) and the browser (Playwright).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { PART_MAX, appendBodies, partsOf, readBodies } from './record/bodies.mjs';
 
 const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=') ?? fallback;
 const flag = (name) => process.argv.includes(`--${name}`);
@@ -115,7 +117,7 @@ const hashOf = (b) => createHash('sha1').update(b).digest('hex');
 function merge() {
   const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
   const entries = index.entries;
-  const bodies = readFileSync(join(dir, 'bodies.bin'));
+  const bodies = readBodies(dir, index);
   const byHash = new Map();
   for (const e of Object.values(entries)) if (e.offset !== undefined && e.length) byHash.set(hashOf(bodies.subarray(e.offset, e.offset + e.length)), e.offset);
   let end = bodies.length;
@@ -144,8 +146,8 @@ function merge() {
       added++;
     }
   }
-  if (extra.length) appendFileSync(join(dir, 'bodies.bin'), Buffer.concat(extra));
-  writeFileSync(join(dir, 'index.json'), JSON.stringify({ entries }));
+  if (extra.length) appendBodies(dir, index, extra);
+  writeFileSync(join(dir, 'index.json'), JSON.stringify(index.parts ? { entries, parts: index.parts } : { entries }));
   rmSync(FILL, { recursive: true, force: true });
   for (const k of refused.keys()) if (entries[k]) refused.delete(k);
   log(`Merged ${added} new answers from ${files.length} test process(es) into ${dir}`);
@@ -171,7 +173,7 @@ async function runCheck(entries, bodies) {
 
 function report(refused, failed, changed) { // refused is narrowed below
   const entries = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).entries;
-  const bodies = readFileSync(join(dir, 'bodies.bin'));
+  const bodies = readBodies(dir);
   const meta = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'));
   const raw = bodies.length + statSync(join(dir, 'index.json')).size;
   const packed = gzipSync(bodies, { level: 6 }).length + gzipSync(readFileSync(join(dir, 'index.json'))).length;
@@ -235,12 +237,12 @@ if (steps.includes('merge')) {
   for (const [k, v] of refusedAll) if (!refused.has(k)) refused.set(k, v);
   const entries = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).entries;
   for (const k of [...refused.keys()]) if (entries[k]) refused.delete(k);
-  const changed = await runCheck(entries, readFileSync(join(dir, 'bodies.bin')));
+  const changed = await runCheck(entries, readBodies(dir));
   const raw = report(refused, failed, changed);
-  // GitHub refuses any single file over 100 MiB (bodies.bin holds every answer's bytes).
-  const bodiesSize = statSync(join(dir, 'bodies.bin')).size;
-  if (bodiesSize > 100 * 1024 * 1024 - 1e6) {
-    console.error(`bodies.bin is ${(bodiesSize / 1e6).toFixed(1)} MB: GitHub refuses a file over 100 MiB. Record less (fewer spots or layers) or split the file before keeping it.`);
+  // GitHub refuses any single file over 100 MiB: the answers' bytes are kept in parts under it (tools/record/bodies.mjs).
+  const big = partsOf(dir, JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'))).find((p) => p.bytes > PART_MAX);
+  if (big) {
+    console.error(`${big.file} is ${(big.bytes / 1e6).toFixed(1)} MB: GitHub refuses a file over 100 MiB.`);
     process.exit(2);
   }
   if (raw > maxMb * 1e6) {
