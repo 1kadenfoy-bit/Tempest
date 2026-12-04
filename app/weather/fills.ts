@@ -324,23 +324,25 @@ export async function updatePrecipLine(r: RunMetadata, t: Date, mine: number, ca
   const res = setLine(grid);
   precipLayer.setShare(res?.share ?? null);
   // In view: type each on-screen cell by the same field.
-  if (res?.share) {
-    const sh = res.share;
-    const pick = (lon: number, lat: number) => {
-      const x = (lon + 180) / 360;
-      const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
-      const rr = Math.floor(((y - sh.merc[1]) / (sh.merc[3] - sh.merc[1])) * sh.height);
-      // Past the 180° line the share's box keeps the screen's longitudes: a whole turn either side.
-      for (const turn of [0, -1, 1]) {
-        const c = Math.floor(((x + turn - sh.merc[0]) / (sh.merc[2] - sh.merc[0])) * sh.width);
-        const v = c >= 0 && rr >= 0 && c < sh.width && rr < sh.height ? sh.data[rr * sh.width + c]! : -1;
-        if (v >= 0) return v;
-      }
-      return null;
-    };
-    S.view.cells = S.view.cells.map((cell) => { const f = pick(cell.lon, cell.lat); return f === null ? cell : { ...cell, second: cell.value * f }; });
-    app.scheduleDetails();
-  }
+  if (res?.share) typeInView(res.share);
+}
+
+/** In view: each on-screen rain cell's snow part from the share field the colours use (the same rule as the snow line). */
+function typeInView(sh: NonNullable<LineResult['share']>): void {
+  const pick = (lon: number, lat: number) => {
+    const x = (lon + 180) / 360;
+    const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+    const rr = Math.floor(((y - sh.merc[1]) / (sh.merc[3] - sh.merc[1])) * sh.height);
+    // Past the 180° line the share's box keeps the screen's longitudes: a whole turn either side.
+    for (const turn of [0, -1, 1]) {
+      const c = Math.floor(((x + turn - sh.merc[0]) / (sh.merc[2] - sh.merc[0])) * sh.width);
+      const v = c >= 0 && rr >= 0 && c < sh.width && rr < sh.height ? sh.data[rr * sh.width + c]! : -1;
+      if (v >= 0) return v;
+    }
+    return null;
+  };
+  S.view.cells = S.view.cells.map((cell) => { const f = pick(cell.lon, cell.lat); return f === null ? cell : { ...cell, second: cell.value * f }; });
+  app.scheduleDetails();
 }
 
 export function packLattice(grid: NodeData) {
@@ -712,5 +714,6 @@ async function precipLineOut(r: RunMetadata, t: Date, mine: number, cachedOnly: 
   if (!got) { if (!cachedOnly) { setLine(null); precipLayer.setShare(null); } return; }
   const res = setGroundLine(got.map(({ field, req }) => toGround(field, req.shift)));
   precipLayer.setShare(res?.share ?? null);
+  if (res?.share) typeInView(res.share);
   groundAhead(t, vars);
 }
