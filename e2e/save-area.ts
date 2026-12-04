@@ -36,6 +36,12 @@ export async function startSaving(page: Page, beforeSave?: () => Promise<void>) 
   const card = page.locator('.ofl-card');
   await expect(card).toBeVisible();
   const pts: [number, number][] = [[120, 300], [200, 260], [280, 300], [300, 380], [240, 440], [160, 430], [110, 370], [118, 305]];
+  // The finger goes down once the map is under it, as a person waits for the settings panel to slide away
+  // (on a slow machine it may still cover the map when the card shows, and the stroke would land on it).
+  await expect.poll(() => page.evaluate(([x, y]) => {
+    const el = document.elementFromPoint(x, y);
+    return el?.closest('.maplibregl-canvas-container') ? 'the map' : `${el?.tagName}.${el?.className}`;
+  }, pts[0]!), { timeout: 30_000 }).toBe('the map');
   await page.mouse.move(...pts[0]!);
   await page.mouse.down();
   for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 });
