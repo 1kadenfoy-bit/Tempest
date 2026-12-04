@@ -346,6 +346,21 @@ Each block after the number is what to paste after the starter prompt.
     are read only for views other tests visit), so the zoomed-out and 3D
     tests paint a checkerboard of rain into the precipitation layer and
     check each square's colour, on the flat map and the globe.
+  - **Speed** (the build machine's tour, `tools/perf/tour.mjs`, recorded
+    weather, software drawing with no graphics card, so only the
+    comparison counts; main and the branch run back to back on Dec 4):
+
+    | | main | branch | branch with `?globe` |
+    | --- | --- | --- | --- |
+    | Yardstick (the machine's own speed) | 15.3 ms | 17.6 ms | 18.5 ms |
+    | One frame, flat / tilted | 290 / 315 ms | 301 / 320 ms | 399 / 466 ms |
+    | Pan, pinch, tilt (fps) | 3.1, 3.1, 0.6 | 2.9, 3.4, 0.7 | 2.3, 2.2, 0.5 |
+    | Drag time: steps drawn, caught up | 48 of 48, 0.63 s | 48 of 48, 0.32 s | 48 of 48, 0.46 s |
+
+    Without `?globe` the branch matches main within the machine's own
+    swing. With `?globe` a frame takes about a third longer here, part of
+    it MapLibre drawing its own map on the ball; check it on the iPhone in
+    task 5.
   The task as given:
   From docs/tasks/globe.md. Make the app's own weather drawing work on
   MapLibre's globe.
