@@ -288,6 +288,30 @@ Globe task 5 (`docs/tasks/globe.md`, Maps rule 25).
   outline in `core/sources/areas.ts`, within about 20 km). Inside BC the
   government's outlines stay the only glaciers (Maps rule 15).
 
+### The sun on the globe (Dec 4, 2026)
+
+Globe task 7 (`docs/tasks/globe.md`, Maps rules 26 and 27). With day/night
+sync on:
+
+- **The astronomy** is in `app/map/solar.ts` (no map, no browser): the sun's
+  position for a place and time, how dark the night is for a sun height, and
+  `nightGrid`, the night over the whole flat world at a moment.
+- **Zoomed out (below zoom 8)** the night is one 256 × 256 picture of the
+  whole Web Mercator world (`app/map/night.ts`), each cell darkened by its own
+  sun, so the globe shows the real line between day and night with its dusk
+  band. MapLibre bends it around the ball. It is handed to MapLibre as a
+  canvas (no picture file is encoded) and redrawn only when the time moves by
+  a minute or the theme changes, at most once a frame, and only while zoomed
+  out.
+- **Close in (zoom 8 and in)** the even wash of the sun at the middle of the
+  screen is as before (`app/map/sun.ts`). A screen at zoom 8 spans about
+  150 km, where the sun's height changes too little to see.
+- **Both** have the night wash's colour and strength and sit where it sits:
+  over the map (grey or not) and under the weather fills.
+- **The relief lighting, the sky, the water and the mountain shadows** still
+  follow the sun at the middle of the screen. The shadows start at zoom 9 and
+  read Mapterhorn's heights, which cover the world, so they work anywhere.
+
 ### Build order
 
 *Superseded by `docs/04-milestones.md`; kept as background.*

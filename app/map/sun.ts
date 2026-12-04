@@ -4,11 +4,17 @@
 // Level 1, sun-lit relief: the hillshade takes the sun's direction and height.
 // It is slope shading, not cast shadows: a valley floor behind a ridge still
 // looks lit. Level 2, night tint: a dark wash under the weather fills, with a
-// dusk band, so colour for data is never darkened. True cast shadows come later.
+// dusk band, so colour for data is never darkened. Level 3, the mountains' cast
+// shadows (app/map/shadows.ts).
+//
+// Close in, the relief, the wash and the shadows follow the sun at the middle of
+// the screen. Zoomed out (below zoom 8) the night follows each place's own sun,
+// so the night side of the globe darkens along the real line between day and
+// night (app/map/night.ts, rule 27).
 //
 // The time is the app's one time cursor (the scrubber), so dragging it moves
-// the sun. The position is plain astronomy from the date, time and place; no
-// data is fetched.
+// the sun. The position is plain astronomy from the date, time and place
+// (app/map/solar.ts); no data is fetched.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { S } from '../state';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -17,38 +23,13 @@ import { mapWater } from './style';
 import { applySky } from './atmosphere';
 import { applyWater } from './water';
 import { castShadows } from './shadows';
+import { nightGlobe, NIGHT_PICTURE_UNTIL } from './night';
 import { tuning } from './tuning';
 import { plainHillshade, satelliteLook, sunHillshade, type Paint } from './look';
 import { SATELLITE_LAYER } from './satellite';
+import { nightAmount, sunPosition } from './solar';
 
-const RAD = Math.PI / 180;
-const DAY_MS = 86_400_000;
-const J1970 = 2_440_588;
-const J2000 = 2_451_545;
-
-/** Where the sun is: azimuth in degrees clockwise from north, altitude in degrees above the horizon (below zero is night). */
-export function sunPosition(date: Date, lat: number, lng: number): { azimuth: number; altitude: number } {
-  const lw = -lng * RAD;
-  const phi = lat * RAD;
-  const d = date.getTime() / DAY_MS - 0.5 + J1970 - J2000;
-  const M = RAD * (357.5291 + 0.98560028 * d);
-  const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
-  const L = M + C + RAD * 102.9372 + Math.PI;
-  const e = RAD * 23.4397;
-  const dec = Math.asin(Math.sin(e) * Math.sin(L));
-  const ra = Math.atan2(Math.sin(L) * Math.cos(e), Math.cos(L));
-  const H = RAD * (280.16 + 360.9856235 * d) - lw - ra;
-  const altitude = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
-  const fromSouth = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
-  return { azimuth: (((fromSouth / RAD + 180) % 360) + 360) % 360, altitude: altitude / RAD };
-}
-
-const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
-
-/** How dark the night wash is, 0 (day) to 1 (full night): dusk starts at 6° above the horizon and the dark is full at 12° below. */
-export function nightAmount(altitudeDeg: number): number {
-  return smooth((6 - altitudeDeg) / 18);
-}
+export { nightAmount, sunPosition } from './solar';
 
 /** The strongest the night wash gets, as an opacity: dark enough to read as night, light enough to keep small streams and trails readable (0.5 hid them, Nov 27). */
 const NIGHT_OPACITY = 0.45;
@@ -77,8 +58,11 @@ class MapSun {
   attach(map: MapLibreMap): void {
     this.map = map;
     if (!map.getLayer(NIGHT_LAYER)) {
-      map.addLayer({ id: NIGHT_LAYER, type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#000000', 'background-opacity': 0 } }, map.getLayer('hillshade') ? 'hillshade' : undefined);
+      // From zoom 8 in; zoomed out, the night picture of the globe takes over (app/map/night.ts).
+      map.addLayer({ id: NIGHT_LAYER, type: 'background', minzoom: NIGHT_PICTURE_UNTIL, layout: { visibility: 'none' }, paint: { 'background-color': '#000000', 'background-opacity': 0 } }, map.getLayer('hillshade') ? 'hillshade' : undefined);
     }
+    // The night side of the globe, zoomed out, in the same place.
+    nightGlobe.attach(map, map.getLayer('hillshade') ? 'hillshade' : undefined);
     // Mountain shadows sit just above the night wash, still under the weather fills.
     castShadows.attach(map, map.getLayer('hillshade') ? 'hillshade' : undefined);
     const refresh = () => this.update();
@@ -110,6 +94,7 @@ class MapSun {
     castShadows.set(this.on && altitude > 0 ? { azimuth, altitude } : null);
     if (!this.on) {
       map.setLayoutProperty(NIGHT_LAYER, 'visibility', 'none');
+      nightGlobe.set(null);
       set(plainHillshade(theme)); // always: the tuning sliders change it too
       setSat(satelliteLook(0));
       return;
@@ -120,8 +105,12 @@ class MapSun {
     setSat(satelliteLook(night));
     map.setLayoutProperty(NIGHT_LAYER, 'visibility', 'visible');
     // The night wash: on the dark theme the dark water token; on light a deep blue-grey, lighter, because a heavy dark wash over a light map only turns it to grey fog.
-    map.setPaintProperty(NIGHT_LAYER, 'background-color', theme === 'dark' ? colorToken('water', 'dark') : mix(colorToken('ink', 'light'), mapWater('dark'), 0.45));
-    map.setPaintProperty(NIGHT_LAYER, 'background-opacity', (theme === 'dark' ? NIGHT_OPACITY : NIGHT_OPACITY_LIGHT) * night);
+    const colour = theme === 'dark' ? colorToken('water', 'dark') : mix(colorToken('ink', 'light'), mapWater('dark'), 0.45);
+    const strongest = theme === 'dark' ? NIGHT_OPACITY : NIGHT_OPACITY_LIGHT;
+    map.setPaintProperty(NIGHT_LAYER, 'background-color', colour);
+    map.setPaintProperty(NIGHT_LAYER, 'background-opacity', strongest * night);
+    // Zoomed out: the same night, but each place's own (the globe's line between day and night).
+    nightGlobe.set({ time: this.time(), colour, opacity: strongest });
   }
 }
 

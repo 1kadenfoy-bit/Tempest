@@ -225,3 +225,53 @@ function measureAt(page: Page, mode: string, pitch: number) {
     };
   }, { mode, pitch });
 }
+
+// The sun on the whole globe (Maps rules 26 and 27, globe task 7, Dec 4). Zoomed out,
+// the night follows each place's own sun: the night picture is on, dark where it is
+// night and clear where it is day. Close in, the even wash of the middle of the
+// screen is as before. The recorded weather's clock is 07:00 UTC: night in BC,
+// day in India.
+test('sun on the globe: the night side darkens zoomed out; close in the wash is as before', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?insets=47,34&map=sun:on');
+  await mapReady(page);
+
+  // Close in (zoom 11): the even night wash, and no night picture.
+  await expect.poll(() => onMap(page, (m) => (m as unknown as { getPaintProperty(l: string, p: string): number }).getPaintProperty('sun-night', 'background-opacity'))).toBeGreaterThan(0.3);
+  expect(await onMap(page, (m) => (m as unknown as { getLayer(id: string): { maxzoom?: number } }).getLayer('sun-night-globe')?.maxzoom)).toBe(8);
+
+  // Zoomed out to the globe: the night picture, worked out for the whole world.
+  await onMap(page, (m) => m.jumpTo({ center: [-60, 35], zoom: 1.5, pitch: 0, bearing: 0 }));
+  await settle(page);
+  type Src = { image?: HTMLCanvasElement | null };
+  const read = () => onMap(page, (m, places) => {
+    const src = (m as unknown as { getSource(id: string): Src }).getSource('sun-night-globe');
+    const img = src?.image;
+    if (!img || !('getContext' in img)) return null;
+    const g = img.getContext('2d')!;
+    // A place's cell on the flat (Web Mercator) world the picture covers.
+    return (places as [number, number][]).map(([lng, lat]) => {
+      const s = Math.sin((lat * Math.PI) / 180);
+      const x = Math.floor(((lng + 180) / 360) * img.width);
+      const y = Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * img.height);
+      return g.getImageData(x, y, 1, 1).data[3];
+    });
+  }, [[-123.1, 49.3], [77.2, 28.6]]);
+  await expect.poll(read).not.toBeNull();
+  const [vancouver, delhi] = (await read())!;
+  expect(vancouver).toBe(255); // night
+  expect(delhi).toBe(0); // day
+  expect(await onMap(page, (m) => (m as unknown as { getLayoutProperty(l: string, p: string): string }).getLayoutProperty('sun-night-globe', 'visibility'))).toBe('visible');
+  await page.screenshot({ path: 'test-results/screens/3d-globe-night.png' });
+
+  // The sun switch off: no night anywhere.
+  await page.click('#map-layers');
+  await expect(mapPanel(page)).toBeVisible();
+  await page.click('#sun-switch');
+  await page.keyboard.press('Escape');
+  await expect(mapPanel(page)).toBeHidden();
+  expect(await onMap(page, (m) => (m as unknown as { getLayoutProperty(l: string, p: string): string }).getLayoutProperty('sun-night-globe', 'visibility'))).toBe('none');
+  expect(errors).toEqual([]);
+});
