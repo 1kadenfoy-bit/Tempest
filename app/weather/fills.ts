@@ -9,7 +9,7 @@ import type { ViewSample } from '../../layers/contract';
 import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, type GridField } from '../../core/vocabulary';
 import { MemoryStore } from '../../core/store/memory-store';
 import { segmentAt } from '../../core/time/timeline';
-import { gridRequest } from '../../core/geo/grid-request';
+import { MAP_LAT, gridRequests, type GridRequest } from '../../core/geo/grid-request';
 import { areaOverlaps, type SavedArea } from '../../core/offline/saved-area';
 import { latticeAxis, freezingLevel } from '../../core/temperature/toposcale';
 import { dewPoint } from '../../core/temperature/feels-like';
@@ -25,13 +25,16 @@ import { airQuality } from '../../layers/air-quality';
 import { TypedRateLayer } from '../../render/grid-gl/typed-rate-layer';
 import { TerrainTemperatureLayer } from '../../render/grid-gl/terrain-temperature-layer';
 import { TerrainWindLayer } from '../../render/grid-gl/terrain-wind-layer';
+import { ModelGroundLayer, type GroundField } from '../../render/grid-gl/model-ground-layer';
+import { fetchSurfaceField, type SurfaceVariable } from '../../adapters/openmeteo-maps/surface-field';
+import { gustAt } from '../../core/wind/wind';
 import { regridNative } from '../../render/openmeteo-starter';
 import { MODEL_SPACING_DEG, type NodeData } from '../data/profile-source';
 import { mapTime, nodeNeeds, runAt } from '../data/forecast';
 import { retryDelay } from '../../core/time/retry';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
-import { levelLine, type LineFeatures, type LineKind } from '../map/freezing-line';
+import { groundLines, levelLine, type GroundPiece, type LineFeatures, type LineKind, type LineResult } from '../map/freezing-line';
 import { features } from '../shell/feature-switches';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -39,18 +42,32 @@ import { hideRadar, showRadarFrame } from '../radar/frames';
 
 // The map fill: the app's own renderer, fed grid fields for the view and
 // the cursor's step. Fields come from the store first, then the adapter.
-export const BC_BOX: [number, number, number, number] = [-139.1, 48.2, -114, 60];
-/** The models the weather colours are drawn from until task 8 (weather everywhere). */
-const DRAWN_MODELS = new Set(['hrdps', 'rdps', 'gdps', 'ecmwf']);
 export let precipLayer: TypedRateLayer;
 export let tempLayer: TerrainTemperatureLayer;
 export let windLayer: TerrainWindLayer;
+/** Temperature and wind on the model's own ground, zoomed out (GROUND_BELOW). */
+export let tempGroundLayer: ModelGroundLayer;
+export let windGroundLayer: ModelGroundLayer;
+
+/**
+ * Below this zoom (the globe zoomed out past where the old flat map stopped:
+ * continents and the whole ball), temperature and wind are the model's own
+ * 2 m temperature and 10 m wind from the map files, and the rain/snow split
+ * and the lines follow its 2 m values (Kaden, Dec 4, globe task 8: Weather
+ * rule 2). The node profiles over the terrain would be thousands of
+ * kilometres apart there. Zoom 4 and closer: terrain-corrected, as before.
+ * With saved data only, the saved area's profiles are used at any zoom.
+ */
+export const GROUND_BELOW = 4;
+export const zoomedOut = (): boolean => !S.usingSaved && S.map.getZoom() < GROUND_BELOW;
 
 /** Creates the fills once the map exists, and follows the map's moves. */
 export function setupFills(): void {
 precipLayer = new TypedRateLayer('precip-grid', precip.precipRenderStyle(app.settingsFor(precipitation).type as 'all' | 'rain' | 'snow'));
 tempLayer = new TerrainTemperatureLayer('temperature-grid', temperatureRenderStyle(), PROFILE_LEVELS.length);
 windLayer = new TerrainWindLayer('wind-grid', windRenderStyle(), PROFILE_LEVELS.length);
+tempGroundLayer = new ModelGroundLayer('temperature-ground', temperatureRenderStyle(), 'temperature');
+windGroundLayer = new ModelGroundLayer('wind-ground', windRenderStyle(), 'wind');
 watchMoves();
 }
 export let mosaic: Mosaic | null = null;
@@ -90,7 +107,7 @@ export async function savedField(r: RunMetadata, t: Date, need: Box | null, over
 }
 
 /** The one read path: memory, then a saved area that covers the view, then the network, then any saved area in view. */
-export async function getField(r: RunMetadata, t: Date, req: NonNullable<ReturnType<typeof gridRequest>>): Promise<{ field: GridField; key: string }> {
+export async function getField(r: RunMetadata, t: Date, req: GridRequest): Promise<{ field: GridField; key: string }> {
   const key = fieldKey(r, t, req.key);
   const hit = fieldStore.get(key);
   if (hit) return { field: hit, key: req.key };
@@ -115,6 +132,8 @@ export async function getField(r: RunMetadata, t: Date, req: NonNullable<ReturnT
 
 /** The temperature fill: profiles at a lattice of nodes, terrain per pixel on the GPU. */
 export async function updateTemperature(r: RunMetadata, t: Date, mine: number, cachedOnly = false) {
+  if (zoomedOut()) { await temperatureOut(r, t, mine, cachedOnly); return; }
+  tempGroundLayer.setFields([]);
   const view = marginView();
   if (!view) { tempLayer.setProfiles(null); return; }
   const spacing = MODEL_SPACING_DEG[r.model] ?? 0.0225;
@@ -181,6 +200,7 @@ function dropOtherRun(r: RunMetadata): void {
   precipLayer.setFields([]);
   tempLayer.setProfiles(null);
   windLayer.setProfiles(null);
+  groundOff();
   setLine(null);
   delete document.body.dataset.fillRun;
 }
@@ -217,6 +237,8 @@ export function onForecastWind(fn: (w: MercatorWind) => void): void { windListen
 
 /** The wind fill: profiles at a lattice of nodes, wind at the terrain per pixel on the GPU, and the wind for the 3D streaks. */
 export async function updateWind(r: RunMetadata, t: Date, mine: number, cachedOnly = false) {
+  if (zoomedOut()) { await windOut(r, t, mine, cachedOnly); return; }
+  windGroundLayer.setFields([]);
   const view = marginView();
   if (!view) { windLayer.setProfiles(null); return; }
   const spacing = MODEL_SPACING_DEG[r.model] ?? 0.0225;
@@ -263,7 +285,13 @@ export function marginView(): Box | null {
   const b = S.map.getBounds();
   const padX = (b.getEast() - b.getWest()) * PAN_MARGIN;
   const padY = (b.getNorth() - b.getSouth()) * PAN_MARGIN;
-  const view: Box = [Math.max(BC_BOX[0], b.getWest() - padX), Math.max(BC_BOX[1], b.getSouth() - padY), Math.min(BC_BOX[2], b.getEast() + padX), Math.min(BC_BOX[3], b.getNorth() + padY)];
+  // Anywhere on the Earth (task 8): up to the map's edge near the poles, and
+  // at most once round it (the globe zoomed out). Past the 180° line the
+  // nodes keep the screen's longitudes; they are asked for brought back into
+  // -180..180 (app/data/profile-source.ts).
+  const c = S.map.getCenter().lng;
+  const west = Math.max(c - 180, b.getWest() - padX), east = Math.min(c + 180, b.getEast() + padX);
+  const view: Box = [west, Math.max(-MAP_LAT, b.getSouth() - padY), east, Math.min(MAP_LAT, b.getNorth() + padY)];
   if (view[0] >= view[2] || view[1] >= view[3]) return null;
   // With saved data only, the fill covers the saved area in view (its nodes
   // must fall inside it, so the lattice is laid over the area, not the screen).
@@ -283,6 +311,7 @@ export function marginView(): Box | null {
  * colours keep the model's own split.
  */
 export async function updatePrecipLine(r: RunMetadata, t: Date, mine: number, cachedOnly = false) {
+  if (zoomedOut()) { await precipLineOut(r, t, mine, cachedOnly); return; }
   const view = marginView();
   if (!view) { setLine(null); precipLayer.setShare(null); return; }
   const spacing = MODEL_SPACING_DEG[r.model] ?? 0.0225;
@@ -295,18 +324,25 @@ export async function updatePrecipLine(r: RunMetadata, t: Date, mine: number, ca
   const res = setLine(grid);
   precipLayer.setShare(res?.share ?? null);
   // In view: type each on-screen cell by the same field.
-  if (res?.share) {
-    const sh = res.share;
-    const pick = (lon: number, lat: number) => {
-      const x = (lon + 180) / 360;
-      const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
-      const c = Math.floor(((x - sh.merc[0]) / (sh.merc[2] - sh.merc[0])) * sh.width);
-      const rr = Math.floor(((y - sh.merc[1]) / (sh.merc[3] - sh.merc[1])) * sh.height);
-      return c >= 0 && rr >= 0 && c < sh.width && rr < sh.height ? sh.data[rr * sh.width + c]! : null;
-    };
-    S.view.cells = S.view.cells.map((cell) => { const f = pick(cell.lon, cell.lat); return f === null ? cell : { ...cell, second: cell.value * f }; });
-    app.scheduleDetails();
-  }
+  if (res?.share) typeInView(res.share);
+}
+
+/** In view: each on-screen rain cell's snow part from the share field the colours use (the same rule as the snow line). */
+function typeInView(sh: NonNullable<LineResult['share']>): void {
+  const pick = (lon: number, lat: number) => {
+    const x = (lon + 180) / 360;
+    const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+    const rr = Math.floor(((y - sh.merc[1]) / (sh.merc[3] - sh.merc[1])) * sh.height);
+    // Past the 180° line the share's box keeps the screen's longitudes: a whole turn either side.
+    for (const turn of [0, -1, 1]) {
+      const c = Math.floor(((x + turn - sh.merc[0]) / (sh.merc[2] - sh.merc[0])) * sh.width);
+      const v = c >= 0 && rr >= 0 && c < sh.width && rr < sh.height ? sh.data[rr * sh.width + c]! : -1;
+      if (v >= 0) return v;
+    }
+    return null;
+  };
+  S.view.cells = S.view.cells.map((cell) => { const f = pick(cell.lon, cell.lat); return f === null ? cell : { ...cell, second: cell.value * f }; });
+  app.scheduleDetails();
 }
 
 export function packLattice(grid: NodeData) {
@@ -364,6 +400,7 @@ export async function updateFills(moving = false) {
     tempLayer.visible = false;
     windLayer.visible = false;
     windLayer.setProfiles(null);
+    groundOff();
     setLine(null);
     showRadarFrame();
     return;
@@ -376,6 +413,7 @@ export async function updateFills(moving = false) {
     windLayer.setProfiles(null);
     tempLayer.visible = false;
     precipLayer.setFields([]);
+    groundOff();
     setLine(null);
     return;
   }
@@ -383,27 +421,17 @@ export async function updateFills(moving = false) {
   const when = mapTime(S.cursor.time);
   const at = runAt(when);
   if (!at) return;
-  // Until task 8 the colours stay over BC and come from the models drawn there
-  // (Canada's and ECMWF IFS). Where Auto by area picks another region's
-  // models (task 6), the map shows no colours yet; the pin still reads them.
-  const seg = segmentAt(S.timeline, when);
-  if (seg && !DRAWN_MODELS.has(seg.model)) {
-    precipLayer.setFields([]);
-    tempLayer.setProfiles(null);
-    windLayer.setProfiles(null);
-    setLine(null);
-    delete document.body.dataset.fillRun;
-    return;
-  }
   windLayer.visible = S.active.id === 'wind';
   if (S.active.id === 'wind') {
     precipLayer.setFields([]);
     tempLayer.visible = false;
+    tempGroundLayer.setFields([]);
     setLine(null);
     await updateWind(at, when, ++fillSeq, moving).catch((err) => { console.error(err); fillFailed('Wind', at); });
     return;
   }
   windLayer.setProfiles(null);
+  windGroundLayer.setFields([]);
   if (S.active.id === 'temperature') {
     precipLayer.setFields([]);
     tempLayer.visible = true;
@@ -411,33 +439,37 @@ export async function updateFills(moving = false) {
     return;
   }
   tempLayer.visible = false;
+  tempGroundLayer.setFields([]);
   const b = S.map.getBounds();
-  const req = gridRequest([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], S.map.getZoom(), BC_BOX);
-  if (!req) { precipLayer.setFields([]); return; }
+  // The view in one piece, or two across the 180° line (core/geo/grid-request.ts).
+  const reqs = gridRequests([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], S.map.getZoom());
+  if (!reqs.length) { precipLayer.setFields([]); return; }
   const r = at;
   const t = when;
   const mine = ++fillSeq;
   try {
-    const f = await getField(r, t, req);
+    const got = await Promise.all(reqs.map((req) => getField(r, t, req)));
     if (mine !== fillSeq) return;
-    precipLayer.setFields([precip.precipDrawField(f.field, f.key)]);
+    precipLayer.setFields(got.map((f, i) => shifted(precip.precipDrawField(f.field, f.key), reqs[i]!.shift)));
     fillCame(r);
     document.body.dataset.fill = 'ready';
     // The run the map shows, for tests (e2e/new-run.spec.ts).
     document.body.dataset.fillRun = `${segmentAt(S.timeline, t)?.model ?? r.model}@${r.referenceTime.toISOString()}`;
     // In view: the rates on screen, heaviest first.
-    const field = f.field;
     const cells: ViewSample['cells'] = [];
-    const rate = field.values.precipitation, swe = field.values.snowfall_water_equivalent;
-    for (let j = 0; j < field.ny; j += 1) {
-      const lat = field.bbox[1] + ((j + 0.5) / field.ny) * (field.bbox[3] - field.bbox[1]);
-      if (lat < b.getSouth() || lat > b.getNorth()) continue;
-      for (let k = 0; k < field.nx; k += 1) {
-        const lon = field.bbox[0] + ((k + 0.5) / field.nx) * (field.bbox[2] - field.bbox[0]);
-        if (lon < b.getWest() || lon > b.getEast()) continue;
-        cells.push({ lon, lat, value: (rate?.[j * field.nx + k] ?? 0) / field.stepHours, second: (swe?.[j * field.nx + k] ?? 0) / field.stepHours });
+    got.forEach(({ field }, p) => {
+      const shift = reqs[p]!.shift;
+      const rate = field.values.precipitation, swe = field.values.snowfall_water_equivalent;
+      for (let j = 0; j < field.ny; j += 1) {
+        const lat = field.bbox[1] + ((j + 0.5) / field.ny) * (field.bbox[3] - field.bbox[1]);
+        if (lat < b.getSouth() || lat > b.getNorth()) continue;
+        for (let k = 0; k < field.nx; k += 1) {
+          const lon = field.bbox[0] + ((k + 0.5) / field.nx) * (field.bbox[2] - field.bbox[0]);
+          if (lon + shift < b.getWest() || lon + shift > b.getEast()) continue;
+          cells.push({ lon, lat, value: (rate?.[j * field.nx + k] ?? 0) / field.stepHours, second: (swe?.[j * field.nx + k] ?? 0) / field.stepHours });
+        }
       }
-    }
+    });
     S.view = { ...S.view, cells };
     app.scheduleDetails();
     void updatePrecipLine(r, t, mine, moving).catch((err) => console.error(err));
@@ -445,12 +477,19 @@ export async function updateFills(moving = false) {
     const i = S.cursor.allSteps.findIndex((s) => s.getTime() === t.getTime());
     const next = S.cursor.allSteps[i + 1];
     const nextRun = next ? runAt(next, false) : null;
-    if (next && nextRun) void getField(nextRun, next, req).catch(() => undefined);
+    if (next && nextRun) for (const req of reqs) void getField(nextRun, next, req).catch(() => undefined);
   } catch (err) {
     if (mine !== fillSeq) return;
     console.error(err);
     fillFailed('Precipitation', r);
   }
+}
+
+/** A piece drawn where the screen shows it: past the 180° line its box moves by a whole turn. */
+function shifted<T extends { gridKey: string; bbox: [number, number, number, number] }>(f: T, shift: number): T {
+  if (!shift) return f;
+  const [w, s, e, n] = f.bbox;
+  return { ...f, gridKey: `${f.gridKey}+${shift}`, bbox: [w + shift, s, e + shift, n] };
 }
 export const scheduleFills = (ms: number) => { clearTimeout(fillTimer); fillTimer = window.setTimeout(() => void updateFills(), ms); };
 let lastMoveFill = 0;
@@ -493,4 +532,188 @@ export function addFreezingLineLayers(beforeId?: string) {
   }
   // A tap on a line button redraws at once (the switches only remember on or off).
   features.onChange((id) => { if (id === 'freezingLine' || id === 'snowLine') void updateFills(); });
+}
+
+// ---------------------------------------------------------------------------
+// Zoomed out (below GROUND_BELOW): the model's own 2 m and 10 m values from
+// the map files, on the rain's coarse grid, one or two pieces (the 180° line).
+// No point-service calls: the map files are read as the rain's are.
+
+const groundInflight = new Map<string, Promise<GridField>>();
+
+/** The zoomed-out temperature and wind step aside. */
+function groundOff(): void {
+  tempGroundLayer.setFields([]);
+  windGroundLayer.setFields([]);
+}
+
+/** The model's surface values over the screen, piece by piece; null when `cachedOnly` and not all in memory. */
+async function groundPieces(r: RunMetadata, t: Date, vars: SurfaceVariable[], cachedOnly: boolean): Promise<{ field: GridField; req: GridRequest }[] | null> {
+  const b = S.map.getBounds();
+  const reqs = gridRequests([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], S.map.getZoom());
+  const out: { field: GridField; req: GridRequest }[] = [];
+  for (const req of reqs) {
+    const key = `${fieldKey(r, t, req.key)}|${vars.join(',')}`;
+    const hit = fieldStore.get(key);
+    if (hit) { out.push({ field: hit, req }); continue; }
+    if (cachedOnly) return null;
+    let p = groundInflight.get(key);
+    if (!p) {
+      p = fetchSurfaceField(r, t, vars, req).finally(() => groundInflight.delete(key));
+      groundInflight.set(key, p);
+    }
+    const field = await p;
+    fieldStore.put(key, field);
+    out.push({ field, req });
+  }
+  return out;
+}
+
+/** The next step's pieces ahead of time, so playing and scrubbing stay smooth. */
+function groundAhead(t: Date, vars: SurfaceVariable[]): void {
+  const i = S.cursor.allSteps.findIndex((s) => s.getTime() === t.getTime());
+  const next = S.cursor.allSteps[i + 1];
+  const nextRun = next ? runAt(next, false) : null;
+  if (next && nextRun) void groundPieces(nextRun, next, vars, false).catch(() => undefined);
+}
+
+const toGround = (f: GridField, shift: number): GroundPiece => ({
+  bbox: f.bbox, nx: f.nx, ny: f.ny, shift,
+  temp: f.values.temperature_2m ?? new Float32Array(f.nx * f.ny).fill(NaN),
+  ...(f.values.relative_humidity_2m ? { rh: f.values.relative_humidity_2m } : {}),
+});
+
+/** Drawn where the screen shows it (past the 180° line its box moves by a whole turn). */
+const placed = (f: GridField, req: GridRequest, data: Float32Array): GroundField =>
+  shifted({ gridKey: `${req.key}|${f.label.model}`, bbox: f.bbox, nx: f.nx, ny: f.ny, data }, req.shift);
+
+/** The lines zoomed out, from the model's own 2 m values; In view's temperatures with them. */
+function setGroundLine(pieces: GroundPiece[] | null): LineResult | null {
+  if (!pieces) { setLine(null); return null; }
+  const wanted: LineKind[] = [...(features.get('freezingLine') ? ['0c' as const] : []), ...(features.get('snowLine') ? ['wetbulb' as const] : [])];
+  const b = S.map.getBounds();
+  const res = groundLines(pieces, wanted, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+  (S.map.getSource('freezing-line') as GeoJSONSource | undefined)?.setData(res.lines['0c']);
+  (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(res.lines.wetbulb);
+  S.view = { cells: S.active.id === 'temperature' ? res.cells : S.view.cells };
+  app.scheduleDetails();
+  return res;
+}
+
+/** `at`: the run the time line shows (for GDPS, its height-data run); the values come from the same model's surface run. */
+async function temperatureOut(at: RunMetadata, t: Date, mine: number, cachedOnly: boolean) {
+  const r = runAt(t, false);
+  if (!r) return;
+  const feels = app.settingsFor(temperature).map === 'feels';
+  const vars: SurfaceVariable[] = ['temperature_2m', ...(feels || features.get('snowLine') ? ['relative_humidity_2m' as const] : []), ...(feels ? ['wind_speed_10m' as const] : [])];
+  const got = await groundPieces(r, t, vars, cachedOnly);
+  if (mine !== fillSeq || S.active.id !== 'temperature') return;
+  if (!got) return; // mid-drag with nothing in memory: keep the picture; the release fetches
+  tempLayer.setProfiles(null);
+  tempGroundLayer.choice = feels;
+  tempGroundLayer.setFields(got.map(({ field: f, req }) => {
+    const temp = f.values.temperature_2m, rh = f.values.relative_humidity_2m, wind10 = f.values.wind_speed_10m;
+    const data = new Float32Array(f.nx * f.ny * 4);
+    for (let i = 0; i < f.nx * f.ny; i++) {
+      const t2 = temp?.[i] ?? NaN;
+      data[i * 4] = t2;
+      data[i * 4 + 1] = wind10?.[i] ?? 0;
+      data[i * 4 + 2] = rh && Number.isFinite(rh[i]!) ? dewPoint(t2, rh[i]!) : -50;
+    }
+    return placed(f, req, data);
+  }));
+  setGroundLine(got.map(({ field, req }) => toGround(field, req.shift)));
+  fillCame(at);
+  document.body.dataset.fill = 'ready';
+  groundAhead(t, vars);
+}
+
+const WIND_OUT: SurfaceVariable[] = ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'];
+
+async function windOut(at: RunMetadata, t: Date, mine: number, cachedOnly: boolean) {
+  const r = runAt(t, false);
+  if (!r) return;
+  const got = await groundPieces(r, t, WIND_OUT, cachedOnly);
+  if (mine !== fillSeq || S.active.id !== 'wind') return;
+  if (!got) return;
+  windLayer.setProfiles(null);
+  windGroundLayer.choice = app.settingsFor(wind).map === 'gusts';
+  windGroundLayer.setFields(got.map(({ field: f, req }) => {
+    const sp = f.values.wind_speed_10m, gu = f.values.wind_gusts_10m;
+    const data = new Float32Array(f.nx * f.ny * 4);
+    for (let i = 0; i < f.nx * f.ny; i++) { data[i * 4] = sp?.[i] ?? NaN; data[i * 4 + 1] = gu?.[i] ?? sp?.[i] ?? NaN; }
+    return placed(f, req, data);
+  }));
+  fillCame(at);
+  document.body.dataset.fill = 'ready';
+  if (!cachedOnly) {
+    // In view (gust and direction on screen), and the wind for the 3D streaks.
+    const b = S.map.getBounds();
+    const cells: ViewSample['cells'] = [];
+    for (const { field: f, req } of got) {
+      const sp = f.values.wind_speed_10m, gu = f.values.wind_gusts_10m, dir = f.values.wind_direction_10m;
+      const stride = Math.max(1, Math.ceil(Math.sqrt((f.nx * f.ny) / 10_000)));
+      for (let j = 0; j < f.ny; j += stride) {
+        const lat = f.bbox[1] + ((j + 0.5) / f.ny) * (f.bbox[3] - f.bbox[1]);
+        if (lat < b.getSouth() || lat > b.getNorth()) continue;
+        for (let k = 0; k < f.nx; k += stride) {
+          const lon = f.bbox[0] + ((k + 0.5) / f.nx) * (f.bbox[2] - f.bbox[0]);
+          if (lon + req.shift < b.getWest() || lon + req.shift > b.getEast()) continue;
+          const i = j * f.nx + k, s10 = sp?.[i] ?? NaN;
+          if (Number.isFinite(s10)) cells.push({ lon, lat, value: gustAt(s10, s10, gu?.[i] ?? NaN), second: dir?.[i] ?? 0 });
+        }
+      }
+    }
+    S.view = { cells };
+    app.scheduleDetails();
+    if (windListeners.size) {
+      const mw = groundWind(got);
+      if (mw) for (const fn of windListeners) fn(mw);
+    }
+  }
+  groundAhead(t, WIND_OUT);
+}
+
+/** The 10 m wind for the 3D streaks, on a 48 × 48 grid of map positions over the screen, each from its own cell. */
+function groundWind(got: { field: GridField; req: GridRequest }[], size = 48): MercatorWind | null {
+  const view = marginView();
+  if (!view) return null;
+  const mx = (lon: number) => (lon + 180) / 360;
+  const my = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+  const x0 = mx(view[0]), x1 = mx(view[2]), y0 = my(view[3]), y1 = my(view[1]);
+  const u = new Float32Array(size * size), v = new Float32Array(size * size);
+  let su = 0, sv = 0, ss = 0, n = 0;
+  for (let r = 0; r < size; r++) {
+    const y = y0 + (r / (size - 1)) * (y1 - y0);
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+    for (let c = 0; c < size; c++) {
+      const lon = (x0 + (c / (size - 1)) * (x1 - x0)) * 360 - 180;
+      for (const { field: f, req } of got) {
+        const [w, s, e, nn] = f.bbox;
+        const i = Math.floor(((lon - req.shift - w) / (e - w)) * f.nx), j = Math.floor(((lat - s) / (nn - s)) * f.ny);
+        if (i < 0 || j < 0 || i >= f.nx || j >= f.ny) continue;
+        const sp = f.values.wind_speed_10m?.[j * f.nx + i] ?? NaN, d = f.values.wind_direction_10m?.[j * f.nx + i] ?? NaN;
+        if (!Number.isFinite(sp) || !Number.isFinite(d)) break;
+        const a = (d * Math.PI) / 180;
+        u[r * size + c] = -sp * Math.sin(a);
+        v[r * size + c] = -sp * Math.cos(a);
+        su += u[r * size + c]!; sv += v[r * size + c]!; ss += sp; n++;
+        break;
+      }
+    }
+  }
+  if (!n) return null;
+  return { x0, y0, x1, y1, cols: size, rows: size, u, v, meanKmh: ss / n, meanFromDeg: ((Math.atan2(-su, -sv) * 180) / Math.PI + 360) % 360 };
+}
+
+/** Rain or snow zoomed out: the share and the lines from the model's own 2 m temperature and humidity (the same wet-bulb rule). */
+async function precipLineOut(r: RunMetadata, t: Date, mine: number, cachedOnly: boolean) {
+  const vars: SurfaceVariable[] = ['temperature_2m', 'relative_humidity_2m'];
+  const got = await groundPieces(r, t, vars, cachedOnly).catch((err: unknown) => { console.error(err); return null; });
+  if (mine !== fillSeq || S.active.id !== 'precipitation') return;
+  if (!got) { if (!cachedOnly) { setLine(null); precipLayer.setShare(null); } return; }
+  const res = setGroundLine(got.map(({ field, req }) => toGround(field, req.shift)));
+  precipLayer.setShare(res?.share ?? null);
+  if (res?.share) typeInView(res.share);
+  groundAhead(t, vars);
 }

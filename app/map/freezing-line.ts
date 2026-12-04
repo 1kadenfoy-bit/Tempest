@@ -107,3 +107,92 @@ export function levelLine(grid: NodeGrid & { values?: Record<string, number>[] }
   for (let r = 0; r < h; r += 2) for (let c = 0; c < w; c += 2) cells.push({ lon: colLons[c]!, lat: rowLats[r]!, value: temps[r * w + c]! });
   return { lines, cells, share: share ? { merc: m.merc, width: w, height: h, data: share } : null };
 }
+
+/** A field of the model's own 2 m values for one piece of the view, and how far to shift it to where the screen shows it (core/geo/grid-request.ts). */
+export interface GroundPiece {
+  bbox: [number, number, number, number];
+  nx: number;
+  ny: number;
+  /** Rows south to north; NaN off the model's area. */
+  temp: Float32Array;
+  /** 2 m humidity (%), when the model's file has it. */
+  rh?: Float32Array;
+  shift: number;
+}
+
+const mercY = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+
+/**
+ * Zoomed out on the globe (below zoom 4, Dec 4, globe task 8; Kaden: "the
+ * model's own 2 m values"): the same lines and snow share as levelLine, from
+ * the model's own 2 m temperature and humidity on its own ground rather than
+ * from node profiles over the terrain. The 0 °C line is where the 2 m
+ * temperature crosses 0 °C; the snow line where the 2 m wet-bulb falls to
+ * 0.5 °C (the same rule, so the line and the rain/snow colours agree). The
+ * labels carry no height: zoomed out there is no level height to give.
+ * `screen`: west, south, east, north on screen, for In view's temperatures.
+ */
+export function groundLines(pieces: readonly GroundPiece[], kinds: readonly LineKind[], screen: [number, number, number, number]): LineResult {
+  const none = (): LineFeatures => ({ type: 'FeatureCollection', features: [] });
+  const lines: Record<LineKind, LineFeatures> = { '0c': none(), wetbulb: none() };
+  const hasRh = pieces.length > 0 && pieces.every((p) => !!p.rh);
+  const tw = pieces.map((p) => (hasRh ? Float32Array.from(p.temp, (t, i) => wetBulb(t, p.rh![i]!)) : null));
+  for (const [k, p] of pieces.entries()) {
+    const [w, s, e, n] = p.bbox;
+    const toLonLat = (x: number, y: number): [number, number] => [w + ((x + 0.5) / p.nx) * (e - w) + p.shift, s + ((y + 0.5) / p.ny) * (n - s)];
+    const contour = (kind: LineKind, field: ArrayLike<number>, level: number) => {
+      for (const raw of joinSegments(isothermSegments(field, p.nx, p.ny, level))) {
+        if (raw.length < 8) continue; // specks
+        const line = smoothLine(raw, 1.2);
+        const coords: [number, number][] = [];
+        for (let i = 0; i < line.length; i += 2) coords.push(toLonLat(line[i]!, line[i + 1]!));
+        lines[kind].features.push({ type: 'Feature', properties: { label: kind === 'wetbulb' ? 'Snow line' : formatTemp(0) }, geometry: { type: 'LineString', coordinates: coords } });
+      }
+    };
+    if (kinds.includes('0c')) contour('0c', p.temp, 0);
+    if (kinds.includes('wetbulb') && tw[k]) contour('wetbulb', tw[k]!, SNOW_WET_BULB);
+  }
+  // In view: the temperatures on screen (at most about 10,000 cells).
+  const cells: LineResult['cells'] = [];
+  const onScreen = pieces.reduce((a, p) => a + p.nx * p.ny, 0);
+  const stride = Math.max(1, Math.ceil(Math.sqrt(onScreen / 10_000)));
+  for (const p of pieces) {
+    const [w, s, e, n] = p.bbox;
+    for (let j = 0; j < p.ny; j += stride) {
+      const lat = s + ((j + 0.5) / p.ny) * (n - s);
+      if (lat < screen[1] || lat > screen[3]) continue;
+      for (let i = 0; i < p.nx; i += stride) {
+        const lon = w + ((i + 0.5) / p.nx) * (e - w);
+        if (lon + p.shift < screen[0] || lon + p.shift > screen[2]) continue;
+        const t = p.temp[j * p.nx + i]!;
+        if (Number.isFinite(t)) cells.push({ lon, lat, value: t });
+      }
+    }
+  }
+  // The snow share over all the pieces, on one Web Mercator raster (rows north to south), from each pixel's own cell.
+  let share: LineResult['share'] = null;
+  if (hasRh) {
+    const west = Math.min(...pieces.map((p) => p.bbox[0] + p.shift)), east = Math.max(...pieces.map((p) => p.bbox[2] + p.shift));
+    const south = Math.min(...pieces.map((p) => p.bbox[1])), north = Math.max(...pieces.map((p) => p.bbox[3]));
+    const merc: [number, number, number, number] = [(west + 180) / 360, mercY(north), (east + 180) / 360, mercY(south)];
+    const cellsAcross = pieces.reduce((a, p) => a + p.nx, 0);
+    const width = Math.min(1024, cellsAcross * 2), height = Math.min(1024, Math.max(...pieces.map((p) => p.ny)) * 2);
+    const data = new Float32Array(width * height).fill(-1);
+    for (let r = 0; r < height; r++) {
+      const lat = latOf(merc[1] + ((r + 0.5) / height) * (merc[3] - merc[1]));
+      for (let c = 0; c < width; c++) {
+        const lon = west + ((c + 0.5) / width) * (east - west);
+        for (const [k, p] of pieces.entries()) {
+          const [w, s, e, n] = p.bbox;
+          const x = Math.floor(((lon - p.shift - w) / (e - w)) * p.nx), y = Math.floor(((lat - s) / (n - s)) * p.ny);
+          if (x < 0 || y < 0 || x >= p.nx || y >= p.ny) continue;
+          const t = tw[k]![y * p.nx + x]!;
+          if (Number.isFinite(t)) data[r * width + c] = shareFromWetBulb(t);
+          break;
+        }
+      }
+    }
+    share = { merc, width, height, data };
+  }
+  return { lines, cells, share };
+}

@@ -84,9 +84,9 @@ export function catalogue(): Catalogue {
 }
 
 /**
- * The weather's area while the weather colours stay over BC (app/weather/
- * fills.ts's BC_BOX, until task 8). Auto starts with it until the map first
- * comes to rest; from then on it asks with the box on screen.
+ * BC: the box Auto starts with until the map first comes to rest; from then
+ * on it asks with the box on screen. (Until Dec 4, task 8, the weather colours
+ * were also drawn inside this box only; now they cover the whole screen.)
  */
 export const WEATHER_BOX: Box = [-139.1, 48.2, -114, 60];
 

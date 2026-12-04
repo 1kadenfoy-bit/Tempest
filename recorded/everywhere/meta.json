@@ -1,0 +1,19 @@
+{
+  "name": "everywhere",
+  "description": "Seymour, zoomed out to the globe and across the 180° line, for weather everywhere (globe task 8)",
+  "now": "2026-12-04T21:05:00.000Z",
+  "recordedAt": "2026-12-04T21:05:00.000Z",
+  "recordedWith": "the tour (tools/record/tour.spec.ts) and every browser test (RECORD)",
+  "spots": [
+    {
+      "name": "Mt Seymour",
+      "lat": 49.3895,
+      "lng": -122.948
+    }
+  ],
+  "layers": [
+    "precipitation",
+    "temperature",
+    "wind"
+  ]
+}

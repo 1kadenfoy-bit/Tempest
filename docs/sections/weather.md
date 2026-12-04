@@ -24,7 +24,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/` |
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
 | Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
-| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts` |
+| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts` |
 
 ## Connection points
 
@@ -57,6 +57,29 @@ as a grid of cells over its box so it bends with the ball
 same everywhere, so a colour is worked out the same way flat, in 3D and on the
 globe. A new fill draws its boxes through `GridSurface` and gets this for free.
 `e2e/globe.spec.ts` checks where the colours land.
+
+## Weather everywhere (Dec 4, globe task 8)
+
+- **No box.** The fills cover whatever is on screen, from the models Auto
+  picks there. The grid for a view comes from `gridRequests` in
+  `core/geo/grid-request.ts`: below zoom 4 its cells grow (0.125° to 1°, about
+  2.5 screen points each at the view's latitude), each the mean of the model's
+  cells inside it; a view across the 180° line is two pieces, each drawn
+  where the screen shows it (`shift`).
+- **Zoomed out, below zoom 4 (Weather rule 2):** temperature and wind are the
+  model's own 2 m temperature and 10 m wind from the map files
+  (`adapters/openmeteo-maps/surface-field.ts`), drawn by
+  `render/grid-gl/model-ground-layer.ts` one colour per cell (finished values
+  are never blended between cells). The lines and the rain/snow share come
+  from the same 2 m values (`groundLines` in `app/map/freezing-line.ts`). No
+  point-service calls for the map there. Zoom 4 and closer: the terrain
+  layers and their 5 × 5 nodes, as before (`GROUND_BELOW` in
+  `app/weather/fills.ts`). With saved data only, the saved area's profiles
+  are used at any zoom.
+- **Wide reads** use 64 kB blocks (`render/openmeteo-starter/om-reader.ts`):
+  a third of the Earth's wind is about 45 requests and 2.6 MB.
+- `e2e/everywhere.spec.ts` (recorded set "everywhere") checks the zoomed-out
+  temperature and its 0 °C line, and the two pieces across the 180° line.
 
 ## Ideas waiting
 

@@ -59,19 +59,55 @@ export async function readNativeBox(model: string, fileUrl: string, variables: s
   return { model, ranges, values };
 }
 
-/** Resample model cells onto a regular latitude/longitude grid (rows south to north). */
-export function regridNative(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number): Float32Array {
+/**
+ * Resample model cells onto a regular latitude/longitude grid (rows south to
+ * north). `mean`: for the coarse grids of the globe zoomed out (task 8), each
+ * cell is the mean of the model cells inside it, so the picture does not
+ * speckle from picking one model cell in ten; otherwise the model cells are
+ * blended linearly, as before.
+ */
+export function regridNative(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number, mean = false, missing = 0): Float32Array {
   const grid = GridFactory.create(domainFor(box.model).grid, box.ranges);
   const src = box.values[variable];
   const [w, s, e, n] = bbox;
   const dst = new Float32Array(nx * ny);
   if (!src || !src.length) return dst;
+  if (mean) return meanRegrid(grid, src, bbox, nx, ny, dst, missing);
   for (let j = 0; j < ny; j++) {
     const lat = s + ((j + 0.5) / ny) * (n - s);
     for (let i = 0; i < nx; i++) {
       const lon = w + ((i + 0.5) / nx) * (e - w);
       const val = grid.getLinearInterpolatedValue(src, lat, lon);
-      dst[j * nx + i] = Number.isFinite(val) ? val : 0;
+      dst[j * nx + i] = Number.isFinite(val) ? val : missing;
+    }
+  }
+  return dst;
+}
+
+/** Each cell the mean of the model cells inside it; a cell holding none is blended linearly. */
+function meanRegrid(grid: ReturnType<typeof GridFactory.create>, src: Float32Array, bbox: [number, number, number, number], nx: number, ny: number, dst: Float32Array, missing: number): Float32Array {
+  const [w, s, e, n] = bbox;
+  const sum = new Float64Array(nx * ny);
+  const count = new Uint32Array(nx * ny);
+  const kx = nx / (e - w), ky = ny / (n - s);
+  grid.forEachPoint((p) => {
+    const v = src[p.index]!;
+    if (!Number.isFinite(v)) return;
+    let lon = p.lon;
+    if (lon < w) lon += 360;
+    else if (lon >= e) lon -= 360;
+    const i = Math.floor((lon - w) * kx), j = Math.floor((p.lat - s) * ky);
+    if (i < 0 || j < 0 || i >= nx || j >= ny) return;
+    const k = j * nx + i;
+    sum[k] = sum[k]! + v;
+    count[k] = count[k]! + 1;
+  });
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      if (count[k]) { dst[k] = sum[k]! / count[k]!; continue; }
+      const val = grid.getLinearInterpolatedValue(src, s + ((j + 0.5) / ny) * (n - s), w + ((i + 0.5) / nx) * (e - w));
+      dst[k] = Number.isFinite(val) ? val : missing;
     }
   }
   return dst;
@@ -97,9 +133,10 @@ export async function readRegularGrid(
   nx: number,
   ny: number,
   stepHours = 1,
+  mean = false,
 ): Promise<Record<string, Float32Array>> {
   const box = await readNativeBox(model, fileUrl, variables, bbox, stepHours);
-  return Object.fromEntries(variables.map((v) => [v, regridNative(box, v, bbox, nx, ny)]));
+  return Object.fromEntries(variables.map((v) => [v, regridNative(box, v, bbox, nx, ny, mean)]));
 }
 export { coveringRanges } from './om-reader';
 

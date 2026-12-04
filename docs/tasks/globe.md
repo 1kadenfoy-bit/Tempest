@@ -153,7 +153,7 @@ MapLibre GL JS 6.18 (installed) can draw a globe (`projection: {type:
 | What | Where |
 | --- | --- |
 | The map's bounds and smallest zoom | `app/map/setup.ts` |
-| The weather box (`BC_BOX`) | `app/weather/fills.ts` |
+| The weather box (`BC_BOX`) | `app/weather/fills.ts` (lifted Dec 4, task 8) |
 | The search box | `core/search/search.ts` |
 | The Pacific time zone | 9 files (`grep -rn America/Vancouver`) |
 | The map regions | `tools/regions.json` |
@@ -557,7 +557,8 @@ Each block after the number is what to paste after the starter prompt.
     the world, and they show under every layer (rule 26).
   - **Look:** keep Maps rules 18, 20, 23 and 24.
   - **Speed:** check `?perf` on the iPhone.
-- [ ] **8. Weather everywhere** (Weather on the map; Opus).
+- [x] **8. Weather everywhere** (Weather on the map; Opus).
+  Done Dec 4, 2026 (Weather rule 2: below zoom 4, the model's own 2 m values).
   From docs/tasks/globe.md. Lift the BC box (BC_BOX) so the weather colours
   cover whatever is on screen, from the models task 6 picks.
   - **Coarser grids when zoomed out.** core/geo/grid-request.ts stops at

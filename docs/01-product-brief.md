@@ -11,7 +11,7 @@ Open it, check the conditions that matter for the day, close it.
 - **Who it is for:** Kaden. It may be shared with friends. It will never be sold.
 - **Activities, in priority order:** general weather, ski touring, hiking, paddling, running.
 - **Model:** a Windy-style topo map with one weather layer on top, and only the layers this use needs.
-- **Where:** online everywhere; offline only for areas saved by hand. Since Dec 3 the map is to cover the whole world on a globe, with BC keeping all its detail, and the app picks the best source for the place and time being looked at (`docs/tasks/globe.md`). Since Dec 4 the map is a globe from Protomaps' hosted map, for the whole world; the weather still covers BC only until the weather everywhere task. Saved areas keep the map for BC only (Protomaps' terms forbid keeping copies of its hosted map); outside BC they keep the weather.
+- **Where:** online everywhere; offline only for areas saved by hand. Since Dec 3 the map is to cover the whole world on a globe, with BC keeping all its detail, and the app picks the best source for the place and time being looked at (`docs/tasks/globe.md`). Since Dec 4 the map is a globe from Protomaps' hosted map, for the whole world; since Dec 4 (globe task 8) the weather colours cover the whole screen anywhere on it too. Saved areas keep the map for BC only (Protomaps' terms forbid keeping copies of its hosted map); outside BC they keep the weather.
 - **Not in scope:** location tracking, background activity, push alerts, accounts, a backend server. The app runs only while open.
 - **Separate from the Windy terrain-temperature plugin.** That plugin's temperature method carries over (`docs/reference/windy-plugin/`).
 
