@@ -16,12 +16,14 @@ const shownOf = (set: Record<string, string | boolean>): RadarShown => (['type',
 export function radarReadout(pin: PinData, now = new Date()): Readout {
   const r = pin.radar;
   const note = r?.time ? `radar · ${formatMinutesAgo(r.time, now)}` : undefined;
+  if (r?.point === 'outside') return { value: 'Outside radar range' };
   if (!r || !r.frames.length) return { value: r?.point === 'offline' ? 'Radar needs a connection' : '…' };
   return { value: pointText(r.point), note };
 }
 
-export function pointText(p: RadarPoint | null | 'error' | 'offline'): string {
+export function pointText(p: RadarPoint | null | 'error' | 'offline' | 'outside'): string {
   if (p === null) return '…';
+  if (p === 'outside') return 'Outside radar range';
   if (p === 'offline') return 'Radar needs a connection';
   if (p === 'error') return 'Radar not reachable';
   if (p.covered === false) return 'Outside radar range';
@@ -83,7 +85,7 @@ export function drawFrames(ctx: CanvasRenderingContext2D, w: number, h: number, 
     ctx.font = '400 12px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(pin.radar?.point === 'offline' ? 'Radar needs a connection' : 'Finding the radar frames…', w / 4, h / 2);
+    ctx.fillText(pin.radar?.point === 'offline' ? 'Radar needs a connection' : pin.radar?.point === 'outside' ? 'No radar here: outside the radars’ area' : 'Finding the radar frames…', w / 4, h / 2);
   }
 }
 

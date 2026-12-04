@@ -26,7 +26,7 @@ import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/fo
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
-import { loadPinGround, loadRun, loadSeries, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
+import { loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
@@ -248,6 +248,7 @@ const renderPlace = (p: PinState) => {
   if (where !== lastPlace) {
     lastPlace = where;
     alertsAt(p.lat, p.lng);
+    pastMoved();
     S.air.pinMoved();
     scheduleRadarPin();
     clearTimeout(seriesTimer);

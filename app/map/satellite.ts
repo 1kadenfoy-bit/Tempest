@@ -24,6 +24,8 @@ interface SatelliteManifest {
   year: number;
   tileSize: number;
   maxzoom: number;
+  /** The ground the picture covers (BC), west, south, east, north. */
+  bbox?: BBox;
   files: { file: string; minzoom: number; maxzoom: number; tile: [number, number, number] | null; areas?: { name: string; bbox: BBox }[]; bbox?: BBox }[];
 }
 
@@ -46,6 +48,7 @@ function load() {
         ? f.areas.map((a) => ({ file: f.file, minzoom: f.minzoom, maxzoom: f.maxzoom, tile: f.tile, bbox: a.bbox, bytes: 0 }))
         : [{ file: f.file, minzoom: f.minzoom, maxzoom: f.maxzoom, tile: f.tile, ...(f.bbox ? { bbox: f.bbox } : {}), bytes: 0 }]));
       year = manifest.year;
+      extent = manifest.bbox ?? null;
       return { manifest, entries };
     })
     .catch(() => null);
@@ -76,6 +79,15 @@ async function enlarge(parent: ArrayBuffer, scale: number, dx: number, dy: numbe
     return null;
   }
 }
+
+/**
+ * The ground the picture covers (its manifest's box), or null
+ * until its files are listed. The map asks for no tile outside it (globe task
+ * 10: Satellite shows only where its picture exists; a world picture from the
+ * same maker, EOX, is a later source).
+ */
+export function satelliteBounds(): BBox | null { return extent; }
+let extent: BBox | null = null;
 
 /** The year the satellite picture was taken, or null until its files are listed. */
 export const satelliteYear = () => year;
@@ -122,7 +134,7 @@ export function addSatellite(map: MapLibreMap): void {
         return { data: new ArrayBuffer(0) };
       });
     }
-    map.addSource(SOURCE, { type: 'raster', tiles: [`${PROTOCOL}://{z}/{x}/{y}`], tileSize: m.manifest.tileSize, minzoom: 0, maxzoom: m.manifest.maxzoom, attribution: m.manifest.attribution });
+    map.addSource(SOURCE, { type: 'raster', tiles: [`${PROTOCOL}://{z}/{x}/{y}`], tileSize: m.manifest.tileSize, minzoom: 0, maxzoom: m.manifest.maxzoom, ...(extent ? { bounds: extent } : {}), attribution: m.manifest.attribution });
     const below = map.getLayer('terrain_under') ? 'terrain_under' : undefined;
     // The game-style colour (app/map/look.ts); the sun look dims it at night.
     map.addLayer({ id: SATELLITE_LAYER, type: 'raster', source: SOURCE, layout: { visibility: 'none' }, paint: satelliteLook(0) as never }, below);

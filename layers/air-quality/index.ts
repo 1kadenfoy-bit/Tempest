@@ -144,6 +144,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
 function aqhiCards(s: AirState, t: Date): Card[] {
   const a = s.aqhi;
   if (a === 'error') return [{ kind: 'status', icon: 'info', text: 'ECCC’s Air Quality Health Index could not be reached' }];
+  if (a === 'outside') return [{ kind: 'status', icon: 'info', text: 'No Air Quality Health Index here', note: 'ECCC issues the AQHI for places in Canada.' }];
   if (!a) return [{ kind: 'status', icon: 'info', text: 'Loading the Air Quality Health Index…' }];
   const cards: Card[] = [];
   const o = a.observed;
@@ -171,6 +172,7 @@ function aqhiCards(s: AirState, t: Date): Card[] {
 
 function fireCards(s: AirState, t: Date, now: Date): Card[] {
   if (!s.firesShown) return [];
+  if (!s.firesCovered) return [{ kind: 'status', icon: 'info', text: 'No fire list here', note: 'BC Wildfire Service’s fires cover British Columbia only.' }];
   if (!s.fires) return [{ kind: 'status', icon: 'info', text: 'Loading BC Wildfire Service’s fires…' }];
   const at = s.pin;
   if (!at) return [];
@@ -223,7 +225,7 @@ export function details(ctx: DetailContext): Card[] {
     if (rows.length) cards.push({ kind: 'expandable', title: 'Hour by hour', caption: `${whatLong(s)}, µg/m³, at the pin`, header: ['Hour', 'µg/m³', 'From'], rows });
   }
   const a = s.aqhi;
-  if (a && a !== 'error' && a.forecast?.hours.length) {
+  if (a && a !== 'error' && a !== 'outside' && a.forecast?.hours.length) {
     cards.push({
       kind: 'expandable', title: 'AQHI forecast, as issued', caption: `${a.forecast.station} · issued ${formatDateTime(a.forecast.published)} by ECCC`,
       header: ['Hour', 'AQHI', 'Risk'], rows: a.forecast.hours.map((x) => { const sh = aqhiShown(x.value); return [formatCursorTime(x.time), sh.text, sh.risk]; }),

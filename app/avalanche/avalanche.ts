@@ -8,15 +8,20 @@
 //
 // No v8 design exists for this layer: the panels reuse the grow panel, groups,
 // rows and notes of the other panels.
+//
+// Each source is asked only where its declared area (Canada) reaches the
+// screen (globe task 10): elsewhere nothing is asked, nothing is drawn and the
+// grey map shows.
 import './avalanche.css';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
-  BANDS, BAND_NAMES, DANGER_COLOURS, avalancheData, titleParts, bulletinAt, dayAt, inkOn, mapValue, ratingLabel, setAvalancheData,
+  BANDS, BAND_NAMES, DANGER_COLOURS, avalancheData, avalanchePin, setAvalancheOutside, titleParts, bulletinAt, dayAt, inkOn, mapValue, ratingLabel, setAvalancheData,
   type BandChoice, type Bulletin, type DangerValue, type FieldReport,
 } from '../../core/avalanche/danger';
 import { formatDateTime, formatRelative, formatWhen } from '../../core/units/format';
 import { areasUrl, parseAreas, parseProducts, productsUrl, source as forecastSource } from '../../adapters/avalanche-canada/forecasts';
 import { parseSubmissions, photoAt, source as minSource, submissionsUrl } from '../../adapters/avalanche-canada/min';
+import { areaContains, boxOfBounds, touches } from '../../core/sources/area';
 import { failureReason, fetchKept, keptAnswer } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import { closePanel, openPanel } from '../shell/panel';
@@ -221,6 +226,14 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     ates.recolour(t);
   }
 
+  /** Whether Avalanche Canada's area reaches the screen or holds the pin: only then are its bulletins asked for. */
+  function forecastsHere(): boolean {
+    const pin = avalanchePin();
+    const here = touches(forecastSource.area, boxOfBounds(map.getBounds())) || (!!pin && areaContains(forecastSource.area, pin.lon, pin.lat));
+    setAvalancheOutside(!here);
+    return here;
+  }
+
   /** The layer is on screen (or not), at this cursor time. */
   function update(isActive: boolean, t: Date | null) {
     const was = active;
@@ -231,8 +244,9 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
       if (was) { showMarkers([]); paint(); }
       return;
     }
-    void loadForecasts();
-    void loadReports();
+    // Asked only where Canada is on screen.
+    if (forecastsHere()) void loadForecasts();
+    if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); else showMarkers([]);
     paint();
   }
 
@@ -441,6 +455,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   function ageLine(lon: number, lat: number): { text: string; stale: boolean } {
     const d = avalancheData();
     if (!d) {
+      if (!forecastsHere()) return { text: 'Avalanche Canada forecasts Canada only', stale: false };
       if (loading) return { text: 'Loading Avalanche Canada…', stale: false };
       if (!online()) return { text: 'Saved data only is on · no avalanche copy kept yet', stale: true };
       return { text: `Avalanche Canada did not answer (${lastFailure ?? 'not asked yet'}) · tap to retry`, stale: true };
@@ -458,5 +473,5 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Ask again now (a tap on the top bar's line after a failure). */
   const retry = () => { reports = null; void loadForecasts(true); void loadReports(); ates.retry(); };
   const needsRetry = () => !avalancheData() || showingKept;
-  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => void loadForecasts(), atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { void loadForecasts(); void loadReports(); paint(); }, close: closePanel };
+  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { if (forecastsHere()) void loadForecasts(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { if (forecastsHere()) void loadForecasts(); if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); paint(); }, close: closePanel };
 }

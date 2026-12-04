@@ -14,7 +14,8 @@ import type { Box } from '../../core/sources/area';
 import { MODELS, fetchPointSeries } from '../../adapters/openmeteo-maps/point-series';
 import { fetchRunMetadata, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { fetchApiRun } from '../../adapters/openmeteo-api/point-series';
-import { fetchObserved } from '../../adapters/eccc-geomet/hrdpa';
+import { fetchObserved, source as observedSource } from '../../adapters/eccc-geomet/hrdpa';
+import { areaContains as areaHolds, boxOfBounds, touches } from '../../core/sources/area';
 import * as precip from '../../layers/precipitation';
 import { wind, WIND_NEEDS } from '../../layers/wind';
 import { airQuality } from '../../layers/air-quality';
@@ -56,11 +57,27 @@ export const modelsFor = (l: LayerSlots, chain: readonly ModelId[] = S.viewChain
  * when the view goes round the Earth (the globe zoomed out).
  */
 export function viewBox(): Box {
-  const b = S.map.getBounds();
-  const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
-  const s = Math.max(-90, b.getSouth()), n = Math.min(90, b.getNorth());
-  if (b.getEast() - b.getWest() >= 359) return [-180, s, 180, n];
-  return [wrap(b.getWest()), s, wrap(b.getEast()), n];
+  return boxOfBounds(S.map.getBounds());
+}
+
+/**
+ * Whether observed past precipitation exists where the scrubber looks (globe
+ * task 10): it is Canadian (ECCC's analysis), so it is read at the pin when
+ * the pin is in Canada, and with no pin where the screen touches Canada.
+ */
+export function observedHere(): boolean {
+  const p = S.pin?.get();
+  if (p) return areaHolds(observedSource.area, p.lng, p.lat);
+  return !S.map || touches(observedSource.area, S.viewBox ?? viewBox());
+}
+/** The scrubber's past as last built: when it changes (the pin or the map crossed the border), the time line is built again. */
+let pastWas = true;
+export function pastMoved(): void {
+  if (S.usingSaved || observedHere() === pastWas || !S.timeline) return;
+  if (S.active.frames || S.active.id === airQuality.id) return;
+  rebuildTimeline();
+  app.renderRunAge();
+  void app.updateFills();
 }
 
 /** A run counts as missing when it is too old (task 6; core/time/run-age.ts). Saved runs keep their age instead. */
@@ -79,6 +96,9 @@ export function viewSettled(): void {
   if (!S.map) return;
   const box = viewBox();
   S.viewBox = box;
+  pastMoved();
+  // The Map layer's line names the satellite picture, which is BC's: it says so where there is none.
+  if (S.active.mapOnly) app.renderRunAge();
   const next = S.usingSaved ? S.viewChain : autoChain(box, S.viewChain[0]);
   const choice = modelChoice(S.active);
   // A model chosen by hand that no longer holds the screen (or holds it again) changes the time line too.
@@ -173,13 +193,19 @@ export function rebuildTimeline(pinOnly = false) {
   if (pinOnly) return;
   S.run = S.timeline.segments[0] ? S.runs[S.timeline.segments[0].model as ModelId] ?? null : null;
   // The week's past, hour by hour, before the forecast's first step: the pin
-  // has it (earlier runs, observed precipitation), the map does not.
+  // has it (earlier runs, observed precipitation), the map does not. Outside
+  // Canada the scrubber starts at the model's first hour (globe task 10):
+  // observed past precipitation is Canadian.
   const firstStep = S.timeline.steps[0];
-  S.pastSteps = firstStep && !S.usingSaved ? Array.from({ length: PAST_HOURS }, (_, k) => new Date(firstStep.getTime() - (PAST_HOURS - k) * 3_600_000)) : [];
+  pastWas = observedHere();
+  S.pastSteps = firstStep && !S.usingSaved && pastWas ? Array.from({ length: PAST_HOURS }, (_, k) => new Date(firstStep.getTime() - (PAST_HOURS - k) * 3_600_000)) : [];
+  // For tests: how many hours of past the scrubber reaches (0 outside Canada).
+  document.body.dataset.pastSteps = String(S.pastSteps.length);
   // An observed layer (radar): the one cursor steps through its frames instead.
   if (S.active.frames) { app.setFrameSteps(); return; }
   // Air quality: its source's own hours.
-  if (S.active.id === airQuality.id) { S.cursor.setSteps(S.air.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
+  // Outside ECCC's area it has no hours: the cursor steps through the forecast's, so the time and the details still work.
+  if (S.active.id === airQuality.id) { S.cursor.setSteps(S.air.outside() ? S.timeline.steps : S.air.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
   S.cursor.setSteps([...S.pastSteps, ...S.timeline.steps], S.cursor.time ?? new Date());
   S.scrubber.setTimeline({
     // The Map layer has no weather: the time bar moves the time only, so no model hand-overs are marked.
@@ -224,6 +250,8 @@ const observedKept = new Map<string, Awaited<ReturnType<typeof fetchObserved>>>(
 export async function loadObserved() {
   const p = S.pin?.get();
   if (!p || S.usingSaved) return;
+  // ECCC's analysis is asked only inside Canada (globe task 10).
+  if (!areaHolds(observedSource.area, p.lng, p.lat)) { if (S.observed) { S.observed = undefined; observedFor = ''; app.scheduleDetails(); app.refreshSummary(); } return; }
   const now = new Date();
   const key = `${p.lat.toFixed(3)},${p.lng.toFixed(3)}|${Math.floor(now.getTime() / 21_600_000)}`;
   if (key === observedFor) return;

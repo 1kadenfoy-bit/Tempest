@@ -8,6 +8,11 @@
 // earlier runs it keeps, to 72 h ahead; CAMS: two days back to about 4½
 // days ahead), so the one cursor steps through them while it is shown.
 //
+// Each source is asked only inside its declared area (globe task 10): ECCC's
+// smoke forecast where Canada and the US are on screen, the AQHI for pins in
+// Canada, BC Wildfire's fires where British Columbia is on screen. Elsewhere
+// nothing is asked and nothing is drawn (CAMS global reaches everywhere).
+//
 // Online only. Asked politely: one question at a time per kind, the map's
 // box snapped to whole degrees and kept in memory, ECCC's hours asked again
 // every 10 minutes, the AQHI every 15, the fires every 30.
@@ -21,6 +26,8 @@ import { formatWhen } from '../../core/units/format';
 import * as raqdps from '../../adapters/eccc-geomet/raqdps';
 import * as cams from '../../adapters/openmeteo-air/cams';
 import * as aqhi from '../../adapters/eccc-aqhi/aqhi';
+import { areaContains, boxOfBounds, touches } from '../../core/sources/area';
+import { source as firesSource } from '../../adapters/bc-wildfire/fires';
 import { failureReason, fetchKept } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import type { SourceRow } from '../shell/model-menu';
@@ -62,6 +69,8 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   const chosen = (): AirSourceId => (opts.sourceId() === 'cams' ? 'cams' : 'eccc');
   const src = () => sourceFor(chosen(), opts.settings().shown !== 'all');
   const variable = () => src().variable;
+  /** ECCC's smoke forecast is asked only where its area reaches the screen; CAMS global reaches everywhere. */
+  const ecccHere = () => chosen() !== 'eccc' || touches(raqdps.source.area, boxOfBounds(map.getBounds()));
 
   const fires = setupFires(map, {
     theme: opts.theme,
@@ -85,6 +94,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
       setSteps(cams.stepsFor(block ? { times: block.times, values: block.values.pm2_5 ?? [] } : null, new Date()));
       return;
     }
+    if (!ecccHere()) { setSteps([]); return; }
     const layer = raqdps.LAYERS[variable() as raqdps.RaqdpsVariable];
     const had = ecccTimes.get(layer);
     if (had && !force && Date.now() - had.at < TIMES_TTL) { setSteps(raqdps.stepsFor(had.times, new Date())); return; }
@@ -133,6 +143,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   }
 
   function ecccField(t: Date): Promise<GridField | null> | null {
+    if (!ecccHere()) return null;
     const times = timesNow();
     const run = times ? raqdps.runFor(times, t) : null;
     const box = raqdps.boxFor(viewBox(), LIMIT);
@@ -210,6 +221,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
     const p = opts.pin();
     if (!p) return;
     const s = src();
+    if (s.id === 'eccc' && !areaContains(raqdps.source.area, p.lon, p.lat)) { pinKey = ''; setAirState({ series: null, problem: 'ECCC’s smoke forecast covers Canada and the US only' }); opts.onData(); return; }
     if (!online()) { setAirState({ series: null, problem: 'Air quality needs a connection' }); return; }
     const times = s.id === 'eccc' ? timesNow() : null;
     if (s.id === 'eccc' && !times) return;
@@ -248,9 +260,12 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   // ---- AQHI, as issued ---------------------------------------------------------------
   let aqhiKey = '';
   let aqhiAt = 0;
+  const aqhiHere = (p: { lat: number; lon: number }) => areaContains(aqhi.source.area, p.lon, p.lat);
   async function loadAqhi() {
     const p = opts.pin();
     if (!p) return;
+    // ECCC issues the AQHI for Canada: elsewhere nothing is asked.
+    if (!aqhiHere(p)) { aqhiKey = ''; setAirState({ aqhi: 'outside' }); document.body.dataset.airAqhi = 'outside'; opts.onData(); return; }
     const key = `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
     if (key === aqhiKey && Date.now() - aqhiAt < AQHI_TTL) return;
     aqhiKey = key;
@@ -279,15 +294,20 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   // ---- The layer on screen ------------------------------------------------------------
   function sync() {
     const s = opts.settings();
-    fires.update(active && s.fires !== false, s.perimeters !== false, cursor);
-    setAirState({ firesShown: s.fires !== false });
+    const p = opts.pin();
+    fires.update(active && s.fires !== false, s.perimeters !== false, cursor, touches(firesSource.area, boxOfBounds(map.getBounds())));
+    setAirState({ firesShown: s.fires !== false, firesCovered: !p || areaContains(firesSource.area, p.lon, p.lat) });
   }
 
+  let hereWas = true;
   /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
   function update(isActive: boolean, t: Date | null, moving = false) {
     const was = active;
     active = isActive;
     cursor = t;
+    // The screen crossed the edge of ECCC's area: the old fill goes, the top bar's line and the pin follow.
+    const here = ecccHere();
+    if (active && here !== hereWas) { hereWas = here; fill.setFields([]); pinKey = ''; opts.onData(); }
     const p = opts.pin();
     setAirState({ source: src(), cursor: t, pin: p ? { lat: p.lat, lon: p.lon } : null });
     sync();
@@ -308,6 +328,8 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
     update,
     /** The source's hours, for the cursor (empty until known). */
     steps: () => steps,
+    /** True when the chosen source's area does not reach the screen: it has no hours here, the cursor steps through the forecast's. */
+    outside: () => !ecccHere(),
     /** The time line's cursor time moved without a fill update (the readout reads it). */
     setCursor(t: Date | null) { cursor = t; setAirState({ cursor: t }); },
     pinMoved() { if (active) { void loadPin(); void loadAqhi(); } },
@@ -329,6 +351,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
     ageLine(): { text: string; stale: boolean } {
       const s = src();
       if (!online()) return { text: 'Air quality needs a connection', stale: true };
+      if (s.id === 'eccc' && !ecccHere()) return { text: 'ECCC’s smoke forecast covers Canada and the US only', stale: false };
       if (s.id === 'eccc') {
         const run = timesNow()?.runs.at(-1);
         if (!run) return failure ? { text: `ECCC did not answer (${failure}) · tap to retry`, stale: true } : { text: 'Finding ECCC’s air quality runs…', stale: false };

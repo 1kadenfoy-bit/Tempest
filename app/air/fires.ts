@@ -160,12 +160,13 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
   }
 
   /** Shown (layer on and the switch on), at this cursor time. */
-  function update(isShown: boolean, perim: boolean, t: Date | null) {
+  /** `here`: BC Wildfire's area (BC) reaches the screen; where it does not, nothing is asked (globe task 10). */
+  function update(isShown: boolean, perim: boolean, t: Date | null, here = true) {
     const changed = isShown !== shown || perim !== showPerimeters || t?.getTime() !== cursor?.getTime();
     shown = isShown;
     showPerimeters = perim;
     cursor = t;
-    if (shown) void load();
+    if (shown && here) void load();
     if (changed) draw();
   }
 

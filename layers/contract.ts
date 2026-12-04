@@ -38,8 +38,8 @@ export interface RadarAtPin {
   frames: Date[];
   /** The frame the cursor is on. */
   time: Date | null;
-  /** That frame at the pin: null while asking, 'error' when the source did not answer, 'offline' with no signal. */
-  point: RadarPoint | null | 'error' | 'offline';
+  /** That frame at the pin: null while asking, 'error' when the source did not answer, 'offline' with no signal, 'outside' where the source's area does not reach the screen (globe task 10). */
+  point: RadarPoint | null | 'error' | 'offline' | 'outside';
 }
 
 /** A legend drawn by the image's source, in its own colours (an image layer never recolours). */

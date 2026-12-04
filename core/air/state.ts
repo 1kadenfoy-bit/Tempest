@@ -57,9 +57,12 @@ export interface AirState {
   series: PointSeries | null;
   /** Why there is no series, in plain words, or null. */
   problem: string | null;
-  aqhi: AqhiNear | null | 'error';
+  /** 'outside': the pin is outside Canada, where ECCC issues the AQHI (nothing is asked; globe task 10). */
+  aqhi: AqhiNear | null | 'error' | 'outside';
   fires: { list: Fire[]; fetchedAt: Date; kept: boolean } | null;
   firesShown: boolean;
+  /** False when the pin is outside British Columbia, where BC Wildfire Service's fires are (nothing is asked there). */
+  firesCovered: boolean;
   /** Values on screen (for the In view line), with each cell's place. */
   view: { lon: number; lat: number; value: number }[];
   cursor: Date | null;
@@ -67,7 +70,7 @@ export interface AirState {
 }
 
 let state: AirState = {
-  source: null, run: null, fetchedAt: null, series: null, problem: null, aqhi: null, fires: null, firesShown: true, view: [], cursor: null, pin: null,
+  source: null, run: null, fetchedAt: null, series: null, problem: null, aqhi: null, fires: null, firesShown: true, firesCovered: true, view: [], cursor: null, pin: null,
 };
 
 export function airState(): AirState { return state; }

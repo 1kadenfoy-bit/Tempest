@@ -100,3 +100,16 @@ export function union(name: string, ...areas: Area[]): Area {
   if (areas.some((a) => a.world)) return { ...WORLD, name };
   return { name, rings: areas.flatMap((a) => a.rings) };
 }
+
+/**
+ * The box a map screen shows, from its edges (west, east, south, north). The west
+ * runs past the east when the view crosses the 180° line, and the whole width
+ * when the view goes round the Earth (the globe zoomed out). Globe task 10: a
+ * layer asks its sources only when their area touches this box.
+ */
+export function boxOfBounds(b: { getWest(): number; getEast(): number; getSouth(): number; getNorth(): number }): Box {
+  const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+  const s = Math.max(-90, b.getSouth()), n = Math.min(90, b.getNorth());
+  if (b.getEast() - b.getWest() >= 359) return [-180, s, 180, n];
+  return [wrap(b.getWest()), s, wrap(b.getEast()), n];
+}
