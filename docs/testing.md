@@ -278,6 +278,14 @@ weather. Taking the globe code out makes the checks fail (tried Dec 3).
 - **Three of the four tests failing on main (Nov 27) failed for one reason:**
   the recording was missing what they read (above). Not an app bug; green
   since the Nov 28 set.
+- **Open (Dec 4): the wind streaks sometimes stop for good on the build
+  machine.** `e2e/wind.spec.ts:50` (the streaks moving again after the app is
+  shown) failed in 3 of 5 runs of main and 2 of 4 of the globe branch, one
+  test at a time. When it fails, the streak layer is gone from the map, though
+  the app still holds it, so nothing draws it again. Nothing in the app
+  removes it on purpose; the cause was not found (with a recorder attached it
+  passed every time). Worth a look in an Effects round: a phone could lose the
+  streaks the same way.
 - **The effects lab's "paused" check** counted redraws from a terrain piece
   arriving late on GitHub's slower machines. The check now starts once the
   map has every piece in view; it still allows at most 2 frames.
