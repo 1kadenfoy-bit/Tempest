@@ -280,8 +280,8 @@ weather. Taking the globe code out makes the checks fail (tried Dec 3).
   since the Nov 28 set.
 - **Open (Dec 4): the wind streaks sometimes stop for good on the build
   machine.** `e2e/wind.spec.ts:50` (the streaks moving again after the app is
-  shown) failed in 3 of 5 runs of main and 2 of 4 of the globe branch, one
-  test at a time. When it fails, the streak layer is gone from the map, though
+  shown) failed in 3 of 6 runs of main and 3 of 4 of the globe branch (some one
+  test at a time). When it fails, the streak layer is gone from the map, though
   the app still holds it, so nothing draws it again. Nothing in the app
   removes it on purpose; the cause was not found (with a recorder attached it
   passed every time). Worth a look in an Effects round: a phone could lose the
