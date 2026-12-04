@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PM25_STOPS, aqhiShown, pm25Position, pm25Ramp } from './pm25';
 import { rampColor } from '../color/ramp';
 import { airIndex, airValue, aqhiForecastAt } from './state';
-import { bcDate, directionTo, fireTitle, issuedDate, type Fire } from './fires';
+import { placeDate, directionTo, fireTitle, issuedDate, type Fire } from './fires';
 
 describe('PM2.5 scale', () => {
   it('holds ECCC’s colour at each breakpoint and draws nothing under 1 µg/m³', () => {
@@ -42,7 +42,7 @@ describe('fire helpers', () => {
     expect(issuedDate('2026-07-24Z')).toBe('2026-07-24');
     expect(issuedDate(null)).toBeNull();
     // 06:00 UTC on Aug 10 is still Aug 9 in BC.
-    expect(bcDate(new Date('2026-08-10T06:00:00Z'))).toBe('2026-08-09');
+    expect(placeDate(new Date('2026-08-10T06:00:00Z'))).toBe('2026-08-09');
   });
   it('names a fire and a direction', () => {
     const f = { id: 'K61186', name: 'K61186', place: 'Pasayten River' } as Fire;

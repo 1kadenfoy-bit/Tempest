@@ -143,7 +143,11 @@ test('the phone’s time zone does not change the times or days shown', async ({
     await other.click('#sheet-handle');
     await expect(other.locator('body')).toHaveAttribute('data-details', 'ready');
     const inTokyo = { ...(await readings(other)), cards: await other.locator('.details .card-title').allTextContents() };
-    expect(inTokyo).toEqual(inBc);
+    // Interface rule 35 (Dec 4): a time whose clock differs from the phone's names its zone ("Sat 9 AM PST").
+    // The same BC times and days show, with that name; nothing else may differ.
+    expect(inTokyo.time, 'the time names the zone the phone is not in').toMatch(/ P[DS]T$/);
+    const zoneName = / P[DS]T\b/g;
+    expect(JSON.parse(JSON.stringify(inTokyo).replace(zoneName, ''))).toEqual(inBc);
     // The Save for offline card puts its day marks at BC midnight, not the phone's.
     expect(await saveCardDays(other)).toEqual(saveCardBc);
   } finally {

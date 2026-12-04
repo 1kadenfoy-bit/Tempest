@@ -22,6 +22,7 @@
 import type { FieldReport } from '../../core/avalanche/danger';
 import { arr, obj, str } from '../read-json';
 import { CANADA } from '../../core/sources/areas';
+import { formatIsoDay } from '../../core/units/format';
 
 export const source = {
   id: 'avalanche-canada-min',
@@ -44,8 +45,11 @@ export const source = {
 /** The longest window the service answers, in days, counting both ends. */
 export const MAX_DAYS = 31;
 
-/** "2026-11-17" in BC time. */
-export const bcDate = (t: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+/** The zone Avalanche Canada keeps its days in. Its bulletins and reports keep their days and times as issued (safety data), whatever zone the pin is in. */
+export const ISSUER_ZONE = 'America/Vancouver';
+
+/** "2026-11-17" in the issuer's time (the service's own calendar). */
+export const bcDate = (t: Date) => formatIsoDay(t, ISSUER_ZONE);
 
 /** The list request for the last `days` days to `now` (both ends counted, at most 31). */
 export function submissionsUrl(days: number, now: Date): string {

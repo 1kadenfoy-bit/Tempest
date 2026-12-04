@@ -3,7 +3,7 @@
 // flow on top. Fills the template's slots; asks for data by variable name only.
 import { rampColor } from '../../core/color/ramp';
 import { compass, terrainWind, windProfileAt } from '../../core/wind/wind';
-import { formatBearing, formatCursorTime, formatSpeed, formatTimeRange, unitLabel } from '../../core/units/format';
+import { formatBearing, formatCursorTime, formatHourOfDay, formatSpeed, formatTimeRange, unitLabel } from '../../core/units/format';
 import { PROFILE_LEVELS, PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, WIND_SURFACE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import type { LayerSlots, PinData, WindowSummary } from '../contract';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
@@ -108,7 +108,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   }
   // Direction arrows, pointing downwind, spaced by the room there is: every
   // 3, 6, 12 or 24 hours, whichever first leaves 40 px between them, on round
-  // BC hours (midnight, 6 AM, noon, 6 PM). Calm hours show a small dot instead.
+  // local hours (midnight, 6 AM, noon, 6 PM). Calm hours show a small dot instead.
   const pxPerHour = (3_600_000 / span) * w;
   const every = [3, 6, 12, 24].find((hh) => hh * pxPerHour >= 40) ?? 24;
   ctx.strokeStyle = ctx.fillStyle = cssVar(ctx, '--ink-2', '#9AA6B2');
@@ -117,7 +117,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   const cy = arrowRow / 2;
   for (const i of idx) {
     if (v.times[i]!.getUTCMinutes() !== 0 || !Number.isFinite(v.dir[i])) continue;
-    if (localHour(v.times[i]!) % every !== 0) continue;
+    if (formatHourOfDay(v.times[i]!) % every !== 0) continue;
     const cx = x(v.times[i]!.getTime());
     if (cx < 8 || cx > w - 8) continue;
     if (v.speed[i]! < 3) { ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, Math.PI * 2); ctx.fill(); continue; }
@@ -137,12 +137,6 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
     ctx.closePath();
     ctx.fill();
   }
-}
-
-/** The hour of day in BC, 0–23 (for placing arrows on round hours). */
-const hourFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', hour: 'numeric', hourCycle: 'h23' });
-function localHour(t: Date): number {
-  return Number(hourFormat.format(t));
 }
 
 function legend(doc: Document): HTMLElement {

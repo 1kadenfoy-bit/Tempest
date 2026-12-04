@@ -179,8 +179,9 @@ compares the app with itself, so it holds whatever the weather is:
 - quick taps end on the last choice: layers switched one after another
   without waiting, the pin dropped in three places in a row, the time dragged
   then Now, each ends with exactly the answer reached slowly;
-- a phone set to another time zone shows the same times and days (everything
-  is shown in BC time);
+- a phone set to another time zone shows the same times and days of a BC pin,
+  named with BC's zone ("PDT"), since the pin's clock is not the phone's (rule
+  35, Dec 4);
 - the data's age ("6 h old") matches the run and the clock;
 - imperial units show the same weather, correctly converted.
 
@@ -229,7 +230,7 @@ weather. Taking the globe code out makes the checks fail (tried Dec 3).
 | --- | --- |
 | The pin's value changes when the map is zoomed, panned or tilted (heights read at the view's zoom, a fill's value read as the pin's) | `consistency`: zooming… never change the numbers |
 | A late answer for an earlier choice lands on top of the latest one (layer, pin, time) | `consistency`: quick taps |
-| A time or day shown in the phone's own time zone instead of BC's | `consistency`: time zone; all tests in BC time |
+| A time or day shown in the phone's own time zone instead of the pin's | `consistency`: time zone; `place-clock` (a pin in Switzerland reads Zurich time, named, and its days start at Zurich midnight; a BC pin shows no name); all tests in BC time |
 | The data's age wrong (day boundaries, UTC versus local) | `consistency`: the data's age |
 | A unit converted in one place and not another | `consistency`: imperial units; `settings`: units everywhere |
 | Saved (offline) numbers differ from the live ones | `offline` |

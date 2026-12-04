@@ -379,7 +379,11 @@ Each block after the number is what to paste after the starter prompt.
     in. They check that the colours sit in the right places, for example a
     known value under the pin.
   - **Speed:** report `?perf` with and without `?globe`.
-- [ ] **4. The clock follows the place** (Data, Interface; Sonnet).
+- [x] **4. The clock follows the place** (Data, Interface; Sonnet). Done Dec 4,
+  2026. The zone lives in `core/units/format.ts`, the pin sets it, and
+  `core/geo/zone.ts` finds it from the position with `@photostructure/tz-lookup`
+  (what was checked: `docs/03-architecture.md`, "The clock follows the
+  place"). The speed check is in the pull request.
   From docs/tasks/globe.md (Interface rule 35). Times are shown in the pin's
   local time instead of always Pacific time.
   - **One time zone.** Keep the time zone in one place, and format every

@@ -4,7 +4,7 @@
 import { rampColor } from '../../core/color/ramp';
 import { compass, directionShift, nextCalm, terrainWind, windProfileAt } from '../../core/wind/wind';
 import { dayStart } from '../../core/time/window';
-import { formatBearing, formatDayLabel, formatSpeed, formatSpan, formatWhen, speedValue, unitLabel } from '../../core/units/format';
+import { formatBearing, formatDayLabel, formatHourOfDay, formatSpeed, formatSpan, formatWhen, speedValue, unitLabel } from '../../core/units/format';
 import { PROFILE_LEVELS } from '../../core/vocabulary';
 import type { Card, DetailContext, Setting, ViewSample } from '../contract';
 import { windRamp } from './fill';
@@ -22,11 +22,6 @@ export const settings = (): Setting[] => [
 ];
 export const settingsNote = (): string => `Wind at the terrain, from 10 m wind and pressure levels. Colours stop at ${formatSpeed(60)}; readouts always show the real value.`;
 
-/** The hour of day in BC, 0–23. */
-function localHour(t: Date): number {
-  return Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', hour: 'numeric', hourCycle: 'h23' }).format(t));
-}
-
 function headline(v: PinWind, i: number, now: Date): Card {
   const parts = [`From the ${compass(v.dir[i]!)}, gusting ${formatSpeed(v.gust[i]!, false)}.`];
   // Over the next day: when it peaks, and a lasting turn after that.
@@ -35,7 +30,7 @@ function headline(v: PinWind, i: number, now: Date): Card {
   for (let k = i; k < v.times.length && v.times[k]!.getTime() <= until; k++) if (v.gust[k]! > v.gust[peak]!) peak = k;
   const shift = directionShift(v.times, v.dir, v.speed, peak);
   const turn = shift && shift.at.getTime() <= until
-    ? `turns ${compass(shift.toDir)} ${localHour(shift.at) < 6 || localHour(shift.at) >= 22 ? 'overnight' : `around ${formatWhen(shift.at, now)}`}`
+    ? `turns ${compass(shift.toDir)} ${formatHourOfDay(shift.at) < 6 || formatHourOfDay(shift.at) >= 22 ? 'overnight' : `around ${formatWhen(shift.at, now)}`}`
     : null;
   if (peak > i && v.gust[peak]! - v.gust[i]! >= 5) parts.push(`Peaks around ${formatWhen(v.times[peak]!, now)}${turn ? `, then ${turn}` : ''}.`);
   else if (turn) parts.push(`${turn[0]!.toUpperCase()}${turn.slice(1)}.`);

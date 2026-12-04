@@ -36,5 +36,7 @@ export default defineConfig({
   test: {
     include: ['{core,adapters,layers,render,app}/**/*.test.ts'],
     environment: 'node',
+    // Kaden's phone is in BC, and so are the browser tests' pages (playwright.config.ts): the phone's zone decides when a time is named ("CET").
+    env: { TZ: 'America/Vancouver' },
   },
 });

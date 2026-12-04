@@ -301,8 +301,8 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     }
     const times = el('div', 'avy-times');
     times.append(
-      el('span', '', `Issued ${formatDateTime(b.issued)} (${formatRelative(b.issued, now)})`),
-      el('span', b.validUntil < now ? 'avy-expired' : '', `${b.validUntil < now ? 'Expired' : 'Valid until'} ${formatDateTime(b.validUntil)}`),
+      el('span', '', `Issued ${formatDateTime(b.issued, b.timeZone)} (${formatRelative(b.issued, now)})`),
+      el('span', b.validUntil < now ? 'avy-expired' : '', `${b.validUntil < now ? 'Expired' : 'Valid until'} ${formatDateTime(b.validUntil, b.timeZone)}`),
       el('span', '', b.forecaster && b.forecaster !== b.owner ? `${b.owner} · ${b.forecaster}` : b.owner),
     );
     body.append(times);

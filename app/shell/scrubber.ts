@@ -4,7 +4,7 @@
 // supplies only its chart drawing and its window summary.
 import { TimeCursor } from '../../core/time/cursor';
 import { DEFAULT_WINDOW_HOURS, WINDOW_OPTIONS, dayStart, weekRange, windowRange } from '../../core/time/window';
-import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan } from '../../core/units/format';
+import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
 import type { WindowSummary } from '../../layers/contract';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
@@ -23,9 +23,9 @@ export interface ScrubberLayer {
 
 const H = 3_600_000;
 
-/** "W18": the weekday's first letter and the date, in BC time (crowded strips). */
+/** "W18": the weekday's first letter and the date, in the place's time (crowded strips). */
 function shortDay(d: Date, dateOnly = false): string {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Vancouver', weekday: 'narrow', day: 'numeric' }).formatToParts(d);
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: timeZone(), weekday: 'narrow', day: 'numeric' }).formatToParts(d);
   const day = p.find((x) => x.type === 'day')?.value ?? '';
   return dateOnly ? day : `${p.find((x) => x.type === 'weekday')?.value ?? ''}${day}`;
 }
@@ -119,7 +119,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     const axis = $('chart-axis');
     axis.innerHTML = '';
     const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : windowHours <= 24 ? 6 : windowHours <= 72 ? 12 : 24;
-    // Ticks line up with BC midnight and noon, not UTC.
+    // Ticks line up with the place's midnight and noon, not UTC.
     let first = dayStart(start).getTime();
     while (first < start.getTime()) first += every * H;
     for (let tick = first; tick < end.getTime(); tick += every * H) {
