@@ -131,7 +131,10 @@ const REPLACED = ['landuse_park', 'landuse_urban_green', 'landuse_hospital', 'la
 function baseLayers(theme: Theme): LayerSpecification[] {
   const all = (layers('protomaps', topoFlavor(theme), { lang: 'en' }) as LayerSpecification[]).filter((l) => !REPLACED.includes(l.id));
   const ground = mapGround(theme);
-  const opacity = ['interpolate', ['linear'], ['zoom'], 6, 0, 9, 1] as never;
+  // The hand-over from the world land cover (zoom 0 to 7, faded out by 8, below) to OpenStreetMap's land
+  // use: the land use fades in at 5 to 6, over land cover still in full, so no zoom shows plain ground
+  // between them (Kaden, Dec 4: colours went dull and popped while zooming from the globe in).
+  const opacity = ['interpolate', ['linear'], ['zoom'], 5, 0, 6, 1] as never;
   const fill = (id: string, classes: TerrainClass[]): LayerSpecification => ({
     id, type: 'fill', source: 'protomaps', 'source-layer': 'landuse',
     filter: ['in', ['get', 'kind'], ['literal', classes.flatMap((c) => TERRAIN[c].kinds)]],
@@ -152,9 +155,13 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     // Only from zoom 10: further out the edges are tiny, and the blurred lines were the costliest thing the map drew (about 50 ms a frame at zoom 9.5 in a software test).
     id, type: 'line', source, minzoom: FEATHER_MINZOOM, ...(sourceLayer ? { 'source-layer': sourceLayer } : {}), filter,
     layout: { 'line-join': 'round', 'line-cap': 'round' },
-    paint: { 'line-color': colour, 'line-width': FEATHER, 'line-blur': FEATHER, 'line-opacity': 0.55 },
+    // Faded in over a zoom, so the soft edges do not switch on at once.
+    paint: { 'line-color': colour, 'line-width': FEATHER, 'line-blur': FEATHER, 'line-opacity': ['interpolate', ['linear'], ['zoom'], FEATHER_MINZOOM, 0, FEATHER_MINZOOM + 1, 0.55] },
   } as LayerSpecification);
   const zoneFeather = (id: string, cls: string, c: TerrainClass) => feather(id, ZONES_SOURCE, 'zones', ['==', ['get', 'z'], cls], tint(c, theme, ground));
+  // The world land cover: in full up to zoom 7, its last level, faded out by 8 (Protomaps fades it from 5 to 7).
+  const landcover = all.find((l) => l.id === 'landcover');
+  if (landcover && landcover.type === 'fill') landcover.paint = { ...landcover.paint, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7, 1, 8, 0] as never };
   const after = all.findIndex((l) => l.id === 'landcover') + 1;
   all.splice(after, 0,
     fill('terrain_under', UNDER_ZONES),
@@ -166,7 +173,7 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     zoneFeather('feather_zone_alpine', 'alpine', 'alpine'),
     fill('terrain_over', overNatural),
     feather('feather_osm', 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', overNatural.flatMap((c) => TERRAIN[c].kinds)]], kindColourExpression(overNatural, theme)),
-    // Glaciers outside BC: OpenStreetMap's outlines, from zoom 8 (the land cover draws them further out); none inside BC (app/map/osm-glaciers.ts).
+    // Glaciers outside BC: OpenStreetMap's outlines, from zoom 7 (the land cover draws them further out, faded by 8); none inside BC (app/map/osm-glaciers.ts).
     { id: 'glaciers-osm', type: 'fill', source: OSM_GLACIERS_SOURCE, 'source-layer': 'landuse', minzoom: OSM_GLACIERS_MINZOOM, filter: ['==', ['get', 'kind'], 'glacier'], paint: { 'fill-color': tint('ice', theme, ground) } } as LayerSpecification,
     // Glaciers: the BC government's outlines (tile layer 'glaciers'), a clean rounded edge, under the built-up land.
     { id: 'glaciers-fill', type: 'fill', source: ZONES_SOURCE, 'source-layer': 'glaciers', paint: { 'fill-color': tint('ice', theme, ground), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 8, 1] } } as LayerSpecification,

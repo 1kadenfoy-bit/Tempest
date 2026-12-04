@@ -271,7 +271,7 @@ Globe task 5 (`docs/tasks/globe.md`, Maps rule 25).
   outside BC it keeps the weather only. The publish keeps copying the BC
   files (about 680 MB).
 - **Glaciers outside BC** (`app/map/osm-glaciers.ts`): a source over the same
-  pieces that keeps only OpenStreetMap's glaciers, from zoom 8, and drops any
+  pieces that keeps only OpenStreetMap's glaciers, from zoom 7, and drops any
   whose middle is inside BC (`core/basemap/region.ts`, on BC's simplified
   outline in `core/sources/areas.ts`, within about 20 km). Inside BC the
   government's outlines stay the only glaciers (Maps rule 15).

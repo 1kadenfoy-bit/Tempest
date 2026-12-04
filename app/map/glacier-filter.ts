@@ -6,8 +6,8 @@ import { featureInside } from '../../core/basemap/region';
 import { BC } from '../../core/sources/areas';
 
 export const OSM_GLACIERS_PROTOCOL = 'osm-glaciers';
-/** Below this zoom the base map's land cover (zoom 0 to 7) already draws glaciers everywhere. */
-export const OSM_GLACIERS_MINZOOM = 8;
+/** From zoom 7, the land cover's last level, so the glaciers carry on as the land cover fades out by 8. */
+export const OSM_GLACIERS_MINZOOM = 7;
 
 export const EMPTY = () => new ArrayBuffer(0);
 
