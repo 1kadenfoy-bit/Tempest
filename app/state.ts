@@ -57,6 +57,8 @@ export interface AppState {
   viewBox?: [number, number, number, number];
   /** A model chosen by hand that does not cover the screen: Auto stands in, and the top bar says so. Null otherwise. */
   standIn: string | null;
+  /** The model chosen by hand for the active layer when it does not hold the screen, as last checked ('' otherwise). */
+  handAside?: string;
   /** The pin's own time line: the best models at the pin (the map's time line when they are the same). */
   pinTimeline: Timeline;
   /** Where the pin was when its time line was made. */

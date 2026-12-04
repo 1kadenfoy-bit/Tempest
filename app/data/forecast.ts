@@ -80,17 +80,27 @@ export function viewSettled(): void {
   const box = viewBox();
   S.viewBox = box;
   const next = S.usingSaved ? S.viewChain : autoChain(box, S.viewChain[0]);
-  const was = `${S.viewChain.join(',')}|${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}`;
+  const choice = modelChoice(S.active);
+  // A model chosen by hand that no longer holds the screen (or holds it again) changes the time line too.
+  const handAside = choice in REGISTRY && !modelCovers(choice, box) ? choice : '';
+  const same = next.join(',') === S.viewChain.join(',') && handAside === (S.handAside ?? '');
   S.viewChain = next;
+  S.handAside = handAside;
   // Runs not read yet: asked for first, then the choice is made again with them.
-  if (needsRuns()) { void loadRun().then(() => viewSettled()); return; }
+  if (needsRuns()) { rebuildAfterRuns = true; void loadRun().then(() => viewSettled()); return; }
+  // Nothing changed: no rebuild (it would redraw the map and the chart at every rest).
+  if (same && !rebuildAfterRuns) return;
+  rebuildAfterRuns = false;
   if (S.active.frames || S.active.id === airQuality.id) return;
+  const was = `${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}`;
   rebuildTimeline();
-  if (`${S.viewChain.join(',')}|${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}` === was) return;
+  if (`${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}` === was) return;
   app.renderRunAge();
   void app.updateFills();
   void loadSeries();
 }
+/** Set while runs are asked for a new chain: the next settle rebuilds even if the chain did not change since. */
+let rebuildAfterRuns = false;
 
 /** Models whose newest run has not been asked for yet: the screen's and the pin's chains and the menu's. */
 const asked = new Set<ModelId>();
