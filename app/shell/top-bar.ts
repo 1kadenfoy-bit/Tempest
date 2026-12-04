@@ -5,14 +5,14 @@ import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
 import { formatRunAge, runAgeHours } from '../../core/time/run-age';
 import { segmentAt } from '../../core/time/timeline';
-import { MODELS as REGISTRY, type ModelId } from '../../adapters/openmeteo-maps/models';
-import { MODELS } from '../../adapters/openmeteo-maps/point-series';
+import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { setupNotifications } from '../notify/centre';
-import { mapTime, modelsFor } from '../data/forecast';
+import { mapTime, modelsFor, tooOld } from '../data/forecast';
+import { modelCovers } from '../data/catalogue';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
 import { icons } from './icons';
@@ -111,16 +111,26 @@ export function renderRunAge() {
   const el = $('run-age');
   // No connection, saved data only, or a saved copy: nothing can update, so no next update is promised.
   const offline = S.usingSaved || !navigator.onLine || savedOnlyActive();
-  const missing = S.timeline.missing.map((m) => REGISTRY[m as ModelId]?.label ?? m);
+  // A missing model is named; one whose newest run is too old counts as missing, and says so (task 6).
+  const label = (m: string) => REGISTRY[m as ModelId]?.label ?? m;
+  const old = S.timeline.missing.filter((m) => tooOld(m as ModelId)).map(label);
+  const gone = S.timeline.missing.filter((m) => !tooOld(m as ModelId)).map(label);
+  const missing = [...gone, ...old];
+  const missingText = (gone.length ? ` · ${gone.join(', ')} unavailable` : '') + (old.length ? ` · ${old.join(', ')} too old` : '');
+  // A model chosen by hand that does not cover the screen: Auto stands in, and says so.
+  const standIn = S.standIn ? ` · ${label(S.standIn)} does not cover this view` : '';
   const model = (seg?.model ?? r.model) as ModelId;
   // How old the data is, and when the next run should arrive (one cycle after this one did).
   const due = r.lastModified.getTime() + (24 / REGISTRY[model].runsPerDay) * 3_600_000;
   // Just the age and the next update; the source button beside it says which data. A saved copy has no next update; a missing model is still named.
-  el.textContent = `${ageText(runAgeHours(r.referenceTime, new Date()))} · ${offline ? 'offline' : `next ${nextText(due)}`}` + (missing.length ? ` · ${missing.join(', ')} unavailable` : '');
+  el.textContent = `${ageText(runAgeHours(r.referenceTime, new Date()))} · ${offline ? 'offline' : `next ${nextText(due)}`}` + missingText + standIn;
   // Stale is shown, never hidden: a run over 12 h old turns the warning colour.
   el.dataset.stale = String(runAgeHours(r.referenceTime, new Date()) >= 12 || missing.length > 0);
-  const name = seg ? REGISTRY[seg.model as ModelId]?.label ?? seg.model : MODELS[r.model]?.label ?? r.model;
-  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO ? 'Auto' : name;
+  const name = seg ? label(seg.model) : modelForMapModel(r.model)?.label ?? r.model;
+  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO || S.standIn ? 'Auto' : name;
+  // For tests: the screen's chain (Auto by area), and a model standing aside.
+  document.body.dataset.viewChain = S.viewChain.join(',');
+  document.body.dataset.standIn = S.standIn ?? '';
   // The model under the cursor, for tests (Auto does not name it on screen), and the run the age is of.
   document.body.dataset.modelInView = String(seg?.model ?? r.model);
   document.body.dataset.ageRun = `${seg?.model ?? r.model}@${r.referenceTime.toISOString()}`;
@@ -267,13 +277,16 @@ modelBtn().addEventListener('click', () => {
     return;
   }
   const choice = choiceOf(layer.id);
-  const rows = modelsFor(layer).map((m) => ({ spec: REGISTRY[m], age: modelAge(m), current: m === choice }));
+  // The models that cover the screen (task 6), and a model chosen by hand that still does.
+  const listed = modelsFor(layer);
+  const hand = choice in REGISTRY && !listed.includes(choice as ModelId) && modelsFor(layer, [choice as ModelId]).includes(choice as ModelId) && S.viewBox && modelCovers(choice, S.viewBox) ? [choice as ModelId] : [];
+  const rows = [...listed, ...hand].map((m) => ({ spec: REGISTRY[m], age: modelAge(m), stale: tooOld(m), current: m === choice && !S.standIn }));
   openPanel({
     origin: modelBtn(),
     icon: '<span class="panel-letter">M</span>',
     title: 'Model',
     caption: `For this layer · ${layer.title}`,
-    body: modelMenuBody(rows, choice === AUTO, (spec) => {
+    body: modelMenuBody(rows, choice === AUTO || !!S.standIn, (spec) => {
       closePanel();
       S.prefs.layerModels[layer.id] = spec ? spec.id : AUTO;
       savePrefs(S.prefs);

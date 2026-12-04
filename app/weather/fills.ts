@@ -40,6 +40,8 @@ import { hideRadar, showRadarFrame } from '../radar/frames';
 // The map fill: the app's own renderer, fed grid fields for the view and
 // the cursor's step. Fields come from the store first, then the adapter.
 export const BC_BOX: [number, number, number, number] = [-139.1, 48.2, -114, 60];
+/** The models the weather colours are drawn from until task 8 (weather everywhere). */
+const DRAWN_MODELS = new Set(['hrdps', 'rdps', 'gdps', 'ecmwf']);
 export let precipLayer: TypedRateLayer;
 export let tempLayer: TerrainTemperatureLayer;
 export let windLayer: TerrainWindLayer;
@@ -381,6 +383,18 @@ export async function updateFills(moving = false) {
   const when = mapTime(S.cursor.time);
   const at = runAt(when);
   if (!at) return;
+  // Until task 8 the colours stay over BC and come from the models drawn there
+  // (Canada's and ECMWF IFS). Where Auto by area picks another region's
+  // models (task 6), the map shows no colours yet; the pin still reads them.
+  const seg = segmentAt(S.timeline, when);
+  if (seg && !DRAWN_MODELS.has(seg.model)) {
+    precipLayer.setFields([]);
+    tempLayer.setProfiles(null);
+    windLayer.setProfiles(null);
+    setLine(null);
+    delete document.body.dataset.fillRun;
+    return;
+  }
   windLayer.visible = S.active.id === 'wind';
   if (S.active.id === 'wind') {
     precipLayer.setFields([]);

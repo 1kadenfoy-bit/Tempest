@@ -35,10 +35,24 @@ export const API_MODEL: Record<string, string> = {
   cmc_gem_gdps_15km: 'gem_global',
   cmc_gem_gdps_15km_upper_level: 'gem_global',
   ecmwf_ifs: 'ecmwf_ifs',
+  // The US and European models (docs/05-data-sources.md, "Models by region"; Dec 4).
+  ncep_hrrr_conus: 'gfs_hrrr',
+  ncep_rrfs_conus: 'ncep_rrfs_conus',
+  ncep_gfs013: 'gfs_global',
+  ncep_gfs025: 'gfs_global',
+  dwd_icon_d2: 'icon_d2',
+  dwd_icon_eu: 'icon_eu',
+  dwd_icon: 'icon_global',
 };
 /** Days ahead to ask for: each model's own reach (asking for more than 2 weeks counts extra against the limit). */
-const FORECAST_DAYS: Record<string, number> = { cmc_gem_hrdps: 3, cmc_gem_rdps_10km: 5, cmc_gem_gdps_15km: 11, cmc_gem_gdps_15km_upper_level: 11, ecmwf_ifs: 14 };
-const GRID_KM: Record<string, number> = { cmc_gem_hrdps: 2.5, cmc_gem_rdps_10km: 10, cmc_gem_gdps_15km: 15, cmc_gem_gdps_15km_upper_level: 15, ecmwf_ifs: 9 };
+const FORECAST_DAYS: Record<string, number> = {
+  cmc_gem_hrdps: 3, cmc_gem_rdps_10km: 5, cmc_gem_gdps_15km: 11, cmc_gem_gdps_15km_upper_level: 11, ecmwf_ifs: 14,
+  ncep_hrrr_conus: 3, ncep_rrfs_conus: 5, ncep_gfs013: 16, ncep_gfs025: 16, dwd_icon_d2: 3, dwd_icon_eu: 6, dwd_icon: 8,
+};
+const GRID_KM: Record<string, number> = {
+  cmc_gem_hrdps: 2.5, cmc_gem_rdps_10km: 10, cmc_gem_gdps_15km: 15, cmc_gem_gdps_15km_upper_level: 15, ecmwf_ifs: 9,
+  ncep_hrrr_conus: 3, ncep_rrfs_conus: 3, ncep_gfs013: 13, ncep_gfs025: 25, dwd_icon_d2: 2, dwd_icon_eu: 7, dwd_icon: 13,
+};
 
 /** The run the point API serves now (it can lag the map files by a run). */
 export async function fetchApiRun(model: string, fetchFn: typeof fetch = fetch): Promise<Date> {

@@ -10,6 +10,8 @@ export interface ModelRow {
   spec: ModelSpec;
   /** "2 h old", or null when the model's run could not be read. */
   age: string | null;
+  /** The newest run is too old to use (task 6): counted as missing, shown with its age. */
+  stale?: boolean;
   current: boolean;
 }
 
@@ -47,11 +49,11 @@ export function modelMenuBody(rows: ModelRow[], auto: boolean, onPick: (s: Model
       const row = document.createElement('button');
       row.className = 'model-row';
       row.setAttribute('aria-pressed', String(r.current));
-      row.disabled = r.age === null;
+      row.disabled = r.age === null || !!r.stale;
       row.innerHTML = `<span class="model-names"><span class="model-name"></span><span class="model-grid"></span></span><span class="model-age"></span><span class="model-check">${icons.check}</span>`;
       row.querySelector('.model-name')!.textContent = r.spec.label;
       row.querySelector('.model-grid')!.textContent = `${formatDistance(r.spec.gridKm)} · to ${reach(r.spec.reachHours)}`;
-      row.querySelector('.model-age')!.textContent = r.age ?? 'unavailable';
+      row.querySelector('.model-age')!.textContent = r.age === null ? 'unavailable' : r.stale ? `too old · ${r.age}` : r.age;
       row.addEventListener('click', () => onPick(r.spec));
       const info = document.createElement('button');
       info.className = 'model-info-button';

@@ -79,6 +79,7 @@ The Data area keeps the recorded sets.
 - **When the Open-Meteo daily limit is spent** (shared by every chat), the
   recorder reads the map files instead. It still works, but it is slower and
   bigger.
+- **The "world" set** (Dec 4, globe task 6): Zermatt and Aspen, for Auto by area outside BC (`e2e/auto-area.spec.ts`). Recorded on GitHub with the workflow's `spots`, `layers` and `tests` inputs: `spots=zermatt,aspen`, `layers=precipitation,temperature,wind`, `tests=e2e/auto-area.spec.ts`. A test picks it with `test.use({ weather: 'world' })`; the dev server with `?weather=world`.
 - **Size:** keep sets to tens of MB. A set is stored in the repository for
   good, so replace sets rarely. The recorder reports the size and stops over
   120 MB on disk (`--max-mb=`; Kaden, Nov 28: a set covering every test is about 110 MB, 75 MB in git).

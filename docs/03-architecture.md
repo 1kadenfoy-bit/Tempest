@@ -110,7 +110,16 @@ A layer never names a provider. It asks for "precipitation, this box, these time
   - **With a time:** models whose reach ends before it are left out, so the first one serves that time. The app's time line still joins the real runs (`core/time/timeline.ts`), marks the seams and names a missing model.
 - **One-of-a-kind sources** (stations, avalanche, alerts, fires…): every source with data for the place or box, and for the time (observations only look back).
 
-**In the app today.** The map is held to BC, so Auto asks the picker once for the weather's box (`autoChain()` in `app/data/catalogue.ts`) and gets HRDPS, RDPS, GDPS, as before. Unit tests prove it for the box and for places across BC. The new models are catalogue entries only: no menu shows them until Auto by area (`docs/tasks/globe.md`, task 6). Layers outside their sources' areas follow in task 10.
+**Auto by area** (Dec 4, globe task 6; `app/data/forecast.ts`, `viewSettled`). Each time the map comes to rest, Auto asks the picker for the box on screen (`autoChain(box, keep)` in `app/data/catalogue.ts`) and joins that chain's runs into the time line:
+
+- **No flicker.** The choice is made only at rest. The model that led keeps the lead while it still holds three quarters of the screen (`KEEP_COVER`; a newcomer needs 90%), unless a sharper class of model or a chain that goes first (Canada's) now holds it.
+- **Old runs.** A run older than a day and one of its model's cycles (`runTooOld`, `core/time/run-age.ts`) counts as missing: the time line skips it and the top bar names it ("ICON-D2 too old").
+- **Runs are asked for as needed:** the screen's chain, the pin's and the model menu's (ECMWF IFS), each once, then on the run timetable as before. Over BC that is HRDPS, RDPS, GDPS and ECMWF IFS, as before.
+- **The pin** has its own time line (`S.pinTimeline`) from the best models at the pin (`chainAt`); it is the map's own when they hold the same runs. The pin's series, the forecast summary and the details card read it.
+- **A model chosen by hand** starts the chain there where it holds the screen (`modelCovers`); elsewhere Auto stands in (`S.standIn`).
+- **Saving** saves the area's own region's first two models (`saveChain`), never a world model.
+- **Missing pressure levels.** The US and European models lack the lowest levels (ICON-D2 has five of the app's 14). `fillLevels` (`core/temperature/profile.ts`) fills them from the levels a model has, linear in the logarithm of pressure, before the temperature is read at the terrain; a step with fewer than four levels stays empty.
+- **Weather colours** stay over BC and come only from Canada's models and ECMWF IFS until task 8; where Auto picks another region's models the map shows none and the pin still reads them. Layers outside their sources' areas follow in task 10.
 
 ### How to add a source
 

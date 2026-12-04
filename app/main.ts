@@ -26,7 +26,8 @@ import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/fo
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
-import { loadPinGround, loadRun, loadSeries, rebuildTimeline, seriesRetry } from './data/forecast';
+import { loadPinGround, loadRun, loadSeries, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
+import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
 import { setupThreeD } from './map/three-d';
@@ -83,6 +84,11 @@ Object.assign(S, {
   runs: {},
   profileRuns: {},
   timeline: { segments: [], steps: [], seams: [], missing: [] },
+  pinTimeline: { segments: [], steps: [], seams: [], missing: [] },
+  // Auto by area (task 6): BC's chain until the map first comes to rest.
+  viewChain: autoChain(),
+  standIn: null,
+  pinPlace: '',
   run: null,
   pastSteps: [],
   series: null,
@@ -393,7 +399,9 @@ S.map.on('load', () => {
   drawSavedOutlines();
   fitPadding();
   locate(false);
-  void loadRun();
+  // Auto by area (task 6): the models for the screen, then their runs; chosen again each time the map comes to rest.
+  viewSettled();
+  map.on('moveend', () => viewSettled());
 });
 window.addEventListener('resize', fitPadding);
 S.map.on('idle', () => { document.body.dataset.idle = 'true'; });

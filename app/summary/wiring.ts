@@ -13,7 +13,7 @@ import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
 import { nameNear } from '../shell/pin';
 import { savePrefs } from '../shell/prefs';
-import { loadObserved, modelSeries, stitch, STOPPED_STATUS } from '../data/forecast';
+import { loadObserved, modelSeries, pinTimelineNow, stitch, STOPPED_STATUS } from '../data/forecast';
 import { retryDelay } from '../../core/time/retry';
 import { includedLayers, needsSeries, unionNeeds } from './choice';
 import { setupLongPress } from './long-press';
@@ -53,18 +53,18 @@ export async function loadSummarySeries() {
   if (shown.includes(airQuality) && S.active.id !== airQuality.id) void S.air.forSummary();
   if (!needsSeries(shown)) { refreshSummary(); return; }
   const p = S.pin.get();
-  if (!S.run || !p || !S.timeline.segments.length) return; // loadRun asks again once the run is in
+  if (!S.run || !p || !pinTimelineNow().segments.length) return; // loadRun asks again once the run is in
   void loadObserved();
   void app.loadPinGround();
   const union: LayerSlots = { ...precipitation, id: 'summary', pinNeeds: unionNeeds(shown).variables };
-  const tlKey = S.timeline.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
+  const tlKey = S.pinTimeline.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
   const key = `summary|${union.pinNeeds.join(',')}|${tlKey}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${S.usingSaved}`;
   const mine = ++summarySeq;
   clearTimeout(summaryRetry.timer);
   const cached = S.store.get(key);
   if (cached) { summarySeries = cached; summaryFor = key; summaryState = 'ready'; refreshSummary(); return; }
   if (summaryFor !== key) { summarySeries = null; summaryFor = key; summaryState = 'loading'; refreshSummary(); }
-  const segs = S.timeline.segments;
+  const segs = S.pinTimeline.segments;
   const parts: (PointSeries | null)[] = segs.map(() => null);
   const update = (part: PointSeries) => {
     if (mine !== summarySeq) return;
@@ -138,12 +138,14 @@ summaryWin = setupSummaryWindow({
     const now = new Date();
     const shown = summaryShown();
     const lines: { text: string; stale: boolean }[] = [];
-    if (needsSeries(shown) && S.run) {
-      const labels = [...new Set(S.timeline.segments.map((x) => REGISTRY[x.model as ModelId]?.label ?? x.model))];
+    // The pin's models (task 6: the best models at the pin, which may differ from the map's).
+    const first = S.pinTimeline.segments[0];
+    if (needsSeries(shown) && first) {
+      const labels = [...new Set(S.pinTimeline.segments.map((x) => REGISTRY[x.model as ModelId]?.label ?? x.model))];
       const later = labels.slice(1);
       lines.push({
-        text: `${labels[0] ?? ''} · ${formatRunAge(S.run.referenceTime, now)}${S.usingSaved ? ' · saved' : ''}${later.length ? ` · then ${later.join(', ')}` : ''}`,
-        stale: runAgeHours(S.run.referenceTime, now) >= 12 || S.timeline.missing.length > 0,
+        text: `${labels[0] ?? ''} · ${formatRunAge(first.run, now)}${S.usingSaved ? ' · saved' : ''}${later.length ? ` · then ${later.join(', ')}` : ''}`,
+        stale: runAgeHours(first.run, now) >= 12 || S.pinTimeline.missing.length > 0,
       });
     }
     const p = S.pin.get();

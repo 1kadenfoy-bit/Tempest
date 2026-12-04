@@ -10,7 +10,13 @@
 // - ECMWF IFS (ecmwf_ifs): 9 km, 15 days; no pressure levels in either the
 //   map files or the point API, so it serves precipitation only.
 
-export type ModelId = 'hrdps' | 'rdps' | 'gdps' | 'ecmwf';
+//
+// Added Dec 4, 2026 for Auto by area (docs/tasks/globe.md, task 6): the US
+// and European models of the source catalogue (./catalogue.ts), read from the
+// map files' latest.json and Open-Meteo's server code on Dec 3
+// (docs/05-data-sources.md, "Models by region").
+
+export type ModelId = 'hrdps' | 'rdps' | 'gdps' | 'ecmwf' | 'hrrr' | 'rrfs' | 'gfs' | 'icon-d2' | 'icon-eu' | 'icon';
 
 export interface ModelSpec {
   id: ModelId;
@@ -80,6 +86,60 @@ export const MODELS: Record<ModelId, ModelSpec> = {
     ],
     source: 'European Centre for Medium-Range Weather Forecasts (CC BY 4.0), through Open-Meteo. Attribution required.',
     link: 'https://open-meteo.com/en/docs/ecmwf-api',
+  },
+  hrrr: {
+    id: 'hrrr', label: 'HRRR', fullName: 'High-Resolution Rapid Refresh', group: 'high',
+    mapModel: 'ncep_hrrr_conus', apiModel: 'gfs_hrrr', gridKm: 3, reachHours: 48, runsPerDay: 24, covers: 'The lower 48 states', profile: true,
+    strengths: ['NOAA’s 3 km model for the lower 48 states, run every hour.', 'Fine enough to separate valleys from ridges.'],
+    cautions: [
+      'Most runs reach 18 h; the 00, 06, 12 and 18 Z runs reach 48 h. RRFS takes over where it ends, and the seam is marked.',
+      'Its height data lacks the three lowest levels (1015, 985, 970 hPa).',
+    ],
+    source: 'NOAA National Centers for Environmental Prediction, through Open-Meteo. Public domain.',
+    link: 'https://open-meteo.com/en/docs/gfs-api',
+  },
+  rrfs: {
+    id: 'rrfs', label: 'RRFS', fullName: 'Rapid Refresh Forecast System', group: 'high',
+    mapModel: 'ncep_rrfs_conus', apiModel: 'ncep_rrfs_conus', gridKm: 3, reachHours: 84, runsPerDay: 4, covers: 'The lower 48 states', profile: true,
+    strengths: ['NAM’s successor: 3 km on HRRR’s grid, to 84 h.'],
+    cautions: ['New: operational since Nov 3, 2026.', 'Ends at 84 h. GFS takes over in the chain, and the seam is marked.'],
+    source: 'NOAA National Centers for Environmental Prediction, through Open-Meteo. Public domain.',
+    link: 'https://open-meteo.com/en/docs/gfs-api',
+  },
+  gfs: {
+    id: 'gfs', label: 'GFS', fullName: 'Global Forecast System', group: 'global',
+    mapModel: 'ncep_gfs013', profileMapModel: 'ncep_gfs025', apiModel: 'gfs_global', gridKm: 13, reachHours: 384, runsPerDay: 4, covers: 'The world', profile: true,
+    strengths: ['NOAA’s world model, to 16 days.'],
+    cautions: ['At 13 km mountain detail is coarse; its height data is on a 25 km grid.'],
+    source: 'NOAA National Centers for Environmental Prediction, through Open-Meteo. Public domain.',
+    link: 'https://open-meteo.com/en/docs/gfs-api',
+  },
+  'icon-d2': {
+    id: 'icon-d2', label: 'ICON-D2', fullName: 'ICON-D2 (Germany and the Alps)', group: 'high',
+    mapModel: 'dwd_icon_d2', apiModel: 'icon_d2', gridKm: 2, reachHours: 48, runsPerDay: 8, covers: 'Germany, Switzerland, Austria and the Alps', profile: true,
+    strengths: ['The German weather service’s 2 km model for the Alps.', 'Fine enough to separate valleys from ridges.'],
+    cautions: [
+      'Its height data keeps five levels below 4 km (1000, 950, 850, 700, 600 hPa), so temperature on the terrain is coarser.',
+      'Ends at 48 h. ICON-EU takes over in the chain, and the seam is marked.',
+    ],
+    source: 'Deutscher Wetterdienst (CC BY 4.0), through Open-Meteo. Attribution required.',
+    link: 'https://open-meteo.com/en/docs/dwd-api',
+  },
+  'icon-eu': {
+    id: 'icon-eu', label: 'ICON-EU', fullName: 'ICON-EU (Europe)', group: 'high',
+    mapModel: 'dwd_icon_eu', apiModel: 'icon_eu', gridKm: 7, reachHours: 120, runsPerDay: 8, covers: 'Europe', profile: true,
+    strengths: ['The German weather service’s 7 km model for Europe, to 5 days.'],
+    cautions: ['At 7 km ridges and valleys blur together.', 'Ends at 5 days. ICON takes over in the chain, and the seam is marked.'],
+    source: 'Deutscher Wetterdienst (CC BY 4.0), through Open-Meteo. Attribution required.',
+    link: 'https://open-meteo.com/en/docs/dwd-api',
+  },
+  icon: {
+    id: 'icon', label: 'ICON', fullName: 'ICON (global)', group: 'global',
+    mapModel: 'dwd_icon', apiModel: 'icon_global', gridKm: 13, reachHours: 180, runsPerDay: 4, covers: 'The world', profile: true,
+    strengths: ['The German weather service’s world model, to 7.5 days.'],
+    cautions: ['At 13 km mountain detail is coarse; use it for trends, not for one slope.'],
+    source: 'Deutscher Wetterdienst (CC BY 4.0), through Open-Meteo. Attribution required.',
+    link: 'https://open-meteo.com/en/docs/dwd-api',
   },
 };
 

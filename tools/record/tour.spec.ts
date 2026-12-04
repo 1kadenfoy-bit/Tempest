@@ -5,11 +5,15 @@
 // tests then fill what else they read (step 2).
 import { test } from '../../e2e/fixtures';
 
-// The places the browser tests use, plus the Manning smoke spot.
+// The places the browser tests use, plus the Manning smoke spot; the Alps and
+// Colorado for the "world" set (--spots=zermatt,aspen).
 const SPOTS: Record<string, { name: string; latitude: number; longitude: number }> = {
   seymour: { name: 'Mt Seymour', latitude: 49.3895, longitude: -122.948 },
   bowen: { name: 'Bowen Island', latitude: 49.38, longitude: -123.28 },
   manning: { name: 'Manning Park', latitude: 49.07, longitude: -120.8 },
+  // Outside BC, for Auto by area (the "world" set; docs/tasks/globe.md, task 6).
+  zermatt: { name: 'Zermatt', latitude: 46.0207, longitude: 7.7491 },
+  aspen: { name: 'Aspen', latitude: 39.1869, longitude: -106.8183 },
 };
 const spots = (process.env.RECORD_SPOTS || Object.keys(SPOTS).join(',')).split(',');
 const layers = (process.env.RECORD_LAYERS || 'precipitation,temperature,wind,radar,avalanche,air-quality').split(',');

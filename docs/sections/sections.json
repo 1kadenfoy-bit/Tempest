@@ -210,7 +210,8 @@
         "tools/stamp-sw.ts",
         "docs/reports/data-*/**",
         "docs/handoffs/data/**",
-        "docs/wishes/data.md"
+        "docs/wishes/data.md",
+        "e2e/auto-area.spec.ts"
       ],
       "specs": [
         "e2e/offline.spec.ts",
@@ -220,7 +221,8 @@
         "e2e/signal.spec.ts",
         "e2e/new-run.spec.ts",
         "e2e/save-interrupted.spec.ts",
-        "e2e/update.spec.ts"
+        "e2e/update.spec.ts",
+        "e2e/auto-area.spec.ts"
       ]
     },
     "performance": {

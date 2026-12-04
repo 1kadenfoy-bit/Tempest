@@ -9,7 +9,7 @@ import { bandsAt } from '../../core/elevation/bands';
 import { windowRange } from '../../core/time/window';
 import { formatRunAge } from '../../core/time/run-age';
 import { formatElevation } from '../../core/units/format';
-import { MODELS } from '../../adapters/openmeteo-maps/point-series';
+import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { airQuality } from '../../layers/air-quality';
 import { renderCard } from './cards';
 import { icons } from './icons';
@@ -51,8 +51,14 @@ export function renderDetails() {
   foot.className = 'details-footer';
   const lines = document.createElement('div');
   lines.className = 'footer-lines';
-  const runText = S.run ? formatRunAge(S.run.referenceTime, new Date()).replace(' · ', ', ') + (S.usingSaved ? ', saved' : '') : '';
-  const model = S.run ? MODELS[S.run.model]?.label ?? S.run.model : '';
+  // The pin's models and run (task 6: the best models at the pin). Where they differ from the map's, the card names them all.
+  const pinSegs = S.pinTimeline.segments;
+  const pinRun = pinSegs[0]?.run ?? S.run?.referenceTime;
+  const runText = pinRun ? formatRunAge(pinRun, new Date()).replace(' · ', ', ') + (S.usingSaved ? ', saved' : '') : '';
+  const label = (m: string) => REGISTRY[m as ModelId]?.label ?? m;
+  const differs = S.pinTimeline !== S.timeline && pinSegs.length > 0;
+  const model = differs ? `At the pin: ${[...new Set(pinSegs.map((x) => label(x.model)))].join(', then ')}`
+    : pinSegs[0] ? label(pinSegs[0].model) : S.run ? modelForMapModel(S.run.model)?.label ?? S.run.model : '';
   const elev = p.elevation === null ? '' : ` · ${formatElevation(p.elevation)}`;
   const extra = S.active.footer(ctx);
   // A layer's own first line (precipitation: the snow ratio) sits above the model line.

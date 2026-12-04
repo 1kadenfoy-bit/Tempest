@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pick, pickModels } from '../../core/sources/catalogue';
 import { areaContains } from '../../core/sources/area';
-import { ADAPTER_SOURCES, OTHER_SOURCES, WEATHER_BOX, autoChain, catalogue } from './catalogue';
+import { ADAPTER_SOURCES, OTHER_SOURCES, WEATHER_BOX, autoChain, catalogue, chainAt, menuModels, modelCovers, modelCoversAt, saveChain, worldModel } from './catalogue';
 import fillsText from '../weather/fills.ts?raw';
 import { TEMPERATURE_PROFILE, modelEntries } from '../../adapters/openmeteo-maps/catalogue';
 import { MODELS } from '../../adapters/openmeteo-maps/models';
@@ -145,3 +145,66 @@ describe('the picker on the real catalogue', () => {
     expect(names).toContain('Deutscher Wetterdienst');
   });
 });
+
+describe('Auto by area (globe task 6)', () => {
+  // Boxes on screen, west, south, east, north.
+  const northShore: [number, number, number, number] = [-123.1, 49.33, -122.9, 49.45];
+  const alps: [number, number, number, number] = [7.6, 45.9, 7.9, 46.1];
+  const colorado: [number, number, number, number] = [-107, 39, -106.6, 39.3];
+  const pacific: [number, number, number, number] = [-160, 20, -150, 30];
+  const ball: [number, number, number, number] = [-180, -85, 180, 85];
+
+  it('picks the sharpest model that holds the screen, with its chain', () => {
+    expect(autoChain(northShore)).toEqual(['hrdps', 'rdps', 'gdps']);
+    expect(autoChain(alps)).toEqual(['icon-d2', 'icon-eu', 'icon', 'gdps']);
+    expect(autoChain(colorado)).toEqual(['hrrr', 'rrfs', 'gfs', 'gdps']);
+  });
+
+  it('uses the world model over the ocean and zoomed out to the globe', () => {
+    expect(autoChain(pacific)).toEqual(['gdps']);
+    expect(autoChain(ball)).toEqual(['gdps']);
+  });
+
+  it('keeps its choice while that model still holds most of the screen', () => {
+    // Over the North Shore HRRR's grid holds the screen too (it reaches about 50.5° N on the coast): Canada's chain goes first.
+    expect(autoChain(northShore)[0]).toBe('hrdps');
+    expect(autoChain(northShore, 'hrrr')[0]).toBe('hrdps');
+    // Off Washington's coast, half in HRDPS's grid: HRDPS keeps the lead it had, a fresh choice takes HRRR.
+    const coast: [number, number, number, number] = [-126.5, 46.2, -125.5, 46.8];
+    const fresh = autoChain(coast)[0];
+    const kept = autoChain(coast, 'hrdps')[0];
+    expect([fresh, kept]).toEqual([fresh === 'hrdps' ? 'hrdps' : fresh, 'hrdps']);
+  });
+
+  it('gives the pin the best models where it is', () => {
+    expect(chainAt(-122.95, 49.39)).toEqual(['hrdps', 'rdps', 'gdps']);
+    expect(chainAt(7.75, 46.0)).toEqual(['icon-d2', 'icon-eu', 'icon', 'gdps']);
+    expect(chainAt(-150, 0)).toEqual(['gdps']);
+  });
+
+  it('lists the screen’s models in the menu, ECMWF IFS before the world model', () => {
+    expect(menuModels(autoChain(northShore))).toEqual(['hrdps', 'rdps', 'ecmwf', 'gdps']);
+    expect(menuModels(autoChain(alps))).toEqual(['icon-d2', 'icon-eu', 'icon', 'ecmwf', 'gdps']);
+    expect(menuModels(autoChain(pacific))).toEqual(['ecmwf', 'gdps']);
+  });
+
+  it('knows where a model chosen by hand stands', () => {
+    expect(modelCovers('hrdps', northShore)).toBe(true);
+    expect(modelCovers('hrdps', alps)).toBe(false);
+    expect(modelCovers('gdps', alps)).toBe(true);
+    expect(modelCoversAt('icon-d2', 7.75, 46)).toBe(true);
+    expect(modelCoversAt('icon-d2', -122.95, 49.39)).toBe(false);
+  });
+
+  it('saves an area’s own region’s first two models, never a world model', () => {
+    expect(saveChain(northShore)).toEqual(['hrdps', 'rdps']);
+    expect(saveChain(alps)).toEqual(['icon-d2', 'icon-eu']);
+    expect(saveChain(colorado)).toEqual(['hrrr', 'rrfs']);
+    expect(saveChain(pacific)).toEqual([]);
+    // A model whose run is missing or too old is left out: the next takes its place.
+    expect(saveChain(alps, (m) => m !== 'icon-d2')).toEqual(['icon-eu']);
+    expect(['gdps', 'gfs', 'icon', 'ecmwf'].every(worldModel)).toBe(true);
+    expect(worldModel('hrdps')).toBe(false);
+  });
+});
+

@@ -5,10 +5,12 @@
 import { S, app, $ } from '../state';
 import type { LayerSlots } from '../../layers/contract';
 import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
-import { buildTimeline, orderFor, segmentAt } from '../../core/time/timeline';
+import { buildTimeline, orderFor, segmentAt, type Timeline } from '../../core/time/timeline';
+import { runTooOld } from '../../core/time/run-age';
 import { areaContains, areaParts } from '../../core/offline/saved-area';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
-import { autoChain } from './catalogue';
+import { autoChain, chainAt, menuModels, modelCovers, modelCoversAt, WEATHER_BOX } from './catalogue';
+import type { Box } from '../../core/sources/area';
 import { MODELS, fetchPointSeries } from '../../adapters/openmeteo-maps/point-series';
 import { fetchRunMetadata, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { fetchApiRun } from '../../adapters/openmeteo-api/point-series';
@@ -37,12 +39,67 @@ export const nodeNeeds = (l: LayerSlots, feels = false): VariableName[] =>
   l.id === 'wind' ? WIND_NEEDS.filter((v) => !v.startsWith('temperature_'))
   : l.id === 'temperature' ? [...PROFILE_VARIABLES.filter((v) => v.startsWith('temperature_')), ...(feels ? SURFACE_VARIABLES : [])]
   : [...PROFILE_VARIABLES.filter((v) => v.startsWith('temperature_')), ...PROFILE_RH_VARIABLES];
-/** The model chosen for a layer, remembered: a chain model starts the chain there; HRDPS by default. */
-export const modelChoice = (l: LayerSlots): string => S.prefs.layerModels[l.id] ?? 'hrdps';
-/** Models that carry what a layer needs (temperature needs the height profile). */
-/** In the menu's order (v8 04): HRDPS, RDPS; then ECMWF IFS, GDPS. */
-export const MENU_ORDER: ModelId[] = ['hrdps', 'rdps', 'ecmwf', 'gdps'];
-export const modelsFor = (l: LayerSlots): ModelId[] => MENU_ORDER.filter((m) => !usesProfile(l) || REGISTRY[m].profile);
+/** The model chosen for a layer by hand, or 'auto' (nothing chosen yet is Auto). */
+export const modelChoice = (l: LayerSlots): string => S.prefs.layerModels[l.id] ?? 'auto';
+/**
+ * The model menu's models for a layer (task 6): the screen's chain, with
+ * ECMWF IFS before the world model; only those that carry what the layer
+ * needs (temperature and wind need the height profile). Over BC, as in v8 04:
+ * HRDPS, RDPS; then ECMWF IFS, GDPS.
+ */
+export const modelsFor = (l: LayerSlots, chain: readonly ModelId[] = S.viewChain ?? autoChain()): ModelId[] =>
+  menuModels(chain).filter((m) => !usesProfile(l) || REGISTRY[m].profile);
+
+/**
+ * The box on screen, for Auto by area: west, south, east, north, with the
+ * west past the east where the view crosses the 180° line; the whole width
+ * when the view goes round the Earth (the globe zoomed out).
+ */
+export function viewBox(): Box {
+  const b = S.map.getBounds();
+  const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+  const s = Math.max(-90, b.getSouth()), n = Math.min(90, b.getNorth());
+  if (b.getEast() - b.getWest() >= 359) return [-180, s, 180, n];
+  return [wrap(b.getWest()), s, wrap(b.getEast()), n];
+}
+
+/** A run counts as missing when it is too old (task 6; core/time/run-age.ts). Saved runs keep their age instead. */
+const fresh = (m: ModelId, r: RunMetadata | undefined): RunMetadata | undefined =>
+  r && (S.usingSaved || !runTooOld(r.referenceTime, new Date(), REGISTRY[m].runsPerDay)) ? r : undefined;
+/** Whether a model's run is too old to show (the menu says so). */
+export const tooOld = (m: ModelId): boolean => !!S.runs[m] && !fresh(m, S.runs[m]);
+
+/**
+ * Auto by area (task 6): when the map comes to rest, the screen's chain is
+ * chosen again, keeping the model that led while it still holds the screen.
+ * Runs not yet read for its models are asked for; the time line, the map
+ * and the pin follow when anything changed.
+ */
+export function viewSettled(): void {
+  if (!S.map) return;
+  const box = viewBox();
+  S.viewBox = box;
+  const next = S.usingSaved ? S.viewChain : autoChain(box, S.viewChain[0]);
+  const was = `${S.viewChain.join(',')}|${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}`;
+  S.viewChain = next;
+  // Runs not read yet: asked for first, then the choice is made again with them.
+  if (needsRuns()) { void loadRun().then(() => viewSettled()); return; }
+  if (S.active.frames || S.active.id === airQuality.id) return;
+  rebuildTimeline();
+  if (`${S.viewChain.join(',')}|${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}` === was) return;
+  app.renderRunAge();
+  void app.updateFills();
+  void loadSeries();
+}
+
+/** Models whose newest run has not been asked for yet: the screen's and the pin's chains and the menu's. */
+const asked = new Set<ModelId>();
+function wantedModels(): ModelId[] {
+  const p = S.pin?.get();
+  const hand = S.layers?.map((l) => S.prefs.layerModels[l.id]).filter((m): m is ModelId => !!m && m in REGISTRY) ?? [];
+  return [...new Set<ModelId>([...menuModels(S.viewChain), ...(p ? chainAt(p.lng, p.lat) : []), ...hand])];
+}
+const needsRuns = () => !S.usingSaved && wantedModels().some((m) => !asked.has(m));
 
 /** The run covering time t on the time line; for temperature, GDPS's profile run (its own steps). */
 export function runAt(t: Date, forProfile = usesProfile(S.active)): RunMetadata | null {
@@ -60,24 +117,50 @@ export function mapTime(t: Date): Date {
   return first && t < first ? first : t;
 }
 
-/** The models that hand over to each other for the weather's area, from the source catalogue's picker (HRDPS, RDPS, GDPS over BC). */
-let chainOnce: ModelId[] | null = null;
-const chainForArea = (): ModelId[] => (chainOnce ??= autoChain());
+/**
+ * The order of models for a chain and the hand choice: a chosen model that
+ * holds the area starts the chain there (or stands alone); one that does not
+ * gives way to Auto (`standIn`).
+ */
+function orderOf(chain: readonly ModelId[], canUse: (m: string) => boolean, choice: string, holds: (m: string) => boolean, runFor: (m: ModelId) => RunMetadata | undefined): { order: string[]; standIn: boolean } {
+  const usable = chain.filter(canUse);
+  // A choice the layer cannot use (ECMWF IFS has no height data for temperature) is Auto, as before.
+  const hand = choice !== 'auto' && canUse(choice) ? choice : null;
+  if (hand && !holds(hand)) return { order: usable, standIn: true };
+  return { order: hand ? orderFor(hand, usable, (m) => !!runFor(m as ModelId)) : usable, standIn: false };
+}
+const timelineOf = (order: readonly string[], runFor: (m: ModelId) => RunMetadata | undefined): Timeline => buildTimeline(order, Object.fromEntries(order.map((m) => {
+  const r = runFor(m as ModelId);
+  return [m, r ? { model: m, run: r.referenceTime, times: r.validTimes } : null];
+})));
 
-/** Join the models for the active layer into one time line, and set the cursor's steps to it. */
-export function rebuildTimeline() {
+/**
+ * Join the models for the active layer into one time line, and set the
+ * cursor's steps to it: the screen's chain for the map (Auto by area, task
+ * 6), and the pin's own chain for the pin (the same, unless the pin sits
+ * where other models are best).
+ */
+export function rebuildTimeline(pinOnly = false) {
   const layer = S.active;
-  const offered = modelsFor(layer);
   const forProfile = usesProfile(layer);
-  const runFor = (m: ModelId) => (forProfile ? S.profileRuns[m] ?? S.runs[m] : S.runs[m]);
-  const choice = offered.includes(modelChoice(layer) as ModelId) ? modelChoice(layer) : 'hrdps';
-  const chain = chainForArea().filter((m) => offered.includes(m));
-  const order = orderFor(choice, chain, (m) => !!runFor(m as ModelId));
-  const modelRuns = Object.fromEntries(order.map((m) => {
-    const r = runFor(m as ModelId);
-    return [m, r ? { model: m, run: r.referenceTime, times: r.validTimes } : null];
-  }));
-  S.timeline = buildTimeline(order, modelRuns);
+  const runFor = (m: ModelId) => fresh(m, forProfile ? S.profileRuns[m] ?? S.runs[m] : S.runs[m]);
+  const choice = modelChoice(layer);
+  const box = S.viewBox ?? WEATHER_BOX;
+  const canUse = (m: string) => m in REGISTRY && (!forProfile || REGISTRY[m as ModelId].profile);
+  const view = orderOf(S.viewChain, canUse, choice, (m) => modelCovers(m, box), runFor);
+  S.timeline = timelineOf(view.order, runFor);
+  // Weather layers only: the Map layer, radar and air quality have their own sources.
+  S.standIn = view.standIn && !layer.mapOnly && !layer.frames && layer.id !== airQuality.id ? choice : null;
+  const p = S.pin?.get();
+  const pin = p ? orderOf(chainAt(p.lng, p.lat), canUse, choice, (m) => modelCoversAt(m, p.lng, p.lat), runFor) : view;
+  // The same models and runs as the map's: the very same time line (the card then names one model, as before).
+  const pinLine = p && pin.order.join(',') !== view.order.join(',') ? timelineOf(pin.order, runFor) : S.timeline;
+  const segs = (tl: Timeline) => tl.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
+  S.pinTimeline = segs(pinLine) === segs(S.timeline) ? S.timeline : pinLine;
+  S.pinPlace = p ? `${p.lat.toFixed(4)},${p.lng.toFixed(4)}` : '';
+  // For tests: the pin's own models when they differ from the map's (the details card names them).
+  document.body.dataset.pinModels = S.pinTimeline === S.timeline ? '' : S.pinTimeline.segments.map((x) => x.model).join(',');
+  if (pinOnly) return;
   S.run = S.timeline.segments[0] ? S.runs[S.timeline.segments[0].model as ModelId] ?? null : null;
   // The week's past, hour by hour, before the forecast's first step: the pin
   // has it (earlier runs, observed precipitation), the map does not.
@@ -93,11 +176,23 @@ export function rebuildTimeline() {
     seams: layer.mapOnly ? [] : S.timeline.seams.map((x) => ({ time: x.time, label: REGISTRY[x.to as ModelId]?.label ?? x.to })),
   });
 }
+
+/** The pin's models follow it: a pin moved where other models are best gets its own time line. */
+function pinMoved(): boolean {
+  const p = S.pin?.get();
+  return !!p && S.pinPlace !== `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+}
+/** The pin's time line for where the pin is now. */
+export function pinTimelineNow(): Timeline {
+  if (pinMoved()) rebuildTimeline(true);
+  return S.pinTimeline;
+}
+
 export async function loadPinGround() {
   const p = S.pin?.get();
   // Wind reads it: the layer on the map, or a strip in the forecast summary window.
   if (!p || (S.active.id !== 'wind' && !app.summaryWants(wind))) return;
-  const models = [...new Set(S.timeline.segments.map((x) => x.model as ModelId))];
+  const models = [...new Set(S.pinTimeline.segments.map((x) => x.model as ModelId))];
   const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${models.join(',')}`;
   if (key === S.pinGround.key) return;
   S.pinGround.key = key;
@@ -220,9 +315,13 @@ async function sharedRunFor(latest: RunMetadata): Promise<RunMetadata> {
   return sharedRead;
 }
 
-/** Every model's newest run, in parallel. HRDPS follows the point API's run (see sharedRun). */
-export async function fetchAllRuns() {
-  const ids = Object.keys(REGISTRY) as ModelId[];
+/**
+ * The newest run of each model asked for (by default the ones the screen,
+ * the pin and the menu need: Auto by area, task 6), in parallel. HRDPS
+ * follows the point API's run (see sharedRun).
+ */
+export async function fetchAllRuns(ids: ModelId[] = wantedModels()) {
+  for (const m of ids) asked.add(m);
   const got = await Promise.all(ids.map(async (m) => {
     const spec = REGISTRY[m];
     try {
@@ -247,10 +346,13 @@ export async function loadRun() {
   const savedOnly = savedOnlyActive();
   const next = savedOnly ? { surface: {}, profile: {} } : await fetchAllRuns().catch(() => ({ surface: {}, profile: {} }));
   if (Object.keys(next.surface).length) {
-    const changed = S.usingSaved || runsKey(next.surface) !== runsKey(S.runs) || runsKey(next.profile) !== runsKey(S.profileRuns);
+    // Runs of models no longer wanted stay (the screen may come back to them); new ones join.
+    const surface = S.usingSaved ? next.surface : { ...S.runs, ...next.surface };
+    const profile = S.usingSaved ? next.profile : { ...S.profileRuns, ...next.profile };
+    const changed = S.usingSaved || runsKey(surface) !== runsKey(S.runs) || runsKey(profile) !== runsKey(S.profileRuns);
     S.usingSaved = false;
-    S.runs = next.surface;
-    S.profileRuns = next.profile;
+    S.runs = surface;
+    S.profileRuns = profile;
     if (changed) {
       rebuildTimeline();
       void app.updateFills();
@@ -421,12 +523,13 @@ export function overlay(base: PointSeries, top: PointSeries): PointSeries {
  */
 export function stitch(parts: (PointSeries | null)[]): PointSeries | null {
   const firstPart = parts[0];
-  if (!firstPart || !S.timeline.segments.length) return firstPart ?? null;
+  const tl = S.pinTimeline;
+  if (!firstPart || !tl.segments.length) return firstPart ?? null;
   const times: Date[] = [];
   const pick: { part: PointSeries; i: number }[] = [];
   const segments: NonNullable<PointSeries['segments']> = [];
   let prev = -Infinity;
-  S.timeline.segments.forEach((seg, k) => {
+  tl.segments.forEach((seg, k) => {
     const part = parts[k];
     if (!part) return;
     const end = seg.steps[seg.steps.length - 1]!.getTime();
@@ -455,11 +558,14 @@ export async function loadSeries() {
   // Radar has no forecast at the pin, air quality reads its own, and the Map layer has no weather: drop any series still on its way.
   if (S.active.frames || S.active.id === airQuality.id || S.active.mapOnly) { ++seriesSeq; S.scrubber.setStatus(''); return; }
   const p = S.pin.get();
-  if (!S.run || !p || !S.timeline.segments.length) return;
+  if (!p) return;
+  // The pin's models follow it (task 6): runs not read yet are asked for first (loadRun comes back here).
+  if (needsRuns()) { void loadRun().then(() => { if (!needsRuns()) void loadSeries(); }); return; }
+  if (!pinTimelineNow().segments.length) return;
   void loadObserved();
   void loadPinGround();
   const layer = S.active;
-  const tlKey = S.timeline.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
+  const tlKey = S.pinTimeline.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
   const key = `${layer.id}|${tlKey}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${S.usingSaved}`;
   const cached = S.store.get(key);
   const mine = ++seriesSeq;
@@ -474,7 +580,7 @@ export async function loadSeries() {
       S.scrubber.setStatus('Loading the pin’s forecast…');
       app.renderReadout();
     }
-    const segs = S.timeline.segments;
+    const segs = S.pinTimeline.segments;
     const parts: (PointSeries | null)[] = segs.map(() => null);
     // The first model first, so the readout comes quickly; the rest join it.
     try {
