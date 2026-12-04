@@ -13,7 +13,9 @@ async function tilePixels(z: number, x: number, y: number): Promise<ImageData> {
   let p = cache.get(key);
   if (!p) {
     p = (async () => {
-      const url = terrainSource.url.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+      // Past the 180° line the tiles go round again (a mosaic keeps the screen's own columns).
+      const n = 2 ** z;
+      const url = terrainSource.url.replace('{z}', String(z)).replace('{x}', String(((x % n) + n) % n)).replace('{y}', String(y));
       const res = await fetch(url, { mode: 'cors' });
       if (!res.ok) throw new Error(`terrain ${res.status}`);
       const bmp = await createImageBitmap(await res.blob());
@@ -71,14 +73,15 @@ export interface Mosaic { merc: [number, number, number, number]; width: number;
 
 export async function elevationMosaic(bbox: [number, number, number, number], mapZoom: number, reuse?: Mosaic | null): Promise<Mosaic> {
   const [w, s, e, n] = bbox;
-  let z = Math.max(3, Math.min(Z, Math.round(mapZoom)));
+  // Zoomed out on the globe (task 8) a coarser zoom keeps it to 5 × 5 tiles; down to zoom 0, the whole Earth in one.
+  let z = Math.max(0, Math.min(Z, Math.round(mapZoom)));
   const tileRange = (zz: number) => {
     const a = pixelAt(w, n, zz, SIZE);
     const b = pixelAt(e, s, zz, SIZE);
     return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
   };
   let r = tileRange(z);
-  while (z > 3 && ((r.x1 - r.x0 + 1) > 5 || (r.y1 - r.y0 + 1) > 5)) r = tileRange(--z);
+  while (z > 0 && ((r.x1 - r.x0 + 1) > 5 || (r.y1 - r.y0 + 1) > 5)) r = tileRange(--z);
   const key = `${z}/${r.x0}/${r.y0}/${r.x1}/${r.y1}`;
   if (reuse?.key === key) return reuse;
   const nx = r.x1 - r.x0 + 1;

@@ -85,9 +85,8 @@ describe('the source catalogue', () => {
 
 describe('the picker on the real catalogue', () => {
   it('over BC gives today’s chain: HRDPS, then RDPS, then GDPS', () => {
-    // The same box the weather is drawn in (app/weather/fills.ts, read as text so the map code need not load).
-    const m = /export const BC_BOX[^=]*= \[([^\]]+)\]/.exec(fillsText);
-    expect(m && m[1]!.split(',').map(Number)).toEqual(WEATHER_BOX);
+    // The weather is drawn everywhere since task 8 (app/weather/fills.ts has no box of its own any more).
+    expect(fillsText).not.toMatch(/BC_BOX/);
     expect(autoChain()).toEqual(['hrdps', 'rdps', 'gdps']);
     // Every BC place too, and with the profile the temperature and wind layers need.
     for (const [lon, lat] of [[-122.95, 50.12], [-118.2, 51.0], [-115.06, 49.5], [-122.7, 58.8], [-133.7, 59.58], [-132.1, 53.25], [-123.37, 48.43], [-127.0, 55.0]] as const) {

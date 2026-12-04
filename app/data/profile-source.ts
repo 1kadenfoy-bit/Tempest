@@ -8,6 +8,7 @@ import { stepFileUrl, type RunMetadata } from '../../adapters/openmeteo-maps/run
 import { MODELS } from '../../adapters/openmeteo-maps/point-series';
 import { areaContains, type SavedArea } from '../../core/offline/saved-area';
 import { MemoryStore } from '../../core/store/memory-store';
+import { askable } from '../../core/geo/grid-request';
 import { isComplete, profileAt } from '../../core/temperature/profile';
 import { newProfile, type NodeGrid, type Profile } from '../../core/temperature/toposcale';
 import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
@@ -92,7 +93,10 @@ export class ProfileSource {
    * what a layer needs is asked for: the API's free limits count variables.
    */
   async nodeGrid(run: RunMetadata, lattice: Lattice, t: Date, extra: readonly VariableName[] = [], opts: { cachedOnly?: boolean } = {}): Promise<NodeData | null> {
-    const points = lattice.lats.flatMap((lat) => lattice.lons.map((lon) => ({ lat, lon })));
+    // Nodes keep the screen's longitudes (past the 180° line, or round the
+    // globe zoomed out, task 8); they are asked for at the same place
+    // brought into -180..180, and within the poles.
+    const points = lattice.lats.flatMap((lat) => lattice.lons.map((lon) => askable(lat, lon)));
     const heights = PROFILE_VARIABLES.filter((v) => v.startsWith('geopotential_height_'));
     const vars = [...new Set<VariableName>([...heights, ...extra])];
     const needsTemp = vars.includes('temperature_850hPa');
@@ -252,6 +256,8 @@ export class ProfileSource {
     const bbox: [number, number, number, number] = [lattice.lons[0]!, lattice.lats[0]!, lattice.lons[lattice.lons.length - 1]!, lattice.lats[lattice.lats.length - 1]!];
     // Wide views would read most of the model's grid each hour: too slow without the API.
     if ((bbox[2] - bbox[0]) * (bbox[3] - bbox[1]) > 6) return null;
+    // A box across the 180° line is not one piece of the file (rare: the point API answers it).
+    if (bbox[0] < -180 || bbox[2] > 180) return null;
     const key = `${run.model}|${run.referenceTime.toISOString()}|${t.toISOString()}|${bbox.join(',')}|${vars.length}`;
     const hit = this.boxes.get(key);
     if (hit) return hit;
