@@ -11,7 +11,7 @@ Open it, check the conditions that matter for the day, close it.
 - **Who it is for:** Kaden. It may be shared with friends. It will never be sold.
 - **Activities, in priority order:** general weather, ski touring, hiking, paddling, running.
 - **Model:** a Windy-style topo map with one weather layer on top, and only the layers this use needs.
-- **Where:** online everywhere; offline only for areas saved by hand. Since Dec 3 the map is to cover the whole world on a globe, with BC keeping all its detail, and the app picks the best source for the place and time being looked at (`docs/tasks/globe.md`).
+- **Where:** online everywhere; offline only for areas saved by hand. Since Dec 3 the map is to cover the whole world on a globe, with BC keeping all its detail, and the app picks the best source for the place and time being looked at (`docs/tasks/globe.md`). Since Dec 4 the map is a globe from Protomaps' hosted map, for the whole world; the weather still covers BC only until the weather everywhere task. Saved areas keep the map for BC only (Protomaps' terms forbid keeping copies of its hosted map); outside BC they keep the weather.
 - **Not in scope:** location tracking, background activity, push alerts, accounts, a backend server. The app runs only while open.
 - **Separate from the Windy terrain-temperature plugin.** That plugin's temperature method carries over (`docs/reference/windy-plugin/`).
 
@@ -49,7 +49,7 @@ Alerts are not a layer. They open from the alert badge.
 Kaden left the technology to Claude. These are research recommendations he has not overruled; details are in `docs/03-architecture.md`.
 
 - TypeScript web app on MapLibre GL JS. First install as an iPhone home-screen web app; Capacitor wrapper later.
-- Base map and terrain from Protomaps and Mapterhorn PMTiles; contours drawn on the device.
+- Base map from Protomaps' hosted map for the whole globe (since Dec 4), with our own BC files (Protomaps PMTiles) for saved areas and the tests; terrain from Mapterhorn PMTiles; contours drawn on the device.
 - Open-Meteo as the main forecast source; ECCC services for radar, alerts and more.
 - Models: HRDPS to 48 h, RDPS to 84 h, then ECMWF IFS, GDPS and GFS. Ensembles (ECMWF ENS, GEPS) later for probability.
 - Sources pass through adapters into five standard shapes. Layers never see a provider.

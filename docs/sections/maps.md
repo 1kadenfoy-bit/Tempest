@@ -12,9 +12,10 @@ The exact list is `maps` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| Creating the map, its padding, the pin's start, locate, the map panel | `app/map/setup.ts` |
+| Creating the map, its padding, the pin's start, locate, the map panel; the globe (`?flat` for the flat map) | `app/map/setup.ts`, `globe.ts` |
 | Base map style and colours (Protomaps, OpenStreetMap) | `app/map/style.ts` |
-| Reading the base map pieces, overzoom, byte-range reads | `app/map/basemap-router.ts`, `overzoom.ts`, `range-source.ts`, `maplibre.ts` |
+| Reading the base map pieces (saved, then Protomaps' hosted map with the key, then our own BC files), overzoom, byte-range reads | `app/map/basemap-router.ts`, `hosted-map.ts`, `overzoom.ts`, `range-source.ts`, `maplibre.ts` |
+| Glaciers outside BC (OpenStreetMap's, none inside BC) | `app/map/osm-glaciers.ts`, `glacier-filter.ts`, `core/basemap/region.ts` |
 | Terrain: hillshade, contours, 3D terrain and buildings, the compass | `app/map/terrain.ts`, `terrain-source.ts`, `three-d.ts`, `elevation.ts` |
 | The look (after Geographical Adventures): lighting, sun and mountain shadows, sky and haze, water, glow, terrain colours, the grey map under every condition layer but Map (Dec 3; it replaced the ground veil) | `app/map/look.ts`, `sun.ts`, `shadows.ts`, `shadow-mask.ts`, `atmosphere.ts`, `water.ts`, `bloom.ts`, `tuning.ts` (the settled values), `terrain-colours.ts`, `grey-map.ts` |
 | Satellite ground, trails, huts and peaks, what the map panel's switches do | `app/map/satellite.ts`, `places.ts`, `map-settings.ts` |
@@ -66,4 +67,8 @@ Most need a design or decision from Kaden first.
 - **Keep the map pieces small.** The published site has a 1 GB limit, and the
   base map already takes about 680 MB. Measure before adding pieces.
 - **Test on recorded weather.** The base map pieces in `public/tiles` come from
-  `npm run tiles`.
+  `npm run tiles`. The tests never read Protomaps' hosted map: their builds
+  carry no key, and an automated browser is refused it (`?basemap=hosted`
+  overrides, for a check by hand with `VITE_PROTOMAPS_KEY` set).
+- **The hosted map is never kept on the phone** (Protomaps' terms): saved
+  areas copy our own BC files, so the publish keeps copying them.
