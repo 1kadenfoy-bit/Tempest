@@ -575,7 +575,7 @@ Each block after the number is what to paste after the starter prompt.
   - **The lines.** The rain/snow and freezing lines follow.
   - **Data.** Stays polite (Data rule 1).
   - **Speed:** run `?perf` on the iPhone, zoomed out and over BC.
-- [ ] **9. Search and place names worldwide** (Maps; Sonnet).
+- [x] **9. Search and place names worldwide** (done Dec 4) (Maps; Sonnet).
   From docs/tasks/globe.md.
   - **Search.** BC names first, as now, then Open-Meteo's worldwide place
     search.

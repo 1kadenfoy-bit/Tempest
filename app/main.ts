@@ -289,7 +289,7 @@ setupSearch($('search-button') as HTMLButtonElement, {
   choose: (place) => {
     S.pin.set({ lng: place.lon, lat: place.lat, kind: 'dropped', name: place.name });
     rememberPin({ lng: place.lon, lat: place.lat, name: place.name });
-    S.map.flyTo({ center: [place.lon, place.lat], zoom: Math.max(S.map.getZoom(), 12), duration: 900 });
+    S.map.flyTo({ center: [place.lon, place.lat], zoom: place.zoom ?? Math.max(S.map.getZoom(), 12), duration: 900 });
   },
   near: () => { const c = S.map.getCenter(); return { lat: c.lat, lon: c.lng }; },
 });

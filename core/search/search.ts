@@ -24,7 +24,12 @@ export interface Place {
   official: boolean;
   /** A name the source has withdrawn (a former name). */
   rescinded: boolean;
+  /** How far in the map goes to show it, when a street zoom would be wrong (a country, a region). */
+  zoom?: number;
 }
+
+/** Ids of places from the worldwide search start with this. */
+export const WORLD_ID_PREFIX = 'geonames/';
 
 /** Fewer letters than this is not a search yet. */
 export const MIN_QUERY_LETTERS = 2;
@@ -129,24 +134,29 @@ function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }): n
 }
 
 /**
- * The rows to show for a query: matching places inside BC, current names
- * only, one row per place, best first. Order: how well the name matches plus
+ * The rows to show for a query: matching places, current names only, one row
+ * per place, best first. BC's own names come before the world's: a place
+ * inside BC (from either source) ranks ahead of any place outside it, then
+ * the order below holds within each group. Order: how well the name matches plus
  * what kind of place it is (so "Seymour" brings Mount Seymour up among the
  * Seymour lakes and creeks), then official names, then the nearest to
  * `near` (the map's centre: of three Mount Seymours, the one in view), then
  * shorter names.
  */
 export function rankPlaces(query: string, places: readonly Place[], limit = MAX_RESULTS, near?: { lat: number; lon: number }): Place[] {
-  const scored: { p: Place; score: number; d: number }[] = [];
+  const scored: { p: Place; score: number; d: number; abroad: number }[] = [];
   for (const p of places) {
-    if (p.rescinded || !inBC(p.lat, p.lon) || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) continue;
+    if (p.rescinded || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) continue;
     const tier = matchTier(query, p.name);
     if (tier === null) continue;
-    scored.push({ p, score: tier + KIND_WEIGHT[p.kind], d: near ? km(near, p) : 0 });
+    scored.push({ p, score: tier + KIND_WEIGHT[p.kind], d: near ? km(near, p) : 0, abroad: inBC(p.lat, p.lon) ? 0 : 1 });
   }
   scored.sort((a, b) =>
-    a.score - b.score
+    a.abroad - b.abroad
+    || a.score - b.score
     || Number(b.p.official) - Number(a.p.official)
+    // The same place from both sources: BC's own record first.
+    || Number(a.p.id.startsWith(WORLD_ID_PREFIX)) - Number(b.p.id.startsWith(WORLD_ID_PREFIX))
     || a.d - b.d
     || a.p.name.length - b.p.name.length
     || a.p.name.localeCompare(b.p.name));

@@ -60,14 +60,18 @@ describe('ranking', () => {
     const list = rankPlaces('Mount Seymour', [place('Mount Seymour Park', { kind: 'park' }), place('Mount Seymour', { kind: 'park', lat: 50 })]);
     expect(list[0]!.name).toBe('Mount Seymour');
   });
-  it('leaves out former names, places outside BC and names that do not match', () => {
+  it('leaves out former names and names that do not match, and puts places outside BC after BC\'s', () => {
     const list = rankPlaces('Seymour', [
       place('Seymour Ridge', { rescinded: true }),
       place('Seymour', { lat: 47.6, lon: -122.3 }),
       place('Mount Ho'),
       place('Seymour Bay'),
     ]);
-    expect(list.map((p) => p.name)).toEqual(['Seymour Bay']);
+    expect(list.map((p) => p.name)).toEqual(['Seymour Bay', 'Seymour']);
+  });
+  it('keeps BC\'s record of a place both sources know', () => {
+    const list = rankPlaces('Mount Seymour', [place('Mount Seymour', { id: 'geonames/1', featureId: 'geonames/1' }), place('Mount Seymour', { id: 'bc/1', featureId: 'bc/1' })]);
+    expect(list.map((p) => p.id)).toEqual(['bc/1']);
   });
   it('shows one row per place', () => {
     const list = rankPlaces('Seymour Lake', [

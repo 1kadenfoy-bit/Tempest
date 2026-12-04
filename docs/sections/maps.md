@@ -20,7 +20,7 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | The look (after Geographical Adventures): lighting, sun and mountain shadows, sky and haze, water, glow, terrain colours, the grey map under every condition layer but Map (Dec 3; it replaced the ground veil) | `app/map/look.ts`, `sun.ts`, `solar.ts` (the astronomy), `night.ts` (the night side of the globe, zoomed out), `shadows.ts`, `shadow-mask.ts`, `atmosphere.ts`, `water.ts`, `bloom.ts`, `tuning.ts` (the settled values), `terrain-colours.ts`, `grey-map.ts` |
 | Satellite ground, trails, huts and peaks, what the map panel's switches do | `app/map/satellite.ts`, `places.ts`, `map-settings.ts` |
 | Tracing the area to save | `app/map/draw-shape.ts` |
-| Place search and names | `app/search/`, `core/search/`, `adapters/bc-geonames/` |
+| Place search and names (BC's names, then Open-Meteo's worldwide search; the pin's name from the map's labels, `nameNear` in `app/shell/pin.ts`) | `app/search/`, `core/search/`, `adapters/bc-geonames/`, `adapters/openmeteo-geocoding/` |
 | The map pieces: regions, detail areas, cutting tools | `tools/build-basemap.mjs`, `tools/regions.json`, `tools/pmtiles-extract.mjs`, `tools/lib/`, `core/basemap/`, `core/pmtiles/` |
 | Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts` |
 

@@ -3,11 +3,13 @@
 // there. No v8 design yet (spec section 9): built from the grow panel and
 // the existing row parts.
 //
-// Online only. Names come from BC Geographical Names, asked ~300 ms after
-// typing stops, one request at a time (a newer query cancels the older
-// one). Answers are kept for the session, so typing back over a query asks
-// nothing.
-import { fetchPlaces, source } from '../../adapters/bc-geonames/geonames';
+// Online only. Names come from BC Geographical Names and from Open-Meteo's
+// worldwide place search, both asked ~300 ms after typing stops (a newer query
+// cancels the older ones). BC's names rank first (core/search). If one
+// source fails the other's rows still show. Answers are kept for the
+// session, so typing back over a query asks nothing.
+import { fetchPlaces as fetchBc, source as bcSource } from '../../adapters/bc-geonames/geonames';
+import { fetchPlaces as fetchWorld, source as worldSource } from '../../adapters/openmeteo-geocoding/geocoding';
 import { savedOnlyActive } from '../data/connection';
 import { isSearchable, normaliseQuery, placeLine, rankPlaces, type Place } from '../../core/search/search';
 import { formatElevation } from '../../core/units/format';
@@ -38,14 +40,14 @@ function open(button: HTMLButtonElement, opts: SearchOptions): void {
   const body = document.createElement('div');
   body.className = 'search-body';
   body.innerHTML = `
-    <input class="search-field" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Place name" placeholder="Peak, lake or town in BC">
+    <input class="search-field" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Place name" placeholder="Peak, lake or town">
     <p class="search-status panel-note" role="status" aria-live="polite"></p>
     <div class="search-results" role="list"></div>
     <p class="search-credit panel-note"></p>`;
   const field = body.querySelector<HTMLInputElement>('.search-field')!;
   const status = body.querySelector<HTMLElement>('.search-status')!;
   const list = body.querySelector<HTMLElement>('.search-results')!;
-  body.querySelector('.search-credit')!.textContent = `Names from ${source.name}`;
+  body.querySelector('.search-credit')!.textContent = `Names from ${bcSource.name} and ${worldSource.name} (GeoNames)`;
 
   let timer = 0;
   let inFlight: AbortController | null = null;
@@ -74,14 +76,17 @@ function open(button: HTMLButtonElement, opts: SearchOptions): void {
     say('Searching…');
     body.dataset.state = 'searching';
     try {
-      const places = await fetchPlaces(query, ctl.signal);
+      const [bc, world] = await Promise.allSettled([fetchBc(query, ctl.signal), fetchWorld(query, ctl.signal)]);
       if (ctl.signal.aborted || closed) return;
-      answers.set(query.toLowerCase(), places);
+      if (bc.status === 'rejected' && world.status === 'rejected') throw bc.reason;
+      const places = [...(bc.status === 'fulfilled' ? bc.value : []), ...(world.status === 'fulfilled' ? world.value : [])];
+      // A half answer is shown, but not kept: typing it again asks again.
+      if (bc.status === 'fulfilled' && world.status === 'fulfilled') answers.set(query.toLowerCase(), places);
       render(places, near);
     } catch (e) {
       if (ctl.signal.aborted || closed || (e as Error).name === 'AbortError') return;
       show([]);
-      say(navigator.onLine ? 'Search could not reach BC Geographical Names. Try again in a moment.' : 'Search needs a connection');
+      say(navigator.onLine ? 'Search could not reach the place names. Try again in a moment.' : 'Search needs a connection');
       body.dataset.state = 'error';
     } finally {
       if (inFlight === ctl) inFlight = null;
