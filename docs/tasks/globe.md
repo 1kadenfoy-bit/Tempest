@@ -432,8 +432,18 @@ Each block after the number is what to paste after the starter prompt.
     | Pan, pinch, tilt (fps) | 3.7, 3.8, 0.7 | 2.6, 2.5, 0.5 | 3.7, 3.7, 0.7 |
     | Drag time: caught up | 0.53 s | 0.73 s | 0.61 s |
 
-    The globe costs about half as much again per frame here, as in task 3;
-    the iPhone's `?perf` decides.
+    The globe cost about half as much again per frame here, as in task 3.
+    The cause: MapLibre's globe still bends towards the ball at zoom 11, where
+    the app opens, and the bend cuts the base map's shapes finer. Its tests
+    timed out on GitHub's machines. So the app's globe is round up to zoom 10
+    and flat from 11 (MapLibre's own: flat from 12; `app/map/globe.ts`). At
+    zoom 11 a phone's screen spans about 10 km, where the flat map's stretch
+    cannot be seen. After the change: one frame 289 / 317 ms (`?flat` 265 /
+    310 ms), pan, pinch, tilt 3.1, 3.2, 0.6 fps (`?flat` 3.2, 3.6, 0.6).
+    The globe tests' zoomed-in views moved from zoom 11 and 11.5 to 10 and
+    10.5 (round and half way, as before), and the recorded weather gained
+    the pieces they read (docs/testing.md, "The Nov 28 set").
+    The iPhone's `?perf` was not run in this chat.
   The task as given:
   From docs/tasks/globe.md (Maps rule 25). Needs Kaden's Protomaps key.
   - **The globe.**
