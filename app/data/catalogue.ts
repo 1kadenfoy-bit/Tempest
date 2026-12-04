@@ -17,6 +17,7 @@ import { source as avalancheCanada } from '../../adapters/avalanche-canada/forec
 import { source as avalancheMin } from '../../adapters/avalanche-canada/min';
 import { source as avalancheAtes } from '../../adapters/avalanche-canada/ates';
 import { source as bcGeonames } from '../../adapters/bc-geonames/geonames';
+import { source as worldGeonames } from '../../adapters/openmeteo-geocoding/geocoding';
 import { source as ecccSwob } from '../../adapters/eccc-swob/swob';
 import { source as avcanWeather } from '../../adapters/avcan-weather/stations';
 import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
@@ -29,7 +30,7 @@ import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 /** Every adapter's own declaration. */
 export const ADAPTER_SOURCES: readonly SourceEntry[] = [
   openMeteoMaps, openMeteoApi, ecccHrdpa, ecccAlerts, ecccRadar, ecccSwob, avcanWeather, avalancheCanada, avalancheMin,
-  avalancheAtes, ecccRaqdps, ecccAqhi, openMeteoAir, bcWildfire, bcGeonames,
+  avalancheAtes, ecccRaqdps, ecccAqhi, openMeteoAir, bcWildfire, bcGeonames, worldGeonames,
 ];
 
 /**

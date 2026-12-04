@@ -44,6 +44,7 @@ the old wording moves to "Changed".
 5. Peak names show like they used to, but a bit further zoomed out, with the peak's elevation under the name. (Nov 20, 2026)
 6. Trails and huts are shown on the map, with their names. (Nov 20, 2026)
 9. Tapping near a named peak, hut or trail puts the pin on that named place and uses its name. (Nov 20, 2026)
+28. Search finds places worldwide: BC's own names come first, then the rest of the world's (Open-Meteo's place search). Outside BC the pin takes the name of the nearest place the map labels, and if there is none, what the ground is, as the map draws it. (Dec 4, 2026)
 
 ## Changed
 

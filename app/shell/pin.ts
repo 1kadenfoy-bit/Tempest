@@ -133,12 +133,35 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
   return { set, setReadout, get: () => state };
 }
 
-/** Name of the closest labelled feature to a screen point, peaks first. */
+/** Labels of whole countries, regions and seas: a name of last resort, since they cover far more than the pin. */
+const BROAD = new Set(['country', 'region', 'state', 'macroregion', 'ocean', 'sea', 'marine_area', 'continent']);
+
+/** Where a drawn label sits, in screen pixels: a point label's spot, a line label's middle. */
+function labelSpot(map: MapLibreMap, f: { geometry: GeoJSON.Geometry }): { x: number; y: number } | null {
+  const g = f.geometry;
+  if (g.type !== 'Point' && g.type !== 'LineString') return null;
+  let c: unknown = g.coordinates;
+  if (g.type === 'LineString') { const l = c as number[][]; c = l[Math.floor(l.length / 2)]; }
+  const [lng, lat] = c as number[];
+  return typeof lng === 'number' && typeof lat === 'number' ? map.project([lng, lat]) : null;
+}
+
+/**
+ * Name of the nearest labelled feature to a screen point, from the labels the
+ * map draws (anywhere on the globe): peaks first, then other places, with a
+ * whole country, region or sea only when nothing nearer is labelled. Of
+ * features alike, the nearest wins.
+ */
 export function nameNear(map: MapLibreMap, point: { x: number; y: number }, radius = 28): string | null {
   const feats = map.queryRenderedFeatures([[point.x - radius, point.y - radius], [point.x + radius, point.y + radius]])
     .filter((f) => typeof f.properties?.name === 'string' && f.layer.type === 'symbol');
   if (!feats.length) return null;
-  const rank = (k: unknown) => (k === 'peak' ? 0 : k === 'locality' || k === 'neighbourhood' ? 2 : 1);
-  feats.sort((a, b) => rank(a.properties.kind) - rank(b.properties.kind));
-  return String(feats[0]!.properties.name);
+  const rank = (k: unknown) => (k === 'peak' ? 0 : BROAD.has(String(k)) ? 3 : k === 'locality' || k === 'neighbourhood' ? 2 : 1);
+  const far = (f: (typeof feats)[number]) => {
+    const at = labelSpot(map, f);
+    return at ? Math.hypot(at.x - point.x, at.y - point.y) : radius;
+  };
+  const ranked = feats.map((f) => ({ f, r: rank(f.properties.kind), d: far(f) }));
+  ranked.sort((a, b) => a.r - b.r || a.d - b.d);
+  return String(ranked[0]!.f.properties.name);
 }

@@ -264,6 +264,7 @@ weather. Taking the globe code out makes the checks fail (tried Dec 3).
 | Pin moved again before its forecast came | `consistency`: quick taps |
 | Time dragged, then Now | `consistency`: quick taps; `shell`: one cursor |
 | Signal lost while a layer or the forecast loads | `signal` (before the runs are known, and while the map and the pin's forecast load); `stations`, `search` (no connection) |
+| Search: a place abroad, BC's names first, one source down, and the pin's name outside BC (a stand-in label and ground, since the test map has none there) | `search` (Dec 4, globe task 9). Its typing step now types the word in one instant: with real key presses 60 ms apart, a busy page stalled past the 300 ms pause and "Seym" was searched, so the test failed now and then |
 | A new run lands while the app is open (every 10 minutes) and the readout mixes two runs | `new-run` (the next HRDPS run made from the recorded one) |
 | The app closed or reloaded while saving an area | `save-interrupted` |
 | A new version of the app installed over an old offline copy | `update` (a second version served at the same address) |

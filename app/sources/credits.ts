@@ -12,6 +12,7 @@ import { source as avalancheCanada } from '../../adapters/avalanche-canada/forec
 import { source as avalancheMin } from '../../adapters/avalanche-canada/min';
 import { source as avalancheAtes } from '../../adapters/avalanche-canada/ates';
 import { source as bcGeonames } from '../../adapters/bc-geonames/geonames';
+import { source as worldGeonames } from '../../adapters/openmeteo-geocoding/geocoding';
 import { source as ecccSwob } from '../../adapters/eccc-swob/swob';
 import { source as avcanWeather } from '../../adapters/avcan-weather/stations';
 import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
@@ -86,6 +87,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
       licence: terrainSource.licence, attribution: plainText(terrainSource.attribution), link: terrainSource.link,
     },
     { ...adapter(bcGeonames), group: 'Base map and terrain' },
+    { ...adapter(worldGeonames), group: 'Base map and terrain' },
     {
       id: 'openmeteo-starter', group: 'Software', name: renderer.name,
       provides: 'Reads the weather model files',

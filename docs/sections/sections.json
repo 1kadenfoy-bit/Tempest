@@ -17,6 +17,7 @@
         "core/geo/terrain.test.ts",
         "core/search/**",
         "adapters/bc-geonames/**",
+        "adapters/openmeteo-geocoding/**",
         "public/tiles/**",
         "e2e/3d.spec.ts",
         "e2e/search.spec.ts",
