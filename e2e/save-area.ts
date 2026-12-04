@@ -40,6 +40,9 @@ export async function startSaving(page: Page, beforeSave?: () => Promise<void>) 
   await page.mouse.down();
   for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 });
   await page.mouse.up();
+  // A rejected trace says how many points the app saw (app/map/draw-shape.ts): printed, to tell why.
+  const rejected = await page.evaluate(() => document.body.dataset.drawRejected);
+  if (rejected !== undefined) console.log(`the trace was rejected with ${rejected} points`);
   await expect(page.locator('.ofl-summary')).toContainText(/Area .* km²/);
   await page.locator('.ofl-handle').click();
   await expect(card).toHaveAttribute('data-state', 'up');
