@@ -1,5 +1,5 @@
 // Protomaps' hosted map (task 5, docs/tasks/globe.md): where it is and its key.
-// The key comes from the repository variable PROTOMAPS_KEY, put into the build
+// The key comes from the repository variable ProtomapsAPIKey, put into the build
 // as VITE_PROTOMAPS_KEY by the publish (.github/workflows/pages.yml); it is
 // never typed into the code. Protomaps locks it to the app's addresses.
 

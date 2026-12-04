@@ -3,7 +3,7 @@
 // 1. a saved area's own file, inside its box;
 // 2. Protomaps' hosted map, for the whole globe, BC included (task 5,
 //    docs/tasks/globe.md), when the build carries a key (VITE_PROTOMAPS_KEY,
-//    from the repository variable PROTOMAPS_KEY) and the phone is online;
+//    from the repository variable ProtomapsAPIKey) and the phone is online;
 // 3. our own BC files listed in tiles/basemap.json: each tile request goes to
 //    the file that holds it; above the zoom stored everywhere (13), tiles come
 //    from a detail file where one exists, or are enlarged from their zoom-13
