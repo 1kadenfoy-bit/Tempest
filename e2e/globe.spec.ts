@@ -252,7 +252,8 @@ test('globe, 3D: colours draped over the terrain follow the ball, zoomed in and 
 });
 
 test('globe: the wind streaks and the clouds draw on the ball', async ({ page }) => {
-  test.setTimeout(240_000);
+  // About 2 minutes on the build machine, twice that on GitHub's.
+  test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?insets=47,34&globe');
@@ -265,8 +266,15 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
   await expect(panel).toBeHidden();
   await pickLayer(page, 'Wind');
   await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: 90_000 });
-  type Streaks = { tempestWind: { frames: number; setVisible(on: boolean): void; setLook(l: object): void } };
+  type Running = { setRunning(on: boolean): void };
+  type Streaks = { tempestWind: Running & { frames: number; setVisible(on: boolean): void; setLook(l: object): void; map: { getLayer(id: string): { implementation: Running } } } };
   const frames = () => page.evaluate(() => (window as unknown as Streaks).tempestWind.frames);
+  /** Stop or start the streaks and the clouds moving, so the two pictures differ only by the streaks (and no frame is drawn while they are taken). */
+  const still = (on: boolean) => page.evaluate((stop) => {
+    const w = (window as unknown as Streaks).tempestWind;
+    w.setRunning(!stop);
+    w.map.getLayer('clouds').implementation.setRunning(!stop);
+  }, on);
   // On the ball at the opening zoom, then far out: the streaks keep moving, and they are drawn on screen.
   for (const view of [IN, { center: [-123, 50], zoom: 3 }]) {
     await jump(page, view);
@@ -275,12 +283,15 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
     // Bold streaks for the picture: with the streaks hidden, the map in view changes.
     await page.evaluate(() => (window as unknown as Streaks).tempestWind.setLook({ brightness: 1, widthPx: 6 }));
     await page.waitForTimeout(1500);
+    await still(true);
+    await page.waitForTimeout(800);
     const box = { x: 20, y: 140, width: 280, height: 280 };
     const on = await page.screenshot({ clip: box });
     await page.evaluate(() => (window as unknown as Streaks).tempestWind.setVisible(false));
     await page.waitForTimeout(800);
     const off = await page.screenshot({ clip: box });
     await page.evaluate(() => (window as unknown as Streaks).tempestWind.setVisible(true));
+    await still(false);
     expect(on.equals(off), `streaks drawn at ${JSON.stringify(view)}`).toBe(false);
   }
   expect(errors).toEqual([]);
