@@ -212,6 +212,40 @@ browser's own data. The app is right to follow the device's data.
 scrubber has no past; at Aspen radar is asked and nothing else Canadian; the
 past follows the pin across the border.
 
+## Model borders (Dec 5)
+
+**`e2e/borders.spec.ts` (set "borders": Squamish and the US border, zoomed
+out; recorded Dec 5 by these tests).**
+- **The zoom glitch:** Temperature, Wind and Precipitation on Auto, centred on
+  Squamish, zoomed from 10 to 3 and back by half steps. At every zoom the map
+  names the sources it draws, and nothing says the service is busy or not
+  available. From zoom 4 out the border is on screen with "HRDPS 2.5 km" and
+  the other side named, and the top bar says "beyond the line"; from zoom 8 in
+  there is no border.
+- **HRDPS picked by hand** with the pin in the Pacific: only HRDPS on the map,
+  "HRDPS ends here", the time line HRDPS's alone (48 h at most, "Beyond
+  HRDPS"), the pin "Outside HRDPS" with no value borrowed.
+- **The US border** at (-120, 47), zoom 4: "HRDPS 2.5 km" and "HRRR 3 km" on
+  the line; HRRR by hand shows only HRRR and "HRRR ends here".
+- **Every layer's menu:** all ten models for precipitation, temperature and
+  wind, grouped "Covers this view" / "Elsewhere", ECMWF IFS saying "no terrain
+  detail" on temperature and wind; air quality, radar, avalanche and the map
+  list their sources under the same groups.
+- **ECMWF IFS by hand on temperature:** its own 2 m value on the map and at the
+  pin, "no terrain detail" in the top bar.
+- **Air quality on Auto:** RAQDPS, CAMS beyond, the line between them.
+
+`radar` and `avalanche` each gained an edge test (ECCC's network area; where
+Avalanche Canada's regions end, with the danger colours unchanged).
+
+**Tests changed because Kaden's rule changed (Dec 5).** "A hand-picked model
+shows only that model; no stand-in": `auto-area` (HRDPS picked in Colorado
+was stood in for by Auto and said "HRDPS does not cover this view"; now the
+map is grey there and the top bar says where HRDPS covers) and `models` (the
+same, for the menu). "The menu lists all sources, grouped": the menu checks in
+`auto-area` and `models` now read both groups instead of only the models that
+cover the view.
+
 ## The weather on the globe (Dec 3, globe task 3)
 
 **`e2e/globe.spec.ts`: do the weather's colours sit in the right places on
@@ -250,6 +284,8 @@ weather. Taking the globe code out makes the checks fail (tried Dec 3).
 | Safety data re-scored or recoloured | `avalanche`, `alerts`, `air-quality` (ECCC's own colours and words) |
 | Readouts blended between model steps | `shell`: one cursor (steps are whole hours) |
 | Auto picks the wrong model past HRDPS's end | `offline` (RDPS past HRDPS), `models` |
+| A screen that reaches past a model's area loses its fill or says the service is busy (the Dec 5 zoom glitch); a source change not marked | `borders` (zoom 10 to 3 and back on three layers; the US border); unit tests (`core/sources/plan.test.ts`, `adapters/openmeteo-api` 400 answers) |
+| A source picked by hand borrows values from another | `borders`, `auto-area` (grey outside, the pin "Outside HRDPS") |
 | The weather's colours misplaced or missing on the globe (`?globe`), flat or in 3D | `globe` |
 | The source catalogue's picker gives BC a different chain, or picks a source outside its area (Data rule 4) | unit tests (`app/data/catalogue.test.ts`: HRDPS, RDPS, GDPS over BC's box and places; `core/sources/catalogue.test.ts`: the picker and the outlines of BC, Canada and the US); `models` and `offline` in the browser |
 | Recorded weather quietly replaced by live (tests pass, then break days later) | strict recorded weather (above) |

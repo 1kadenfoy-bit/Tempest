@@ -1,9 +1,12 @@
 // Auto by area (docs/tasks/globe.md, task 6; Interface rule 4): Auto picks
 // the best models for the area on screen when the map comes to rest, names a
-// model whose run is missing or too old, lists the screen's models in the
-// model menu, stands in for a model chosen by hand that does not cover the
-// screen, and the pin reads the best models where it is. Runs on the "world"
-// set (recorded/world: the Alps and Colorado; Data area, "Recorded weather").
+// model whose run is missing or too old, and the pin reads the best models
+// where it is. Changed by Kaden's rules of Dec 5 ("model borders"): the model
+// menu lists every model, grouped by whether it covers the view, and a model
+// picked by hand that does not cover the screen is no longer stood in for by
+// Auto: the map stays grey there and says where the model covers. Runs on the
+// "world" set (recorded/world: the Alps and Colorado; Data area, "Recorded
+// weather").
 import { expect, test, type Page } from './fixtures';
 
 test.use({ weather: 'world' });
@@ -25,14 +28,17 @@ async function openAt(page: Page, at: { latitude: number; longitude: number }, p
   await page.waitForFunction(() => document.body.dataset.run === 'ready', null, { timeout: 90_000 });
 }
 
-/** The model menu's rows, as named. */
-async function menuRows(page: Page): Promise<string[]> {
+/** The model menu's rows under "Covers this view", as named (Auto first), and those under "Elsewhere". */
+async function menuRows(page: Page): Promise<{ covers: string[]; elsewhere: string[] }> {
   await page.click('#model-pill');
   const dialog = page.getByRole('dialog', { name: 'Model' });
   await expect(dialog).toBeVisible();
-  const names = await dialog.locator('.model-row .model-name').allTextContents();
+  // Every model's run is checked when the menu opens (Dec 5): the rows settle once each has its age.
+  await expect(dialog.locator('.model-age', { hasText: 'checking' })).toHaveCount(0, { timeout: 30_000 });
+  const covers = await dialog.locator('.model-row:not([data-group="elsewhere"]) .model-name').allTextContents();
+  const elsewhere = await dialog.locator('.model-row[data-group="elsewhere"] .model-name').allTextContents();
   await page.keyboard.press('Escape');
-  return names;
+  return { covers, elsewhere };
 }
 
 test('the Alps: Auto takes the Alps’ models, and names any too old to use', async ({ page }) => {
@@ -48,8 +54,8 @@ test('the Alps: Auto takes the Alps’ models, and names any too old to use', as
   await expect(old).toBeDisabled();
   await expect(old).toContainText('too old');
   await page.keyboard.press('Escape');
-  // The menu lists Auto, then the models that cover the screen.
-  expect(await menuRows(page)).toEqual(['Auto', 'ICON-D2', 'ICON-EU', 'ICON', 'ECMWF IFS', 'GDPS']);
+  // The menu lists Auto, then the models that cover the screen (Auto's chain first), then every other model under Elsewhere (Dec 5).
+  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'ICON-D2', 'ICON-EU', 'ICON', 'GDPS', 'ECMWF IFS', 'GFS'], elsewhere: ['HRDPS', 'HRRR', 'RRFS', 'RDPS'] });
 });
 
 test('Colorado: HRRR leads, and the pin reads it', async ({ page }) => {
@@ -60,7 +66,7 @@ test('Colorado: HRRR leads, and the pin reads it', async ({ page }) => {
   expect(await body(page, 'seriesRun')).toMatch(/^hrrr@/);
   // The pin and the map read the same models: the card names one.
   expect(await body(page, 'pinModels')).toBe('');
-  expect(await menuRows(page)).toEqual(['Auto', 'HRRR', 'RRFS', 'GFS', 'ECMWF IFS', 'GDPS']);
+  expect((await menuRows(page)).covers.slice(0, 7)).toEqual(['Auto', 'HRRR', 'RRFS', 'GFS', 'GDPS', 'ECMWF IFS', 'RDPS']);
 });
 
 test('zoomed out to the globe: the world model, while the pin keeps its own', async ({ page }) => {
@@ -73,17 +79,27 @@ test('zoomed out to the globe: the world model, while the pin keeps its own', as
   expect(await body(page, 'pinModels')).toMatch(/^hrrr,/);
   await page.waitForFunction(() => document.body.dataset.series === 'ready', null, { timeout: 90_000 });
   expect(await body(page, 'seriesRun')).toMatch(/^hrrr@/);
-  expect(await menuRows(page)).toEqual(['Auto', 'ECMWF IFS', 'GDPS']);
+  // The whole Earth on screen: every model reaches it.
+  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'GDPS', 'ECMWF IFS', 'HRDPS', 'ICON-D2', 'HRRR', 'RRFS', 'ICON-EU', 'RDPS', 'GFS', 'ICON'], elsewhere: [] });
   // Back in close: HRRR again, the moment the map comes to rest.
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: object): void } }).tempestMap.jumpTo({ zoom: 11 }));
   await page.waitForFunction(() => document.body.dataset.viewChain === 'hrrr,rrfs,gfs,gdps', null, { timeout: 30_000 });
   expect(await body(page, 'pinModels')).toBe('');
 });
 
-test('a model chosen by hand that does not cover the screen: Auto stands in and says so', async ({ page }) => {
+// Kaden, Dec 5: "a hand-picked model shows only that model, everywhere, at every time; no stand-in".
+// Before, Auto stood in here and the top bar said "HRDPS does not cover this view".
+test('a model picked by hand that does not cover the screen: grey here, and the top bar says where it covers', async ({ page }) => {
   await openAt(page, ASPEN, { layerModels: { precipitation: 'hrdps' } });
-  await page.waitForFunction(() => document.body.dataset.standIn === 'hrdps', null, { timeout: 60_000 });
-  await expect(page.locator('#model-pill-label')).toHaveText('Auto');
-  await expect(page.locator('#run-age')).toContainText('HRDPS does not cover this view');
-  await page.waitForFunction(() => document.body.dataset.modelInView === 'hrrr', null, { timeout: 30_000 });
+  await page.waitForFunction(() => document.body.dataset.placeNote === 'HRDPS covers Canada and the northern US', null, { timeout: 60_000 });
+  await expect(page.locator('#model-pill-label')).toHaveText('HRDPS');
+  await expect(page.locator('#run-age')).toContainText('HRDPS covers Canada and the northern US');
+  // Nothing drawn from another model, and the pin in Colorado is outside HRDPS.
+  expect(await body(page, 'mapSources')).toBe('');
+  await expect(page.locator('.pin-readout')).toContainText('Outside HRDPS');
+  // The menu lists HRDPS under Elsewhere, still picked.
+  await page.click('#model-pill');
+  const row = page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="hrdps"]');
+  await expect(row).toHaveAttribute('data-group', 'elsewhere');
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
 });

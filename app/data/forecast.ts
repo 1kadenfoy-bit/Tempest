@@ -215,6 +215,8 @@ export function rebuildTimeline(pinOnly = false) {
   // For tests: the pin's own models when they differ from the map's (the details card names them).
   document.body.dataset.pinModels = S.pinTimeline === S.timeline ? '' : S.pinTimeline.segments.map((x) => x.model).join(',');
   if (pinOnly) return;
+  // For tests: the map's time line, first and last forecast hour and its models (a model picked by hand ends where it ends, Dec 5).
+  document.body.dataset.timeline = S.timeline.steps.length ? `${S.timeline.segments.map((x) => x.model).join(',')}|${S.timeline.steps[0]!.toISOString()}|${S.timeline.steps[S.timeline.steps.length - 1]!.toISOString()}` : '';
   S.run = S.timeline.segments[0] ? S.runs[S.timeline.segments[0].model as ModelId] ?? null : null;
   // The week's past, hour by hour, before the forecast's first step: the pin
   // has it (earlier runs, observed precipitation), the map does not. Outside

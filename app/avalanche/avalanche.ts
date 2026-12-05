@@ -196,7 +196,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     if (map.getLayer('avy-fill')) map.setPaintProperty('avy-fill', 'fill-opacity', fillOpacity(atesOn()) as never);
     if (!d || !cursor || !active) return;
     // Where the forecasts end: a neutral dashed line on top, the regions' colours exactly as issued beneath it.
-    if (regionsArea) setCoverageBorder(map, regionsArea, 'Avalanche Canada', 'Avalanche Canada forecasts end here');
+    if (regionsArea) setCoverageBorder(map, regionsArea, 'Avalanche Canada', 'Avalanche Canada ends here');
     const band = bandOf(opts.settings());
     for (const id of regionIds) {
       map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(d.bulletins.get(id), cursor, band) });

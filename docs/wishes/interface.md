@@ -79,7 +79,17 @@ the old wording moves to "Changed".
 34. (Dec 3) Layer tiles are **never greyed out**. A layer with no data where you are looking shows the grey map there (for now).
 35. (Dec 3) Times are shown in the **local time of the place** (the pin's) by default. A setting in app settings ("Time": Place's time or UTC, Dec 5) shows every time in UTC, named "UTC". (Dec 4) When that clock differs from the phone's, the time carries the zone's short name ("Wed 9 AM CET"). Safety bulletins keep their issue times as issued, in the issuer's own zone.
 
+## Sources and model borders (Dec 5)
+
+36. (Dec 5) **Auto, on every layer**, shows the best source everywhere on screen. Where the main source does not reach, it fills in from the next best source that covers that spot (profile nodes by where each one sits, map grids piece by piece). It never leaves a gap that some source in the layer's list could fill.
+37. (Dec 5) Wherever the source changes on screen, a **labelled border**: a neutral dashed line (not a data colour), with a label on each side naming that side's source and grid ("HRDPS 2.5 km" | "GDPS 15 km"), repeated along long lines like the freezing line's labels. No border when one source fills the screen. The edge is hard: every pixel on one side is purely that side's source. The border follows the time cursor (sources hand over at different hours). A side whose source has coarser steps shows its nearest real step and says so ("GDPS 15 km · 3-hourly"). Readouts still use real steps only.
+38. (Dec 5) A source **picked by hand**, on any layer, shows only that source, everywhere, at every time: no stand-in, no fill-in, no handing down the chain. Outside its area the map is grey, with the same labelled line saying where it ends ("HRDPS ends here"). The time bar stops where the source stops (HRDPS: 48 h; the week strip says "Beyond HRDPS" after). A pin outside its area reads "Outside HRDPS", never a borrowed value.
+39. (Dec 5) The **source menu lists all the layer's sources**, grouped: "Covers this view" and "Elsewhere". Picking one from Elsewhere leaves the map grey here with a note naming the area it covers; the map does not move. Every listed model's latest run is checked when the menu opens, so each row shows its age. A source that cannot do the layer's full method is still listed: ECMWF IFS on temperature and wind shows its plain 2 m temperature or 10 m wind with no terrain adjustment, and says "no terrain detail" in the menu row, on the map and in the details footer.
+40. (Dec 5) The top bar **names both sources** where there is a border ("HRDPS · GDPS beyond the line"), and says what is true when a source picked by hand does not cover the view ("this view reaches outside HRDPS"; never "the forecast service is busy" for a place a model does not cover). The details footer and the In view line name the source or sources.
+
 ## Changed
+- Rule 4 (Dec 3 wording): "a model chosen by hand starts the chain there where it holds the screen; where it does not, Auto stands in and the top bar says 'HRDPS does not cover this view'", and the model menu listed only the screen's models (ECMWF IFS for precipitation only), until Dec 5 (rules 36 to 40).
+
 - Rules 8 and 27: unbuilt tiles were shown dimmed and marked "Soon", until Nov 22.
 
 - Rule 8: Ground had three tiles, Plain | Shaded terrain | Satellite (Satellite dimmed "Soon" until it worked), and rule 8a greyed the sun toggle out on Plain, until Nov 22.

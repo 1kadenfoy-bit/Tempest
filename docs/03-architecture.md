@@ -100,7 +100,7 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 
 - **Adapters declare themselves.** Each adapter's `source` object carries these fields. The models' entries are in `adapters/openmeteo-maps/catalogue.ts`, their outlines read from the starter library through `render/openmeteo-starter/` (`domainOutline`). Sources without an adapter (terrain heights, the base map, the terrain zones, the satellite picture) are declared in `app/data/catalogue.ts`.
 - **The areas.** Canada, BC and the US are simplified outlines drawn by hand (`core/sources/areas.ts`): land borders within about 20 km, coasts 20 to 50 km out to sea. A model's outline is its grid's, so it is exact.
-- **The chains.** Models that hand over to each other, finest first: Canada (HRDPS, RDPS, GDPS), the US (HRRR, RRFS, GFS), Europe (ICON-D2, ICON-EU, ICON), and the world (GDPS). ECMWF IFS is in no chain: a choice for precipitation only.
+- **The chains.** Models that hand over to each other, finest first: Canada (HRDPS, RDPS, GDPS), the US (HRRR, RRFS, GFS), Europe (ICON-D2, ICON-EU, ICON), and the world (GDPS). ECMWF IFS is in no chain: picked by hand only (temperature and wind without terrain detail, Dec 5).
 
 **The picker** (`core/sources/catalogue.ts`, pure, unit-tested). For a kind, a place or box and a time:
 
@@ -116,7 +116,8 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 - **Old runs.** A run older than a day and one of its model's cycles (`runTooOld`, `core/time/run-age.ts`) counts as missing: the time line skips it and the top bar names it ("ICON-D2 too old").
 - **Runs are asked for as needed:** the screen's chain, the pin's and the model menu's (ECMWF IFS), each once, then on the run timetable as before. Over BC that is HRDPS, RDPS, GDPS and ECMWF IFS, as before.
 - **The pin** has its own time line (`S.pinTimeline`) from the best models at the pin (`chainAt`); it is the map's own when they hold the same runs. The pin's series, the forecast summary and the details card read it.
-- **A model chosen by hand** starts the chain there where it holds the screen (`modelCovers`); elsewhere Auto stands in (`S.standIn`).
+- **A model chosen by hand** stands alone (Dec 5): the time line is its run only, the map shows it only inside its area, and a pin outside reads "Outside HRDPS" (`handOutside`, app/data/forecast.ts).
+- **Model borders (Dec 5).** `core/sources/plan.ts` decides which source draws each spot (`autoChooser`: the pin's own chain order, then any chained model that holds the spot; `handChooser`), makes a small mask over the view (one source index per square), plans each model's profile nodes inside its area (`nodePlan`), and traces the border from the coverage outlines (`borderLines`). `app/weather/source-plan.ts` feeds it the runs serving the cursor's time and names the sides; the three grid renderers draw each source in its own pass and keep only the pixels the mask gives it (`render/grid-gl/source-mask.ts`), so the edge is hard. `app/map/source-border.ts` draws the labelled dashed line for every layer.
 - **Saving** saves the area's own region's first two models (`saveChain`), never a world model.
 - **Missing pressure levels.** The US and European models lack the lowest levels (ICON-D2 has five of the app's 14). `fillLevels` (`core/temperature/profile.ts`) fills them from the levels a model has, linear in the logarithm of pressure, before the temperature is read at the terrain; a step with fewer than four levels stays empty.
 - **Weather colours** cover the whole screen since task 8, from the models Auto picks there.

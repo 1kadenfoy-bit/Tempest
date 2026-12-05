@@ -50,6 +50,8 @@ export function recolourBorder(map: MapLibreMap, t: Theme): void {
 
 /** Pixels between one pair of labels and the next along a line (the freezing line's spacing). */
 const SPACING = 260;
+/** The same label no closer than this to itself, in pixels. */
+const NEAR = 180;
 
 /**
  * Show these border pieces, each side labelled by `labelOf` (null: that side
@@ -67,6 +69,9 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
   // Labels only where the map shows: below the top bar, above the bottom sheet (the map's padding).
   const top = Math.max(8, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0) - canvas.getBoundingClientRect().top + 8);
   const h = canvas.clientHeight - (map.getPadding().bottom ?? 0);
+  // Where each label already sits on screen: the same words are not repeated closer than NEAR pixels (many short pieces, e.g. the avalanche regions' edge).
+  const placed = new Map<string, { x: number; y: number }[]>();
+  const room = (text: string, x: number, y: number) => !(placed.get(text) ?? []).some((q) => Math.hypot(q.x - x, q.y - y) < NEAR);
   for (const p of pieces) {
     const left = labelOf(p.left, p.right), right = labelOf(p.right, p.left);
     if (left) seen.add(left);
@@ -94,11 +99,13 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
         if (!len) continue;
         while (next <= walked + len) {
           const at = next - walked;
-          const ll = map.unproject([a.x + (dx * at) / len, a.y + (dy * at) / len]);
+          const sx = a.x + (dx * at) / len, sy = a.y + (dy * at) / len;
+          const ll = map.unproject([sx, sy]);
           // The left side on screen (y grows downwards): the walking direction turned a quarter left.
           const nx = dy / len, ny = -dx / len;
           for (const [text, sign] of [[left, 1], [right, -1]] as const) {
-            if (!text) continue;
+            if (!text || !room(text, sx, sy)) continue;
+            placed.set(text, [...(placed.get(text) ?? []), { x: sx, y: sy }]);
             const ox = nx * sign, oy = ny * sign;
             const anchor = Math.abs(ox) > Math.abs(oy) ? (ox > 0 ? 'left' : 'right') : oy > 0 ? 'top' : 'bottom';
             labels.push({ type: 'Feature', properties: { label: text, anchor, offset: [ox * 0.6, oy * 0.6] }, geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } });

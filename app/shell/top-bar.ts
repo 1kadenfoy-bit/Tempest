@@ -18,7 +18,8 @@ import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, r
 import { ATES_ICON } from '../avalanche/ates';
 import { icons } from './icons';
 import { layerMenuBody } from './layer-menu';
-import { mapAgeLine, mapSource } from './map-source';
+import { mapAgeLine, mapSource, satelliteOnScreen } from './map-source';
+import { source as avalancheSource } from '../../adapters/avalanche-canada/forecasts';
 import { modelInfoBody, modelMenuBody, sourceMenuBody } from './model-menu';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { savePrefs } from './prefs';
@@ -26,6 +27,7 @@ import { savePrefs } from './prefs';
 
 /** A second legend line some layers add (the avalanche layer's terrain ratings); set once the layer's map wiring exists. */
 export const atesThumb = document.createElement('button');
+const avalancheArea = avalancheSource.area;
 /** The avalanche layer's sources, listed in its source menu. Only Avalanche Canada so far. */
 export const AVALANCHE_SOURCES = [{ id: 'avalanche-canada', label: 'Avalanche Canada', short: 'AvCan', detail: 'Forecasts · reports · terrain' }] as const;
 export let extraLegend: (doc: Document) => HTMLElement | null = () => null;
@@ -241,7 +243,7 @@ modelBtn().addEventListener('click', () => {
     // Issued data: the source menu, with Avalanche Canada as the one source.
     const at = S.pin?.get();
     const line = at ? S.avy.ageLine(at.lng, at.lat).text : '';
-    const rows = AVALANCHE_SOURCES.map((src, i) => ({ ...src, current: i === 0 && !autoOn('avalanche'), age: line.startsWith(`${src.label} · issued `) ? line.slice(src.label.length + 10).replace(' · expired', ', expired') : 'as issued' }));
+    const rows = AVALANCHE_SOURCES.map((src, i) => ({ ...src, current: i === 0 && !autoOn('avalanche'), age: line.startsWith(`${src.label} · issued `) ? line.slice(src.label.length + 10).replace(' · expired', ', expired') : 'as issued', elsewhere: !touches(avalancheArea, viewBox()) }));
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(rows, (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
@@ -267,7 +269,7 @@ modelBtn().addEventListener('click', () => {
     // The Map layer: Auto, then the source of the ground shown (Interface rules 3 and 4; no v8 design, the radar menu's form).
     const src = mapSource();
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
-      { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id) },
+      { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id), elsewhere: src.id === 'sentinel-2-cloudless' && !satelliteOnScreen() },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
@@ -275,7 +277,7 @@ modelBtn().addEventListener('click', () => {
     // Observed data: one source, listed so the button always has a menu.
     const newest = radarFrames[radarFrames.length - 1];
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
-      { id: 'eccc-radar', label: 'ECCC radar', detail: 'Observed rain and snow · new picture every 6 min', age: newest ? formatMinutesAgo(newest, new Date()) : 'not loaded', current: !autoOn(layer.id) },
+      { id: 'eccc-radar', label: 'ECCC radar', detail: 'Observed rain and snow · new picture every 6 min', age: newest ? formatMinutesAgo(newest, new Date()) : 'not loaded', current: !autoOn(layer.id), elsewhere: !radarHere() },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); })) });
     return;
   }
