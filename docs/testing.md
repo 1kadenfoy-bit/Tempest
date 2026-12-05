@@ -234,6 +234,23 @@ out; recorded Dec 5 by these tests).**
 - **ECMWF IFS by hand on temperature:** its own 2 m value on the map and at the
   pin, "no terrain detail" in the top bar.
 - **Air quality on Auto:** RAQDPS, CAMS beyond, the line between them.
+- **A pin on the open sea** (36° N, 142° W) reads "0 m" and its value. Kaden,
+  Dec 5: "the pin should just use the elevation of that body of water". The
+  terrain service has no tile over the open sea (it answers 404); before, the
+  pin's wheel spun for good. Lakes and the coast have tiles with the water's
+  own height.
+
+The set holds 1,147 answers, about 34 MB in git; nothing was refused. HRRR
+put out a new hourly run while it was recorded; the tests read the run named
+when the clock was frozen, so the set holds one HRRR run.
+
+**Found while recording (Dec 5): the request count's clock.** The tests hold
+the date still at the recording's moment. The app counts its point-service
+requests against the free limit per minute; with the date still, a minute
+never passed, so once Wind zoomed out had filled the count every request
+waited the full minute (a minute per view, the zoom test ran out of time).
+The count now runs on a clock that keeps moving (`app/data/api-cache.ts`).
+On a phone nothing changes.
 
 `radar` and `avalanche` each gained an edge test (ECCC's network area; where
 Avalanche Canada's regions end, with the danger colours unchanged).
