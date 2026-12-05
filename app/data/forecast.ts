@@ -259,7 +259,6 @@ export async function loadObserved() {
   const kept = observedKept.get(key);
   if (kept) {
     S.observed = kept.length ? kept : undefined;
-    document.body.dataset.dbgObserved = `kept ${kept.length} ${kept.map((o) => o.mm).join('/')}`;
     S.scrubber.refresh();
     app.scheduleDetails();
     app.refreshSummary();
@@ -271,7 +270,6 @@ export async function loadObserved() {
     if (observedKept.size > 16) observedKept.delete(observedKept.keys().next().value!);
     if (key !== observedFor) return;
     S.observed = got.length ? got : undefined;
-    document.body.dataset.dbgObserved = `got ${got.length} ${got.map((o) => o.mm).join('/')}`;
     S.scrubber.refresh();
     app.scheduleDetails();
     app.refreshSummary();
