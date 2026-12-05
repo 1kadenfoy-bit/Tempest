@@ -199,6 +199,19 @@ measured on the phone with `?perf`):
 machines are on UTC, so before, a mistake that only shows in BC time could not
 show up in a test.
 
+**Times that depend on the time-zone data (Dec 4).** A test that names a clock
+time in winter must not hard-wire BC's offset: the machine's time-zone data
+decides it. The build machine's (tzdata 2026e) keeps BC on daylight time after
+Nov 1, 2026, so 12:00 UTC reads 5 AM there and 4 AM on a machine with older
+data. `air-quality` ("ECCC, AQHI as issued") builds the expected hour from the
+browser's own data. The app is right to follow the device's data.
+
+**Layers outside their area (Dec 4, globe task 10).** `e2e/layers-area.spec.ts`
+(set "world"): at Zermatt no Canadian or BC source is asked on any layer
+(the hosts are refused and counted), each layer says why it is empty, and the
+scrubber has no past; at Aspen radar is asked and nothing else Canadian; the
+past follows the pin across the border.
+
 ## The weather on the globe (Dec 3, globe task 3)
 
 **`e2e/globe.spec.ts`: do the weather's colours sit in the right places on

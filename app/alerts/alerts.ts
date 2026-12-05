@@ -3,6 +3,9 @@
 // colour, its issue and expiry times, and a link to its page. Never
 // re-scored, recoloured or summarised. Not a layer.
 //
+// ECCC's alerts are Canada's: outside its area (globe task 10) nothing is asked,
+// and the panel says so instead of "none in force" (no answer is not "all clear").
+//
 // Online only, asked on open and when the pin settles somewhere new; one
 // answer per place is kept for five minutes. Without signal (or with "Saved
 // data only") nothing is asked: the last answer for the place stays, with its
@@ -11,6 +14,7 @@ import { currentAlerts, isFresh, placeFor, type IssuedAlert } from '../../core/a
 import { savedOnlyActive } from '../data/connection';
 import { formatCursorTime, formatRelative, formatWhen } from '../../core/units/format';
 import { fetchAlerts, officialColour, source } from '../../adapters/eccc-alerts/alerts';
+import { areaContains } from '../../core/sources/area';
 
 const svg = (size: number) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/></svg>`;
@@ -44,9 +48,13 @@ export function alertsAt(lat: number, lon: number): void {
   timer = window.setTimeout(() => void refresh(), DEBOUNCE_MS);
 }
 
+/** Whether ECCC's alerts cover the pin's place. */
+const covered = (p: ReturnType<typeof placeFor> | null): boolean => !!p && areaContains(source.area, p.lon, p.lat);
+
 async function refresh(): Promise<void> {
   const p = place;
   if (!p) return;
+  if (!covered(p)) { render(); return; }
   const had = answers.get(p.key);
   if (had && !had.failed && isFresh(had.fetchedAt, new Date())) { render(); return; }
   if (!navigator.onLine || savedOnlyActive()) { render(); return; }
@@ -73,9 +81,11 @@ function render(): void {
   badge.hidden = false;
   badge.dataset.count = String(n);
   badge.querySelector('.alert-count')!.textContent = n ? String(n) : '';
-  badge.setAttribute('aria-label', n ? `${n} weather ${n === 1 ? 'alert' : 'alerts'} at the pin` : 'Weather alerts: none at the pin');
-  // For tests: 'pending' until there is an answer for the place.
-  document.body.dataset.alerts = s ? String(n) : 'pending';
+  const outside = !!place && !covered(place);
+  badge.setAttribute('aria-label', outside ? 'Weather alerts: not covered at the pin'
+    : n ? `${n} weather ${n === 1 ? 'alert' : 'alerts'} at the pin` : 'Weather alerts: none at the pin');
+  // For tests: 'pending' until there is an answer for the place; 'outside' where ECCC's alerts do not reach.
+  document.body.dataset.alerts = outside ? 'outside' : s ? String(n) : 'pending';
   for (const draw of [...sections]) draw();
 }
 
@@ -126,7 +136,13 @@ export function renderAlertsSection(container: HTMLElement): () => void {
     const list = document.createElement('div');
     list.className = 'group alert-list';
     if (s) for (const a of s.list) list.append(row(a));
-    if (!s?.list.length) {
+    const outside = !!place && !covered(place);
+    if (outside) {
+      const none = document.createElement('p');
+      none.className = 'alert-none';
+      none.textContent = 'Weather alerts here come from Environment Canada, which covers Canada only. None are checked for this place.';
+      list.append(none);
+    } else if (!s?.list.length) {
       const none = document.createElement('p');
       none.className = 'alert-none';
       none.textContent = s ? 'No alerts in force at the pin.'
@@ -136,7 +152,7 @@ export function renderAlertsSection(container: HTMLElement): () => void {
     }
     const foot = document.createElement('p');
     foot.className = 'panel-note alert-source';
-    foot.textContent = s ? `${source.publisher} · ${fetchedText(s.answer, now)}` : source.publisher;
+    foot.textContent = s && !outside ? `${source.publisher} · ${fetchedText(s.answer, now)}` : source.publisher;
     if (s?.answer.failed) foot.textContent += '. Could not reach ECCC just now; this is the last answer.';
     container.replaceChildren(list, foot);
   };

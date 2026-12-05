@@ -4,6 +4,10 @@
 // hour's precipitation). Tap one for its panel: what it measured over the
 // past 48 hours, as measured. Not a layer: a switch in the map panel.
 //
+// Each source is asked only where its declared area reaches the screen (globe
+// task 10): ECCC's stations and Avalanche Canada's are both Canada's, so
+// elsewhere nothing is asked, no marker is drawn and the grey map shows.
+//
 // Online only. Asked politely: only while the switch is on and the map has
 // settled (600 ms after it stops), only the stations in view, ECCC by whole
 // degree cells kept five minutes, Avalanche Canada's list once a day and each
@@ -17,6 +21,7 @@ import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
 import { cellsFor, distanceKm, inBox, isStale, markerLabel, newest, type Box, type Station, type StationLatest, type StationObservation } from '../../core/stations/stations';
 import { formatElevation } from '../../core/units/format';
+import { boxOfBounds, touches } from '../../core/sources/area';
 import * as eccc from '../../adapters/eccc-swob/swob';
 import * as avcan from '../../adapters/avcan-weather/stations';
 import { openPanel } from '../shell/panel';
@@ -107,7 +112,12 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     if (!online()) { clear(); status('offline'); return; }
     if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
     const box = viewBox();
-    const cells = cellsFor(box);
+    const screen = boxOfBounds(map.getBounds());
+    const ecccHere = touches(eccc.source.area, screen);
+    const avcanHere = touches(avcan.source.area, screen);
+    if (!ecccHere && !avcanHere) { clear(); status('outside'); return; }
+    // Only the cells the source's area touches are asked for.
+    const cells = cellsFor(box).filter((c) => touches(eccc.source.area, c));
     if (cells.length > MAX_CELLS) { clear(); status('zoomed-out'); return; }
     status('loading');
     const now = new Date();
@@ -118,6 +128,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     render(fromEccc);
     status(String(shown.size));
     // Avalanche Canada's mountain stations, added when they answer.
+    if (!avcanHere) return;
     try {
       const list = (await avcanStations(now))
         .filter((s) => inBox(s, box) && !fromEccc.some((e) => distanceKm(e.station, s) < SAME_PLACE_KM))

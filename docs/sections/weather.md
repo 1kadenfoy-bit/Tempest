@@ -81,6 +81,14 @@ globe. A new fill draws its boxes through `GridSurface` and gets this for free.
 - `e2e/everywhere.spec.ts` (recorded set "everywhere") checks the zoomed-out
   temperature and its 0 °C line, and the two pieces across the 180° line.
 
+## Layers outside their area (Dec 4, globe task 10)
+
+Radar, avalanche, air quality (ECCC's smoke, the AQHI, BC fires), alerts, weather stations and
+observed rain are each asked only where their declared area reaches the screen or holds the pin
+(`docs/03-architecture.md`, "Layers outside their area"). A new source or layer does the same
+with `touches` / `areaContains` on its `source.area`, and says in plain words what is missing
+where it is not asked. Safety data inside its area is unchanged.
+
 ## Ideas waiting
 
 - **Cloud layer.** The cloud cover variables exist (`cloud_cover`, and low,

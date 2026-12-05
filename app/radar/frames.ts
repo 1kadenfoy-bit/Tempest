@@ -1,11 +1,14 @@
 // Radar on the map (Weather section): the frames ECCC holds (last 3 h, every
 // 6 minutes), the cursor's frame as ECCC's own picture, and what that frame
-// shows at the pin. Online only. Moved out of app/main.ts; it reads the shared
+// shows at the pin. Online only. ECCC's composite is asked only where its
+// declared area reaches the screen (globe task 10): elsewhere nothing is asked,
+// nothing is drawn and the grey map shows. Moved out of app/main.ts; it reads the shared
 // state in app/state.ts.
 import { S, app } from '../state';
 import type { LayerSlots, RadarAtPin, RadarPoint } from '../../layers/contract';
 import { radarLayer, shownOf, type RadarShown } from '../../layers/radar';
-import { COVERAGE, PRODUCTS, fetchFrames, radarAt, tileUrl as radarTileUrl } from '../../adapters/eccc-radar/radar';
+import { COVERAGE, PRODUCTS, fetchFrames, radarAt, source as radarSource, tileUrl as radarTileUrl } from '../../adapters/eccc-radar/radar';
+import { areaContains, boxOfBounds, touches } from '../../core/sources/area';
 import { savedOnlyActive } from '../data/connection';
 import { ImageFrames } from '../map/image-frames';
 
@@ -22,6 +25,12 @@ export const RADAR_REFRESH_MS = 6 * 60_000;
 export const radarPoints = new Map<string, RadarPoint | 'error'>();
 export let radarPinTimer = 0;
 export let radarRetried = '';
+/** Whether the radar's area reaches the screen: where it does not, nothing is asked or drawn. */
+export const radarHere = (): boolean => !S.map || touches(radarSource.area, boxOfBounds(S.map.getBounds()));
+/** Whether the radar's area holds the pin. */
+const radarAtPin = (p: { lat: number; lng: number }): boolean => areaContains(radarSource.area, p.lng, p.lat);
+/** What the screen reached the last time the frames were asked for. */
+let radarSeenHere = true;
 /** Radar is online only: no signal, or saved data only, means none. */
 export const radarOffline = () => S.usingSaved || savedOnlyActive() || !navigator.onLine;
 export const radarPointKey = (lat: number, lng: number, t: Date) => `${radarShown()}|${lat.toFixed(4)},${lng.toFixed(4)}|${t.toISOString()}`;
@@ -41,12 +50,15 @@ export function radarPinData(): RadarAtPin | undefined {
   const t = S.cursor.time && radarFrames.length ? S.cursor.time : null;
   const p = S.pin?.get();
   if (radarOffline()) return { frames: radarFrames, time: t, point: 'offline' };
+  if (!radarHere()) return { frames: [], time: null, point: 'outside' };
   if (!radarFrames.length) return { frames: [], time: null, point: radarError ? 'error' : null };
   return { frames: radarFrames, time: t, point: p && t ? radarPoints.get(radarPointKey(p.lat, p.lng, t)) ?? null : null };
 }
 
 /** The frames the cursor steps through while radar is shown: it stays on the newest unless moved back. */
 export function setFrameSteps() {
+  // Outside ECCC's area there are no frames: the cursor steps through the forecast's hours, so the time and the details still work.
+  if (!radarHere()) { S.cursor.setSteps(S.timeline.steps, S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
   const t = S.cursor.time;
   const onFrames = !!t && radarFrames.some((f) => f.getTime() === t.getTime());
   const atNewest = !t || !onFrames || (S.cursor.last && t.getTime() === S.cursor.last.getTime());
@@ -59,6 +71,14 @@ export async function loadRadarFrames(force = false) {
   if (!S.active.frames) return;
   const shown = radarShown();
   if (radarOffline()) { app.renderRunAge(); app.renderReadout(); S.scrubber.refresh(); void app.updateFills(); return; }
+  radarSeenHere = radarHere();
+  if (!radarSeenHere) {
+    // Outside ECCC's area: nothing is asked, and the frames it held are dropped (the scrubber has none here).
+    radarFrames = []; radarFor = ''; radarError = false;
+    setFrameSteps(); app.renderRunAge(); app.renderReadout(); S.scrubber.refresh();
+    document.body.dataset.radar = 'outside';
+    return;
+  }
   if (!force && shown === radarFor && Date.now() - radarFetchedAt < RADAR_REFRESH_MS) return;
   if (shown !== radarFor) { radarFrames = []; setFrameSteps(); }
   try {
@@ -93,6 +113,8 @@ export async function loadRadarPin() {
   if (!S.active.frames || !p || !t || radarOffline() || !radarFrames.some((f) => f.getTime() === t.getTime())) return;
   const key = radarPointKey(p.lat, p.lng, t);
   if (radarPoints.get(key) && radarPoints.get(key) !== 'error') return;
+  // A pin outside ECCC's area is not asked about: "outside radar range".
+  if (!radarAtPin(p)) { radarPoints.set(key, { covered: false, detected: false, rate: null, unit: null, kind: null }); app.renderReadout(); S.scrubber.refresh(); return; }
   const v = await radarAt(radarShown(), p.lat, p.lng, t).catch((err) => { console.warn('radar at the pin', err); return 'error' as const; });
   radarPoints.set(key, v);
   if (radarPoints.size > 300) radarPoints.delete(radarPoints.keys().next().value!);
@@ -104,8 +126,10 @@ export async function loadRadarPin() {
 
 /** Show the cursor's frame, with the next ones loading behind it (and the loop's start at the newest). */
 export function showRadarFrame() {
+  // The screen crossed the edge of the radar's area: the frames are asked for again, or dropped.
+  if (radarHere() !== radarSeenHere) { void loadRadarFrames(true); }
   const t = S.cursor.time;
-  if (!t || !radarFrames.length || radarOffline()) { radarImages.show(null); radarImages.setCoverage(null); return; }
+  if (!radarHere() || !t || !radarFrames.length || radarOffline()) { radarImages.show(null); radarImages.setCoverage(null); return; }
   const shown = radarShown();
   const prod = PRODUCTS[shown];
   radarImages.setSource(shown, (x) => radarTileUrl(prod.layer, prod.style, x));

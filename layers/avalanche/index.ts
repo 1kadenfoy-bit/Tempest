@@ -4,7 +4,7 @@
 // issuer's: nothing here re-scores, recolours or summarises them. There is no
 // v8 design for this layer; it is built from the template's existing parts.
 import {
-  BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, avalancheFailed, avalanchePin, bulletinAt, dayAt, localDate, ratingFor, ratingLabel, shownAt, titleParts,
+  BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, localDate, ratingFor, ratingLabel, shownAt, titleParts,
   type BandChoice, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
 import { formatDateTime, formatIssuedWeekday, formatWhen } from '../../core/units/format';
@@ -64,7 +64,7 @@ const at = () => {
 /** The readout at the pin: the region's rating for the cursor's day, with the band it comes from. */
 export function readout(t: Date | null, s: Record<string, string | boolean>): Readout {
   const data = avalancheData();
-  if (!data) return { value: avalancheFailed() ? 'Avalanche Canada unavailable' : '…' };
+  if (!data) return { value: avalancheOutside() ? 'No avalanche forecast here' : avalancheFailed() ? 'Avalanche Canada unavailable' : '…' };
   const here = at();
   if (!here) return { value: 'No avalanche forecast here' };
   if (!here.bulletin || !t) return { value: 'No forecast', note: 'for this region' };
@@ -113,7 +113,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
     ctx.fillStyle = css('--ink-2');
     ctx.font = '400 12px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(!avalancheData() ? 'Loading the avalanche forecast…' : here ? 'No forecast for these days' : 'No avalanche forecast at the pin', w / 4, h / 2);
+    ctx.fillText(!avalancheData() ? (avalancheOutside() ? 'No avalanche forecast here' : 'Loading the avalanche forecast…') : here ? 'No forecast for these days' : 'No avalanche forecast at the pin', w / 4, h / 2);
     return;
   }
   // Band names at the left edge, on a small plate so they read on any colour.
@@ -150,6 +150,7 @@ const stat = (r: Rating, band: string) => ({ label: band, value: LEVELS[r.value]
 /** The details cards: headline, the three bands, issue and validity, problems, the three days, a pointer to the full forecast. */
 export function details(ctx: DetailContext): Card[] {
   const data = avalancheData();
+  if (!data && avalancheOutside()) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast here', note: 'Avalanche Canada forecasts the mountain regions of Canada.' }];
   if (!data) return [{ kind: 'status', icon: 'info', text: avalancheFailed() ? 'Avalanche Canada could not be reached' : 'Loading the avalanche forecast…' }];
   const here = at();
   if (!here) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast at the pin', note: 'Avalanche Canada and its partners forecast the mountain regions outlined on the map.' }];

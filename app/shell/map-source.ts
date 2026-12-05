@@ -7,7 +7,8 @@ import { S } from '../state';
 import { basemapBuilt } from '../../core/basemap/manifest';
 import { formatCalendarDay } from '../../core/units/format';
 import { mapSettings } from '../map/map-settings';
-import { satelliteYear } from '../map/satellite';
+import { satelliteBounds, satelliteYear } from '../map/satellite';
+import { boxOfBounds } from '../../core/sources/area';
 
 export interface MapSource { id: string; label: string; short: string; detail: string; age: string }
 
@@ -15,11 +16,22 @@ export interface MapSource { id: string; label: string; short: string; detail: s
 export function mapSource(): MapSource {
   if (mapSettings.get().ground === 'satellite') {
     const year = satelliteYear();
+    // The picture is BC's for now (a world picture from EOX is a later source): elsewhere none is drawn, and the line says so.
+    if (!satelliteOnScreen()) return { id: 'sentinel-2-cloudless', label: 'Sentinel-2 cloudless', short: 'EOX', detail: 'Satellite picture by EOX, from Copernicus Sentinel-2', age: 'no picture here yet' };
     return { id: 'sentinel-2-cloudless', label: 'Sentinel-2 cloudless', short: 'EOX', detail: 'Satellite picture by EOX, from Copernicus Sentinel-2', age: year ? `picture of ${year}` : 'picture of one year' };
   }
   // The hosted map (task 5) names no date for its data; our own files do.
   const built = S.basemap.hosted ? null : basemapBuilt(S.basemap.manifest);
   return { id: 'protomaps', label: 'Protomaps', short: 'OSM', detail: 'OpenStreetMap map data, drawn by Protomaps', age: built ? `map data of ${formatCalendarDay(built)}` : 'map data' };
+}
+
+/** Whether the satellite picture's ground is on screen (true until its files are listed, and with no map). */
+export function satelliteOnScreen(): boolean {
+  const b = satelliteBounds();
+  if (!b || !S.map) return true;
+  const [w, s, e, n] = boxOfBounds(S.map.getBounds());
+  const inLon = e >= w ? w < b[2] && b[0] < e : w < b[2] || b[0] < e;
+  return inLon && s < b[3] && b[1] < n;
 }
 
 /** The status line: how old the map shown is ("Map data of Dec 3, 2026"). Nothing to update: the map comes with the app. */

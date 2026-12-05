@@ -265,6 +265,10 @@ let failed = false;
 export function setAvalancheData(d: AvalancheData | null, didFail = false): void { held = d; failed = didFail; }
 export function avalancheData(): AvalancheData | null { return held; }
 export function avalancheFailed(): boolean { return failed; }
+/** True while neither the screen nor the pin is inside Avalanche Canada's area, so nothing is asked (globe task 10). */
+let outside = false;
+export function setAvalancheOutside(o: boolean): void { outside = o; }
+export function avalancheOutside(): boolean { return outside; }
 
 /** The pin's place, which the layer's slots do not carry (they get the pin's weather series). */
 let pinAt: { lon: number; lat: number } | null = null;

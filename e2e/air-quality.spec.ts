@@ -180,7 +180,11 @@ test('air quality: ECCC (recorded Nov 18 answer), AQHI as issued, source menu, s
   const details = page.locator('.details');
   await expect(details).toContainText('AQHI 1 · Low risk, observed at Eastern Fraser Valley');
   await expect(details).toContainText('ECCC’s value 1.41 · as issued');
-  await expect(details).toContainText(/Forecast AQHI \d · \w+ risk for Wed 4 AM/);
+  // The forecast hour under the cursor is 12Z on Nov 18. Its BC clock time comes from the browser's own
+  // time-zone data, as the app's does: "Wed 4 AM" with PST (UTC−8), but "Wed 5 AM" where the data keeps
+  // BC on daylight time after Nov 1, 2026 (tzdata 2026e, this build machine). The test used to hard-wire 4 AM.
+  const at12z = await page.evaluate(() => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Vancouver', weekday: 'short', hour: 'numeric', hour12: true }).format(new Date('2026-11-18T12:00:00Z')).replace(/[\s,]+/g, ' '));
+  await expect(details).toContainText(new RegExp(`Forecast AQHI \\d · \\w+ risk for ${at12z}`));
   await expect(details).toContainText('No wildfires burning within 50 km now');
   await expect(page.locator('.footer-lines')).toContainText('ECCC RAQDPS (FireWork) · 10 km cells · 00Z run · 12 h old');
   await page.waitForTimeout(500);

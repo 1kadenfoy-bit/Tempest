@@ -584,8 +584,27 @@ Each block after the number is what to paste after the starter prompt.
   - **The pin's name outside BC.** The nearest named place from the map's
     labels; failing that, the ground type as the map draws it (Interface
     rule 9).
-- [ ] **10. Layers outside their area** (Interface, Weather on the map, Data;
-  Sonnet).
+- [x] **10. Layers outside their area** (Interface, Weather on the map, Data;
+  Sonnet). Done Dec 4, 2026. What was built (`docs/03-architecture.md`,
+  "Layers outside their area"):
+  - **Each source is asked only where its area reaches the screen** (or holds
+    the pin): radar, avalanche bulletins and reports, ECCC's smoke forecast,
+    the AQHI, BC fires, alerts, both station sources and observed rain. Where
+    nothing is asked, each layer says so in the top bar, the readout or the
+    details; the cursor steps through the forecast's hours so the time and
+    the details still work.
+  - **The scrubber's past** starts at the model's first hour outside Canada
+    (decided by the pin's place; with no pin, by the screen).
+  - **Satellite** asks for tiles only inside BC's box and says "no picture
+    here yet" elsewhere.
+  - **Test:** `e2e/layers-area.spec.ts` on the "world" set (Zermatt, Aspen,
+    and a jump to Whistler): the Canadian hosts are refused and counted.
+    The test map has no base map outside BC, so what it checks outside BC is
+    what is asked and what the words say, not the picture.
+  - **air-quality:160** failed on main because the build machine's time-zone
+    data (tzdata 2026e) keeps BC on daylight time after Nov 1, 2026, so
+    12:00 UTC reads 5 AM, and the test hard-wired the winter 4 AM. The test
+    now asks the browser's own time-zone data.
   From docs/tasks/globe.md (Interface rule 34).
   - **Asking for data.** Each layer and overlay asks its sources only inside
     their declared areas (task 2). Elsewhere it draws nothing and the grey

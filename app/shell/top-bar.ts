@@ -13,7 +13,7 @@ import { mapSettings, type MapSettings } from '../map/map-settings';
 import { setupNotifications } from '../notify/centre';
 import { mapTime, modelsFor, tooOld } from '../data/forecast';
 import { modelCovers } from '../data/catalogue';
-import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarOffline } from '../radar/frames';
+import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
 import { icons } from './icons';
 import { layerMenuBody } from './layer-menu';
@@ -75,6 +75,7 @@ export function renderRunAge() {
     const el = $('run-age');
     const newest = radarFrames[radarFrames.length - 1];
     el.textContent = radarOffline() ? 'Radar · needs a connection'
+      : !radarHere() ? 'Radar · no radar covers this area'
       : newest ? `${formatMinutesAgo(newest, new Date()).replace(' ago', ' old')} · next ${nextText(radarFetchedAt + RADAR_REFRESH_MS)}`
       : radarError ? 'Radar not reachable · tap to retry' : 'Finding the radar frames…';
     el.dataset.stale = String(!newest || radarOffline() || Date.now() - newest.getTime() > 30 * 60_000);

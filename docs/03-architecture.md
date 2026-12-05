@@ -119,7 +119,23 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 - **A model chosen by hand** starts the chain there where it holds the screen (`modelCovers`); elsewhere Auto stands in (`S.standIn`).
 - **Saving** saves the area's own region's first two models (`saveChain`), never a world model.
 - **Missing pressure levels.** The US and European models lack the lowest levels (ICON-D2 has five of the app's 14). `fillLevels` (`core/temperature/profile.ts`) fills them from the levels a model has, linear in the logarithm of pressure, before the temperature is read at the terrain; a step with fewer than four levels stays empty.
-- **Weather colours** stay over BC and come only from Canada's models and ECMWF IFS until task 8; where Auto picks another region's models the map shows none and the pin still reads them. Layers outside their sources' areas follow in task 10.
+- **Weather colours** cover the whole screen since task 8, from the models Auto picks there.
+
+**Layers outside their area** (Dec 4, globe task 10). A source is asked only where its declared area (`source.area`, task 2) reaches the screen, or holds the pin for a thing read at the pin. Elsewhere nothing is asked, nothing is drawn, and the grey map shows. `boxOfBounds` (`core/sources/area.ts`) turns the screen into a box (west past east across the 180° line, the whole width on the globe) and `touches` / `areaContains` test it; each layer's own wiring does the asking, so layers still never see a provider.
+
+| Source (area) | Asked when | Elsewhere |
+| --- | --- | --- |
+| ECCC radar (Canada and the US) | the screen touches the area (`radarHere`, `app/radar/frames.ts`); the pin's value only inside it | no frame list, no tiles; top bar "Radar · no radar covers this area", readout "Outside radar range"; the scrubber steps through the forecast's hours |
+| Avalanche Canada bulletins and reports (Canada) | the screen touches Canada, or the pin is in it | readout "No avalanche forecast here"; the danger colours are only ever drawn on Canada's regions |
+| ECCC smoke forecast (Canada and the US) | the screen touches its area (`ecccHere`, `app/air/air.ts`); the pin's series only inside it | top bar "ECCC's smoke forecast covers Canada and the US only"; CAMS global (the world) is asked anywhere |
+| AQHI (Canada) | the pin is in Canada | details: "No Air Quality Health Index here" |
+| BC Wildfire fires (BC) | the screen touches BC | details: "BC Wildfire Service's fires cover British Columbia only" |
+| ECCC alerts (Canada) | the pin is in Canada | the bell says "not covered at the pin" (`data-alerts="outside"`), never "none in force" |
+| Weather stations: ECCC's and Avalanche Canada's (Canada) | the screen touches Canada; ECCC's by whole-degree cells its area touches | no markers (`data-stations="outside"`) |
+| Observed past rain, ECCC HRDPA (Canada) | the pin is in Canada | **the scrubber's past:** the 48 hours before the model's first hour exist only where observed rain does, so outside Canada the scrubber starts at the model's first hour (`observedHere`, `pastMoved` in `app/data/forecast.ts`; `data-past-steps`) |
+| Satellite picture (BC) | its tiles are asked only inside its manifest's box (`satelliteBounds`) | none is drawn; the Map layer's line says "no picture here yet". A world picture from EOX is a later source |
+
+Safety data inside the areas is unchanged: as issued, with source, issue time and link. Layer tiles are never greyed out (Interface rule 34). Not changed: ECCC's smoke map is still asked only inside the BC box `LIMIT` in `app/air/air.ts` (BC and its neighbours), narrower than its declared area.
 
 ### How to add a source
 

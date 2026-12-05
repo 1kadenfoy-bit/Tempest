@@ -50,6 +50,14 @@ The exact list is `interface` in `docs/sections/sections.json`.
     `npx playwright test e2e/shell.spec.ts --update-snapshots`.
   - Say so in the pull request.
 
+## Outside a source's area (Dec 4, globe task 10; Interface rule 34)
+
+Where a layer's source does not reach, the top bar, readout or details say so in plain words
+("Outside radar range", "No avalanche forecast here", "not covered at the pin") instead of
+"loading" or "none in force"; layer tiles are never greyed out. The scrubber has no past outside
+Canada. `data-alerts`, `data-stations`, `data-radar`, `data-air-aqhi` read `outside` there, and
+`data-past-steps` is the past's length.
+
 ## Ideas waiting
 
 - **The forecast summary window's open questions:**

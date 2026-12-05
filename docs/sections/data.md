@@ -57,6 +57,12 @@ Example: plane routes.
 4. **New variable names** go in `core/vocabulary.ts` (shared), with one
    name, one unit and one meaning.
 
+## Asking inside the area (Dec 4, globe task 10)
+
+A source is asked only inside its declared `area` (`core/sources/area.ts`: `boxOfBounds`,
+`touches`, `areaContains`). The declared area is the source's promise; a wrong one now means
+requests that never happen, so keep each adapter's `area` honest.
+
 ## Recorded weather
 
 The Data area keeps the recorded sets.
@@ -79,7 +85,7 @@ The Data area keeps the recorded sets.
 - **When the Open-Meteo daily limit is spent** (shared by every chat), the
   recorder reads the map files instead. It still works, but it is slower and
   bigger.
-- **The "world" set** (Dec 4, globe task 6): Zermatt and Aspen, for Auto by area outside BC (`e2e/auto-area.spec.ts`). Recorded on GitHub with the workflow's `spots`, `layers` and `tests` inputs: `spots=zermatt,aspen`, `layers=precipitation,temperature,wind`, `tests=e2e/auto-area.spec.ts`. A test picks it with `test.use({ weather: 'world' })`; the dev server with `?weather=world`.
+- **The "world" set** (Dec 4, globe task 6): Zermatt and Aspen, for Auto by area outside BC (`e2e/auto-area.spec.ts`) and layers outside their area (`e2e/layers-area.spec.ts`, which needs no new answers). Recorded on GitHub with the workflow's `spots`, `layers` and `tests` inputs: `spots=zermatt,aspen`, `layers=precipitation,temperature,wind`, `tests=e2e/auto-area.spec.ts`. A test picks it with `test.use({ weather: 'world' })`; the dev server with `?weather=world`.
 - **The "everywhere" set** (Dec 4, globe task 8): Seymour, then zoomed out to North America and across the 180° line, for `e2e/everywhere.spec.ts`. Recorded on GitHub with `spots=seymour`, `layers=precipitation,temperature,wind`, `tests=e2e/everywhere.spec.ts` (12.6 MB). Zoomed out (below zoom 4) the map reads the model's own surface values from the map files on a coarse grid (`adapters/openmeteo-maps/surface-field.ts`, 64 kB blocks for wide boxes), never the point service.
 - **Size:** keep sets to tens of MB. A set is stored in the repository for
   good, so replace sets rarely. The recorder reports the size and stops over
