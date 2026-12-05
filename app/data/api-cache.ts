@@ -33,9 +33,22 @@ export function apiWeight(url: string): number {
   return places * Math.max(1, vars / 10) * Math.max(1, days / 14);
 }
 
-/** Recent requests: [time, weight]. */
+/**
+ * The count's clock: the wall clock, kept moving by the page's own timer. With
+ * the date held still (the browser tests freeze it at the recording's moment)
+ * a minute never passed, so once the count was full every request waited the
+ * whole minute (Dec 5: wind zoomed out, one minute per view). On a phone the
+ * two agree.
+ */
+const started = Date.now() - performance.now();
+export const clockNow = (): number => Math.max(Date.now(), started + performance.now());
+
+/** Recent requests: [time, weight]. A time ahead of the clock (a page held at an earlier moment) counts as now. */
 let log: [number, number][] = (() => {
-  try { return JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]') as [number, number][]; } catch { return []; }
+  try {
+    const now = clockNow();
+    return (JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]') as [number, number][]).map(([t, w]) => [Math.min(t, now), w]);
+  } catch { return []; }
 })();
 
 /**
@@ -59,12 +72,12 @@ export function waitFor(weight: number, entries: [number, number][], now: number
 
 /** Wait for room under the limits, then count the request. Too long a wait (over 90 s) counts as refused. */
 async function spend(weight: number, maxWaitMs = 90_000) {
-  const now = Date.now();
+  const now = clockNow();
   log = log.filter(([t]) => t > now - 3_600_000);
   const wait = waitFor(weight, log, now);
   if (wait > maxWaitMs) throw new ApiLimitError('Hourly API request limit nearly reached (counted on this phone)', new Date(now + wait));
   if (wait > 0) await new Promise((res) => setTimeout(res, wait));
-  log.push([Date.now(), weight]);
+  log.push([clockNow(), weight]);
   try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch { /* storage unavailable */ }
 }
 

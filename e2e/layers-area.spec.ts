@@ -57,7 +57,10 @@ const body = (page: Page, key: string) => page.evaluate((k) => document.body.dat
 test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each layer says why it is empty', async ({ page, context }) => {
   test.setTimeout(150_000);
   const asked = await refuseSources(context);
-  await openAt(page, ZERMATT);
+  // Air quality's source picked by hand: ECCC's RAQDPS. Kaden's rules of Dec 5 gave air quality an Auto (rule 36:
+  // RAQDPS, CAMS beyond) and a hand-picked source that does not reach the screen says where it covers (rule 39):
+  // on Auto, Zermatt shows CAMS, so the empty-layer check needs ECCC picked.
+  await openAt(page, ZERMATT, { layerModels: { 'air-quality': 'eccc' } });
   // What was asked while the app opened over BC does not count: only what is asked once the screen rests here.
   asked.length = 0;
 
@@ -82,7 +85,7 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
 
   // Air quality: ECCC's smoke forecast covers Canada and the US; the AQHI is Canada's; the fires are BC's.
   await pickLayer(page, 'Air quality');
-  await expect(page.locator('#run-age')).toHaveText('ECCC’s smoke forecast covers Canada and the US only');
+  await expect(page.locator('#run-age')).toHaveText('RAQDPS covers Canada and the US');
   await page.locator('#sheet-handle').click();
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready', { timeout: 30_000 });
   await expect(page.locator('body')).toHaveAttribute('data-air-aqhi', 'outside', { timeout: 30_000 });

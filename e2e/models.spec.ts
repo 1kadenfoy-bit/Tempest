@@ -12,10 +12,16 @@ test('model menu: only fitting models, info card, switching changes everything t
   // Nothing chosen yet means Auto (Kaden's interface rule 4, Nov 20).
   await expect(page.locator('#model-pill-label')).toHaveText('Auto');
 
-  // Precipitation lists Auto, then every model; ECMWF carries precipitation.
+  // Precipitation lists Auto, then every model (Kaden, Dec 5): those covering the view first (the
+  // screen's chain, then ECMWF IFS and the rest), the others under Elsewhere. Before Dec 5 only the
+  // screen's models were listed.
   await page.click('#model-pill');
   const menu = page.getByRole('dialog', { name: 'Model' });
-  await expect(menu.locator('.model-name')).toHaveText(['Auto', 'HRDPS', 'RDPS', 'ECMWF IFS', 'GDPS']);
+  await expect(menu.locator('.model-row:not([data-group="elsewhere"]) .model-name').first()).toHaveText('Auto');
+  await expect(menu.locator('.model-row[data-group="covers"] .model-name').first()).toHaveText('HRDPS');
+  await expect(menu.locator('.model-row .model-name')).toHaveCount(11);
+  await expect(menu.locator('.group-title')).toHaveText(['COVERS THIS VIEW', 'ELSEWHERE']);
+  await expect(menu.locator('.model-row[data-source="icon-d2"]')).toHaveAttribute('data-group', 'elsewhere');
   await expect(menu.locator('.model-row[aria-pressed="true"] .model-name')).toHaveText('Auto');
   await page.screenshot({ path: 'test-results/screens/m6-model-menu.png' });
 
@@ -31,7 +37,7 @@ test('model menu: only fitting models, info card, switching changes everything t
   // Switch to GDPS: the top bar, readout and chart change together; the time line reaches about 10 days.
   const before = { age: await page.textContent('#run-age') };
   await page.click('#model-pill');
-  await page.getByRole('dialog', { name: 'Model' }).locator('.model-row', { hasText: 'GDPS' }).click();
+  await page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="gdps"]').click();
   await expect(page.locator('#model-pill-label')).toHaveText('GDPS');
   await expect(page.locator('.panel')).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: upTo(300_000) });
@@ -47,11 +53,13 @@ test('model menu: only fitting models, info card, switching changes everything t
   expect(await page.textContent('#run-age')).not.toBe('');
   void before;
 
-  // Temperature needs the height profile: ECMWF is not offered.
+  // Temperature: ECMWF IFS has no height data. Before Dec 5 it was not offered; now every model is
+  // listed (Kaden, Dec 5), and its row says it shows no terrain detail.
   await page.click('#layer-button');
   await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
   await page.click('#model-pill');
-  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-name')).toHaveText(['Auto', 'HRDPS', 'RDPS', 'GDPS']);
+  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row .model-name')).toHaveCount(11);
+  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="ecmwf"] .model-grid')).toContainText('no terrain detail');
   expect(errors).toEqual([]);
 });
 

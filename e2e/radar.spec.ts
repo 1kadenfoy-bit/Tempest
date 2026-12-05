@@ -120,3 +120,19 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   await page.locator('.ofl-close').click();
   await expect(page.locator('.ofl-card')).toBeHidden();
 });
+
+test('radar: a labelled line where ECCC’s radar network ends (Dec 5)', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await stubGeoMet(context);
+  await page.goto('/?insets=47,34');
+  await expect(page.locator('body')).toHaveAttribute('data-run', 'ready', { timeout: 60_000 });
+  await pickLayer(page, 'Radar');
+  await expect(page.locator('body')).toHaveAttribute('data-radar', 'ready', { timeout: 30_000 });
+  // Close in, inside Canada: no line.
+  expect(await page.evaluate(() => document.body.dataset.border ?? '')).toBe('');
+  // Out over the Pacific: the network's edge, each side named.
+  await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: object): void } }).tempestMap.jumpTo({ center: [-128, 49], zoom: 4 }));
+  await page.waitForFunction(() => (document.body.dataset.borderOnScreen ?? '').includes('ECCC radar ends here'), null, { timeout: 30_000 });
+  expect((await page.evaluate(() => document.body.dataset.borderOnScreen ?? '')).split('|')).toContain('ECCC radar');
+  await page.screenshot({ path: 'test-results/screens/radar-edge.png' });
+});

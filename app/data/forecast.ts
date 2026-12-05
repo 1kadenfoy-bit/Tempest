@@ -2,20 +2,22 @@
 // run, the time line joining the models (the chosen one, then the chain), and
 // the pin's series along it, live or from a saved area. Moved out of
 // app/main.ts; it reads and sets the shared state in app/state.ts.
+import { clockNow } from './api-cache';
 import { S, app, $ } from '../state';
 import type { LayerSlots } from '../../layers/contract';
 import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
-import { buildTimeline, orderFor, segmentAt, type Timeline } from '../../core/time/timeline';
+import { buildTimeline, segmentAt, type Timeline } from '../../core/time/timeline';
 import { runTooOld } from '../../core/time/run-age';
 import { areaContains, areaParts } from '../../core/offline/saved-area';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
-import { autoChain, chainAt, menuModels, modelCovers, modelCoversAt, WEATHER_BOX } from './catalogue';
+import { autoChain, catalogue, chainAt, menuModels, modelCoversAt } from './catalogue';
+import type { Area } from '../../core/sources/area';
 import type { Box } from '../../core/sources/area';
 import { MODELS, fetchPointSeries } from '../../adapters/openmeteo-maps/point-series';
 import { fetchRunMetadata, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
-import { fetchApiRun } from '../../adapters/openmeteo-api/point-series';
+import { OutsideModelError, fetchApiRun } from '../../adapters/openmeteo-api/point-series';
 import { fetchObserved, source as observedSource } from '../../adapters/eccc-geomet/hrdpa';
-import { areaContains as areaHolds, boxOfBounds, touches } from '../../core/sources/area';
+import { areaContains as areaHolds, boxOfBounds, coverage, touches } from '../../core/sources/area';
 import * as precip from '../../layers/precipitation';
 import { wind, WIND_NEEDS } from '../../layers/wind';
 import { airQuality } from '../../layers/air-quality';
@@ -61,6 +63,28 @@ export function viewBox(): Box {
 }
 
 /**
+ * The part of the screen where the map shows: below the top bar, above the
+ * bottom sheet (the map's padding) and the map's credits. The words naming the sources on screen use
+ * it, so a line hidden under the sheet is not called "beyond the line" (Dec 5).
+ */
+export function shownBox(): Box {
+  const m = S.map;
+  const all = m.getBounds();
+  if (all.getEast() - all.getWest() >= 359) return boxOfBounds(all);
+  const c = m.getCanvas();
+  const r = c.getBoundingClientRect();
+  const top = Math.max(0, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? r.top) - r.top);
+  // Above the sheet and the map's credits just above it (the border's labels use the same room).
+  const credits = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
+  const creditsTop = credits && credits.height ? credits.top - r.top : Infinity;
+  const bottom = Math.max(top + 1, Math.min(c.clientHeight - (m.getPadding().bottom ?? 0), creditsTop));
+  const lats = (y: number) => [0, c.clientWidth / 2, c.clientWidth].map((x) => m.unproject([x, y]).lat).filter(Number.isFinite);
+  const north = Math.max(...lats(top)), south = Math.min(...lats(bottom));
+  if (!Number.isFinite(north) || !Number.isFinite(south) || south >= north) return boxOfBounds(all);
+  return boxOfBounds({ getWest: () => all.getWest(), getEast: () => all.getEast(), getSouth: () => south, getNorth: () => north });
+}
+
+/**
  * Whether observed past precipitation exists where the scrubber looks (globe
  * task 10): it is Canadian (ECCC's analysis), so it is read at the pin when
  * the pin is in Canada, and with no pin where the screen touches Canada.
@@ -83,6 +107,8 @@ export function pastMoved(): void {
 /** A run counts as missing when it is too old (task 6; core/time/run-age.ts). Saved runs keep their age instead. */
 const fresh = (m: ModelId, r: RunMetadata | undefined): RunMetadata | undefined =>
   r && (S.usingSaved || !runTooOld(r.referenceTime, new Date(), REGISTRY[m].runsPerDay)) ? r : undefined;
+/** A model's run to show (fresh, or saved): its height-data run for the profile layers (GDPS's own 3-hourly files), else its surface run. */
+export const runFor = (m: ModelId, forProfile: boolean): RunMetadata | undefined => fresh(m, forProfile ? S.profileRuns[m] ?? S.runs[m] : S.runs[m]);
 /** Whether a model's run is too old to show (the menu says so). */
 export const tooOld = (m: ModelId): boolean => !!S.runs[m] && !fresh(m, S.runs[m]);
 
@@ -100,21 +126,20 @@ export function viewSettled(): void {
   // The Map layer's line names the satellite picture, which is BC's: it says so where there is none.
   if (S.active.mapOnly) app.renderRunAge();
   const next = S.usingSaved ? S.viewChain : autoChain(box, S.viewChain[0]);
-  const choice = modelChoice(S.active);
-  // A model chosen by hand that no longer holds the screen (or holds it again) changes the time line too.
-  const handAside = choice in REGISTRY && !modelCovers(choice, box) ? choice : '';
-  const same = next.join(',') === S.viewChain.join(',') && handAside === (S.handAside ?? '');
+  // A model picked by hand stands alone wherever the view goes (Dec 5): only Auto's chain can change the time line.
+  const same = next.join(',') === S.viewChain.join(',');
   S.viewChain = next;
-  S.handAside = handAside;
   // Runs not read yet: asked for first, then the choice is made again with them.
   if (needsRuns()) { rebuildAfterRuns = true; void loadRun().then(() => viewSettled()); return; }
   // Nothing changed: no rebuild (it would redraw the map and the chart at every rest).
   if (same && !rebuildAfterRuns) return;
+  const afterRuns = rebuildAfterRuns;
   rebuildAfterRuns = false;
   if (S.active.frames || S.active.id === airQuality.id) return;
-  const was = `${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}`;
+  const was = S.timeline.segments.map((x) => x.model).join(',');
   rebuildTimeline();
-  if (`${S.timeline.segments.map((x) => x.model).join(',')}|${S.standIn ?? ''}` === was) return;
+  // The fill waited for these runs (runsPending): drawn now, whatever they brought.
+  if (S.timeline.segments.map((x) => x.model).join(',') === was) { if (afterRuns) void app.updateFills(); return; }
   app.renderRunAge();
   void app.updateFills();
   void loadSeries();
@@ -122,14 +147,56 @@ export function viewSettled(): void {
 /** Set while runs are asked for a new chain: the next settle rebuilds even if the chain did not change since. */
 let rebuildAfterRuns = false;
 
-/** Models whose newest run has not been asked for yet: the screen's and the pin's chains and the menu's. */
+/**
+ * Models whose newest run has not been asked for yet: the screen's and the
+ * pin's chains, every chained model that reaches the view (Auto fills in
+ * from the next best model spot by spot, Dec 5), and the hand choices.
+ * The menu asks for all of them when it opens (allModels).
+ */
 const asked = new Set<ModelId>();
 function wantedModels(): ModelId[] {
   const p = S.pin?.get();
   const hand = S.layers?.map((l) => S.prefs.layerModels[l.id]).filter((m): m is ModelId => !!m && m in REGISTRY) ?? [];
-  return [...new Set<ModelId>([...menuModels(S.viewChain), ...(p ? chainAt(p.lng, p.lat) : []), ...hand])];
+  const box = S.viewBox;
+  // Other chains' models fill in only where the screen reaches past the view's first model: asked
+  // for then, not while it covers the whole screen (Data rule 1: no run checks for models not shown).
+  const first = S.viewChain[0] as ModelId | undefined;
+  const past = !!box && (!first || !(first in REGISTRY) || coverage(areaOfModel(first), box) < 0.999);
+  const reaching = box && past ? chainedModels().filter((m) => touches(areaOfModel(m), box)) : [];
+  // The best model at each part of the screen, even when a coarser one covers it all (HRRR south of
+  // the border, under RDPS): Auto draws each spot from its best model (Interface rule 36).
+  const best = box ? bestAcross(box) : [];
+  return [...new Set<ModelId>([...S.viewChain, ...(p ? chainAt(p.lng, p.lat) : []), ...best, ...reaching, ...hand])];
+}
+/** The first model of Auto's chain at a 5 × 5 spread of places over the box. */
+function bestAcross(box: Box): ModelId[] {
+  const [w, s, e, n] = box;
+  const east = e < w ? e + 360 : e;
+  const out: ModelId[] = [];
+  for (let i = 0; i < 5; i += 1) for (let j = 0; j < 5; j += 1) {
+    const lon = w + ((east - w) * (i + 0.5)) / 5, lat = s + ((n - s) * (j + 0.5)) / 5;
+    const first = chainAt(lon > 180 ? lon - 360 : lon, lat)[0];
+    if (first) out.push(first);
+  }
+  return out;
+}
+/** Every model of the layers' menus (all ten). */
+export const allModels = (): ModelId[] => Object.keys(REGISTRY) as ModelId[];
+/** The newest run of every model, for the source menu's ages (Dec 5: "check every listed model's latest run when the menu opens"); only those not asked yet. */
+export async function checkAllRuns(): Promise<void> {
+  if (S.usingSaved || savedOnlyActive()) return;
+  const ids = allModels().filter((m) => !asked.has(m));
+  if (!ids.length) return;
+  const next = await fetchAllRuns(ids).catch(() => ({ surface: {}, profile: {} }));
+  S.runs = { ...S.runs, ...next.surface };
+  S.profileRuns = { ...S.profileRuns, ...next.profile };
 }
 const needsRuns = () => !S.usingSaved && wantedModels().some((m) => !asked.has(m));
+/**
+ * Runs the screen needs and has not asked for yet (a model past the view's first one comes into view):
+ * the fill waits for them, then is drawn once with every model, not first without them (fewer requests, Data rule 1).
+ */
+export const runsPending = (): boolean => needsRuns();
 
 /** The run covering time t on the time line; for temperature, GDPS's profile run (its own steps). */
 export function runAt(t: Date, forProfile = usesProfile(S.active)): RunMetadata | null {
@@ -148,16 +215,25 @@ export function mapTime(t: Date): Date {
 }
 
 /**
- * The order of models for a chain and the hand choice: a chosen model that
- * holds the area starts the chain there (or stands alone); one that does not
- * gives way to Auto (`standIn`).
+ * The order of models for a chain and the hand choice. A model picked by hand
+ * is the only one, everywhere and at every time (Kaden, Dec 5): no stand-in
+ * where it does not reach, no hand-over down the chain after its last hour.
+ * The time line ends where it ends; the map is grey outside its area. Any
+ * model can be picked for any weather layer: ECMWF IFS, without height data,
+ * shows temperature and wind with no terrain detail.
  */
-function orderOf(chain: readonly ModelId[], canUse: (m: string) => boolean, choice: string, holds: (m: string) => boolean, runFor: (m: ModelId) => RunMetadata | undefined): { order: string[]; standIn: boolean } {
-  const usable = chain.filter(canUse);
-  // A choice the layer cannot use (ECMWF IFS has no height data for temperature) is Auto, as before.
-  const hand = choice !== 'auto' && canUse(choice) ? choice : null;
-  if (hand && !holds(hand)) return { order: usable, standIn: true };
-  return { order: hand ? orderFor(hand, usable, (m) => !!runFor(m as ModelId)) : usable, standIn: false };
+function orderOf(chain: readonly ModelId[], canUse: (m: string) => boolean, choice: string): string[] {
+  if (choice !== 'auto' && choice in REGISTRY) return [choice];
+  return chain.filter(canUse);
+}
+/** A model's area (its grid's outline). */
+const areaOfModel = (m: string): Area => catalogue().sources.find((s) => s.kind === 'model' && s.id === m)?.area ?? { name: m, rings: [] };
+/** The models in Auto's chains (ECMWF IFS is in none: picked by hand only). */
+const chainedModels = (): ModelId[] => [...new Set(catalogue().chains.flatMap((c) => c.models))].filter((m): m is ModelId => m in REGISTRY);
+/** A model picked by hand that does not reach the place: null when Auto, or when it does. */
+export function handOutside(l: LayerSlots, lon: number, lat: number): ModelId | null {
+  const c = modelChoice(l);
+  return c in REGISTRY && !modelCoversAt(c, lon, lat) ? (c as ModelId) : null;
 }
 const timelineOf = (order: readonly string[], runFor: (m: ModelId) => RunMetadata | undefined): Timeline => buildTimeline(order, Object.fromEntries(order.map((m) => {
   const r = runFor(m as ModelId);
@@ -175,22 +251,21 @@ export function rebuildTimeline(pinOnly = false) {
   const forProfile = usesProfile(layer);
   const runFor = (m: ModelId) => fresh(m, forProfile ? S.profileRuns[m] ?? S.runs[m] : S.runs[m]);
   const choice = modelChoice(layer);
-  const box = S.viewBox ?? WEATHER_BOX;
   const canUse = (m: string) => m in REGISTRY && (!forProfile || REGISTRY[m as ModelId].profile);
-  const view = orderOf(S.viewChain, canUse, choice, (m) => modelCovers(m, box), runFor);
-  S.timeline = timelineOf(view.order, runFor);
-  // Weather layers only: the Map layer, radar and air quality have their own sources.
-  S.standIn = view.standIn && !layer.mapOnly && !layer.frames && layer.id !== airQuality.id ? choice : null;
+  const view = orderOf(S.viewChain, canUse, choice);
+  S.timeline = timelineOf(view, runFor);
   const p = S.pin?.get();
-  const pin = p ? orderOf(chainAt(p.lng, p.lat), canUse, choice, (m) => modelCoversAt(m, p.lng, p.lat), runFor) : view;
+  const pin = p ? orderOf(chainAt(p.lng, p.lat), canUse, choice) : view;
   // The same models and runs as the map's: the very same time line (the card then names one model, as before).
-  const pinLine = p && pin.order.join(',') !== view.order.join(',') ? timelineOf(pin.order, runFor) : S.timeline;
+  const pinLine = p && pin.join(',') !== view.join(',') ? timelineOf(pin, runFor) : S.timeline;
   const segs = (tl: Timeline) => tl.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
   S.pinTimeline = segs(pinLine) === segs(S.timeline) ? S.timeline : pinLine;
   S.pinPlace = p ? `${p.lat.toFixed(4)},${p.lng.toFixed(4)}` : '';
   // For tests: the pin's own models when they differ from the map's (the details card names them).
   document.body.dataset.pinModels = S.pinTimeline === S.timeline ? '' : S.pinTimeline.segments.map((x) => x.model).join(',');
   if (pinOnly) return;
+  // For tests: the map's time line, first and last forecast hour and its models (a model picked by hand ends where it ends, Dec 5).
+  document.body.dataset.timeline = S.timeline.steps.length ? `${S.timeline.segments.map((x) => x.model).join(',')}|${S.timeline.steps[0]!.toISOString()}|${S.timeline.steps[S.timeline.steps.length - 1]!.toISOString()}` : '';
   S.run = S.timeline.segments[0] ? S.runs[S.timeline.segments[0].model as ModelId] ?? null : null;
   // The week's past, hour by hour, before the forecast's first step: the pin
   // has it (earlier runs, observed precipitation), the map does not. Outside
@@ -210,6 +285,8 @@ export function rebuildTimeline(pinOnly = false) {
   S.scrubber.setTimeline({
     // The Map layer has no weather: the time bar moves the time only, so no model hand-overs are marked.
     seams: layer.mapOnly ? [] : S.timeline.seams.map((x) => ({ time: x.time, label: REGISTRY[x.to as ModelId]?.label ?? x.to })),
+    // A model picked by hand: the week strip says whose end it is ("Beyond HRDPS", Dec 5).
+    beyond: choice in REGISTRY ? REGISTRY[choice as ModelId].label : null,
   });
 }
 
@@ -461,7 +538,7 @@ export function retrySeries(key: string): boolean {
   const backoff = retryDelay(seriesRetry.tries++);
   if (backoff === null) { seriesRetry.stopped = true; return false; }
   // When the service gave a time, then.
-  const delay = Math.max(backoff, S.profiles.apiRetryAt - Date.now() + 500);
+  const delay = Math.max(backoff, S.profiles.apiRetryAt - clockNow() + 500);
   seriesRetry.timer = window.setTimeout(() => void loadSeries(), delay);
   return true;
 }
@@ -600,6 +677,17 @@ export async function loadSeries() {
   // The pin's models follow it (task 6): runs not read yet are asked for first (loadRun comes back here).
   if (needsRuns()) { void loadRun().then(() => { if (!needsRuns()) void loadSeries(); }); return; }
   if (!pinTimelineNow().segments.length) return;
+  // A model picked by hand that does not reach the pin: nothing is asked (the service would refuse it); the readout says "Outside HRDPS" (Dec 5).
+  const outside = handOutside(S.active, p.lng, p.lat);
+  if (outside) {
+    ++seriesSeq;
+    S.series = null;
+    S.scrubber.setStatus(`The pin is outside ${REGISTRY[outside].label}’s area (${areaOfModel(outside).name})`);
+    app.renderReadout();
+    S.scrubber.refresh();
+    document.body.dataset.series = 'outside';
+    return;
+  }
   void loadObserved();
   void loadPinGround();
   const layer = S.active;
@@ -634,6 +722,8 @@ export async function loadSeries() {
       if (mine !== seriesSeq) return;
       console.error(err);
       if (S.usingSaved) { S.scrubber.setStatus('The pin is outside the saved area'); return; }
+      // The model does not reach the pin (the service said so): never asked again, never "busy".
+      if (err instanceof OutsideModelError) { S.scrubber.setStatus(`The pin is outside ${REGISTRY[segs[0]!.model as ModelId]?.label ?? segs[0]!.model}’s area`); app.renderReadout(); return; }
       // No signal: said as such (not "busy"), and asked for again once it is back.
       if (!navigator.onLine) { retrySeries(key); S.scrubber.setStatus('No signal · the pin’s forecast will load when it is back'); app.renderReadout(); return; }
       if (retrySeries(key)) { S.scrubber.setStatus('The forecast service is busy · trying again shortly'); return; }

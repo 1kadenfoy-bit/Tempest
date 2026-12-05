@@ -2,19 +2,30 @@
 // read path: memory, then a saved area, then the point API (every hour at
 // once), then the map files (one hour at a time, slower). Layers never see
 // which one answered; every value keeps its label.
-import { ApiLimitError, fetchApiSeries } from '../../adapters/openmeteo-api/point-series';
-import { cachedFetch } from './api-cache';
+import { ApiLimitError, OutsideModelError, fetchApiSeries, limitResets } from '../../adapters/openmeteo-api/point-series';
+import { cachedFetch, clockNow } from './api-cache';
 import { stepFileUrl, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { MODELS } from '../../adapters/openmeteo-maps/point-series';
 import { areaContains, type SavedArea } from '../../core/offline/saved-area';
 import { MemoryStore } from '../../core/store/memory-store';
+import type { NodeAsk } from '../../core/sources/plan';
 import { askable } from '../../core/geo/grid-request';
-import { isComplete, profileAt } from '../../core/temperature/profile';
+import { fillLevels, isComplete, profileAt } from '../../core/temperature/profile';
 import { newProfile, type NodeGrid, type Profile } from '../../core/temperature/toposcale';
 import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { sampleNative, type NativeBox } from '../../render/openmeteo-starter';
 import { coveringRanges, readBoxFast } from '../../render/openmeteo-starter/om-reader';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
+
+const MINUTELY = /minutely/i;
+/**
+ * When a refusal's limit resets, on the page's own clock: the service's
+ * per-minute refusal from now, not from the date (held still in the browser
+ * tests, where the reset was then already past and the app asked again at once).
+ */
+function resetsAt(err: ApiLimitError): number {
+  return MINUTELY.test(err.reason) ? limitResets(err.reason, new Date(clockNow())).getTime() : err.until.getTime();
+}
 
 /** What the pin needs beyond the profile: 2 m temperature and humidity (dew point) and 10 m wind (feels-like). */
 export const SURFACE_VARIABLES: VariableName[] = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m'];
@@ -36,6 +47,8 @@ function profileFromBox(box: NativeBox, lat: number, lon: number): Profile {
 }
 
 const complete = isComplete;
+/** A value at a pressure level ("relative_humidity_850hPa"). */
+const LEVEL_VALUE = /_\d+hPa$/;
 
 export interface Lattice { lats: number[]; lons: number[] }
 
@@ -48,6 +61,8 @@ export class ProfileSource {
   private apiDownUntil = 0;
   /** Requests in flight, so a second ask for the same data waits for the first (layer switches). */
   private inflight = new Map<string, Promise<unknown>>();
+  /** Node and variable pairs being asked of the point service now (settles when the answer, or the failure, comes). */
+  private asking = new Map<string, Promise<void>>();
 
   private once<T>(key: string, make: () => Promise<T>): Promise<T> {
     const hit = this.inflight.get(key) as Promise<T> | undefined;
@@ -63,8 +78,21 @@ export class ProfileSource {
    * dropped connection, already tried three times).
    */
   private apiFailed(err: unknown) {
-    this.apiDownUntil = err instanceof ApiLimitError ? err.until.getTime() : Date.now() + 15_000;
+    // clockNow, not Date.now: with the clock held still (the browser tests) the wait must still end.
+    this.apiDownUntil = err instanceof ApiLimitError ? resetsAt(err) : clockNow() + 15_000;
     console.warn('point API unavailable for now', err);
+  }
+
+  /**
+   * Over the service's per-minute limit, the wait to the next minute (null:
+   * another refusal, or a longer wait). Waiting is far quicker than reading
+   * every node from the map files (Dec 5: zooming wind out right after
+   * another layer's requests, the map read the files for two minutes).
+   */
+  private minuteWait(err: unknown): number | null {
+    if (!(err instanceof ApiLimitError) || !MINUTELY.test(err.reason)) return null;
+    const wait = this.apiDownUntil - clockNow();
+    return wait < 75_000 ? Math.max(0, wait) + 100 : null;
   }
 
   /**
@@ -74,105 +102,175 @@ export class ProfileSource {
    * (Nov 28, e2e/signal.spec.ts).
    */
   connectionBack(): void {
-    if (this.apiDownUntil - Date.now() <= 15_000) this.apiDownUntil = 0;
+    if (this.apiDownUntil - clockNow() <= 15_000) this.apiDownUntil = 0;
   }
 
   /** The point API is out for more than a few minutes (its hourly or daily limit): the map files are worth their slowness. */
-  get apiLongDown(): boolean { return this.apiDownUntil - Date.now() > 5 * 60_000; }
+  get apiLongDown(): boolean { return this.apiDownUntil - clockNow() > 5 * 60_000; }
 
   /** When the point API may be asked again (0: now). The map asks again then. */
-  get apiRetryAt(): number { return this.apiDownUntil > Date.now() ? this.apiDownUntil : 0; }
+  get apiRetryAt(): number { return this.apiDownUntil > clockNow() ? this.apiDownUntil : 0; }
 
   /** `offline`: true when only saved data may be read (no signal, or the "saved data only" switch). */
   constructor(private savedAreas: () => SavedArea[], private offline: () => boolean = () => false) {}
+
+  /** Places a model's point service said are outside its area (never asked again): `apiModel|lat|lon`. */
+  private outside = new Set<string>();
+  private outsideKey = (run: RunMetadata, p: { lat: number; lon: number }) => `${run.model}|${p.lat.toFixed(4)}|${p.lon.toFixed(4)}`;
+
+  /**
+   * Ask the point service for these places; a place outside the model's area
+   * refuses the whole request (HTTP 400), so the list is halved until each
+   * such place is found and remembered as outside. Others are kept.
+   */
+  private async askPlaces(run: RunMetadata, vars: VariableName[], list: { lat: number; lon: number }[]): Promise<void> {
+    if (!list.length) return;
+    const key = `nodes|${run.model}|${run.referenceTime.toISOString()}|${vars.join(',')}|${list.map((p) => `${p.lat},${p.lon}`).join(';')}`;
+    // The run's own hours only (the map never shows the past); kept on the phone until the next run.
+    const span: [Date, Date] = [run.validTimes[0]!, run.validTimes[run.validTimes.length - 1]!];
+    try {
+      const got = await this.once(key, () => fetchApiSeries(run.model, run.referenceTime, vars, list, run.validTimes, cachedFetch(run.referenceTime), span));
+      got.forEach((s, n) => {
+        const k = nodeKey(run, list[n]!.lat, list[n]!.lon);
+        const old = this.nodes.get(k);
+        this.nodes.put(k, old ? { ...s, values: { ...old.values, ...s.values } } : s);
+      });
+    } catch (err) {
+      if (!(err instanceof OutsideModelError)) throw err;
+      if (list.length === 1) { this.outside.add(this.outsideKey(run, list[0]!)); return; }
+      const half = Math.ceil(list.length / 2);
+      await this.askPlaces(run, vars, list.slice(0, half));
+      await this.askPlaces(run, vars, list.slice(half));
+    }
+  }
 
   /**
    * The nodes' profiles at one step, or null when no source has them.
    * Every node has its levels' heights; `extra` is what the layer adds
    * (temperature, humidity for the snow line, wind, surface values). Only
    * what a layer needs is asked for: the API's free limits count variables.
+   *
+   * `asks` (Dec 5, model borders): only these nodes, each asked where it says
+   * (inside the model's area; core/sources/plan.ts, nodePlan). The others take
+   * their nearest asked neighbour's values; the drawing never shows them
+   * (each model draws only its own part of the screen).
    */
-  async nodeGrid(run: RunMetadata, lattice: Lattice, t: Date, extra: readonly VariableName[] = [], opts: { cachedOnly?: boolean } = {}): Promise<NodeData | null> {
+  async nodeGrid(run: RunMetadata, lattice: Lattice, t: Date, extra: readonly VariableName[] = [], opts: { cachedOnly?: boolean; asks?: readonly NodeAsk[] } = {}): Promise<NodeData | null> {
     // Nodes keep the screen's longitudes (past the 180° line, or round the
     // globe zoomed out, task 8); they are asked for at the same place
     // brought into -180..180, and within the poles.
-    const points = lattice.lats.flatMap((lat) => lattice.lons.map((lon) => askable(lat, lon)));
+    const nx = lattice.lons.length;
+    const count = nx * lattice.lats.length;
+    const places = opts.asks
+      ? opts.asks.map((a) => ({ node: a.node, ...askable(a.lat, a.lon) }))
+      : lattice.lats.flatMap((lat, j) => lattice.lons.map((lon, i) => ({ node: j * nx + i, ...askable(lat, lon) })));
     const heights = PROFILE_VARIABLES.filter((v) => v.startsWith('geopotential_height_'));
     const vars = [...new Set<VariableName>([...heights, ...extra])];
     const needsTemp = vars.includes('temperature_850hPa');
     const has = (s: PointSeries | undefined) => !!s && vars.every((v) => s.values[v] !== undefined);
-    const usable = (p: Profile) => (needsTemp ? complete(p) : Array.from(p.gh).every(Number.isFinite));
-    const ok = (profiles: Profile[], values: Record<string, number>[], n: number) => usable(profiles[n]!) && extra.every((x) => Number.isFinite(values[n]![x]));
+    // Wind reads heights without temperatures: the levels a model lacks (HRRR's lowest three) are filled in from its heights alone.
+    const usable = (p: Profile) => (needsTemp ? complete(p) : (fillLevels([p.gh]), Array.from(p.gh).every(Number.isFinite)));
+    const isOutside = (p: { lat: number; lon: number }) => this.outside.has(this.outsideKey(run, p));
     /**
-     * Nodes outside the model's area (far out at sea when zoomed out) come
-     * back empty: they take their nearest filled neighbour's values, so one
-     * empty corner never blanks the whole view. Null when none is filled.
+     * Every lattice node from the places read: nodes not asked, and places
+     * outside the model's area (far out at sea when zoomed out), take their
+     * nearest filled neighbour's values, so one empty corner never blanks the
+     * whole view. Null when none is filled.
      */
-    const done = (profiles: Profile[], values: Record<string, number>[]): NodeData | null => {
-      const nx = lattice.lons.length;
-      const filled = profiles.map((_, n) => n).filter((n) => ok(profiles, values, n));
+    const done = (got: (Profile | null)[], gotValues: Record<string, number>[]): NodeData | null => {
+      let profiles: Profile[] = Array.from({ length: count }, () => newProfile(PROFILE_LEVELS.length));
+      let values: Record<string, number>[] = Array.from({ length: count }, () => ({}));
+      const filled: number[] = [];
+      places.forEach((p, k) => {
+        const prof = got[k];
+        // A level the model does not carry (HRRR, RRFS and GFS lack 1015, 985 and 970 hPa; the ICON models more) is filled in
+        // from its neighbours where the profile is read (core/temperature/profile.ts); every other value must be there.
+        if (!prof || !usable(prof) || !extra.every((x) => LEVEL_VALUE.test(x) || Number.isFinite(gotValues[k]![x]))) return;
+        profiles[p.node] = prof;
+        values[p.node] = gotValues[k]!;
+        filled.push(p.node);
+      });
       if (!filled.length) return null;
-      if (filled.length < profiles.length) {
+      if (filled.length < count) {
+        const has = new Set(filled);
         const dist = (a: number, b: number) => Math.hypot((a % nx) - (b % nx), Math.floor(a / nx) - Math.floor(b / nx));
-        profiles = profiles.map((p, n) => (filled.includes(n) ? p : profiles[filled.reduce((a, b) => (dist(n, b) < dist(n, a) ? b : a))]!));
-        values = values.map((v, n) => (filled.includes(n) ? v : values[filled.reduce((a, b) => (dist(n, b) < dist(n, a) ? b : a))]!));
+        const near = (n: number) => filled.reduce((a, b) => (dist(n, b) < dist(n, a) ? b : a));
+        profiles = profiles.map((p, n) => (has.has(n) ? p : profiles[near(n)]!));
+        values = values.map((v, n) => (has.has(n) ? v : values[near(n)]!));
       }
       return { ...lattice, profiles, values };
     };
     const fromSeries = () => {
-      const profiles: Profile[] = [];
-      const values: Record<string, number>[] = [];
-      for (const p of points) {
+      const got: (Profile | null)[] = [];
+      const gotValues: Record<string, number>[] = [];
+      for (const p of places) {
+        if (isOutside(p)) { got.push(null); gotValues.push({}); continue; }
         const s = this.nodes.get(nodeKey(run, p.lat, p.lon));
         const i = has(s) ? s!.times.findIndex((x) => x.getTime() === t.getTime()) : -1;
         if (!s || i < 0) return null;
-        profiles.push(profileAt(s.values, i));
-        values.push(Object.fromEntries(extra.map((x) => [x, s.values[x]?.[i] ?? NaN])));
+        got.push(profileAt(s.values, i));
+        gotValues.push(Object.fromEntries(extra.map((x) => [x, s.values[x]?.[i] ?? NaN])));
       }
-      return done(profiles, values);
+      return done(got, gotValues);
     };
-    const fromBox = (box: NativeBox) => done(points.map((p) => profileFromBox(box, p.lat, p.lon)), points.map((p) => Object.fromEntries(extra.map((x) => [x, sampleNative(box, x, p.lat, p.lon)]))));
+    const fromBox = (box: NativeBox) => done(places.map((p) => profileFromBox(box, p.lat, p.lon)), places.map((p) => Object.fromEntries(extra.map((x) => [x, sampleNative(box, x, p.lat, p.lon)]))));
     // 1. Memory
     const mem = fromSeries();
     if (mem || opts.cachedOnly) return mem;
     // 2. A saved area holding this run's profiles for every node
-    const saved = await this.savedBoxFor(run, t, (a) => points.every((p) => areaContains(a, p.lon, p.lat)), extra);
+    const saved = await this.savedBoxFor(run, t, (a) => places.every((p) => areaContains(a, p.lon, p.lat)), extra);
     const fromSaved = saved && fromBox(saved);
     if (fromSaved) return fromSaved;
     if (this.offline()) {
-      const part = await this.savedBoxFor(run, t, (a) => points.some((p) => areaContains(a, p.lon, p.lat)), extra);
+      const part = await this.savedBoxFor(run, t, (a) => places.some((p) => areaContains(a, p.lon, p.lat)), extra);
       return part ? fromBox(part) : null;
     }
     // 3. The point API: every hour for the missing nodes in one request
-    if (Date.now() > this.apiDownUntil) {
-      const missing = points.filter((p) => !has(this.nodes.get(nodeKey(run, p.lat, p.lon))));
+    // Asked once more after a per-minute refusal, when the next minute starts.
+    for (let tries = 0; tries < 2 && clockNow() > this.apiDownUntil; tries += 1) {
+      const missing = places.filter((p) => !isOutside(p) && !has(this.nodes.get(nodeKey(run, p.lat, p.lon))));
       // Ask only for what those nodes lack: switching layers adds the new
       // layer's variables instead of downloading the profile again.
       const lacking = vars.filter((v) => missing.some((p) => this.nodes.get(nodeKey(run, p.lat, p.lon))?.values[v] === undefined));
+      const unique = [...new Map(missing.map((p) => [`${p.lat},${p.lon}`, { lat: p.lat, lon: p.lon }])).values()];
+      // Nodes another read is already asking for, with these variables, are waited for, not asked again:
+      // the requests are then the same whether answers come fast or slow (Dec 5: moving the map while a
+      // request was on its way asked for the same nodes twice).
+      const slot = (p: { lat: number; lon: number }, v: string) => `${nodeKey(run, p.lat, p.lon)}|${v}`;
+      const waits = new Set<Promise<void>>();
+      const ask = unique.filter((p) => {
+        const on = lacking.map((v) => this.asking.get(slot(p, v)));
+        if (on.some((w) => !w)) return true;
+        for (const w of on) waits.add(w!);
+        return false;
+      });
       try {
-        const key = `nodes|${run.referenceTime.toISOString()}|${lacking.join(',')}|${missing.map((p) => `${p.lat},${p.lon}`).join(';')}`;
-        // The run's own hours only (the map never shows the past); kept on the phone until the next run.
-        const span: [Date, Date] = [run.validTimes[0]!, run.validTimes[run.validTimes.length - 1]!];
-        const got = await this.once(key, () => fetchApiSeries(run.model, run.referenceTime, lacking, missing, run.validTimes, cachedFetch(run.referenceTime), span));
-        got.forEach((s, n) => {
-          const k = nodeKey(run, missing[n]!.lat, missing[n]!.lon);
-          const old = this.nodes.get(k);
-          this.nodes.put(k, old ? { ...s, values: { ...old.values, ...s.values } } : s);
-        });
+        const mine = this.askPlaces(run, lacking, ask);
+        const own = mine.then(() => undefined, () => undefined);
+        for (const p of ask) for (const v of lacking) this.asking.set(slot(p, v), own);
+        void own.then(() => { for (const p of ask) for (const v of lacking) if (this.asking.get(slot(p, v)) === own) this.asking.delete(slot(p, v)); });
+        await Promise.all([mine, ...waits]);
         const api = fromSeries();
         if (api) return api;
+        break;
       } catch (err) {
         this.apiFailed(err);
+        const wait = this.minuteWait(err);
+        if (wait === null) break;
+        await new Promise((res) => setTimeout(res, wait));
       }
     }
     // 4. The map files, this hour only
-    const box = await this.fileBox(run, t, lattice, vars).catch(() => null);
+    const box = await this.fileBox(run, t, places, vars).catch(() => null);
     const fromFiles = box && fromBox(box);
     if (fromFiles) return fromFiles;
     // 5. A saved area that covers part of the view
-    const partial = await this.savedBoxFor(run, t, (a) => points.some((p) => areaContains(a, p.lon, p.lat)), extra);
+    const partial = await this.savedBoxFor(run, t, (a) => places.some((p) => areaContains(a, p.lon, p.lat)), extra);
     return partial ? fromBox(partial) : null;
   }
+
+  /** Whether the point service may be asked now (not over its limits, not cut off). */
+  get apiUp(): boolean { return clockNow() > this.apiDownUntil; }
 
   /** Pin series already read, so switching layers does not ask again. */
   private pins = new MemoryStore<PointSeries>(8);
@@ -201,19 +299,23 @@ export class ProfileSource {
     const fromSaved = await this.savedSeries(run, lat, lon, o.amounts ? [...pinVars, 'precipitation', 'snowfall_water_equivalent'] : pinVars);
     if (fromSaved) return fromSaved;
     if (this.offline()) throw new Error('the pin is outside the saved areas');
-    if (Date.now() > this.apiDownUntil) {
+    if (clockNow() > this.apiDownUntil) {
       try {
-        const vars: VariableName[] = [...new Set([...(o.profile ? pinVars : SURFACE_VARIABLES), ...(o.amounts ? (['precipitation', 'snowfall_water_equivalent'] as VariableName[]) : [])])];
+        // A model without height data: its surface values only (2 m air, 10 m wind and gusts), never levels it would refuse.
+        const surface = [...SURFACE_VARIABLES, ...o.extra.filter((v) => !LEVEL_VALUE.test(v))];
+        const vars: VariableName[] = [...new Set([...(o.profile ? pinVars : surface), ...(o.amounts ? (['precipitation', 'snowfall_water_equivalent'] as VariableName[]) : [])])];
         const first = run.validTimes[0]!.getTime();
         const past = Array.from({ length: o.pastHours }, (_, k) => new Date(first - (o.pastHours - k) * 3_600_000));
         const [s] = await fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...run.validTimes], cachedFetch(run.referenceTime));
         return s!;
       } catch (err) {
+        // The pin outside the model's area: asking again never helps, and the service is not busy (Dec 5).
+        if (err instanceof OutsideModelError) throw err;
         this.apiFailed(err);
         // Over the per-minute limit: waiting for the next minute is far quicker
         // than reading every hour from the map files (minutes, thousands of reads).
-        if (!o.noFiles && err instanceof ApiLimitError && err.until.getTime() - Date.now() < 75_000) {
-          await new Promise((res) => setTimeout(res, Math.max(0, err.until.getTime() - Date.now())));
+        if (!o.noFiles && err instanceof ApiLimitError && resetsAt(err) - clockNow() < 75_000) {
+          await new Promise((res) => setTimeout(res, Math.max(0, resetsAt(err) - clockNow())));
           return this.readPin(run, lat, lon, onPartial, o);
         }
       }
@@ -252,8 +354,10 @@ export class ProfileSource {
     return null;
   }
 
-  private async fileBox(run: RunMetadata, t: Date, lattice: Lattice, vars: VariableName[]): Promise<NativeBox | null> {
-    const bbox: [number, number, number, number] = [lattice.lons[0]!, lattice.lats[0]!, lattice.lons[lattice.lons.length - 1]!, lattice.lats[lattice.lats.length - 1]!];
+  private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[]): Promise<NativeBox | null> {
+    if (!places.length) return null;
+    const lons = places.map((p) => p.lon), lats = places.map((p) => p.lat);
+    const bbox: [number, number, number, number] = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
     // Wide views would read most of the model's grid each hour: too slow without the API.
     if ((bbox[2] - bbox[0]) * (bbox[3] - bbox[1]) > 6) return null;
     // A box across the 180° line is not one piece of the file (rare: the point API answers it).

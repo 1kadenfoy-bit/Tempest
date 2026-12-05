@@ -1,6 +1,7 @@
 // The top bar (Interface section): the layer name and its menu, the model or
 // source button and its menus, the run's age, and the legend row. Moved out
 // of app/main.ts; it reads the shared state in app/state.ts.
+import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
 import { formatRunAge, runAgeHours } from '../../core/time/run-age';
@@ -11,13 +12,15 @@ import { airQuality } from '../../layers/air-quality';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { setupNotifications } from '../notify/centre';
-import { mapTime, modelsFor, tooOld } from '../data/forecast';
-import { modelCovers } from '../data/catalogue';
+import { allModels, checkAllRuns, mapTime, shownBox, tooOld, viewBox } from '../data/forecast';
+import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
+import { touches } from '../../core/sources/area';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
 import { icons } from './icons';
 import { layerMenuBody } from './layer-menu';
-import { mapAgeLine, mapSource } from './map-source';
+import { mapAgeLine, mapSource, satelliteOnScreen } from './map-source';
+import { source as avalancheSource } from '../../adapters/avalanche-canada/forecasts';
 import { modelInfoBody, modelMenuBody, sourceMenuBody } from './model-menu';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { savePrefs } from './prefs';
@@ -25,6 +28,7 @@ import { savePrefs } from './prefs';
 
 /** A second legend line some layers add (the avalanche layer's terrain ratings); set once the layer's map wiring exists. */
 export const atesThumb = document.createElement('button');
+const avalancheArea = avalancheSource.area;
 /** The avalanche layer's sources, listed in its source menu. Only Avalanche Canada so far. */
 export const AVALANCHE_SOURCES = [{ id: 'avalanche-canada', label: 'Avalanche Canada', short: 'AvCan', detail: 'Forecasts · reports · terrain' }] as const;
 export let extraLegend: (doc: Document) => HTMLElement | null = () => null;
@@ -118,20 +122,21 @@ export function renderRunAge() {
   const gone = S.timeline.missing.filter((m) => !tooOld(m as ModelId)).map(label);
   const missing = [...gone, ...old];
   const missingText = (gone.length ? ` · ${gone.join(', ')} unavailable` : '') + (old.length ? ` · ${old.join(', ')} too old` : '');
-  // A model chosen by hand that does not cover the screen: Auto stands in, and says so.
-  const standIn = S.standIn ? ` · ${label(S.standIn)} does not cover this view` : '';
+  // Where the sources are (Dec 5): both named at a border, or where a model picked by hand ends or reaches.
+  const note = placeNote(shownPlan(), shownBox(), S.active.id, sidesOnScreen());
+  const where = note ? ` · ${note}` : '';
   const model = (seg?.model ?? r.model) as ModelId;
   // How old the data is, and when the next run should arrive (one cycle after this one did).
   const due = r.lastModified.getTime() + (24 / REGISTRY[model].runsPerDay) * 3_600_000;
   // Just the age and the next update; the source button beside it says which data. A saved copy has no next update; a missing model is still named.
-  el.textContent = `${ageText(runAgeHours(r.referenceTime, new Date()))} · ${offline ? 'offline' : `next ${nextText(due)}`}` + missingText + standIn;
+  el.textContent = `${ageText(runAgeHours(r.referenceTime, new Date()))} · ${offline ? 'offline' : `next ${nextText(due)}`}` + missingText + where;
   // Stale is shown, never hidden: a run over 12 h old turns the warning colour.
   el.dataset.stale = String(runAgeHours(r.referenceTime, new Date()) >= 12 || missing.length > 0);
   const name = seg ? label(seg.model) : modelForMapModel(r.model)?.label ?? r.model;
-  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO || S.standIn ? 'Auto' : name;
-  // For tests: the screen's chain (Auto by area), and a model standing aside.
+  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO ? 'Auto' : REGISTRY[choiceOf(S.active.id) as ModelId]?.label ?? name;
+  // For tests: the screen's chain (Auto by area), and the top bar's words on where the sources are.
   document.body.dataset.viewChain = S.viewChain.join(',');
-  document.body.dataset.standIn = S.standIn ?? '';
+  document.body.dataset.placeNote = note;
   // The model under the cursor, for tests (Auto does not name it on screen), and the run the age is of.
   document.body.dataset.modelInView = String(seg?.model ?? r.model);
   document.body.dataset.ageRun = `${seg?.model ?? r.model}@${r.referenceTime.toISOString()}`;
@@ -221,7 +226,7 @@ layerBtn.addEventListener('click', (e) => {
 });
 
 // The Map layer's status line and source follow the ground (Terrain or Satellite).
-mapSettings.onChange(() => { if (S.active.mapOnly) { showLayer(); renderRunAge(); } });
+mapSettings.onChange(() => { if (S.active.mapOnly) { showLayer(); renderRunAge(); void app.updateFills(); } });
 // The status line follows the connection coming and going.
 window.addEventListener('online', () => renderRunAge());
 window.addEventListener('offline', () => renderRunAge());
@@ -239,7 +244,7 @@ modelBtn().addEventListener('click', () => {
     // Issued data: the source menu, with Avalanche Canada as the one source.
     const at = S.pin?.get();
     const line = at ? S.avy.ageLine(at.lng, at.lat).text : '';
-    const rows = AVALANCHE_SOURCES.map((src, i) => ({ ...src, current: i === 0 && !autoOn('avalanche'), age: line.startsWith(`${src.label} · issued `) ? line.slice(src.label.length + 10).replace(' · expired', ', expired') : 'as issued' }));
+    const rows = AVALANCHE_SOURCES.map((src, i) => ({ ...src, current: i === 0 && !autoOn('avalanche'), age: line.startsWith(`${src.label} · issued `) ? line.slice(src.label.length + 10).replace(' · expired', ', expired') : 'as issued', elsewhere: !touches(avalancheArea, viewBox()) }));
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(rows, (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
@@ -265,7 +270,7 @@ modelBtn().addEventListener('click', () => {
     // The Map layer: Auto, then the source of the ground shown (Interface rules 3 and 4; no v8 design, the radar menu's form).
     const src = mapSource();
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
-      { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id) },
+      { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id), elsewhere: src.id === 'sentinel-2-cloudless' && !satelliteOnScreen() },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
@@ -273,32 +278,40 @@ modelBtn().addEventListener('click', () => {
     // Observed data: one source, listed so the button always has a menu.
     const newest = radarFrames[radarFrames.length - 1];
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
-      { id: 'eccc-radar', label: 'ECCC radar', detail: 'Observed rain and snow · new picture every 6 min', age: newest ? formatMinutesAgo(newest, new Date()) : 'not loaded', current: !autoOn(layer.id) },
+      { id: 'eccc-radar', label: 'ECCC radar', detail: 'Observed rain and snow · new picture every 6 min', age: newest ? formatMinutesAgo(newest, new Date()) : 'not loaded', current: !autoOn(layer.id), elsewhere: !radarHere() },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); })) });
     return;
   }
   const choice = choiceOf(layer.id);
-  // The models that cover the screen (task 6), and a model chosen by hand that still does.
-  const listed = modelsFor(layer);
-  const hand = choice in REGISTRY && !listed.includes(choice as ModelId) && modelsFor(layer, [choice as ModelId]).includes(choice as ModelId) && S.viewBox && modelCovers(choice, S.viewBox) ? [choice as ModelId] : [];
-  const rows = [...listed, ...hand].map((m) => ({ spec: REGISTRY[m], age: modelAge(m), stale: tooOld(m), current: m === choice && !S.standIn }));
-  openPanel({
-    origin: modelBtn(),
-    icon: '<span class="panel-letter">M</span>',
-    title: 'Model',
-    caption: `For this layer · ${layer.title}`,
-    body: modelMenuBody(rows, choice === AUTO || !!S.standIn, (spec) => {
-      closePanel();
-      S.prefs.layerModels[layer.id] = spec ? spec.id : AUTO;
-      savePrefs(S.prefs);
-      app.rebuildTimeline();
-      renderRunAge();
-      S.series = null;
-      document.body.dataset.series = '';
-      app.renderReadout();
-      void app.updateFills();
-      void app.loadSeries();
-    }, openModelInfo),
+  // Every model the layer can show (Dec 5): those reaching the view first (Auto's chain for it, then the rest by grid), the others under "Elsewhere".
+  const box = viewBox();
+  const plainHere = layer.id === 'temperature' || layer.id === 'wind';
+  const reaching = (m: ModelId) => touches(areaOf(m), box);
+  const chainFirst = [...S.viewChain, 'ecmwf' as ModelId];
+  const rank = (m: ModelId) => { const i = chainFirst.indexOf(m); return i >= 0 ? i : 100 + REGISTRY[m].gridKm; };
+  const ordered = allModels().sort((a, b) => rank(a) - rank(b));
+  const rowsNow = (checking: boolean) => ordered.map((m) => ({
+    spec: REGISTRY[m], age: checking && !S.runs[m] ? undefined : modelAge(m), stale: tooOld(m), current: m === choice,
+    elsewhere: !reaching(m), plain: plainHere && !REGISTRY[m].profile,
+  }));
+  const pick = (spec: (typeof REGISTRY)[ModelId] | null) => {
+    closePanel();
+    S.prefs.layerModels[layer.id] = spec ? spec.id : AUTO;
+    savePrefs(S.prefs);
+    app.rebuildTimeline();
+    renderRunAge();
+    S.series = null;
+    document.body.dataset.series = '';
+    app.renderReadout();
+    void app.updateFills();
+    void app.loadSeries();
+  };
+  const body = modelMenuBody(rowsNow(true), choice === AUTO, pick, openModelInfo);
+  openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">M</span>', title: 'Model', caption: `For this layer · ${layer.title}`, body });
+  // Each model's newest run, so every row shows its age (one small request per model not asked yet).
+  void checkAllRuns().then(() => {
+    if (!body.isConnected) return;
+    body.replaceWith(modelMenuBody(rowsNow(false), choice === AUTO, pick, openModelInfo));
   });
 });
 }

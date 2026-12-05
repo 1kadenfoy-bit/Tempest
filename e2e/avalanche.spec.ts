@@ -240,3 +240,21 @@ test('avalanche: loads with "saved data only" on and nothing saved', async ({ pa
   expect(asked.some((a) => a.startsWith('/forecasts/en/products'))).toBe(true);
   await expect(page.locator('#run-age')).toContainText(/^Issued /);
 });
+
+test('avalanche: a labelled line where the forecasts end, the issued colours unchanged (Dec 5)', async ({ page, context }) => {
+  await stub(context);
+  await pickAvalanche(page);
+  const fillPaint = () => page.evaluate(() => JSON.stringify((window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.getPaintProperty('avy-fill', 'fill-color')));
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-122.6, 50.1], zoom: 6.2 }));
+  await page.waitForTimeout(800);
+  const before = { value: await regionValue(page, -123.08, 49.6), paint: await fillPaint() };
+  // North of the regions: the line, the inside named Avalanche Canada.
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-126, 53], zoom: 5 }));
+  await page.waitForFunction(() => (document.body.dataset.borderOnScreen ?? '').includes('Avalanche Canada ends here'), null, { timeout: 30_000 });
+  expect((await page.evaluate(() => document.body.dataset.borderOnScreen ?? '')).split('|')).toContain('Avalanche Canada');
+  await page.screenshot({ path: `${SHOTS}/forecast-edge.png` });
+  // The line is drawn over the map: the regions' colours are exactly as issued.
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-122.6, 50.1], zoom: 6.2 }));
+  await page.waitForTimeout(800);
+  expect({ value: await regionValue(page, -123.08, 49.6), paint: await fillPaint() }).toEqual(before);
+});

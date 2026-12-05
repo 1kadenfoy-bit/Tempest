@@ -39,6 +39,12 @@ export function pinWind(pin: PinData): PinWind | null {
   if (hit) return hit;
   const speed: number[] = [], gust: number[] = [], dir: number[] = [];
   s.times.forEach((_, i) => {
+    // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 10 m wind and gust, with no terrain detail.
+    if (s.values.geopotential_height_850hPa === undefined) {
+      const sp = s.values.wind_speed_10m?.[i] ?? NaN;
+      speed.push(sp); gust.push(s.values.wind_gusts_10m?.[i] ?? sp); dir.push(s.values.wind_direction_10m?.[i] ?? NaN);
+      return;
+    }
     const p = windProfileAt(s.values, i, PROFILE_LEVELS);
     if (!p) { speed.push(NaN); gust.push(NaN); dir.push(NaN); return; }
     const w = terrainWind(p, z, groundAt(pin, i));

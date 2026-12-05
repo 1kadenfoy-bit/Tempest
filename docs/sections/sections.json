@@ -37,7 +37,8 @@
       "except": [
         "app/map/freezing-line.ts",
         "app/map/wind-field.ts",
-        "app/map/image-frames.ts"
+        "app/map/image-frames.ts",
+        "app/map/source-border.ts"
       ],
       "specs": [
         "e2e/3d.spec.ts",
@@ -95,6 +96,7 @@
         "app/radar/**",
         "app/stations/**",
         "app/map/freezing-line.ts",
+        "app/map/source-border.ts",
         "app/map/wind-field.ts",
         "app/map/image-frames.ts",
         "core/color/**",
@@ -112,6 +114,7 @@
         "e2e/stations.spec.ts",
         "e2e/globe.spec.ts",
         "e2e/everywhere.spec.ts",
+        "e2e/borders.spec.ts",
         "e2e/layers-area.spec.ts",
         "docs/reports/weather-*/**",
         "docs/handoffs/weather/**",
@@ -149,6 +152,7 @@
         "e2e/wind.spec.ts",
         "e2e/globe.spec.ts",
         "e2e/everywhere.spec.ts",
+        "e2e/borders.spec.ts",
         "e2e/layers-area.spec.ts",
         "e2e/radar.spec.ts",
         "e2e/stations.spec.ts",

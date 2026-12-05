@@ -26,7 +26,9 @@ import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/fo
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
-import { loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
+import { handOutside, loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
+import { MODELS as MODEL_SPECS } from '../adapters/openmeteo-maps/models';
+import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
@@ -87,7 +89,6 @@ Object.assign(S, {
   pinTimeline: { segments: [], steps: [], seams: [], missing: [] },
   // Auto by area (task 6): BC's chain until the map first comes to rest.
   viewChain: autoChain(),
-  standIn: null,
   pinPlace: '',
   run: null,
   pastSteps: [],
@@ -125,7 +126,7 @@ setInterval(() => { if (document.visibilityState === 'visible') S.scrubber.refre
 S.air = setupAir(S.map, {
   theme: () => S.settings.theme(),
   settings: () => settingsFor(airQuality),
-  sourceId: () => S.prefs.layerModels[airQuality.id] ?? 'eccc',
+  sourceId: () => S.prefs.layerModels[airQuality.id] ?? 'auto',
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   onSteps: () => { if (S.active.id === airQuality.id) rebuildTimeline(); },
   onData: () => { if (S.active.id === airQuality.id) { renderReadout(); renderRunAge(); renderLegend(); S.scrubber.refresh(); } refreshSummary(); },
@@ -173,8 +174,11 @@ function renderReadout() {
   S.air.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
+  // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
+  const p = S.pin.get();
+  const outside = p && !S.active.frames && !S.active.mapOnly && S.active.id !== airQuality.id && S.active.id !== 'avalanche' ? handOutside(S.active, p.lng, p.lat) : null;
   // No longer asked for (the service refused, Data rule 1): no spinning wheel; the time line says why.
-  S.pin.setReadout(seriesRetry.stopped && !S.series && r.value === '…' ? { value: '' } : r);
+  S.pin.setReadout(outside ? { value: `Outside ${MODEL_SPECS[outside].label}` } : seriesRetry.stopped && !S.series && r.value === '…' ? { value: '' } : r);
   // The run the readout and chart read at the cursor, for tests (e2e/new-run.spec.ts: never two runs at once).
   const t = S.cursor.time?.getTime();
   const seg = t === undefined ? undefined : S.series?.segments?.find((x) => x.kind === 'forecast' && x.from.getTime() <= t && t <= x.to.getTime());
@@ -317,6 +321,8 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
 function setActive(l: LayerSlots) {
   if (l === S.active) return;
   S.active = l;
+  // The last layer's source border goes; the new layer draws its own (Dec 5).
+  clearBorder(S.map);
   // The map turns grey under a condition layer, and back to its colours on Map.
   showMapFor(l.id);
   holdWindAnimation();

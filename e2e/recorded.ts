@@ -175,6 +175,9 @@ export async function useRecordedWeather(context: BrowserContext, set = 'default
         live.set(req, key);
         return route.fallback();
       }
+      // The point service, several places at once: put together from recorded answers holding each place.
+      const together = host === 'api.open-meteo.com' && req.method() === 'GET' ? pointsAnswer(set, req.url()) : null;
+      if (together) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: together });
       missing.push(key);
       // The point and air APIs answer as when busy (the app then reads the
       // map files); a file server as for a file it does not have.
@@ -184,6 +187,56 @@ export async function useRecordedWeather(context: BrowserContext, set = 'default
     return route.fallback();
   });
   return meta;
+}
+
+/**
+ * The point service answers each place on its own: an answer for several
+ * places is each place's answer, in the order asked. So a request the set does
+ * not hold is answered from recorded answers to the same question (model,
+ * variables, hours) that hold each of its places. How the app groups places
+ * into requests depends on how fast earlier answers came (a slow answer while
+ * recording, an instant one on replay, Dec 5); the weather does not.
+ */
+const pointIndexes = new Map<string, Map<string, Map<string, { key: string; i: number; n: number }>>>();
+const question = (u: URL) => { const q = new URL(u); q.searchParams.delete('latitude'); q.searchParams.delete('longitude'); return q.toString(); };
+const placesOf = (u: URL) => {
+  const lat = (u.searchParams.get('latitude') ?? '').split(','), lon = (u.searchParams.get('longitude') ?? '').split(',');
+  return lat.length === lon.length && lat[0] ? lat.map((x, k) => `${x},${lon[k]}`) : [];
+};
+function pointsAnswer(set: string, url: string): Buffer | null {
+  const { replay, bodies } = load(set);
+  let index = pointIndexes.get(set);
+  if (!index) {
+    index = new Map();
+    const dir = join('recorded', set);
+    const { entries } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')) as { entries: Record<string, RecordedEntry> };
+    for (const [key, entry] of Object.entries(entries)) {
+      if (!key.startsWith('GET https://api.open-meteo.com/v1/forecast?') || entry.status !== 200 || entry.length === undefined) continue;
+      const u = new URL(key.slice(4));
+      const places = placesOf(u);
+      let byPlace = index.get(question(u));
+      if (!byPlace) { byPlace = new Map(); index.set(question(u), byPlace); }
+      places.forEach((p, i) => { if (!byPlace!.has(p)) byPlace!.set(p, { key, i, n: places.length }); });
+    }
+    pointIndexes.set(set, index);
+  }
+  const u = new URL(url);
+  const places = placesOf(u);
+  const byPlace = index.get(question(u));
+  if (!places.length || !byPlace || !places.every((p) => byPlace.has(p))) return null;
+  const parsed = new Map<string, unknown>();
+  const parts = places.map((p) => {
+    const { key, i, n } = byPlace.get(p)!;
+    if (!parsed.has(key)) {
+      const hit = replay.find('GET', key.slice(4));
+      if (!hit) return null;
+      parsed.set(key, JSON.parse(Buffer.concat(hit.parts.map((q) => bodies.subarray(q.offset, q.offset + q.length))).toString('utf8')));
+    }
+    const all = parsed.get(key);
+    return n === 1 ? all : (all as unknown[])[i];
+  });
+  if (parts.some((x) => !x)) return null;
+  return Buffer.from(JSON.stringify(places.length === 1 ? parts[0] : parts));
 }
 
 /**

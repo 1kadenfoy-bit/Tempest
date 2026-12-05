@@ -3,12 +3,12 @@
 // snow line, and what the map holds for the details' In view line. Grid
 // fields come from memory, then a saved area, then the network. Moved out of
 // app/main.ts; it reads the shared state in app/state.ts.
+import { clockNow } from '../data/api-cache';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { S, app } from '../state';
 import type { ViewSample } from '../../layers/contract';
 import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, type GridField } from '../../core/vocabulary';
 import { MemoryStore } from '../../core/store/memory-store';
-import { segmentAt } from '../../core/time/timeline';
 import { MAP_LAT, gridRequests, type GridRequest } from '../../core/geo/grid-request';
 import { areaOverlaps, type SavedArea } from '../../core/offline/saved-area';
 import { latticeAxis, freezingLevel } from '../../core/temperature/toposcale';
@@ -30,7 +30,8 @@ import { fetchSurfaceField, type SurfaceVariable } from '../../adapters/openmete
 import { gustAt } from '../../core/wind/wind';
 import { regridNative } from '../../render/openmeteo-starter';
 import { MODEL_SPACING_DEG, type NodeData } from '../data/profile-source';
-import { mapTime, nodeNeeds, runAt } from '../data/forecast';
+import { mapTime, nodeNeeds, runAt, runsPending } from '../data/forecast';
+import { nearestStep } from '../../core/sources/plan';
 import { retryDelay } from '../../core/time/retry';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
@@ -39,6 +40,11 @@ import { features } from '../shell/feature-switches';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
 import { colorToken, type Theme } from '../theme/tokens';
 import { hideRadar, showRadarFrame } from '../radar/frames';
+import { maskAt, nodePlan, regionBoxes, type NodeAsk, type SourceMask } from '../../core/sources/plan';
+import { areaOf, setShownPlan, sideLabel, viewPlan, type PlanSource, type ViewPlan } from './source-plan';
+import { addBorderLayers, clearBorder, recolourBorder, setBorder, setCoverageBorder } from '../map/source-border';
+import { satelliteBounds } from '../map/satellite';
+import { mapSettings } from '../map/map-settings';
 
 // The map fill: the app's own renderer, fed grid fields for the view and
 // the cursor's step. Fields come from the store first, then the adapter.
@@ -130,39 +136,92 @@ export async function getField(r: RunMetadata, t: Date, req: GridRequest): Promi
   }
 }
 
-/** The temperature fill: profiles at a lattice of nodes, terrain per pixel on the GPU. */
-export async function updateTemperature(r: RunMetadata, t: Date, mine: number, cachedOnly = false) {
-  if (zoomedOut()) { await temperatureOut(r, t, mine, cachedOnly); return; }
-  tempGroundLayer.setFields([]);
+/** The lattice of profile nodes over a box (every model on screen shares it). */
+const latticeFor = (view: Box) => ({ lats: latticeAxis(view[1], view[3], MODEL_SPACING_DEG.cmc_gem_hrdps!), lons: latticeAxis(view[0], view[2], MODEL_SPACING_DEG.cmc_gem_hrdps!) });
+
+/** Which nodes each model is asked for, worked out once per mask and lattice. */
+const nodeAsks = new WeakMap<SourceMask, { key: string; asks: Map<string, NodeAsk[]> }>();
+function asksFor(plan: ViewPlan, lattice: { lons: number[]; lats: number[] }): Map<string, NodeAsk[]> {
+  const key = `${lattice.lons.join()}|${lattice.lats.join()}`;
+  const hit = nodeAsks.get(plan.mask);
+  if (hit?.key === key) return hit.asks;
+  const asks = nodePlan(lattice, plan.mask, areaOf);
+  nodeAsks.set(plan.mask, { key, asks });
+  return asks;
+}
+
+/**
+ * Each model's node profiles for the plan, at its own step (Dec 5, model
+ * borders): one request per model, only for the nodes its part of the screen
+ * blends between, each asked inside its area. Null for a model that has none.
+ */
+async function planGrids(plan: ViewPlan, lattice: { lons: number[]; lats: number[] }, extra: readonly import('../../core/vocabulary').VariableName[], cachedOnly: boolean): Promise<(NodeData | null)[]> {
+  const asks = asksFor(plan, lattice);
+  return Promise.all(plan.sources.map((src) => {
+    const mine = asks.get(src.id);
+    if (!mine?.length) return Promise.resolve(null);
+    return S.profiles.nodeGrid(src.run, lattice, src.step, extra, { cachedOnly, asks: mine }).catch((err) => { console.error(err); return null; });
+  }));
+}
+
+/** Each model's next step ahead of time (instant when the point API answered). */
+function nodesAhead(plan: ViewPlan, lattice: { lons: number[]; lats: number[] }, extra: readonly import('../../core/vocabulary').VariableName[]): void {
+  const i = S.cursor.allSteps.findIndex((s) => s.getTime() === plan.when.getTime());
+  const next = S.cursor.allSteps[i + 1];
+  if (!next) return;
+  const asks = asksFor(plan, lattice);
+  for (const src of plan.sources) {
+    const step = nearestStep(src.run.validTimes, next);
+    const mine = asks.get(src.id);
+    if (step && mine?.length && step.getTime() !== src.step.getTime()) void S.profiles.nodeGrid(src.run, lattice, step, extra, { asks: mine }).catch(() => undefined);
+  }
+}
+
+/** The plan's border on the map, and the plan for the top bar and the details. */
+function showPlan(plan: ViewPlan | null): void {
+  setShownPlan(plan);
+  if (!plan || !plan.pieces.length) clearBorder(S.map);
+  else setBorder(S.map, plan.pieces, (id, other) => sideLabel(plan, id, other, S.active));
+  document.body.dataset.mapSources = plan ? plan.sources.map((x) => x.id).join(',') : '';
+  app.renderRunAge();
+}
+
+/** A model without height data (ECMWF IFS, picked by hand) stands for temperature or wind as its plain 2 m / 10 m values. */
+const plainModel = (plan: ViewPlan) => plan.sources.length > 0 && plan.sources.every((x) => !REGISTRY[x.id].profile);
+
+/** The temperature fill: profiles at a lattice of nodes, terrain per pixel on the GPU, each model in its own part of the screen. */
+export async function updateTemperature(when: Date, mine: number, cachedOnly = false) {
   const view = marginView();
-  if (!view) { tempLayer.setProfiles(null); return; }
-  const spacing = MODEL_SPACING_DEG[r.model] ?? 0.0225;
-  const lattice = { lats: latticeAxis(view[1], view[3], spacing), lons: latticeAxis(view[0], view[2], spacing) };
+  if (!view) { tempLayer.setProfiles(null); showPlan(null); return; }
+  const plan = viewPlan(temperature, when, view, !zoomedOut());
+  if (zoomedOut() || plainModel(plan)) { await temperatureOut(when, view, mine, cachedOnly); return; }
+  tempGroundLayer.setFields([]);
+  showPlan(plan);
+  if (!plan.sources.length) { tempLayer.setProfiles(null); setLine(null); return; }
+  const lattice = latticeFor(view);
   const set = app.settingsFor(temperature);
   const feels = set.map === 'feels';
   // Feels-like on the map needs each node's 10 m wind, 2 m air and humidity (dew point).
   const extra = [...nodeNeeds(temperature, feels), ...(features.get('snowLine') ? PROFILE_RH_VARIABLES : [])];
-  const [m, grid] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), S.profiles.nodeGrid(r, lattice, t, extra, { cachedOnly })]);
+  const [m, grids] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(plan, lattice, extra, cachedOnly)]);
   if (mine !== fillSeq || S.active.id !== 'temperature') return;
   // Mid-drag with nothing in memory: keep the picture; the release fetches.
-  if (!grid && cachedOnly) return;
+  if (cachedOnly && grids.some((g) => !g)) return;
   if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
-  if (!grid) {
+  const got = plan.sources.map((src, k) => ({ src, grid: grids[k]! })).filter((x) => !!x.grid);
+  if (!got.length) {
     tempLayer.setProfiles(null);
     setLine(null);
     unavailable('Temperature');
     return;
   }
   tempLayer.feels = feels;
-  tempLayer.setProfiles(packLattice(grid));
-  setLine(grid);
-  fillCame(r);
+  tempLayer.setParts(got.map(({ src, grid }) => ({ key: src.id, index: src.index, lattice: packLattice(grid) })), plan.single ? null : plan.mask);
+  setLines(got, plan);
+  if (got.length < plan.sources.length) { console.warn('temperature: no nodes from', plan.sources.filter((_, k) => !grids[k]).map((x) => x.id).join(', ')); unavailable('Temperature'); }
+  fillCame(plan.sources[0]!.run);
   document.body.dataset.fill = 'ready';
-  // The next hour ahead of time (instant when the point API answered).
-  const i = S.cursor.allSteps.findIndex((s) => s.getTime() === t.getTime());
-  const next = S.cursor.allSteps[i + 1];
-  const nextRun = next ? runAt(next, true) : null;
-  if (next && nextRun) void S.profiles.nodeGrid(nextRun, lattice, next, extra).catch(() => undefined);
+  nodesAhead(plan, lattice, extra);
 }
 
 /** Nothing for the view because the forecast service said no for now: say so, and ask again when it may be asked. */
@@ -174,7 +233,7 @@ export function unavailable(what: string) {
   if (!at || S.usingSaved) { S.scrubber.setStatus(S.usingSaved ? `${what} is not saved for this area` : `${what} for this view is not available`); return; }
   S.scrubber.setStatus(`${what}: the forecast service is busy · trying again shortly`);
   clearTimeout(apiRetryTimer);
-  apiRetryTimer = window.setTimeout(() => { S.scrubber.setStatus(''); void updateFills(); }, at - Date.now() + 500);
+  apiRetryTimer = window.setTimeout(() => { S.scrubber.setStatus(''); void updateFills(); }, at - clockNow() + 500);
 }
 
 /**
@@ -228,56 +287,127 @@ addEventListener('online', () => {
   void updateFills();
 });
 
+/**
+ * The Map layer: where the satellite picture ends (it is BC's for now), a
+ * plain labelled line (Dec 5). The base map has no edge to draw: it is BC's
+ * own files or the hosted world map, one or the other for the whole view.
+ */
+function mapEdge(): void {
+  const b = satelliteBounds();
+  if (mapSettings.get().ground !== 'satellite' || !b) { clearBorder(S.map); return; }
+  const [w, s, e, n] = b;
+  setCoverageBorder(S.map, { name: 'Sentinel-2 cloudless', rings: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, 'Sentinel-2 cloudless', 'Satellite picture ends here');
+}
+
 /** The model's ground under the mosaic, per mosaic and model grid (computed once each). */
 export let windGround: { key: string; data: Float32Array } | null = null;
+
+/** The model's ground under the mosaic for each model's grid (computed once each), joined by the mask where models differ. */
+const groundCache = new Map<string, Float32Array>();
+const maskIds = new WeakMap<SourceMask, number>();
+let maskCount = 0;
+const maskId = (mk: SourceMask) => { let id = maskIds.get(mk); if (id === undefined) maskIds.set(mk, (id = ++maskCount)); return id; };
+function groundFor(m: Mosaic, plan: ViewPlan, got: { src: PlanSource }[]): { key: string; data: Float32Array } {
+  const kmOf = (id: ModelId) => REGISTRY[id]?.gridKm || 2.5;
+  const own = (km: number) => {
+    const k = `${m.key}|${km}`;
+    let g = groundCache.get(k);
+    if (!g) { g = modelGround(m, km); groundCache.set(k, g); if (groundCache.size > 8) groundCache.delete(groundCache.keys().next().value!); }
+    return g;
+  };
+  if (plan.single || got.length === 1) { const km = kmOf(got[0]!.src.id); return { key: `${m.key}|${km}`, data: own(km) }; }
+  const key = `${m.key}|mask${maskId(plan.mask)}|${got.map((x) => `${x.src.id}:${kmOf(x.src.id)}`).join(',')}`;
+  const hit = groundCache.get(key);
+  if (hit) return { key, data: hit };
+  const byId = new Map(got.map((x) => [x.src.id as string, own(kmOf(x.src.id))]));
+  const first = byId.get(got[0]!.src.id)!;
+  const data = new Float32Array(m.width * m.height);
+  const [x0, y0, x1, y1] = m.merc;
+  for (let r = 0; r < m.height; r++) {
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * (y0 + ((r + 0.5) / m.height) * (y1 - y0))))) * 180) / Math.PI;
+    for (let c = 0; c < m.width; c++) {
+      const lon = (x0 + ((c + 0.5) / m.width) * (x1 - x0)) * 360 - 180;
+      const id = maskAt(plan.mask, lon, lat);
+      data[r * m.width + c] = (id ? byId.get(id) ?? first : first)[r * m.width + c]!;
+    }
+  }
+  groundCache.set(key, data);
+  return { key, data };
+}
 
 /** Who wants the forecast wind on map positions (the 3D streaks, app/effects), each time the wind layer reads it. */
 const windListeners = new Set<(w: MercatorWind) => void>();
 export function onForecastWind(fn: (w: MercatorWind) => void): void { windListeners.add(fn); }
 
-/** The wind fill: profiles at a lattice of nodes, wind at the terrain per pixel on the GPU, and the wind for the 3D streaks. */
-export async function updateWind(r: RunMetadata, t: Date, mine: number, cachedOnly = false) {
-  if (zoomedOut()) { await windOut(r, t, mine, cachedOnly); return; }
-  windGroundLayer.setFields([]);
+/** Several models' wind for the streaks, each grid point from the model the mask names there (the streaks follow the border). */
+function joinWind(parts: { id: string; w: MercatorWind }[], plan: ViewPlan): MercatorWind | null {
+  if (!parts.length) return null;
+  if (parts.length === 1 || plan.single) return parts[0]!.w;
+  const base = parts[0]!.w;
+  const u = new Float32Array(base.u.length), v = new Float32Array(base.v.length);
+  let su = 0, sv = 0, ss = 0;
+  for (let r = 0; r < base.rows; r++) {
+    const my = base.y0 + (r / (base.rows - 1)) * (base.y1 - base.y0);
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * my))) * 180) / Math.PI;
+    for (let c = 0; c < base.cols; c++) {
+      const lon = (base.x0 + (c / (base.cols - 1)) * (base.x1 - base.x0)) * 360 - 180;
+      const id = maskAt(plan.mask, lon, lat);
+      const w = (parts.find((p) => p.id === id) ?? parts[0]!).w;
+      const k = r * base.cols + c;
+      u[k] = w.u[k]!; v[k] = w.v[k]!;
+      su += u[k]!; sv += v[k]!; ss += Math.hypot(u[k]!, v[k]!);
+    }
+  }
+  const n = base.cols * base.rows;
+  return { ...base, u, v, meanKmh: ss / n, meanFromDeg: ((Math.atan2(-su, -sv) * 180) / Math.PI + 360) % 360 };
+}
+
+/** The wind fill: profiles at a lattice of nodes, wind at the terrain per pixel on the GPU, and the wind for the 3D streaks; each model in its own part of the screen. */
+export async function updateWind(when: Date, mine: number, cachedOnly = false) {
   const view = marginView();
-  if (!view) { windLayer.setProfiles(null); return; }
-  const spacing = MODEL_SPACING_DEG[r.model] ?? 0.0225;
-  const lattice = { lats: latticeAxis(view[1], view[3], spacing), lons: latticeAxis(view[0], view[2], spacing) };
-  const [m, grid] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), S.profiles.nodeGrid(r, lattice, t, nodeNeeds(wind), { cachedOnly })]);
+  if (!view) { windLayer.setProfiles(null); showPlan(null); return; }
+  const plan = viewPlan(wind, when, view, !zoomedOut());
+  if (zoomedOut() || plainModel(plan)) { await windOut(when, view, mine, cachedOnly); return; }
+  windGroundLayer.setFields([]);
+  showPlan(plan);
+  if (!plan.sources.length) { windLayer.setProfiles(null); return; }
+  const lattice = latticeFor(view);
+  const [m, grids] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(plan, lattice, nodeNeeds(wind), cachedOnly)]);
   if (mine !== fillSeq || S.active.id !== 'wind') return;
-  if (!grid && cachedOnly) return;
+  if (cachedOnly && grids.some((g) => !g)) return;
   if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
-  const profilesAt = grid ? nodeProfiles(grid) : null;
-  if (!grid || !profilesAt || !windComplete(profilesAt)) {
+  const got = plan.sources.flatMap((src, k) => {
+    const grid = grids[k];
+    const profilesAt = grid ? nodeProfiles(grid) : null;
+    return grid && profilesAt && windComplete(profilesAt) ? [{ src, grid, profilesAt }] : [];
+  });
+  if (!got.length) {
     windLayer.setProfiles(null);
     unavailable('Wind');
     return;
   }
-  const seg = segmentAt(S.timeline, t);
-  const gridKm = (seg && REGISTRY[seg.model as ModelId]?.gridKm) || 2.5;
-  const gkey = `${m.key}|${gridKm}`;
-  if (windGround?.key !== gkey) windGround = { key: gkey, data: modelGround(m, gridKm) };
-  windLayer.setElevation(m, windGround.data, gkey);
+  const ground = groundFor(m, plan, got);
+  windGround = ground;
+  windLayer.setElevation(m, ground.data, ground.key);
   windLayer.gusts = app.settingsFor(wind).map === 'gusts';
-  windLayer.setProfiles(packWind(grid, profilesAt));
-  fillCame(r);
+  windLayer.setParts(got.map(({ src, grid, profilesAt }) => ({ key: src.id, index: src.index, lattice: packWind(grid, profilesAt) })), plan.single ? null : plan.mask);
+  if (got.length < plan.sources.length) { console.warn('wind: no nodes from', plan.sources.filter((x) => !got.some((g) => g.src === x)).map((x) => `${x.id}${grids[plan.sources.indexOf(x)] ? ' (incomplete)' : ''}`).join(', ')); unavailable('Wind'); }
+  fillCame(plan.sources[0]!.run);
   document.body.dataset.fill = 'ready';
   // The 3D streaks and In view need the wind over the view: not while dragging (the release does it).
   if (!cachedOnly) {
     const c = S.map.getCanvas();
     const w = c.clientWidth, h = c.clientHeight;
-    const cells = screenWind(grid, profilesAt, m, windGround.data, w, h, (x, y) => S.map.unproject([x, y]));
+    const cells = got.flatMap(({ src, grid, profilesAt }) => screenWind(grid, profilesAt, m, ground.data, w, h, (x, y) => S.map.unproject([x, y]))
+      .filter((x) => plan.single || maskAt(plan.mask, x.lon, x.lat) === src.id));
     if (windListeners.size) {
-      const mw = mercatorWind(grid, profilesAt, m, windGround.data, view);
+      const mw = joinWind(got.flatMap(({ src, grid, profilesAt }) => { const one = mercatorWind(grid, profilesAt, m, ground.data, view); return one ? [{ id: src.id, w: one }] : []; }), plan);
       if (mw) for (const fn of windListeners) fn(mw);
     }
     S.view = { cells: cells.map((x) => ({ lon: x.lon, lat: x.lat, value: x.gust, second: x.dir })) };
     app.scheduleDetails();
   }
-  const i = S.cursor.allSteps.findIndex((s) => s.getTime() === t.getTime());
-  const next = S.cursor.allSteps[i + 1];
-  const nextRun = next ? runAt(next, true) : null;
-  if (next && nextRun) void S.profiles.nodeGrid(nextRun, lattice, next, nodeNeeds(wind)).catch(() => undefined);
+  nodesAhead(plan, lattice, nodeNeeds(wind));
 }
 
 /** The lattice of profile nodes over the screen plus the panning margin, and the box it covers. */
@@ -308,20 +438,22 @@ export function marginView(): Box | null {
  * Precipitation on the terrain: rain or snow at each spot from the wet-bulb at
  * its real height (the same rule as the snow line, so line and colours agree),
  * and the line chosen in settings. Needs humidity at the nodes; without it the
- * colours keep the model's own split.
+ * colours keep the model's own split (and so does a model without height
+ * data, ECMWF IFS). Each model in its own part of the screen.
  */
-export async function updatePrecipLine(r: RunMetadata, t: Date, mine: number, cachedOnly = false) {
-  if (zoomedOut()) { await precipLineOut(r, t, mine, cachedOnly); return; }
-  const view = marginView();
-  if (!view) { setLine(null); precipLayer.setShare(null); return; }
-  const spacing = MODEL_SPACING_DEG[r.model] ?? 0.0225;
-  const lattice = { lats: latticeAxis(view[1], view[3], spacing), lons: latticeAxis(view[0], view[2], spacing) };
-  const [m, grid] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), S.profiles.nodeGrid(r, lattice, t, nodeNeeds(precipitation), { cachedOnly })]);
+export async function updatePrecipLine(plan: ViewPlan, mine: number, cachedOnly = false) {
+  if (zoomedOut()) { await precipLineOut(plan, mine, cachedOnly); return; }
+  const view = plan.box;
+  const withProfile = { ...plan, sources: plan.sources.filter((x) => REGISTRY[x.id].profile) };
+  if (!withProfile.sources.length) { setLine(null); precipLayer.setShare(null); return; }
+  const lattice = latticeFor(view);
+  const [m, grids] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(withProfile, lattice, nodeNeeds(precipitation), cachedOnly)]);
   if (mine !== fillSeq || S.active.id !== 'precipitation') return;
-  if (!grid && cachedOnly) return;
-  if (!grid && S.profiles.apiRetryAt) { clearTimeout(apiRetryTimer); apiRetryTimer = window.setTimeout(() => void updateFills(), S.profiles.apiRetryAt - Date.now() + 500); }
+  if (cachedOnly && grids.some((g) => !g)) return;
+  if (grids.some((g) => !g) && S.profiles.apiRetryAt) { clearTimeout(apiRetryTimer); apiRetryTimer = window.setTimeout(() => void updateFills(), S.profiles.apiRetryAt - clockNow() + 500); }
   if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
-  const res = setLine(grid);
+  const got = withProfile.sources.map((src, k) => ({ src, grid: grids[k]! })).filter((x) => !!x.grid);
+  const res = setLines(got, plan);
   precipLayer.setShare(res?.share ?? null);
   // In view: type each on-screen cell by the same field.
   if (res?.share) typeInView(res.share);
@@ -363,23 +495,78 @@ export function packLattice(grid: NodeData) {
 
 const LINE_SOURCES = ['freezing-line', 'snow-line'] as const;
 
-/** Dashed lines from the node profiles over the terrain (0 °C, or the snow line), labelled with its height. */
+/** The lines asked for in the map panel. */
+const wantedLines = (): LineKind[] => [...(features.get('freezingLine') ? ['0c' as const] : []), ...(features.get('snowLine') ? ['wetbulb' as const] : [])];
+
+/** Dashed lines from the node profiles over the terrain (0 °C, or the snow line), labelled with its height: one model. */
 export function setLine(grid: NodeData | null) {
+  if (!grid || !mosaic) { applyLines(null); return null; }
+  return applyLines(levelLine(grid, mosaic, wantedLines()), freezingRange([grid]));
+}
+
+/**
+ * The lines, In view's temperatures and the snow share from several models,
+ * each kept to its own part of the screen (Dec 5, model borders): a line stops
+ * at the border and the other model's line takes over.
+ */
+function setLines(got: { src: PlanSource; grid: NodeData }[], plan: ViewPlan): LineResult | null {
+  if (!got.length || !mosaic) { applyLines(null); return null; }
+  const m = mosaic;
+  const results = got.map(({ src, grid }) => ({ id: src.id as string, res: levelLine(grid, m, wantedLines()) }));
+  return applyLines(plan.single || results.length === 1 ? results[0]!.res : joinLines(results, plan.mask), freezingRange(got.map((x) => x.grid)));
+}
+
+/** Freezing levels over the nodes, lowest and highest. */
+function freezingRange(grids: NodeData[]): [number, number] | undefined {
+  const fl = grids.flatMap((g) => g.profiles.map((p) => freezingLevel(p))).filter((x): x is number => x !== null);
+  return fl.length ? [Math.min(...fl), Math.max(...fl)] : undefined;
+}
+
+/** Each model's lines, cells and share, kept where the mask names it. */
+export function joinLines(results: { id: string; res: LineResult }[], mask: SourceMask): LineResult {
+  const own = (id: string, lon: number, lat: number) => maskAt(mask, lon, lat) === id;
+  const clip = (kind: LineKind): LineFeatures => ({
+    type: 'FeatureCollection',
+    features: results.flatMap(({ id, res }) => res.lines[kind].features.flatMap((f) => {
+      const runs: [number, number][][] = [];
+      let cur: [number, number][] = [];
+      for (const c of f.geometry.coordinates) {
+        if (own(id, c[0], c[1])) cur.push(c);
+        else { if (cur.length > 1) runs.push(cur); cur = []; }
+      }
+      if (cur.length > 1) runs.push(cur);
+      return runs.map((coordinates) => ({ ...f, geometry: { type: 'LineString' as const, coordinates } }));
+    })),
+  });
+  const cells = results.flatMap(({ id, res }) => res.cells.filter((c) => own(id, c.lon, c.lat)));
+  const first = results.find((r) => r.res.share)?.res.share;
+  let share: LineResult['share'] = null;
+  if (first) {
+    const data = new Float32Array(first.width * first.height).fill(-1);
+    const [x0, y0, x1, y1] = first.merc;
+    for (let r = 0; r < first.height; r++) {
+      const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * (y0 + ((r + 0.5) / first.height) * (y1 - y0))))) * 180) / Math.PI;
+      for (let c = 0; c < first.width; c++) {
+        const lon = (x0 + ((c + 0.5) / first.width) * (x1 - x0)) * 360 - 180;
+        const id = maskAt(mask, lon, lat);
+        const sh = results.find((x) => x.id === id)?.res.share;
+        if (sh && sh.width === first.width && sh.height === first.height) data[r * first.width + c] = sh.data[r * first.width + c]!;
+      }
+    }
+    share = { ...first, data };
+  }
+  return { lines: { '0c': clip('0c'), wetbulb: clip('wetbulb') }, cells, share };
+}
+
+/** Put lines on the map, and In view's temperatures (on screen only, not the panning margin). */
+function applyLines(res: LineResult | null, freezing?: [number, number]): LineResult | null {
   const empty: LineFeatures = { type: 'FeatureCollection', features: [] };
-  const wanted: LineKind[] = [...(features.get('freezingLine') ? ['0c' as const] : []), ...(features.get('snowLine') ? ['wetbulb' as const] : [])];
-  if (!grid || !mosaic) { for (const id of LINE_SOURCES) (S.map.getSource(id) as GeoJSONSource | undefined)?.setData(empty); return null; }
-  // The colours of rain and snow follow the same wet-bulb field, so it is always worked out; the lines are drawn only while switched on.
-  const res = levelLine(grid, mosaic, wanted);
-  (S.map.getSource('freezing-line') as GeoJSONSource | undefined)?.setData(res.lines['0c']);
-  (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(res.lines.wetbulb);
-  // In view: only what is on screen, not the panning margin.
+  (S.map.getSource('freezing-line') as GeoJSONSource | undefined)?.setData(res?.lines['0c'] ?? empty);
+  (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(res?.lines.wetbulb ?? empty);
+  if (!res) return null;
   const b = S.map.getBounds();
   const onScreen = (c: { lon: number; lat: number }) => c.lon >= b.getWest() && c.lon <= b.getEast() && c.lat >= b.getSouth() && c.lat <= b.getNorth();
-  const fl = grid.profiles.map((p) => freezingLevel(p)).filter((x): x is number => x !== null);
-  S.view = {
-    cells: S.active.id === 'temperature' ? res.cells.filter(onScreen) : S.view.cells,
-    freezing: fl.length ? [Math.min(...fl), Math.max(...fl)] : undefined,
-  };
+  S.view = { cells: S.active.id === 'temperature' ? res.cells.filter(onScreen) : S.view.cells, freezing };
   app.scheduleDetails();
   return res;
 }
@@ -395,6 +582,7 @@ export async function updateFills(moving = false) {
   if (S.active.frames) {
     // Radar alone fills the map: the forecast fills step aside (and any still on their way are dropped).
     ++fillSeq;
+    setShownPlan(null);
     precipLayer.setFields([]);
     precipLayer.setShare(null);
     tempLayer.visible = false;
@@ -410,6 +598,8 @@ export async function updateFills(moving = false) {
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());
   if (S.active.id === 'avalanche' || S.active.id === airQuality.id || S.active.mapOnly) {
     windLayer.visible = false;
+    setShownPlan(null);
+    if (S.active.mapOnly) mapEdge();
     windLayer.setProfiles(null);
     tempLayer.visible = false;
     precipLayer.setFields([]);
@@ -418,16 +608,17 @@ export async function updateFills(moving = false) {
     return;
   }
   if (!S.cursor.time) return;
+  // The runs of models now in view are on their way: the fill comes when they do (loadRun draws it).
+  if (!moving && runsPending()) { document.body.dataset.fill = ''; return; }
   const when = mapTime(S.cursor.time);
-  const at = runAt(when);
-  if (!at) return;
+  if (!runAt(when)) { showPlan(null); return; }
   windLayer.visible = S.active.id === 'wind';
   if (S.active.id === 'wind') {
     precipLayer.setFields([]);
     tempLayer.visible = false;
     tempGroundLayer.setFields([]);
     setLine(null);
-    await updateWind(at, when, ++fillSeq, moving).catch((err) => { console.error(err); fillFailed('Wind', at); });
+    await updateWind(when, ++fillSeq, moving).catch((err) => { console.error(err); fillFailed('Wind', runAt(when) ?? undefined); });
     return;
   }
   windLayer.setProfiles(null);
@@ -435,30 +626,46 @@ export async function updateFills(moving = false) {
   if (S.active.id === 'temperature') {
     precipLayer.setFields([]);
     tempLayer.visible = true;
-    await updateTemperature(at, when, ++fillSeq, moving).catch((err) => { console.error(err); fillFailed('Temperature', at); });
+    await updateTemperature(when, ++fillSeq, moving).catch((err) => { console.error(err); fillFailed('Temperature', runAt(when) ?? undefined); });
     return;
   }
   tempLayer.visible = false;
   tempGroundLayer.setFields([]);
+  const view = marginView();
+  if (!view) { precipLayer.setFields([]); showPlan(null); return; }
+  const plan = viewPlan(precipitation, when, view, false);
+  showPlan(plan);
   const b = S.map.getBounds();
-  // The view in one piece, or two across the 180° line (core/geo/grid-request.ts).
-  const reqs = gridRequests([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], S.map.getZoom());
-  if (!reqs.length) { precipLayer.setFields([]); return; }
-  const r = at;
-  const t = when;
+  const screen: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  const zoom = S.map.getZoom();
+  // Each model's part of the view, in one piece or two across the 180° line (core/geo/grid-request.ts).
+  const asks = plan.sources.flatMap((src) => pieceRequests(plan, src, screen, zoom).map((req) => ({ src, req })));
+  if (!asks.length) { precipLayer.setFields([]); setLine(null); precipLayer.setShare(null); return; }
   const mine = ++fillSeq;
+  const main = plan.sources[0]!;
   try {
-    const got = await Promise.all(reqs.map((req) => getField(r, t, req)));
+    // A model whose piece did not come is left out; the others are still drawn (one failing model never blanks the map).
+    const settled = await Promise.allSettled(asks.map(({ src, req }) => getField(src.run, src.step, req)));
     if (mine !== fillSeq) return;
-    precipLayer.setFields(got.map((f, i) => shifted(precip.precipDrawField(f.field, f.key), reqs[i]!.shift)));
-    fillCame(r);
+    const kept = asks.flatMap((a, i) => { const r = settled[i]!; return r.status === 'fulfilled' ? [{ ...a, f: r.value }] : []; });
+    if (!kept.length) throw (settled.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason;
+    const lost = [...new Set(asks.filter((_, i) => settled[i]!.status === 'rejected').map(({ src }) => src.id))];
+    if (lost.length) console.warn('precipitation: no map piece from', lost.join(', '));
+    const got = kept.map(({ f }) => f);
+    precipLayer.setFields(got.map((f, i) => {
+      const { src, req } = kept[i]!;
+      const d = shifted(precip.precipDrawField(f.field, `${f.key}|${src.id}`), req.shift);
+      return src.index >= 0 ? { ...d, maskIndex: src.index } : d;
+    }), plan.single ? null : plan.mask);
+    fillCame(main.run);
     document.body.dataset.fill = 'ready';
     // The run the map shows, for tests (e2e/new-run.spec.ts).
-    document.body.dataset.fillRun = `${segmentAt(S.timeline, t)?.model ?? r.model}@${r.referenceTime.toISOString()}`;
-    // In view: the rates on screen, heaviest first.
+    document.body.dataset.fillRun = `${main.id}@${main.run.referenceTime.toISOString()}`;
+    // In view: the rates on screen, heaviest first; each from the model shown there.
     const cells: ViewSample['cells'] = [];
     got.forEach(({ field }, p) => {
-      const shift = reqs[p]!.shift;
+      const { src, req } = kept[p]!;
+      const shift = req.shift;
       const rate = field.values.precipitation, swe = field.values.snowfall_water_equivalent;
       for (let j = 0; j < field.ny; j += 1) {
         const lat = field.bbox[1] + ((j + 0.5) / field.ny) * (field.bbox[3] - field.bbox[1]);
@@ -466,23 +673,40 @@ export async function updateFills(moving = false) {
         for (let k = 0; k < field.nx; k += 1) {
           const lon = field.bbox[0] + ((k + 0.5) / field.nx) * (field.bbox[2] - field.bbox[0]);
           if (lon + shift < b.getWest() || lon + shift > b.getEast()) continue;
+          if (!plan.single && maskAt(plan.mask, lon + shift, lat) !== src.id) continue;
           cells.push({ lon, lat, value: (rate?.[j * field.nx + k] ?? 0) / field.stepHours, second: (swe?.[j * field.nx + k] ?? 0) / field.stepHours });
         }
       }
     });
     S.view = { ...S.view, cells };
     app.scheduleDetails();
-    void updatePrecipLine(r, t, mine, moving).catch((err) => console.error(err));
-    // Fetch the next step ahead of time, so playing and scrubbing stay smooth.
-    const i = S.cursor.allSteps.findIndex((s) => s.getTime() === t.getTime());
+    void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err));
+    // Fetch each model's next step ahead of time, so playing and scrubbing stay smooth.
+    const i = S.cursor.allSteps.findIndex((s) => s.getTime() === when.getTime());
     const next = S.cursor.allSteps[i + 1];
-    const nextRun = next ? runAt(next, false) : null;
-    if (next && nextRun) for (const req of reqs) void getField(nextRun, next, req).catch(() => undefined);
+    if (next) for (const { src, req } of kept) {
+      const step = nearestStep(src.run.validTimes, next);
+      if (step && step.getTime() !== src.step.getTime()) void getField(src.run, step, req).catch(() => undefined);
+    }
   } catch (err) {
     if (mine !== fillSeq) return;
     console.error(err);
-    fillFailed('Precipitation', r);
+    fillFailed('Precipitation', main.run);
   }
+}
+
+/**
+ * The grid pieces a model is read for: the screen when it fills the view,
+ * else the part of the screen it shows (its box on the mask), so a model is
+ * never read where another one is drawn.
+ */
+function pieceRequests(plan: ViewPlan, src: PlanSource, screen: Box, zoom: number): GridRequest[] {
+  if (plan.single) return gridRequests(screen, zoom);
+  const r = regionBoxes(plan.mask).get(src.id);
+  if (!r) return [];
+  const box: Box = [Math.max(r[0], screen[0]), Math.max(r[1], screen[1]), Math.min(r[2], screen[2]), Math.min(r[3], screen[3])];
+  if (box[0] >= box[2] || box[1] >= box[3]) return [];
+  return gridRequests(box, zoom);
 }
 
 /** A piece drawn where the screen shows it: past the 180° line its box moves by a whole turn. */
@@ -511,6 +735,7 @@ const linePaint = (t: Theme) => ({ freezing: colorToken('ink', t), label: colorT
 
 /** Theme changed: the lines follow. */
 export function recolourFills(t: Theme): void {
+  recolourBorder(S.map, t);
   const c = linePaint(t);
   for (const id of LINE_SOURCES) {
     if (S.map.getLayer(id)) S.map.setPaintProperty(id, 'line-color', c.freezing);
@@ -530,6 +755,8 @@ export function addFreezingLineLayers(beforeId?: string) {
       paint: { 'text-color': c.label, 'text-halo-color': c.halo, 'text-halo-width': 1.5 },
     });
   }
+  // The labelled border where the source changes (Dec 5), over the weather, under the map's labels.
+  addBorderLayers(S.map, S.settings.theme(), beforeId);
   // A tap on a line button redraws at once (the switches only remember on or off).
   features.onChange((id) => { if (id === 'freezingLine' || id === 'snowLine') void updateFills(); });
 }
@@ -547,34 +774,71 @@ function groundOff(): void {
   windGroundLayer.setFields([]);
 }
 
-/** The model's surface values over the screen, piece by piece; null when `cachedOnly` and not all in memory. */
-async function groundPieces(r: RunMetadata, t: Date, vars: SurfaceVariable[], cachedOnly: boolean): Promise<{ field: GridField; req: GridRequest }[] | null> {
-  const b = S.map.getBounds();
-  const reqs = gridRequests([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], S.map.getZoom());
-  const out: { field: GridField; req: GridRequest }[] = [];
-  for (const req of reqs) {
-    const key = `${fieldKey(r, t, req.key)}|${vars.join(',')}`;
-    const hit = fieldStore.get(key);
-    if (hit) { out.push({ field: hit, req }); continue; }
-    if (cachedOnly) return null;
-    let p = groundInflight.get(key);
-    if (!p) {
-      p = fetchSurfaceField(r, t, vars, req).finally(() => groundInflight.delete(key));
-      groundInflight.set(key, p);
-    }
-    const field = await p;
-    fieldStore.put(key, field);
-    out.push({ field, req });
-  }
-  return out;
+/** One model's surface values over its part of the screen, one piece (two across the 180° line). */
+interface GroundRead {
+  src: PlanSource;
+  req: GridRequest;
+  /** As read, for the GPU (which keeps only the model's own pixels). */
+  field: GridField;
+  /** The same with no value outside the model's part of the screen, for the lines, In view and the streaks. */
+  own: GridField;
 }
 
-/** The next step's pieces ahead of time, so playing and scrubbing stay smooth. */
-function groundAhead(t: Date, vars: SurfaceVariable[]): void {
-  const i = S.cursor.allSteps.findIndex((s) => s.getTime() === t.getTime());
+/** Each model's surface values over its part of the screen, piece by piece; null when `cachedOnly` and not all in memory. */
+async function groundPieces(plan: ViewPlan, vars: SurfaceVariable[], cachedOnly: boolean): Promise<GroundRead[] | null> {
+  const b = S.map.getBounds();
+  const screen: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  // Every model's pieces at once: one after another, four models zoomed out took a minute (Dec 5).
+  const asks = plan.sources.flatMap((src) => pieceRequests(plan, src, screen, S.map.getZoom()).map((req) => ({ src, req })));
+  const settled = await Promise.allSettled(asks.map(({ src, req }) => groundField(src.run, src.step, vars, req, cachedOnly)));
+  if (settled.some((r) => r.status === 'fulfilled' && !r.value)) return null;
+  // A model whose piece did not come is left out; the others are still drawn (one failing model never blanks the map).
+  const ok = asks.flatMap(({ src, req }, i) => { const r = settled[i]!; return r.status === 'fulfilled' && r.value ? [{ src, req, field: r.value }] : []; });
+  const lost = [...new Set(asks.filter((_, i) => settled[i]!.status === 'rejected').map(({ src }) => src.id))];
+  if (lost.length) console.warn('zoomed out: no map piece from', lost.join(', '));
+  if (!ok.length) throw (settled.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason;
+  return ok.map(({ src, req, field }) => ({ src, req, field, own: plan.single ? field : ownPart(field, req, plan, src.id) }));
+}
+
+async function groundField(r: RunMetadata, t: Date, vars: SurfaceVariable[], req: GridRequest, cachedOnly: boolean): Promise<GridField | null> {
+  const key = `${fieldKey(r, t, req.key)}|${vars.join(',')}`;
+  const hit = fieldStore.get(key);
+  if (hit) return hit;
+  if (cachedOnly) return null;
+  let p = groundInflight.get(key);
+  if (!p) {
+    p = fetchSurfaceField(r, t, vars, req).finally(() => groundInflight.delete(key));
+    groundInflight.set(key, p);
+  }
+  const field = await p;
+  fieldStore.put(key, field);
+  return field;
+}
+
+/** A field with no value where the mask names another model (or none). */
+function ownPart(f: GridField, req: GridRequest, plan: ViewPlan, id: string): GridField {
+  const keep = new Uint8Array(f.nx * f.ny);
+  const [w, s, e, n] = f.bbox;
+  for (let j = 0; j < f.ny; j++) {
+    const lat = s + ((j + 0.5) / f.ny) * (n - s);
+    for (let i = 0; i < f.nx; i++) keep[j * f.nx + i] = maskAt(plan.mask, w + ((i + 0.5) / f.nx) * (e - w) + req.shift, lat) === id ? 1 : 0;
+  }
+  const values = Object.fromEntries(Object.entries(f.values).map(([k, v]) => [k, v ? Float32Array.from(v, (x, i) => (keep[i] ? x : NaN)) : v])) as GridField['values'];
+  return { ...f, values };
+}
+
+/** Each model's next step's pieces ahead of time, so playing and scrubbing stay smooth. */
+function groundAhead(plan: ViewPlan, vars: SurfaceVariable[]): void {
+  const i = S.cursor.allSteps.findIndex((s) => s.getTime() === plan.when.getTime());
   const next = S.cursor.allSteps[i + 1];
-  const nextRun = next ? runAt(next, false) : null;
-  if (next && nextRun) void groundPieces(nextRun, next, vars, false).catch(() => undefined);
+  if (!next) return;
+  const b = S.map.getBounds();
+  const screen: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  for (const src of plan.sources) {
+    const step = nearestStep(src.run.validTimes, next);
+    if (!step || step.getTime() === src.step.getTime()) continue;
+    for (const req of pieceRequests(plan, src, screen, S.map.getZoom())) void groundField(src.run, step, vars, req, false).catch(() => undefined);
+  }
 }
 
 const toGround = (f: GridField, shift: number): GroundPiece => ({
@@ -583,16 +847,17 @@ const toGround = (f: GridField, shift: number): GroundPiece => ({
   ...(f.values.relative_humidity_2m ? { rh: f.values.relative_humidity_2m } : {}),
 });
 
-/** Drawn where the screen shows it (past the 180° line its box moves by a whole turn). */
-const placed = (f: GridField, req: GridRequest, data: Float32Array): GroundField =>
-  shifted({ gridKey: `${req.key}|${f.label.model}`, bbox: f.bbox, nx: f.nx, ny: f.ny, data }, req.shift);
+/** Drawn where the screen shows it (past the 180° line its box moves by a whole turn), and only where the mask names its model. */
+const placed = (g: GroundRead, data: Float32Array): GroundField => {
+  const f = shifted({ gridKey: `${g.req.key}|${g.field.label.model}`, bbox: g.field.bbox, nx: g.field.nx, ny: g.field.ny, data }, g.req.shift);
+  return g.src.index >= 0 ? { ...f, maskIndex: g.src.index } : f;
+};
 
 /** The lines zoomed out, from the model's own 2 m values; In view's temperatures with them. */
 function setGroundLine(pieces: GroundPiece[] | null): LineResult | null {
   if (!pieces) { setLine(null); return null; }
-  const wanted: LineKind[] = [...(features.get('freezingLine') ? ['0c' as const] : []), ...(features.get('snowLine') ? ['wetbulb' as const] : [])];
   const b = S.map.getBounds();
-  const res = groundLines(pieces, wanted, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+  const res = groundLines(pieces, wantedLines(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
   (S.map.getSource('freezing-line') as GeoJSONSource | undefined)?.setData(res.lines['0c']);
   (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(res.lines.wetbulb);
   S.view = { cells: S.active.id === 'temperature' ? res.cells : S.view.cells };
@@ -600,18 +865,24 @@ function setGroundLine(pieces: GroundPiece[] | null): LineResult | null {
   return res;
 }
 
-/** `at`: the run the time line shows (for GDPS, its height-data run); the values come from the same model's surface run. */
-async function temperatureOut(at: RunMetadata, t: Date, mine: number, cachedOnly: boolean) {
-  const r = runAt(t, false);
-  if (!r) return;
+/**
+ * Temperature as each model's own 2 m values: zoomed out (Weather rule 2),
+ * and at every zoom for a model without height data picked by hand (ECMWF
+ * IFS: "no terrain detail", Dec 5).
+ */
+async function temperatureOut(when: Date, view: Box, mine: number, cachedOnly: boolean) {
+  const plan = viewPlan(temperature, when, view, false);
+  tempLayer.setProfiles(null);
+  showPlan(plan);
+  if (!plan.sources.length) { tempGroundLayer.setFields([]); setLine(null); return; }
   const feels = app.settingsFor(temperature).map === 'feels';
   const vars: SurfaceVariable[] = ['temperature_2m', ...(feels || features.get('snowLine') ? ['relative_humidity_2m' as const] : []), ...(feels ? ['wind_speed_10m' as const] : [])];
-  const got = await groundPieces(r, t, vars, cachedOnly);
+  const got = await groundPieces(plan, vars, cachedOnly);
   if (mine !== fillSeq || S.active.id !== 'temperature') return;
   if (!got) return; // mid-drag with nothing in memory: keep the picture; the release fetches
-  tempLayer.setProfiles(null);
   tempGroundLayer.choice = feels;
-  tempGroundLayer.setFields(got.map(({ field: f, req }) => {
+  tempGroundLayer.setFields(got.map((g) => {
+    const f = g.field;
     const temp = f.values.temperature_2m, rh = f.values.relative_humidity_2m, wind10 = f.values.wind_speed_10m;
     const data = new Float32Array(f.nx * f.ny * 4);
     for (let i = 0; i < f.nx * f.ny; i++) {
@@ -620,37 +891,40 @@ async function temperatureOut(at: RunMetadata, t: Date, mine: number, cachedOnly
       data[i * 4 + 1] = wind10?.[i] ?? 0;
       data[i * 4 + 2] = rh && Number.isFinite(rh[i]!) ? dewPoint(t2, rh[i]!) : -50;
     }
-    return placed(f, req, data);
-  }));
-  setGroundLine(got.map(({ field, req }) => toGround(field, req.shift)));
-  fillCame(at);
+    return placed(g, data);
+  }), plan.single ? null : plan.mask);
+  setGroundLine(got.map((g) => toGround(g.own, g.req.shift)));
+  fillCame(plan.sources[0]!.run);
   document.body.dataset.fill = 'ready';
-  groundAhead(t, vars);
+  groundAhead(plan, vars);
 }
 
 const WIND_OUT: SurfaceVariable[] = ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'];
 
-async function windOut(at: RunMetadata, t: Date, mine: number, cachedOnly: boolean) {
-  const r = runAt(t, false);
-  if (!r) return;
-  const got = await groundPieces(r, t, WIND_OUT, cachedOnly);
+/** Wind as each model's own 10 m wind: zoomed out, and for a model without height data picked by hand. */
+async function windOut(when: Date, view: Box, mine: number, cachedOnly: boolean) {
+  const plan = viewPlan(wind, when, view, false);
+  windLayer.setProfiles(null);
+  showPlan(plan);
+  if (!plan.sources.length) { windGroundLayer.setFields([]); return; }
+  const got = await groundPieces(plan, WIND_OUT, cachedOnly);
   if (mine !== fillSeq || S.active.id !== 'wind') return;
   if (!got) return;
-  windLayer.setProfiles(null);
   windGroundLayer.choice = app.settingsFor(wind).map === 'gusts';
-  windGroundLayer.setFields(got.map(({ field: f, req }) => {
+  windGroundLayer.setFields(got.map((g) => {
+    const f = g.field;
     const sp = f.values.wind_speed_10m, gu = f.values.wind_gusts_10m;
     const data = new Float32Array(f.nx * f.ny * 4);
     for (let i = 0; i < f.nx * f.ny; i++) { data[i * 4] = sp?.[i] ?? NaN; data[i * 4 + 1] = gu?.[i] ?? sp?.[i] ?? NaN; }
-    return placed(f, req, data);
-  }));
-  fillCame(at);
+    return placed(g, data);
+  }), plan.single ? null : plan.mask);
+  fillCame(plan.sources[0]!.run);
   document.body.dataset.fill = 'ready';
   if (!cachedOnly) {
     // In view (gust and direction on screen), and the wind for the 3D streaks.
     const b = S.map.getBounds();
     const cells: ViewSample['cells'] = [];
-    for (const { field: f, req } of got) {
+    for (const { own: f, req } of got) {
       const sp = f.values.wind_speed_10m, gu = f.values.wind_gusts_10m, dir = f.values.wind_direction_10m;
       const stride = Math.max(1, Math.ceil(Math.sqrt((f.nx * f.ny) / 10_000)));
       for (let j = 0; j < f.ny; j += stride) {
@@ -667,14 +941,14 @@ async function windOut(at: RunMetadata, t: Date, mine: number, cachedOnly: boole
     S.view = { cells };
     app.scheduleDetails();
     if (windListeners.size) {
-      const mw = groundWind(got);
+      const mw = groundWind(got.map((g) => ({ field: g.own, req: g.req })));
       if (mw) for (const fn of windListeners) fn(mw);
     }
   }
-  groundAhead(t, WIND_OUT);
+  groundAhead(plan, WIND_OUT);
 }
 
-/** The 10 m wind for the 3D streaks, on a 48 × 48 grid of map positions over the screen, each from its own cell. */
+/** The 10 m wind for the 3D streaks, on a 48 × 48 grid of map positions over the screen, each from its own cell (and its own model). */
 function groundWind(got: { field: GridField; req: GridRequest }[], size = 48): MercatorWind | null {
   const view = marginView();
   if (!view) return null;
@@ -693,7 +967,8 @@ function groundWind(got: { field: GridField; req: GridRequest }[], size = 48): M
         const i = Math.floor(((lon - req.shift - w) / (e - w)) * f.nx), j = Math.floor(((lat - s) / (nn - s)) * f.ny);
         if (i < 0 || j < 0 || i >= f.nx || j >= f.ny) continue;
         const sp = f.values.wind_speed_10m?.[j * f.nx + i] ?? NaN, d = f.values.wind_direction_10m?.[j * f.nx + i] ?? NaN;
-        if (!Number.isFinite(sp) || !Number.isFinite(d)) break;
+        // No value here: another model's part of the screen, whose piece may follow.
+        if (!Number.isFinite(sp) || !Number.isFinite(d)) continue;
         const a = (d * Math.PI) / 180;
         u[r * size + c] = -sp * Math.sin(a);
         v[r * size + c] = -sp * Math.cos(a);
@@ -706,14 +981,14 @@ function groundWind(got: { field: GridField; req: GridRequest }[], size = 48): M
   return { x0, y0, x1, y1, cols: size, rows: size, u, v, meanKmh: ss / n, meanFromDeg: ((Math.atan2(-su, -sv) * 180) / Math.PI + 360) % 360 };
 }
 
-/** Rain or snow zoomed out: the share and the lines from the model's own 2 m temperature and humidity (the same wet-bulb rule). */
-async function precipLineOut(r: RunMetadata, t: Date, mine: number, cachedOnly: boolean) {
+/** Rain or snow zoomed out: the share and the lines from each model's own 2 m temperature and humidity (the same wet-bulb rule). */
+async function precipLineOut(plan: ViewPlan, mine: number, cachedOnly: boolean) {
   const vars: SurfaceVariable[] = ['temperature_2m', 'relative_humidity_2m'];
-  const got = await groundPieces(r, t, vars, cachedOnly).catch((err: unknown) => { console.error(err); return null; });
+  const got = await groundPieces(plan, vars, cachedOnly).catch((err: unknown) => { console.error(err); return null; });
   if (mine !== fillSeq || S.active.id !== 'precipitation') return;
   if (!got) { if (!cachedOnly) { setLine(null); precipLayer.setShare(null); } return; }
-  const res = setGroundLine(got.map(({ field, req }) => toGround(field, req.shift)));
+  const res = setGroundLine(got.map((g) => toGround(g.own, g.req.shift)));
   precipLayer.setShare(res?.share ?? null);
   if (res?.share) typeInView(res.share);
-  groundAhead(t, vars);
+  groundAhead(plan, vars);
 }

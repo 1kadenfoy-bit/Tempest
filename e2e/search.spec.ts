@@ -169,6 +169,12 @@ test.describe('worldwide', () => {
       await page.touchscreen.tap(xy.x, xy.y);
     };
     await page.waitForFunction(() => document.body.dataset.idle === 'true', null, { timeout: 30_000 });
+    // The stand-in labels drawn before the tap (on a busy machine they came a frame late, and the tap found no name).
+    await page.waitForFunction(() => {
+      const m = (window as unknown as { tempestMap: M & { queryRenderedFeatures(b: object, o: object): unknown[] } }).tempestMap;
+      const p = m.project([7.7491, 46.0267]);
+      return m.queryRenderedFeatures([[p.x - 28, p.y - 28], [p.x + 28, p.y + 28]], { layers: ['t-labels'] }).length > 0;
+    }, null, { timeout: 30_000 });
     // A tap on the labelled hamlet: its own name, not the far cabin's and not the country's.
     await tap(7.7491, 46.0267);
     await expect(page.locator('#place-text')).toHaveText(/^Nearby Hamlet/, { timeout: 20_000 });

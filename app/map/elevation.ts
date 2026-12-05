@@ -6,9 +6,16 @@ import { terrainSource } from './terrain';
 const Z = 12;
 const SIZE = 512;
 // A view needs up to 16 tiles; keep a few views' worth.
-const cache = new Map<string, Promise<ImageData>>();
+const cache = new Map<string, Promise<ImageData | null>>();
 
-async function tilePixels(z: number, x: number, y: number): Promise<ImageData> {
+/**
+ * One terrain tile's pixels; null where Mapterhorn has no tile: the open sea
+ * (it answers 404 there, checked Dec 5 off California and in the open
+ * Pacific), read as sea level. Lakes and the coast have tiles, with the water's
+ * own surface height. Before Dec 5 a pin on the open sea waited for a height
+ * for good (Kaden: "the pin should just use the elevation of that body of water").
+ */
+async function tilePixels(z: number, x: number, y: number): Promise<ImageData | null> {
   const key = `${z}/${x}/${y}`;
   let p = cache.get(key);
   if (!p) {
@@ -17,6 +24,7 @@ async function tilePixels(z: number, x: number, y: number): Promise<ImageData> {
       const n = 2 ** z;
       const url = terrainSource.url.replace('{z}', String(z)).replace('{x}', String(((x % n) + n) % n)).replace('{y}', String(y));
       const res = await fetch(url, { mode: 'cors' });
+      if (res.status === 404) return null;
       if (!res.ok) throw new Error(`terrain ${res.status}`);
       const bmp = await createImageBitmap(await res.blob());
       const canvas = new OffscreenCanvas(bmp.width, bmp.height);
@@ -34,6 +42,7 @@ async function tilePixels(z: number, x: number, y: number): Promise<ImageData> {
 export async function elevationAt(lng: number, lat: number): Promise<number> {
   const t = pixelAt(lng, lat, Z, SIZE);
   const img = await tilePixels(t.z, t.x, t.y);
+  if (!img) return 0;
   const i = (t.py * img.width + t.px) * 4;
   return terrariumElevation(img.data[i]!, img.data[i + 1]!, img.data[i + 2]!);
 }
@@ -54,6 +63,7 @@ export async function groundNear(lng: number, lat: number, cellKm: number): Prom
       samples.push((async () => {
         const t = pixelAt(x, y, z, SIZE);
         const img = await tilePixels(t.z, t.x, t.y);
+        if (!img) return 0;
         const i = (t.py * img.width + t.px) * 4;
         return Math.max(0, terrariumElevation(img.data[i]!, img.data[i + 1]!, img.data[i + 2]!));
       })());
@@ -93,6 +103,7 @@ export async function elevationMosaic(bbox: [number, number, number, number], ma
   for (let ty = r.y0; ty <= r.y1; ty++) {
     for (let tx = r.x0; tx <= r.x1; tx++) {
       jobs.push(tilePixels(z, tx, ty).then((img) => {
+        if (!img) return;
         const ox = (tx - r.x0) * SIZE;
         const oy = (ty - r.y0) * SIZE;
         const d = img.data;

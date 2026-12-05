@@ -71,9 +71,10 @@ The temperature and wind layers need the profile on the app's 14 levels, 1015 to
 | ICON-D2 | 11 (200 to 1000 hPa) | 1015, 985, 970, 925, 900, 875, 800, 750, 650: keeps only 1000, 950, 850, 700, 600 | east and north parts |
 | ICON-EU | 17 | 1015, 985, 970, 875, 750, 650 | east and north parts |
 | ICON | 18 | 1015, 985, 970, 875, 750, 650 | east and north parts |
-| ECMWF IFS | none | all (precipitation only) | speed and direction |
+| ECMWF IFS | none | all (precipitation; since Dec 5 also temperature and wind by hand, from its own 2 m and 10 m values, "no terrain detail") | speed and direction |
 
 - **What it means for task 8.** Every new model has a profile, but on fewer levels near the ground. Terrain correction must then work from the levels a model has (not yet checked in `core/temperature/`); with ICON-D2's five levels below 4 km it will be coarser. The reader turns east and north parts into speed and direction (the starter library's derivation rules), so wind needs no change.
+- **Checked Dec 5 (model borders).** HRRR answers the point service with nulls at 1015, 985 and 970 hPa (heights, winds, humidity), as the table says, and the units "undefined" for them. The app fills those levels from the model's others (`fillLevels`, core/temperature/profile.ts), from heights alone when wind reads them. Before Dec 5 the snow line's humidity check and the wind's height check threw away every HRRR node, so HRRR never drew temperature or wind on the map. Outside a model's area the point service answers HTTP 400 "No data is available for this location" for the whole request: the app now asks only places inside each model's area, splits a refused request to find the place, remembers it, and never asks it again.
 - **The point forecast service.** Its server code (open-meteo on GitHub, read Dec 3) gives HRRR 39 pressure levels (temperature, height, humidity, wind), GFS 44, and pressure-level variables for the ICON family; ICON-D2 answered with height data at 46.5° N 8° E on Dec 3. A live call on Dec 3 (`gfs_seamless`, the Wasatch) returned temperature and height at 700 and 850 hPa for 10 days. The other models could not be called live: the free daily limit was spent on the build machine. Point-service names: `gfs_hrrr`, `ncep_rrfs_conus`, `gfs_global`, `icon_d2`, `icon_eu`, `icon_global`.
 
 ### Ensembles, for probability layers

@@ -27,7 +27,9 @@ function pinValues(pin: PinData): PinValues | null {
   if (!byZ) { byZ = new Map(); memo.set(s, byZ); }
   const hit = byZ.get(z);
   if (hit) return hit;
-  const temp = terrainTemperatures(s, z);
+  // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 2 m temperature, with no terrain detail.
+  const plain = s.values.geopotential_height_850hPa === undefined;
+  const temp = plain ? s.times.map((_, i) => s.values.temperature_2m?.[i] ?? NaN) : terrainTemperatures(s, z);
   const feels: number[] = [];
   const kind: string[] = [];
   temp.forEach((t, i) => {

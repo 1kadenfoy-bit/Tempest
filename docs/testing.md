@@ -212,6 +212,88 @@ browser's own data. The app is right to follow the device's data.
 scrubber has no past; at Aspen radar is asked and nothing else Canadian; the
 past follows the pin across the border.
 
+## Model borders (Dec 5)
+
+**`e2e/borders.spec.ts` (set "borders": Squamish and the US border, zoomed
+out; recorded Dec 5 by these tests on GitHub's machines with the Record
+weather workflow: `spots=seymour`, `layers=precipitation,temperature,wind,air-quality`,
+`tests=e2e/borders.spec.ts`. The cloud chat machine had used up the forecast
+service's daily limit that day).**
+- **The zoom glitch:** Temperature, Wind and Precipitation on Auto, centred on
+  Squamish, zoomed from 10 to 3 and back by half steps. At every zoom the map
+  names the sources it draws, and nothing says the service is busy or not
+  available. At zoom 3 the border is on screen with "HRDPS 2.5 km" and the
+  other side named; at every zoom the top bar says "beyond the line" exactly
+  when a labelled line shows above the sheet and the map's credits; from zoom
+  8 in there is no border.
+- **HRDPS picked by hand** with the pin on Hawaii, at zoom 3 (at 3.5 HRDPS's
+  edge runs under the sheet, where no label is put): only HRDPS on the map,
+  "HRDPS ends here", the time line HRDPS's alone (48 h at most, "Beyond
+  HRDPS"), the pin "Outside HRDPS" with no value borrowed.
+- **The US border** at (-120, 42), zoom 4: "HRDPS 2.5 km" and "HRRR 3 km" on
+  the line (HRRR is used there although RDPS covers the whole screen: Auto
+  looks up the best model for every part of the screen); at (-120, 47) HRRR by hand shows only HRRR and "HRRR ends here".
+- **Every layer's menu:** all ten models for precipitation, temperature and
+  wind, grouped "Covers this view" / "Elsewhere", ECMWF IFS saying "no terrain
+  detail" on temperature and wind; air quality, radar, avalanche and the map
+  list their sources under the same groups.
+- **ECMWF IFS by hand on temperature:** its own 2 m value on the map and at the
+  pin, "no terrain detail" in the top bar.
+- **Air quality on Auto:** RAQDPS, CAMS beyond, the line between them.
+- **A pin on the open sea** (36° N, 142° W) reads "0 m" and its value. Kaden,
+  Dec 5: "the pin should just use the elevation of that body of water". The
+  terrain service has no tile over the open sea (it answers 404); before, the
+  pin's wheel spun for good. Lakes and the coast have tiles with the water's
+  own height.
+
+The set (recorded Dec 5, 18:13 UTC) holds 1,522 answers, about 24 MB in git.
+The forecast service refused 6 requests while it was recorded (429, over its
+per-minute limit), all during Wind zoomed out: each test starts a fresh
+browser that does not know what the test before it asked for, and Wind,
+right after Temperature, went over the limit. HRRR put out a new hourly run
+while it was recorded; the tests read the run named when the clock was
+frozen, so the set holds one HRRR run.
+
+**Known failure on this set: "Wind, Auto: a fill at every zoom".** Those
+refused answers are missing, so Wind stops filling at about zoom 8.5 on the
+way out. The app now waits for the next minute after a per-minute refusal
+(`app/data/profile-source.ts`, below), which should let a new recording
+hold every answer. Record the set again (the workflow, same inputs as above)
+and this test should pass; Kaden chose to merge before that (Dec 5).
+
+**Replay of point requests (Dec 5).** Which points go in one request depends
+on how fast the answers come, so a replay could ask for a group the
+recording never asked for. `e2e/recorded.ts` now puts such an answer together
+from recorded answers to the same question that hold each point. The app
+also waits for points another read is already asking for instead of asking
+again (`app/data/profile-source.ts`).
+
+**Found while recording (Dec 5): the request count's clock.** The tests hold
+the date still at the recording's moment. The app counts its point-service
+requests against the free limit per minute; with the date still, a minute
+never passed, so once Wind zoomed out had filled the count every request
+waited the full minute (a minute per view, the zoom test ran out of time).
+The count now runs on a clock that keeps moving (`app/data/api-cache.ts`).
+On a phone nothing changes.
+
+**Found while recording (Dec 5): a per-minute refusal read the map files.**
+When the service said "too many this minute", the map read every point from
+the map files (minutes at zoom 8, so the test ran out of time) and, with the
+date held still, the end of the wait was already past. Now the map waits for
+the next minute, on the page's own clock, and asks once more; only then does
+it read the files.
+
+`radar` and `avalanche` each gained an edge test (ECCC's network area; where
+Avalanche Canada's regions end, with the danger colours unchanged).
+
+**Tests changed because Kaden's rule changed (Dec 5).** "A hand-picked model
+shows only that model; no stand-in": `auto-area` (HRDPS picked in Colorado
+was stood in for by Auto and said "HRDPS does not cover this view"; now the
+map is grey there and the top bar says where HRDPS covers) and `models` (the
+same, for the menu). "The menu lists all sources, grouped": the menu checks in
+`auto-area` and `models` now read both groups instead of only the models that
+cover the view.
+
 ## The weather on the globe (Dec 3, globe task 3)
 
 **`e2e/globe.spec.ts`: do the weather's colours sit in the right places on
@@ -250,6 +332,8 @@ weather. Taking the globe code out makes the checks fail (tried Dec 3).
 | Safety data re-scored or recoloured | `avalanche`, `alerts`, `air-quality` (ECCC's own colours and words) |
 | Readouts blended between model steps | `shell`: one cursor (steps are whole hours) |
 | Auto picks the wrong model past HRDPS's end | `offline` (RDPS past HRDPS), `models` |
+| A screen that reaches past a model's area loses its fill or says the service is busy (the Dec 5 zoom glitch); a source change not marked | `borders` (zoom 10 to 3 and back on three layers; the US border); unit tests (`core/sources/plan.test.ts`, `adapters/openmeteo-api` 400 answers) |
+| A source picked by hand borrows values from another | `borders`, `auto-area` (grey outside, the pin "Outside HRDPS") |
 | The weather's colours misplaced or missing on the globe (`?globe`), flat or in 3D | `globe` |
 | The source catalogue's picker gives BC a different chain, or picks a source outside its area (Data rule 4) | unit tests (`app/data/catalogue.test.ts`: HRDPS, RDPS, GDPS over BC's box and places; `core/sources/catalogue.test.ts`: the picker and the outlines of BC, Canada and the US); `models` and `offline` in the browser |
 | Recorded weather quietly replaced by live (tests pass, then break days later) | strict recorded weather (above) |
