@@ -1,0 +1,21 @@
+import { pickLayer, test } from './fixtures';
+import { HOME, YOU, settled, steady } from './readings';
+test.use({ geolocation: YOU, permissions: ['geolocation'] });
+test('debug quick taps', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto(HOME);
+  await settled(page);
+  const snap = async (tag: string) => console.log('DBG', tag, JSON.stringify(await page.evaluate(() => ({ past: document.body.dataset.pastSteps, obs: document.body.dataset.dbgObserved, tz: new Intl.DateTimeFormat('en-US', { timeZone: 'America/Vancouver', timeZoneName: 'short' }).format(new Date()) }))), JSON.stringify(await steady(page)));
+  await snap('start');
+  await pickLayer(page, 'Temperature');
+  await settled(page);
+  await pickLayer(page, 'Precipitation');
+  await settled(page);
+  await snap('precip again');
+  await page.mouse.click(250, 330);
+  await settled(page);
+  await snap('tapped');
+  await page.click('#locate');
+  await settled(page);
+  await snap('back');
+});
