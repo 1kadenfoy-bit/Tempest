@@ -3,6 +3,7 @@
 // press-and-hold on the map (or a right click) and from the details. Loads only
 // while open, through the same read path as the sheet. Moved out of
 // app/main.ts; it reads the shared state in app/state.ts.
+import { clockNow } from '../data/api-cache';
 import { S, app, $ } from '../state';
 import type { LayerSlots } from '../../layers/contract';
 import type { PointSeries } from '../../core/vocabulary';
@@ -106,7 +107,7 @@ export function retrySummary(key: string): boolean {
   clearTimeout(summaryRetry.timer);
   const backoff = retryDelay(summaryRetry.tries++);
   if (backoff === null) return false;
-  const delay = Math.max(backoff, S.profiles.apiRetryAt - Date.now() + 500);
+  const delay = Math.max(backoff, S.profiles.apiRetryAt - clockNow() + 500);
   summaryRetry.timer = window.setTimeout(() => void loadSummarySeries(), delay);
   return true;
 }

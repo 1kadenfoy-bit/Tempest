@@ -41,7 +41,7 @@ export function apiWeight(url: string): number {
  * two agree.
  */
 const started = Date.now() - performance.now();
-const clockNow = () => Math.max(Date.now(), started + performance.now());
+export const clockNow = (): number => Math.max(Date.now(), started + performance.now());
 
 /** Recent requests: [time, weight]. A time ahead of the clock (a page held at an earlier moment) counts as now. */
 let log: [number, number][] = (() => {

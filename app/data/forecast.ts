@@ -2,6 +2,7 @@
 // run, the time line joining the models (the chosen one, then the chain), and
 // the pin's series along it, live or from a saved area. Moved out of
 // app/main.ts; it reads and sets the shared state in app/state.ts.
+import { clockNow } from './api-cache';
 import { S, app, $ } from '../state';
 import type { LayerSlots } from '../../layers/contract';
 import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
@@ -537,7 +538,7 @@ export function retrySeries(key: string): boolean {
   const backoff = retryDelay(seriesRetry.tries++);
   if (backoff === null) { seriesRetry.stopped = true; return false; }
   // When the service gave a time, then.
-  const delay = Math.max(backoff, S.profiles.apiRetryAt - Date.now() + 500);
+  const delay = Math.max(backoff, S.profiles.apiRetryAt - clockNow() + 500);
   seriesRetry.timer = window.setTimeout(() => void loadSeries(), delay);
   return true;
 }

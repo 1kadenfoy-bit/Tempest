@@ -133,7 +133,10 @@ The rest of each screen matches v8 as before.
   read all at once.
 - **The browser tests hold the clock still**, and the app's count of
   requests to the forecast service (kept under its free limit) never saw a
-  minute pass. It now uses a clock that keeps moving. Phones are unaffected.
+  minute pass. It now uses a clock that keeps moving. The same was true of the pause
+  after the forecast service fails to answer (15 seconds): with the clock
+  held still it never ended, and the map fell back to slower file reads for
+  the rest of the test. It uses the moving clock too. Phones are unaffected.
 - **One model failing blanked the whole map.** Zoomed out, or for rain at any
   zoom, if one model's piece of the map did not come, nothing was drawn. That
   model is now left out and the others are still drawn.

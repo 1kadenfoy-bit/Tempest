@@ -3,6 +3,7 @@
 // snow line, and what the map holds for the details' In view line. Grid
 // fields come from memory, then a saved area, then the network. Moved out of
 // app/main.ts; it reads the shared state in app/state.ts.
+import { clockNow } from '../data/api-cache';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { S, app } from '../state';
 import type { ViewSample } from '../../layers/contract';
@@ -232,7 +233,7 @@ export function unavailable(what: string) {
   if (!at || S.usingSaved) { S.scrubber.setStatus(S.usingSaved ? `${what} is not saved for this area` : `${what} for this view is not available`); return; }
   S.scrubber.setStatus(`${what}: the forecast service is busy · trying again shortly`);
   clearTimeout(apiRetryTimer);
-  apiRetryTimer = window.setTimeout(() => { S.scrubber.setStatus(''); void updateFills(); }, at - Date.now() + 500);
+  apiRetryTimer = window.setTimeout(() => { S.scrubber.setStatus(''); void updateFills(); }, at - clockNow() + 500);
 }
 
 /**
@@ -449,7 +450,7 @@ export async function updatePrecipLine(plan: ViewPlan, mine: number, cachedOnly 
   const [m, grids] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(withProfile, lattice, nodeNeeds(precipitation), cachedOnly)]);
   if (mine !== fillSeq || S.active.id !== 'precipitation') return;
   if (cachedOnly && grids.some((g) => !g)) return;
-  if (grids.some((g) => !g) && S.profiles.apiRetryAt) { clearTimeout(apiRetryTimer); apiRetryTimer = window.setTimeout(() => void updateFills(), S.profiles.apiRetryAt - Date.now() + 500); }
+  if (grids.some((g) => !g) && S.profiles.apiRetryAt) { clearTimeout(apiRetryTimer); apiRetryTimer = window.setTimeout(() => void updateFills(), S.profiles.apiRetryAt - clockNow() + 500); }
   if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
   const got = withProfile.sources.map((src, k) => ({ src, grid: grids[k]! })).filter((x) => !!x.grid);
   const res = setLines(got, plan);
