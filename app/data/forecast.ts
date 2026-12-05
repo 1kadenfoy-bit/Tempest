@@ -83,6 +83,8 @@ export function pastMoved(): void {
 /** A run counts as missing when it is too old (task 6; core/time/run-age.ts). Saved runs keep their age instead. */
 const fresh = (m: ModelId, r: RunMetadata | undefined): RunMetadata | undefined =>
   r && (S.usingSaved || !runTooOld(r.referenceTime, new Date(), REGISTRY[m].runsPerDay)) ? r : undefined;
+/** A model's run to show (fresh, or saved): its height-data run for the profile layers (GDPS's own 3-hourly files), else its surface run. */
+export const runFor = (m: ModelId, forProfile: boolean): RunMetadata | undefined => fresh(m, forProfile ? S.profileRuns[m] ?? S.runs[m] : S.runs[m]);
 /** Whether a model's run is too old to show (the menu says so). */
 export const tooOld = (m: ModelId): boolean => !!S.runs[m] && !fresh(m, S.runs[m]);
 

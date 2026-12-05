@@ -187,7 +187,9 @@ export function groundLines(pieces: readonly GroundPiece[], kinds: readonly Line
           const x = Math.floor(((lon - p.shift - w) / (e - w)) * p.nx), y = Math.floor(((lat - s) / (n - s)) * p.ny);
           if (x < 0 || y < 0 || x >= p.nx || y >= p.ny) continue;
           const t = tw[k]![y * p.nx + x]!;
-          if (Number.isFinite(t)) data[r * width + c] = shareFromWetBulb(t);
+          // A piece with no value here (another model's part of the screen, Dec 5): the next piece may have one.
+          if (!Number.isFinite(t)) continue;
+          data[r * width + c] = shareFromWetBulb(t);
           break;
         }
       }

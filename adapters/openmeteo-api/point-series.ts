@@ -144,12 +144,26 @@ export function limitResets(reason: string, now = new Date()): Date {
   return next;
 }
 
+/**
+ * The API said no because a place asked for is outside the model's area
+ * (HTTP 400, "No data is available for this location"). It refuses the whole
+ * request for one such place, and asking again never helps: the caller drops
+ * the place (Dec 5: before, every node failed and the app called the service
+ * busy and asked again forever).
+ */
+export class OutsideModelError extends Error {
+  constructor(readonly reason: string) { super(reason); }
+}
+/** Whether a refusal's reason says the place is outside the model. */
+export const outsideReason = (reason: string | undefined): boolean => /no data is available for this location/i.test(reason ?? '');
+
 const pause = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
 /**
  * Every hour of a run at several places. A dropped connection or a server
  * error is tried again twice, after half a second and after two; a refusal
- * for the free limits throws ApiLimitError at once.
+ * for the free limits throws ApiLimitError at once, and a place outside the
+ * model OutsideModelError (never asked again).
  */
 export async function fetchApiSeries(model: string, run: Date, variables: readonly VariableName[], points: readonly { lat: number; lon: number }[], validTimes: readonly Date[], fetchFn: typeof fetch = fetch, hours?: [Date, Date]): Promise<PointSeries[]> {
   const url = apiUrl(model, points, variables, hours);
@@ -166,6 +180,7 @@ export async function fetchApiSeries(model: string, run: Date, variables: readon
     }
     const json = (await res.json().catch(() => ({}))) as { reason?: string };
     if (res.status === 429) throw new ApiLimitError(json.reason ?? 'API request limit exceeded', limitResets(json.reason ?? ''));
+    if (res.status === 400 && outsideReason(json.reason)) throw new OutsideModelError(json.reason!);
     if (res.status >= 500) { lastErr = new Error(json.reason ?? `point API ${res.status}`); continue; }
     if (!res.ok) throw new Error(json.reason ?? `point API ${res.status}`);
     return parseApiSeries(json, model, run, variables, points, validTimes);

@@ -15,6 +15,7 @@ import { DrapeRevision, tileMatrix } from './terrain-drape';
 import { GridSurface, frameTarget, type DrawTarget } from './surface';
 import type { ProfileStyle } from './profile-terrain-layer';
 import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY } from '../webgl';
+import { GLSL_MASK, MASK_UNIFORMS, MaskTexture, type MaskData } from './source-mask';
 
 export interface GroundField {
   /** Identifies the grid's box and spacing, so steps on the same grid can blend. */
@@ -29,6 +30,8 @@ export interface GroundField {
    * 10 m gust km/h, 0, 0].
    */
   data: Float32Array;
+  /** The field's source in the layer's mask: drawn only where the mask names it (Dec 5, model borders). Absent: everywhere. */
+  maskIndex?: number;
 }
 
 export type GroundKind = 'temperature' | 'wind';
@@ -73,6 +76,7 @@ uniform float u_opacity;
 uniform bool u_choice;
 out vec4 fragColor;
 ${GLSL_LON_LAT}
+${GLSL_MASK}
 
 vec4 colour(float value) {
   float x = clamp((value - u_range.x) / (u_range.y - u_range.x), 0.0, 1.0);
@@ -82,6 +86,8 @@ vec4 colour(float value) {
 }
 
 void main() {
+  // Each source draws only its own pixels (a hard edge between models).
+  if (!ownPixel(v_merc)) discard;
   vec2 ll = lonLat(v_merc);
   vec2 uv = vec2((ll.x - u_bbox.x) / (u_bbox.z - u_bbox.x), (ll.y - u_bbox.y) / (u_bbox.w - u_bbox.y)) * u_size;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x >= u_size.x || uv.y >= u_size.y) discard;
@@ -93,7 +99,7 @@ void main() {
   ${main[kind]}
 }`;
 
-const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_range', 'u_opacity', 'u_choice'];
+const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_range', 'u_opacity', 'u_choice', ...MASK_UNIFORMS];
 
 interface GpuField { field: GroundField; tex: WebGLTexture }
 
@@ -110,6 +116,7 @@ export class ModelGroundLayer implements CustomLayerInterface {
   private readonly fadeMs = 200;
   private drape = new DrapeRevision();
   private _choice = false;
+  private mask = new MaskTexture();
 
   constructor(readonly id: string, private style: ProfileStyle, kind: GroundKind) {
     this.surface = new GridSurface(fragment(kind), UNIFORMS);
@@ -136,6 +143,7 @@ export class ModelGroundLayer implements CustomLayerInterface {
     if (!g) return;
     for (const f of [...this.current, ...this.previous]) g.deleteTexture(f.tex);
     if (this.strip) g.deleteTexture(this.strip);
+    this.mask.dispose(g);
     this.surface.dispose();
     this.current = [];
     this.previous = [];
@@ -146,10 +154,15 @@ export class ModelGroundLayer implements CustomLayerInterface {
   /** The boxes shown, where the screen shows them (for tests: two pieces across the 180° line). */
   get boxes(): [number, number, number, number][] { return this.current.map((f) => f.field.bbox); }
 
-  /** Show these fields (an empty list clears); the previous ones on the same grid fade out under them. */
-  setFields(fields: GroundField[]): void {
+  /**
+   * Show these fields (an empty list clears); the previous ones on the same
+   * grid fade out under them. `mask`: which source each square shows, for
+   * fields with a `maskIndex`.
+   */
+  setFields(fields: GroundField[], mask: MaskData | null = null): void {
     const g = this.gl;
     if (!g) return;
+    this.mask.set(mask);
     if (!fields.length && !this.current.length) return;
     for (const f of this.previous) g.deleteTexture(f.tex);
     this.previous = fields.length ? this.current : [];
@@ -189,6 +202,7 @@ export class ModelGroundLayer implements CustomLayerInterface {
       g.uniform1i(loc.u_hasPrev!, prev ? 1 : 0);
       g.uniform4f(loc.u_bbox!, w, s, e, n);
       g.uniform2f(loc.u_size!, f.nx, f.ny);
+      this.mask.bind(g, 4, loc, f.maskIndex ?? -1, cur.tex);
       this.surface.box(g, toMercX(w), toMercY(n), toMercX(e), toMercY(s));
     }
     if (t < 1) this.drape.changed(this.map);

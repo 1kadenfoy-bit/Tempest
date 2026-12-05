@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiLimitError, apiUrl, fetchApiSeries, limitResets, parseApiSeries } from './point-series';
+import { ApiLimitError, OutsideModelError, apiUrl, fetchApiSeries, limitResets, parseApiSeries } from './point-series';
 
 const run = new Date('2026-11-16T06:00:00Z');
 const t0 = Date.parse('2026-11-16T06:00:00Z') / 1000;
@@ -57,6 +57,14 @@ describe('point API refusals and retries', () => {
     const refuse = (async () => { limited++; return new Response(JSON.stringify({ error: true, reason: 'Minutely API request limit exceeded' }), { status: 429 }); }) as typeof fetch;
     await expect(fetchApiSeries('cmc_gem_hrdps', run, ['temperature_850hPa'], [{ lat: 49, lon: -123 }], [run], refuse)).rejects.toBeInstanceOf(ApiLimitError);
     expect(limited).toBe(1);
+  });
+
+  it('says when a place is outside the model, and asks only once (the real answer, Dec 5)', async () => {
+    let calls = 0;
+    // HRDPS asked for a node at 30.72° N, 133.12° W, far outside its area: the whole request is refused.
+    const outside = (async () => { calls++; return new Response(JSON.stringify({ reason: 'No data is available for this location', error: true }), { status: 400 }); }) as typeof fetch;
+    await expect(fetchApiSeries('cmc_gem_hrdps', run, ['temperature_850hPa'], [{ lat: 49.75, lon: -123.15 }, { lat: 30.72, lon: -133.12 }], [run], outside)).rejects.toBeInstanceOf(OutsideModelError);
+    expect(calls).toBe(1);
   });
 
   it('asks for a span of hours when given one', () => {

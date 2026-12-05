@@ -12,6 +12,7 @@ import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRender
 import { DrapeRevision, tileMatrix } from './terrain-drape';
 import { GridSurface, frameTarget, type DrawTarget } from './surface';
 import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY, type RGBA } from '../webgl';
+import { GLSL_MASK, MASK_UNIFORMS, MaskTexture, type MaskData } from './source-mask';
 
 export interface DrawField {
   /** Identifies the grid's box and spacing, so steps on the same grid can blend. */
@@ -21,6 +22,8 @@ export interface DrawField {
   ny: number;
   /** nx * ny * 2 values, rows south to north: [rate, part rate, ...]. */
   data: Float32Array;
+  /** The field's source in the layer's mask: drawn only where the mask names it (Dec 5, model borders). Absent: everywhere. */
+  maskIndex?: number;
 }
 
 /** A share field on the terrain: Web Mercator box (west x, north y, east x, south y), rows north to south. */
@@ -56,6 +59,7 @@ uniform vec4 u_shareBox;
 uniform vec2 u_shareSize;
 out vec4 fragColor;
 ${GLSL_LON_LAT}
+${GLSL_MASK}
 
 // The second kind's share from a field on the terrain (wet-bulb at the ground),
 // when one covers this pixel; -1 when not.
@@ -87,6 +91,8 @@ vec2 bilinear(highp sampler2D tex, vec2 uv) {
 }
 
 void main() {
+  // Each source draws only its own pixels (a hard edge between models).
+  if (!ownPixel(v_merc)) discard;
   vec2 ll = lonLat(v_merc);
   float lon = ll.x, lat = ll.y;
   vec2 uv = vec2((lon - u_bbox.x) / (u_bbox.z - u_bbox.x), (lat - u_bbox.y) / (u_bbox.w - u_bbox.y)) * u_size;
@@ -94,7 +100,7 @@ void main() {
   vec2 v = bilinear(u_cur, uv);
   if (u_hasPrev) v = mix(bilinear(u_prev, uv), v, u_t);
   float rate = v.x;
-  if (rate <= 0.0) discard;
+  if (!(rate > 0.0)) discard;
   float sf = shareField(v_merc);
   float share = sf >= 0.0 ? sf : clamp(v.y / rate, 0.0, 1.0);
   float x = clamp(rate / u_max, 0.0, 1.0);
@@ -110,7 +116,7 @@ void main() {
   fragColor = vec4(c.rgb * a, a);
 }`;
 
-const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize'];
+const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', ...MASK_UNIFORMS];
 
 interface GpuField { field: DrawField; tex: WebGLTexture }
 
@@ -126,6 +132,7 @@ export class TypedRateLayer implements CustomLayerInterface {
   private fadeStart = 0;
   private readonly fadeMs = 200;
   private drape = new DrapeRevision();
+  private mask = new MaskTexture();
 
   constructor(readonly id: string, private style: TypedRateStyle) {}
 
@@ -144,6 +151,7 @@ export class TypedRateLayer implements CustomLayerInterface {
     if (this.strip) g.deleteTexture(this.strip);
     if (this.shareTex) g.deleteTexture(this.shareTex);
     this.shareTex = null;
+    this.mask.dispose(g);
     this.surface.dispose();
     this.current = [];
     this.previous = [];
@@ -176,10 +184,14 @@ export class TypedRateLayer implements CustomLayerInterface {
   /** The boxes shown, where the screen shows them (for tests: two pieces across the 180° line). */
   get boxes(): [number, number, number, number][] { return this.current.map((f) => f.field.bbox); }
 
-  /** Show these fields; the previous ones on the same grid fade out under them. */
-  setFields(fields: DrawField[]): void {
+  /**
+   * Show these fields; the previous ones on the same grid fade out under them.
+   * `mask`: which source each square shows, for fields with a `maskIndex`.
+   */
+  setFields(fields: DrawField[], mask: MaskData | null = null): void {
     const g = this.gl;
     if (!g) return;
+    this.mask.set(mask);
     for (const f of this.previous) g.deleteTexture(f.tex);
     this.previous = this.current;
     this.current = fields.map((field) => ({ field, tex: floatTexture(g, null, 2, field.nx, field.ny, field.data) }));
@@ -234,6 +246,7 @@ export class TypedRateLayer implements CustomLayerInterface {
       g.uniform1i(loc.u_hasPrev!, prev ? 1 : 0);
       g.uniform4f(loc.u_bbox!, w, s, e, n);
       g.uniform2f(loc.u_size!, f.nx, f.ny);
+      this.mask.bind(g, 4, loc, f.maskIndex ?? -1, cur.tex);
       this.surface.box(g, toMercX(w), toMercY(n), toMercX(e), toMercY(s));
     }
     if (t < 1) this.drape.changed(this.map);
