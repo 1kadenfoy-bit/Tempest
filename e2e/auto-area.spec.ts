@@ -79,8 +79,8 @@ test('zoomed out to the globe: the world model, while the pin keeps its own', as
   expect(await body(page, 'pinModels')).toMatch(/^hrrr,/);
   await page.waitForFunction(() => document.body.dataset.series === 'ready', null, { timeout: 90_000 });
   expect(await body(page, 'seriesRun')).toMatch(/^hrrr@/);
-  // The whole Earth on screen: every model reaches it.
-  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'GDPS', 'ECMWF IFS', 'HRDPS', 'ICON-D2', 'HRRR', 'RRFS', 'ICON-EU', 'RDPS', 'GFS', 'ICON'], elsewhere: [] });
+  // The whole Earth on screen: every model reaches it (after Auto's chain and ECMWF IFS, the finest grid first).
+  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'GDPS', 'ECMWF IFS', 'ICON-D2', 'HRDPS', 'HRRR', 'RRFS', 'ICON-EU', 'RDPS', 'GFS', 'ICON'], elsewhere: [] });
   // Back in close: HRRR again, the moment the map comes to rest.
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: object): void } }).tempestMap.jumpTo({ zoom: 11 }));
   await page.waitForFunction(() => document.body.dataset.viewChain === 'hrrr,rrfs,gfs,gdps', null, { timeout: 30_000 });
