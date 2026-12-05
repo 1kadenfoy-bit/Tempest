@@ -45,7 +45,8 @@ const ZOOMS = [10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3];
 
 for (const [id, name] of [['temperature', 'Temperature'], ['wind', 'Wind'], ['precipitation', 'Precipitation']] as const) {
   test(`${name}, Auto: a fill at every zoom from 10 to 3 and back, and a labelled border past HRDPS`, async ({ page }) => {
-    test.setTimeout(upTo(900_000, 420_000));
+    // Live or recording, each zoomed-out step reads every model's map pieces through the recorder (about a minute each).
+    test.setTimeout(upTo(2_400_000, 420_000));
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await openAt(page, SQUAMISH, id);
