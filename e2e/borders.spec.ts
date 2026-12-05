@@ -76,8 +76,9 @@ for (const [id, name] of [['temperature', 'Temperature'], ['wind', 'Wind'], ['pr
 
 test('HRDPS picked by hand: grey beyond with "HRDPS ends here", the time bar ends at 48 h, a pin outside says so', async ({ page }) => {
   test.setTimeout(upTo(300_000, 180_000));
-  // The phone (and the pin) far out in the Pacific, outside HRDPS's area.
-  await openAt(page, { latitude: 36, longitude: -142 }, 'temperature', { temperature: 'hrdps' });
+  // The phone (and the pin) on Hawaii's Big Island, outside HRDPS's area (on land: the open sea has no
+  // ground height to read, so its pin would wait for one).
+  await openAt(page, { latitude: 19.7, longitude: -155.5 }, 'temperature', { temperature: 'hrdps' });
   await view(page, SQUAMISH.longitude, SQUAMISH.latitude, 3.5);
   await expect(page.locator('#model-pill-label')).toHaveText('HRDPS');
   // Only HRDPS on the map, and the line where it ends.
