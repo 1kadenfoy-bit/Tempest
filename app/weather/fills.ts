@@ -779,15 +779,11 @@ interface GroundRead {
 async function groundPieces(plan: ViewPlan, vars: SurfaceVariable[], cachedOnly: boolean): Promise<GroundRead[] | null> {
   const b = S.map.getBounds();
   const screen: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
-  const out: GroundRead[] = [];
-  for (const src of plan.sources) {
-    for (const req of pieceRequests(plan, src, screen, S.map.getZoom())) {
-      const field = await groundField(src.run, src.step, vars, req, cachedOnly);
-      if (!field) return null;
-      out.push({ src, req, field, own: plan.single ? field : ownPart(field, req, plan, src.id) });
-    }
-  }
-  return out;
+  // Every model's pieces at once: one after another, four models zoomed out took a minute (Dec 5).
+  const asks = plan.sources.flatMap((src) => pieceRequests(plan, src, screen, S.map.getZoom()).map((req) => ({ src, req })));
+  const fields = await Promise.all(asks.map(({ src, req }) => groundField(src.run, src.step, vars, req, cachedOnly)));
+  if (fields.some((f) => !f)) return null;
+  return asks.map(({ src, req }, i) => ({ src, req, field: fields[i]!, own: plan.single ? fields[i]! : ownPart(fields[i]!, req, plan, src.id) }));
 }
 
 async function groundField(r: RunMetadata, t: Date, vars: SurfaceVariable[], req: GridRequest, cachedOnly: boolean): Promise<GridField | null> {
