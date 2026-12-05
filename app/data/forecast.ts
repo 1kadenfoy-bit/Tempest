@@ -16,7 +16,7 @@ import { MODELS, fetchPointSeries } from '../../adapters/openmeteo-maps/point-se
 import { fetchRunMetadata, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { OutsideModelError, fetchApiRun } from '../../adapters/openmeteo-api/point-series';
 import { fetchObserved, source as observedSource } from '../../adapters/eccc-geomet/hrdpa';
-import { areaContains as areaHolds, boxOfBounds, touches } from '../../core/sources/area';
+import { areaContains as areaHolds, boxOfBounds, coverage, touches } from '../../core/sources/area';
 import * as precip from '../../layers/precipitation';
 import { wind, WIND_NEEDS } from '../../layers/wind';
 import { airQuality } from '../../layers/air-quality';
@@ -155,7 +155,11 @@ function wantedModels(): ModelId[] {
   const p = S.pin?.get();
   const hand = S.layers?.map((l) => S.prefs.layerModels[l.id]).filter((m): m is ModelId => !!m && m in REGISTRY) ?? [];
   const box = S.viewBox;
-  const reaching = box ? chainedModels().filter((m) => touches(areaOfModel(m), box)) : [];
+  // Other chains' models fill in only where the screen reaches past the view's first model: asked
+  // for then, not while it covers the whole screen (Data rule 1: no run checks for models not shown).
+  const first = S.viewChain[0] as ModelId | undefined;
+  const past = !!box && (!first || !(first in REGISTRY) || coverage(areaOfModel(first), box) < 0.999);
+  const reaching = box && past ? chainedModels().filter((m) => touches(areaOfModel(m), box)) : [];
   return [...new Set<ModelId>([...S.viewChain, ...(p ? chainAt(p.lng, p.lat) : []), ...reaching, ...hand])];
 }
 /** Every model of the layers' menus (all ten). */
