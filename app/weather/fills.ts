@@ -29,7 +29,7 @@ import { fetchSurfaceField, type SurfaceVariable } from '../../adapters/openmete
 import { gustAt } from '../../core/wind/wind';
 import { regridNative } from '../../render/openmeteo-starter';
 import { MODEL_SPACING_DEG, type NodeData } from '../data/profile-source';
-import { mapTime, nodeNeeds, runAt } from '../data/forecast';
+import { mapTime, nodeNeeds, runAt, runsPending } from '../data/forecast';
 import { nearestStep } from '../../core/sources/plan';
 import { retryDelay } from '../../core/time/retry';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
@@ -607,6 +607,8 @@ export async function updateFills(moving = false) {
     return;
   }
   if (!S.cursor.time) return;
+  // The runs of models now in view are on their way: the fill comes when they do (loadRun draws it).
+  if (!moving && runsPending()) return;
   const when = mapTime(S.cursor.time);
   if (!runAt(when)) { showPlan(null); return; }
   windLayer.visible = S.active.id === 'wind';
@@ -781,9 +783,14 @@ async function groundPieces(plan: ViewPlan, vars: SurfaceVariable[], cachedOnly:
   const screen: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   // Every model's pieces at once: one after another, four models zoomed out took a minute (Dec 5).
   const asks = plan.sources.flatMap((src) => pieceRequests(plan, src, screen, S.map.getZoom()).map((req) => ({ src, req })));
-  const fields = await Promise.all(asks.map(({ src, req }) => groundField(src.run, src.step, vars, req, cachedOnly)));
-  if (fields.some((f) => !f)) return null;
-  return asks.map(({ src, req }, i) => ({ src, req, field: fields[i]!, own: plan.single ? fields[i]! : ownPart(fields[i]!, req, plan, src.id) }));
+  const settled = await Promise.allSettled(asks.map(({ src, req }) => groundField(src.run, src.step, vars, req, cachedOnly)));
+  if (settled.some((r) => r.status === 'fulfilled' && !r.value)) return null;
+  // A model whose piece did not come is left out; the others are still drawn (one failing model never blanks the map).
+  const ok = asks.flatMap(({ src, req }, i) => { const r = settled[i]!; return r.status === 'fulfilled' && r.value ? [{ src, req, field: r.value }] : []; });
+  const lost = [...new Set(asks.filter((_, i) => settled[i]!.status === 'rejected').map(({ src }) => src.id))];
+  if (lost.length) console.warn('zoomed out: no map piece from', lost.join(', '));
+  if (!ok.length) throw (settled.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason;
+  return ok.map(({ src, req, field }) => ({ src, req, field, own: plan.single ? field : ownPart(field, req, plan, src.id) }));
 }
 
 async function groundField(r: RunMetadata, t: Date, vars: SurfaceVariable[], req: GridRequest, cachedOnly: boolean): Promise<GridField | null> {

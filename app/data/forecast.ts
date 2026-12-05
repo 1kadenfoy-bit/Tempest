@@ -132,11 +132,13 @@ export function viewSettled(): void {
   if (needsRuns()) { rebuildAfterRuns = true; void loadRun().then(() => viewSettled()); return; }
   // Nothing changed: no rebuild (it would redraw the map and the chart at every rest).
   if (same && !rebuildAfterRuns) return;
+  const afterRuns = rebuildAfterRuns;
   rebuildAfterRuns = false;
   if (S.active.frames || S.active.id === airQuality.id) return;
   const was = S.timeline.segments.map((x) => x.model).join(',');
   rebuildTimeline();
-  if (S.timeline.segments.map((x) => x.model).join(',') === was) return;
+  // The fill waited for these runs (runsPending): drawn now, whatever they brought.
+  if (S.timeline.segments.map((x) => x.model).join(',') === was) { if (afterRuns) void app.updateFills(); return; }
   app.renderRunAge();
   void app.updateFills();
   void loadSeries();
@@ -174,6 +176,11 @@ export async function checkAllRuns(): Promise<void> {
   S.profileRuns = { ...S.profileRuns, ...next.profile };
 }
 const needsRuns = () => !S.usingSaved && wantedModels().some((m) => !asked.has(m));
+/**
+ * Runs the screen needs and has not asked for yet (a model past the view's first one comes into view):
+ * the fill waits for them, then is drawn once with every model, not first without them (fewer requests, Data rule 1).
+ */
+export const runsPending = (): boolean => needsRuns();
 
 /** The run covering time t on the time line; for temperature, GDPS's profile run (its own steps). */
 export function runAt(t: Date, forProfile = usesProfile(S.active)): RunMetadata | null {
