@@ -11,8 +11,9 @@ import { airQuality } from '../../layers/air-quality';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { setupNotifications } from '../notify/centre';
-import { mapTime, modelsFor, tooOld } from '../data/forecast';
-import { modelCovers } from '../data/catalogue';
+import { allModels, checkAllRuns, mapTime, tooOld, viewBox } from '../data/forecast';
+import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
+import { touches } from '../../core/sources/area';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
 import { icons } from './icons';
@@ -118,20 +119,21 @@ export function renderRunAge() {
   const gone = S.timeline.missing.filter((m) => !tooOld(m as ModelId)).map(label);
   const missing = [...gone, ...old];
   const missingText = (gone.length ? ` · ${gone.join(', ')} unavailable` : '') + (old.length ? ` · ${old.join(', ')} too old` : '');
-  // A model chosen by hand that does not cover the screen: Auto stands in, and says so.
-  const standIn = S.standIn ? ` · ${label(S.standIn)} does not cover this view` : '';
+  // Where the sources are (Dec 5): both named at a border, or where a model picked by hand ends or reaches.
+  const note = placeNote(shownPlan(), viewBox());
+  const where = note ? ` · ${note}` : '';
   const model = (seg?.model ?? r.model) as ModelId;
   // How old the data is, and when the next run should arrive (one cycle after this one did).
   const due = r.lastModified.getTime() + (24 / REGISTRY[model].runsPerDay) * 3_600_000;
   // Just the age and the next update; the source button beside it says which data. A saved copy has no next update; a missing model is still named.
-  el.textContent = `${ageText(runAgeHours(r.referenceTime, new Date()))} · ${offline ? 'offline' : `next ${nextText(due)}`}` + missingText + standIn;
+  el.textContent = `${ageText(runAgeHours(r.referenceTime, new Date()))} · ${offline ? 'offline' : `next ${nextText(due)}`}` + missingText + where;
   // Stale is shown, never hidden: a run over 12 h old turns the warning colour.
   el.dataset.stale = String(runAgeHours(r.referenceTime, new Date()) >= 12 || missing.length > 0);
   const name = seg ? label(seg.model) : modelForMapModel(r.model)?.label ?? r.model;
-  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO || S.standIn ? 'Auto' : name;
-  // For tests: the screen's chain (Auto by area), and a model standing aside.
+  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO ? 'Auto' : REGISTRY[choiceOf(S.active.id) as ModelId]?.label ?? name;
+  // For tests: the screen's chain (Auto by area), and the top bar's words on where the sources are.
   document.body.dataset.viewChain = S.viewChain.join(',');
-  document.body.dataset.standIn = S.standIn ?? '';
+  document.body.dataset.placeNote = note;
   // The model under the cursor, for tests (Auto does not name it on screen), and the run the age is of.
   document.body.dataset.modelInView = String(seg?.model ?? r.model);
   document.body.dataset.ageRun = `${seg?.model ?? r.model}@${r.referenceTime.toISOString()}`;
@@ -278,27 +280,35 @@ modelBtn().addEventListener('click', () => {
     return;
   }
   const choice = choiceOf(layer.id);
-  // The models that cover the screen (task 6), and a model chosen by hand that still does.
-  const listed = modelsFor(layer);
-  const hand = choice in REGISTRY && !listed.includes(choice as ModelId) && modelsFor(layer, [choice as ModelId]).includes(choice as ModelId) && S.viewBox && modelCovers(choice, S.viewBox) ? [choice as ModelId] : [];
-  const rows = [...listed, ...hand].map((m) => ({ spec: REGISTRY[m], age: modelAge(m), stale: tooOld(m), current: m === choice && !S.standIn }));
-  openPanel({
-    origin: modelBtn(),
-    icon: '<span class="panel-letter">M</span>',
-    title: 'Model',
-    caption: `For this layer · ${layer.title}`,
-    body: modelMenuBody(rows, choice === AUTO || !!S.standIn, (spec) => {
-      closePanel();
-      S.prefs.layerModels[layer.id] = spec ? spec.id : AUTO;
-      savePrefs(S.prefs);
-      app.rebuildTimeline();
-      renderRunAge();
-      S.series = null;
-      document.body.dataset.series = '';
-      app.renderReadout();
-      void app.updateFills();
-      void app.loadSeries();
-    }, openModelInfo),
+  // Every model the layer can show (Dec 5): those reaching the view first (Auto's chain for it, then the rest by grid), the others under "Elsewhere".
+  const box = viewBox();
+  const plainHere = layer.id === 'temperature' || layer.id === 'wind';
+  const reaching = (m: ModelId) => touches(areaOf(m), box);
+  const chainFirst = [...S.viewChain, 'ecmwf' as ModelId];
+  const rank = (m: ModelId) => { const i = chainFirst.indexOf(m); return i >= 0 ? i : 100 + REGISTRY[m].gridKm; };
+  const ordered = allModels().sort((a, b) => rank(a) - rank(b));
+  const rowsNow = (checking: boolean) => ordered.map((m) => ({
+    spec: REGISTRY[m], age: checking && !S.runs[m] ? undefined : modelAge(m), stale: tooOld(m), current: m === choice,
+    elsewhere: !reaching(m), plain: plainHere && !REGISTRY[m].profile,
+  }));
+  const pick = (spec: (typeof REGISTRY)[ModelId] | null) => {
+    closePanel();
+    S.prefs.layerModels[layer.id] = spec ? spec.id : AUTO;
+    savePrefs(S.prefs);
+    app.rebuildTimeline();
+    renderRunAge();
+    S.series = null;
+    document.body.dataset.series = '';
+    app.renderReadout();
+    void app.updateFills();
+    void app.loadSeries();
+  };
+  const body = modelMenuBody(rowsNow(true), choice === AUTO, pick, openModelInfo);
+  openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">M</span>', title: 'Model', caption: `For this layer · ${layer.title}`, body });
+  // Each model's newest run, so every row shows its age (one small request per model not asked yet).
+  void checkAllRuns().then(() => {
+    if (!body.isConnected) return;
+    body.replaceWith(modelMenuBody(rowsNow(false), choice === AUTO, pick, openModelInfo));
   });
 });
 }

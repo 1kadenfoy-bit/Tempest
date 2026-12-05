@@ -41,7 +41,7 @@ import { colorToken, type Theme } from '../theme/tokens';
 import { hideRadar, showRadarFrame } from '../radar/frames';
 import { maskAt, nodePlan, regionBoxes, type NodeAsk, type SourceMask } from '../../core/sources/plan';
 import { areaOf, setShownPlan, sideLabel, viewPlan, type PlanSource, type ViewPlan } from './source-plan';
-import { addBorderLayers, clearBorder, recolourBorder, setBorder } from './borders';
+import { addBorderLayers, clearBorder, recolourBorder, setBorder } from '../map/source-border';
 
 // The map fill: the app's own renderer, fed grid fields for the view and
 // the cursor's step. Fields come from the store first, then the adapter.
@@ -215,7 +215,7 @@ export async function updateTemperature(when: Date, mine: number, cachedOnly = f
   tempLayer.feels = feels;
   tempLayer.setParts(got.map(({ src, grid }) => ({ key: src.id, index: src.index, lattice: packLattice(grid) })), plan.single ? null : plan.mask);
   setLines(got, plan);
-  if (got.length < plan.sources.length) unavailable('Temperature');
+  if (got.length < plan.sources.length) { console.warn('temperature: no nodes from', plan.sources.filter((_, k) => !grids[k]).map((x) => x.id).join(', ')); unavailable('Temperature'); }
   fillCame(plan.sources[0]!.run);
   document.body.dataset.fill = 'ready';
   nodesAhead(plan, lattice, extra);
@@ -376,7 +376,7 @@ export async function updateWind(when: Date, mine: number, cachedOnly = false) {
   windLayer.setElevation(m, ground.data, ground.key);
   windLayer.gusts = app.settingsFor(wind).map === 'gusts';
   windLayer.setParts(got.map(({ src, grid, profilesAt }) => ({ key: src.id, index: src.index, lattice: packWind(grid, profilesAt) })), plan.single ? null : plan.mask);
-  if (got.length < plan.sources.length) unavailable('Wind');
+  if (got.length < plan.sources.length) { console.warn('wind: no nodes from', plan.sources.filter((x) => !got.some((g) => g.src === x)).map((x) => `${x.id}${grids[plan.sources.indexOf(x)] ? ' (incomplete)' : ''}`).join(', ')); unavailable('Wind'); }
   fillCame(plan.sources[0]!.run);
   document.body.dataset.fill = 'ready';
   // The 3D streaks and In view need the wind over the view: not while dragging (the release does it).
@@ -567,6 +567,7 @@ export async function updateFills(moving = false) {
   if (S.active.frames) {
     // Radar alone fills the map: the forecast fills step aside (and any still on their way are dropped).
     ++fillSeq;
+    setShownPlan(null);
     precipLayer.setFields([]);
     precipLayer.setShare(null);
     tempLayer.visible = false;
@@ -582,6 +583,7 @@ export async function updateFills(moving = false) {
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());
   if (S.active.id === 'avalanche' || S.active.id === airQuality.id || S.active.mapOnly) {
     windLayer.visible = false;
+    setShownPlan(null);
     windLayer.setProfiles(null);
     tempLayer.visible = false;
     precipLayer.setFields([]);

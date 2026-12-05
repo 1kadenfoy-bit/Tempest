@@ -10,6 +10,7 @@ import { SNOW_WET_BULB, snowLine, wetBulb } from '../../core/temperature/wet-bul
 import { formatElevation, formatTemp } from '../../core/units/format';
 import { shareFromWetBulb } from '../../core/precip/type';
 import { PROFILE_LEVELS } from '../../core/vocabulary';
+import { fillLevels } from '../../core/temperature/profile';
 import type { Mosaic } from './elevation';
 
 const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
@@ -38,7 +39,8 @@ export function levelLine(grid: NodeGrid & { values?: Record<string, number>[] }
   const colLons = Array.from({ length: w }, (_, c) => (x0 + ((c + 0.5) / w) * (x1 - x0)) * 360 - 180);
   const rowLats = Array.from({ length: h }, (_, r) => latOf(y0 + ((r + 0.5) / h) * (y1 - y0)));
   const nl = grid.profiles[0]!.gh.length;
-  const rhOf = (n: number) => Float32Array.from(PROFILE_LEVELS, (l) => grid.values?.[n]?.[`relative_humidity_${l}hPa`] ?? NaN);
+  // Levels a model does not carry (HRRR's lowest three) filled in from its others, as its temperatures are (core/temperature/profile.ts).
+  const rhOf = (n: number) => { const a = Float32Array.from(PROFILE_LEVELS, (l) => grid.values?.[n]?.[`relative_humidity_${l}hPa`] ?? NaN); fillLevels([a]); return a; };
   const hasRh = grid.profiles.every((_, n) => rhOf(n).every(Number.isFinite));
   const rh = hasRh ? grid.profiles.map((_, n) => rhOf(n)) : [];
   const nx = grid.lons.length;

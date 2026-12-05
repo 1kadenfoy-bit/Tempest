@@ -14,9 +14,9 @@ import { S } from '../state';
 import type { LayerSlots } from '../../layers/contract';
 import { MODELS as REGISTRY, type ModelId } from '../../adapters/openmeteo-maps/models';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
-import type { Area, Box, Ring } from '../../core/sources/area';
+import { coverage, type Area, type Box, type Ring } from '../../core/sources/area';
 import {
-  NONE, autoChooser, borderLines, handChooser, hasGap, mercX, mercY, nearestStep, onlySource, sourceMask, stepHoursAt,
+  NONE, autoChooser, borderLines, handChooser, hasGap, maskAt, mercX, mercY, nearestStep, onlySource, sourceMask, stepHoursAt,
   type BorderPiece, type Chooser, type SourceMask,
 } from '../../core/sources/plan';
 import { formatDistance } from '../../core/units/format';
@@ -169,3 +169,38 @@ export function sourcesLine(plan: ViewPlan): string {
 let shown: ViewPlan | null = null;
 export const shownPlan = (): ViewPlan | null => shown;
 export function setShownPlan(p: ViewPlan | null): void { shown = p; }
+
+/** The plan's models that show on the visible screen (not only in the panning margin), main first. */
+export function visibleSources(plan: ViewPlan, box: Box): ModelId[] {
+  const seen = new Set<string>();
+  const n = 24;
+  const [w, s, e, nn] = box;
+  const east = e < w ? e + 360 : e;
+  for (let j = 0; j < n; j++) {
+    const lat = s + ((j + 0.5) / n) * (nn - s);
+    for (let i = 0; i < n; i++) {
+      const id = maskAt(plan.mask, w + ((i + 0.5) / n) * (east - w), lat);
+      if (id) seen.add(id);
+    }
+  }
+  return plan.sources.map((x) => x.id).filter((id) => seen.has(id));
+}
+
+/**
+ * The top bar's words about where the sources are, for the visible screen:
+ * Auto with a border, "HRDPS · GDPS beyond the line"; a model picked by hand
+ * that reaches only part of the view, "this view reaches outside HRDPS"; one
+ * that does not reach it at all, "HRDPS covers Canada and the northern US".
+ * Empty when one source fills the screen.
+ */
+export function placeNote(plan: ViewPlan | null, box: Box): string {
+  if (!plan) return '';
+  const shown = visibleSources(plan, box);
+  if (plan.hand) {
+    const name = REGISTRY[plan.hand].label;
+    if (!shown.length) return `${name} covers ${areaOf(plan.hand).name}`;
+    return coverage(areaOf(plan.hand), box) < 0.995 ? `this view reaches outside ${name}` : '';
+  }
+  if (shown.length < 2) return '';
+  return sourcesLine({ ...plan, sources: plan.sources.filter((x) => shown.includes(x.id)) });
+}

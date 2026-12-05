@@ -37,6 +37,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   let status = '';
   /** Where one model hands over to the next, marked on the chart and the week strip. */
   let seams: { time: Date; label: string }[] = [];
+  /** A model picked by hand: the week strip names it after its last hour ("Beyond HRDPS", Dec 5); else "Beyond model". */
+  let beyondLabel: string | null = null;
   /** The chart's span: the chosen window, or an observed layer's own span. */
   const chartHours = () => layer?.frames?.windowHours ?? windowHours;
   /** Hours between the cursor's steps while dragging (forecast steps are treated as hourly). */
@@ -185,6 +187,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       model.style.width = `${pct(last) - pct(new Date(first_.getTime() - H))}%`;
       beyond.style.left = `calc(${pct(last)}% + 6px)`;
       beyond.style.display = pct(last) < 88 && !layer?.frames ? 'block' : 'none';
+      beyond.textContent = beyondLabel ? `Beyond ${beyondLabel}` : 'Beyond model';
     }
     $('week-now').style.left = `${pct(now)}%`;
     $('week-past').style.width = `${pct(now)}%`;
@@ -301,7 +304,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     setStatus(s: string) { status = s; schedule(); },
     /** What the chart says now (empty when nothing), so a part clears only its own words. */
     get status() { return status; },
-    setTimeline(t: { seams: { time: Date; label: string }[] }) { seams = t.seams; schedule(); },
+    setTimeline(t: { seams: { time: Date; label: string }[]; beyond?: string | null }) { seams = t.seams; beyondLabel = t.beyond ?? null; schedule(); },
     refresh: schedule,
     get windowHours() { return chartHours(); },
     /** The chosen window (12 h to 7 d), whatever an observed layer shows; set from elsewhere (the forecast summary window). */

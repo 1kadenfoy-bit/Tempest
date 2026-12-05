@@ -10,7 +10,7 @@ import { areaContains, type SavedArea } from '../../core/offline/saved-area';
 import { MemoryStore } from '../../core/store/memory-store';
 import type { NodeAsk } from '../../core/sources/plan';
 import { askable } from '../../core/geo/grid-request';
-import { isComplete, profileAt } from '../../core/temperature/profile';
+import { fillLevels, isComplete, profileAt } from '../../core/temperature/profile';
 import { newProfile, type NodeGrid, type Profile } from '../../core/temperature/toposcale';
 import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { sampleNative, type NativeBox } from '../../render/openmeteo-starter';
@@ -37,6 +37,8 @@ function profileFromBox(box: NativeBox, lat: number, lon: number): Profile {
 }
 
 const complete = isComplete;
+/** A value at a pressure level ("relative_humidity_850hPa"). */
+const LEVEL_VALUE = /_\d+hPa$/;
 
 export interface Lattice { lats: number[]; lons: number[] }
 
@@ -141,7 +143,8 @@ export class ProfileSource {
     const vars = [...new Set<VariableName>([...heights, ...extra])];
     const needsTemp = vars.includes('temperature_850hPa');
     const has = (s: PointSeries | undefined) => !!s && vars.every((v) => s.values[v] !== undefined);
-    const usable = (p: Profile) => (needsTemp ? complete(p) : Array.from(p.gh).every(Number.isFinite));
+    // Wind reads heights without temperatures: the levels a model lacks (HRRR's lowest three) are filled in from its heights alone.
+    const usable = (p: Profile) => (needsTemp ? complete(p) : (fillLevels([p.gh]), Array.from(p.gh).every(Number.isFinite)));
     const isOutside = (p: { lat: number; lon: number }) => this.outside.has(this.outsideKey(run, p));
     /**
      * Every lattice node from the places read: nodes not asked, and places
@@ -155,7 +158,9 @@ export class ProfileSource {
       const filled: number[] = [];
       places.forEach((p, k) => {
         const prof = got[k];
-        if (!prof || !usable(prof) || !extra.every((x) => Number.isFinite(gotValues[k]![x]))) return;
+        // A level the model does not carry (HRRR, RRFS and GFS lack 1015, 985 and 970 hPa; the ICON models more) is filled in
+        // from its neighbours where the profile is read (core/temperature/profile.ts); every other value must be there.
+        if (!prof || !usable(prof) || !extra.every((x) => LEVEL_VALUE.test(x) || Number.isFinite(gotValues[k]![x]))) return;
         profiles[p.node] = prof;
         values[p.node] = gotValues[k]!;
         filled.push(p.node);

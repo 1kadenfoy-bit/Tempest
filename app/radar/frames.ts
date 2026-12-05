@@ -11,6 +11,7 @@ import { COVERAGE, PRODUCTS, fetchFrames, radarAt, source as radarSource, tileUr
 import { areaContains, boxOfBounds, touches } from '../../core/sources/area';
 import { savedOnlyActive } from '../data/connection';
 import { ImageFrames } from '../map/image-frames';
+import { clearBorder, setCoverageBorder } from '../map/source-border';
 
 // Radar (no v8 design yet): ECCC's pictures in ECCC's colours; the layer gets its legend from here, never from the source.
 export const radarShown = (): RadarShown => shownOf(app.settingsFor(radar));
@@ -129,6 +130,8 @@ export function showRadarFrame() {
   // The screen crossed the edge of the radar's area: the frames are asked for again, or dropped.
   if (radarHere() !== radarSeenHere) { void loadRadarFrames(true); }
   const t = S.cursor.time;
+  // Where ECCC's radar network ends (Canada and the US), a labelled line (Dec 5); range gaps inside it stay grey under the coverage veil.
+  if (radarHere()) setCoverageBorder(S.map, radarSource.area, 'ECCC radar', 'ECCC radar ends here'); else clearBorder(S.map);
   if (!radarHere() || !t || !radarFrames.length || radarOffline()) { radarImages.show(null); radarImages.setCoverage(null); return; }
   const shown = radarShown();
   const prod = PRODUCTS[shown];

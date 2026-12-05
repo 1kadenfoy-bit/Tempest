@@ -10,7 +10,8 @@
 // regions and the satellite picture's edge. It only draws over the map: safety
 // data underneath is never recoloured or changed.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
-import type { BorderPiece } from '../../core/sources/plan';
+import { borderLines, holds, type BorderPiece } from '../../core/sources/plan';
+import type { Area, Box } from '../../core/sources/area';
 import { colorToken, type Theme } from '../theme/tokens';
 
 const ID = 'source-border';
@@ -57,28 +58,43 @@ const SPACING = 260;
  * along the line on screen every SPACING pixels.
  */
 export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labelOf: (id: string | null, other: string | null) => string | null): void {
+  coverageKey = '';
   const lines: LineFeature[] = pieces.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: p.coords } }));
   const labels: LabelFeature[] = [];
   const seen = new Set<string>();
   const canvas = map.getCanvas();
-  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const w = canvas.clientWidth;
+  // Labels only where the map shows: below the top bar, above the bottom sheet (the map's padding).
+  const top = Math.max(8, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0) - canvas.getBoundingClientRect().top + 8);
+  const h = canvas.clientHeight - (map.getPadding().bottom ?? 0);
   for (const p of pieces) {
     const left = labelOf(p.left, p.right), right = labelOf(p.right, p.left);
     if (left) seen.add(left);
     if (right) seen.add(right);
     const pts = p.coords.map(([lon, lat]) => map.project([lon, lat]));
-    // Distance walked along the line on screen, and where the next pair of labels goes.
-    let walked = 0, next = SPACING / 3;
-    for (let k = 1; k < pts.length; k++) {
-      const a = pts[k - 1]!, b = pts[k]!;
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const len = Math.hypot(dx, dy);
-      if (!len || !Number.isFinite(len)) continue;
-      while (next <= walked + len) {
-        const at = next - walked;
-        const x = a.x + (dx * at) / len, y = a.y + (dy * at) / len;
-        if (x > 8 && y > 8 && x < w - 8 && y < h - 8) {
-          const ll = map.unproject([x, y]);
+    const shown = (q: { x: number; y: number }) => q.x > 8 && q.y > top && q.x < w - 8 && q.y < h - 8;
+    // The stretches of the line where the map shows, each labelled: a short one once in its middle, a long one every SPACING pixels.
+    const runs: { x: number; y: number }[][] = [];
+    let run: { x: number; y: number }[] = [];
+    for (const q of pts) {
+      if (Number.isFinite(q.x) && Number.isFinite(q.y) && shown(q)) run.push(q);
+      else { if (run.length > 1) runs.push(run); run = []; }
+    }
+    if (run.length > 1) runs.push(run);
+    for (const r of runs) {
+      let total = 0;
+      for (let k = 1; k < r.length; k++) total += Math.hypot(r[k]!.x - r[k - 1]!.x, r[k]!.y - r[k - 1]!.y);
+      if (total < 24) continue;
+      // Distance walked along the stretch, and where the next pair of labels goes.
+      let walked = 0, next = Math.min(SPACING / 3, total / 2);
+      for (let k = 1; k < r.length; k++) {
+        const a = r[k - 1]!, b = r[k]!;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy);
+        if (!len) continue;
+        while (next <= walked + len) {
+          const at = next - walked;
+          const ll = map.unproject([a.x + (dx * at) / len, a.y + (dy * at) / len]);
           // The left side on screen (y grows downwards): the walking direction turned a quarter left.
           const nx = dy / len, ny = -dx / len;
           for (const [text, sign] of [[left, 1], [right, -1]] as const) {
@@ -87,10 +103,10 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
             const anchor = Math.abs(ox) > Math.abs(oy) ? (ox > 0 ? 'left' : 'right') : oy > 0 ? 'top' : 'bottom';
             labels.push({ type: 'Feature', properties: { label: text, anchor, offset: [ox * 0.6, oy * 0.6] }, geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } });
           }
+          next += SPACING;
         }
-        next += SPACING;
+        walked += len;
       }
-      walked += len;
     }
   }
   (map.getSource(ID) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: lines });
@@ -104,4 +120,26 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
 /** No border (one source fills the screen, or the layer has none). */
 export function clearBorder(map: MapLibreMap): void {
   setBorder(map, [], () => null);
+}
+
+/**
+ * The edge of one source's area on screen, for a layer with a single source
+ * (radar's network, the avalanche forecast regions, the satellite picture):
+ * the inside labelled with the source, the outside with where it ends. No
+ * line when the area holds the whole view or does not reach it.
+ */
+let coverageKey = '';
+export function setCoverageBorder(map: MapLibreMap, area: Area, inside: string, outside: string): void {
+  const b = map.getBounds();
+  const w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
+  // Asked at every frame and cursor step: worked out again only when the view or the area changes.
+  const key = `${area.name}|${area.rings.length}|${[w, s, e, n].map((x) => x.toFixed(4)).join()}|${inside}|${outside}`;
+  if (key === coverageKey) return;
+  const dx = (e - w) * 0.25, dy = (n - s) * 0.25;
+  const box: Box = [w - dx, Math.max(-85, s - dy), e + dx, Math.min(85, n + dy)];
+  const choose = (lon: number, lat: number) => (holds(area, lon, lat) ? 'in' : null);
+  const pieces = borderLines(area.rings, choose, box, Math.max(1e-3, (box[2] - box[0]) / 240));
+  if (!pieces.length) clearBorder(map);
+  else setBorder(map, pieces, (id, other) => (id === 'in' ? inside : other === 'in' ? outside : null));
+  coverageKey = key;
 }

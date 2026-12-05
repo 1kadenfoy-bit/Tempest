@@ -21,7 +21,8 @@ import {
 import { formatDateTime, formatRelative, formatWhen } from '../../core/units/format';
 import { areasUrl, parseAreas, parseProducts, productsUrl, source as forecastSource } from '../../adapters/avalanche-canada/forecasts';
 import { parseSubmissions, photoAt, source as minSource, submissionsUrl } from '../../adapters/avalanche-canada/min';
-import { areaContains, boxOfBounds, touches } from '../../core/sources/area';
+import { areaContains, boxOfBounds, touches, type Area, type Ring } from '../../core/sources/area';
+import { setCoverageBorder } from '../map/source-border';
 import { failureReason, fetchKept, keptAnswer } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import { closePanel, openPanel } from '../shell/panel';
@@ -175,7 +176,14 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
       features: d.regions.map((r) => ({ type: 'Feature' as const, properties: { id: r.id, title: d.bulletins.get(r.id)?.title ?? '' }, geometry: r.geometry })),
     });
     regionIds = d.regions.map((r) => r.id);
+    // The forecast regions' outer edge, for the labelled line where Avalanche Canada's forecasts end (Dec 5).
+    regionsArea = {
+      name: 'Avalanche Canada forecast regions',
+      rings: d.regions.flatMap((r) => (r.geometry.type === 'Polygon' ? [r.geometry.coordinates[0]] : r.geometry.type === 'MultiPolygon' ? r.geometry.coordinates.map((p) => p[0]) : [])).filter((x): x is [number, number][] => !!x) as Ring[],
+    };
   }
+  /** The regions as one area: its edge is drawn over the map, never over or into the issued colours' meaning. */
+  let regionsArea: Area | null = null;
 
   /** The rating for the cursor's day goes on each region as a value; the map colours it on the device. */
   function paint() {
@@ -187,6 +195,8 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     // the zones read clearly; the region outlines keep their danger colour.
     if (map.getLayer('avy-fill')) map.setPaintProperty('avy-fill', 'fill-opacity', fillOpacity(atesOn()) as never);
     if (!d || !cursor || !active) return;
+    // Where the forecasts end: a neutral dashed line on top, the regions' colours exactly as issued beneath it.
+    if (regionsArea) setCoverageBorder(map, regionsArea, 'Avalanche Canada', 'Avalanche Canada forecasts end here');
     const band = bandOf(opts.settings());
     for (const id of regionIds) {
       map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(d.bulletins.get(id), cursor, band) });
