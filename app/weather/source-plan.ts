@@ -193,13 +193,16 @@ export function visibleSources(plan: ViewPlan, box: Box): ModelId[] {
  * that does not reach it at all, "HRDPS covers Canada and the northern US".
  * Empty when one source fills the screen.
  */
-export function placeNote(plan: ViewPlan | null, box: Box): string {
+export function placeNote(plan: ViewPlan | null, box: Box, layerId = ''): string {
   if (!plan) return '';
   const shown = visibleSources(plan, box);
   if (plan.hand) {
     const name = REGISTRY[plan.hand].label;
     if (!shown.length) return `${name} covers ${areaOf(plan.hand).name}`;
-    return coverage(areaOf(plan.hand), box) < 0.995 ? `this view reaches outside ${name}` : '';
+    // ECMWF IFS on temperature or wind: its plain 2 m / 10 m values, said wherever it shows.
+    const plain = (layerId === 'temperature' || layerId === 'wind') && !REGISTRY[plan.hand].profile ? 'no terrain detail' : '';
+    const part = coverage(areaOf(plan.hand), box) < 0.995 ? `this view reaches outside ${name}` : '';
+    return [plain, part].filter(Boolean).join(' · ');
   }
   if (shown.length < 2) return '';
   return sourcesLine({ ...plan, sources: plan.sources.filter((x) => shown.includes(x.id)) });

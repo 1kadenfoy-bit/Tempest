@@ -120,7 +120,7 @@ export function renderRunAge() {
   const missing = [...gone, ...old];
   const missingText = (gone.length ? ` · ${gone.join(', ')} unavailable` : '') + (old.length ? ` · ${old.join(', ')} too old` : '');
   // Where the sources are (Dec 5): both named at a border, or where a model picked by hand ends or reaches.
-  const note = placeNote(shownPlan(), viewBox());
+  const note = placeNote(shownPlan(), viewBox(), S.active.id);
   const where = note ? ` · ${note}` : '';
   const model = (seg?.model ?? r.model) as ModelId;
   // How old the data is, and when the next run should arrive (one cycle after this one did).
@@ -223,7 +223,7 @@ layerBtn.addEventListener('click', (e) => {
 });
 
 // The Map layer's status line and source follow the ground (Terrain or Satellite).
-mapSettings.onChange(() => { if (S.active.mapOnly) { showLayer(); renderRunAge(); } });
+mapSettings.onChange(() => { if (S.active.mapOnly) { showLayer(); renderRunAge(); void app.updateFills(); } });
 // The status line follows the connection coming and going.
 window.addEventListener('online', () => renderRunAge());
 window.addEventListener('offline', () => renderRunAge());

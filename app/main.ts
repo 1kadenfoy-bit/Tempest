@@ -126,7 +126,7 @@ setInterval(() => { if (document.visibilityState === 'visible') S.scrubber.refre
 S.air = setupAir(S.map, {
   theme: () => S.settings.theme(),
   settings: () => settingsFor(airQuality),
-  sourceId: () => S.prefs.layerModels[airQuality.id] ?? 'eccc',
+  sourceId: () => S.prefs.layerModels[airQuality.id] ?? 'auto',
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   onSteps: () => { if (S.active.id === airQuality.id) rebuildTimeline(); },
   onData: () => { if (S.active.id === airQuality.id) { renderReadout(); renderRunAge(); renderLegend(); S.scrubber.refresh(); } refreshSummary(); },

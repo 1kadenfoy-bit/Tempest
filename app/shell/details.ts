@@ -17,6 +17,8 @@ import { closePanel, isOpenFrom, openPanel } from './panel';
 import { nameNear } from './pin';
 import { openSummaryFrom } from '../summary/wiring';
 import { mapSourceLine } from './map-source';
+import { areaOf, placeNote, shownPlan, visibleSources } from '../weather/source-plan';
+import { handOutside, viewBox } from '../data/forecast';
 
 // Point details (v8 06/07, 15/16, 20/21): the subject, the layer's cards in the
 // standard order, In view, and the footer with Layer settings.
@@ -45,7 +47,11 @@ export function renderDetails() {
     nodes.push(el);
   }
   const line = S.active.inView({ ...S.view, nameAt: (lon, lat) => nameNear(S.map, S.map.project([lon, lat]), 60) }, ctx);
-  if (line) { const iv = document.createElement('div'); iv.className = 'in-view'; iv.textContent = line; nodes.push(iv); }
+  // The weather layers' In view names the models it read (Dec 5): one, or each side of a border.
+  const plan = shownPlan();
+  const shownIds = plan ? visibleSources(plan, viewBox()) : [];
+  const fromText = shownIds.length ? ` · ${shownIds.map((id) => REGISTRY[id].label).join(' and ')}` : '';
+  if (line) { const iv = document.createElement('div'); iv.className = 'in-view'; iv.textContent = line + fromText; nodes.push(iv); }
   // Footer: model, run and its age, elevation used, method; Layer settings on the right.
   const foot = document.createElement('div');
   foot.className = 'details-footer';
@@ -60,6 +66,14 @@ export function renderDetails() {
   const model = differs ? `At the pin: ${[...new Set(pinSegs.map((x) => label(x.model)))].join(', then ')}`
     : pinSegs[0] ? label(pinSegs[0].model) : S.run ? modelForMapModel(S.run.model)?.label ?? S.run.model : '';
   const elev = p.elevation === null ? '' : ` · ${formatElevation(p.elevation)}`;
+  // A model without height data on temperature or wind (ECMWF IFS, picked by hand): said here too (Dec 5).
+  const plainHere = (S.active.id === 'temperature' || S.active.id === 'wind') && pinSegs.some((x) => REGISTRY[x.model as ModelId] && !REGISTRY[x.model as ModelId].profile);
+  // A model picked by hand that does not reach the pin: no run is read there.
+  const outside = !S.active.frames && !S.active.mapOnly && S.active.id !== airQuality.id && S.active.id !== 'avalanche' ? handOutside(S.active, p.lng, p.lat) : null;
+  const modelLine = outside ? `Outside ${REGISTRY[outside].label} · it covers ${areaOf(outside).name}` : `${model}${plainHere ? ' · no terrain detail' : ''} · ${runText}${elev}`;
+  // The map's models where it shows more than one (Auto at a border), or where a model picked by hand ends.
+  const mapNote = plan ? placeNote(plan, viewBox(), S.active.id) : '';
+  const mapLine = mapNote ? [`On the map: ${mapNote}`] : [];
   const extra = S.active.footer(ctx);
   // A layer's own first line (precipitation: the snow ratio) sits above the model line.
   const own = S.active.id === 'precipitation' ? extra : [];
@@ -67,7 +81,7 @@ export function renderDetails() {
   // Radar is observed and an avalanche bulletin is issued: their own lines only (no model, run or bands of the app's).
   // The Map layer: where the map comes from, and the pin's height.
   const footLines = S.active.mapOnly ? [mapSourceLine(), ...(p.elevation === null ? [] : [`Elevation ${formatElevation(p.elevation)}`])]
-    : S.active.frames || S.active.id === 'avalanche' || S.active.id === airQuality.id ? extra : [...own, `${model} · ${runText}${elev}`, ...after, `Elevation bands approximate (${bands.region})`];
+    : S.active.frames || S.active.id === 'avalanche' || S.active.id === airQuality.id ? extra : [...own, modelLine, ...mapLine, ...after, `Elevation bands approximate (${bands.region})`];
   for (const text of footLines) {
     const l = document.createElement('span');
     l.textContent = text;

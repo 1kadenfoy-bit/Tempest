@@ -72,7 +72,7 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
     if (left) seen.add(left);
     if (right) seen.add(right);
     const pts = p.coords.map(([lon, lat]) => map.project([lon, lat]));
-    const shown = (q: { x: number; y: number }) => q.x > 8 && q.y > top && q.x < w - 8 && q.y < h - 8;
+    const shown = (q: { x: number; y: number }) => q.x > 48 && q.y > top && q.x < w - 48 && q.y < h - 8;
     // The stretches of the line where the map shows, each labelled: a short one once in its middle, a long one every SPACING pixels.
     const runs: { x: number; y: number }[][] = [];
     let run: { x: number; y: number }[] = [];

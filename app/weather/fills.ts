@@ -41,7 +41,9 @@ import { colorToken, type Theme } from '../theme/tokens';
 import { hideRadar, showRadarFrame } from '../radar/frames';
 import { maskAt, nodePlan, regionBoxes, type NodeAsk, type SourceMask } from '../../core/sources/plan';
 import { areaOf, setShownPlan, sideLabel, viewPlan, type PlanSource, type ViewPlan } from './source-plan';
-import { addBorderLayers, clearBorder, recolourBorder, setBorder } from '../map/source-border';
+import { addBorderLayers, clearBorder, recolourBorder, setBorder, setCoverageBorder } from '../map/source-border';
+import { satelliteBounds } from '../map/satellite';
+import { mapSettings } from '../map/map-settings';
 
 // The map fill: the app's own renderer, fed grid fields for the view and
 // the cursor's step. Fields come from the store first, then the adapter.
@@ -283,6 +285,18 @@ addEventListener('online', () => {
   fillRetry.tries = 0;
   void updateFills();
 });
+
+/**
+ * The Map layer: where the satellite picture ends (it is BC's for now), a
+ * plain labelled line (Dec 5). The base map has no edge to draw: it is BC's
+ * own files or the hosted world map, one or the other for the whole view.
+ */
+function mapEdge(): void {
+  const b = satelliteBounds();
+  if (mapSettings.get().ground !== 'satellite' || !b) { clearBorder(S.map); return; }
+  const [w, s, e, n] = b;
+  setCoverageBorder(S.map, { name: 'Sentinel-2 cloudless', rings: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, 'Sentinel-2 cloudless', 'Satellite picture ends here');
+}
 
 /** The model's ground under the mosaic, per mosaic and model grid (computed once each). */
 export let windGround: { key: string; data: Float32Array } | null = null;
@@ -584,6 +598,7 @@ export async function updateFills(moving = false) {
   if (S.active.id === 'avalanche' || S.active.id === airQuality.id || S.active.mapOnly) {
     windLayer.visible = false;
     setShownPlan(null);
+    if (S.active.mapOnly) mapEdge();
     windLayer.setProfiles(null);
     tempLayer.visible = false;
     precipLayer.setFields([]);

@@ -256,7 +256,9 @@ export class ProfileSource {
     if (this.offline()) throw new Error('the pin is outside the saved areas');
     if (Date.now() > this.apiDownUntil) {
       try {
-        const vars: VariableName[] = [...new Set([...(o.profile ? pinVars : SURFACE_VARIABLES), ...(o.amounts ? (['precipitation', 'snowfall_water_equivalent'] as VariableName[]) : [])])];
+        // A model without height data: its surface values only (2 m air, 10 m wind and gusts), never levels it would refuse.
+        const surface = [...SURFACE_VARIABLES, ...o.extra.filter((v) => !LEVEL_VALUE.test(v))];
+        const vars: VariableName[] = [...new Set([...(o.profile ? pinVars : surface), ...(o.amounts ? (['precipitation', 'snowfall_water_equivalent'] as VariableName[]) : [])])];
         const first = run.validTimes[0]!.getTime();
         const past = Array.from({ length: o.pastHours }, (_, k) => new Date(first - (o.pastHours - k) * 3_600_000));
         const [s] = await fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...run.validTimes], cachedFetch(run.referenceTime));
