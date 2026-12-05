@@ -107,6 +107,10 @@ The rest of each screen matches v8 as before.
   and the top bar both count only the map you can see: below the top bar,
   above the sheet and the map's credits.
 
+- **A small one left as it is:** with a pin far off screen (the HRDPS-by-hand
+  picture, pin on Hawaii), the pin's label can peek out at the left edge of
+  the sheet. I did not fix it in this round.
+
 ## Readings I took where something was unclear
 
 - "The border follows the cursor": the border is recomputed for each hour.
@@ -136,6 +140,10 @@ The rest of each screen matches v8 as before.
 - **The map waited for the wrong moment.** When the screen first reached a new
   model, the map was drawn before that model's latest run was known, and asked
   for the wrong hours. It now waits for the run, then draws.
+- **Auto missed a better model under a coarser one.** South of the border,
+  RDPS covers the whole screen, so the app never looked up HRRR's latest run,
+  and the US side was drawn from RDPS. The app now looks up the best model for
+  every part of the screen, so HRRR is used there.
 - **The globe menu test had the wrong order** for models beyond Auto's
   chain; it now follows the real one.
 
@@ -162,4 +170,7 @@ look.
 - `everywhere`, across the 180° line: Auto now fills from several models, so
   rain is drawn in more than two pieces there. The test now checks that every
   piece ends at the line and that pieces meet there from both sides. Rule 36.
+- `borders`, HRDPS by hand: the view is now at zoom 3, not 3.5. At 3.5
+  HRDPS's edge runs under the sheet, where no label is put (the same reason
+  as the zoom tests). It checks the same things.
 - `shell` was not changed. Its pixel baselines cover the closed menus only.

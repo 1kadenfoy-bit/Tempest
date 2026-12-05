@@ -162,7 +162,22 @@ function wantedModels(): ModelId[] {
   const first = S.viewChain[0] as ModelId | undefined;
   const past = !!box && (!first || !(first in REGISTRY) || coverage(areaOfModel(first), box) < 0.999);
   const reaching = box && past ? chainedModels().filter((m) => touches(areaOfModel(m), box)) : [];
-  return [...new Set<ModelId>([...S.viewChain, ...(p ? chainAt(p.lng, p.lat) : []), ...reaching, ...hand])];
+  // The best model at each part of the screen, even when a coarser one covers it all (HRRR south of
+  // the border, under RDPS): Auto draws each spot from its best model (Interface rule 36).
+  const best = box ? bestAcross(box) : [];
+  return [...new Set<ModelId>([...S.viewChain, ...(p ? chainAt(p.lng, p.lat) : []), ...best, ...reaching, ...hand])];
+}
+/** The first model of Auto's chain at a 5 × 5 spread of places over the box. */
+function bestAcross(box: Box): ModelId[] {
+  const [w, s, e, n] = box;
+  const east = e < w ? e + 360 : e;
+  const out: ModelId[] = [];
+  for (let i = 0; i < 5; i += 1) for (let j = 0; j < 5; j += 1) {
+    const lon = w + ((east - w) * (i + 0.5)) / 5, lat = s + ((n - s) * (j + 0.5)) / 5;
+    const first = chainAt(lon > 180 ? lon - 360 : lon, lat)[0];
+    if (first) out.push(first);
+  }
+  return out;
 }
 /** Every model of the layers' menus (all ten). */
 export const allModels = (): ModelId[] => Object.keys(REGISTRY) as ModelId[];

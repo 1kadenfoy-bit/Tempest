@@ -83,7 +83,8 @@ test('HRDPS picked by hand: grey beyond with "HRDPS ends here", the time bar end
   // The phone (and the pin) on Hawaii's Big Island, outside HRDPS's area (on land: the open sea has no
   // ground height to read, so its pin would wait for one).
   await openAt(page, { latitude: 19.7, longitude: -155.5 }, 'temperature', { temperature: 'hrdps' });
-  await view(page, SQUAMISH.longitude, SQUAMISH.latitude, 3.5);
+  // Zoom 3: at 3.5 HRDPS's edge runs under the sheet, where no label is put (as in the zoom tests).
+  await view(page, SQUAMISH.longitude, SQUAMISH.latitude, 3);
   await expect(page.locator('#model-pill-label')).toHaveText('HRDPS');
   // Only HRDPS on the map, and the line where it ends.
   expect(await body(page, 'mapSources')).toBe('hrdps');

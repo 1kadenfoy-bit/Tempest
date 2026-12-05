@@ -608,7 +608,7 @@ export async function updateFills(moving = false) {
   }
   if (!S.cursor.time) return;
   // The runs of models now in view are on their way: the fill comes when they do (loadRun draws it).
-  if (!moving && runsPending()) return;
+  if (!moving && runsPending()) { document.body.dataset.fill = ''; return; }
   const when = mapTime(S.cursor.time);
   if (!runAt(when)) { showPlan(null); return; }
   windLayer.visible = S.active.id === 'wind';
