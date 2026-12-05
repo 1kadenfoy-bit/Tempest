@@ -11,7 +11,7 @@ import { airQuality } from '../../layers/air-quality';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { setupNotifications } from '../notify/centre';
-import { allModels, checkAllRuns, mapTime, tooOld, viewBox } from '../data/forecast';
+import { allModels, checkAllRuns, mapTime, shownBox, tooOld, viewBox } from '../data/forecast';
 import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
 import { touches } from '../../core/sources/area';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
@@ -122,7 +122,7 @@ export function renderRunAge() {
   const missing = [...gone, ...old];
   const missingText = (gone.length ? ` · ${gone.join(', ')} unavailable` : '') + (old.length ? ` · ${old.join(', ')} too old` : '');
   // Where the sources are (Dec 5): both named at a border, or where a model picked by hand ends or reaches.
-  const note = placeNote(shownPlan(), viewBox(), S.active.id);
+  const note = placeNote(shownPlan(), shownBox(), S.active.id);
   const where = note ? ` · ${note}` : '';
   const model = (seg?.model ?? r.model) as ModelId;
   // How old the data is, and when the next run should arrive (one cycle after this one did).

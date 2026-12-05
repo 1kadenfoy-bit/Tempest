@@ -62,6 +62,25 @@ export function viewBox(): Box {
 }
 
 /**
+ * The part of the screen where the map shows: below the top bar, above the
+ * bottom sheet (the map's padding). The words naming the sources on screen use
+ * it, so a line hidden under the sheet is not called "beyond the line" (Dec 5).
+ */
+export function shownBox(): Box {
+  const m = S.map;
+  const all = m.getBounds();
+  if (all.getEast() - all.getWest() >= 359) return boxOfBounds(all);
+  const c = m.getCanvas();
+  const r = c.getBoundingClientRect();
+  const top = Math.max(0, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? r.top) - r.top);
+  const bottom = Math.max(top + 1, c.clientHeight - (m.getPadding().bottom ?? 0));
+  const lats = (y: number) => [0, c.clientWidth / 2, c.clientWidth].map((x) => m.unproject([x, y]).lat).filter(Number.isFinite);
+  const north = Math.max(...lats(top)), south = Math.min(...lats(bottom));
+  if (!Number.isFinite(north) || !Number.isFinite(south) || south >= north) return boxOfBounds(all);
+  return boxOfBounds({ getWest: () => all.getWest(), getEast: () => all.getEast(), getSouth: () => south, getNorth: () => north });
+}
+
+/**
  * Whether observed past precipitation exists where the scrubber looks (globe
  * task 10): it is Canadian (ECCC's analysis), so it is read at the pin when
  * the pin is in Canada, and with no pin where the screen touches Canada.

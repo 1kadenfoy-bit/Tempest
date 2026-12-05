@@ -18,7 +18,7 @@ import { nameNear } from './pin';
 import { openSummaryFrom } from '../summary/wiring';
 import { mapSourceLine } from './map-source';
 import { areaOf, placeNote, shownPlan, visibleSources } from '../weather/source-plan';
-import { handOutside, viewBox } from '../data/forecast';
+import { handOutside, shownBox } from '../data/forecast';
 
 // Point details (v8 06/07, 15/16, 20/21): the subject, the layer's cards in the
 // standard order, In view, and the footer with Layer settings.
@@ -49,7 +49,7 @@ export function renderDetails() {
   const line = S.active.inView({ ...S.view, nameAt: (lon, lat) => nameNear(S.map, S.map.project([lon, lat]), 60) }, ctx);
   // The weather layers' In view names the models it read (Dec 5): one, or each side of a border.
   const plan = shownPlan();
-  const shownIds = plan ? visibleSources(plan, viewBox()) : [];
+  const shownIds = plan ? visibleSources(plan, shownBox()) : [];
   const fromText = shownIds.length ? ` · ${shownIds.map((id) => REGISTRY[id].label).join(' and ')}` : '';
   if (line) { const iv = document.createElement('div'); iv.className = 'in-view'; iv.textContent = line + fromText; nodes.push(iv); }
   // Footer: model, run and its age, elevation used, method; Layer settings on the right.
@@ -72,7 +72,7 @@ export function renderDetails() {
   const outside = !S.active.frames && !S.active.mapOnly && S.active.id !== airQuality.id && S.active.id !== 'avalanche' ? handOutside(S.active, p.lng, p.lat) : null;
   const modelLine = outside ? `Outside ${REGISTRY[outside].label} · it covers ${areaOf(outside).name}` : `${model}${plainHere ? ' · no terrain detail' : ''} · ${runText}${elev}`;
   // The map's models where it shows more than one (Auto at a border), or where a model picked by hand ends.
-  const mapNote = plan ? placeNote(plan, viewBox(), S.active.id) : '';
+  const mapNote = plan ? placeNote(plan, shownBox(), S.active.id) : '';
   const mapLine = mapNote ? [`On the map: ${mapNote}`] : [];
   const extra = S.active.footer(ctx);
   // A layer's own first line (precipitation: the snow ratio) sits above the model line.

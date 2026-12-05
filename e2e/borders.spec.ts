@@ -54,13 +54,16 @@ for (const [id, name] of [['temperature', 'Temperature'], ['wind', 'Wind'], ['pr
       // Something is drawn: the models the map shows are named, and nothing says the service is busy.
       expect(await body(page, 'mapSources'), `sources at zoom ${z}`).not.toBe('');
       await expect(page.locator('#chart-status')).not.toHaveText(/busy|not available/);
-      if (z <= 4) {
-        // The screen reaches past HRDPS: the line is on screen, each side named with its grid.
-        const on = (await body(page, 'borderOnScreen')).split('|');
+      const on = (await body(page, 'borderOnScreen')).split('|').filter(Boolean);
+      if (z <= 3.5) {
+        // The map above the sheet reaches past HRDPS: the line is on screen, each side named with its grid.
         expect(on, `border at zoom ${z}`).toContain('HRDPS 2.5 km');
         expect(on.length, `both sides named at zoom ${z}`).toBeGreaterThan(1);
-        await expect(page.locator('#run-age')).toContainText('beyond the line');
       }
+      // The top bar says "beyond the line" exactly when a line shows above the sheet
+      // (at zoom 4 the line is all under the sheet: only HRDPS shows, and nothing is said).
+      if (on.length) await expect(page.locator('#run-age')).toContainText('beyond the line');
+      else await expect(page.locator('#run-age')).not.toContainText('beyond the line');
       if (z >= 8) expect(await body(page, 'border'), `no border at zoom ${z}`).toBe('');
     }
     if (id === 'temperature') {
