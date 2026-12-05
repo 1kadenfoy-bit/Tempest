@@ -63,7 +63,7 @@ export function viewBox(): Box {
 
 /**
  * The part of the screen where the map shows: below the top bar, above the
- * bottom sheet (the map's padding). The words naming the sources on screen use
+ * bottom sheet (the map's padding) and the map's credits. The words naming the sources on screen use
  * it, so a line hidden under the sheet is not called "beyond the line" (Dec 5).
  */
 export function shownBox(): Box {
@@ -73,7 +73,10 @@ export function shownBox(): Box {
   const c = m.getCanvas();
   const r = c.getBoundingClientRect();
   const top = Math.max(0, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? r.top) - r.top);
-  const bottom = Math.max(top + 1, c.clientHeight - (m.getPadding().bottom ?? 0));
+  // Above the sheet and the map's credits just above it (the border's labels use the same room).
+  const credits = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
+  const creditsTop = credits && credits.height ? credits.top - r.top : Infinity;
+  const bottom = Math.max(top + 1, Math.min(c.clientHeight - (m.getPadding().bottom ?? 0), creditsTop));
   const lats = (y: number) => [0, c.clientWidth / 2, c.clientWidth].map((x) => m.unproject([x, y]).lat).filter(Number.isFinite);
   const north = Math.max(...lats(top)), south = Math.min(...lats(bottom));
   if (!Number.isFinite(north) || !Number.isFinite(south) || south >= north) return boxOfBounds(all);

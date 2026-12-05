@@ -105,7 +105,8 @@ test('HRDPS picked by hand: grey beyond with "HRDPS ends here", the time bar end
 test('the US border: Auto hands over from HRDPS to HRRR, each side labelled; HRRR by hand ends at its edge', async ({ page }) => {
   test.setTimeout(upTo(300_000, 180_000));
   await openAt(page, { latitude: 49, longitude: -120 }, 'precipitation');
-  await view(page, -120, 47, 4);
+  // South along -120°: HRDPS reaches to about 40° N there, where HRRR takes over.
+  await view(page, -120, 42, 4);
   const on = (await body(page, 'borderOnScreen')).split('|');
   expect(on).toContain('HRDPS 2.5 km');
   expect(on).toContain('HRRR 3 km');
@@ -114,7 +115,7 @@ test('the US border: Auto hands over from HRDPS to HRRR, each side labelled; HRR
   await page.click('#model-pill');
   await page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="hrrr"]').click();
   await expect(page.locator('#model-pill-label')).toHaveText('HRRR');
-  await view(page, -120, 47, 4);
+  await view(page, -120, 42, 4);
   expect(await body(page, 'mapSources')).toBe('hrrr');
   expect((await body(page, 'borderOnScreen')).split('|')).toContain('HRRR ends here');
   await page.screenshot({ path: `${SHOTS}/us-border-hrrr-by-hand.png` });
@@ -151,7 +152,8 @@ test('every layer’s source menu lists all its sources, grouped by whether they
     const ecmwf = rows.find((r) => r.name === 'ECMWF IFS')!;
     if (layer === 'Precipitation') expect(ecmwf.grid).not.toContain('no terrain detail');
     else expect(ecmwf.grid).toContain('no terrain detail');
-    if (layer === 'Temperature') await page.screenshot({ path: `${SHOTS}/model-menu.png` });
+    // The menu grows from its button: the picture once it has finished.
+    if (layer === 'Temperature') { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/model-menu.png` }); }
     await close();
   }
   for (const [layer, sources] of [['Air quality', ['ECCC RAQDPS (FireWork)', 'CAMS global']], ['Radar', ['ECCC radar']], ['Avalanche', ['Avalanche Canada']], ['Map', ['Protomaps']]] as const) {

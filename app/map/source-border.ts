@@ -66,9 +66,12 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
   const seen = new Set<string>();
   const canvas = map.getCanvas();
   const w = canvas.clientWidth;
-  // Labels only where the map shows: below the top bar, above the bottom sheet (the map's padding).
+  // Labels only where the map shows: below the top bar, above the bottom sheet (the map's padding)
   const top = Math.max(8, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0) - canvas.getBoundingClientRect().top + 8);
-  const h = canvas.clientHeight - (map.getPadding().bottom ?? 0);
+  // ...and above the map's credits, which sit just above the sheet.
+  const credits = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
+  const creditsTop = credits && credits.height ? credits.top - canvas.getBoundingClientRect().top : Infinity;
+  const h = Math.min(canvas.clientHeight - (map.getPadding().bottom ?? 0), creditsTop);
   // Where each label already sits on screen: the same words are not repeated closer than NEAR pixels (many short pieces, e.g. the avalanche regions' edge).
   const placed = new Map<string, { x: number; y: number }[]>();
   const room = (text: string, x: number, y: number) => !(placed.get(text) ?? []).some((q) => Math.hypot(q.x - x, q.y - y) < NEAR);
