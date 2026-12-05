@@ -180,4 +180,8 @@ look.
 - `borders`, HRDPS by hand: the view is now at zoom 3, not 3.5. At 3.5
   HRDPS's edge runs under the sheet, where no label is put (the same reason
   as the zoom tests). It checks the same things.
+- `search`, "pin name outside BC": not a rule change. The test now waits
+  until its own stand-in label is drawn before it taps. On GitHub's busier
+  machines the tap sometimes came first, and no name was found. The checks are
+  the same.
 - `shell` was not changed. Its pixel baselines cover the closed menus only.
