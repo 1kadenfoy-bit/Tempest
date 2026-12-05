@@ -63,10 +63,12 @@ test('across the 180° line: wind and rain are drawn in two pieces, either side 
   test.setTimeout(240_000);
   await open(page, { layer: 'wind' });
   await jump(page, { center: [179, 55], zoom: 3.5, pitch: 0, bearing: 0 });
-  const meets = (boxes: [number, number, number, number][]) => {
-    const edges = boxes.map((b) => [b[0], b[2]]).sort((a, b) => a[0]! - b[0]!);
-    return edges.length === 2 && edges[0]![1] === 180 && edges[1]![0] === 180 && edges[0]![0]! < 180 && edges[1]![1]! > 180;
-  };
+  // Pieces end at the line, one side or the other, and meet there. Auto fills from
+  // several models (Kaden, Dec 5: Interface rule 36), each drawn in its own pieces, so
+  // there can be more than two; none crosses the line.
+  const meets = (boxes: [number, number, number, number][]) =>
+    boxes.some((b) => b[2] === 180 && b[0] < 180) && boxes.some((b) => b[0] === 180 && b[2] > 180)
+    && boxes.every((b) => b[2] <= 180 || b[0] >= 180);
   await expect.poll(async () => meets((await shown(page, 'wind-ground')).boxes), { timeout: 90_000 }).toBe(true);
   // Rain too (the map files, the same pieces).
   await page.click('#layer-button');

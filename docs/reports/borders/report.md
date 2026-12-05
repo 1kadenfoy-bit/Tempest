@@ -130,6 +130,12 @@ The rest of each screen matches v8 as before.
 - **The browser tests hold the clock still**, and the app's count of
   requests to the forecast service (kept under its free limit) never saw a
   minute pass. It now uses a clock that keeps moving. Phones are unaffected.
+- **One model failing blanked the whole map.** Zoomed out, or for rain at any
+  zoom, if one model's piece of the map did not come, nothing was drawn. That
+  model is now left out and the others are still drawn.
+- **The map waited for the wrong moment.** When the screen first reached a new
+  model, the map was drawn before that model's latest run was known, and asked
+  for the wrong hours. It now waits for the run, then draws.
 - **The globe menu test had the wrong order** for models beyond Auto's
   chain; it now follows the real one.
 
@@ -150,4 +156,10 @@ look.
   HRDPS". Rule 38: no stand-in.
 - `auto-area` and `models`: the menu checks read both groups, not only the
   models that cover the view. Rule 39: every source listed, grouped.
+- `layers-area`, Zermatt: air quality now has Auto (RAQDPS, then CAMS
+  beyond), so the test picks RAQDPS by hand to check its "covers Canada and
+  the US" wording. Rules 36 and 39.
+- `everywhere`, across the 180° line: Auto now fills from several models, so
+  rain is drawn in more than two pieces there. The test now checks that every
+  piece ends at the line and that pieces meet there from both sides. Rule 36.
 - `shell` was not changed. Its pixel baselines cover the closed menus only.

@@ -643,10 +643,16 @@ export async function updateFills(moving = false) {
   const mine = ++fillSeq;
   const main = plan.sources[0]!;
   try {
-    const got = await Promise.all(asks.map(({ src, req }) => getField(src.run, src.step, req)));
+    // A model whose piece did not come is left out; the others are still drawn (one failing model never blanks the map).
+    const settled = await Promise.allSettled(asks.map(({ src, req }) => getField(src.run, src.step, req)));
     if (mine !== fillSeq) return;
+    const kept = asks.flatMap((a, i) => { const r = settled[i]!; return r.status === 'fulfilled' ? [{ ...a, f: r.value }] : []; });
+    if (!kept.length) throw (settled.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason;
+    const lost = [...new Set(asks.filter((_, i) => settled[i]!.status === 'rejected').map(({ src }) => src.id))];
+    if (lost.length) console.warn('precipitation: no map piece from', lost.join(', '));
+    const got = kept.map(({ f }) => f);
     precipLayer.setFields(got.map((f, i) => {
-      const { src, req } = asks[i]!;
+      const { src, req } = kept[i]!;
       const d = shifted(precip.precipDrawField(f.field, `${f.key}|${src.id}`), req.shift);
       return src.index >= 0 ? { ...d, maskIndex: src.index } : d;
     }), plan.single ? null : plan.mask);
@@ -657,7 +663,7 @@ export async function updateFills(moving = false) {
     // In view: the rates on screen, heaviest first; each from the model shown there.
     const cells: ViewSample['cells'] = [];
     got.forEach(({ field }, p) => {
-      const { src, req } = asks[p]!;
+      const { src, req } = kept[p]!;
       const shift = req.shift;
       const rate = field.values.precipitation, swe = field.values.snowfall_water_equivalent;
       for (let j = 0; j < field.ny; j += 1) {
@@ -677,7 +683,7 @@ export async function updateFills(moving = false) {
     // Fetch each model's next step ahead of time, so playing and scrubbing stay smooth.
     const i = S.cursor.allSteps.findIndex((s) => s.getTime() === when.getTime());
     const next = S.cursor.allSteps[i + 1];
-    if (next) for (const { src, req } of asks) {
+    if (next) for (const { src, req } of kept) {
       const step = nearestStep(src.run.validTimes, next);
       if (step && step.getTime() !== src.step.getTime()) void getField(src.run, step, req).catch(() => undefined);
     }
