@@ -22,6 +22,8 @@ export interface Prefs {
   savedOnly: boolean;
   /** App settings: the unit system for every number shown. */
   units: 'metric' | 'imperial';
+  /** App settings: show every time in UTC instead of the place's time. */
+  utc?: boolean;
   /** App settings: dark, light, or match the phone. */
   theme: 'dark' | 'light' | 'system';
   /** Forecast summary window: each layer's strip on or off, by layer id; a layer not listed takes its default (app/summary/choice.ts). */
