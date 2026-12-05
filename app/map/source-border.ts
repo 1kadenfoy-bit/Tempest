@@ -22,6 +22,9 @@ type LabelFeature = { type: 'Feature'; properties: { label: string; anchor: stri
 /** What the border shows now, for tests (`data-border` on the body): each side's labels, sorted. */
 let shownLabels: string[] = [];
 export const borderLabels = (): string[] => shownLabels;
+/** The sources on either side of a stretch of the line labelled on screen (the top bar names only these). */
+let sidesShown = new Set<string>();
+export const sidesOnScreen = (): ReadonlySet<string> => sidesShown;
 
 const paint = (t: Theme) => ({ line: colorToken('ink-2', t), text: colorToken('ink', t), halo: colorToken('surface', t) });
 
@@ -64,6 +67,7 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
   const lines: LineFeature[] = pieces.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: p.coords } }));
   const labels: LabelFeature[] = [];
   const seen = new Set<string>();
+  const sides = new Set<string>();
   const canvas = map.getCanvas();
   const w = canvas.clientWidth;
   // Labels only where the map shows: below the top bar, above the bottom sheet (the map's padding)
@@ -109,6 +113,7 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
           for (const [text, sign] of [[left, 1], [right, -1]] as const) {
             if (!text || !room(text, sx, sy)) continue;
             placed.set(text, [...(placed.get(text) ?? []), { x: sx, y: sy }]);
+            for (const id of [p.left, p.right]) if (id) sides.add(id);
             const ox = nx * sign, oy = ny * sign;
             const anchor = Math.abs(ox) > Math.abs(oy) ? (ox > 0 ? 'left' : 'right') : oy > 0 ? 'top' : 'bottom';
             labels.push({ type: 'Feature', properties: { label: text, anchor, offset: [ox * 0.6, oy * 0.6] }, geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } });
@@ -122,6 +127,7 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
   (map.getSource(ID) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: lines });
   (map.getSource(`${ID}-labels`) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: labels });
   shownLabels = [...seen].sort();
+  sidesShown = sides;
   // For tests: the labels of the border in and around the view, and those placed on screen.
   document.body.dataset.border = shownLabels.join('|');
   document.body.dataset.borderOnScreen = [...new Set(labels.map((l) => l.properties.label))].sort().join('|');

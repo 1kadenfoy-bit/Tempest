@@ -3,6 +3,7 @@
 // model and run, and the layer's settings panel. Drawn when the sheet is
 // pulled up and kept fresh while it is. Moved out of app/main.ts; it reads the
 // shared state in app/state.ts.
+import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import type { DetailContext } from '../../layers/contract';
 import { bandsAt } from '../../core/elevation/bands';
@@ -72,7 +73,7 @@ export function renderDetails() {
   const outside = !S.active.frames && !S.active.mapOnly && S.active.id !== airQuality.id && S.active.id !== 'avalanche' ? handOutside(S.active, p.lng, p.lat) : null;
   const modelLine = outside ? `Outside ${REGISTRY[outside].label} · it covers ${areaOf(outside).name}` : `${model}${plainHere ? ' · no terrain detail' : ''} · ${runText}${elev}`;
   // The map's models where it shows more than one (Auto at a border), or where a model picked by hand ends.
-  const mapNote = plan ? placeNote(plan, shownBox(), S.active.id) : '';
+  const mapNote = plan ? placeNote(plan, shownBox(), S.active.id, sidesOnScreen()) : '';
   const mapLine = mapNote ? [`On the map: ${mapNote}`] : [];
   const extra = S.active.footer(ctx);
   // A layer's own first line (precipitation: the snow ratio) sits above the model line.

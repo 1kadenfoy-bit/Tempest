@@ -1,6 +1,7 @@
 // The top bar (Interface section): the layer name and its menu, the model or
 // source button and its menus, the run's age, and the legend row. Moved out
 // of app/main.ts; it reads the shared state in app/state.ts.
+import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
 import { formatRunAge, runAgeHours } from '../../core/time/run-age';
@@ -122,7 +123,7 @@ export function renderRunAge() {
   const missing = [...gone, ...old];
   const missingText = (gone.length ? ` · ${gone.join(', ')} unavailable` : '') + (old.length ? ` · ${old.join(', ')} too old` : '');
   // Where the sources are (Dec 5): both named at a border, or where a model picked by hand ends or reaches.
-  const note = placeNote(shownPlan(), shownBox(), S.active.id);
+  const note = placeNote(shownPlan(), shownBox(), S.active.id, sidesOnScreen());
   const where = note ? ` · ${note}` : '';
   const model = (seg?.model ?? r.model) as ModelId;
   // How old the data is, and when the next run should arrive (one cycle after this one did).

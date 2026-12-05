@@ -193,7 +193,7 @@ export function visibleSources(plan: ViewPlan, box: Box): ModelId[] {
  * that does not reach it at all, "HRDPS covers Canada and the northern US".
  * Empty when one source fills the screen.
  */
-export function placeNote(plan: ViewPlan | null, box: Box, layerId = ''): string {
+export function placeNote(plan: ViewPlan | null, box: Box, layerId = '', labelled?: ReadonlySet<string>): string {
   if (!plan) return '';
   const shown = visibleSources(plan, box);
   if (plan.hand) {
@@ -204,6 +204,9 @@ export function placeNote(plan: ViewPlan | null, box: Box, layerId = ''): string
     const part = coverage(areaOf(plan.hand), box) < 0.995 ? `this view reaches outside ${name}` : '';
     return [plain, part].filter(Boolean).join(' · ');
   }
-  if (shown.length < 2) return '';
-  return sourcesLine({ ...plan, sources: plan.sources.filter((x) => shown.includes(x.id)) });
+  // Auto: only sources either side of a line labelled on screen, so the words match what is seen
+  // (a corner of another model too small to label is not named).
+  const named = labelled ? shown.filter((id) => labelled.has(id)) : shown;
+  if (named.length < 2) return '';
+  return sourcesLine({ ...plan, sources: plan.sources.filter((x) => named.includes(x.id)) });
 }
