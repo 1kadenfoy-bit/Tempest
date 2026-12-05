@@ -2,7 +2,7 @@
 // read path: memory, then a saved area, then the point API (every hour at
 // once), then the map files (one hour at a time, slower). Layers never see
 // which one answered; every value keeps its label.
-import { ApiLimitError, OutsideModelError, fetchApiSeries } from '../../adapters/openmeteo-api/point-series';
+import { ApiLimitError, OutsideModelError, fetchApiSeries, limitResets } from '../../adapters/openmeteo-api/point-series';
 import { cachedFetch, clockNow } from './api-cache';
 import { stepFileUrl, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { MODELS } from '../../adapters/openmeteo-maps/point-series';
@@ -16,6 +16,16 @@ import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeri
 import { sampleNative, type NativeBox } from '../../render/openmeteo-starter';
 import { coveringRanges, readBoxFast } from '../../render/openmeteo-starter/om-reader';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
+
+const MINUTELY = /minutely/i;
+/**
+ * When a refusal's limit resets, on the page's own clock: the service's
+ * per-minute refusal from now, not from the date (held still in the browser
+ * tests, where the reset was then already past and the app asked again at once).
+ */
+function resetsAt(err: ApiLimitError): number {
+  return MINUTELY.test(err.reason) ? limitResets(err.reason, new Date(clockNow())).getTime() : err.until.getTime();
+}
 
 /** What the pin needs beyond the profile: 2 m temperature and humidity (dew point) and 10 m wind (feels-like). */
 export const SURFACE_VARIABLES: VariableName[] = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m'];
@@ -69,8 +79,20 @@ export class ProfileSource {
    */
   private apiFailed(err: unknown) {
     // clockNow, not Date.now: with the clock held still (the browser tests) the wait must still end.
-    this.apiDownUntil = err instanceof ApiLimitError ? err.until.getTime() : clockNow() + 15_000;
+    this.apiDownUntil = err instanceof ApiLimitError ? resetsAt(err) : clockNow() + 15_000;
     console.warn('point API unavailable for now', err);
+  }
+
+  /**
+   * Over the service's per-minute limit, the wait to the next minute (null:
+   * another refusal, or a longer wait). Waiting is far quicker than reading
+   * every node from the map files (Dec 5: zooming wind out right after
+   * another layer's requests, the map read the files for two minutes).
+   */
+  private minuteWait(err: unknown): number | null {
+    if (!(err instanceof ApiLimitError) || !MINUTELY.test(err.reason)) return null;
+    const wait = this.apiDownUntil - clockNow();
+    return wait < 75_000 ? Math.max(0, wait) + 100 : null;
   }
 
   /**
@@ -204,7 +226,8 @@ export class ProfileSource {
       return part ? fromBox(part) : null;
     }
     // 3. The point API: every hour for the missing nodes in one request
-    if (clockNow() > this.apiDownUntil) {
+    // Asked once more after a per-minute refusal, when the next minute starts.
+    for (let tries = 0; tries < 2 && clockNow() > this.apiDownUntil; tries += 1) {
       const missing = places.filter((p) => !isOutside(p) && !has(this.nodes.get(nodeKey(run, p.lat, p.lon))));
       // Ask only for what those nodes lack: switching layers adds the new
       // layer's variables instead of downloading the profile again.
@@ -229,8 +252,12 @@ export class ProfileSource {
         await Promise.all([mine, ...waits]);
         const api = fromSeries();
         if (api) return api;
+        break;
       } catch (err) {
         this.apiFailed(err);
+        const wait = this.minuteWait(err);
+        if (wait === null) break;
+        await new Promise((res) => setTimeout(res, wait));
       }
     }
     // 4. The map files, this hour only
@@ -287,8 +314,8 @@ export class ProfileSource {
         this.apiFailed(err);
         // Over the per-minute limit: waiting for the next minute is far quicker
         // than reading every hour from the map files (minutes, thousands of reads).
-        if (!o.noFiles && err instanceof ApiLimitError && err.until.getTime() - clockNow() < 75_000) {
-          await new Promise((res) => setTimeout(res, Math.max(0, err.until.getTime() - clockNow())));
+        if (!o.noFiles && err instanceof ApiLimitError && resetsAt(err) - clockNow() < 75_000) {
+          await new Promise((res) => setTimeout(res, Math.max(0, resetsAt(err) - clockNow())));
           return this.readPin(run, lat, lon, onPartial, o);
         }
       }

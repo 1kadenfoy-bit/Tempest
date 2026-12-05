@@ -155,8 +155,23 @@ The rest of each screen matches v8 as before.
   to the forecast service was still on its way asked again for the points
   in it. Points already being asked for are now waited for. Fewer downloads,
   and the requests no longer depend on how fast the answers come.
+- **Too many requests in a minute made the map slow.** The forecast service
+  allows so many requests a minute. When it said "too many", the map read the
+  slow map files instead (minutes when zoomed in). Now it waits the few
+  seconds to the next minute and asks again. You would have seen this as a
+  long wait on Wind after switching layers and zooming quickly.
 - **The globe menu test had the wrong order** for models beyond Auto's
   chain; it now follows the real one.
+
+## Not finished: one test fails until the test weather is recorded again
+
+The Wind zoom test (zoom 10 to 3 and back on Auto) fails on the recorded test
+weather. While it was recorded, the forecast service turned away 6 Wind
+requests for asking too much in one minute, so those answers are missing and
+Wind stops filling at about zoom 8.5. The app fix above should prevent that.
+Recording the "borders" test weather again on GitHub (about an hour) should
+make the test pass. You chose to merge before that (Dec 5). Every other test
+passes.
 
 ## For the performance chat
 

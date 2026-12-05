@@ -246,9 +246,27 @@ service's daily limit that day).**
   pin's wheel spun for good. Lakes and the coast have tiles with the water's
   own height.
 
-The set holds 1,147 answers, about 34 MB in git; nothing was refused. HRRR
-put out a new hourly run while it was recorded; the tests read the run named
-when the clock was frozen, so the set holds one HRRR run.
+The set (recorded Dec 5, 18:13 UTC) holds 1,522 answers, about 24 MB in git.
+The forecast service refused 6 requests while it was recorded (429, over its
+per-minute limit), all during Wind zoomed out: each test starts a fresh
+browser that does not know what the test before it asked for, and Wind,
+right after Temperature, went over the limit. HRRR put out a new hourly run
+while it was recorded; the tests read the run named when the clock was
+frozen, so the set holds one HRRR run.
+
+**Known failure on this set: "Wind, Auto: a fill at every zoom".** Those
+refused answers are missing, so Wind stops filling at about zoom 8.5 on the
+way out. The app now waits for the next minute after a per-minute refusal
+(`app/data/profile-source.ts`, below), which should let a new recording
+hold every answer. Record the set again (the workflow, same inputs as above)
+and this test should pass; Kaden chose to merge before that (Dec 5).
+
+**Replay of point requests (Dec 5).** Which points go in one request depends
+on how fast the answers come, so a replay could ask for a group the
+recording never asked for. `e2e/recorded.ts` now puts such an answer together
+from recorded answers to the same question that hold each point. The app
+also waits for points another read is already asking for instead of asking
+again (`app/data/profile-source.ts`).
 
 **Found while recording (Dec 5): the request count's clock.** The tests hold
 the date still at the recording's moment. The app counts its point-service
@@ -257,6 +275,13 @@ never passed, so once Wind zoomed out had filled the count every request
 waited the full minute (a minute per view, the zoom test ran out of time).
 The count now runs on a clock that keeps moving (`app/data/api-cache.ts`).
 On a phone nothing changes.
+
+**Found while recording (Dec 5): a per-minute refusal read the map files.**
+When the service said "too many this minute", the map read every point from
+the map files (minutes at zoom 8, so the test ran out of time) and, with the
+date held still, the end of the wait was already past. Now the map waits for
+the next minute, on the page's own clock, and asks once more; only then does
+it read the files.
 
 `radar` and `avalanche` each gained an edge test (ECCC's network area; where
 Avalanche Canada's regions end, with the danger colours unchanged).
