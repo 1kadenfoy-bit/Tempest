@@ -144,6 +144,10 @@ The rest of each screen matches v8 as before.
   RDPS covers the whole screen, so the app never looked up HRRR's latest run,
   and the US side was drawn from RDPS. The app now looks up the best model for
   every part of the screen, so HRRR is used there.
+- **The top bar named a source you could not see.** A corner of another
+  model too small for a label made the top bar say "beyond the line" with no
+  line labelled. It now names a second source only where the labelled line
+  is on screen; the details do the same.
 - **The globe menu test had the wrong order** for models beyond Auto's
   chain; it now follows the real one.
 

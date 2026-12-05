@@ -215,7 +215,10 @@ past follows the pin across the border.
 ## Model borders (Dec 5)
 
 **`e2e/borders.spec.ts` (set "borders": Squamish and the US border, zoomed
-out; recorded Dec 5 by these tests).**
+out; recorded Dec 5 by these tests on GitHub's machines with the Record
+weather workflow: `spots=seymour`, `layers=precipitation,temperature,wind,air-quality`,
+`tests=e2e/borders.spec.ts`. The cloud chat machine had used up the forecast
+service's daily limit that day).**
 - **The zoom glitch:** Temperature, Wind and Precipitation on Auto, centred on
   Squamish, zoomed from 10 to 3 and back by half steps. At every zoom the map
   names the sources it draws, and nothing says the service is busy or not
@@ -223,11 +226,13 @@ out; recorded Dec 5 by these tests).**
   other side named; at every zoom the top bar says "beyond the line" exactly
   when a labelled line shows above the sheet and the map's credits; from zoom
   8 in there is no border.
-- **HRDPS picked by hand** with the pin in the Pacific: only HRDPS on the map,
+- **HRDPS picked by hand** with the pin on Hawaii, at zoom 3 (at 3.5 HRDPS's
+  edge runs under the sheet, where no label is put): only HRDPS on the map,
   "HRDPS ends here", the time line HRDPS's alone (48 h at most, "Beyond
   HRDPS"), the pin "Outside HRDPS" with no value borrowed.
-- **The US border** at (-120, 47), zoom 4: "HRDPS 2.5 km" and "HRRR 3 km" on
-  the line; HRRR by hand shows only HRRR and "HRRR ends here".
+- **The US border** at (-120, 42), zoom 4: "HRDPS 2.5 km" and "HRRR 3 km" on
+  the line (HRRR is used there although RDPS covers the whole screen: Auto
+  looks up the best model for every part of the screen); at (-120, 47) HRRR by hand shows only HRRR and "HRRR ends here".
 - **Every layer's menu:** all ten models for precipitation, temperature and
   wind, grouped "Covers this view" / "Elsewhere", ECMWF IFS saying "no terrain
   detail" on temperature and wind; air quality, radar, avalanche and the map
