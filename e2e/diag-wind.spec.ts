@@ -3,7 +3,7 @@ import { test } from '@playwright/test';
 
 // TEMPORARY (Dec 5): times the point service's answers to the wind requests the
 // borders zoom test makes, from GitHub's machines. Removed before merging.
-const TEMPLATE = readFileSync('e2e/zz-diag-url.txt', 'utf8').trim();
+const TEMPLATE = readFileSync('e2e/diag-wind-url.txt', 'utf8').trim();
 
 const ring = { lat: [48.64, 48.64, 49.28, 49.28, 49.92, 49.92, 50.56, 50.56], lon: [-124.16, -122.24, -124.16, -122.24, -124.16, -122.24, -124.16, -122.24] };
 function variant(lat: number[], lon: number[], vars?: (v: string) => boolean) {
