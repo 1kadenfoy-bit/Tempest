@@ -219,9 +219,10 @@ out; recorded Dec 5 by these tests).**
 - **The zoom glitch:** Temperature, Wind and Precipitation on Auto, centred on
   Squamish, zoomed from 10 to 3 and back by half steps. At every zoom the map
   names the sources it draws, and nothing says the service is busy or not
-  available. From zoom 4 out the border is on screen with "HRDPS 2.5 km" and
-  the other side named, and the top bar says "beyond the line"; from zoom 8 in
-  there is no border.
+  available. At zoom 3 the border is on screen with "HRDPS 2.5 km" and the
+  other side named; at every zoom the top bar says "beyond the line" exactly
+  when a labelled line shows above the sheet and the map's credits; from zoom
+  8 in there is no border.
 - **HRDPS picked by hand** with the pin in the Pacific: only HRDPS on the map,
   "HRDPS ends here", the time line HRDPS's alone (48 h at most, "Beyond
   HRDPS"), the pin "Outside HRDPS" with no value borrowed.

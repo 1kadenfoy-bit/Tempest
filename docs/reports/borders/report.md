@@ -101,9 +101,9 @@ The rest of each screen matches v8 as before.
   in, with the line.
 - **ECMWF IFS has no border on the map**, because it covers the whole Earth.
   Its "no terrain detail" is said in the top bar instead.
-- **At zoom 4 over Squamish the line is under the bottom sheet.** The screen
-  above the sheet is all HRDPS there, so the top bar says nothing about
-  "beyond the line" until the line is visible (zoom 3.5 and out). The labels
+- **At zoom 3.5 to 4 over Squamish the line runs under the bottom sheet or
+  the map's credits.** The map you can see is all HRDPS there, so the top bar
+  says nothing about "beyond the line" until the line is visible (zoom 3). The labels
   and the top bar both count only the map you can see: below the top bar,
   above the sheet and the map's credits.
 
