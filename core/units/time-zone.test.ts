@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dayStart, weekRange } from '../time/window';
 import {
   DEFAULT_TIME_ZONE, formatAxisTime, formatCursorTime, formatDateTime, formatDayLabel, formatHourOfDay, formatIsoDay,
-  formatIssuedWeekday, formatTimeRange, formatWhen, onTimeZoneChange, setPhoneTimeZone, setTimeZone, timeZone, zoneTag,
+  formatIssuedWeekday, formatTimeRange, formatWhen, onTimeZoneChange, placeTimeZone, setPhoneTimeZone, setShowUtc, setTimeZone, timeZone, zoneTag,
 } from './format';
 
 // A phone on UTC makes every zone's name appear; the cases that need another phone set it.
 beforeEach(() => setPhoneTimeZone('UTC'));
-afterEach(() => { setTimeZone(DEFAULT_TIME_ZONE); setPhoneTimeZone(null); });
+afterEach(() => { setShowUtc(false); setTimeZone(DEFAULT_TIME_ZONE); setPhoneTimeZone(null); });
 
 const FRI_5PM_UTC = new Date('2026-12-04T17:00:00Z');
 
@@ -85,5 +85,37 @@ describe('the zone\'s short name', () => {
   });
   it('reads an issued day\'s weekday the same wherever the phone is', () => {
     expect(formatIssuedWeekday('2026-12-04')).toBe('Fri');
+  });
+});
+
+describe('the UTC setting', () => {
+  it('shows every time in UTC, named, and goes back to the place', () => {
+    setTimeZone('Europe/Zurich');
+    expect(setShowUtc(true)).toBe(true);
+    expect(setShowUtc(true)).toBe(false);
+    expect(timeZone()).toBe('UTC');
+    expect(placeTimeZone()).toBe('Europe/Zurich');
+    expect(formatCursorTime(FRI_5PM_UTC)).toBe('Fri 5 PM UTC');
+    expect(formatAxisTime(new Date('2026-12-04T00:00:00Z'))).toBe('Fri');
+    expect(formatHourOfDay(FRI_5PM_UTC)).toBe(17);
+    expect(dayStart(FRI_5PM_UTC).toISOString()).toBe('2026-12-04T00:00:00.000Z');
+    setShowUtc(false);
+    expect(formatCursorTime(FRI_5PM_UTC)).toBe('Fri 6 PM CET');
+  });
+  it('tells the app when it switches', () => {
+    const seen: string[] = [];
+    const stop = onTimeZoneChange((z) => seen.push(z));
+    setShowUtc(true);
+    setShowUtc(false);
+    stop();
+    expect(seen).toEqual(['UTC', 'America/Vancouver']);
+  });
+  it('leaves a time given in an issuer\'s own zone as issued', () => {
+    setShowUtc(true);
+    // Built from the browser's own zone data, never BC's offset typed by hand.
+    const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Vancouver', hour: 'numeric', hour12: true }).format(FRI_5PM_UTC);
+    const text = formatDateTime(FRI_5PM_UTC, 'America/Vancouver');
+    expect(text.startsWith(`Fri Dec 4, ${hour}`)).toBe(true);
+    expect(text).not.toContain('UTC');
   });
 });

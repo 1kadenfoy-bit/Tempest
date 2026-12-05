@@ -10,11 +10,12 @@ import { areaNote } from '../offline/offline-panel';
 import type { SavedArea } from '../../core/offline/saved-area';
 import { swipeRow } from './swipe-row';
 
-export interface SettingsState { units: UnitSystem; theme: ThemeChoice }
+export interface SettingsState { units: UnitSystem; theme: ThemeChoice; utc: boolean }
 
 export interface SettingsHandlers {
   setUnits(u: UnitSystem): void;
   setTheme(t: ThemeChoice): void;
+  setUtc(on: boolean): void;
   /** The saved data: the button, and the list below it. */
   saved: {
     areas: SavedArea[];
@@ -104,6 +105,14 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
     h.setUnits(u);
   }), unitNote);
 
+  const TIME_NOTE = { place: 'The local time of the pin\'s place. Safety bulletins keep the times they were issued with.', utc: 'Every time is shown in UTC. Safety bulletins keep the times they were issued with.' };
+  const time = group('TIME');
+  const timeNote = note(state.utc ? TIME_NOTE.utc : TIME_NOTE.place);
+  time.append(segmented<'place' | 'utc'>('Time zone', [{ value: 'place', label: 'Place\'s time' }, { value: 'utc', label: 'UTC' }], state.utc ? 'utc' : 'place', (v) => {
+    timeNote.textContent = TIME_NOTE[v];
+    h.setUtc(v === 'utc');
+  }), timeNote);
+
   const theme = group('THEME');
   theme.append(segmented<ThemeChoice>('Theme', [{ value: 'dark', label: 'Dark', icon: icons.moon }, { value: 'light', label: 'Light', icon: icons.sun }, { value: 'system', label: 'Match phone', icon: icons.phone }], state.theme, h.setTheme));
 
@@ -161,6 +170,6 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   });
   credits.append(fold, body);
 
-  wrap.append(units, theme, saved, credits);
+  wrap.append(units, time, theme, saved, credits);
   return wrap;
 }

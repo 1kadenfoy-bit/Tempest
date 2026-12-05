@@ -2,7 +2,7 @@
 // data only), applies units and theme at start, follows the phone when the
 // theme is "Match phone", and opens the panel from the map panel's gear.
 // The shell passes what to redraw; this file never reaches into the map.
-import { setUnitSystem, type UnitSystem } from '../../core/units/format';
+import { setShowUtc, setUnitSystem, type UnitSystem } from '../../core/units/format';
 import { icons } from '../shell/icons';
 import { closePanel, openPanel } from '../shell/panel';
 import { S } from '../state';
@@ -38,6 +38,7 @@ export interface AppSettings {
 /** Apply the remembered units and theme before anything draws. */
 export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSettings {
   setUnitSystem(prefs.units);
+  setShowUtc(!!prefs.utc);
   let shown: Theme = resolveTheme(prefs.theme, prefersLight());
   applyTheme(document, shown);
 
@@ -56,13 +57,18 @@ export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSett
       icon: icons.gear,
       title: 'App settings',
       caption: 'Remembered on this phone',
-      body: settingsBody({ units: prefs.units, theme: prefs.theme }, credits(hooks.basemapAttribution()), {
+      body: settingsBody({ units: prefs.units, theme: prefs.theme, utc: !!prefs.utc }, credits(hooks.basemapAttribution()), {
         setUnits: (u: UnitSystem) => {
           prefs.units = u;
           hooks.savePrefs();
           setUnitSystem(u);
           document.documentElement.dataset.units = u;
           hooks.onUnits();
+        },
+        setUtc: (on: boolean) => {
+          prefs.utc = on;
+          hooks.savePrefs();
+          setShowUtc(on);
         },
         setTheme: (t: ThemeChoice) => {
           prefs.theme = t;

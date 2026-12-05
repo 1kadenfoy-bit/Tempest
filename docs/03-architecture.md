@@ -221,6 +221,11 @@ starts, changes.
   and the pin sets it: `renderPlace` in `app/main.ts` looks the pin's position
   up and sets the zone, and a change redraws the time bar, the readout, the
   cards and the summary.
+- **The UTC setting** (globe task 11, Dec 5, 2026). App settings, "Time", can show
+  every time in UTC (`setShowUtc()`; remembered in `prefs.utc`). `timeZone()` then
+  answers "UTC" and times carry "UTC" after them; the pin still sets the place's
+  zone underneath (`placeTimeZone()`). Alerts read `placeTimeZone()` and avalanche
+  bulletins their own issuer's zone, so safety times stay as issued.
 - **Every time goes through format.ts.** `formatCursorTime`, `formatWhen`,
   `formatDateTime`, `formatTimeRange`, `formatAxisTime`, `formatDayLabel`,
   `formatHourOfDay` and `formatIsoDay` read the zone when none is passed.

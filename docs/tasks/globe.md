@@ -617,5 +617,5 @@ Each block after the number is what to paste after the starter prompt.
     from the same maker (EOX) is a later source.
   - **Safety data.** Still shown exactly as issued, with source, time and
     link.
-- [ ] **11. A UTC setting** (Interface; Sonnet). Later (Interface rule 35).
+- [x] **11. A UTC setting** (Interface; Sonnet). Done Dec 5 (Interface rule 35). App settings has a "Time" row: "Place's time" (default) or "UTC". On, every time reads in UTC with "UTC" after it; alerts keep the pin's own zone, avalanche bulletins their issuer's zone. Remembered on the phone.
   A setting in app settings shows every time in UTC instead of local time.

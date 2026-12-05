@@ -12,7 +12,7 @@
 // age; with no answer at all the badge stays hidden.
 import { currentAlerts, isFresh, placeFor, type IssuedAlert } from '../../core/alerts/alerts';
 import { savedOnlyActive } from '../data/connection';
-import { formatCursorTime, formatRelative, formatWhen } from '../../core/units/format';
+import { formatCursorTime, placeTimeZone, formatRelative, formatWhen } from '../../core/units/format';
 import { fetchAlerts, officialColour, source } from '../../adapters/eccc-alerts/alerts';
 import { areaContains } from '../../core/sources/area';
 
@@ -116,7 +116,7 @@ function row(a: IssuedAlert): HTMLElement {
   r.querySelector('.alert-title')!.textContent = a.title;
   r.querySelector('.alert-level')!.textContent = [a.colour ? `${a.colour} ${a.type}` : a.type, a.status && a.status !== 'issued' ? a.status : ''].filter(Boolean).join(' · ');
   r.querySelector('.alert-area')!.textContent = a.area;
-  r.querySelector('.alert-times')!.textContent = `Issued ${formatCursorTime(a.issued)} · Expires ${formatCursorTime(a.expires)}`;
+  r.querySelector('.alert-times')!.textContent = `Issued ${formatCursorTime(a.issued, placeTimeZone())} · Expires ${formatCursorTime(a.expires, placeTimeZone())}`;
   r.querySelector<HTMLAnchorElement>('.alert-link')!.href = a.link;
   return r;
 }
