@@ -115,7 +115,8 @@ test('the US border: Auto hands over from HRDPS to HRRR, each side labelled; HRR
   await page.click('#model-pill');
   await page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="hrrr"]').click();
   await expect(page.locator('#model-pill-label')).toHaveText('HRRR');
-  await view(page, -120, 42, 4);
+  // HRRR's own northern edge is near BC's border.
+  await view(page, -120, 47, 4);
   expect(await body(page, 'mapSources')).toBe('hrrr');
   expect((await body(page, 'borderOnScreen')).split('|')).toContain('HRRR ends here');
   await page.screenshot({ path: `${SHOTS}/us-border-hrrr-by-hand.png` });
