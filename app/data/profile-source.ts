@@ -51,6 +51,8 @@ export class ProfileSource {
   private apiDownUntil = 0;
   /** Requests in flight, so a second ask for the same data waits for the first (layer switches). */
   private inflight = new Map<string, Promise<unknown>>();
+  /** Node and variable pairs being asked of the point service now (settles when the answer, or the failure, comes). */
+  private asking = new Map<string, Promise<void>>();
 
   private once<T>(key: string, make: () => Promise<T>): Promise<T> {
     const hit = this.inflight.get(key) as Promise<T> | undefined;
@@ -208,8 +210,23 @@ export class ProfileSource {
       // layer's variables instead of downloading the profile again.
       const lacking = vars.filter((v) => missing.some((p) => this.nodes.get(nodeKey(run, p.lat, p.lon))?.values[v] === undefined));
       const unique = [...new Map(missing.map((p) => [`${p.lat},${p.lon}`, { lat: p.lat, lon: p.lon }])).values()];
+      // Nodes another read is already asking for, with these variables, are waited for, not asked again:
+      // the requests are then the same whether answers come fast or slow (Dec 5: moving the map while a
+      // request was on its way asked for the same nodes twice).
+      const slot = (p: { lat: number; lon: number }, v: string) => `${nodeKey(run, p.lat, p.lon)}|${v}`;
+      const waits = new Set<Promise<void>>();
+      const ask = unique.filter((p) => {
+        const on = lacking.map((v) => this.asking.get(slot(p, v)));
+        if (on.some((w) => !w)) return true;
+        for (const w of on) waits.add(w!);
+        return false;
+      });
       try {
-        await this.askPlaces(run, lacking, unique);
+        const mine = this.askPlaces(run, lacking, ask);
+        const own = mine.then(() => undefined, () => undefined);
+        for (const p of ask) for (const v of lacking) this.asking.set(slot(p, v), own);
+        void own.then(() => { for (const p of ask) for (const v of lacking) if (this.asking.get(slot(p, v)) === own) this.asking.delete(slot(p, v)); });
+        await Promise.all([mine, ...waits]);
         const api = fromSeries();
         if (api) return api;
       } catch (err) {

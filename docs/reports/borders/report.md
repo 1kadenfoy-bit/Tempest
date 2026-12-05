@@ -151,6 +151,10 @@ The rest of each screen matches v8 as before.
   model too small for a label made the top bar say "beyond the line" with no
   line labelled. It now names a second source only where the labelled line
   is on screen; the details do the same.
+- **The same points were asked for twice.** Moving the map while a request
+  to the forecast service was still on its way asked again for the points
+  in it. Points already being asked for are now waited for. Fewer downloads,
+  and the requests no longer depend on how fast the answers come.
 - **The globe menu test had the wrong order** for models beyond Auto's
   chain; it now follows the real one.
 
