@@ -180,3 +180,15 @@ test('air quality, Auto: RAQDPS, CAMS beyond, and the line between them', async 
   await expect(page.locator('#run-age')).toContainText('RAQDPS · CAMS beyond the line');
   await page.screenshot({ path: `${SHOTS}/air-auto.png` });
 });
+
+// Kaden, Dec 5: "the pin should just use the elevation of that body of water". The terrain
+// service has no tile over the open sea (it answers 404): that reads as sea level, not a wait.
+test('a pin on the open sea reads sea level, and its value, instead of waiting', async ({ page }) => {
+  test.setTimeout(upTo(300_000, 180_000));
+  await openAt(page, { latitude: 36, longitude: -142 }, 'temperature');
+  const readout = page.locator('.pin-readout');
+  await expect(readout).toHaveAttribute('data-loading', 'false', { timeout: upTo(90_000) });
+  await expect(readout).toContainText('0 m');
+  await expect(readout).toContainText('°');
+  await page.screenshot({ path: `${SHOTS}/pin-on-the-sea.png` });
+});
