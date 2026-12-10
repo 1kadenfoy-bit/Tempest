@@ -20,6 +20,50 @@ import { drawCost, fly, move, pairSteps, settled, tap, type Runner, type StepRes
  * The mountains (Kaden, Dec 10): one mountain filling the screen at zoom 13.5,
  * the whole range around it at zoom 9: the zooms he uses most on a real day.
  */
+/** Whistler Peak (2,182 m) and Whistler Village at the bottom (about 670 m), for the pin drops (rule 16). */
+const PINS = {
+  peak: { name: 'peak', lng: -122.9569, lat: 50.0589 },
+  village: { name: 'village', lng: -122.9574, lat: 50.1163 },
+};
+
+/** Waits for the next time `ready()` holds after a change to one of the body's markers (or the time runs out); ms after `t0`. */
+function markAfter(t0: number, attrs: string[], ready: () => boolean, maxMs: number): Promise<number | null> {
+  return new Promise((resolve) => {
+    let done = false;
+    const end = (v: number | null) => { if (done) return; done = true; obs.disconnect(); clearTimeout(timer); resolve(v); };
+    const obs = new MutationObserver(() => { if (ready()) end(performance.now() - t0); });
+    obs.observe(document.body, { attributes: true, attributeFilter: attrs, subtree: true });
+    const timer = setTimeout(() => end(null), maxMs);
+  });
+}
+
+/**
+ * Drops the pin as a tap would, on the peak, in the village and on the peak
+ * again (its forecast already read): how soon the pin shows its value, how
+ * soon its whole forecast (chart, cards) is in, and the map's frames
+ * meanwhile. The pin goes back where it was after; nothing is saved.
+ */
+async function pinDrops(run: Runner, r: StepResult): Promise<void> {
+  const { S } = run;
+  const before = S.pin.get();
+  const drops: { where: string; shownMs: number | null; forecastMs: number | null; readout: string }[] = [];
+  run.rec.start();
+  for (const [where, p] of [['peak', PINS.peak], ['village', PINS.village], ['peak again', PINS.peak]] as const) {
+    const t0 = performance.now();
+    const readoutReady = () => document.querySelector('.pin-readout')?.getAttribute('data-loading') === 'false';
+    const shown = markAfter(t0, ['data-loading'], readoutReady, 30_000);
+    const forecast = markAfter(t0, ['data-series'], () => document.body.dataset.series === 'ready', 60_000);
+    S.pin.set({ lng: p.lng, lat: p.lat, kind: 'dropped', name: null });
+    const [shownMs, forecastMs] = await Promise.all([shown, forecast]);
+    drops.push({ where, shownMs: shownMs === null ? null : Math.round(shownMs), forecastMs: forecastMs === null ? null : Math.round(forecastMs), readout: document.querySelector('.readout-text')?.textContent?.trim() ?? '' });
+    await sleep(1500);
+  }
+  r.frames = run.rec.stop();
+  if (before) S.pin.set(before);
+  r.data = { drops };
+  r.notes.push(drops.map((d) => `${d.where}: shown ${d.shownMs ?? '—'} ms, forecast ${d.forecastMs ?? '—'} ms (${d.readout})`).join(' · '));
+}
+
 const MOUNTAINS = {
   /** Whistler and Blackcomb; out to the Garibaldi Ranges. */
   whistler: { peak: [-122.93, 50.07] as [number, number], range: [-122.85, 50.0] as [number, number], zoom: 11.5 },
@@ -213,6 +257,9 @@ export async function runTour(run: Runner): Promise<void> {
   });
 
   await run.step('Mountain to range', 'BC', (r) => mountainToRange(run, r, MOUNTAINS.whistler));
+
+  // A pin on Whistler's peak, then down in the village, then back on the peak (Kaden, Dec 10, rule 16).
+  await run.step('Pins at Whistler', 'BC', (r) => pinDrops(run, r));
 
   // Tilt into 3D and turn, then back to flat. With 3D off in the map panel,
   // it is switched on for this step only and switched back off after.

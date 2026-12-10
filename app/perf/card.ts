@@ -39,6 +39,16 @@ function rangeRows(st: StepResult | undefined, where: string): Row[] {
   ];
 }
 
+/** The pin dropped on Whistler's peak, in the village and on the peak again (rule 16). */
+function pinRows(st: StepResult | undefined): Row[] {
+  if (!st) return [];
+  const drops = (st.data.drops ?? []) as { where: string; shownMs: number | null; forecastMs: number | null }[];
+  return [
+    frameRow(st, 'Pins at Whistler'),
+    ...drops.map((d) => ({ what: `· pin: ${d.where}`, got: `shown ${d.shownMs === null ? 'not in 30 s' : `${d.shownMs} ms`} · forecast ${d.forecastMs === null ? 'not in 60 s' : s(d.forecastMs)}`, target: '', ok: null } as Row)),
+  ];
+}
+
 export function rows(r: TourResult): Row[] {
   const by = (n: string) => r.steps.find((x) => x.name === n);
   const open = by('Open')?.data as Record<string, number | undefined> | undefined;
@@ -58,6 +68,7 @@ export function rows(r: TourResult): Row[] {
     out.push(frameRow(by('Pan'), 'Pan'));
     out.push(frameRow(by('Pinch'), 'Pinch'));
     out.push(...rangeRows(by('Mountain to range'), 'Whistler'));
+    out.push(...pinRows(by('Pins at Whistler')));
     out.push(frameRow(by('Tilt 3D'), 'Tilt 3D'));
     const drag = by('Drag time')?.data as { steps?: number; drawn?: number; catchUpMs?: number | null } | undefined;
     out.push({ what: 'Drag time', got: drag?.steps ? `${drag.drawn}/${drag.steps} steps drawn · catch-up ${s(drag.catchUpMs)}` : '—', target: 'every step', ok: drag?.steps ? drag.drawn === drag.steps : null });
