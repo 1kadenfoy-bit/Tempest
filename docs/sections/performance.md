@@ -3,7 +3,9 @@
 How fast the app opens, how smooth it moves, and how quickly it answers, on
 Kaden's phones. The measuring round is done (Nov 27): the report and its
 ranked fix list are in `docs/reports/performance/report.md`, and the fixes
-are tasks in `docs/tasks/performance-fixes.md`, one chat each. A fix is made
+are tasks in `docs/tasks/performance-fixes.md`, one chat each. The first
+phone run with the stopwatch (Dec 10) is in
+`docs/reports/performance/speed-test-dec-10.md`; it added fix 14. A fix is made
 in the area that owns the part; read that area's guide and rules too.
 
 Read `docs/working.md` first. It covers the round with Kaden, recorded
