@@ -45,6 +45,7 @@ import { areaOf, setShownPlan, sideLabel, viewPlan, type PlanSource, type ViewPl
 import { addBorderLayers, clearBorder, recolourBorder, setBorder, setCoverageBorder } from '../map/source-border';
 import { satelliteBounds } from '../map/satellite';
 import { mapSettings } from '../map/map-settings';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 // The map fill: the app's own renderer, fed grid fields for the view and
 // the cursor's step. Fields come from the store first, then the adapter.
@@ -477,7 +478,7 @@ function typeInView(sh: NonNullable<LineResult['share']>): void {
   app.scheduleDetails();
 }
 
-export function packLattice(grid: NodeData) {
+function packLatticeUntimed(grid: NodeData) {
   const nl = PROFILE_LEVELS.length;
   const row = nl + 1;
   const data = new Float32Array(grid.profiles.length * row * 2);
@@ -576,7 +577,7 @@ function applyLines(res: LineResult | null, freezing?: [number, number]): LineRe
  * a long pan does not fire request after request at the point API (it has a
  * per-minute limit); the release fetches what is new.
  */
-export async function updateFills(moving = false) {
+async function updateFillsUntimed(moving = false) {
   if (!S.mapReady) return;
   S.air.update(S.active.id === airQuality.id, S.cursor.time ?? null, moving);
   if (S.active.frames) {
@@ -662,6 +663,7 @@ export async function updateFills(moving = false) {
     // The run the map shows, for tests (e2e/new-run.spec.ts).
     document.body.dataset.fillRun = `${main.id}@${main.run.referenceTime.toISOString()}`;
     // In view: the rates on screen, heaviest first; each from the model shown there.
+    const cellsT0 = stopwatch.start();
     const cells: ViewSample['cells'] = [];
     got.forEach(({ field }, p) => {
       const { src, req } = kept[p]!;
@@ -678,6 +680,7 @@ export async function updateFills(moving = false) {
         }
       }
     });
+    stopwatch.stop('Precipitation: list what is in view', cellsT0);
     S.view = { ...S.view, cells };
     app.scheduleDetails();
     void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err));
@@ -992,3 +995,7 @@ async function precipLineOut(plan: ViewPlan, mine: number, cachedOnly: boolean) 
   if (res?.share) typeInView(res.share);
   groundAhead(plan, vars);
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const updateFills = (moving = false): Promise<void> => stopwatch.wait('Weather on the map: one update, start to end', updateFillsUntimed(moving));
+export const packLattice = stopwatch.timed('Temperature: pack for the graphics chip', packLatticeUntimed);

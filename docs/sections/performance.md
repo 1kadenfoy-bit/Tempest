@@ -9,13 +9,71 @@ in the area that owns the part; read that area's guide and rules too.
 Read `docs/working.md` first. It covers the round with Kaden, recorded
 weather, the preview address and the checks.
 
+## The speed test on the phone (Dec 10)
+
+Kaden's phone runs it on the preview address (or the live app), on live
+weather, with his own setup. Add one of these to the address:
+
+| Address | What it runs | About |
+| --- | --- | --- |
+| `?perf` | the load, then the world tour: over BC (pan, pinch, tilt, drag the time, play, every layer, every panel: the same parts as the Nov 27 report), then out to the globe, round it, the layers on the globe, into the Alps (pan, a layer), across the 180° line east of New Zealand, back to BC, and fifteen quiet seconds | 5 to 6 minutes |
+| `?perf=features` | the load, then the feature check | 4 to 5 minutes |
+| `?perf=all` | both | about 10 minutes |
+| `?perf=cost`, `?perf=load` | the load and one still frame; the load only (the build machine's runs) | |
+
+- **The screen stays on** (Kaden, Dec 10). The test asks the phone to keep
+  the screen on (Screen Wake Lock: Safari 16.4 and later, and in the installed
+  app since iOS 18.4), asks again whenever the phone lets go, and will not
+  start until it has it: if the phone refuses, a card asks for Auto-Lock to be
+  set to Never and waits for a tap on Start (`app/perf/wake.ts`, `run.ts`).
+  A part during which the page was hidden anyway is marked "interrupted" on
+  the card and in the numbers.
+- **Live weather, politely.** Before each new place the test waits until the
+  point service calls of the last minute are under 250 (the server allows
+  600; the app keeps itself under 500). Each part records its point service
+  requests, any time the app held a request back for the free limit, and what
+  the app said under the time chart (a layer that did not load).
+- **The stopwatch** (`core/perf/stopwatch.ts`): on only with `?perf`. It times
+  the app's own steps (terrain heights, rain or snow at height, wind, mountain
+  shadows, the night side, Auto by area, the weather files, the time chart,
+  the details) as busy time on the main processor, and downloads and holds
+  as waits. `app/perf/frame-timing.ts` times each map frame from the outside
+  (the whole frame, MapLibre's drawing, each of the app's drawing layers);
+  the glow's copy is timed in `app/map/bloom.ts`. The graphics chip's own time
+  cannot be read on the phone: it shows only where the processor waits for it.
+  For each freeze over 0.1 s the recorder lists what ran inside it, and how
+  much of it the stopwatch covers ("untimed" is the browser's own work or a
+  step not yet timed).
+- **The feature check** (`app/perf/features.ts`): at North Shore tilted in 3D
+  and over North America on the globe, each feature that is on is switched
+  off and each extra that is off is switched on, one at a time, and put back:
+  the still frame before and after (the processor's part, and the time
+  between frames, which cannot read below one screen refresh), a two-second
+  pan, and the time until the map settles. A second pass with the glow off
+  repeats the still frames, since the glow alone can hide the others' cost
+  behind the screen refresh. Nothing is saved.
+- **The results card** shows the targets, the feature table and "where the
+  time went" for every part. **Save file** hands the full numbers to the
+  share sheet as a file (`tempest-speed-<date>.json`); **Copy numbers** puts
+  them on the clipboard.
+- **The hooks in other areas' files** are one line each and do nothing
+  unless `?perf` is on: a function wrapped with `stopwatch.timed(...)` at the
+  bottom of its file, or a `stopwatch.start()` / `stopwatch.stop(...)` pair.
+  Keep them when you change those steps, so the next run still names them.
+
+On the build machine (`node tools/perf/tour.mjs --url='http://localhost:4173/?perf=all'`)
+the forecast map files are not reachable, so it runs on a recorded set
+(`--weather=recorded`, `--weather=everywhere`...): the world part's flights and
+frames are timed, but the Alps and the 180° line have no recorded weather.
+
 ## Its files
 
 The exact list is `performance` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| The `?perf` test mode (the tour and the results card) | `app/perf/` |
+| The `?perf` test mode (the tour, the feature check, the results card) | `app/perf/` |
+| The stopwatch (core, no UI; on only with `?perf`) | `core/perf/` |
 | Build-machine tour, feature-by-feature runs, profiles | `tools/perf/` |
 | The lasting check (a browser test with budgets) | `e2e/perf.spec.ts` |
 | Reports | `docs/reports/performance/` |

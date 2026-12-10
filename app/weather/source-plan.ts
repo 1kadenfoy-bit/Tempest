@@ -22,6 +22,7 @@ import {
 import { formatDistance } from '../../core/units/format';
 import { catalogue } from '../data/catalogue';
 import { modelChoice, runFor } from '../data/forecast';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 /** One model on screen: its run, the step it shows for the cursor's time, and its index in the mask. */
 export interface PlanSource {
@@ -81,7 +82,7 @@ let last: { key: string; plan: ViewPlan } | null = null;
  * panning margin). `forProfile`: the node layers read each model's height
  * data (GDPS's own 3-hourly files); the grids read the surface files.
  */
-export function viewPlan(layer: LayerSlots, when: Date, box: Box, forProfile: boolean): ViewPlan {
+function viewPlanUntimed(layer: LayerSlots, when: Date, box: Box, forProfile: boolean): ViewPlan {
   const choice = modelChoice(layer);
   const hand = choice in REGISTRY ? (choice as ModelId) : null;
   const steps = S.timeline.steps;
@@ -210,3 +211,6 @@ export function placeNote(plan: ViewPlan | null, box: Box, layerId = '', labelle
   if (named.length < 2) return '';
   return sourcesLine({ ...plan, sources: plan.sources.filter((x) => named.includes(x.id)) });
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const viewPlan = stopwatch.timed('Auto by area: plan the screen', viewPlanUntimed);

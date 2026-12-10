@@ -14,6 +14,7 @@
 // theme changes, never while the map is at rest.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { MERCATOR_LAT, nightGrid } from './solar';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const SOURCE = 'sun-night-globe';
 export const NIGHT_GLOBE_LAYER = 'sun-night-globe';
@@ -74,6 +75,7 @@ class NightGlobe {
     const key = `${Math.round(want.time.getTime() / STEP_MS)}|${want.colour}`;
     if (key === this.drawn) return;
     const grid = nightGrid(new Date(Math.round(want.time.getTime() / STEP_MS) * STEP_MS), SIZE, SIZE);
+    const t0 = stopwatch.start();
     const [r, g, b] = rgbOf(want.colour);
     const canvas = this.canvas ??= Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
     const ctx = canvas.getContext('2d')!;
@@ -85,6 +87,7 @@ class NightGlobe {
     // Handed over as it is: MapLibre copies the canvas into its texture, with no picture file encoded and read back.
     const src = map.getSource(SOURCE) as { updateImage?: (o: { image: HTMLCanvasElement }) => void } | undefined;
     src?.updateImage?.({ image: canvas });
+    stopwatch.stop('Night side: make the picture', t0);
     this.drawn = key;
   }
 }

@@ -50,3 +50,16 @@
   font: var(--type-body);
   font-family: var(--font-body);
 }
+
+/* The start card (when the phone will not keep the screen on), the parts of
+   the results: headings, the smaller tables, the warnings. */
+.perf-start-card { bottom: auto; }
+.perf-text { font: var(--type-body); font-family: var(--font-body); margin: 8px 0 0; }
+.perf-head { font: var(--type-body); font-family: var(--font-body); font-weight: 600; margin-top: 16px; }
+.perf-warn { font: var(--type-caption); font-family: var(--font-body); color: var(--warning); margin-top: 6px; }
+.perf-small { font: var(--type-micro); font-family: var(--font-body); }
+.perf-small td:first-child { white-space: normal; }
+.perf-part td { color: var(--ink); font-weight: 600; padding-top: 8px; }
+.perf-part td:first-child { color: var(--ink); }
+.perf-cols td { color: var(--ink-3); }
+.perf-dim { color: var(--ink-3); }

@@ -20,6 +20,7 @@ import { openSummaryFrom } from '../summary/wiring';
 import { mapSourceLine } from './map-source';
 import { areaOf, placeNote, shownPlan, visibleSources } from '../weather/source-plan';
 import { handOutside, shownBox } from '../data/forecast';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 // Point details (v8 06/07, 15/16, 20/21): the subject, the layer's cards in the
 // standard order, In view, and the footer with Layer settings.
@@ -29,7 +30,7 @@ export function scheduleDetails() {
   if (detailsFrame || S.sheet?.get() !== 'up') return;
   detailsFrame = requestAnimationFrame(() => { detailsFrame = 0; renderDetails(); });
 }
-export function renderDetails() {
+function renderDetailsUntimed() {
   const box = document.querySelector<HTMLElement>('.details');
   const t = S.cursor.time;
   const p = S.pin?.get();
@@ -156,3 +157,6 @@ export function openLayerSettings(origin: HTMLElement) {
   body.append(note);
   openPanel({ origin, icon: icons.gear, title: `${layer.title} settings`, caption: 'Remembered on this phone', body });
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const renderDetails = stopwatch.timed('Details: update', renderDetailsUntimed);

@@ -8,9 +8,10 @@ import { PROFILE_LEVELS } from '../../core/vocabulary';
 import type { WindLattice } from '../../render/grid-gl/terrain-wind-layer';
 import type { NodeData } from '../data/profile-source';
 import type { Mosaic } from './elevation';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 /** Each node's wind profile at the step, levels with missing wind borrowing the next level up. */
-export function nodeProfiles(grid: NodeData): WindProfile[] {
+function nodeProfilesUntimed(grid: NodeData): WindProfile[] {
   return grid.profiles.map((p, n) => {
     const v = grid.values[n] ?? {};
     const nl = PROFILE_LEVELS.length;
@@ -35,7 +36,7 @@ export function windComplete(profiles: WindProfile[]): boolean {
   return profiles.every((p) => Number.isFinite(p.u10) && Array.from(p.u).every(Number.isFinite));
 }
 
-export function packWind(grid: NodeData, profiles: WindProfile[]): WindLattice {
+function packWindUntimed(grid: NodeData, profiles: WindProfile[]): WindLattice {
   const nl = PROFILE_LEVELS.length;
   const row = nl + 1;
   const data = new Float32Array(profiles.length * row * 4);
@@ -51,7 +52,7 @@ export function packWind(grid: NodeData, profiles: WindProfile[]): WindLattice {
 }
 
 /** The model's ground under the mosaic: the terrain smoothed over one model cell. */
-export function modelGround(m: Mosaic, gridKm: number): Float32Array {
+function modelGroundUntimed(m: Mosaic, gridKm: number): Float32Array {
   const midY = (m.merc[1] + m.merc[3]) / 2;
   const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * midY)));
   const metresPerPixel = ((m.merc[2] - m.merc[0]) * 40_075_016 * Math.cos(lat)) / m.width;
@@ -82,7 +83,7 @@ export interface ScreenWindCell { lon: number; lat: number; gust: number; dir: n
  * The wind on a grid over the screen (one value per `step` pixels). `unproject`
  * turns a screen point into its place.
  */
-export function screenWind(grid: NodeData, profiles: WindProfile[], m: Mosaic, ground: Float32Array, width: number, height: number, unproject: (x: number, y: number) => { lng: number; lat: number }, step = 24): ScreenWindCell[] {
+function screenWindUntimed(grid: NodeData, profiles: WindProfile[], m: Mosaic, ground: Float32Array, width: number, height: number, unproject: (x: number, y: number) => { lng: number; lat: number }, step = 24): ScreenWindCell[] {
   const cols = Math.ceil(width / step) + 1, rows = Math.ceil(height / step) + 1;
   const cells: ScreenWindCell[] = [];
   const lon0 = grid.lons[0]!, lon1 = grid.lons[grid.lons.length - 1]!, lat0 = grid.lats[0]!, lat1 = grid.lats[grid.lats.length - 1]!;
@@ -131,7 +132,7 @@ export interface MercatorWind {
  * Cells with no wind (off the model's grid or the terrain picture) take the
  * nearest known one, so the streaks never stop dead at an edge.
  */
-export function mercatorWind(grid: NodeData, profiles: WindProfile[], m: Mosaic, ground: Float32Array, box: [number, number, number, number], size = 48): MercatorWind | null {
+function mercatorWindUntimed(grid: NodeData, profiles: WindProfile[], m: Mosaic, ground: Float32Array, box: [number, number, number, number], size = 48): MercatorWind | null {
   const x0 = mercX(box[0]), x1 = mercX(box[2]), y0 = mercY(box[3]), y1 = mercY(box[1]);
   const cols = size, rows = size;
   const u = new Float32Array(cols * rows).fill(NaN), v = new Float32Array(cols * rows).fill(NaN);
@@ -178,3 +179,10 @@ function fillGaps(u: Float32Array, v: Float32Array, cols: number, rows: number):
     if (!missing) return;
   }
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const nodeProfiles = stopwatch.timed('Wind: profiles at each point', nodeProfilesUntimed);
+export const packWind = stopwatch.timed('Wind: pack for the graphics chip', packWindUntimed);
+export const modelGround = stopwatch.timed('Wind: model ground smoothing', modelGroundUntimed);
+export const screenWind = stopwatch.timed('Wind: list what is in view', screenWindUntimed);
+export const mercatorWind = stopwatch.timed('Wind: field for the streaks', mercatorWindUntimed);

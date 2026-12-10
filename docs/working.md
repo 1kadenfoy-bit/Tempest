@@ -122,9 +122,11 @@ version at:
 **Pictures.** Playwright screenshots at 390 × 844, compared with
 `design/v8/png` where a v8 screen exists.
 
-**Speed.** `?perf` on the address runs the speed tour and shows a results card
-(`docs/reports/performance/`). Run it before and after any change to the map,
-the weather layers or loading, and add `&off=<feature>` to compare.
+**Speed.** `?perf` on the address runs the speed tour (over BC, then round the
+world) and shows a results card with where the time went; `?perf=features`
+times each map feature on its own, `?perf=all` both
+(`docs/sections/performance.md`). Run it before and after any change to the
+map, the weather layers or loading, and add `&off=<feature>` to compare.
 
 ## Lessons (what broke before)
 

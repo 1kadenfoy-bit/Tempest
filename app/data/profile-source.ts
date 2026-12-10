@@ -16,6 +16,7 @@ import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeri
 import { sampleNative, type NativeBox } from '../../render/openmeteo-starter';
 import { coveringRanges, readBoxFast } from '../../render/openmeteo-starter/om-reader';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const MINUTELY = /minutely/i;
 /**
@@ -129,7 +130,7 @@ export class ProfileSource {
     // The run's own hours only (the map never shows the past); kept on the phone until the next run.
     const span: [Date, Date] = [run.validTimes[0]!, run.validTimes[run.validTimes.length - 1]!];
     try {
-      const got = await this.once(key, () => fetchApiSeries(run.model, run.referenceTime, vars, list, run.validTimes, cachedFetch(run.referenceTime), span));
+      const got = await this.once(key, () => stopwatch.wait('Forecast points: download', fetchApiSeries(run.model, run.referenceTime, vars, list, run.validTimes, cachedFetch(run.referenceTime), span)));
       got.forEach((s, n) => {
         const k = nodeKey(run, list[n]!.lat, list[n]!.lon);
         const old = this.nodes.get(k);
@@ -250,18 +251,18 @@ export class ProfileSource {
         for (const p of ask) for (const v of lacking) this.asking.set(slot(p, v), own);
         void own.then(() => { for (const p of ask) for (const v of lacking) if (this.asking.get(slot(p, v)) === own) this.asking.delete(slot(p, v)); });
         await Promise.all([mine, ...waits]);
-        const api = fromSeries();
+        const api = stopwatch.time('Forecast points: assemble', fromSeries);
         if (api) return api;
         break;
       } catch (err) {
         this.apiFailed(err);
         const wait = this.minuteWait(err);
         if (wait === null) break;
-        await new Promise((res) => setTimeout(res, wait));
+        await stopwatch.wait('Point service: held back for the free limit', new Promise((res) => setTimeout(res, wait)));
       }
     }
     // 4. The map files, this hour only
-    const box = await this.fileBox(run, t, places, vars).catch(() => null);
+    const box = await stopwatch.wait('Forecast points: from the map files instead', this.fileBox(run, t, places, vars).catch(() => null));
     const fromFiles = box && fromBox(box);
     if (fromFiles) return fromFiles;
     // 5. A saved area that covers part of the view

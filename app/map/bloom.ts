@@ -5,6 +5,7 @@ import { S } from '../state';
 import { tuning } from './tuning';
 import type { Theme } from '../theme/tokens';
 import { onWeatherCover, weatherCover } from './grey-map';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 /**
  * How much of the bloom each theme takes. On the light theme nearly the whole map is
@@ -53,7 +54,9 @@ export function setupBloom(): void {
     const src = map.getCanvas();
     const w = Math.max(1, Math.round(src.width / SHRINK)), h = Math.max(1, Math.round(src.height / SHRINK));
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
+    const t0 = stopwatch.start();
     try { g.drawImage(src, 0, 0, w, h); } catch { /* the picture was not available this frame */ }
+    stopwatch.stop('Frame: glow copy', t0);
   };
   // `render` fires after each frame is drawn, so the copy is of that same frame.
   // Pages without the app's settings (the effects and phone test pages) use the dark theme.

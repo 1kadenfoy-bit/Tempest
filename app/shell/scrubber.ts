@@ -9,6 +9,7 @@ import type { WindowSummary } from '../../layers/contract';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { fitCanvas } from './dom';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 export interface ScrubberLayer {
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, start: Date, end: Date): void;
@@ -206,7 +207,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   let frame = 0;
   const schedule = () => {
     if (frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; render(); });
+    frame = requestAnimationFrame(() => { frame = 0; stopwatch.time('Time chart: draw', render); });
   };
   cursor.subscribe(schedule);
   addEventListener('resize', schedule);

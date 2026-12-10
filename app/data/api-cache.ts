@@ -8,6 +8,7 @@
 // newer one is stored. Only successful answers are kept.
 
 import { ApiLimitError } from '../../adapters/openmeteo-api/point-series';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const CACHE = 'tempest-api-v1';
 
@@ -76,7 +77,7 @@ async function spend(weight: number, maxWaitMs = 90_000) {
   log = log.filter(([t]) => t > now - 3_600_000);
   const wait = waitFor(weight, log, now);
   if (wait > maxWaitMs) throw new ApiLimitError('Hourly API request limit nearly reached (counted on this phone)', new Date(now + wait));
-  if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+  if (wait > 0) await stopwatch.wait('Point service: held back for the free limit', new Promise((res) => setTimeout(res, wait)));
   log.push([clockNow(), weight]);
   try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch { /* storage unavailable */ }
 }
