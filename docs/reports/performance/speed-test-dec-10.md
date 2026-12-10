@@ -1,4 +1,4 @@
-# Speed test on the phone, Dec 10, 2026: the tour
+# Speed test on the phone, Dec 10, 2026: the tour and the feature check
 
 Kaden's iPhone 12, Safari in the browser (not the Home Screen app), iOS 18.7,
 live weather, `?perf` on the preview of the speed-test round. One run, 17:53
@@ -27,11 +27,10 @@ not worked out from the build machine.
 3. **Three single frames inside MapLibre's own drawing were very long:**
    4.4 s when zooming out to the globe, 0.49 s during the time drag and 0.30 s
    on the first avalanche picture. MapLibre drew them, not the app's code. The
-   feature check (`?perf=features`) will show which feature is behind them.
+   feature check found a related one on the globe (see below, fix 15).
 4. **A still frame still takes 26 ms** (27 ms on Nov 27), of which the main
-   processor uses only 3 ms. The rest is the graphics chip, and the glow's
-   copy makes the processor wait for it (fix 1). The feature check will
-   measure the glow on its own.
+   processor uses only 3 ms. The feature check shows the glow is the cause:
+   with it off, a frame takes 17 ms, the screen's own limit (fix 1).
 5. **Taps, opening, play and doing nothing pass.** Everything loaded in 3.7
    s; taps answered in 0.02 to 0.06 s (the details sheet in 0.21 s); play
    drew 14 of 14 steps; untouched, the map drew nothing and downloaded
@@ -104,8 +103,8 @@ helps only with steps already downloaded.
   part on screen would save more.
 - **Fix 2 (rain or snow) stays the first fix for BC.** It causes almost half
   the stops there.
-- **Fix 1 (the glow)** waits for the feature check's glow-off numbers on the
-  phone.
+- **Fix 1 (the glow)** is confirmed by the feature check below: it is the
+  one big cost of every frame.
 - **Fixes 3, 4 and 10** (shadows, terrain heights, wind smoothing) are
   confirmed but smaller: up to 0.06 s, 0.09 s and 0.11 s each.
 - **To check:** radar drew no picture within 15 s in this run (it took 0.3 to
@@ -114,9 +113,86 @@ helps only with steps already downloaded.
 - **To find with the feature check:** the long MapLibre frames on the globe
   and on the first avalanche picture.
 
+## The feature check (`?perf=features`, 18:01 UTC)
+
+The same phone, the same settings and full speed (Yardstick 8 ms). File:
+`data/phone-iphone12-safari-dec10-features.json`. Each feature was switched
+on its own, tilted over the North Shore and on the globe, and put back. The
+test measured how long one still frame takes and panned for 2 s. The screen
+stayed on. The page was hidden for 68 s before the test started, not during
+it.
+
+### The glow is the one big cost of every frame
+
+| One still frame | Glow on | Glow off |
+| --- | --- | --- |
+| Tilted over BC | 25–27 ms (37–40 fps at most) | **17 ms**: every refresh of the screen |
+| Globe | 31 ms (32 fps at most) | **17 ms** |
+
+With the glow off, every frame reaches the screen's limit of 60 a second,
+and it stays there when any other single feature is switched on or off, with
+one exception:
+
+| With the glow off, switched on | One still frame |
+| --- | --- |
+| 3D clouds | 17 → 23 ms (with the glow on: 25 → 39 ms) |
+| Everything else (haze, 3D terrain, 3D buildings, sun, mountain shadows, satellite, water, terrain zones, hillshade, contours, labels, weather colours, the two lines, 3D wind streaks; on the globe also the night side) | 17 → 17 ms |
+
+Most features make no difference to one frame. The glow and the clouds do.
+This confirms fix 1 (the glow drawn on the graphics chip) as the largest gain
+for smooth movement, and fix 13 (the clouds).
+
+### Switching a feature
+
+Most switches finish in 0.1 s. The slow ones keep the main thread busy:
+
+| Switched | BC | Globe |
+| --- | --- | --- |
+| Rain/snow line on | 0.43 s (0.38 s of work) | 0.25 s |
+| Freezing line on | 0.47 s (0.41 s of work) | 0.26 s |
+| Mountain shadows off | 0.29 s (0.15 s of work) | — |
+| 3D terrain off | 0.63 s (map pieces reloading) | — |
+| Satellite ground on | 0.77 s (pictures downloading) | — |
+
+### Panning, feature by feature, is drowned out
+
+The 2 s pans ranged from 4 to 25 frames a second with no pattern by feature.
+In almost every one, the longest stop was rain or snow at height. It ran 84
+times during the BC part, 15.7 s in all, up to 0.41 s at a time, longer than
+in the tour. Until fix 2 is made, a feature's effect on panning cannot be
+told apart from it. Fix 2 matters more than the tour alone showed.
+
+### New on the globe: frames that stop outside the drawing
+
+Once the weather files had arrived, panning the globe ran at about 15 frames
+a second, with stops of 0.25 to 0.5 s. The freezes from fitting weather files
+to the grid came first (up to 3.6 s, fix 14). In each later stop one frame
+took about 82 ms, almost none of it MapLibre's drawing or the app's own
+layers (1–2 ms). The time is spent inside the map library's frame, before it
+draws. Likely places: updating which map pieces cover the globe, or placing
+labels. Switching labels off did not remove it, so it is probably not labels.
+Around it ran the zoomed-out rain or snow line (20–100 ms), "Auto by area:
+plan the screen" (about 30 ms) and the precipitation list (7–35 ms).
+The 4.4 s frame from the tour (zooming out to the globe) is likely the same
+place. It is not caught here, because the feature check jumps the camera
+instead of flying it.
+
+## What this changes in the fix list (both runs)
+
+| Order | Fix | What the phone showed |
+| --- | --- | --- |
+| 1 | **14. Weather file to the grid, off the main thread** (new) | Globe and long jumps: stops of 2 to 6 s |
+| 2 | **2. Rain or snow at height, off the main thread** | BC: almost every stop while moving, 0.1–0.7 s; drowns out everything else |
+| 3 | **1. The glow on the graphics chip** | Every frame: 25–31 ms → 17 ms with it off |
+| 4 | **15. Find the slow frames on the globe** (new) | 82 ms frames while panning the globe, 4.4 s zooming out |
+| 5 | 13. The clouds | +6 ms a frame (+14 ms with the glow) |
+| then | 3, 4, 10 (shadows, terrain heights, wind smoothing), 5 (time slider), the rest | Smaller: up to 0.06–0.11 s each |
+
+Also still to check: radar drew no picture within 15 s in the tour.
+
 ## Still to run
 
-- `?perf=features` on the phone: each feature's cost, tilted over BC and on
-  the globe, and the glow on its own.
 - A second `?perf` run on another day, to see how much the BC numbers move
   with the weather.
+- After fixes 14, 2 and 1: `?perf` and `?perf=features` again, compared with
+  these files.

@@ -25,12 +25,12 @@ is fine across different lines of this table.
 
 | Order | Maps | Weather on the map | Data | App start and timers (`app/main.ts`) | Effects |
 | --- | --- | --- | --- | --- | --- |
-| 1st | **1. The glow** (biggest gain) | 2. Rain or snow height | **14. Weather file to the grid, off the main thread** (Dec 10: the globe's 2–6 s freezes) | | |
+| 1st | **1. The glow** (every frame: 25–31 ms → 17 ms without it, Dec 10) | 2. Rain or snow height | **14. Weather file to the grid, off the main thread** (Dec 10: the globe's 2–6 s freezes) | | |
 | 2nd | 3. Mountain shadows | 7. Retry a failed layer | 6. No silent 90 s wait, then 9. Read variables together | 8. Weather starts with the map | 13. Clouds' cost |
 | 3rd | 4. One terrain-height reader | 10. Wind smoothing | 12. Installed app's first start | 5. Time slider draws what it has | |
-| 4th | | | | 11. No redraws while untouched | |
+| 4th | 15. Slow frames on the globe | | | 11. No redraws while untouched | |
 
-Model: **Opus, high effort**, for 1 to 4, 13 and 14 (work done off the main thread
+Model: **Opus, high effort**, for 1 to 4 and 13 to 15 (work done off the main thread
 or on the graphics chip; easy to get subtly wrong). **Sonnet** for the rest.
 
 After 1 to 4, run the `?perf` tour on the iPhone again and compare with the
@@ -107,3 +107,10 @@ Each line after the number is what to paste after the starter prompt.
   zoomed out, the "mean" version walks every point of a global model: work
   only over the part on screen. Check with `?perf` on the phone: "Turn the
   globe" and "Back to BC" should have no stop over 0.2 s from this step.
+- [ ] **15. Find the slow frames on the globe** (Maps, Opus). Added Dec 10
+  from the feature check (docs/reports/performance/speed-test-dec-10.md):
+  panning the globe, frames of about 82 ms, almost none of it MapLibre's
+  drawing or the app's layers; and one 4.4 s frame zooming out to the globe.
+  Time the parts of MapLibre's frame before it draws (which pieces cover the
+  globe, label placement, terrain) with `?perf`, find the cause, and fix it
+  without changing the look. Labels off did not remove it.
