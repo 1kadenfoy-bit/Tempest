@@ -7,7 +7,7 @@
 // puts them on the clipboard as text, to paste into the chat.
 import './perf.css';
 import type { FrameStats } from './frames';
-import type { StepResult, TourResult } from './run';
+import { dropKept, type StepResult, type TourResult } from './run';
 
 const s = (ms: number | undefined | null) => (typeof ms === 'number' ? `${(ms / 1000).toFixed(1)} s` : '—');
 const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
@@ -185,6 +185,9 @@ export function showCard(r: TourResult): void {
   const browser = /CriOS|Chrome/.test(r.userAgent) ? 'Chrome' : /Safari/.test(r.userAgent) ? 'Safari' : 'browser';
   const cut = r.steps.filter((x) => x.interruptedSeconds);
   const warn = [
+    r.reloadedAfter ? (r.done
+      ? 'The phone reloaded the page after the test finished (most likely it ran out of memory). These are the results it kept.'
+      : `The phone reloaded the page during the test, after "${r.reloadedAfter}" (most likely it ran out of memory). These are the results it kept up to there; that is a finding in itself.`) : '',
     cut.length ? `Interrupted (the screen was off or another app was up): ${cut.map((x) => x.name).join(', ')}. Don't trust those parts.` : '',
     !r.screenOn.held ? 'The phone would not keep the screen on by itself for this run.' : r.screenOn.dropped ? `The phone let go of keeping the screen on ${r.screenOn.dropped} time(s); the test asked again.` : '',
     r.frameTiming && !r.frameTiming.whole ? 'The map\'s frames could not be timed in this version.' : '',
@@ -207,8 +210,9 @@ export function showCard(r: TourResult): void {
     const b = e.currentTarget as HTMLButtonElement;
     try { await navigator.clipboard.writeText(asText(r)); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
   });
-  card.querySelector('.perf-again')!.addEventListener('click', () => location.reload());
-  card.querySelector('.perf-close')!.addEventListener('click', () => card.remove());
+  // The kept copy (run.ts, keptResult) goes when the card is closed or the test run again.
+  card.querySelector('.perf-again')!.addEventListener('click', () => { dropKept(); location.reload(); });
+  card.querySelector('.perf-close')!.addEventListener('click', () => { dropKept(); card.remove(); });
   document.body.append(card);
 }
 

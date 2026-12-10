@@ -54,6 +54,15 @@ export function startPerf(S: AppState): PerfState {
 
 async function run(S: AppState, state: PerfState, mode: string, frameTiming: () => { whole: boolean; drawing: boolean } | undefined): Promise<void> {
   const [{ Runner }, tour, card] = await Promise.all([import('./run'), import('./tour'), import('./card')]);
+  // The phone reloaded the page during or after the last test (Safari, out of memory): its results, not a new test.
+  const kept = (await import('./run')).keptResult();
+  if (kept) {
+    const last = kept.steps[kept.steps.length - 1]?.name ?? 'the start';
+    kept.reloadedAfter = kept.done ? 'the end' : last;
+    state.tour = kept;
+    card.showCard(kept);
+    return;
+  }
   const runner = new Runner(S, state);
   const ft = frameTiming();
   if (ft) runner.result.frameTiming = ft;
