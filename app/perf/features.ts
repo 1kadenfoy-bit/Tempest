@@ -70,7 +70,12 @@ function tuned(name: string, key: 'bloom' | 'haze', views: View[]): Feature {
 
 /** One of the Map panel's feature switches, held for the moment (not saved). */
 function held(name: string, id: 'clouds' | 'wind' | 'snowLine' | 'freezingLine', views: View[]): Feature {
-  return { name, views, canAdd: true, on: () => features.get(id), set: (_S, on) => features.hold(id, on) };
+  return {
+    name, views, canAdd: true,
+    on: () => features.get(id),
+    // A hold keeps its first value: let go first (back to the saved choice), then hold only if that is not the one wanted.
+    set: (_S, on) => { features.hold(id, null); if (features.get(id) !== on) features.hold(id, on); },
+  };
 }
 
 /** 3D as the map panel sets it, without saving. */
@@ -170,8 +175,12 @@ export async function runFeatures(run: Runner): Promise<void> {
   threeD.buildings = S.prefs.buildings3d;
   const rows: FeatureRow[] = [];
   run.result.features = rows;
-  for (const view of Object.keys(VIEWS) as View[]) {
-    const list = FEATURES.filter((f) => f.views.includes(view) && (f.on(S) || f.canAdd));
+  // &views=bc or &views=globe, and &only=<words of feature names>, run part of the check (for finding a fault).
+  const q = new URLSearchParams(location.search);
+  const views = (Object.keys(VIEWS) as View[]).filter((v) => !q.get('views') || q.get('views')!.split(',').some((w) => v.toLowerCase().startsWith(w.toLowerCase())));
+  const only = q.get('only')?.toLowerCase().split(',').filter(Boolean);
+  for (const view of views) {
+    const list = FEATURES.filter((f) => f.views.includes(view) && (f.on(S) || f.canAdd) && (!only || f === FEATURES[0] || only.some((w) => f.name.toLowerCase().includes(w))));
     await run.step(`Features: ${view}`, 'Features', async (r) => {
       const waited = await run.politePause();
       if (waited) r.notes.push(`waited ${waited} s first for the forecast server's free limit`);

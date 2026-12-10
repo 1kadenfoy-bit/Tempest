@@ -51,7 +51,8 @@ weather, with his own setup. Add one of these to the address:
   between frames, which cannot read below one screen refresh), a two-second
   pan, and the time until the map settles. A second pass with the glow off
   repeats the still frames, since the glow alone can hide the others' cost
-  behind the screen refresh. Nothing is saved.
+  behind the screen refresh. Nothing is saved. `&views=bc` or `&views=globe`,
+  and `&only=<words of feature names>`, run part of it (for finding a fault).
 - **The results card** shows the targets, the feature table and "where the
   time went" for every part. **Save file** hands the full numbers to the
   share sheet as a file (`tempest-speed-<date>.json`); **Copy numbers** puts
