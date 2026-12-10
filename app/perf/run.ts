@@ -147,8 +147,9 @@ export async function drawCost(S: AppState, frames = 12): Promise<{ msPerFrame: 
       if (times.length > frames) {
         S.map.off('render', onRender);
         const gaps = times.slice(2).map((t, i) => t - times[i + 1]!).sort((a, b) => a - b);
-        const w = stopwatch.between(times[1]!, times[times.length - 1]! + 1).steps.find((x) => x.name === 'Frame: whole frame');
-        resolve({ msPerFrame: round(gaps[Math.floor(gaps.length / 2)]!, 1), cpuMs: w?.count ? round(w.ms / w.count, 1) : null, frames: gaps.length });
+        // The frames' own timings end just after their 'render' (the frame finishes after it): the ones after the first.
+        const cpu = stopwatch.ended('Frame: whole frame', times[1]!, performance.now() + 1).sort((a, b) => a - b);
+        resolve({ msPerFrame: round(gaps[Math.floor(gaps.length / 2)]!, 1), cpuMs: cpu.length ? round(cpu[Math.floor(cpu.length / 2)]!, 1) : null, frames: gaps.length });
         return;
       }
       S.map.triggerRepaint();

@@ -34,7 +34,7 @@ export const SWITCHES: Record<string, (map: MapLibreMap) => number> = {
   hillshade: (map) => hide(map, (l) => l.type === 'hillshade'),
   contours: (map) => hide(map, (l) => l.id.startsWith('contour')),
   /** The weather fills (precipitation, temperature, wind) on the map. */
-  fills: (map) => hide(map, (l) => ['precip-grid', 'temperature-grid', 'wind-grid'].includes(l.id)),
+  fills: (map) => hide(map, (l) => ['precip-grid', 'temperature-grid', 'wind-grid', 'temperature-ground', 'wind-ground', 'air-grid'].includes(l.id)),
 };
 
 /** Applies ?perf&off=...; returns what was switched off and how many map layers each touched. */

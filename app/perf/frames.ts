@@ -98,9 +98,7 @@ export class FrameRecorder {
   /** The map frames the stopwatch timed since the last look (each frame's whole time). */
   private collectFrames(t: number): void {
     if (!this.renderStart) return;
-    const w = stopwatch.between(this.renderStart, t);
-    const whole = w.steps.find((x) => x.name === 'Frame: whole frame');
-    if (whole && whole.count) for (let i = 0; i < whole.count; i++) this.frameMs.push(whole.ms / whole.count);
+    this.frameMs.push(...stopwatch.ended('Frame: whole frame', this.renderStart, t));
     this.renderStart = t;
   }
 

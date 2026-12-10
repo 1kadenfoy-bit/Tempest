@@ -147,6 +147,21 @@ export class Stopwatch {
     };
   }
 
+  /** Each whole timing of `name` that ended between two moments (its full length, not cut to them). */
+  ended(name: string, t0: number, t1: number): number[] {
+    const id = this.ids.get(name);
+    const out: number[] = [];
+    if (id === undefined) return out;
+    const n = Math.min(this.written, RING);
+    for (let i = 1; i <= n; i++) {
+      const k = (this.written - i) % RING;
+      const e = this.ringStart[k]! + this.ringMs[k]!;
+      if (e < t0) break;
+      if (e < t1 && this.ringName[k] === id) out.push(this.ringMs[k]!);
+    }
+    return out.reverse();
+  }
+
   /** Every step's numbers for one part (or all parts together), largest total first. */
   summary(part?: string): StepStats[] {
     const merged = new Map<number, Agg>();

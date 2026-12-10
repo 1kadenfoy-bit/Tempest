@@ -46,6 +46,18 @@ describe('stopwatch', () => {
     expect(w.coveredMs).toBe(50);
   });
 
+  it('gives each whole timing of a step that ended in a stretch, never a piece of one', () => {
+    const sw = new Stopwatch();
+    sw.on = true;
+    sw.record('Frame: whole frame', 0, 10); // ends 10: before
+    sw.record('Frame: whole frame', 15, 10); // ends 25: inside, though it began before 20
+    sw.record('Other', 26, 1);
+    sw.record('Frame: whole frame', 30, 12); // ends 42: inside
+    sw.record('Frame: whole frame', 45, 10); // ends 55: after
+    expect(sw.ended('Frame: whole frame', 20, 50)).toEqual([10, 12]);
+    expect(sw.ended('Missing', 0, 100)).toEqual([]);
+  });
+
   it('times waits until the promise settles, failed or not', async () => {
     const sw = new Stopwatch();
     sw.on = true;
