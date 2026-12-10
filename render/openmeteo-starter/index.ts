@@ -12,6 +12,7 @@ import {
   getProtocolInstance,
   type OmProtocolSettings,
 } from '@openmeteo/weather-map-layer';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 // Reader settings. Since M3 the app draws with its own renderer
 // (render/grid-gl); the starter library only reads the model files.
@@ -53,8 +54,8 @@ export async function readNativeBox(model: string, fileUrl: string, variables: s
   const reader = getProtocolInstance(settings).omFileReader;
   const values: Record<string, Float32Array> = {};
   for (const v of variables) {
-    const data = await reader.readVariable(fileUrl, v, ranges, undefined, { deltaTimeHours: stepHours, domain });
-    values[v] = Float32Array.from(data.values ?? []);
+    const data = await stopwatch.wait('Weather file: download and unpack', reader.readVariable(fileUrl, v, ranges, undefined, { deltaTimeHours: stepHours, domain }));
+    values[v] = stopwatch.time('Weather file: copy out', () => Float32Array.from(data.values ?? []));
   }
   return { model, ranges, values };
 }
@@ -66,7 +67,7 @@ export async function readNativeBox(model: string, fileUrl: string, variables: s
  * speckle from picking one model cell in ten; otherwise the model cells are
  * blended linearly, as before.
  */
-export function regridNative(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number, mean = false, missing = 0): Float32Array {
+function regridNativeUntimed(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number, mean = false, missing = 0): Float32Array {
   const grid = GridFactory.create(domainFor(box.model).grid, box.ranges);
   const src = box.values[variable];
   const [w, s, e, n] = bbox;
@@ -149,3 +150,6 @@ export { coveringRanges } from './om-reader';
 export function domainOutline(model: string): [number, number][] {
   return getDomainBoundary(domainFor(model)).map(([lon, lat]) => [lon, lat]);
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const regridNative = stopwatch.timed('Weather file: fit to the map grid', regridNativeUntimed);

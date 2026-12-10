@@ -1,0 +1,4307 @@
+{
+ "started": "2026-12-10T17:53:08.478Z",
+ "address": "?perf",
+ "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Mobile/15E148 Safari/604.1",
+ "screen": "390×699 @3x",
+ "standalone": false,
+ "isolated": false,
+ "clockStepMs": 1,
+ "setup": {
+  "layer": "precipitation",
+  "terrain3d": true,
+  "buildings3d": true,
+  "hillshade": true,
+  "contours": true,
+  "stations": true,
+  "mapSettings": {
+   "ground": "shaded",
+   "trails": true,
+   "trailNames": true,
+   "huts": true,
+   "camps": true,
+   "peaks": true,
+   "peakHeights": true,
+   "contours": true,
+   "smallRoads": true,
+   "skiLifts": false,
+   "parkBoundaries": false,
+   "regionBoundaries": true,
+   "municipalBoundaries": true,
+   "sun": true
+  },
+  "features": {
+   "clouds": false,
+   "wind": false,
+   "water": false,
+   "trees": false,
+   "savedDataWall": false
+  }
+ },
+ "steps": [
+  {
+   "name": "Open",
+   "group": "BC",
+   "notes": [],
+   "data": {
+    "html": 243,
+    "appStarted": 594,
+    "firstMap": 1685,
+    "mapComplete": 1690,
+    "pinForecast": 2476,
+    "firstWeather": 3680,
+    "everything": 3719
+   },
+   "t0": 7340,
+   "frames": {
+    "seconds": 3,
+    "fps": 59.8,
+    "low1": 52.6,
+    "worstMs": 19,
+    "mapDraws": 0,
+    "frameCpuMs": null,
+    "freezes": [],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 10342,
+   "timings": [
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 6,
+     "totalMs": 3598,
+     "maxMs": 1219,
+     "medianMs": 637,
+     "p95Ms": 1219
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 5,
+     "totalMs": 2933,
+     "maxMs": 1482,
+     "medianMs": 22,
+     "p95Ms": 1482
+    },
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 13,
+     "totalMs": 2878,
+     "maxMs": 341,
+     "medianMs": 254,
+     "p95Ms": 341
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 37,
+     "totalMs": 596,
+     "maxMs": 155,
+     "medianMs": 6,
+     "p95Ms": 115
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 37,
+     "totalMs": 328,
+     "maxMs": 143,
+     "medianMs": 3,
+     "p95Ms": 29
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 13,
+     "totalMs": 252,
+     "maxMs": 57,
+     "medianMs": 7,
+     "p95Ms": 57
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 99,
+     "maxMs": 99,
+     "medianMs": 99,
+     "p95Ms": 99
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 24,
+     "totalMs": 60,
+     "maxMs": 5,
+     "medianMs": 2,
+     "p95Ms": 4
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 52,
+     "maxMs": 52,
+     "medianMs": 52,
+     "p95Ms": 52
+    },
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 50,
+     "maxMs": 50,
+     "medianMs": 50,
+     "p95Ms": 50
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 37,
+     "totalMs": 36,
+     "maxMs": 6,
+     "medianMs": 1,
+     "p95Ms": 6
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 5,
+     "totalMs": 21,
+     "maxMs": 9,
+     "medianMs": 3,
+     "p95Ms": 9
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 18,
+     "maxMs": 18,
+     "medianMs": 18,
+     "p95Ms": 18
+    },
+    {
+     "name": "Mountain shadows: shrink heights",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 15,
+     "maxMs": 15,
+     "medianMs": 15,
+     "p95Ms": 15
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 6,
+     "totalMs": 12,
+     "maxMs": 4,
+     "medianMs": 2,
+     "p95Ms": 4
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 7,
+     "maxMs": 7,
+     "medianMs": 7,
+     "p95Ms": 7
+    }
+   ]
+  },
+  {
+   "name": "Yardstick",
+   "group": "BC",
+   "notes": [
+    "9 ms"
+   ],
+   "data": {
+    "ms": 9
+   },
+   "t0": 10846,
+   "t1": 10949,
+   "timings": []
+  },
+  {
+   "name": "Draw",
+   "group": "BC",
+   "notes": [
+    "one frame takes 26 ms flat, 26 ms tilted",
+    "of which the main processor 3 ms flat, 3 ms tilted"
+   ],
+   "data": {
+    "flat": {
+     "msPerFrame": 26,
+     "cpuMs": 3,
+     "frames": 11
+    },
+    "tilted": {
+     "msPerFrame": 26,
+     "cpuMs": 3,
+     "frames": 11
+    }
+   },
+   "t0": 11450,
+   "t1": 24241,
+   "timings": [
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 2,
+     "totalMs": 975,
+     "maxMs": 818,
+     "medianMs": 818,
+     "p95Ms": 818
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 647,
+     "maxMs": 216,
+     "medianMs": 192,
+     "p95Ms": 216
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 287,
+     "maxMs": 22,
+     "medianMs": 3,
+     "p95Ms": 13
+    },
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 4,
+     "totalMs": 235,
+     "maxMs": 86,
+     "medianMs": 63,
+     "p95Ms": 86
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 96,
+     "totalMs": 160,
+     "maxMs": 4,
+     "medianMs": 2,
+     "p95Ms": 3
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 135,
+     "maxMs": 56,
+     "medianMs": 41,
+     "p95Ms": 56
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 122,
+     "maxMs": 17,
+     "medianMs": 1,
+     "p95Ms": 7
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 91,
+     "maxMs": 70,
+     "medianMs": 11,
+     "p95Ms": 70
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 45,
+     "maxMs": 6,
+     "medianMs": 1,
+     "p95Ms": 3
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 6,
+     "totalMs": 43,
+     "maxMs": 22,
+     "medianMs": 6,
+     "p95Ms": 22
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 41,
+     "maxMs": 17,
+     "medianMs": 12,
+     "p95Ms": 17
+    },
+    {
+     "name": "Mountain shadows: shrink heights",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 26,
+     "maxMs": 12,
+     "medianMs": 10,
+     "p95Ms": 12
+    },
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 4,
+     "totalMs": 21,
+     "maxMs": 20,
+     "medianMs": 1,
+     "p95Ms": 20
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 6,
+     "totalMs": 13,
+     "maxMs": 9,
+     "medianMs": 1,
+     "p95Ms": 9
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 13,
+     "totalMs": 11,
+     "maxMs": 7,
+     "medianMs": 0,
+     "p95Ms": 7
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 3,
+     "maxMs": 1,
+     "medianMs": 1,
+     "p95Ms": 1
+    }
+   ],
+   "pointService": {
+    "requests": 2,
+    "calls": 92.4
+   }
+  },
+  {
+   "name": "Pan",
+   "group": "BC",
+   "notes": [],
+   "data": {
+    "settleMs": null
+   },
+   "t0": 24752,
+   "frames": {
+    "seconds": 4.1,
+    "fps": 15.6,
+    "low1": 3.1,
+    "worstMs": 324,
+    "mapDraws": 65,
+    "frameCpuMs": {
+     "median": 6,
+     "p95": 16
+    },
+    "freezes": [
+     {
+      "ms": 324,
+      "at": 28295,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 201
+       },
+       {
+        "name": "Mountain shadows: work out",
+        "ms": 46
+       },
+       {
+        "name": "Terrain heights: piece together",
+        "ms": 38
+       },
+       {
+        "name": "Mountain shadows: make the picture",
+        "ms": 10
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 8
+       }
+      ],
+      "timedMs": 309
+     },
+     {
+      "ms": 257,
+      "at": 26132,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 188
+       },
+       {
+        "name": "Mountain shadows: work out",
+        "ms": 22
+       },
+       {
+        "name": "Terrain heights: piece together",
+        "ms": 15
+       },
+       {
+        "name": "Mountain shadows: make the picture",
+        "ms": 9
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 9
+       }
+      ],
+      "timedMs": 245
+     },
+     {
+      "ms": 205,
+      "at": 25509,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 94
+       },
+       {
+        "name": "Terrain heights: unpack a picture",
+        "ms": 52
+       },
+       {
+        "name": "Terrain heights: piece together",
+        "ms": 23
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 7
+       },
+       {
+        "name": "Weather to the graphics chip",
+        "ms": 3
+       }
+      ],
+      "timedMs": 179
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 38933,
+   "timings": [
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 8,
+     "totalMs": 792,
+     "maxMs": 119,
+     "medianMs": 101,
+     "p95Ms": 119
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 73,
+     "totalMs": 526,
+     "maxMs": 32,
+     "medianMs": 5,
+     "p95Ms": 16
+    },
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 464,
+     "maxMs": 464,
+     "medianMs": 464,
+     "p95Ms": 464
+    },
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 6,
+     "totalMs": 343,
+     "maxMs": 90,
+     "medianMs": 68,
+     "p95Ms": 90
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 129,
+     "totalMs": 188,
+     "maxMs": 2,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 73,
+     "totalMs": 168,
+     "maxMs": 20,
+     "medianMs": 2,
+     "p95Ms": 6
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 144,
+     "maxMs": 46,
+     "medianMs": 46,
+     "p95Ms": 46
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 12,
+     "totalMs": 110,
+     "maxMs": 24,
+     "medianMs": 10,
+     "p95Ms": 24
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 6,
+     "totalMs": 92,
+     "maxMs": 40,
+     "medianMs": 6,
+     "p95Ms": 40
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 73,
+     "totalMs": 62,
+     "maxMs": 4,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 8,
+     "totalMs": 45,
+     "maxMs": 22,
+     "medianMs": 2,
+     "p95Ms": 22
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 43,
+     "maxMs": 14,
+     "medianMs": 10,
+     "p95Ms": 14
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 35,
+     "maxMs": 35,
+     "medianMs": 35,
+     "p95Ms": 35
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 12,
+     "totalMs": 20,
+     "maxMs": 6,
+     "medianMs": 2,
+     "p95Ms": 6
+    },
+    {
+     "name": "Mountain shadows: shrink heights",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 11,
+     "maxMs": 4,
+     "medianMs": 3,
+     "p95Ms": 4
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 22,
+     "totalMs": 8,
+     "maxMs": 3,
+     "medianMs": 0,
+     "p95Ms": 2
+    }
+   ],
+   "pointService": {
+    "requests": 1,
+    "calls": 16.8
+   }
+  },
+  {
+   "name": "Pinch",
+   "group": "BC",
+   "notes": [],
+   "data": {
+    "settleMs": null
+   },
+   "t0": 39437,
+   "frames": {
+    "seconds": 2.5,
+    "fps": 14.2,
+    "low1": 6,
+    "worstMs": 166,
+    "mapDraws": 36,
+    "frameCpuMs": {
+     "median": 6,
+     "p95": 17
+    },
+    "freezes": [
+     {
+      "ms": 166,
+      "at": 39608,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 96
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 31
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 6
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 6
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 2
+       }
+      ],
+      "timedMs": 127
+     },
+     {
+      "ms": 163,
+      "at": 41737,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 98
+       },
+       {
+        "name": "Terrain heights: piece together",
+        "ms": 21
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 7
+       },
+       {
+        "name": "Weather to the graphics chip",
+        "ms": 3
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 2
+       }
+      ],
+      "timedMs": 130
+     },
+     {
+      "ms": 157,
+      "at": 41191,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 99
+       },
+       {
+        "name": "Terrain heights: piece together",
+        "ms": 20
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 13
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 7
+       },
+       {
+        "name": "Weather to the graphics chip",
+        "ms": 3
+       }
+      ],
+      "timedMs": 135
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 51913,
+   "timings": [
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 14,
+     "totalMs": 4295,
+     "maxMs": 615,
+     "medianMs": 328,
+     "p95Ms": 615
+    },
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 900,
+     "maxMs": 900,
+     "medianMs": 900,
+     "p95Ms": 900
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 14,
+     "totalMs": 466,
+     "maxMs": 86,
+     "medianMs": 27,
+     "p95Ms": 86
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 389,
+     "maxMs": 99,
+     "medianMs": 98,
+     "p95Ms": 99
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 42,
+     "totalMs": 305,
+     "maxMs": 31,
+     "medianMs": 6,
+     "p95Ms": 15
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 75,
+     "totalMs": 107,
+     "maxMs": 4,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 42,
+     "totalMs": 92,
+     "maxMs": 7,
+     "medianMs": 2,
+     "p95Ms": 7
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 76,
+     "maxMs": 46,
+     "medianMs": 46,
+     "p95Ms": 46
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 7,
+     "totalMs": 75,
+     "maxMs": 24,
+     "medianMs": 9,
+     "p95Ms": 24
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 42,
+     "totalMs": 31,
+     "maxMs": 3,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 22,
+     "maxMs": 11,
+     "medianMs": 11,
+     "p95Ms": 11
+    },
+    {
+     "name": "Mountain shadows: shrink heights",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 13,
+     "maxMs": 12,
+     "medianMs": 12,
+     "p95Ms": 12
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 12,
+     "maxMs": 6,
+     "medianMs": 1,
+     "p95Ms": 6
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 13,
+     "totalMs": 6,
+     "maxMs": 3,
+     "medianMs": 0,
+     "p95Ms": 3
+    },
+    {
+     "name": "Forecast points: assemble",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 1,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 42,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ],
+   "pointService": {
+    "requests": 1,
+    "calls": 25.2
+   }
+  },
+  {
+   "name": "Tilt 3D",
+   "group": "BC",
+   "notes": [],
+   "data": {
+    "switchedOnForTest": false,
+    "settleTiltedMs": null,
+    "flatten": {
+     "seconds": 1,
+     "fps": 19.5,
+     "low1": 5.8,
+     "worstMs": 172,
+     "mapDraws": 21,
+     "frameCpuMs": {
+      "median": 5,
+      "p95": 27
+     },
+     "freezes": [
+      {
+       "ms": 172,
+       "at": 71216,
+       "during": [
+        {
+         "name": "Rain or snow at height",
+         "ms": 107
+        },
+        {
+         "name": "Frame: whole frame",
+         "ms": 27
+        },
+        {
+         "name": "Frame: MapLibre drawing",
+         "ms": 6
+        },
+        {
+         "name": "Frame: glow copy",
+         "ms": 2
+        },
+        {
+         "name": "Auto by area: plan the screen",
+         "ms": 1
+        }
+       ],
+       "timedMs": 134
+      },
+      {
+       "ms": 138,
+       "at": 71675,
+       "during": [
+        {
+         "name": "Rain or snow at height",
+         "ms": 98
+        },
+        {
+         "name": "Frame: whole frame",
+         "ms": 18
+        },
+        {
+         "name": "Frame: MapLibre drawing",
+         "ms": 2
+        },
+        {
+         "name": "Auto by area: plan the screen",
+         "ms": 2
+        },
+        {
+         "name": "Frame: glow copy",
+         "ms": 1
+        }
+       ],
+       "timedMs": 116
+      }
+     ],
+     "longTasks": null,
+     "longTaskMs": null
+    }
+   },
+   "t0": 52418,
+   "frames": {
+    "seconds": 3.6,
+    "fps": 18.6,
+    "low1": 5.8,
+    "worstMs": 173,
+    "mapDraws": 67,
+    "frameCpuMs": {
+     "median": 5,
+     "p95": 15
+    },
+    "freezes": [
+     {
+      "ms": 173,
+      "at": 54704,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 139
+       },
+       {
+        "name": "Weather to the graphics chip",
+        "ms": 5
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 4
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 1
+       }
+      ],
+      "timedMs": 148
+     },
+     {
+      "ms": 170,
+      "at": 52605,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 115
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 28
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 5
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 5
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 143
+     },
+     {
+      "ms": 157,
+      "at": 54861,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 93
+       },
+       {
+        "name": "Terrain heights: piece together",
+        "ms": 20
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 7
+       },
+       {
+        "name": "Weather to the graphics chip",
+        "ms": 3
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 2
+       }
+      ],
+      "timedMs": 123
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 77572,
+   "timings": [
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 11,
+     "totalMs": 1148,
+     "maxMs": 139,
+     "medianMs": 100,
+     "p95Ms": 139
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 100,
+     "totalMs": 700,
+     "maxMs": 28,
+     "medianMs": 5,
+     "p95Ms": 18
+    },
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 434,
+     "maxMs": 434,
+     "medianMs": 434,
+     "p95Ms": 434
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 100,
+     "totalMs": 164,
+     "maxMs": 14,
+     "medianMs": 1,
+     "p95Ms": 6
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 139,
+     "maxMs": 47,
+     "medianMs": 46,
+     "p95Ms": 47
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 13,
+     "totalMs": 117,
+     "maxMs": 24,
+     "medianMs": 8,
+     "p95Ms": 24
+    },
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 2,
+     "totalMs": 117,
+     "maxMs": 82,
+     "medianMs": 82,
+     "p95Ms": 82
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 75,
+     "totalMs": 104,
+     "maxMs": 3,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 100,
+     "totalMs": 93,
+     "maxMs": 5,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 56,
+     "maxMs": 23,
+     "medianMs": 21,
+     "p95Ms": 23
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 49,
+     "maxMs": 42,
+     "medianMs": 42,
+     "p95Ms": 42
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 39,
+     "maxMs": 20,
+     "medianMs": 20,
+     "p95Ms": 20
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 13,
+     "totalMs": 18,
+     "maxMs": 5,
+     "medianMs": 1,
+     "p95Ms": 5
+    },
+    {
+     "name": "Mountain shadows: shrink heights",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 10,
+     "maxMs": 4,
+     "medianMs": 3,
+     "p95Ms": 4
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 26,
+     "totalMs": 8,
+     "maxMs": 5,
+     "medianMs": 0,
+     "p95Ms": 3
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 13,
+     "totalMs": 2,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    }
+   ],
+   "pointService": {
+    "requests": 1,
+    "calls": 8.4
+   }
+  },
+  {
+   "name": "Drag time",
+   "group": "BC",
+   "notes": [
+    "14 of 48 steps drawn while dragging",
+    "caught up 0.06 s after the finger stopped"
+   ],
+   "data": {
+    "steps": 48,
+    "drawn": 14,
+    "medianDelayMs": 65,
+    "catchUpMs": 63
+   },
+   "t0": 78077,
+   "frames": {
+    "seconds": 5.9,
+    "fps": 9.9,
+    "low1": 1.5,
+    "worstMs": 649,
+    "mapDraws": 57,
+    "frameCpuMs": {
+     "median": 4,
+     "p95": 16
+    },
+    "freezes": [
+     {
+      "ms": 649,
+      "at": 79372,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 493
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 490
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 3
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 1
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 497
+     },
+     {
+      "ms": 197,
+      "at": 82857,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 108
+       },
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 16
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 4
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 2
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 2
+       }
+      ],
+      "timedMs": 131
+     },
+     {
+      "ms": 181,
+      "at": 82326,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 97
+       },
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 5
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 5
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 3
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 2
+       }
+      ],
+      "timedMs": 111
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 84018,
+   "timings": [
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 72,
+     "totalMs": 68147,
+     "maxMs": 1945,
+     "medianMs": 889,
+     "p95Ms": 1853
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 48,
+     "totalMs": 66207,
+     "maxMs": 2661,
+     "medianMs": 1752,
+     "p95Ms": 2560
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 14,
+     "totalMs": 1375,
+     "maxMs": 108,
+     "medianMs": 97,
+     "p95Ms": 108
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 758,
+     "maxMs": 493,
+     "medianMs": 4,
+     "p95Ms": 16
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 593,
+     "maxMs": 490,
+     "medianMs": 2,
+     "p95Ms": 3
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 48,
+     "totalMs": 186,
+     "maxMs": 22,
+     "medianMs": 3,
+     "p95Ms": 4
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 72,
+     "totalMs": 44,
+     "maxMs": 11,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 31,
+     "maxMs": 2,
+     "medianMs": 1,
+     "p95Ms": 1
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 48,
+     "totalMs": 4,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 28,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Frame: draw 3D wind streaks",
+     "kind": "busy",
+     "count": 57,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 14,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 14,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Weather file: copy out",
+     "kind": "busy",
+     "count": 72,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ]
+  },
+  {
+   "name": "Play",
+   "group": "BC",
+   "notes": [
+    "14 of 14 steps drawn",
+    "each step drawn 0.07 s after it came"
+   ],
+   "data": {
+    "steps": 14,
+    "drawn": 14,
+    "medianDelayMs": 65,
+    "tap": {
+     "handlerMs": 16,
+     "responseMs": 32
+    }
+   },
+   "t0": 84522,
+   "frames": {
+    "seconds": 10.1,
+    "fps": 34.7,
+    "low1": 5.4,
+    "worstMs": 208,
+    "mapDraws": 57,
+    "frameCpuMs": {
+     "median": 5,
+     "p95": 19
+    },
+    "freezes": [
+     {
+      "ms": 208,
+      "at": 90388,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 140
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 12
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 10
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 4
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 162
+     },
+     {
+      "ms": 207,
+      "at": 85457,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 138
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 13
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 12
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 4
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 163
+     },
+     {
+      "ms": 193,
+      "at": 88261,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 131
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 9
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 7
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 4
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 147
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 94864,
+   "timings": [
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 15,
+     "totalMs": 1663,
+     "maxMs": 140,
+     "medianMs": 105,
+     "p95Ms": 140
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 59,
+     "totalMs": 457,
+     "maxMs": 36,
+     "medianMs": 5,
+     "p95Ms": 19
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 6,
+     "totalMs": 280,
+     "maxMs": 49,
+     "medianMs": 47,
+     "p95Ms": 49
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 59,
+     "totalMs": 160,
+     "maxMs": 12,
+     "medianMs": 2,
+     "p95Ms": 7
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 16,
+     "totalMs": 142,
+     "maxMs": 12,
+     "medianMs": 10,
+     "p95Ms": 12
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 6,
+     "totalMs": 85,
+     "maxMs": 31,
+     "medianMs": 11,
+     "p95Ms": 31
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 59,
+     "totalMs": 73,
+     "maxMs": 16,
+     "medianMs": 1,
+     "p95Ms": 3
+    },
+    {
+     "name": "Mountain shadows: shrink heights",
+     "kind": "busy",
+     "count": 6,
+     "totalMs": 29,
+     "maxMs": 13,
+     "medianMs": 3,
+     "p95Ms": 13
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 15,
+     "totalMs": 14,
+     "maxMs": 2,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 15,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 59,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Frame: draw 3D wind streaks",
+     "kind": "busy",
+     "count": 59,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 15,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 30,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 15,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ]
+  },
+  {
+   "name": "Switch layers",
+   "group": "BC",
+   "notes": [
+    "Map: no picture in 15 s, worst hitch 73 ms",
+    "Temperature: 0.1 s, worst hitch 97 ms",
+    "Wind: 1.5 s, worst hitch 170 ms",
+    "Radar: no picture in 15 s, worst hitch 99 ms",
+    "Avalanche: 0.4 s, worst hitch 399 ms",
+    "Air quality: 1.4 s, worst hitch 96 ms",
+    "Precipitation: 0 s, worst hitch 0 ms"
+   ],
+   "data": {
+    "switches": [
+     {
+      "layer": "map",
+      "openMenuMs": 93,
+      "pickMs": 149,
+      "readyMs": null,
+      "settleMs": 105,
+      "worstFrameMs": 73,
+      "freezes": []
+     },
+     {
+      "layer": "temperature",
+      "openMenuMs": 37,
+      "pickMs": 260,
+      "readyMs": 77,
+      "settleMs": 251,
+      "worstFrameMs": 97,
+      "freezes": []
+     },
+     {
+      "layer": "wind",
+      "openMenuMs": 34,
+      "pickMs": 140,
+      "readyMs": 1540,
+      "settleMs": 103,
+      "worstFrameMs": 170,
+      "freezes": [
+       {
+        "ms": 170,
+        "at": 114802,
+        "during": [
+         {
+          "name": "Wind: model ground smoothing",
+          "ms": 105
+         },
+         {
+          "name": "Wind: field for the streaks",
+          "ms": 14
+         },
+         {
+          "name": "Wind: list what is in view",
+          "ms": 8
+         },
+         {
+          "name": "Weather to the graphics chip",
+          "ms": 5
+         },
+         {
+          "name": "Wind: profiles at each point",
+          "ms": 3
+         }
+        ],
+        "timedMs": 138
+       }
+      ]
+     },
+     {
+      "layer": "radar",
+      "openMenuMs": 56,
+      "pickMs": 121,
+      "readyMs": null,
+      "settleMs": null,
+      "worstFrameMs": 99,
+      "freezes": []
+     },
+     {
+      "layer": "avalanche",
+      "openMenuMs": 35,
+      "pickMs": 126,
+      "readyMs": 396,
+      "settleMs": null,
+      "worstFrameMs": 399,
+      "freezes": [
+       {
+        "ms": 399,
+        "at": 147501,
+        "during": [
+         {
+          "name": "Frame: whole frame",
+          "ms": 305
+         },
+         {
+          "name": "Frame: MapLibre drawing",
+          "ms": 301
+         },
+         {
+          "name": "Time chart: draw",
+          "ms": 4
+         },
+         {
+          "name": "Frame: glow copy",
+          "ms": 1
+         }
+        ],
+        "timedMs": 309
+       }
+      ]
+     },
+     {
+      "layer": "air-quality",
+      "openMenuMs": 37,
+      "pickMs": 116,
+      "readyMs": 1388,
+      "settleMs": 103,
+      "worstFrameMs": 96,
+      "freezes": []
+     },
+     {
+      "layer": "precipitation",
+      "openMenuMs": 32,
+      "pickMs": 287,
+      "readyMs": 35,
+      "settleMs": 101,
+      "worstFrameMs": 0,
+      "freezes": []
+     }
+    ]
+   },
+   "t0": 95366,
+   "frames": {
+    "seconds": 70.6,
+    "fps": 56.5,
+    "low1": 17.2,
+    "worstMs": 399,
+    "mapDraws": 79,
+    "frameCpuMs": {
+     "median": 5,
+     "p95": 18
+    },
+    "freezes": [
+     {
+      "ms": 399,
+      "at": 147501,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 305
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 301
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 4
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 309
+     },
+     {
+      "ms": 173,
+      "at": 112167,
+      "during": [
+       {
+        "name": "Time chart: draw",
+        "ms": 25
+       },
+       {
+        "name": "Rain or snow at height",
+        "ms": 10
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 6
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 2
+       },
+       {
+        "name": "Temperature: pack for the graphics chip",
+        "ms": 1
+       }
+      ],
+      "timedMs": 42
+     },
+     {
+      "ms": 170,
+      "at": 114802,
+      "during": [
+       {
+        "name": "Wind: model ground smoothing",
+        "ms": 105
+       },
+       {
+        "name": "Wind: field for the streaks",
+        "ms": 14
+       },
+       {
+        "name": "Wind: list what is in view",
+        "ms": 8
+       },
+       {
+        "name": "Weather to the graphics chip",
+        "ms": 5
+       },
+       {
+        "name": "Wind: profiles at each point",
+        "ms": 3
+       }
+      ],
+      "timedMs": 138
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 165977,
+   "timings": [
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 16,
+     "totalMs": 3015,
+     "maxMs": 1499,
+     "medianMs": 1,
+     "p95Ms": 1499
+    },
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 1343,
+     "maxMs": 1343,
+     "medianMs": 1343,
+     "p95Ms": 1343
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 79,
+     "totalMs": 821,
+     "maxMs": 305,
+     "medianMs": 5,
+     "p95Ms": 18
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 79,
+     "totalMs": 512,
+     "maxMs": 301,
+     "medianMs": 2,
+     "p95Ms": 7
+    },
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 3,
+     "totalMs": 260,
+     "maxMs": 121,
+     "medianMs": 91,
+     "p95Ms": 121
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 248,
+     "maxMs": 103,
+     "medianMs": 103,
+     "p95Ms": 103
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 138,
+     "maxMs": 46,
+     "medianMs": 46,
+     "p95Ms": 46
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 127,
+     "maxMs": 83,
+     "medianMs": 39,
+     "p95Ms": 83
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 18,
+     "totalMs": 114,
+     "maxMs": 25,
+     "medianMs": 4,
+     "p95Ms": 25
+    },
+    {
+     "name": "Wind: model ground smoothing",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 105,
+     "maxMs": 105,
+     "medianMs": 105,
+     "p95Ms": 105
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 79,
+     "totalMs": 67,
+     "maxMs": 2,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Frame: draw 3D wind streaks",
+     "kind": "busy",
+     "count": 79,
+     "totalMs": 60,
+     "maxMs": 21,
+     "medianMs": 0,
+     "p95Ms": 2
+    },
+    {
+     "name": "Details: update",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 55,
+     "maxMs": 19,
+     "medianMs": 4,
+     "p95Ms": 19
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 39,
+     "maxMs": 15,
+     "medianMs": 12,
+     "p95Ms": 15
+    },
+    {
+     "name": "Time line: rebuild",
+     "kind": "busy",
+     "count": 9,
+     "totalMs": 34,
+     "maxMs": 15,
+     "medianMs": 2,
+     "p95Ms": 15
+    },
+    {
+     "name": "Wind: field for the streaks",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 14,
+     "maxMs": 14,
+     "medianMs": 14,
+     "p95Ms": 14
+    }
+   ],
+   "pointService": {
+    "requests": 6,
+    "calls": 94.5
+   }
+  },
+  {
+   "name": "Panels",
+   "group": "BC",
+   "notes": [
+    "taps answered in 19–208 ms (median 30)"
+   ],
+   "data": {
+    "taps": [
+     {
+      "id": "layer-button",
+      "openMs": 42,
+      "openCodeMs": 13,
+      "closeMs": 29
+     },
+     {
+      "id": "model-pill",
+      "openMs": 44,
+      "openCodeMs": 33,
+      "closeMs": 31
+     },
+     {
+      "id": "settings-button",
+      "openMs": 35,
+      "openCodeMs": 22,
+      "closeMs": 23
+     },
+     {
+      "id": "map-layers",
+      "openMs": 29,
+      "openCodeMs": 18,
+      "closeMs": 19
+     },
+     {
+      "id": "search-button",
+      "openMs": 60,
+      "openCodeMs": 30,
+      "closeMs": 25
+     },
+     {
+      "id": "window-button",
+      "openMs": 28,
+      "openCodeMs": 10,
+      "closeMs": 26
+     },
+     {
+      "id": "sheet",
+      "openMs": 208,
+      "openCodeMs": 145,
+      "closeMs": 30
+     }
+    ]
+   },
+   "t0": 166481,
+   "frames": {
+    "seconds": 10,
+    "fps": 58.3,
+    "low1": 27.8,
+    "worstMs": 173,
+    "mapDraws": 0,
+    "frameCpuMs": null,
+    "freezes": [
+     {
+      "ms": 173,
+      "at": 174844,
+      "during": [
+       {
+        "name": "Details: update",
+        "ms": 134
+       }
+      ],
+      "timedMs": 134
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 176531,
+   "timings": [
+    {
+     "name": "Details: update",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 134,
+     "maxMs": 134,
+     "medianMs": 134,
+     "p95Ms": 134
+    }
+   ]
+  },
+  {
+   "name": "Zoom out to the globe",
+   "group": "World",
+   "notes": [
+    "weather drawn 6.6 s after arriving"
+   ],
+   "data": {
+    "weatherMs": 6608,
+    "settleMs": 1510
+   },
+   "t0": 177034,
+   "frames": {
+    "seconds": 5,
+    "fps": 0.2,
+    "low1": 0.2,
+    "worstMs": 4615,
+    "mapDraws": 2,
+    "frameCpuMs": {
+     "median": 4426,
+     "p95": 4426
+    },
+    "freezes": [
+     {
+      "ms": 4615,
+      "at": 181663,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 4426
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 4389
+       },
+       {
+        "name": "Rain or snow at height",
+        "ms": 153
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 3
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 2
+       }
+      ],
+      "timedMs": 4579
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 190167,
+   "timings": [
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 36,
+     "totalMs": 61994,
+     "maxMs": 3726,
+     "medianMs": 1370,
+     "p95Ms": 3726
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 4,
+     "totalMs": 24429,
+     "maxMs": 6774,
+     "medianMs": 6695,
+     "p95Ms": 6774
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 27,
+     "totalMs": 5171,
+     "maxMs": 4426,
+     "medianMs": 5,
+     "p95Ms": 294
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 27,
+     "totalMs": 4748,
+     "maxMs": 4389,
+     "medianMs": 2,
+     "p95Ms": 275
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 36,
+     "totalMs": 4740,
+     "maxMs": 495,
+     "medianMs": 129,
+     "p95Ms": 417
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 153,
+     "maxMs": 153,
+     "medianMs": 153,
+     "p95Ms": 153
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 119,
+     "maxMs": 116,
+     "medianMs": 3,
+     "p95Ms": 116
+    },
+    {
+     "name": "Weather file: copy out",
+     "kind": "busy",
+     "count": 36,
+     "totalMs": 70,
+     "maxMs": 13,
+     "medianMs": 1,
+     "p95Ms": 11
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 41,
+     "maxMs": 41,
+     "medianMs": 41,
+     "p95Ms": 41
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 27,
+     "totalMs": 35,
+     "maxMs": 5,
+     "medianMs": 1,
+     "p95Ms": 3
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 4,
+     "maxMs": 1,
+     "medianMs": 1,
+     "p95Ms": 1
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 4,
+     "maxMs": 4,
+     "medianMs": 4,
+     "p95Ms": 4
+    },
+    {
+     "name": "Night side: work out",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 4,
+     "maxMs": 4,
+     "medianMs": 4,
+     "p95Ms": 4
+    },
+    {
+     "name": "Night side: make the picture",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 4,
+     "maxMs": 4,
+     "medianMs": 4,
+     "p95Ms": 4
+    },
+    {
+     "name": "Time line: rebuild",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 3,
+     "maxMs": 3,
+     "medianMs": 3,
+     "p95Ms": 3
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 27,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ]
+  },
+  {
+   "name": "Turn the globe",
+   "group": "World",
+   "notes": [],
+   "data": {
+    "settleMs": 19582
+   },
+   "t0": 190689,
+   "frames": {
+    "seconds": 11.7,
+    "fps": 0.3,
+    "low1": 0.2,
+    "worstMs": 5800,
+    "mapDraws": 5,
+    "frameCpuMs": {
+     "median": 173,
+     "p95": 755
+    },
+    "freezes": [
+     {
+      "ms": 5800,
+      "at": 202361,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 5376
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 191
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 74
+       },
+       {
+        "name": "Weather file: copy out",
+        "ms": 18
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 3
+       }
+      ],
+      "timedMs": 5585
+     },
+     {
+      "ms": 2624,
+      "at": 196561,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 1596
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 755
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 581
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 71
+       },
+       {
+        "name": "Precipitation: list what is in view",
+        "ms": 33
+       }
+      ],
+      "timedMs": 2406
+     },
+     {
+      "ms": 1827,
+      "at": 193937,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 1401
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 173
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 83
+       },
+       {
+        "name": "Precipitation: list what is in view",
+        "ms": 34
+       },
+       {
+        "name": "Weather file: copy out",
+        "ms": 18
+       }
+      ],
+      "timedMs": 1630
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 221964,
+   "timings": [
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 106,
+     "totalMs": 249602,
+     "maxMs": 16561,
+     "medianMs": 471,
+     "p95Ms": 10407
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 136,
+     "totalMs": 23230,
+     "maxMs": 570,
+     "medianMs": 131,
+     "p95Ms": 497
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 6,
+     "totalMs": 19988,
+     "maxMs": 7420,
+     "medianMs": 2354,
+     "p95Ms": 7420
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 21,
+     "totalMs": 1484,
+     "maxMs": 755,
+     "medianMs": 11,
+     "p95Ms": 191
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 21,
+     "totalMs": 654,
+     "maxMs": 581,
+     "medianMs": 3,
+     "p95Ms": 15
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 6,
+     "totalMs": 378,
+     "maxMs": 83,
+     "medianMs": 74,
+     "p95Ms": 83
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 5,
+     "totalMs": 193,
+     "maxMs": 65,
+     "medianMs": 34,
+     "p95Ms": 65
+    },
+    {
+     "name": "Rain or snow line, zoomed out",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 127,
+     "maxMs": 127,
+     "medianMs": 127,
+     "p95Ms": 127
+    },
+    {
+     "name": "Weather file: copy out",
+     "kind": "busy",
+     "count": 106,
+     "totalMs": 111,
+     "maxMs": 6,
+     "medianMs": 1,
+     "p95Ms": 4
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 21,
+     "totalMs": 64,
+     "maxMs": 19,
+     "medianMs": 1,
+     "p95Ms": 7
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 58,
+     "maxMs": 58,
+     "medianMs": 58,
+     "p95Ms": 58
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 26,
+     "totalMs": 7,
+     "maxMs": 3,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 31,
+     "totalMs": 6,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 21,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Frame: draw 3D wind streaks",
+     "kind": "busy",
+     "count": 21,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ]
+  },
+  {
+   "name": "Layers on the globe",
+   "group": "World",
+   "notes": [
+    "Temperature: 1.3 s, worst hitch 298 ms",
+    "Wind: 8.5 s, worst hitch 2281 ms",
+    "Precipitation: 0.3 s, worst hitch 0 ms"
+   ],
+   "data": {
+    "switches": [
+     {
+      "layer": "temperature",
+      "openMenuMs": 122,
+      "pickMs": 1754,
+      "readyMs": 1304,
+      "settleMs": 2077,
+      "worstFrameMs": 298,
+      "freezes": [
+       {
+        "ms": 298,
+        "at": 226554,
+        "during": [
+         {
+          "name": "Weather file: fit to the map grid",
+          "ms": 258
+         }
+        ],
+        "timedMs": 258
+       }
+      ]
+     },
+     {
+      "layer": "wind",
+      "openMenuMs": 15,
+      "pickMs": 663,
+      "readyMs": 8455,
+      "settleMs": 7608,
+      "worstFrameMs": 2281,
+      "freezes": [
+       {
+        "ms": 2281,
+        "at": 236422,
+        "during": [
+         {
+          "name": "Weather file: fit to the map grid",
+          "ms": 1867
+         },
+         {
+          "name": "Frame: whole frame",
+          "ms": 6
+         },
+         {
+          "name": "Frame: MapLibre drawing",
+          "ms": 4
+         },
+         {
+          "name": "Frame: draw 3D wind streaks",
+          "ms": 3
+         },
+         {
+          "name": "Frame: glow copy",
+          "ms": 1
+         }
+        ],
+        "timedMs": 1873
+       },
+       {
+        "ms": 838,
+        "at": 240811,
+        "during": [
+         {
+          "name": "Weather file: fit to the map grid",
+          "ms": 757
+         },
+         {
+          "name": "Frame: whole frame",
+          "ms": 4
+         },
+         {
+          "name": "Frame: MapLibre drawing",
+          "ms": 3
+         },
+         {
+          "name": "Frame: draw 3D wind streaks",
+          "ms": 3
+         },
+         {
+          "name": "Frame: glow copy",
+          "ms": 1
+         }
+        ],
+        "timedMs": 761
+       },
+       {
+        "ms": 741,
+        "at": 233052,
+        "during": [
+         {
+          "name": "Weather file: fit to the map grid",
+          "ms": 635
+         },
+         {
+          "name": "Frame: whole frame",
+          "ms": 6
+         },
+         {
+          "name": "Frame: MapLibre drawing",
+          "ms": 4
+         },
+         {
+          "name": "Frame: draw 3D wind streaks",
+          "ms": 4
+         },
+         {
+          "name": "Frame: glow copy",
+          "ms": 1
+         }
+        ],
+        "timedMs": 641
+       }
+      ]
+     },
+     {
+      "layer": "precipitation",
+      "openMenuMs": 73,
+      "pickMs": 1002,
+      "readyMs": 321,
+      "settleMs": 101,
+      "worstFrameMs": 0,
+      "freezes": []
+     }
+    ]
+   },
+   "t0": 222469,
+   "frames": {
+    "seconds": 23.8,
+    "fps": 20.2,
+    "low1": 1.3,
+    "worstMs": 2281,
+    "mapDraws": 299,
+    "frameCpuMs": {
+     "median": 5,
+     "p95": 8
+    },
+    "freezes": [
+     {
+      "ms": 2281,
+      "at": 236422,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 1867
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 6
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 4
+       },
+       {
+        "name": "Frame: draw 3D wind streaks",
+        "ms": 3
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 1873
+     },
+     {
+      "ms": 2005,
+      "at": 244032,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 1845
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 7
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 5
+       },
+       {
+        "name": "Frame: draw 3D wind streaks",
+        "ms": 3
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 1852
+     },
+     {
+      "ms": 1326,
+      "at": 224404,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 725
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 139
+       },
+       {
+        "name": "Details: update",
+        "ms": 75
+       },
+       {
+        "name": "Time line: rebuild",
+        "ms": 13
+       },
+       {
+        "name": "Rain or snow line, zoomed out",
+        "ms": 1
+       }
+      ],
+      "timedMs": 954
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 246315,
+   "timings": [
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 6,
+     "totalMs": 17514,
+     "maxMs": 8260,
+     "medianMs": 975,
+     "p95Ms": 8260
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 40,
+     "totalMs": 7326,
+     "maxMs": 504,
+     "medianMs": 139,
+     "p95Ms": 483
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 299,
+     "totalMs": 2004,
+     "maxMs": 204,
+     "medianMs": 5,
+     "p95Ms": 8
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 299,
+     "totalMs": 1552,
+     "maxMs": 202,
+     "medianMs": 4,
+     "p95Ms": 6
+    },
+    {
+     "name": "Frame: draw 3D wind streaks",
+     "kind": "busy",
+     "count": 299,
+     "totalMs": 1307,
+     "maxMs": 199,
+     "medianMs": 3,
+     "p95Ms": 5
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 10,
+     "totalMs": 280,
+     "maxMs": 139,
+     "medianMs": 0,
+     "p95Ms": 139
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 299,
+     "totalMs": 182,
+     "maxMs": 2,
+     "medianMs": 1,
+     "p95Ms": 1
+    },
+    {
+     "name": "Rain or snow line, zoomed out",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 167,
+     "maxMs": 110,
+     "medianMs": 55,
+     "p95Ms": 110
+    },
+    {
+     "name": "Details: update",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 128,
+     "maxMs": 75,
+     "medianMs": 27,
+     "p95Ms": 75
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 53,
+     "maxMs": 28,
+     "medianMs": 28,
+     "p95Ms": 28
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 39,
+     "maxMs": 15,
+     "medianMs": 12,
+     "p95Ms": 15
+    },
+    {
+     "name": "Time line: rebuild",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 19,
+     "maxMs": 13,
+     "medianMs": 4,
+     "p95Ms": 13
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 25,
+     "totalMs": 4,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 8,
+     "totalMs": 2,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 299,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ]
+  },
+  {
+   "name": "Fly to the Alps",
+   "group": "World",
+   "notes": [
+    "weather drawn 0.1 s after arriving (gdps)"
+   ],
+   "data": {
+    "waitedSeconds": 0,
+    "weatherMs": 63,
+    "settleMs": 5521,
+    "models": "gdps"
+   },
+   "t0": 246818,
+   "frames": {
+    "seconds": 5.1,
+    "fps": 14.7,
+    "low1": 1,
+    "worstMs": 1007,
+    "mapDraws": 75,
+    "frameCpuMs": {
+     "median": 4,
+     "p95": 15
+    },
+    "freezes": [
+     {
+      "ms": 1007,
+      "at": 248483,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 636
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 181
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 65
+       },
+       {
+        "name": "Precipitation: list what is in view",
+        "ms": 26
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 2
+       }
+      ],
+      "timedMs": 845
+     },
+     {
+      "ms": 479,
+      "at": 247315,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 177
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 96
+       },
+       {
+        "name": "Rain or snow line, zoomed out",
+        "ms": 52
+       },
+       {
+        "name": "Precipitation: list what is in view",
+        "ms": 23
+       },
+       {
+        "name": "Precipitation: prepare for drawing",
+        "ms": 1
+       }
+      ],
+      "timedMs": 253
+     },
+     {
+      "ms": 161,
+      "at": 247476,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 15
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 8
+       }
+      ],
+      "timedMs": 15
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 257464,
+   "timings": [
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 41,
+     "totalMs": 215502,
+     "maxMs": 7269,
+     "medianMs": 6427,
+     "p95Ms": 7241
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 128,
+     "totalMs": 954,
+     "maxMs": 181,
+     "medianMs": 4,
+     "p95Ms": 10
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 10,
+     "totalMs": 729,
+     "maxMs": 492,
+     "medianMs": 11,
+     "p95Ms": 492
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 24,
+     "totalMs": 648,
+     "maxMs": 165,
+     "medianMs": 1,
+     "p95Ms": 158
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 41,
+     "totalMs": 457,
+     "maxMs": 56,
+     "medianMs": 6,
+     "p95Ms": 30
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 10,
+     "totalMs": 224,
+     "maxMs": 96,
+     "medianMs": 2,
+     "p95Ms": 96
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 128,
+     "totalMs": 166,
+     "maxMs": 8,
+     "medianMs": 1,
+     "p95Ms": 3
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 65,
+     "totalMs": 111,
+     "maxMs": 7,
+     "medianMs": 2,
+     "p95Ms": 3
+    },
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 24,
+     "totalMs": 86,
+     "maxMs": 34,
+     "medianMs": 1,
+     "p95Ms": 15
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 128,
+     "totalMs": 84,
+     "maxMs": 4,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Rain or snow line, zoomed out",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 52,
+     "maxMs": 52,
+     "medianMs": 52,
+     "p95Ms": 52
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 10,
+     "totalMs": 49,
+     "maxMs": 26,
+     "medianMs": 0,
+     "p95Ms": 26
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 6,
+     "maxMs": 6,
+     "medianMs": 6,
+     "p95Ms": 6
+    },
+    {
+     "name": "Time line: rebuild",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 3,
+     "maxMs": 3,
+     "medianMs": 3,
+     "p95Ms": 3
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 17,
+     "totalMs": 2,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 14,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    }
+   ],
+   "pointService": {
+    "requests": 1,
+    "calls": 67.2
+   }
+  },
+  {
+   "name": "Pan in the Alps",
+   "group": "World",
+   "notes": [],
+   "data": {
+    "settleMs": 103
+   },
+   "t0": 257969,
+   "frames": {
+    "seconds": 4.1,
+    "fps": 26.8,
+    "low1": 11,
+    "worstMs": 128,
+    "mapDraws": 110,
+    "frameCpuMs": {
+     "median": 4,
+     "p95": 13
+    },
+    "freezes": [
+     {
+      "ms": 128,
+      "at": 258103,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 34
+       },
+       {
+        "name": "Terrain heights: piece together",
+        "ms": 19
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 7
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 6
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       }
+      ],
+      "timedMs": 53
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 262164,
+   "timings": [
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 3,
+     "totalMs": 12792,
+     "maxMs": 8948,
+     "medianMs": 2010,
+     "p95Ms": 8948
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 112,
+     "totalMs": 677,
+     "maxMs": 34,
+     "medianMs": 4,
+     "p95Ms": 13
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 112,
+     "totalMs": 117,
+     "maxMs": 6,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 68,
+     "totalMs": 111,
+     "maxMs": 5,
+     "medianMs": 2,
+     "p95Ms": 3
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 112,
+     "totalMs": 88,
+     "maxMs": 6,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 11,
+     "totalMs": 82,
+     "maxMs": 25,
+     "medianMs": 7,
+     "p95Ms": 25
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 11,
+     "totalMs": 18,
+     "maxMs": 7,
+     "medianMs": 1,
+     "p95Ms": 7
+    },
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 4,
+     "totalMs": 9,
+     "maxMs": 9,
+     "medianMs": 0,
+     "p95Ms": 9
+    },
+    {
+     "name": "Forecast points: assemble",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 5,
+     "maxMs": 2,
+     "medianMs": 2,
+     "p95Ms": 2
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 11,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 112,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Frame: draw 3D wind streaks",
+     "kind": "busy",
+     "count": 112,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 11,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 11,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Weather file: copy out",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ],
+   "pointService": {
+    "requests": 2,
+    "calls": 37.8
+   }
+  },
+  {
+   "name": "Layer in the Alps",
+   "group": "World",
+   "notes": [
+    "Temperature: 0.4 s, worst hitch 84 ms",
+    "Precipitation: 0.1 s, worst hitch 0 ms"
+   ],
+   "data": {
+    "switches": [
+     {
+      "layer": "temperature",
+      "openMenuMs": 33,
+      "pickMs": 161,
+      "readyMs": 361,
+      "settleMs": 111,
+      "worstFrameMs": 84,
+      "freezes": []
+     },
+     {
+      "layer": "precipitation",
+      "openMenuMs": 31,
+      "pickMs": 295,
+      "readyMs": 58,
+      "settleMs": 101,
+      "worstFrameMs": 0,
+      "freezes": []
+     }
+    ]
+   },
+   "t0": 262669,
+   "frames": {
+    "seconds": 2.5,
+    "fps": 43.3,
+    "low1": 7.5,
+    "worstMs": 163,
+    "mapDraws": 7,
+    "frameCpuMs": {
+     "median": 4,
+     "p95": 7
+    },
+    "freezes": [
+     {
+      "ms": 163,
+      "at": 264673,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 103
+       },
+       {
+        "name": "Details: update",
+        "ms": 43
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 3
+       },
+       {
+        "name": "Time line: rebuild",
+        "ms": 2
+       }
+      ],
+      "timedMs": 151
+     },
+     {
+      "ms": 133,
+      "at": 264806,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 115
+       },
+       {
+        "name": "Time chart: draw",
+        "ms": 5
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 5
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 1
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 1
+       }
+      ],
+      "timedMs": 125
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 265209,
+   "timings": [
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 4,
+     "totalMs": 516,
+     "maxMs": 283,
+     "medianMs": 228,
+     "p95Ms": 283
+    },
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 258,
+     "maxMs": 258,
+     "medianMs": 258,
+     "p95Ms": 258
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 3,
+     "totalMs": 237,
+     "maxMs": 115,
+     "medianMs": 103,
+     "p95Ms": 115
+    },
+    {
+     "name": "Details: update",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 106,
+     "maxMs": 63,
+     "medianMs": 63,
+     "p95Ms": 63
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 45,
+     "maxMs": 40,
+     "medianMs": 40,
+     "p95Ms": 40
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 30,
+     "maxMs": 7,
+     "medianMs": 4,
+     "p95Ms": 7
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 10,
+     "maxMs": 2,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Time line: rebuild",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 8,
+     "maxMs": 6,
+     "medianMs": 6,
+     "p95Ms": 6
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 7,
+     "maxMs": 2,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 4,
+     "totalMs": 5,
+     "maxMs": 3,
+     "medianMs": 2,
+     "p95Ms": 3
+    },
+    {
+     "name": "Temperature: pack for the graphics chip",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 1,
+     "maxMs": 1,
+     "medianMs": 1,
+     "p95Ms": 1
+    },
+    {
+     "name": "Frame: draw 3D clouds",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Frame: draw 3D wind streaks",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Forecast points: assemble",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 5,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    },
+    {
+     "name": "Precipitation: prepare for drawing",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 0,
+     "maxMs": 0,
+     "medianMs": 0,
+     "p95Ms": 0
+    }
+   ],
+   "pointService": {
+    "requests": 1,
+    "calls": 44.8
+   }
+  },
+  {
+   "name": "The 180° line",
+   "group": "World",
+   "notes": [
+    "weather drawn 0.1 s after arriving (gdps)"
+   ],
+   "data": {
+    "weatherMs": 70,
+    "settleMs": 12957,
+    "models": "gdps",
+    "pan": {
+     "seconds": 3.1,
+     "fps": 25.2,
+     "low1": 9.3,
+     "worstMs": 108,
+     "mapDraws": 78,
+     "frameCpuMs": {
+      "median": 3,
+      "p95": 6
+     },
+     "freezes": [
+      {
+       "ms": 108,
+       "at": 283997,
+       "during": [
+        {
+         "name": "Frame: whole frame",
+         "ms": 25
+        },
+        {
+         "name": "Terrain heights: piece together",
+         "ms": 17
+        },
+        {
+         "name": "Frame: MapLibre drawing",
+         "ms": 4
+        },
+        {
+         "name": "Frame: glow copy",
+         "ms": 3
+        }
+       ],
+       "timedMs": 42
+      }
+     ],
+     "longTasks": null,
+     "longTaskMs": null
+    },
+    "panSettleMs": 101
+   },
+   "t0": 265711,
+   "frames": {
+    "seconds": 5,
+    "fps": 10.1,
+    "low1": 0.5,
+    "worstMs": 1993,
+    "mapDraws": 52,
+    "frameCpuMs": {
+     "median": 5,
+     "p95": 25
+    },
+    "freezes": [
+     {
+      "ms": 1993,
+      "at": 269323,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 1571
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 195
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 72
+       },
+       {
+        "name": "Precipitation: list what is in view",
+        "ms": 32
+       },
+       {
+        "name": "Weather file: copy out",
+        "ms": 7
+       }
+      ],
+      "timedMs": 1807
+     },
+     {
+      "ms": 180,
+      "at": 265898,
+      "during": [
+       {
+        "name": "Rain or snow at height",
+        "ms": 118
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 25
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 5
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 4
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 2
+       }
+      ],
+      "timedMs": 143
+     },
+     {
+      "ms": 134,
+      "at": 266892,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 72
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 55
+       },
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 22
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 11
+       }
+      ],
+      "timedMs": 94
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 287054,
+   "timings": [
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 28,
+     "totalMs": 17616,
+     "maxMs": 2649,
+     "medianMs": 217,
+     "p95Ms": 2584
+    },
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 15102,
+     "maxMs": 15102,
+     "medianMs": 15102,
+     "p95Ms": 15102
+    },
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 84,
+     "totalMs": 3349,
+     "maxMs": 544,
+     "medianMs": 1,
+     "p95Ms": 277
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 84,
+     "totalMs": 1662,
+     "maxMs": 258,
+     "medianMs": 1,
+     "p95Ms": 127
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 15,
+     "totalMs": 1478,
+     "maxMs": 975,
+     "medianMs": 12,
+     "p95Ms": 975
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 153,
+     "totalMs": 870,
+     "maxMs": 195,
+     "medianMs": 3,
+     "p95Ms": 10
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 28,
+     "totalMs": 703,
+     "maxMs": 61,
+     "medianMs": 25,
+     "p95Ms": 57
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 153,
+     "totalMs": 170,
+     "maxMs": 11,
+     "medianMs": 1,
+     "p95Ms": 2
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 15,
+     "totalMs": 143,
+     "maxMs": 72,
+     "medianMs": 1,
+     "p95Ms": 72
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 71,
+     "totalMs": 120,
+     "maxMs": 4,
+     "medianMs": 2,
+     "p95Ms": 3
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 118,
+     "maxMs": 118,
+     "medianMs": 118,
+     "p95Ms": 118
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 153,
+     "totalMs": 84,
+     "maxMs": 5,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 15,
+     "totalMs": 41,
+     "maxMs": 32,
+     "medianMs": 1,
+     "p95Ms": 32
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 21,
+     "maxMs": 17,
+     "medianMs": 17,
+     "p95Ms": 17
+    },
+    {
+     "name": "Weather file: copy out",
+     "kind": "busy",
+     "count": 84,
+     "totalMs": 7,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    },
+    {
+     "name": "Weather to the graphics chip",
+     "kind": "busy",
+     "count": 30,
+     "totalMs": 3,
+     "maxMs": 1,
+     "medianMs": 0,
+     "p95Ms": 1
+    }
+   ],
+   "pointService": {
+    "requests": 2,
+    "calls": 134.4
+   }
+  },
+  {
+   "name": "Back to BC",
+   "group": "World",
+   "notes": [
+    "waited 25 s first for the forecast server's free limit",
+    "weather drawn 0 s after arriving (hrdps)"
+   ],
+   "data": {
+    "weatherMs": 11,
+    "settleMs": 1449,
+    "models": "hrdps"
+   },
+   "t0": 287556,
+   "frames": {
+    "seconds": 5.5,
+    "fps": 2.8,
+    "low1": 0.2,
+    "worstMs": 4366,
+    "mapDraws": 16,
+    "frameCpuMs": {
+     "median": 8,
+     "p95": 236
+    },
+    "freezes": [
+     {
+      "ms": 4366,
+      "at": 318147,
+      "during": [
+       {
+        "name": "Weather file: fit to the map grid",
+        "ms": 3721
+       },
+       {
+        "name": "Frame: whole frame",
+        "ms": 236
+       },
+       {
+        "name": "Auto by area: plan the screen",
+        "ms": 102
+       },
+       {
+        "name": "Precipitation: list what is in view",
+        "ms": 50
+       },
+       {
+        "name": "Weather file: copy out",
+        "ms": 17
+       }
+      ],
+      "timedMs": 4025
+     },
+     {
+      "ms": 142,
+      "at": 313427,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 9
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 4
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 2
+       }
+      ],
+      "timedMs": 9
+     },
+     {
+      "ms": 107,
+      "at": 312800,
+      "during": [
+       {
+        "name": "Frame: whole frame",
+        "ms": 26
+       },
+       {
+        "name": "Frame: MapLibre drawing",
+        "ms": 4
+       },
+       {
+        "name": "Frame: glow copy",
+        "ms": 2
+       },
+       {
+        "name": "Precipitation: list what is in view",
+        "ms": 1
+       }
+      ],
+      "timedMs": 27
+     }
+    ],
+    "longTasks": null,
+    "longTaskMs": null
+   },
+   "t1": 319661,
+   "timings": [
+    {
+     "name": "Forecast points: download",
+     "kind": "wait",
+     "count": 1,
+     "totalMs": 15011,
+     "maxMs": 15011,
+     "medianMs": 15011,
+     "p95Ms": 15011
+    },
+    {
+     "name": "Weather file: download and unpack",
+     "kind": "wait",
+     "count": 38,
+     "totalMs": 14266,
+     "maxMs": 1628,
+     "medianMs": 20,
+     "p95Ms": 1624
+    },
+    {
+     "name": "Terrain heights: download a picture",
+     "kind": "wait",
+     "count": 12,
+     "totalMs": 3913,
+     "maxMs": 520,
+     "medianMs": 343,
+     "p95Ms": 520
+    },
+    {
+     "name": "Weather file: fit to the map grid",
+     "kind": "busy",
+     "count": 38,
+     "totalMs": 3740,
+     "maxMs": 556,
+     "medianMs": 13,
+     "p95Ms": 544
+    },
+    {
+     "name": "Weather on the map: one update, start to end",
+     "kind": "wait",
+     "count": 8,
+     "totalMs": 2230,
+     "maxMs": 2134,
+     "medianMs": 19,
+     "p95Ms": 2134
+    },
+    {
+     "name": "Frame: whole frame",
+     "kind": "busy",
+     "count": 34,
+     "totalMs": 490,
+     "maxMs": 236,
+     "medianMs": 6,
+     "p95Ms": 26
+    },
+    {
+     "name": "Terrain heights: unpack a picture",
+     "kind": "busy",
+     "count": 12,
+     "totalMs": 273,
+     "maxMs": 66,
+     "medianMs": 14,
+     "p95Ms": 66
+    },
+    {
+     "name": "Rain or snow at height",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 129,
+     "maxMs": 129,
+     "medianMs": 129,
+     "p95Ms": 129
+    },
+    {
+     "name": "Auto by area: plan the screen",
+     "kind": "busy",
+     "count": 8,
+     "totalMs": 108,
+     "maxMs": 102,
+     "medianMs": 1,
+     "p95Ms": 102
+    },
+    {
+     "name": "Frame: MapLibre drawing",
+     "kind": "busy",
+     "count": 34,
+     "totalMs": 87,
+     "maxMs": 10,
+     "medianMs": 2,
+     "p95Ms": 6
+    },
+    {
+     "name": "Terrain heights: piece together",
+     "kind": "busy",
+     "count": 48,
+     "totalMs": 75,
+     "maxMs": 3,
+     "medianMs": 2,
+     "p95Ms": 2
+    },
+    {
+     "name": "Precipitation: list what is in view",
+     "kind": "busy",
+     "count": 7,
+     "totalMs": 54,
+     "maxMs": 50,
+     "medianMs": 1,
+     "p95Ms": 50
+    },
+    {
+     "name": "Mountain shadows: work out",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 46,
+     "maxMs": 46,
+     "medianMs": 46,
+     "p95Ms": 46
+    },
+    {
+     "name": "Frame: glow copy",
+     "kind": "busy",
+     "count": 34,
+     "totalMs": 40,
+     "maxMs": 6,
+     "medianMs": 1,
+     "p95Ms": 4
+    },
+    {
+     "name": "Mountain shadows: make the picture",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 26,
+     "maxMs": 26,
+     "medianMs": 26,
+     "p95Ms": 26
+    },
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 2,
+     "totalMs": 25,
+     "maxMs": 21,
+     "medianMs": 21,
+     "p95Ms": 21
+    }
+   ]
+  },
+  {
+   "name": "Idle",
+   "group": "BC",
+   "notes": [
+    "0 map draws, 1 frame requests, 0 downloads, 65 page changes in 15 s"
+   ],
+   "data": {
+    "mapIdleAfterMs": 31,
+    "mapReachedIdle": true,
+    "seconds": 15,
+    "mapDraws": 0,
+    "frameRequests": 1,
+    "downloads": 0,
+    "pageChanges": 65,
+    "changedWhere": {
+     "button [data-stale]": 10,
+     "button [data-arrow]": 10,
+     "button [aria-label]": 10,
+     "span": 6,
+     "span [hidden]": 4,
+     "div#chart-axis": 4,
+     "body [data-stations]": 3,
+     "span#cursor-time": 1
+    },
+    "downloaded": []
+   },
+   "t0": 320679,
+   "t1": 335684,
+   "timings": [
+    {
+     "name": "Time chart: draw",
+     "kind": "busy",
+     "count": 1,
+     "totalMs": 18,
+     "maxMs": 18,
+     "medianMs": 18,
+     "p95Ms": 18
+    }
+   ]
+  }
+ ],
+ "screenOn": {
+  "held": true,
+  "supported": true,
+  "dropped": 0,
+  "hiddenSeconds": 0
+ },
+ "memoryMB": null,
+ "done": true,
+ "frameTiming": {
+  "whole": true,
+  "drawing": true
+ }
+}

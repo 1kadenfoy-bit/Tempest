@@ -28,6 +28,7 @@ import { SURFACE_VARIABLES } from './profile-source';
 import { savedOnlyActive } from './connection';
 import { newerRunPossible } from '../../core/time/run-schedule';
 import { retryDelay } from '../../core/time/retry';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 /** Layers read from the pressure-level profile (GDPS's separate profile files, its 3-hourly steps). */
 export const usesProfile = (l: LayerSlots) => l.id === 'temperature' || l.id === 'wind';
@@ -246,7 +247,7 @@ const timelineOf = (order: readonly string[], runFor: (m: ModelId) => RunMetadat
  * 6), and the pin's own chain for the pin (the same, unless the pin sits
  * where other models are best).
  */
-export function rebuildTimeline(pinOnly = false) {
+function rebuildTimelineUntimed(pinOnly = false) {
   const layer = S.active;
   const forProfile = usesProfile(layer);
   const runFor = (m: ModelId) => fresh(m, forProfile ? S.profileRuns[m] ?? S.runs[m] : S.runs[m]);
@@ -772,3 +773,5 @@ export async function savedSeries(r: RunMetadata, lat: number, lng: number): Pro
   return null;
 }
 
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const rebuildTimeline = stopwatch.timed('Time line: rebuild', rebuildTimelineUntimed);

@@ -2,7 +2,7 @@
 // the same tour Kaden runs on his phone, in a phone-sized browser, with the
 // processor slowed down to stand in for the phone.
 //
-//   node tools/perf/tour.mjs [--url=<address>] [--weather=recorded|live]
+//   node tools/perf/tour.mjs [--url=<address>] [--weather=recorded|live|<set>]
 //        [--cpu=<slow-down>] [--net=none|slow4g|fast4g]
 //        [--prefs=<json merged into the app's saved choices>]
 //        [--label=<name>] [--out=<file.json>] [--shot=<card.png>]
@@ -36,7 +36,7 @@ export async function runTour() {
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
     geolocation: { latitude: 49.3895, longitude: -122.948 }, permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
   });
-  if (weather === 'recorded') (await import('./recorded.mjs')).useRecordedWeather(context, 'default');
+  if (weather !== 'live') await (await import('./recorded.mjs')).useRecordedWeather(context, weather === 'recorded' ? 'default' : weather);
   if (Object.keys(prefs).length) {
     await context.addInitScript((p) => {
       const key = 'tempest.prefs.v1';
@@ -62,8 +62,10 @@ export async function runTour() {
   });
   const t0 = Date.now();
   await page.goto(/[?&]perf/.test(url) ? url : `${url}${sep}perf`, { waitUntil: 'commit' });
-  // The tour takes about two minutes on a phone; far longer with a slow-down here.
-  await page.waitForFunction(() => window.tempestPerf?.tour?.done === true, null, { timeout: 30 * 60_000, polling: 1000 });
+  // Where the browser will not keep the screen on, the test waits for a tap on Start (app/perf/run.ts).
+  void page.locator('.perf-start').click({ timeout: 10 * 60_000 }).catch(() => undefined);
+  // The tour takes about five minutes on a phone (ten with the feature check); far longer here.
+  await page.waitForFunction(() => window.tempestPerf?.tour?.done === true, null, { timeout: 90 * 60_000, polling: 1000 });
   const tour = await page.evaluate(() => window.tempestPerf.tour);
   const marks = await page.evaluate(() => window.tempestPerf.marks);
   if (shot) { mkdirSync(dirname(shot), { recursive: true }); await page.screenshot({ path: shot }); }
@@ -82,8 +84,15 @@ console.log(`\n=== ${r.label} (cpu x${r.cpu}, ${r.weather}, ${r.wallSeconds} s)`
 console.log('load:', JSON.stringify(r.marks));
 for (const s of r.tour.steps) {
   if (s.name === 'Draw') { console.log(`Draw           ${s.notes.join('; ')}`); continue; }
-  const f = s.frames ? `${s.frames.fps} fps, 1% ${s.frames.low1}, worst ${s.frames.worstMs} ms, map draws ${s.frames.mapDraws}, long tasks ${s.frames.longTasks} (${s.frames.longTaskMs} ms)` : '';
-  console.log(`${s.name.padEnd(14)} ${f} ${s.notes.join('; ')}${s.error ? ` ERROR ${s.error}` : ''}`);
+  const f = s.frames ? `${s.frames.fps} fps, 1% ${s.frames.low1}, worst ${s.frames.worstMs} ms, map draws ${s.frames.mapDraws}, frame cpu ${s.frames.frameCpuMs?.median ?? '—'} ms, long tasks ${s.frames.longTasks} (${s.frames.longTaskMs} ms)` : '';
+  console.log(`${s.name.padEnd(22)} ${f} ${s.notes.join('; ')}${s.error ? ` ERROR ${s.error}` : ''}`);
+  const busy = (s.timings ?? []).filter((x) => x.kind === 'busy').slice(0, 4).map((x) => `${x.name} ${x.totalMs} ms ×${x.count} (worst ${x.maxMs})`);
+  if (busy.length) console.log(`${''.padEnd(22)} time went to: ${busy.join('; ')}`);
+  const fz = s.frames?.freezes?.[0];
+  if (fz) console.log(`${''.padEnd(22)} longest freeze ${fz.ms} ms: ${fz.during.map((d) => `${d.name} ${d.ms}`).join(', ') || 'nothing timed'} (timed ${fz.timedMs} ms)`);
+}
+for (const f of r.tour.features ?? []) {
+  console.log(`feature ${f.view}${f.glowOff ? ' glow off' : ''}: ${f.feature} ${f.change}: frame cpu ${f.frameCpuMs?.join(' → ')} ms, gap ${f.frameGapMs?.join(' → ')} ms, pan ${f.pan?.fps ?? '—'} fps, switch ${f.switchMs} ms${f.error ? ` ERROR ${f.error}` : ''}`);
 }
 console.log('Open-Meteo free-limit calls by step:', JSON.stringify(r.apiByStep));
 for (const e of r.errors.slice(0, 10)) console.log('  page error:', e);

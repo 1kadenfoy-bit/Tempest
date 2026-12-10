@@ -12,6 +12,7 @@ import { shareFromWetBulb } from '../../core/precip/type';
 import { PROFILE_LEVELS } from '../../core/vocabulary';
 import { fillLevels } from '../../core/temperature/profile';
 import type { Mosaic } from './elevation';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
@@ -31,7 +32,7 @@ export interface LineResult {
   share: { merc: [number, number, number, number]; width: number; height: number; data: Float32Array } | null;
 }
 
-export function levelLine(grid: NodeGrid & { values?: Record<string, number>[] }, m: Mosaic, kinds: readonly LineKind[], maxSize = 400): LineResult {
+function levelLineUntimed(grid: NodeGrid & { values?: Record<string, number>[] }, m: Mosaic, kinds: readonly LineKind[], maxSize = 400): LineResult {
   const step = Math.max(1, Math.ceil(Math.max(m.width, m.height) / maxSize));
   const w = Math.floor(m.width / step);
   const h = Math.floor(m.height / step);
@@ -134,7 +135,7 @@ const mercY = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) 
  * labels carry no height: zoomed out there is no level height to give.
  * `screen`: west, south, east, north on screen, for In view's temperatures.
  */
-export function groundLines(pieces: readonly GroundPiece[], kinds: readonly LineKind[], screen: [number, number, number, number]): LineResult {
+function groundLinesUntimed(pieces: readonly GroundPiece[], kinds: readonly LineKind[], screen: [number, number, number, number]): LineResult {
   const none = (): LineFeatures => ({ type: 'FeatureCollection', features: [] });
   const lines: Record<LineKind, LineFeatures> = { '0c': none(), wetbulb: none() };
   const hasRh = pieces.length > 0 && pieces.every((p) => !!p.rh);
@@ -200,3 +201,7 @@ export function groundLines(pieces: readonly GroundPiece[], kinds: readonly Line
   }
   return { lines, cells, share };
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const levelLine = stopwatch.timed('Rain or snow at height', levelLineUntimed);
+export const groundLines = stopwatch.timed('Rain or snow line, zoomed out', groundLinesUntimed);

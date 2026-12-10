@@ -10,6 +10,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { elevationMosaic, type Mosaic } from './elevation';
 import { shadowMask, shrinkMax } from './shadow-mask';
 import { tuning } from './tuning';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const SOURCE = 'sun-cast';
 const LAYER = 'sun-cast';
@@ -92,6 +93,7 @@ class CastShadows {
       // The mosaic spans (x1 - x0) of the world across m.width pixels.
       const metresPerPixel = (40_075_016.686 * Math.cos((latMid * Math.PI) / 180) * (x1 - x0)) / m.width;
       const mask = shadowMask(grid.data, grid.width, grid.height, { cellM: metresPerPixel * k, azimuth: sun.azimuth, altitude: sun.altitude });
+      const t0 = stopwatch.start();
       const canvas = document.createElement('canvas');
       canvas.width = grid.width; canvas.height = grid.height;
       const g = canvas.getContext('2d')!;
@@ -103,6 +105,7 @@ class CastShadows {
       g.putImageData(img, 0, 0);
       const src = map.getSource(SOURCE) as { updateImage?: (o: { url: string; coordinates: number[][] }) => void } | undefined;
       src?.updateImage?.({ url: canvas.toDataURL('image/png'), coordinates: [[lngOf(x0), latOf(y0)], [lngOf(x1), latOf(y0)], [lngOf(x1), latOf(y1)], [lngOf(x0), latOf(y1)]] });
+      stopwatch.stop('Mountain shadows: make the picture', t0);
       this.done = { key: m.key, sun };
     } catch {
       // No terrain tiles (offline, not saved): no shadows here.

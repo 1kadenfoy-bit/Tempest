@@ -5,6 +5,7 @@
 import type { CustomRenderMethodInput } from 'maplibre-gl';
 import type { RGBA } from '../core/color/ramp';
 import { GLOBE_UNIFORMS, globeVertex } from './globe';
+import { stopwatch } from '../core/perf/stopwatch';
 
 export type { RGBA };
 
@@ -93,7 +94,9 @@ export function floatTexture(g: WebGL2RenderingContext, tex: WebGLTexture | null
   const [internal, format] = channels === 1 ? [g.R32F, g.RED] : channels === 2 ? [g.RG32F, g.RG] : [g.RGBA32F, g.RGBA];
   g.bindTexture(g.TEXTURE_2D, t);
   g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+  const t0 = stopwatch.start();
   g.texImage2D(g.TEXTURE_2D, 0, internal, width, height, 0, format, g.FLOAT, data);
+  stopwatch.stop('Weather to the graphics chip', t0);
   clampToEdge(g, g.NEAREST);
   return t;
 }

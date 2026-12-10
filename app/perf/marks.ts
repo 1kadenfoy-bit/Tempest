@@ -21,7 +21,12 @@ export interface LoadMarks {
   pinForecastFailed?: number;
   /** Map, weather and the pin's forecast all done. */
   everything?: number;
+  /** Not everything came within this many ms: the test went on without it (the weather or the forecast failed). */
+  gaveUpAt?: number;
 }
+
+/** How long the test waits for everything before going on without it. */
+const GIVE_UP_MS = 45_000;
 
 export interface FetchRecord {
   url: string;
@@ -62,7 +67,12 @@ export function watchLoad(getMap: () => MapLibreMap | undefined, onEverything?: 
     else map.once('load', () => { marks.firstMap ??= now(); });
     // Done when the weather and the forecast are in and every map piece in view is drawn.
     const done = () => {
-      if (marks.everything !== undefined) return;
+      if (marks.everything !== undefined || marks.gaveUpAt !== undefined) return;
+      if (performance.now() > GIVE_UP_MS) {
+        marks.gaveUpAt = now();
+        onEverything?.();
+        return;
+      }
       if (marks.firstMap !== undefined && marks.mapComplete === undefined && map.areTilesLoaded()) marks.mapComplete = now();
       if (marks.mapComplete !== undefined && marks.firstWeather !== undefined && (marks.pinForecast !== undefined || marks.pinForecastFailed !== undefined) && map.areTilesLoaded()) {
         marks.everything = now();

@@ -5,6 +5,7 @@
 // A cell is in shadow when, some distance d toward the sun, the ground is higher than
 // cell height + d * tan(sun height). The edge is softened over a few metres of height,
 // so a shadow's edge fades in rather than cutting hard (the sun is a disc, not a point).
+import { stopwatch } from '../../core/perf/stopwatch';
 
 /** Metres of height over which a shadow's edge fades from lit to dark. */
 const SOFT_M = 30;
@@ -27,7 +28,7 @@ export interface ShadowOptions {
  * Shadow depth, 0 (lit) to 255 (fully shaded), for a grid of heights in metres.
  * Rows run north to south, columns west to east.
  */
-export function shadowMask(heights: Float32Array, width: number, height: number, o: ShadowOptions): Uint8ClampedArray {
+function shadowMaskUntimed(heights: Float32Array, width: number, height: number, o: ShadowOptions): Uint8ClampedArray {
   const out = new Uint8ClampedArray(width * height);
   const tan = Math.tan((Math.max(0.5, o.altitude) * Math.PI) / 180);
   // A 4 km range of relief casts up to 4000 / tan(height) metres of shadow; capped so low sun stays quick.
@@ -59,7 +60,7 @@ export function shadowMask(heights: Float32Array, width: number, height: number,
 }
 
 /** Every `k`-th cell of a grid, for a smaller grid that is quicker to look through (peaks are kept: each block gives its highest cell). */
-export function shrinkMax(heights: Float32Array, width: number, height: number, k: number): { data: Float32Array; width: number; height: number } {
+function shrinkMaxUntimed(heights: Float32Array, width: number, height: number, k: number): { data: Float32Array; width: number; height: number } {
   if (k <= 1) return { data: heights, width, height };
   const w = Math.floor(width / k), h = Math.floor(height / k);
   const data = new Float32Array(w * h);
@@ -72,3 +73,7 @@ export function shrinkMax(heights: Float32Array, width: number, height: number, 
   }
   return { data, width: w, height: h };
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const shadowMask = stopwatch.timed('Mountain shadows: work out', shadowMaskUntimed);
+export const shrinkMax = stopwatch.timed('Mountain shadows: shrink heights', shrinkMaxUntimed);

@@ -10,8 +10,10 @@ import { tuning } from '../map/tuning';
 
 const hide = (map: MapLibreMap, test: (l: { id: string; type: string; source?: string }) => boolean) => {
   let n = 0;
-  for (const l of map.getStyle().layers) {
-    if (test(l as { id: string; type: string; source?: string })) { map.setLayoutProperty(l.id, 'visibility', 'none'); n++; }
+  // Every layer in drawing order, the app's own drawing layers too (the style's list leaves those out).
+  for (const id of map.getLayersOrder()) {
+    const l = map.getLayer(id);
+    if (l && test(l as { id: string; type: string; source?: string })) { map.setLayoutProperty(l.id, 'visibility', 'none'); n++; }
   }
   return n;
 };
@@ -34,7 +36,7 @@ export const SWITCHES: Record<string, (map: MapLibreMap) => number> = {
   hillshade: (map) => hide(map, (l) => l.type === 'hillshade'),
   contours: (map) => hide(map, (l) => l.id.startsWith('contour')),
   /** The weather fills (precipitation, temperature, wind) on the map. */
-  fills: (map) => hide(map, (l) => ['precip-grid', 'temperature-grid', 'wind-grid'].includes(l.id)),
+  fills: (map) => hide(map, (l) => ['precip-grid', 'temperature-grid', 'wind-grid', 'temperature-ground', 'wind-ground', 'air-grid'].includes(l.id)),
 };
 
 /** Applies ?perf&off=...; returns what was switched off and how many map layers each touched. */

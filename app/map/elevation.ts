@@ -2,6 +2,7 @@
 // hillshade uses (zoom 12, about 12 m per pixel here).
 import { pixelAt, terrariumElevation } from '../../core/geo/terrain';
 import { terrainSource } from './terrain';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const Z = 12;
 const SIZE = 512;
@@ -23,14 +24,19 @@ async function tilePixels(z: number, x: number, y: number): Promise<ImageData | 
       // Past the 180° line the tiles go round again (a mosaic keeps the screen's own columns).
       const n = 2 ** z;
       const url = terrainSource.url.replace('{z}', String(z)).replace('{x}', String(((x % n) + n) % n)).replace('{y}', String(y));
+      const w0 = stopwatch.start();
       const res = await fetch(url, { mode: 'cors' });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`terrain ${res.status}`);
       const bmp = await createImageBitmap(await res.blob());
+      stopwatch.stop('Terrain heights: download a picture', w0, 'wait');
+      const t0 = stopwatch.start();
       const canvas = new OffscreenCanvas(bmp.width, bmp.height);
       const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
       ctx.drawImage(bmp, 0, 0);
-      return ctx.getImageData(0, 0, bmp.width, bmp.height);
+      const pixels = ctx.getImageData(0, 0, bmp.width, bmp.height);
+      stopwatch.stop('Terrain heights: unpack a picture', t0);
+      return pixels;
     })();
     p.catch(() => cache.delete(key));
     cache.set(key, p);
@@ -104,6 +110,7 @@ export async function elevationMosaic(bbox: [number, number, number, number], ma
     for (let tx = r.x0; tx <= r.x1; tx++) {
       jobs.push(tilePixels(z, tx, ty).then((img) => {
         if (!img) return;
+        const t0 = stopwatch.start();
         const ox = (tx - r.x0) * SIZE;
         const oy = (ty - r.y0) * SIZE;
         const d = img.data;
@@ -114,6 +121,7 @@ export async function elevationMosaic(bbox: [number, number, number, number], ma
             data[row + x] = terrariumElevation(d[i]!, d[i + 1]!, d[i + 2]!);
           }
         }
+        stopwatch.stop('Terrain heights: piece together', t0);
       }).catch(() => undefined));
     }
   }

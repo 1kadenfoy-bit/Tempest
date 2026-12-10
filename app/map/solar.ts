@@ -4,6 +4,7 @@
 //
 // The formulas are the usual low-precision ones (about a hundredth of a degree in
 // declination), far finer than anything the map can show.
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const RAD = Math.PI / 180;
 const DAY_MS = 86_400_000;
@@ -49,7 +50,7 @@ export const MERCATOR_LAT = 85.0511287798066;
  * `nightAmount` of the sun's height at the cell's middle. Its edge is the real
  * line between day and night (with the dusk band around it).
  */
-export function nightGrid(date: Date, width: number, height: number): Uint8ClampedArray {
+function nightGridUntimed(date: Date, width: number, height: number): Uint8ClampedArray {
   const { dec, gha } = sunAngles(date);
   const sinDec = Math.sin(dec), cosDec = Math.cos(dec);
   // The sun's height is asin(sin(lat) sin(dec) + cos(lat) cos(dec) cos(hour angle)):
@@ -67,3 +68,6 @@ export function nightGrid(date: Date, width: number, height: number): Uint8Clamp
   }
   return out;
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const nightGrid = stopwatch.timed('Night side: work out', nightGridUntimed);

@@ -5,6 +5,7 @@ import tokens from '../../design/tokens.json';
 import { lookupStrip, type Ramp } from '../../core/color/ramp';
 import { SNOW_SHARE_MIXED, SNOW_SHARE_SNOW, type PrecipType } from '../../core/precip/type';
 import type { GridField } from '../../core/vocabulary';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 const p = tokens.data.precipitation;
 export const PRECIP_TYPES: PrecipType[] = ['rain', 'mixed', 'snow'];
@@ -39,7 +40,7 @@ export function precipRenderStyle(shown: 'all' | 'rain' | 'snow' = 'all') {
 }
 
 /** Two numbers per cell for the GPU: precipitation rate and its snow part (mm/h). */
-export function precipDrawField(f: GridField, gridKey: string) {
+function precipDrawFieldUntimed(f: GridField, gridKey: string) {
   const precip = f.values.precipitation;
   const swe = f.values.snowfall_water_equivalent;
   const data = new Float32Array(f.nx * f.ny * 2);
@@ -51,3 +52,6 @@ export function precipDrawField(f: GridField, gridKey: string) {
   }
   return { gridKey, bbox: f.bbox, nx: f.nx, ny: f.ny, data };
 }
+
+// Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
+export const precipDrawField = stopwatch.timed('Precipitation: prepare for drawing', precipDrawFieldUntimed);

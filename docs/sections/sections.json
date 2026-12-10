@@ -239,6 +239,7 @@
       "brief": "docs/sections/performance.md",
       "paths": [
         "app/perf/**",
+        "core/perf/**",
         "tools/perf/**",
         "e2e/perf.spec.ts",
         "docs/reports/performance/**",
