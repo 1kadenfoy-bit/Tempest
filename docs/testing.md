@@ -291,7 +291,7 @@ borders file ran on one machine, over its time limit. Each layer's zoom test
 is now its own file (`e2e/borders-zoom-temperature.spec.ts`, `-wind`,
 `-precipitation`, sharing `e2e/borders-zoom.ts`), so the four machines share
 them; the other borders tests stay in `e2e/borders.spec.ts`. The machines'
-limit went from 35 to 45 minutes (`.github/workflows/ci.yml`).
+limit went from 35 to 45 minutes (`.github/workflows/ci.yml`). Each zoom test may take 25 minutes on recorded weather (15 before): about 30 s a step on GitHub's machines, 29 steps.
 
 **The Dec 5 failure, fixed (Dec 10).** On the Dec 5 set, "Wind, Auto: a fill
 at every zoom" failed: answers refused while recording were missing, so Wind

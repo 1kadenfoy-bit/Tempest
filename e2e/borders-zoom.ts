@@ -38,9 +38,10 @@ export function zoomTest(id: 'temperature' | 'wind' | 'precipitation', name: str
   test(`${name}, Auto: a fill at every zoom from 10 to 3 and back, and a labelled border past HRDPS`, async ({ page }) => {
     // Live or recording, each zoomed-out step reads every model's map pieces through the recorder (about a minute each).
     // On recorded weather Wind took 9.6 minutes on the build machine (Dec 5): its streaks redraw the map every frame,
-    // which these machines draw in software, so each check waits for a frame (as in consistency.spec.ts). The time
-    // allowed, not any check, is 15 minutes.
-    test.setTimeout(upTo(2_400_000, 900_000));
+    // which these machines draw in software, so each check waits for a frame (as in consistency.spec.ts). On GitHub's
+    // machines Temperature took 13.6 minutes and Wind ran past 15 (Dec 10, about 30 s a step: the build machine
+    // slowed four times took 13.8). The time allowed, not any check, is 25 minutes.
+    test.setTimeout(upTo(2_400_000, 1_500_000));
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await openAt(page, SQUAMISH, id);
