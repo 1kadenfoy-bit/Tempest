@@ -57,6 +57,12 @@ describe('point API refusals and retries', () => {
     const refuse = (async () => { limited++; return new Response(JSON.stringify({ error: true, reason: 'Minutely API request limit exceeded' }), { status: 429 }); }) as typeof fetch;
     await expect(fetchApiSeries('cmc_gem_hrdps', run, ['temperature_850hPa'], [{ lat: 49, lon: -123 }], [run], refuse)).rejects.toBeInstanceOf(ApiLimitError);
     expect(limited).toBe(1);
+
+    // Held back on the phone's own count (app/data/api-cache.ts): nothing was sent, so nothing is tried again (fix 6, Dec 10).
+    let held = 0;
+    const hold = (async () => { held++; throw new ApiLimitError('API request limit nearly reached (counted on this phone)', new Date()); }) as typeof fetch;
+    await expect(fetchApiSeries('cmc_gem_hrdps', run, ['temperature_850hPa'], [{ lat: 49, lon: -123 }], [run], hold)).rejects.toBeInstanceOf(ApiLimitError);
+    expect(held).toBe(1);
   });
 
   it('says when a place is outside the model, and asks only once (the real answer, Dec 5)', async () => {

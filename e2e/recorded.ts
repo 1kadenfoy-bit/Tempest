@@ -24,6 +24,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { BrowserContext, Request } from '@playwright/test';
 import { keyOf, makeReplay, type RecordedEntry, type Replay } from '../app/data/recorded-replay';
+import { paceUrl, pacedOnTheWay } from './pace';
 
 export interface RecordedMeta { name: string; now: string; spots: { name: string; lat: number; lng: number }[] }
 
@@ -173,6 +174,8 @@ export async function useRecordedWeather(context: BrowserContext, set = 'default
         if (kept) return route.fulfill({ status: kept.entry.status, headers: { ...kept.entry.headers, 'access-control-allow-origin': '*' }, ...(kept.body ? { body: kept.body } : {}) });
         missing.push(key);
         live.set(req, key);
+        // Polite to the forecast service (e2e/pace.ts): its forecast points waited in the app already.
+        if (pacedOnTheWay(host)) await paceUrl(req.url());
         return route.fallback();
       }
       // The point service, several places at once: put together from recorded answers holding each place.

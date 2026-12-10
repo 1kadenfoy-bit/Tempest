@@ -57,7 +57,7 @@ for (const [id, name] of [['temperature', 'Temperature'], ['wind', 'Wind'], ['pr
       await view(page, SQUAMISH.longitude, SQUAMISH.latitude, z);
       // Something is drawn: the models the map shows are named, and nothing says the service is busy.
       expect(await body(page, 'mapSources'), `sources at zoom ${z}`).not.toBe('');
-      await expect(page.locator('#chart-status')).not.toHaveText(/busy|not available/);
+      await expect(page.locator('#chart-status')).not.toHaveText(/busy|not available|did not load/);
       const on = (await body(page, 'borderOnScreen')).split('|').filter(Boolean);
       if (z <= 3) {
         // The map above the sheet reaches past HRDPS: the line is on screen, each side named with its grid

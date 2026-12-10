@@ -219,8 +219,8 @@ export async function updateTemperature(when: Date, mine: number, cachedOnly = f
   tempLayer.feels = feels;
   tempLayer.setParts(got.map(({ src, grid }) => ({ key: src.id, index: src.index, lattice: packLattice(grid) })), plan.single ? null : plan.mask);
   setLines(got, plan);
-  if (got.length < plan.sources.length) { console.warn('temperature: no nodes from', plan.sources.filter((_, k) => !grids[k]).map((x) => x.id).join(', ')); unavailable('Temperature'); }
   fillCame(plan.sources[0]!.run);
+  if (got.length < plan.sources.length) { console.warn('temperature: no nodes from', plan.sources.filter((_, k) => !grids[k]).map((x) => x.id).join(', ')); unavailable('Temperature'); }
   document.body.dataset.fill = 'ready';
   nodesAhead(plan, lattice, extra);
 }
@@ -231,7 +231,9 @@ export function unavailable(what: string) {
   const at = S.profiles.apiRetryAt;
   // No signal: asked again when it is back (fillFailed).
   if (!S.usingSaved && !navigator.onLine) { fillFailed(what); return; }
-  if (!at || S.usingSaved) { S.scrubber.setStatus(S.usingSaved ? `${what} is not saved for this area` : `${what} for this view is not available`); return; }
+  if (S.usingSaved) { S.scrubber.setStatus(`${what} is not saved for this area`); return; }
+  // A piece refused or timed out with no time to ask again: asked again by itself (fix 7).
+  if (!at) { pieceMissing(what); return; }
   S.scrubber.setStatus(`${what}: the forecast service is busy · trying again shortly`);
   clearTimeout(apiRetryTimer);
   apiRetryTimer = window.setTimeout(() => { S.scrubber.setStatus(''); void updateFills(); }, at - clockNow() + 500);
@@ -281,6 +283,38 @@ function fillCame(r: RunMetadata): void {
   clearTimeout(fillRetry.timer);
   if (fillRetry.said && S.scrubber.status === fillRetry.said) S.scrubber.setStatus('');
   fillRetry = { timer: 0, tries: 0, said: '' };
+  clearTimeout(pieceRetry.timer);
+  if (pieceRetry.said && S.scrubber.status === pieceRetry.said) S.scrubber.setStatus('');
+  pieceRetry = { ...pieceRetry, timer: 0, said: '' };
+}
+
+/**
+ * Part of a fill did not come (Performance fix 7, Dec 10): a model's nodes
+ * the forecast service refused or that timed out, with no time given to ask
+ * again. The view is asked again by itself with the same waits as a failed
+ * fill (3 s, then twice as long each time, six tries: core/time/retry.ts) and
+ * then says so. The tries count per layer, time and view: moving the map,
+ * another layer or another hour starts them afresh. Before, one refused
+ * piece left "Wind for this view is not available" until the map was moved
+ * (Dec 5, zooming wind out on the borders test).
+ */
+let pieceRetry = { timer: 0, tries: 0, key: '', said: '' };
+const pieceKey = () => {
+  const c = S.map.getCenter();
+  return `${S.active.id}|${S.cursor.time?.getTime() ?? ''}|${c.lng.toFixed(4)},${c.lat.toFixed(4)}|${S.map.getZoom().toFixed(2)}`;
+};
+/** `what`: the layer to name on the chart; null asks again without a word (a line drawn over another layer's fill). */
+function pieceMissing(what: string | null): void {
+  const key = pieceKey();
+  if (key !== pieceRetry.key) { clearTimeout(pieceRetry.timer); pieceRetry = { timer: 0, tries: 0, key, said: '' }; }
+  clearTimeout(pieceRetry.timer);
+  const wait = retryDelay(pieceRetry.tries++);
+  if (what) {
+    pieceRetry.said = wait === null ? `${what} for this view is not available · move the map to try again`
+      : `${what}: part of the map did not load · trying again shortly`;
+    S.scrubber.setStatus(pieceRetry.said);
+  }
+  if (wait !== null) pieceRetry.timer = window.setTimeout(() => void updateFills(), wait);
 }
 addEventListener('online', () => {
   if (!fillRetry.said) return;
@@ -392,8 +426,8 @@ export async function updateWind(when: Date, mine: number, cachedOnly = false) {
   windLayer.setElevation(m, ground.data, ground.key);
   windLayer.gusts = app.settingsFor(wind).map === 'gusts';
   windLayer.setParts(got.map(({ src, grid, profilesAt }) => ({ key: src.id, index: src.index, lattice: packWind(grid, profilesAt) })), plan.single ? null : plan.mask);
-  if (got.length < plan.sources.length) { console.warn('wind: no nodes from', plan.sources.filter((x) => !got.some((g) => g.src === x)).map((x) => `${x.id}${grids[plan.sources.indexOf(x)] ? ' (incomplete)' : ''}`).join(', ')); unavailable('Wind'); }
   fillCame(plan.sources[0]!.run);
+  if (got.length < plan.sources.length) { console.warn('wind: no nodes from', plan.sources.filter((x) => !got.some((g) => g.src === x)).map((x) => `${x.id}${grids[plan.sources.indexOf(x)] ? ' (incomplete)' : ''}`).join(', ')); unavailable('Wind'); }
   document.body.dataset.fill = 'ready';
   // The 3D streaks and In view need the wind over the view: not while dragging (the release does it).
   if (!cachedOnly) {
@@ -452,6 +486,7 @@ export async function updatePrecipLine(plan: ViewPlan, mine: number, cachedOnly 
   if (mine !== fillSeq || S.active.id !== 'precipitation') return;
   if (cachedOnly && grids.some((g) => !g)) return;
   if (grids.some((g) => !g) && S.profiles.apiRetryAt) { clearTimeout(apiRetryTimer); apiRetryTimer = window.setTimeout(() => void updateFills(), S.profiles.apiRetryAt - clockNow() + 500); }
+  else if (grids.some((g) => !g) && !S.usingSaved) pieceMissing(null);
   if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
   const got = withProfile.sources.map((src, k) => ({ src, grid: grids[k]! })).filter((x) => !!x.grid);
   const res = setLines(got, plan);

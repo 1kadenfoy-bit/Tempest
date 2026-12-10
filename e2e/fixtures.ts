@@ -12,6 +12,7 @@
 // it has asked for everything it reads.
 import { expect as baseExpect, test as base, type Page } from '@playwright/test';
 import { RECORDING, useRecordedWeather, type Missing } from './recorded';
+import { politeTo } from './pace';
 
 export * from '@playwright/test';
 
@@ -23,6 +24,8 @@ export const test = base.extend<{ weather: string }>({
     const missing: Missing = [];
     const set = RECORDING ?? weather;
     if (set !== 'live') await useRecordedWeather(context, set, missing);
+    // Asking the live service (live weather, or filling a set): one polite count for every test on the machine (e2e/pace.ts).
+    if (set === 'live' || RECORDING) await politeTo(context, set === 'live');
     await use(context);
     if (missing.length && RECORDING) {
       console.log(`[${testInfo.title}] asked ${new Set(missing).size} answer(s) live for the set "${RECORDING}"`);

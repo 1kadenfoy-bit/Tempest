@@ -3,7 +3,7 @@
 // once), then the map files (one hour at a time, slower). Layers never see
 // which one answered; every value keeps its label.
 import { ApiLimitError, OutsideModelError, fetchApiSeries, limitResets } from '../../adapters/openmeteo-api/point-series';
-import { cachedFetch, clockNow } from './api-cache';
+import { HeldBackError, MAP_MAX_WAIT, cachedFetch, clockNow } from './api-cache';
 import { stepFileUrl, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { MODELS } from '../../adapters/openmeteo-maps/point-series';
 import { areaContains, type SavedArea } from '../../core/offline/saved-area';
@@ -52,6 +52,22 @@ const complete = isComplete;
 const LEVEL_VALUE = /_\d+hPa$/;
 
 export interface Lattice { lats: number[]; lons: number[] }
+
+const placesBox = (places: readonly { lat: number; lon: number }[]): [number, number, number, number] => {
+  const lons = places.map((p) => p.lon), lats = places.map((p) => p.lat);
+  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+};
+/**
+ * Whether the map files are read for these nodes when the point service does
+ * not answer. Wide views would read most of the model's grid each hour: too
+ * slow without the API. A box across the 180° line is not one piece of the
+ * file (rare: the point API answers it).
+ */
+function filesServe(places: readonly { lat: number; lon: number }[]): boolean {
+  if (!places.length) return false;
+  const b = placesBox(places);
+  return (b[2] - b[0]) * (b[3] - b[1]) <= 6 && b[0] >= -180 && b[2] <= 180;
+}
 
 export class ProfileSource {
   /** Every hour of one node's profile, from the point API. */
@@ -124,13 +140,13 @@ export class ProfileSource {
    * refuses the whole request (HTTP 400), so the list is halved until each
    * such place is found and remembered as outside. Others are kept.
    */
-  private async askPlaces(run: RunMetadata, vars: VariableName[], list: { lat: number; lon: number }[]): Promise<void> {
+  private async askPlaces(run: RunMetadata, vars: VariableName[], list: { lat: number; lon: number }[], maxWait = MAP_MAX_WAIT): Promise<void> {
     if (!list.length) return;
     const key = `nodes|${run.model}|${run.referenceTime.toISOString()}|${vars.join(',')}|${list.map((p) => `${p.lat},${p.lon}`).join(';')}`;
     // The run's own hours only (the map never shows the past); kept on the phone until the next run.
     const span: [Date, Date] = [run.validTimes[0]!, run.validTimes[run.validTimes.length - 1]!];
     try {
-      const got = await this.once(key, () => stopwatch.wait('Forecast points: download', fetchApiSeries(run.model, run.referenceTime, vars, list, run.validTimes, cachedFetch(run.referenceTime), span)));
+      const got = await this.once(key, () => stopwatch.wait('Forecast points: download', fetchApiSeries(run.model, run.referenceTime, vars, list, run.validTimes, cachedFetch(run.referenceTime, maxWait), span)));
       got.forEach((s, n) => {
         const k = nodeKey(run, list[n]!.lat, list[n]!.lon);
         const old = this.nodes.get(k);
@@ -140,8 +156,8 @@ export class ProfileSource {
       if (!(err instanceof OutsideModelError)) throw err;
       if (list.length === 1) { this.outside.add(this.outsideKey(run, list[0]!)); return; }
       const half = Math.ceil(list.length / 2);
-      await this.askPlaces(run, vars, list.slice(0, half));
-      await this.askPlaces(run, vars, list.slice(half));
+      await this.askPlaces(run, vars, list.slice(0, half), maxWait);
+      await this.askPlaces(run, vars, list.slice(half), maxWait);
     }
   }
 
@@ -246,7 +262,8 @@ export class ProfileSource {
         return false;
       });
       try {
-        const mine = this.askPlaces(run, lacking, ask);
+        // The map files can stand in for a held-back request only where they are read (fileBox): a wide view waits its turn.
+        const mine = this.askPlaces(run, lacking, ask, filesServe(places) ? MAP_MAX_WAIT : 90_000);
         const own = mine.then(() => undefined, () => undefined);
         for (const p of ask) for (const v of lacking) this.asking.set(slot(p, v), own);
         void own.then(() => { for (const p of ask) for (const v of lacking) if (this.asking.get(slot(p, v)) === own) this.asking.delete(slot(p, v)); });
@@ -255,6 +272,9 @@ export class ProfileSource {
         if (api) return api;
         break;
       } catch (err) {
+        // Held back by the phone's own count (nothing was sent): this view reads the map files now,
+        // and the service is not marked down, so the pin and the next view still ask it (fix 6, Dec 10).
+        if (err instanceof HeldBackError) break;
         this.apiFailed(err);
         const wait = this.minuteWait(err);
         if (wait === null) break;
@@ -356,13 +376,8 @@ export class ProfileSource {
   }
 
   private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[]): Promise<NativeBox | null> {
-    if (!places.length) return null;
-    const lons = places.map((p) => p.lon), lats = places.map((p) => p.lat);
-    const bbox: [number, number, number, number] = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
-    // Wide views would read most of the model's grid each hour: too slow without the API.
-    if ((bbox[2] - bbox[0]) * (bbox[3] - bbox[1]) > 6) return null;
-    // A box across the 180° line is not one piece of the file (rare: the point API answers it).
-    if (bbox[0] < -180 || bbox[2] > 180) return null;
+    if (!filesServe(places)) return null;
+    const bbox = placesBox(places);
     const key = `${run.model}|${run.referenceTime.toISOString()}|${t.toISOString()}|${bbox.join(',')}|${vars.length}`;
     const hit = this.boxes.get(key);
     if (hit) return hit;

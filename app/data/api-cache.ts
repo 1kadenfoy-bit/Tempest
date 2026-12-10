@@ -71,13 +71,32 @@ export function waitFor(weight: number, entries: [number, number][], now: number
   return wait;
 }
 
-/** Wait for room under the limits, then count the request. Too long a wait (over 90 s) counts as refused. */
+/**
+ * Held back on this side: the request would go over the phone's own count of
+ * the free limits for longer than its caller waits. Nothing was sent, so the
+ * service itself is not refusing: the pin and other requests may still ask.
+ */
+export class HeldBackError extends ApiLimitError {}
+
+/**
+ * How long the map's requests wait for room under the count (Performance fix
+ * 6, Dec 10). Longer than this and the map reads the view's hour from the map
+ * files at once (decision "Temperature data", M4) instead of showing nothing
+ * for up to 90 s. A save and the pin keep the long wait.
+ */
+export const MAP_MAX_WAIT = 3_000;
+
+/** Wait for room under the limits, then count the request. Too long a wait (over `maxWaitMs`) counts as refused. */
 async function spend(weight: number, maxWaitMs = 90_000) {
   const now = clockNow();
   log = log.filter(([t]) => t > now - 3_600_000);
   const wait = waitFor(weight, log, now);
-  if (wait > maxWaitMs) throw new ApiLimitError('Hourly API request limit nearly reached (counted on this phone)', new Date(now + wait));
+  if (wait > maxWaitMs) throw new HeldBackError('API request limit nearly reached (counted on this phone)', new Date(now + wait));
   if (wait > 0) await stopwatch.wait('Point service: held back for the free limit', new Promise((res) => setTimeout(res, wait)));
+  // The browser tests' count, shared by every test on the machine, when they ask the live service (e2e/pace.ts).
+  // Never on a phone: only a test puts it there.
+  const shared = (globalThis as { tempestPace?: (weight: number) => Promise<void> }).tempestPace;
+  if (shared) await shared(weight);
   log.push([clockNow(), weight]);
   try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch { /* storage unavailable */ }
 }
