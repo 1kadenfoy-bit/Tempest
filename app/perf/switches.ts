@@ -10,8 +10,10 @@ import { tuning } from '../map/tuning';
 
 const hide = (map: MapLibreMap, test: (l: { id: string; type: string; source?: string }) => boolean) => {
   let n = 0;
-  for (const l of map.getStyle().layers) {
-    if (test(l as { id: string; type: string; source?: string })) { map.setLayoutProperty(l.id, 'visibility', 'none'); n++; }
+  // Every layer in drawing order, the app's own drawing layers too (the style's list leaves those out).
+  for (const id of map.getLayersOrder()) {
+    const l = map.getLayer(id);
+    if (l && test(l as { id: string; type: string; source?: string })) { map.setLayoutProperty(l.id, 'visibility', 'none'); n++; }
   }
   return n;
 };

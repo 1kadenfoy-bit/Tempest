@@ -41,7 +41,8 @@ interface Feature {
 /** A feature made of map layers: hidden and shown again, each layer put back as it was. */
 function layers(name: string, test: (l: { id: string; type: string; source?: string }) => boolean, views: View[]): Feature {
   const was = new Map<string, 'visible' | 'none'>();
-  const list = (map: MapLibreMap) => map.getStyle().layers.filter((l) => test(l as { id: string; type: string; source?: string }));
+  // Every layer in drawing order, the app's own drawing layers too (the style's list leaves those out).
+  const list = (map: MapLibreMap) => map.getLayersOrder().map((id) => map.getLayer(id)).filter((l): l is NonNullable<typeof l> => !!l && test(l as { id: string; type: string; source?: string }));
   return {
     name, views, canAdd: false,
     on: (S) => list(S.map).some((l) => (S.map.getLayoutProperty(l.id, 'visibility') ?? 'visible') !== 'none'),
