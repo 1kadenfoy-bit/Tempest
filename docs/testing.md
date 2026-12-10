@@ -170,6 +170,39 @@ daily limit). Measured on the build machine, Nov 28 set:
 
 The other servers were unchanged and within budget.
 
+## Polite tests (Dec 10, Data rule 1)
+
+The app may use its share of the forecast service freely; the tests must be
+polite (Kaden, Dec 10). Each test opens a fresh browser, and the app in it
+keeps its own count of Open-Meteo's free limits (600 calls a minute, 5,000
+an hour per address; `app/data/api-cache.ts`), so tests running at once on
+one machine, or one after another, could together go over. That is how the
+borders set lost answers on Dec 5 and Dec 10, and why its wind test failed.
+
+`e2e/pace.ts` keeps one count for every test process on a machine (a file in
+the temporary folder): at most 300 calls a minute and 3,000 an hour, well
+under the service's limits, since GitHub's machines may share an address
+and the app's own count comes on top. It only applies when a test reaches
+the live service: while a set is recorded, and with `WEATHER=live`. Recorded
+weather never waits.
+- The app's forecast requests wait in the app, before they are sent: the
+  test puts `window.tempestPace` in the page and `app/data/api-cache.ts`
+  waits on it after its own count. Held on its way instead, a request would
+  use up the app's 15 s time limit and count as dropped. A phone never has it.
+- Air quality and place search (also counted by Open-Meteo) wait on their
+  way (`e2e/recorded.ts` while recording, a route with `WEATHER=live`).
+- When the count is full, the test log says `[pace] ... waiting N s`.
+
+**A failed piece is asked again (fix 7).** If part of a view still does not
+come (refused or timed out with no time given to ask again), the map asks
+again by itself after 3, 6, 12, 24, 48 and 96 s, saying "part of the map did
+not load · trying again shortly", and only then "not available · move the
+map to try again". The borders zoom test fails on "did not load" as well as
+"busy" and "not available", so it passes only on a set that holds every
+answer. `e2e/wind.spec.ts` ("a piece that did not come") refuses the service
+and hangs the map files for 45 s, then checks the chart never said "not
+available" and that wind fills by itself once the service answers.
+
 ## New tests (Nov 27)
 
 **`e2e/consistency.spec.ts`: is the number on screen the right one?** It
