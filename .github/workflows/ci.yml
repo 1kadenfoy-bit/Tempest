@@ -27,9 +27,11 @@ jobs:
   # tools/test-plan.mjs gives each machine an even share by measured time
   # (e2e/durations.json), and the tests most likely to fail first (Kaden,
   # Nov 27): last run's failures, then the areas this branch changed.
+  # 45 minutes (Dec 10; 35 before): each machine has about 26 minutes of
+  # tests plus about 6 of setup, and a slow machine needs the margin.
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

@@ -285,6 +285,14 @@ service refused 1 request (429), against 6 on Dec 5 and 8 on Dec 10's first
 try, and every check passed while it was recorded. No model's run changed
 during the recording.
 
+**One file per zoom test (Dec 10).** On GitHub's machines the zoom tests
+take 10 to 15 minutes each (Temperature 13.6, Wind over 15), and the whole
+borders file ran on one machine, over its time limit. Each layer's zoom test
+is now its own file (`e2e/borders-zoom-temperature.spec.ts`, `-wind`,
+`-precipitation`, sharing `e2e/borders-zoom.ts`), so the four machines share
+them; the other borders tests stay in `e2e/borders.spec.ts`. The machines'
+limit went from 35 to 45 minutes (`.github/workflows/ci.yml`).
+
 **The Dec 5 failure, fixed (Dec 10).** On the Dec 5 set, "Wind, Auto: a fill
 at every zoom" failed: answers refused while recording were missing, so Wind
 stopped filling at about zoom 8.5 on the way out and said "Wind for this view
