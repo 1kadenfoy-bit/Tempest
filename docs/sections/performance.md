@@ -18,7 +18,7 @@ weather, with his own setup. Add one of these to the address:
 
 | Address | What it runs | About |
 | --- | --- | --- |
-| `?perf` | the load, then the world tour: over BC (pan, pinch, tilt, drag the time, play, every layer, every panel: the same parts as the Nov 27 report), then out to the globe, round it, the layers on the globe, into the Alps (pan, a layer), across the 180° line east of New Zealand, back to BC, and fifteen quiet seconds | 5 to 6 minutes |
+| `?perf` | the load and a flight to Whistler, then the world tour: at Whistler (pan, pinch, one mountain out to the Garibaldi Ranges and back twice, tilt, drag the time, play, every layer, every panel: the Nov 27 parts plus the range zoom), Manning Park (the same range zoom round Frosty Mountain, a pan), then out to the globe, round it, the layers on the globe, into the Alps (pan, a layer), across the 180° line east of New Zealand, back to Whistler, back to the start, and fifteen quiet seconds | 7 to 8 minutes |
 | `?perf=features` | the load, then the feature check | 4 to 5 minutes |
 | `?perf=all` | both | about 10 minutes |
 | `?perf=cost`, `?perf=load` | the load and one still frame; the load only (the build machine's runs) | |
@@ -46,14 +46,14 @@ weather, with his own setup. Add one of these to the address:
   For each freeze over 0.1 s the recorder lists what ran inside it, and how
   much of it the stopwatch covers ("untimed" is the browser's own work or a
   step not yet timed).
-- **The feature check** (`app/perf/features.ts`): at North Shore tilted in 3D
+- **The feature check** (`app/perf/features.ts`): at Whistler tilted in 3D
   and over North America on the globe, each feature that is on is switched
   off and each extra that is off is switched on, one at a time, and put back:
   the still frame before and after (the processor's part, and the time
   between frames, which cannot read below one screen refresh), a two-second
   pan, and the time until the map settles. A second pass with the glow off
   repeats the still frames, since the glow alone can hide the others' cost
-  behind the screen refresh. Nothing is saved. `&views=bc` or `&views=globe`,
+  behind the screen refresh. Nothing is saved. `&views=whistler` or `&views=globe`,
   and `&only=<words of feature names>`, run part of it (for finding a fault).
 - **The results card** shows the targets, the feature table and "where the
   time went" for every part. **Save file** hands the full numbers to the

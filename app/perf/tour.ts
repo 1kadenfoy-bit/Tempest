@@ -1,17 +1,31 @@
 // The ?perf world tour (Performance section). After the app has loaded, it
 // moves the map, the time and the menus by itself, the same way every time,
-// and times each part: first over BC, the same parts as the Nov 27 report so
-// the two compare; then out to the globe, round it, into the Alps, across the
-// 180° line, and back home. About five minutes on a phone, on live weather. It
-// puts back what it changes (camera, time, layer, 3D).
+// and times each part: first in the mountains (Kaden, Dec 10: the start, his
+// own place, panned over water and flat ground): it flies to Whistler and runs
+// the Nov 27 parts there, zooms from one mountain out to the whole range and
+// back, then does the same in Manning Park; then out to the globe, round it,
+// into the Alps, across the 180° line, and back to Whistler. About seven
+// minutes on a phone, on live weather. It puts back what it changes (camera,
+// time, layer, 3D), and ends where it started.
 //
 // The map is moved with the map's own camera calls rather than fake touches
 // (a page cannot make trusted touches on iOS); the drawing work per frame is
 // the same as under a finger. Buttons are pressed with real clicks.
 import type { AppState } from '../state';
 import type { LayerSlots } from '../../layers/contract';
-import { FrameRecorder, round, sleep } from './frames';
+import { FrameRecorder, round, sleep, type FrameStats } from './frames';
 import { drawCost, fly, move, pairSteps, settled, tap, type Runner, type StepResult } from './run';
+
+/**
+ * The mountains (Kaden, Dec 10): one mountain filling the screen at zoom 13.5,
+ * the whole range around it at zoom 9: the zooms he uses most on a real day.
+ */
+const MOUNTAINS = {
+  /** Whistler and Blackcomb; out to the Garibaldi Ranges. */
+  whistler: { peak: [-122.93, 50.07] as [number, number], range: [-122.85, 50.0] as [number, number], zoom: 11.5 },
+  /** Frosty Mountain; out to the Cascades round Manning Park. */
+  manning: { peak: [-120.85, 49.02] as [number, number], range: [-120.8, 49.1] as [number, number], zoom: 11.5 },
+};
 
 /** Where the world part goes. Live weather everywhere; each place has its own models (Auto by area). */
 const PLACES = {
@@ -75,9 +89,54 @@ async function arrive(run: Runner, r: StepResult, to: Parameters<AppState['map']
   r.notes.push(weather === null ? 'no weather drawn within 20 s of arriving' : `weather drawn ${round(weather / 1000, 1)} s after arriving${r.data.models ? ` (${String(r.data.models)})` : ''}`);
 }
 
-/** Open, the yardstick and the drawing cost: the start of every run. */
+/**
+ * One mountain to the whole range and back, twice: 3 s out, the weather
+ * redrawn, 3 s in, the detail back. The frames out are the part's own; the
+ * frames in, and how long each end took to draw its weather, are in `data`.
+ */
+async function mountainToRange(run: Runner, r: StepResult, m: typeof MOUNTAINS.whistler): Promise<void> {
+  const { S, state } = run;
+  const pitch = S.map.getPitch(), bearing = S.map.getBearing();
+  S.map.jumpTo({ center: m.peak, zoom: 13.5, pitch, bearing });
+  await settled(S, state, 20_000);
+  const outs: FrameStats[] = [], ins: FrameStats[] = [];
+  const weatherOut: (number | null)[] = [], weatherIn: (number | null)[] = [];
+  for (let k = 0; k < 2; k++) {
+    run.rec.start();
+    await move(S, { center: m.range, zoom: 9, duration: 3000 });
+    outs.push(run.rec.stop());
+    let t = performance.now();
+    weatherOut.push(await run.readyAfter(t, 20_000));
+    await settled(S, state, 15_000);
+    run.rec.start();
+    await move(S, { center: m.peak, zoom: 13.5, duration: 3000 });
+    ins.push(run.rec.stop());
+    t = performance.now();
+    weatherIn.push(await run.readyAfter(t, 20_000));
+    await settled(S, state, 15_000);
+  }
+  const ms = (x: number | null) => (x === null ? null : Math.round(x));
+  r.frames = outs[0]!;
+  r.data = { outAgain: outs[1], in: ins[0], inAgain: ins[1], weatherOutMs: weatherOut.map(ms), weatherInMs: weatherIn.map(ms) };
+  const w = (x: number | null) => (x === null ? 'none in 20 s' : `${round(x / 1000, 1)} s`);
+  r.notes.push(`out: ${outs.map((f) => `${f.fps} fps, worst ${f.worstMs} ms`).join('; ')}; weather ${weatherOut.map(w).join(', ')}`);
+  r.notes.push(`in: ${ins.map((f) => `${f.fps} fps, worst ${f.worstMs} ms`).join('; ')}; weather ${weatherIn.map(w).join(', ')}`);
+  S.map.jumpTo({ center: m.peak, zoom: m.zoom, pitch, bearing });
+  await settled(S, state, 15_000);
+}
+
+/** Where the run started (the phone's own place), put back at the very end. */
+let startView: Parameters<AppState['map']['jumpTo']>[0] | null = null;
+
+/** Puts the camera back where the run started (after the feature check, which ends at Whistler). */
+export function backToStart(run: Runner): void {
+  if (startView) run.S.map.jumpTo(startView);
+}
+
+/** Open, the yardstick, the flight to Whistler and the drawing cost there: the start of every run. */
 export async function runBasics(run: Runner): Promise<void> {
   const { S, state } = run;
+  startView = { center: S.map.getCenter(), zoom: S.map.getZoom(), pitch: S.map.getPitch(), bearing: S.map.getBearing() };
   // 1. Open: the load times, and a few quiet seconds after.
   await run.step('Open', 'BC', async (r) => {
     r.data = { ...state.marks };
@@ -102,6 +161,11 @@ export async function runBasics(run: Runner): Promise<void> {
     }
     r.data.ms = round(Math.min(...times), 1);
     r.notes.push(`${r.data.ms} ms`);
+  });
+
+  // Into the mountains, at the pitch and bearing the app opened with.
+  await run.step('To Whistler', 'BC', async (r) => {
+    await arrive(run, r, { center: MOUNTAINS.whistler.peak, zoom: MOUNTAINS.whistler.zoom, pitch: S.map.getPitch(), bearing: S.map.getBearing() });
   });
 
   // The drawing alone, flat and tilted (camera still, every frame redrawn).
@@ -129,6 +193,8 @@ export async function runTour(run: Runner): Promise<void> {
 
   // ---- BC: the Nov 27 parts ----
 
+  // ---- Whistler: the Nov 27 parts, then one mountain to the range ----
+
   await run.step('Pan', 'BC', async (r) => {
     rec.start();
     await pan(S);
@@ -145,6 +211,8 @@ export async function runTour(run: Runner): Promise<void> {
     r.frames = rec.stop();
     r.data.settleMs = await settled(S, state, 10_000);
   });
+
+  await run.step('Mountain to range', 'BC', (r) => mountainToRange(run, r, MOUNTAINS.whistler));
 
   // Tilt into 3D and turn, then back to flat. With 3D off in the map panel,
   // it is switched on for this step only and switched back off after.
@@ -231,6 +299,23 @@ export async function runTour(run: Runner): Promise<void> {
     if (all.length) r.notes.push(`taps answered in ${all[0]}–${all[all.length - 1]} ms (median ${all[Math.floor(all.length / 2)]})`);
   });
 
+  // ---- Manning Park: a second range, the same zooms, and a pan ----
+
+  await run.step('To Manning Park', 'BC', async (r) => {
+    const waited = await run.politePause();
+    if (waited) r.notes.push(`waited ${waited} s first for the forecast server's free limit`);
+    await arrive(run, r, { center: MOUNTAINS.manning.peak, zoom: MOUNTAINS.manning.zoom, pitch: home.pitch, bearing: home.bearing });
+  });
+
+  await run.step('Manning: mountain to range', 'BC', (r) => mountainToRange(run, r, MOUNTAINS.manning));
+
+  await run.step('Manning: pan', 'BC', async (r) => {
+    rec.start();
+    await pan(S);
+    r.frames = rec.stop();
+    r.data.settleMs = await settled(S, state, 10_000);
+  });
+
   // ---- The world ----
 
   // Out from BC to the whole of North America on the globe.
@@ -296,15 +381,15 @@ export async function runTour(run: Runner): Promise<void> {
     r.data.panSettleMs = await settled(S, state, 15_000);
   });
 
-  // Home: the detailed BC weather comes back.
+  // Back to Whistler: the detailed BC weather comes back.
   await run.step('Back to BC', 'World', async (r) => {
     const waited = await run.politePause();
     if (waited) r.notes.push(`waited ${waited} s first for the forecast server's free limit`);
     await arrive(run, r, { center: home.center, zoom: home.zoom, pitch: home.pitch, bearing: home.bearing });
   });
 
-  // Back where the tour started.
-  S.map.jumpTo(home);
+  // Back where the run started (the phone's own place).
+  S.map.jumpTo(startView ?? home);
   S.cursor.setIndex(homeIndex);
   if (S.active !== homeLayer) await pickLayer(run, homeLayer);
   await runIdle(run);

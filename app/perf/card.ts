@@ -26,6 +26,19 @@ function switchRows(st: StepResult | undefined, where: string): Row[] {
   return sw.map((x) => ({ what: `${where}${x.layer}`, got: `${x.readyMs === null ? 'none in 15 s' : s(x.readyMs)} · hitch ${x.worstFrameMs} ms`, target: 'under 1 s', ok: st?.interruptedSeconds ? null : x.readyMs !== null && x.readyMs < 1000 }));
 }
 
+/** One mountain to the range and back: each zoom's frames, and how long its weather took. */
+function rangeRows(st: StepResult | undefined, where: string): Row[] {
+  if (!st) return [];
+  const d = st.data as { in?: FrameStats; weatherOutMs?: (number | null)[]; weatherInMs?: (number | null)[] };
+  const w = (x: (number | null)[] | undefined) => (x ?? []).map((v) => (v === null ? 'none' : s(v))).join(', ') || '—';
+  return [
+    frameRow(st, `${where}: mountain → range`),
+    { what: '· weather at the range', got: w(d.weatherOutMs), target: '', ok: null },
+    frameRow(st, `${where}: range → mountain`, d.in),
+    { what: '· weather at the mountain', got: w(d.weatherInMs), target: '', ok: null },
+  ];
+}
+
 export function rows(r: TourResult): Row[] {
   const by = (n: string) => r.steps.find((x) => x.name === n);
   const open = by('Open')?.data as Record<string, number | undefined> | undefined;
@@ -44,6 +57,7 @@ export function rows(r: TourResult): Row[] {
   if (by('Pan')) {
     out.push(frameRow(by('Pan'), 'Pan'));
     out.push(frameRow(by('Pinch'), 'Pinch'));
+    out.push(...rangeRows(by('Mountain to range'), 'Whistler'));
     out.push(frameRow(by('Tilt 3D'), 'Tilt 3D'));
     const drag = by('Drag time')?.data as { steps?: number; drawn?: number; catchUpMs?: number | null } | undefined;
     out.push({ what: 'Drag time', got: drag?.steps ? `${drag.drawn}/${drag.steps} steps drawn · catch-up ${s(drag.catchUpMs)}` : '—', target: 'every step', ok: drag?.steps ? drag.drawn === drag.steps : null });
@@ -53,6 +67,10 @@ export function rows(r: TourResult): Row[] {
     const taps = (by('Panels')?.data.taps ?? []) as { openMs: number | null; closeMs: number | null }[];
     const t = taps.flatMap((x) => [x.openMs, x.closeMs]).filter((x): x is number => typeof x === 'number');
     out.push({ what: 'Taps (slowest)', got: t.length ? `${Math.max(...t)} ms` : '—', target: '0.1–0.2 s', ok: t.length ? Math.max(...t) <= 200 : null });
+  }
+  if (by('To Manning Park')) {
+    out.push(...rangeRows(by('Manning: mountain to range'), 'Manning'));
+    out.push(frameRow(by('Manning: pan'), 'Manning: pan'));
   }
   // The world.
   if (by('Zoom out to the globe')) {

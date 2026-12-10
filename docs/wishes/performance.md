@@ -23,6 +23,8 @@ the old wording moves to "Changed".
 11. The test goes global, on live weather. (Dec 5, 2026)
 12. Part of the test measures what each feature costs. (Dec 5, 2026)
 13. When the test runs on my phone, the screen doesn't turn off. (Dec 5, 2026)
+14. The test runs in the mountains, around Whistler or Manning Park, not over water and flat ground. (Dec 10, 2026)
+15. The test zooms from one mountain in view out to a whole mountain range and back: that is a lot of what I do on a real day. (Dec 10, 2026)
 
 ## Changed
 

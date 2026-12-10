@@ -1,6 +1,6 @@
 // The feature check of the ?perf speed test (?perf=features, or ?perf=all
 // after the tour): what each feature of the map costs, one at a time (Kaden,
-// Dec 5). At two fixed views, BC tilted in 3D and the whole globe, each
+// Dec 5). At two fixed views, Whistler tilted in 3D and the whole globe, each
 // feature that is on in this phone's setup is switched off, and each extra
 // that is off (clouds, wind streaks, satellite...) is switched on, and for
 // each the test times:
@@ -25,7 +25,7 @@ import { stopwatch } from '../../core/perf/stopwatch';
 import { round, sleep } from './frames';
 import { drawCost, move, settled, type FeatureRow, type Runner } from './run';
 
-type View = 'BC tilted' | 'Globe';
+type View = 'Whistler tilted' | 'Globe';
 
 interface Feature {
   name: string;
@@ -92,36 +92,36 @@ function three(name: string, key: 'terrain' | 'buildings', views: View[]): Featu
 const WEATHER_LAYERS = ['precip-grid', 'temperature-grid', 'wind-grid', 'temperature-ground', 'wind-ground', 'air-grid'];
 
 const FEATURES: Feature[] = [
-  tuned('Glow', 'bloom', ['BC tilted', 'Globe']),
-  tuned('Haze and fog (3D)', 'haze', ['BC tilted']),
-  three('3D terrain', 'terrain', ['BC tilted']),
-  three('3D buildings', 'buildings', ['BC tilted']),
+  tuned('Glow', 'bloom', ['Whistler tilted', 'Globe']),
+  tuned('Haze and fog (3D)', 'haze', ['Whistler tilted']),
+  three('3D terrain', 'terrain', ['Whistler tilted']),
+  three('3D buildings', 'buildings', ['Whistler tilted']),
   {
-    name: 'Sun (lit relief, night tint)', views: ['BC tilted', 'Globe'], canAdd: true,
+    name: 'Sun (lit relief, night tint)', views: ['Whistler tilted', 'Globe'], canAdd: true,
     on: () => mapSettings.get().sun, set: (_S, on) => mapSettings.set({ sun: on }),
   },
-  layers('Mountain shadows', (l) => l.id === 'sun-cast', ['BC tilted']),
+  layers('Mountain shadows', (l) => l.id === 'sun-cast', ['Whistler tilted']),
   layers('Night side of the globe', (l) => l.id === 'sun-night-globe', ['Globe']),
   {
-    name: 'Satellite ground', views: ['BC tilted'], canAdd: true,
+    name: 'Satellite ground', views: ['Whistler tilted'], canAdd: true,
     on: () => mapSettings.get().ground === 'satellite',
     set: (_S, on) => mapSettings.set({ ground: on ? 'satellite' : 'shaded' }),
   },
-  layers('Water (waves, glints, shine)', (l) => ['water_waves', 'water_glint', 'water_shine'].includes(l.id), ['BC tilted', 'Globe']),
-  layers('Terrain zones and glaciers', (l) => l.source === 'terrain-tiles', ['BC tilted']),
-  layers('Hillshade', (l) => l.type === 'hillshade', ['BC tilted', 'Globe']),
-  layers('Contour lines', (l) => l.id.startsWith('contour'), ['BC tilted']),
-  layers('Labels and icons', (l) => l.type === 'symbol', ['BC tilted', 'Globe']),
-  layers('Weather colours', (l) => WEATHER_LAYERS.includes(l.id), ['BC tilted', 'Globe']),
-  held('Rain/snow line', 'snowLine', ['BC tilted', 'Globe']),
-  held('Freezing line', 'freezingLine', ['BC tilted', 'Globe']),
-  held('3D wind streaks', 'wind', ['BC tilted']),
-  held('3D clouds', 'clouds', ['BC tilted']),
+  layers('Water (waves, glints, shine)', (l) => ['water_waves', 'water_glint', 'water_shine'].includes(l.id), ['Whistler tilted', 'Globe']),
+  layers('Terrain zones and glaciers', (l) => l.source === 'terrain-tiles', ['Whistler tilted']),
+  layers('Hillshade', (l) => l.type === 'hillshade', ['Whistler tilted', 'Globe']),
+  layers('Contour lines', (l) => l.id.startsWith('contour'), ['Whistler tilted']),
+  layers('Labels and icons', (l) => l.type === 'symbol', ['Whistler tilted', 'Globe']),
+  layers('Weather colours', (l) => WEATHER_LAYERS.includes(l.id), ['Whistler tilted', 'Globe']),
+  held('Rain/snow line', 'snowLine', ['Whistler tilted', 'Globe']),
+  held('Freezing line', 'freezingLine', ['Whistler tilted', 'Globe']),
+  held('3D wind streaks', 'wind', ['Whistler tilted']),
+  held('3D clouds', 'clouds', ['Whistler tilted']),
 ];
 
-/** The two fixed views: North Shore (the recorded weather's own place) tilted in 3D, and North America on the globe. */
+/** The two fixed views: Whistler and Blackcomb tilted in 3D (Kaden, Dec 10: mountains, not water and flat ground), and North America on the globe. */
 const VIEWS: Record<View, { center: [number, number]; zoom: number; pitch: number; bearing: number }> = {
-  'BC tilted': { center: [-122.95, 49.39], zoom: 11, pitch: 55, bearing: 30 },
+  'Whistler tilted': { center: [-122.93, 50.07], zoom: 11.5, pitch: 55, bearing: 30 },
   Globe: { center: [-100, 40], zoom: 1.6, pitch: 0, bearing: 0 },
 };
 
@@ -176,7 +176,7 @@ export async function runFeatures(run: Runner): Promise<void> {
   threeD.buildings = S.prefs.buildings3d;
   const rows: FeatureRow[] = [];
   run.result.features = rows;
-  // &views=bc or &views=globe, and &only=<words of feature names>, run part of the check (for finding a fault).
+  // &views=whistler or &views=globe, and &only=<words of feature names>, run part of the check (for finding a fault).
   const q = new URLSearchParams(location.search);
   const views = (Object.keys(VIEWS) as View[]).filter((v) => !q.get('views') || q.get('views')!.split(',').some((w) => v.toLowerCase().startsWith(w.toLowerCase())));
   const only = q.get('only')?.toLowerCase().split(',').filter(Boolean);

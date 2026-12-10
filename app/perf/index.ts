@@ -60,7 +60,7 @@ async function run(S: AppState, state: PerfState, mode: string, frameTiming: () 
   await runner.begin();
   await tour.runBasics(runner);
   if (mode === 'tour' || mode === 'all') await tour.runTour(runner);
-  if (mode === 'features' || mode === 'all') await (await import('./features')).runFeatures(runner);
+  if (mode === 'features' || mode === 'all') { await (await import('./features')).runFeatures(runner); tour.backToStart(runner); }
   runner.finish();
   card.showCard(runner.result);
 }
