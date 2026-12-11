@@ -128,12 +128,11 @@ class CastShadows {
     if (worker) {
       for (let tries = 0; tries < 2; tries++) {
         const ask: ShadowAsk = { seq: ++this.seq, gridId: 0, opts };
-        const t0 = stopwatch.start();
         if (this.sent?.key !== m.key) {
-          const g = this.grid(m, k);
+          ask.grid = this.grid(m, k);
           this.sent = { key: m.key, id: ++this.gridIds };
-          ask.grid = g;
         }
+        const t0 = stopwatch.start();
         ask.gridId = this.sent!.id;
         const answer = new Promise<ShadowAnswer>((resolve) => { this.waiting = { seq: ask.seq, resolve }; });
         worker.postMessage(ask, ask.grid ? [ask.grid.data.buffer] : []);
