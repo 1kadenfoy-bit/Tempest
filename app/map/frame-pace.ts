@@ -16,6 +16,7 @@
 // back there. A frame held back while the app is hidden waits until it is
 // shown again (the app does no drawing while hidden).
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { stopwatch } from '../../core/perf/stopwatch';
 
 /** Frames the chip may still be drawing when the map starts another. */
 export const IN_FLIGHT = 2;
@@ -24,8 +25,11 @@ export function paceFrames(map: MapLibreMap, g: WebGL2RenderingContext): void {
   const fences: WebGLSync[] = [];
   const drawn = (f: WebGLSync) => g.getSyncParameter(f, g.SYNC_STATUS) === g.SIGNALED;
   /** Forgets the frames the chip has drawn; true while too many are still being drawn. */
+  // Timed for ?perf: asking whether a marker is set may make the page wait for the browser's graphics process (Safari).
   const behind = () => {
+    const t0 = stopwatch.start();
     while (fences.length && drawn(fences[0]!)) g.deleteSync(fences.shift()!);
+    stopwatch.stop('Frame: pace check', t0);
     return fences.length >= IN_FLIGHT;
   };
   map.on('render', () => {
