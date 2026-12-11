@@ -97,7 +97,7 @@ Each line after the number is what to paste after the starter prompt.
 - [ ] **13. The clouds' cost** (Effects, Opus).
   Performance fix 13: profile the clouds and cut work that doesn't show.
   Same look (Effects rule 4).
-- [ ] **14. Fit the weather file to the map grid off the main thread** (Data,
+- [x] **14. Fit the weather file to the map grid off the main thread** (Data,
   with Weather on the map; Opus). Added Dec 10 from the phone's speed test
   (docs/reports/performance/speed-test-dec-10.md): on the globe and after long
   jumps, `regridNative` (render/openmeteo-starter/index.ts, called from
@@ -107,6 +107,11 @@ Each line after the number is what to paste after the starter prompt.
   zoomed out, the "mean" version walks every point of a global model: work
   only over the part on screen. Check with `?perf` on the phone: "Turn the
   globe" and "Back to BC" should have no stop over 0.2 s from this step.
+  Done Dec 11: in two workers (render/openmeteo-starter/regrid.ts), the same
+  numbers to the bit (regrid-worker.test.ts). Zoomed out, the time went into
+  finding where each cell of the bent-grid models (HRDPS, RDPS, HRRR) falls,
+  again for every variable; now once per file: six variables of one HRDPS
+  file, 1.47 s of work before, 0.33 s now, none of it on the main thread.
 - [ ] **15. Find the slow frames on the globe** (Maps, Opus). Added Dec 10
   from the feature check (docs/reports/performance/speed-test-dec-10.md):
   panning the globe, frames of about 82 ms, almost none of it MapLibre's
