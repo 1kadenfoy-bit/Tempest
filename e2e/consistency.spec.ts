@@ -23,6 +23,24 @@ test('zooming, panning and tilting the map never change the numbers', async ({ p
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(HOME);
   await settled(page);
+  // Where the time goes, in the log (Dec 11: this test ran out of time on GitHub's machines with the
+  // glow drawn on the graphics chip, and nowhere else): the drawing, and each step's seconds and frames.
+  const machine = await page.evaluate(() => {
+    const g = document.createElement('canvas').getContext('webgl2');
+    const ext = g?.getExtension('WEBGL_debug_renderer_info');
+    (window as unknown as { framesDrawn: number }).framesDrawn = 0;
+    (window as unknown as { tempestMap: { on(e: string, f: () => void): void } }).tempestMap.on('render', () => { (window as unknown as { framesDrawn: number }).framesDrawn++; });
+    return `${ext && g ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '?'} · ${navigator.hardwareConcurrency} cores`;
+  });
+  console.log(`[consistency] drawing: ${machine}`);
+  let mark = Date.now();
+  const lap = async (what: string) => {
+    const frames = await page.evaluate(() => { const w = window as unknown as { framesDrawn: number }; const n = w.framesDrawn; w.framesDrawn = 0; return n; });
+    const s = (Date.now() - mark) / 1000;
+    console.log(`[consistency] ${what}: ${s.toFixed(1)} s, ${frames} frames (${(frames / Math.max(s, 0.001)).toFixed(1)} a second)`);
+    mark = Date.now();
+  };
+  await lap('opened');
   // A few hours ahead, so the values come from a forecast step, not the first hour.
   await dragChart(page, 0.4);
   await expect(page.locator('#cursor-note')).toHaveText(/^in \d+ h$/);
@@ -35,7 +53,9 @@ test('zooming, panning and tilting the map never change the numbers', async ({ p
   for (const name of ['Precipitation', 'Temperature', 'Wind']) {
     if (name !== 'Precipitation') await pickLayer(page, name);
     await settled(page);
+    await lap(`${name}: settled`);
     const first = await steady(page);
+    await lap(`${name}: steady`);
     expect(first.readout, `${name}: a value at the pin`).toMatch(/\d|Dry|Calm/);
 
     // Close in on the pin, far out over BC, and off to one side tilted: the
@@ -48,7 +68,9 @@ test('zooming, panning and tilting the map never change the numbers', async ({ p
       await jump(page, view);
       await page.waitForTimeout(200);
       await settled(page);
+      await lap(`${name} at zoom ${view.zoom}: settled`);
       expect(await steady(page), `${name} after moving the map to ${JSON.stringify(view)}`).toEqual(first);
+      await lap(`${name} at zoom ${view.zoom}: steady`);
     }
     await jump(page, { ...home, pitch: 0, bearing: 0 });
   }
