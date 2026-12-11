@@ -31,7 +31,7 @@ import { retryDelay } from '../../core/time/retry';
 import { stopwatch } from '../../core/perf/stopwatch';
 
 /** Layers read from the pressure-level profile (GDPS's separate profile files, its 3-hourly steps). */
-export const usesProfile = (l: LayerSlots) => l.id === 'temperature' || l.id === 'wind';
+export const usesProfile = (l: LayerSlots) => !!l.profile;
 /**
  * What the pin's series asks for beyond the profile, for every layer at once:
  * one request serves them all, so switching layers needs no new download.

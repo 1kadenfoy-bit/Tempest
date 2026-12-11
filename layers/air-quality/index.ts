@@ -265,6 +265,7 @@ export function settingsNote(): string {
 
 export const airQuality: LayerSlots = {
   id,
+  ownData: true,
   title,
   swatches: [airGradient()],
   pinNeeds: [],

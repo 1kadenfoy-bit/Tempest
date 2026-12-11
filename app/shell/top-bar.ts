@@ -285,7 +285,7 @@ modelBtn().addEventListener('click', () => {
   const choice = choiceOf(layer.id);
   // Every model the layer can show (Dec 5): those reaching the view first (Auto's chain for it, then the rest by grid), the others under "Elsewhere".
   const box = viewBox();
-  const plainHere = layer.id === 'temperature' || layer.id === 'wind';
+  const plainHere = !!layer.profile;
   const reaching = (m: ModelId) => touches(areaOf(m), box);
   const chainFirst = [...S.viewChain, 'ecmwf' as ModelId];
   const rank = (m: ModelId) => { const i = chainFirst.indexOf(m); return i >= 0 ? i : 100 + REGISTRY[m].gridKm; };

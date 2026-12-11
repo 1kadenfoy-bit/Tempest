@@ -155,7 +155,7 @@ export function sideLabel(plan: ViewPlan, id: string | null, other: string | nul
   const spec = REGISTRY[id as ModelId];
   if (!spec) return id;
   const s = plan.sources.find((x) => x.id === id);
-  const plain = (layer.id === 'temperature' || layer.id === 'wind') && !spec.profile;
+  const plain = !!layer.profile && !spec.profile;
   return `${spec.label} ${formatDistance(spec.gridKm)}${s?.coarser ? ` · ${s.coarser}-hourly` : ''}${plain ? ' · no terrain detail' : ''}`;
 }
 
