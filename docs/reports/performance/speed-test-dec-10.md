@@ -190,9 +190,41 @@ instead of flying it.
 
 Also still to check: radar drew no picture within 15 s in the tour.
 
+## Second run, Dec 10 at 23:56 UTC (after this round's fixes)
+
+The same phone, Safari, live weather, the preview with fixes 6 and 7 and the
+kept results. The Yardstick took 9 ms again (full speed). The file:
+`data/phone-iphone12-safari-dec10-tour-2.json`. The question was only
+whether anything got slower; this round changed nothing that draws.
+
+| Part | 17:53 run | 23:56 run |
+| --- | --- | --- |
+| Open, everything loaded | 3.7 s | 4.1 s |
+| One still frame | 26 ms | 22 ms flat, 25 ms tilted |
+| Pan (fps / slowest 1%) | 15.6 / 3.1 | 18.5 / 5.4 |
+| Pinch | 14.2 / 6.0 | 19.3 / 5.8 |
+| Tilt 3D | 18.6 / 5.8 | 16.5 / 3.2 |
+| Drag the time | 14 of 48 steps, 9.9 fps | 14 of 48 steps, 16.4 fps |
+| Play | 14 of 14, 34.7 fps | 14 of 14, 44.8 fps |
+| Layer switch | wind 1.5 s, air quality 1.4 s, radar no picture in 15 s | wind 0.2 s, air quality 1.2 s, radar no picture in 15 s |
+| Taps | 19–208 ms (median 30) | 25–271 ms (median 34) |
+
+Nothing is clearly slower. Tilt and the slowest tap are a little worse and
+pan, pinch, the time drag and play a little better, which is the spread of
+one run against another; rain or snow at height still leads most stops
+(0.06–0.12 s each). Radar again drew no picture in 15 s.
+
+**The phone reloaded the page** during "Manning: mountain to range", about
+2.5 minutes in, after the jump to Manning Park. The kept results showed the
+card afterwards with that warning, so the steps up to there are in the file;
+the world parts did not run. The 17:53 run, before the Whistler and Manning
+steps were added, reached the end. Most likely Safari ran out of memory: the
+mountain steps download many more terrain-height pictures (107 in Whistler's
+mountain to range alone). This is for the next performance round.
+
 ## Still to run
 
-- A second `?perf` run on another day, to see how much the BC numbers move
-  with the weather.
+- A run that reaches the end with the mountain steps in, to see the globe
+  and the world parts again.
 - After fixes 14, 2 and 1: `?perf` and `?perf=features` again, compared with
   these files.
