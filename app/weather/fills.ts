@@ -36,6 +36,7 @@ import { retryDelay } from '../../core/time/retry';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { groundLines, levelLine, type GroundPiece, type LineFeatures, type LineKind, type LineResult } from '../map/freezing-line';
+import { linesFor } from './lines';
 import { features } from '../shell/feature-switches';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -78,6 +79,13 @@ windGroundLayer = new ModelGroundLayer('wind-ground', windRenderStyle(), 'wind')
 watchMoves();
 }
 export let mosaic: Mosaic | null = null;
+/** The mosaic the temperature fill draws its terrain from (set with the profiles it goes with). */
+let shownElevation: Mosaic | null = null;
+function showElevation(m: Mosaic): void {
+  if (m === shownElevation) return;
+  shownElevation = m;
+  tempLayer.setElevation(m);
+}
 /** How far beyond each screen edge the temperature fill reaches, as a share of the screen. */
 export const PAN_MARGIN = 0.35;
 export const fieldStore = new MemoryStore<GridField>(48);
@@ -208,17 +216,22 @@ export async function updateTemperature(when: Date, mine: number, cachedOnly = f
   if (mine !== fillSeq || S.active.id !== 'temperature') return;
   // Mid-drag with nothing in memory: keep the picture; the release fetches.
   if (cachedOnly && grids.some((g) => !g)) return;
-  if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
+  mosaic = m;
   const got = plan.sources.map((src, k) => ({ src, grid: grids[k]! })).filter((x) => !!x.grid);
   if (!got.length) {
+    showElevation(m);
     tempLayer.setProfiles(null);
     setLine(null);
     unavailable('Temperature');
     return;
   }
+  // The lines and In view's temperatures, worked out in a worker (Performance fix 2); the fill changes with them, as before.
+  const lines = await planLines(got, plan, m);
+  if (lines === undefined || mine !== fillSeq || S.active.id !== 'temperature') return;
+  showElevation(m);
   tempLayer.feels = feels;
   tempLayer.setParts(got.map(({ src, grid }) => ({ key: src.id, index: src.index, lattice: packLattice(grid) })), plan.single ? null : plan.mask);
-  setLines(got, plan);
+  applyLines(lines, lines ? freezingRange(got.map((x) => x.grid)) : undefined);
   fillCame(plan.sources[0]!.run);
   if (got.length < plan.sources.length) { console.warn('temperature: no nodes from', plan.sources.filter((_, k) => !grids[k]).map((x) => x.id).join(', ')); unavailable('Temperature'); }
   document.body.dataset.fill = 'ready';
@@ -410,7 +423,8 @@ export async function updateWind(when: Date, mine: number, cachedOnly = false) {
   const [m, grids] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(plan, lattice, nodeNeeds(wind), cachedOnly)]);
   if (mine !== fillSeq || S.active.id !== 'wind') return;
   if (cachedOnly && grids.some((g) => !g)) return;
-  if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
+  mosaic = m;
+  showElevation(m);
   const got = plan.sources.flatMap((src, k) => {
     const grid = grids[k];
     const profilesAt = grid ? nodeProfiles(grid) : null;
@@ -487,9 +501,13 @@ export async function updatePrecipLine(plan: ViewPlan, mine: number, cachedOnly 
   if (cachedOnly && grids.some((g) => !g)) return;
   if (grids.some((g) => !g) && S.profiles.apiRetryAt) { clearTimeout(apiRetryTimer); apiRetryTimer = window.setTimeout(() => void updateFills(), S.profiles.apiRetryAt - clockNow() + 500); }
   else if (grids.some((g) => !g) && !S.usingSaved) pieceMissing(null);
-  if (m !== mosaic) { mosaic = m; tempLayer.setElevation(m); }
+  mosaic = m;
   const got = withProfile.sources.map((src, k) => ({ src, grid: grids[k]! })).filter((x) => !!x.grid);
-  const res = setLines(got, plan);
+  // Worked out in a worker (Performance fix 2): the picture already shown stays until the new one is ready.
+  const lines = await planLines(got, plan, m);
+  if (lines === undefined || mine !== fillSeq || S.active.id !== 'precipitation') return;
+  showElevation(m);
+  const res = applyLines(lines, lines ? freezingRange(got.map((x) => x.grid)) : undefined);
   precipLayer.setShare(res?.share ?? null);
   // In view: type each on-screen cell by the same field.
   if (res?.share) typeInView(res.share);
@@ -543,13 +561,16 @@ export function setLine(grid: NodeData | null) {
 /**
  * The lines, In view's temperatures and the snow share from several models,
  * each kept to its own part of the screen (Dec 5, model borders): a line stops
- * at the border and the other model's line takes over.
+ * at the border and the other model's line takes over. Undefined when a newer
+ * fill replaced this one; null with no grid.
  */
-function setLines(got: { src: PlanSource; grid: NodeData }[], plan: ViewPlan): LineResult | null {
-  if (!got.length || !mosaic) { applyLines(null); return null; }
-  const m = mosaic;
-  const results = got.map(({ src, grid }) => ({ id: src.id as string, res: levelLine(grid, m, wantedLines()) }));
-  return applyLines(plan.single || results.length === 1 ? results[0]!.res : joinLines(results, plan.mask), freezingRange(got.map((x) => x.grid)));
+async function planLines(got: { src: PlanSource; grid: NodeData }[], plan: ViewPlan, m: Mosaic): Promise<LineResult | null | undefined> {
+  if (!got.length) return null;
+  const each = await linesFor(got.map((x) => x.grid), m, wantedLines());
+  // A newer fill replaced this one before its turn.
+  if (!each) return undefined;
+  const results = got.map(({ src }, k) => ({ id: src.id as string, res: each[k]! }));
+  return plan.single || results.length === 1 ? results[0]!.res : stopwatch.time('Rain or snow at height: join the models', () => joinLines(results, plan.mask));
 }
 
 /** Freezing levels over the nodes, lowest and highest. */
