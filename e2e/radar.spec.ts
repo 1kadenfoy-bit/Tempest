@@ -103,9 +103,12 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   const seen = () => page.evaluate(() => (window as unknown as { seenFrames: string[] }).seenFrames);
   await expect.poll(async () => { const f = await seen(); const i = f.indexOf(loopStart); return i >= 0 && f[i + 1] === next; }, { timeout: 10_000 }).toBe(true);
   await page.click('#play-button');
-  // Polite: frames load only around the cursor (a few, not all 31).
+  // Polite: frames load only around the cursor (a few, not all 31). Since frames are paced to the
+  // drawing (Dec 11, fix 1), play draws more of the frames it passes, so up to 11 are asked; Kaden
+  // raised the limit from under 10 to at most 15 (Dec 11): 8 to 11 were seen in 22 runs, and 15, under
+  // half of 31, still proves the loop never asks for all of them.
   const times = new Set(asked.filter((u) => u.searchParams.get('request') === 'GetMap' && !u.searchParams.get('layers')!.startsWith('RADAR_COVERAGE')).map((u) => u.searchParams.get('time')));
-  expect(times.size).toBeLessThan(10);
+  expect(times.size, `radar pictures asked for: ${[...times].sort().join(', ')}`).toBeLessThanOrEqual(15);
 
   // Now goes back to the newest frame.
   await page.click('#now-button');
