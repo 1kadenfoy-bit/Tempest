@@ -65,12 +65,12 @@ Each line after the number is what to paste after the starter prompt.
   Performance fix 5: when a step's weather is already in memory, draw it at
   once while dragging or playing. Keep the short wait only for steps that must
   be downloaded. Same steps; one time cursor.
-- [ ] **6. Don't hold a map layer back silently** (Data, Sonnet).
+- [x] **6. Don't hold a map layer back silently** (Data, Sonnet). Done Dec 10: a map request that would wait over 3 s on the phone's own count reads the map files at once (a wide view, where the files are not read, keeps its wait).
   Performance fix 6: the map's requests no longer wait up to 90 s for the
   allowance (app/data/api-cache.ts, profile-source.ts). The map takes the
   map-file route at once (decision "Temperature data", M4); saving keeps the
   long wait. Stay under the free limits.
-- [ ] **7. Try a failed weather picture again by itself** (Weather, Sonnet).
+- [x] **7. Try a failed weather picture again by itself** (Weather, Sonnet). Done Dec 10: a piece that did not come is asked again after 3, 6, 12, 24, 48 and 96 s (app/weather/fills.ts, pieceMissing).
   Performance fix 7: a failed fill (updateFills) asks again with the same
   back-off the pin's forecast uses.
 - [ ] **8. Start the weather while the map loads** (app start, with Data;

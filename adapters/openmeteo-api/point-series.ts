@@ -175,6 +175,8 @@ export async function fetchApiSeries(model: string, run: Date, variables: readon
       // A connection that hangs is given up after 15 s and tried again.
       res = await fetchFn(url, { signal: AbortSignal.timeout(15_000) });
     } catch (err) {
+      // Held back on this side for the free limits (app/data/api-cache.ts): no request went, so none is tried again.
+      if (err instanceof ApiLimitError) throw err;
       lastErr = err; // dropped connection (a refusal without the CORS headers also lands here)
       continue;
     }

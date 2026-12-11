@@ -7,7 +7,7 @@
 // puts them on the clipboard as text, to paste into the chat.
 import './perf.css';
 import type { FrameStats } from './frames';
-import type { StepResult, TourResult } from './run';
+import { dropKept, type StepResult, type TourResult } from './run';
 
 const s = (ms: number | undefined | null) => (typeof ms === 'number' ? `${(ms / 1000).toFixed(1)} s` : '—');
 const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
@@ -39,6 +39,16 @@ function rangeRows(st: StepResult | undefined, where: string): Row[] {
   ];
 }
 
+/** The pin dropped on Whistler's peak, in the village and on the peak again (rule 16). */
+function pinRows(st: StepResult | undefined): Row[] {
+  if (!st) return [];
+  const drops = (st.data.drops ?? []) as { where: string; shownMs: number | null; forecastMs: number | null }[];
+  return [
+    frameRow(st, 'Pins at Whistler'),
+    ...drops.map((d) => ({ what: `· pin: ${d.where}`, got: `shown ${d.shownMs === null ? 'not in 30 s' : `${d.shownMs} ms`} · forecast ${d.forecastMs === null ? 'not in 60 s' : s(d.forecastMs)}`, target: '', ok: null } as Row)),
+  ];
+}
+
 export function rows(r: TourResult): Row[] {
   const by = (n: string) => r.steps.find((x) => x.name === n);
   const open = by('Open')?.data as Record<string, number | undefined> | undefined;
@@ -58,6 +68,7 @@ export function rows(r: TourResult): Row[] {
     out.push(frameRow(by('Pan'), 'Pan'));
     out.push(frameRow(by('Pinch'), 'Pinch'));
     out.push(...rangeRows(by('Mountain to range'), 'Whistler'));
+    out.push(...pinRows(by('Pins at Whistler')));
     out.push(frameRow(by('Tilt 3D'), 'Tilt 3D'));
     const drag = by('Drag time')?.data as { steps?: number; drawn?: number; catchUpMs?: number | null } | undefined;
     out.push({ what: 'Drag time', got: drag?.steps ? `${drag.drawn}/${drag.steps} steps drawn · catch-up ${s(drag.catchUpMs)}` : '—', target: 'every step', ok: drag?.steps ? drag.drawn === drag.steps : null });
@@ -185,6 +196,9 @@ export function showCard(r: TourResult): void {
   const browser = /CriOS|Chrome/.test(r.userAgent) ? 'Chrome' : /Safari/.test(r.userAgent) ? 'Safari' : 'browser';
   const cut = r.steps.filter((x) => x.interruptedSeconds);
   const warn = [
+    r.reloadedAfter ? (r.done
+      ? 'The phone reloaded the page after the test finished (most likely it ran out of memory). These are the results it kept.'
+      : `The phone reloaded the page during the test, after "${r.reloadedAfter}" (most likely it ran out of memory). These are the results it kept up to there; that is a finding in itself.`) : '',
     cut.length ? `Interrupted (the screen was off or another app was up): ${cut.map((x) => x.name).join(', ')}. Don't trust those parts.` : '',
     !r.screenOn.held ? 'The phone would not keep the screen on by itself for this run.' : r.screenOn.dropped ? `The phone let go of keeping the screen on ${r.screenOn.dropped} time(s); the test asked again.` : '',
     r.frameTiming && !r.frameTiming.whole ? 'The map\'s frames could not be timed in this version.' : '',
@@ -207,8 +221,9 @@ export function showCard(r: TourResult): void {
     const b = e.currentTarget as HTMLButtonElement;
     try { await navigator.clipboard.writeText(asText(r)); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
   });
-  card.querySelector('.perf-again')!.addEventListener('click', () => location.reload());
-  card.querySelector('.perf-close')!.addEventListener('click', () => card.remove());
+  // The kept copy (run.ts, keptResult) goes when the card is closed or the test run again.
+  card.querySelector('.perf-again')!.addEventListener('click', () => { dropKept(); location.reload(); });
+  card.querySelector('.perf-close')!.addEventListener('click', () => { dropKept(); card.remove(); });
   document.body.append(card);
 }
 

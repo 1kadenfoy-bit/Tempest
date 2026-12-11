@@ -101,3 +101,40 @@ test('wind: terrain fill, streaks that pause, readout, chart, cards, settings', 
   await expect(page.locator('#layer-name')).toHaveText('Wind');
   expect(errors).toEqual([]);
 });
+
+// Performance fix 7 (Dec 10): a piece of the map that did not come is asked again by itself.
+// Before, one refused or timed-out piece could leave "Wind for this view is not available" until
+// the map was moved (the borders test, zooming wind out on Dec 5).
+test.describe('a piece that did not come', () => {
+  // Requests the service worker makes are not seen by the routes.
+  test.use({ serviceWorkers: 'block' });
+  test('wind is asked again by itself and fills, without "not available"', async ({ page }) => {
+    test.setTimeout(upTo(300_000, 240_000));
+    await page.goto('/?insets=47,34');
+    await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: 90_000 });
+    // Close in, where the map files stand in for the service (a wide view does not read them).
+    await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: object): void } }).tempestMap.jumpTo({ center: [-122.948, 49.3895], zoom: 11 }));
+    // For a while the forecast service refuses, and the map files hang and drop.
+    let failing = true;
+    await page.context().route('https://api.open-meteo.com/**', (r) => (failing ? r.fulfill({ status: 503, body: 'busy', headers: { 'access-control-allow-origin': '*' } }) : r.fallback()));
+    await page.context().route(/openmeteo\.s3\.amazonaws\.com\/.*\.om/, async (r) => {
+      if (!failing) return r.fallback();
+      await new Promise((res) => setTimeout(res, 30_000));
+      return r.abort('timedout').catch(() => undefined);
+    });
+    await page.click('#layer-button');
+    await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Wind' }).click();
+    await expect(page.locator('#layer-name')).toHaveText('Wind');
+    await page.evaluate(() => { document.body.dataset.fill = ''; });
+    // What the chart says meanwhile: that it will try again, never that wind is not available.
+    const said = new Set<string>();
+    const until = Date.now() + 45_000;
+    while (Date.now() < until) { said.add(await page.locator('#chart-status').innerText()); await page.waitForTimeout(500); }
+    expect([...said].filter((x) => /not available|move the map/.test(x)), `said: ${[...said].join(' | ')}`).toEqual([]);
+    expect([...said].some((x) => /trying again shortly/.test(x)), `said: ${[...said].join(' | ')}`).toBe(true);
+    // The service answers again: a later try fills the view by itself, without moving the map.
+    failing = false;
+    await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: 120_000 });
+    await expect(page.locator('#chart-status')).not.toHaveText(/did not load|not available|busy/, { timeout: 30_000 });
+  });
+});

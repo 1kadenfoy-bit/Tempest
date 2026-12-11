@@ -18,7 +18,7 @@ weather, with his own setup. Add one of these to the address:
 
 | Address | What it runs | About |
 | --- | --- | --- |
-| `?perf` | the load and a flight to Whistler, then the world tour: at Whistler (pan, pinch, one mountain out to the Garibaldi Ranges and back twice, tilt, drag the time, play, every layer, every panel: the Nov 27 parts plus the range zoom), Manning Park (the same range zoom round Frosty Mountain, a pan), then out to the globe, round it, the layers on the globe, into the Alps (pan, a layer), across the 180° line east of New Zealand, back to Whistler, back to the start, and fifteen quiet seconds | 7 to 8 minutes |
+| `?perf` | the load and a flight to Whistler, then the world tour: at Whistler (pan, pinch, one mountain out to the Garibaldi Ranges and back twice, the pin dropped on Whistler Peak, in the village and on the peak again (how soon it shows its value and its whole forecast, and the frames meanwhile; rule 16), tilt, drag the time, play, every layer, every panel: the Nov 27 parts plus the range zoom), Manning Park (the same range zoom round Frosty Mountain, a pan), then out to the globe, round it, the layers on the globe, into the Alps (pan, a layer), across the 180° line east of New Zealand, back to Whistler, back to the start, and fifteen quiet seconds | 7 to 8 minutes |
 | `?perf=features` | the load, then the feature check | 4 to 5 minutes |
 | `?perf=all` | both | about 10 minutes |
 | `?perf=cost`, `?perf=load` | the load and one still frame; the load only (the build machine's runs) | |
@@ -59,6 +59,13 @@ weather, with his own setup. Add one of these to the address:
   time went" for every part. **Save file** hands the full numbers to the
   share sheet as a file (`tempest-speed-<date>.json`); **Copy numbers** puts
   them on the clipboard.
+- **Kept after every step (Dec 10).** Safari reloads a page that runs out of
+  memory; on Kaden's iPhone that happened near the end of the tour, after
+  the mountain steps were added, and the reloaded page started a new test
+  with the results lost. The results so far are now kept on the phone after
+  each step (`app/perf/run.ts`, `keptResult`), and a `?perf` page that finds
+  them shows their card, saying after which step the page was reloaded,
+  instead of starting again. **Close** or **Run again** clears them.
 - **The hooks in other areas' files** are one line each and do nothing
   unless `?perf` is on: a function wrapped with `stopwatch.timed(...)` at the
   bottom of its file, or a `stopwatch.start()` / `stopwatch.stop(...)` pair.

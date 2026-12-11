@@ -170,6 +170,39 @@ daily limit). Measured on the build machine, Nov 28 set:
 
 The other servers were unchanged and within budget.
 
+## Polite tests (Dec 10, Data rule 1)
+
+The app may use its share of the forecast service freely; the tests must be
+polite (Kaden, Dec 10). Each test opens a fresh browser, and the app in it
+keeps its own count of Open-Meteo's free limits (600 calls a minute, 5,000
+an hour per address; `app/data/api-cache.ts`), so tests running at once on
+one machine, or one after another, could together go over. That is how the
+borders set lost answers on Dec 5 and Dec 10, and why its wind test failed.
+
+`e2e/pace.ts` keeps one count for every test process on a machine (a file in
+the temporary folder): at most 300 calls a minute and 3,000 an hour, well
+under the service's limits, since GitHub's machines may share an address
+and the app's own count comes on top. It only applies when a test reaches
+the live service: while a set is recorded, and with `WEATHER=live`. Recorded
+weather never waits.
+- The app's forecast requests wait in the app, before they are sent: the
+  test puts `window.tempestPace` in the page and `app/data/api-cache.ts`
+  waits on it after its own count. Held on its way instead, a request would
+  use up the app's 15 s time limit and count as dropped. A phone never has it.
+- Air quality and place search (also counted by Open-Meteo) wait on their
+  way (`e2e/recorded.ts` while recording, a route with `WEATHER=live`).
+- When the count is full, the test log says `[pace] ... waiting N s`.
+
+**A failed piece is asked again (fix 7).** If part of a view still does not
+come (refused or timed out with no time given to ask again), the map asks
+again by itself after 3, 6, 12, 24, 48 and 96 s, saying "part of the map did
+not load · trying again shortly", and only then "not available · move the
+map to try again". The borders zoom test fails on "did not load" as well as
+"busy" and "not available", so it passes only on a set that holds every
+answer. `e2e/wind.spec.ts` ("a piece that did not come") refuses the service
+and hangs the map files for 45 s, then checks the chart never said "not
+available" and that wind fills by itself once the service answers.
+
 ## New tests (Nov 27)
 
 **`e2e/consistency.spec.ts`: is the number on screen the right one?** It
@@ -246,20 +279,27 @@ service's daily limit that day).**
   pin's wheel spun for good. Lakes and the coast have tiles with the water's
   own height.
 
-The set (recorded Dec 5, 18:13 UTC) holds 1,522 answers, about 24 MB in git.
-The forecast service refused 6 requests while it was recorded (429, over its
-per-minute limit), all during Wind zoomed out: each test starts a fresh
-browser that does not know what the test before it asked for, and Wind,
-right after Temperature, went over the limit. HRRR put out a new hourly run
-while it was recorded; the tests read the run named when the clock was
-frozen, so the set holds one HRRR run.
+The set was recorded again on Dec 10 (20:37 UTC), with the polite tests
+(above): 941 answers, 57.9 MB on disk, about 40 MB in git. The forecast
+service refused 1 request (429), against 6 on Dec 5 and 8 on Dec 10's first
+try, and every check passed while it was recorded. No model's run changed
+during the recording.
 
-**Known failure on this set: "Wind, Auto: a fill at every zoom".** Those
-refused answers are missing, so Wind stops filling at about zoom 8.5 on the
-way out. The app now waits for the next minute after a per-minute refusal
-(`app/data/profile-source.ts`, below), which should let a new recording
-hold every answer. Record the set again (the workflow, same inputs as above)
-and this test should pass; Kaden chose to merge before that (Dec 5).
+**One file per zoom test (Dec 10).** On GitHub's machines the zoom tests
+take 10 to 15 minutes each (Temperature 13.6, Wind over 15), and the whole
+borders file ran on one machine, over its time limit. Each layer's zoom test
+is now its own file (`e2e/borders-zoom-temperature.spec.ts`, `-wind`,
+`-precipitation`, sharing `e2e/borders-zoom.ts`), so the four machines share
+them; the other borders tests stay in `e2e/borders.spec.ts`. The machines'
+limit went from 35 to 45 minutes (`.github/workflows/ci.yml`). Each zoom test may take 25 minutes on recorded weather (15 before): about 30 s a step on GitHub's machines, 29 steps.
+
+**The Dec 5 failure, fixed (Dec 10).** On the Dec 5 set, "Wind, Auto: a fill
+at every zoom" failed: answers refused while recording were missing, so Wind
+stopped filling at about zoom 8.5 on the way out and said "Wind for this view
+is not available" until the map moved. Three changes fix it: the tests now
+share one polite count (above), so the recording holds the answers; a piece
+that does not come is asked again by itself (fix 7); and the test now fails
+on "did not load" too, so it cannot pass on a set with gaps.
 
 **Replay of point requests (Dec 5).** Which points go in one request depends
 on how fast the answers come, so a replay could ask for a group the

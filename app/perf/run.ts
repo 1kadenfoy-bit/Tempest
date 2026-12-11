@@ -72,6 +72,31 @@ export interface TourResult {
   screenOn: { held: boolean; supported: boolean; dropped: number; hiddenSeconds: number };
   memoryMB: number | null;
   done: boolean;
+  /**
+   * Shown after a reload: the phone reloaded the page during or after the
+   * test (Safari does when a page runs out of memory), after this step.
+   */
+  reloadedAfter?: string;
+}
+
+/**
+ * The results so far, kept on the phone after every step (Dec 10). Safari
+ * reloads a page that runs out of memory; the reloaded page then started a
+ * new test and the results were lost (Kaden's iPhone, after the mountain
+ * steps). Now the reloaded page shows what was kept instead. Kept until the
+ * card is closed or the test is run again.
+ */
+const KEPT = 'tempest.perf.kept.v1';
+
+export function keptResult(): TourResult | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as TourResult | null;
+    return r && Array.isArray(r.steps) ? r : null;
+  } catch { return null; }
+}
+
+export function dropKept(): void {
+  try { localStorage.removeItem(KEPT); } catch { /* storage unavailable */ }
 }
 
 const READY_MARKS = ['data-fill', 'data-air-fill', 'data-avalanche-map'];
@@ -259,6 +284,7 @@ export class Runner {
     if (api.length) r.pointService = { requests: api.length, calls: round(api.reduce((s, f) => s + apiWeight(f.url), 0), 1) };
     if (this.said.length) r.said = [...new Set(this.said)];
     this.result.steps.push(r);
+    this.keep();
     stopwatch.part = 'between';
     await sleep(500);
     return r;
@@ -301,6 +327,12 @@ export class Runner {
     this.result.screenOn.dropped = this.wake.dropped;
     this.result.screenOn.hiddenSeconds = round(this.wake.hiddenBetween(0, performance.now()), 1);
     this.result.done = true;
+    this.keep();
+  }
+
+  /** Keeps the results so far on the phone (keptResult). */
+  keep(): void {
+    try { localStorage.setItem(KEPT, JSON.stringify(this.result)); } catch { /* storage full: the last copy stays */ }
   }
 }
 
