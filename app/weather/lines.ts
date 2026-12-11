@@ -113,6 +113,9 @@ function next(): void {
   if (job && worker) send(job);
 }
 
+/** Answers on their way: a second fill asking the same waits for the first's answer instead of asking again. */
+const pending: { pack: LinePack; mosaicId: number; kinds: string; res: Promise<LineResult | null> }[] = [];
+
 /**
  * Rain or snow at real height for each grid over the mosaic: the lines asked
  * for, In view's temperatures and the snow share (levelLine). Null when a
@@ -122,25 +125,31 @@ export function linesFor(grids: NodeData[], m: Mosaic, kinds: LineKind[]): Promi
   const t0 = stopwatch.start();
   const mosaicId = idOf(m);
   const kk = kinds.join(',');
+  const same = (r: { pack: LinePack; mosaicId: number; kinds: string }, p: LinePack) => r.mosaicId === mosaicId && r.kinds === kk && samePack(r.pack, p);
   const packs = grids.map((g) => packLineGrid(g));
-  const found = packs.map((p) => recent.find((r) => r.mosaicId === mosaicId && r.kinds === kk && samePack(r.pack, p))?.res ?? null);
-  const todo = packs.filter((_, i) => !found[i]);
+  const each: (LineResult | Promise<LineResult | null> | null)[] = packs.map((p) => recent.find((r) => same(r, p))?.res ?? pending.find((r) => same(r, p))?.res ?? null);
+  const todo = packs.flatMap((p, i) => (each[i] ? [] : [i]));
   stopwatch.stop('Rain or snow at height: check and pack', t0);
-  if (!todo.length) return Promise.resolve(found as LineResult[]);
-  const merge = (got: LineResult[]): LineResult[] => {
-    let k = 0;
-    return found.map((f, i) => {
-      if (f) return f;
-      const res = got[k++]!;
-      remember(packs[i]!, mosaicId, kk, res);
-      return res;
-    });
-  };
-  const w = startWorker();
-  if (!w) return Promise.resolve(merge(here({ packs: todo, m, mosaicId, kinds, done: () => undefined })));
-  const p = new Promise<LineResult[] | null>((resolve, reject) => {
-    const job: Job = { packs: todo, m, mosaicId, kinds, done: (got) => { try { resolve(got ? merge(got) : null); } catch (err) { reject(err); } } };
-    if (busy) { queued?.done(null); queued = job; } else send(job);
-  });
-  return stopwatch.wait('Rain or snow at height: in a worker', p);
+  if (todo.length) {
+    const w = startWorker();
+    const job: Job = { packs: todo.map((i) => packs[i]!), m, mosaicId, kinds, done: () => undefined };
+    if (!w) {
+      here(job).forEach((res, k) => { remember(packs[todo[k]!]!, mosaicId, kk, res); each[todo[k]!] = res; });
+    } else {
+      const answer = new Promise<LineResult[] | null>((resolve) => { job.done = resolve; });
+      todo.forEach((i, k) => {
+        const entry = { pack: packs[i]!, mosaicId, kinds: kk, res: answer.then((got) => got?.[k] ?? null) };
+        pending.push(entry);
+        void entry.res.then((res) => {
+          pending.splice(pending.indexOf(entry), 1);
+          if (res) remember(entry.pack, mosaicId, kk, res);
+        });
+        each[i] = entry.res;
+      });
+      if (busy) { queued?.done(null); queued = job; } else send(job);
+      stopwatch.wait('Rain or snow at height: in a worker', answer);
+    }
+  }
+  if (each.every((x) => x && !(x instanceof Promise))) return Promise.resolve(each as LineResult[]);
+  return Promise.all(each).then((got) => (got.every((x) => !!x) ? (got as LineResult[]) : null));
 }

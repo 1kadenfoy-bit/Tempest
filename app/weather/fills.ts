@@ -715,7 +715,6 @@ async function updateFillsUntimed(moving = false) {
       return src.index >= 0 ? { ...d, maskIndex: src.index } : d;
     }), plan.single ? null : plan.mask);
     fillCame(main.run);
-    document.body.dataset.fill = 'ready';
     // The run the map shows, for tests (e2e/new-run.spec.ts).
     document.body.dataset.fillRun = `${main.id}@${main.run.referenceTime.toISOString()}`;
     // In view: the rates on screen, heaviest first; each from the model shown there.
@@ -739,7 +738,8 @@ async function updateFillsUntimed(moving = false) {
     stopwatch.stop('Precipitation: list what is in view', cellsT0);
     S.view = { ...S.view, cells };
     app.scheduleDetails();
-    void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err));
+    // The fill is ready (data-fill, for tests) once its rain/snow colours and lines are on the map too: they come from a worker (Performance fix 2).
+    void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err)).finally(() => { if (mine === fillSeq) document.body.dataset.fill = 'ready'; });
     // Fetch each model's next step ahead of time, so playing and scrubbing stay smooth.
     const i = S.cursor.allSteps.findIndex((s) => s.getTime() === when.getTime());
     const next = S.cursor.allSteps[i + 1];
