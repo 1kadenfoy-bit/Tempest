@@ -58,6 +58,9 @@ weather, with his own setup. Add one of these to the address:
   the page). Its check is timed as "Frame: pace check": on Safari, asking
   whether a frame is drawn may make the page wait for the browser's graphics
   process.
+  The pin's forecast is timed since Dec 11 (task 17): "Pin forecast: first
+  model", "…: point service (model)", "…: waiting out the per-minute limit",
+  "…: from the map files" and "…: waiting to ask again", all waits.
   For each freeze over 0.1 s the recorder lists what ran inside it, and how
   much of it the stopwatch covers ("untimed" is the browser's own work or a
   step not yet timed).

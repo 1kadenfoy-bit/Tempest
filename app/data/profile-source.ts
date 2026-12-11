@@ -327,7 +327,8 @@ export class ProfileSource {
         const vars: VariableName[] = [...new Set([...(o.profile ? pinVars : surface), ...(o.amounts ? (['precipitation', 'snowfall_water_equivalent'] as VariableName[]) : [])])];
         const first = run.validTimes[0]!.getTime();
         const past = Array.from({ length: o.pastHours }, (_, k) => new Date(first - (o.pastHours - k) * 3_600_000));
-        const [s] = await fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...run.validTimes], cachedFetch(run.referenceTime));
+        // Timed for ?perf (task 17): the pin's own request, refusals and retries included (a held-back wait is timed in api-cache.ts).
+        const [s] = await stopwatch.wait(`Pin forecast: point service (${run.model})`, fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...run.validTimes], cachedFetch(run.referenceTime)));
         return s!;
       } catch (err) {
         // The pin outside the model's area: asking again never helps, and the service is not busy (Dec 5).
@@ -336,14 +337,14 @@ export class ProfileSource {
         // Over the per-minute limit: waiting for the next minute is far quicker
         // than reading every hour from the map files (minutes, thousands of reads).
         if (!o.noFiles && err instanceof ApiLimitError && resetsAt(err) - clockNow() < 75_000) {
-          await new Promise((res) => setTimeout(res, Math.max(0, resetsAt(err) - clockNow())));
+          await stopwatch.wait('Pin forecast: waiting out the per-minute limit', new Promise((res) => setTimeout(res, Math.max(0, resetsAt(err) - clockNow()))));
           return this.readPin(run, lat, lon, onPartial, o);
         }
       }
     }
     // The caller reads what it needs from the map files itself (long models: hour by hour is too slow).
     if (o.noFiles) throw new Error('point API unavailable');
-    return this.fileSeries(run, lat, lon, onPartial, pinVars);
+    return stopwatch.wait('Pin forecast: from the map files', this.fileSeries(run, lat, lon, onPartial, pinVars));
   }
 
   private async savedBoxFor(run: RunMetadata, t: Date, fits: (a: SavedArea) => boolean, extra: readonly VariableName[] = []): Promise<NativeBox | null> {

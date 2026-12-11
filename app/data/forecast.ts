@@ -540,7 +540,9 @@ export function retrySeries(key: string): boolean {
   if (backoff === null) { seriesRetry.stopped = true; return false; }
   // When the service gave a time, then.
   const delay = Math.max(backoff, S.profiles.apiRetryAt - clockNow() + 500);
-  seriesRetry.timer = window.setTimeout(() => void loadSeries(), delay);
+  // Timed for ?perf (task 17): the wait before the pin's forecast is asked again.
+  const t0 = stopwatch.start();
+  seriesRetry.timer = window.setTimeout(() => { stopwatch.stop('Pin forecast: waiting to ask again', t0, 'wait'); void loadSeries(); }, delay);
   return true;
 }
 /** After the tries ran out: start again (the app is back on screen, or the connection is). */
@@ -718,7 +720,8 @@ export async function loadSeries() {
         app.renderReadout();
         S.scrubber.refresh();
       };
-      parts[0] = await modelSeries(layer, segs[0]!.model as ModelId, true, p.lat, p.lng, update, update);
+      // Timed for ?perf (task 17): the first model's series, which the readout and "ready" wait for.
+      parts[0] = await stopwatch.wait('Pin forecast: first model', modelSeries(layer, segs[0]!.model as ModelId, true, p.lat, p.lng, update, update));
     } catch (err) {
       if (mine !== seriesSeq) return;
       console.error(err);
