@@ -35,9 +35,16 @@ test('zooming, panning and tilting the map never change the numbers', async ({ p
   console.log(`[consistency] drawing: ${machine}`);
   let mark = Date.now();
   const lap = async (what: string) => {
-    const frames = await page.evaluate(() => { const w = window as unknown as { framesDrawn: number }; const n = w.framesDrawn; w.framesDrawn = 0; return n; });
+    const [frames, why] = await page.evaluate(() => {
+      const w = window as unknown as { framesDrawn: number; steadyWhy?: string[] };
+      const n = w.framesDrawn;
+      const y = w.steadyWhy ?? [];
+      w.framesDrawn = 0;
+      w.steadyWhy = [];
+      return [n, y] as const;
+    });
     const s = (Date.now() - mark) / 1000;
-    console.log(`[consistency] ${what}: ${s.toFixed(1)} s, ${frames} frames (${(frames / Math.max(s, 0.001)).toFixed(1)} a second)`);
+    console.log(`[consistency] ${what}: ${s.toFixed(1)} s, ${frames} frames (${(frames / Math.max(s, 0.001)).toFixed(1)} a second)${why.length ? `; not steady yet: ${[...new Set(why)].slice(0, 4).join(' | ').slice(0, 600)}` : ''}`);
     mark = Date.now();
   };
   await lap('opened');
