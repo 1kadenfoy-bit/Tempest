@@ -1,5 +1,5 @@
-// The map starts a new frame only when the graphics chip is at most two
-// frames behind (Performance fix 1, Dec 11).
+// The map starts a new frame only when the graphics chip is not far behind
+// (Performance fix 1, Dec 11).
 //
 // Before Dec 11 the glow copied every finished frame back to the processor,
 // which made the page wait for the graphics chip each frame: slow on the
@@ -10,13 +10,15 @@
 // reload) waited for the whole queue, and tests ran out of time.
 //
 // Each frame now leaves a marker the graphics chip sets when it has drawn
-// it (a WebGL fence, read without waiting). A new frame asked for while two
-// are still being drawn starts as soon as one is done. On a phone a frame is
-// drawn well within one screen refresh, so this never holds one back there.
+// it (a WebGL fence, read without waiting). A new frame asked for while
+// IN_FLIGHT are still being drawn starts as soon as one is done. On a phone
+// a frame is drawn well within one screen refresh, so this never holds one
+// back there. A frame held back while the app is hidden waits until it is
+// shown again (the app does no drawing while hidden).
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
 /** Frames the chip may still be drawing when the map starts another. */
-const IN_FLIGHT = 2;
+export const IN_FLIGHT = 2;
 
 export function paceFrames(map: MapLibreMap, g: WebGL2RenderingContext): void {
   const fences: WebGLSync[] = [];
@@ -29,11 +31,15 @@ export function paceFrames(map: MapLibreMap, g: WebGL2RenderingContext): void {
   map.on('render', () => {
     const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (f) fences.push(f);
+    // Sent on now, so the marker is set even when no other drawing follows.
+    g.flush();
   });
   const repaint = map.triggerRepaint.bind(map);
   let waiting = 0;
+  let heldWhileHidden = false;
   const later = () => {
     waiting = 0;
+    if (document.hidden) { heldWhileHidden = true; return; }
     if (behind()) waiting = window.setTimeout(later, 4);
     else repaint();
   };
@@ -42,4 +48,9 @@ export function paceFrames(map: MapLibreMap, g: WebGL2RenderingContext): void {
     if (behind()) waiting = window.setTimeout(later, 4);
     else repaint();
   };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !heldWhileHidden) return;
+    heldWhileHidden = false;
+    map.triggerRepaint();
+  });
 }
