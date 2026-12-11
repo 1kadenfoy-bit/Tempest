@@ -15,8 +15,9 @@ test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 }, permissions:
 const HOME = '/?insets=47,34';
 
 type MapHandle = {
-  on(e: string, f: () => void): void;
-  off(e: string, f: () => void): void;
+  on(e: string, f: (ev?: { dataType?: string; sourceId?: string; sourceDataType?: string }) => void): void;
+  off(e: string, f: (ev?: { dataType?: string; sourceId?: string; sourceDataType?: string }) => void): void;
+  triggerRepaint(): void;
   isMoving(): boolean;
   areTilesLoaded(): boolean;
   loaded(): boolean;
@@ -39,20 +40,41 @@ async function settled(page: Page) {
   await page.waitForTimeout(2500);
 }
 
-/** Map redraws, downloads and long stalls (over 50 ms) of the page during `ms`. */
+/**
+ * Map redraws, downloads and long stalls (over 50 ms) of the page during `ms`.
+ * `causes`: what asked for each redraw (a map source's new data, or the code
+ * that asked to repaint), so a failure says where to look (Dec 11: one redraw
+ * on GitHub that no other machine showed).
+ */
 async function quiet(page: Page, ms: number) {
   const requests: string[] = [];
   const onRequest = (r: { url(): string }) => requests.push(r.url());
   page.on('request', onRequest);
-  const inPage = await page.evaluate((wait) => new Promise<{ renders: number; longTasks: number }>((done) => {
+  const inPage = await page.evaluate((wait) => new Promise<{ renders: number; longTasks: number; causes: string[] }>((done) => {
     const m = (window as unknown as Win).tempestMap;
     let renders = 0;
     let longTasks = 0;
+    const causes: string[] = [];
     const count = () => { renders++; };
+    const onData = (ev?: { dataType?: string; sourceId?: string; sourceDataType?: string }) => {
+      if (ev?.dataType === 'source' && ev.sourceDataType === 'content') causes.push(`new data in source "${ev.sourceId}"`);
+    };
+    const repaint = m.triggerRepaint;
+    m.triggerRepaint = function (this: MapHandle) {
+      causes.push(`repaint asked by: ${(new Error().stack ?? '').split('\n').slice(2, 6).map((l) => l.trim()).join(' < ')}`);
+      repaint.call(this);
+    };
     const obs = new PerformanceObserver((l) => { longTasks += l.getEntries().length; });
     obs.observe({ type: 'longtask' });
     m.on('render', count);
-    setTimeout(() => { m.off('render', count); obs.disconnect(); done({ renders, longTasks }); }, wait);
+    m.on('data', onData);
+    setTimeout(() => {
+      m.off('render', count);
+      m.off('data', onData);
+      m.triggerRepaint = repaint;
+      obs.disconnect();
+      done({ renders, longTasks, causes: [...new Set(causes)] });
+    }, wait);
   }), ms);
   page.off('request', onRequest);
   return { ...inPage, requests };
@@ -66,7 +88,7 @@ test('untouched, the app does no work; hidden, nothing at all', async ({ page })
     if (name !== 'Precipitation') { await pickLayer(page, name); await settled(page); }
     const q = await quiet(page, 5000);
     console.log(`${name}, untouched for 5 s: ${q.renders} map redraws, ${q.requests.length} downloads, ${q.longTasks} long stalls`);
-    expect(q.renders, `${name}: the map redraws while untouched`).toBe(0);
+    expect(q.renders, `${name}: the map redraws while untouched${q.causes.length ? `; asked by: ${q.causes.join(' | ')}` : ''}`).toBe(0);
     expect(q.requests, `${name}: downloads while untouched`).toEqual([]);
     expect(q.longTasks, `${name}: work while untouched`).toBe(0);
   }

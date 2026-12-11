@@ -44,6 +44,10 @@ weather, with his own setup. Add one of these to the address:
   the glow is timed in `app/map/bloom.ts` ("Frame: glow"; until Dec 11 it
   was "Frame: glow copy", a copy of each frame back to the processor). The graphics chip's own time
   cannot be read on the phone: it shows only where the processor waits for it.
+  Rain or snow at height runs in a worker since Dec 11 (fix 2): its main-thread
+  part is "check and pack", "hand over" and "take the answer" (busy), the
+  worker's time is "in a worker" (a wait), and "Rain or snow at height" itself
+  appears only when no worker could start.
   For each freeze over 0.1 s the recorder lists what ran inside it, and how
   much of it the stopwatch covers ("untimed" is the browser's own work or a
   step not yet timed).

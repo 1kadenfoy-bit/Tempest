@@ -460,6 +460,8 @@ The app runs fast when three rules hold: fetch only the bytes the screen needs, 
 | Cache | GPU memory, then device files, then network, keyed by model run | Models update a few times a day, so most opens need no download |
 | Idle | Redraw only when something changes | The map costs almost nothing while you look at it |
 
+The app's own heavy steps move to workers one at a time (`docs/tasks/performance-fixes.md`). Since Dec 11 rain or snow at real height (levelLine, `app/map/freezing-line.ts`) runs in one (`app/weather/lines-worker.ts`, handed over by `app/weather/lines.ts`): the same function on the same numbers, checked by a unit test against the code it replaced. The page sends the node grids, and the height mosaic only when it changed; an answer for the same inputs is used again; and when no worker can start, the page works it out itself.
+
 A region's whole time stack fits in memory: 48 hourly steps of one variable over 200 by 200 km of HRDPS is about 0.6 MB. Holding it makes scrubbing instant and a tap a simple lookup.
 
 The starter library, Open-Meteo's [weather-map-layer](https://github.com/open-meteo/weather-map-layer), builds tiles in a background worker and shares decoded data with it through a browser feature that needs cross-origin isolation headers; without them each tile request copies the whole variable and blocks the main thread. Whether a phone WebView can supply those headers is the first thing to test. The library draws single time steps only, with no blending or particles, so keep drawing behind one seam and build the app's own GPU grid renderer early.
