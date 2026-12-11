@@ -77,9 +77,12 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   await expect(page.locator('.pin-readout strong')).toHaveText('Light rain', { timeout: 15_000 });
   // The pin shows only name · value · elevation, no source note (Kaden's interface rule, Nov 21).
 
-  // Tiles: ECCC's own WMS pictures, at the cursor's frame, in 3857.
-  const map = asked.filter((u) => u.searchParams.get('request') === 'GetMap' && u.searchParams.get('layers') === 'Radar_1km_SfcPrecipType');
-  expect(map.length).toBeGreaterThan(0);
+  // Tiles: ECCC's own WMS pictures, at the cursor's frame, in 3857. The map asks for them while it
+  // draws a frame; on GitHub's software drawing a frame can come after the pin's value (frames are
+  // paced to the drawing since Dec 11, fix 1), so the asking is waited for, as the readout is.
+  const tiles = () => asked.filter((u) => u.searchParams.get('request') === 'GetMap' && u.searchParams.get('layers') === 'Radar_1km_SfcPrecipType');
+  await expect.poll(() => tiles().length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const map = tiles();
   expect(map.some((u) => u.searchParams.get('time') === iso(newest - STEP))).toBe(true);
   expect(map[0]!.searchParams.get('crs')).toBe('EPSG:3857');
   expect(asked.some((u) => u.searchParams.get('layers') === 'RADAR_COVERAGE_RRAI.INV')).toBe(true);
