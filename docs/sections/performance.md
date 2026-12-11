@@ -48,6 +48,9 @@ weather, with his own setup. Add one of these to the address:
   part is "check and pack", "hand over" and "take the answer" (busy), the
   worker's time is "in a worker" (a wait), and "Rain or snow at height" itself
   appears only when no worker could start.
+  The pin's forecast is timed since Dec 11 (task 17): "Pin forecast: first
+  model", "…: point service (model)", "…: waiting out the per-minute limit",
+  "…: from the map files" and "…: waiting to ask again", all waits.
   For each freeze over 0.1 s the recorder lists what ran inside it, and how
   much of it the stopwatch covers ("untimed" is the browser's own work or a
   step not yet timed).

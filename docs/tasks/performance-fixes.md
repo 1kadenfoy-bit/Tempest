@@ -134,6 +134,14 @@ Each line after the number is what to paste after the starter prompt.
   cannot say whether the service was slow or the app waited. Add the
   stopwatch there (only with `?perf`), find where the time goes, and fix it
   if it is the app's.
+  Timed Dec 11 (the cause waits for Kaden's next `?perf` run): "Pin
+  forecast: first model" (what the readout waits for), "…: point service
+  (model)" (the pin's own request, retries included), "…: waiting out the
+  per-minute limit", "…: from the map files" and "…: waiting to ask again"
+  (the app's own retry, 3 s then 6 s: the village's 9.2 s is exactly two).
+  On the build machine, after the service refused for its per-minute limit,
+  the pin's forecast came from the map files and took 5 to 29 s; this
+  machine shares its address with others, so the limit is not Kaden's.
 - [x] **18. Auto by area plans the screen faster** (Data, Opus). Added Dec 11
   from Kaden's phone run on fix 2's preview: once rain or snow left the main
   thread, "Auto by area: plan the screen" (app/weather/source-plan.ts,
