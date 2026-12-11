@@ -13,6 +13,7 @@ import {
   type OmProtocolSettings,
 } from '@openmeteo/weather-map-layer';
 import { stopwatch } from '../../core/perf/stopwatch';
+import { regridAsync } from './regrid';
 import { pool } from './om-reader';
 
 // Reader settings. Since M3 the app draws with its own renderer
@@ -87,14 +88,41 @@ export async function readNativeBox(model: string, fileUrl: string, variables: s
  * cell is the mean of the model cells inside it, so the picture does not
  * speckle from picking one model cell in ten; otherwise the model cells are
  * blended linearly, as before.
+ *
+ * Several variables of one file at once (Performance fix 14, Dec 11): where
+ * each model cell falls on the grid is worked out once for all of them. On
+ * the models drawn on a bent grid (HRDPS, RDPS, HRRR) that was nearly all of
+ * the time (0.24 s for HRDPS's 3.3 million cells on the build machine), and
+ * it was worked out again for every variable. The sums are the same, cell by
+ * cell in the same order, so the numbers are the same
+ * (regrid-worker.test.ts).
  */
-function regridNativeUntimed(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number, mean = false, missing = 0): Float32Array {
+export function regridMany(box: NativeBox, variables: readonly string[], bbox: [number, number, number, number], nx: number, ny: number, mean = false, missing = 0): Record<string, Float32Array> {
   const grid = GridFactory.create(domainFor(box.model).grid, box.ranges);
-  const src = box.values[variable];
+  const out: Record<string, Float32Array> = {};
+  // Where each model cell falls, for the means: worked out on first need, then shared.
+  let cells: Int32Array | null | undefined;
+  for (const variable of variables) {
+    const src = box.values[variable];
+    const dst = new Float32Array(nx * ny);
+    out[variable] = dst;
+    if (!src || !src.length) continue;
+    if (!mean) { linearRegrid(grid, src, bbox, nx, ny, dst, missing); continue; }
+    if (cells === undefined) cells = cellsOf(grid, bbox, nx, ny, Math.max(...variables.map((v) => box.values[v]?.length ?? 0)));
+    if (cells) meanFromCells(grid, src, cells, bbox, nx, ny, dst, missing);
+    else meanRegrid(grid, src, bbox, nx, ny, dst, missing);
+  }
+  return out;
+}
+
+function regridNativeUntimed(box: NativeBox, variable: string, bbox: [number, number, number, number], nx: number, ny: number, mean = false, missing = 0): Float32Array {
+  return regridMany(box, [variable], bbox, nx, ny, mean, missing)[variable]!;
+}
+
+type ModelGrid = ReturnType<typeof GridFactory.create>;
+
+function linearRegrid(grid: ModelGrid, src: Float32Array, bbox: [number, number, number, number], nx: number, ny: number, dst: Float32Array, missing: number): void {
   const [w, s, e, n] = bbox;
-  const dst = new Float32Array(nx * ny);
-  if (!src || !src.length) return dst;
-  if (mean) return meanRegrid(grid, src, bbox, nx, ny, dst, missing);
   for (let j = 0; j < ny; j++) {
     const lat = s + ((j + 0.5) / ny) * (n - s);
     for (let i = 0; i < nx; i++) {
@@ -103,11 +131,57 @@ function regridNativeUntimed(box: NativeBox, variable: string, bbox: [number, nu
       dst[j * nx + i] = Number.isFinite(val) ? val : missing;
     }
   }
-  return dst;
+}
+
+/**
+ * The grid cell each model cell falls in (-1: outside), by the model cell's
+ * index; null when the library does not visit the cells in index order (the
+ * means are then worked out the old way, so the sums keep their order).
+ */
+function cellsOf(grid: ModelGrid, bbox: [number, number, number, number], nx: number, ny: number, length: number): Int32Array | null {
+  const [w, s, e, n] = bbox;
+  const kx = nx / (e - w), ky = ny / (n - s);
+  const cells = new Int32Array(length).fill(-1);
+  let next = 0, inOrder = true;
+  grid.forEachPoint((p) => {
+    if (p.index !== next++) inOrder = false;
+    if (p.index >= length) return;
+    let lon = p.lon;
+    if (lon < w) lon += 360;
+    else if (lon >= e) lon -= 360;
+    const i = Math.floor((lon - w) * kx), j = Math.floor((p.lat - s) * ky);
+    if (i < 0 || j < 0 || i >= nx || j >= ny) return;
+    cells[p.index] = j * nx + i;
+  });
+  return inOrder ? cells : null;
+}
+
+/** The means from the shared cells: each model cell added to its grid cell in index order, as meanRegrid does. */
+function meanFromCells(grid: ModelGrid, src: Float32Array, cells: Int32Array, bbox: [number, number, number, number], nx: number, ny: number, dst: Float32Array, missing: number): void {
+  const [w, s, e, n] = bbox;
+  const sum = new Float64Array(nx * ny);
+  const count = new Uint32Array(nx * ny);
+  const len = Math.min(src.length, cells.length);
+  for (let p = 0; p < len; p++) {
+    const k = cells[p]!;
+    if (k < 0) continue;
+    const v = src[p]!;
+    if (!Number.isFinite(v)) continue;
+    sum[k] = sum[k]! + v;
+    count[k] = count[k]! + 1;
+  }
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      if (count[k]) { dst[k] = sum[k]! / count[k]!; continue; }
+      const val = grid.getLinearInterpolatedValue(src, s + ((j + 0.5) / ny) * (n - s), w + ((i + 0.5) / nx) * (e - w));
+      dst[k] = Number.isFinite(val) ? val : missing;
+    }
+  }
 }
 
 /** Each cell the mean of the model cells inside it; a cell holding none is blended linearly. */
-function meanRegrid(grid: ReturnType<typeof GridFactory.create>, src: Float32Array, bbox: [number, number, number, number], nx: number, ny: number, dst: Float32Array, missing: number): Float32Array {
+function meanRegrid(grid: ModelGrid, src: Float32Array, bbox: [number, number, number, number], nx: number, ny: number, dst: Float32Array, missing: number): Float32Array {
   const [w, s, e, n] = bbox;
   const sum = new Float64Array(nx * ny);
   const count = new Uint32Array(nx * ny);
@@ -158,7 +232,8 @@ export async function readRegularGrid(
   mean = false,
 ): Promise<Record<string, Float32Array>> {
   const box = await readNativeBox(model, fileUrl, variables, bbox, stepHours);
-  return Object.fromEntries(variables.map((v) => [v, regridNative(box, v, bbox, nx, ny, mean)]));
+  // Fitted in a worker (Performance fix 14); the box was read for this alone, so its arrays are handed over.
+  return regridAsync(box, variables, bbox, nx, ny, mean, 0, true);
 }
 export { coveringRanges } from './om-reader';
 
