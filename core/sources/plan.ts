@@ -26,25 +26,50 @@ export type Chooser = (lon: number, lat: number) => string | null;
 export const NONE = 255;
 
 // ---------------------------------------------------------------------------
-// Containment, quick: each ring's box is checked first.
+// Containment, quick: each ring's box is checked first, then only the edges
+// that reach the point's latitude.
+//
+// Task 18 (Dec 11): on Kaden's phone "Auto by area: plan the screen" led
+// most of the remaining stops while moving the map in BC (0.06 to 0.12 s
+// each). Each pick tested the spot against every edge of each model's
+// outline, thousands of them. An edge can only count for a spot when the
+// spot's latitude lies between its ends, so each outline's edges are filed
+// once into bands of latitude, and a spot reads only its band's. The answer
+// is the same: the edges left out are exactly ones that never count
+// (plan-index.test.ts compares with the old test on every model's outline).
 
-const ringBoxes = new WeakMap<Ring, Box>();
-function boxOf(r: Ring): Box {
-  let b = ringBoxes.get(r);
-  if (!b) {
-    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-    for (const [x, y] of r) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
-    b = [w, s, e, n];
-    ringBoxes.set(r, b);
+/** Bands of latitude per ring. */
+const BANDS = 256;
+interface RingIndex { box: Box; s: number; dy: number; bands: Int32Array[] }
+const ringIndexes = new WeakMap<Ring, RingIndex>();
+
+function indexOf(r: Ring): RingIndex {
+  let idx = ringIndexes.get(r);
+  if (idx) return idx;
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of r) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
+  const dy = n > s ? (n - s) / BANDS : 1;
+  const band = (y: number) => Math.min(BANDS - 1, Math.max(0, Math.floor((y - s) / dy)));
+  const lists: number[][] = Array.from({ length: BANDS }, () => []);
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const yi = r[i]![1], yj = r[j]![1];
+    // Every band the edge's latitudes reach (ends included): the only bands where it can count.
+    for (let b = band(Math.min(yi, yj)); b <= band(Math.max(yi, yj)); b++) lists[b]!.push(i);
   }
-  return b;
+  idx = { box: [w, s, e, n], s, dy, bands: lists.map((l) => Int32Array.from(l)) };
+  ringIndexes.set(r, idx);
+  return idx;
 }
 
 function inRing(ring: Ring, x: number, y: number): boolean {
-  const [w, s, e, n] = boxOf(ring);
-  if (x < w || x > e || y < s || y > n) return false;
+  const { box: [w, s, e, n], dy, bands } = indexOf(ring);
+  // (A spot that is not a number is never inside, as before.)
+  if (!(x >= w && x <= e && y >= s && y <= n)) return false;
+  const edges = bands[Math.min(BANDS - 1, Math.max(0, Math.floor((y - s) / dy)))]!;
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+  for (let k = 0; k < edges.length; k++) {
+    const i = edges[k]!;
+    const j = i === 0 ? ring.length - 1 : i - 1;
     const [xi, yi] = ring[i]!;
     const [xj, yj] = ring[j]!;
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;

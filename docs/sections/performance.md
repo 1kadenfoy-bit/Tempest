@@ -41,7 +41,8 @@ weather, with his own setup. Add one of these to the address:
   the details) as busy time on the main processor, and downloads and holds
   as waits. `app/perf/frame-timing.ts` times each map frame from the outside
   (the whole frame, MapLibre's drawing, each of the app's drawing layers);
-  the glow's copy is timed in `app/map/bloom.ts`. The graphics chip's own time
+  the glow is timed in `app/map/bloom.ts` ("Frame: glow"; until Dec 11 it
+  was "Frame: glow copy", a copy of each frame back to the processor). The graphics chip's own time
   cannot be read on the phone: it shows only where the processor waits for it.
   Rain or snow at height runs in a worker since Dec 11 (fix 2): its main-thread
   part is "check and pack", "hand over" and "take the answer" (busy), the
@@ -51,6 +52,12 @@ weather, with his own setup. Add one of these to the address:
   (fix 14): "Weather file: fit to the map grid, hand over" (busy) and "…, in
   a worker" (a wait); "Weather file: fit to the map grid" itself only when no
   worker could start.
+  The glow is drawn on the graphics chip since Dec 11 (fix 1), and the map's
+  frames are paced to it: a new frame waits while two are still being drawn
+  (`app/map/frame-pace.ts`; without it, GitHub's software drawing fell behind
+  the page). Its check is timed as "Frame: pace check": on Safari, asking
+  whether a frame is drawn may make the page wait for the browser's graphics
+  process.
   For each freeze over 0.1 s the recorder lists what ran inside it, and how
   much of it the stopwatch covers ("untimed" is the browser's own work or a
   step not yet timed).

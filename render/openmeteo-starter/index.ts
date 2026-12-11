@@ -14,6 +14,7 @@ import {
 } from '@openmeteo/weather-map-layer';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { regridAsync } from './regrid';
+import { pool } from './om-reader';
 
 // Reader settings. Since M3 the app draws with its own renderer
 // (render/grid-gl); the starter library only reads the model files.
@@ -46,13 +47,33 @@ function domainFor(model: string) {
   return domain;
 }
 
+/**
+ * The library's file reader, sharing the app's one reader per file
+ * (om-reader.ts, `pool`). Each file's size is then asked once, whichever
+ * reader opens it first: before Dec 11 the precipitation fill (this reader)
+ * and the pin's series and saving (om-reader.ts) each asked it, so a step
+ * both read was asked twice (e2e/requests.spec.ts). The library keeps its
+ * pool in a private field with the same two calls (withReader, clear); if a
+ * later version changes that, it keeps its own and nothing else changes.
+ */
+let shared = false;
+function libraryReader() {
+  const reader = getProtocolInstance(settings).omFileReader;
+  if (!shared) {
+    shared = true;
+    const r = reader as unknown as { backendPool?: { withReader?: unknown; clear?: unknown } };
+    if (r.backendPool && typeof r.backendPool.withReader === 'function' && typeof r.backendPool.clear === 'function') r.backendPool = pool;
+  }
+  return reader;
+}
+
 /** Read the model cells covering a box (plus a margin) from one step's file. */
 export async function readNativeBox(model: string, fileUrl: string, variables: string[], bbox: [number, number, number, number], stepHours = 1): Promise<NativeBox> {
   const domain = domainFor(model);
   const [w, s, e, n] = bbox;
   const pad = 0.05;
   const ranges = GridFactory.create(domain.grid).getCoveringRanges(s - pad, w - pad, n + pad, e + pad);
-  const reader = getProtocolInstance(settings).omFileReader;
+  const reader = libraryReader();
   const values: Record<string, Float32Array> = {};
   for (const v of variables) {
     const data = await stopwatch.wait('Weather file: download and unpack', reader.readVariable(fileUrl, v, ranges, undefined, { deltaTimeHours: stepHours, domain }));

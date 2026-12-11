@@ -77,11 +77,16 @@ export async function steady(page: Page) {
   return page.evaluate(async (src) => {
     const read = new Function(`return (${src})`)() as typeof readNow;
     let last = read();
+    // What kept it from settling, for the test's log (Dec 11): each try's changed fields, or what still said "…".
+    const why: string[] = [];
+    (window as unknown as { steadyWhy: string[] }).steadyWhy = why;
     for (let k = 0; k < 20; k++) {
       await new Promise((r) => setTimeout(r, 1500));
       const now = read();
       const loading = !now.readout || [now.readout, now.before, now.after].some((t) => t?.includes('…'));
       if (!loading && JSON.stringify(now) === JSON.stringify(last)) return now;
+      const changed = (Object.keys(now) as (keyof typeof now)[]).filter((key) => now[key] !== last[key]);
+      why.push(loading ? `loading (${[now.readout, now.before, now.after].find((t) => !t || t.includes('…')) ?? 'no readout'})` : `changed: ${changed.map((key) => key === 'chart' ? 'chart' : `${key} "${last[key]}" → "${now[key]}"`).join(', ')}`);
       last = now;
     }
     return last;

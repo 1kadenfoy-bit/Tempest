@@ -40,7 +40,7 @@ report.
 
 Each line after the number is what to paste after the starter prompt.
 
-- [ ] **1. The glow without copying the frame back** (Maps, Opus).
+- [x] **1. The glow without copying the frame back** (Maps, Opus). Done Dec 11: drawn on the graphics chip into the map's own frame (app/map/glow.ts), the same steps and strength; at rest within 4 shades of 255 of the old glow except the pin's label, which no longer takes the glow's tint (Kaden chose that, Maps rule 29).
   Performance fix 1 in docs/reports/performance/report.md: make the same glow
   (app/map/bloom.ts) inside the map's own drawing on the graphics chip, with no
   copy of the frame back to the processor. Same look, the same strength (Maps
@@ -139,3 +139,13 @@ Each line after the number is what to paste after the starter prompt.
   cannot say whether the service was slow or the app waited. Add the
   stopwatch there (only with `?perf`), find where the time goes, and fix it
   if it is the app's.
+- [x] **18. Auto by area plans the screen faster** (Data, Opus). Added Dec 11
+  from Kaden's phone run on fix 2's preview: once rain or snow left the main
+  thread, "Auto by area: plan the screen" (app/weather/source-plan.ts,
+  core/sources/plan.ts) led most of the remaining stops while moving the map
+  in BC, 0.06 to 0.12 s each. Done Dec 11: each pick tested the spot against
+  every edge of each model's outline; now each outline's edges are filed by
+  latitude, and a spot reads only the edges that can count. The same picks
+  (adapters/openmeteo-maps/plan-index.test.ts compares with the old test on
+  every model's outline); the screen's mask at Whistler, 108 ms before, 6 ms
+  now on the build machine.

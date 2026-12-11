@@ -6,7 +6,7 @@
 //
 // What this cannot see: the graphics chip's own time. The phone's browser
 // does not report it. It shows here only where the main processor has to wait
-// for the chip (the glow's copy, "Frame: glow copy").
+// for the chip (until Dec 11, the glow's copy of each frame; "Frame: glow" now).
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { stopwatch } from '../../core/perf/stopwatch';
 

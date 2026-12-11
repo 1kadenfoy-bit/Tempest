@@ -26,7 +26,7 @@ const wideCache = new LruBlockCache(WIDE_BLOCK, 512);
 // fewer than the steps of one pin's series (HRDPS 48, RDPS 84), so each new read
 // of a series asked every file's size again (thousands of HEAD requests an hour,
 // measured Nov 27). A reader is a few numbers; the blocks stay in `cache`.
-const pool = new OmHttpBackendPool({ backendOptions: { retries: 2, timeoutMs: 20_000 }, maxBackends: 1024 });
+export const pool = new OmHttpBackendPool({ backendOptions: { retries: 2, timeoutMs: 20_000 }, maxBackends: 1024 });
 /** Browsers open about six connections per host; more only queue. */
 const PARALLEL = 6;
 
