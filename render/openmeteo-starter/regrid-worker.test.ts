@@ -100,7 +100,8 @@ describe('fitting weather files to the map grid (Performance fix 14)', () => {
           const answer = structuredClone(answerRegrid(ask));
           for (const v of ['a', 'b', 'c']) expect(same(regridBefore(b, v, req.bbox, req.nx, req.ny, true, NaN), answer.values[v]!)).toBe(true);
         }
-      });
+        // HRDPS zoomed out is 3.3 million model cells, compared both ways in twelve ways: seconds on GitHub's machines.
+      }, 60_000);
     }
   }
 
