@@ -6,12 +6,12 @@
 // cell height + d * tan(sun height). The edge is softened over a few metres of height,
 // so a shadow's edge fades in rather than cutting hard (the sun is a disc, not a point).
 import { stopwatch } from '../../core/perf/stopwatch';
+import { smooth } from './smooth';
 
 /** Metres of height over which a shadow's edge fades from lit to dark. */
 const SOFT_M = 30;
 const STEPS = 64;
 
-const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 export interface ShadowOptions {
   /** Metres from one cell to the next. */

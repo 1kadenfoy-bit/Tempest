@@ -5,11 +5,10 @@
 // "Saved data only" switch; and what the phone promises about keeping them.
 import { isExpired, lastHour, totalBytes, type SavedArea } from '../../core/offline/saved-area';
 import { formatRunAge } from '../../core/time/run-age';
-import { formatCursorTime } from '../../core/units/format';
+import { formatCursorTime, formatBytes } from '../../core/units/format';
 import { MODELS, modelForMapModel } from '../../adapters/openmeteo-maps/models';
 import type { SaveProgress } from './saved-areas';
 
-const mb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} kB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`);
 const icon = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const DOWNLOAD = icon('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>');
 const FOLDER = icon('<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>');
@@ -46,7 +45,7 @@ export function offlineGroup(areas: SavedArea[], h: OfflinePanelHandlers, canSav
   (save as HTMLButtonElement).disabled = !canSave;
   save.addEventListener('click', () => h.choose());
   const total = areas.reduce((n, a) => n + totalBytes(a), 0);
-  const list = row(FOLDER, `Saved areas · ${areas.length}`, areas.length ? `${mb(total)} on this phone` : 'None yet');
+  const list = row(FOLDER, `Saved areas · ${areas.length}`, areas.length ? `${formatBytes(total)} on this phone` : 'None yet');
   list.insertAdjacentHTML('beforeend', `<span class="icon-row-action" aria-hidden="true">${CHEVRON}</span>`);
   list.addEventListener('click', () => h.list());
   group.append(save, list);
@@ -65,7 +64,7 @@ export function areaNote(a: SavedArea, now: Date): string {
   const later = (a.more ?? []).map((w) => modelForMapModel(w.model)?.label ?? w.model);
   const last = lastHour(a);
   const reach = isExpired(a, now) ? 'Expired' : last ? `to ${formatCursorTime(last)}` : '';
-  return [mb(totalBytes(a)), `${[model, ...later].join(' + ')} ${formatRunAge(new Date(a.weather.run), now).replace(' · ', ', ')}`, reach].filter(Boolean).join(' · ');
+  return [formatBytes(totalBytes(a)), `${[model, ...later].join(' + ')} ${formatRunAge(new Date(a.weather.run), now).replace(' · ', ', ')}`, reach].filter(Boolean).join(' · ');
 }
 
 /** The "Saved data only" switch and its note: in the saved areas list and in app settings, one pref. */
@@ -141,7 +140,7 @@ export function savedAreasBody(areas: SavedArea[], state: { savedOnly: boolean; 
   kept.textContent = (state.kept === true ? 'The phone has agreed to keep saved areas when space runs low.'
     : state.kept === false ? 'The phone has not promised to keep saved areas: it may clear them when space runs low, or after weeks unused.'
       : 'This browser does not say whether it keeps saved areas.')
-    + (state.usedBytes !== null ? ` This app uses ${mb(state.usedBytes)}.` : '');
+    + (state.usedBytes !== null ? ` This app uses ${formatBytes(state.usedBytes)}.` : '');
   const settings = document.createElement('div');
   settings.className = 'group';
   settings.append(only, onlyNote, kept);

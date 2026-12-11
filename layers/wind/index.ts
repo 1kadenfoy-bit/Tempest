@@ -1,6 +1,7 @@
 // The wind layer (v8 23-Wind to 27-WindSettings): speed or gusts at the
 // terrain, from the model's 10 m wind and its pressure levels, with animated
 // flow on top. Fills the template's slots; asks for data by variable name only.
+import tokens from '../../design/tokens.json';
 import { rampColor } from '../../core/color/ramp';
 import { compass, terrainWind, windProfileAt } from '../../core/wind/wind';
 import { formatBearing, formatCursorTime, formatHourOfDay, formatSpeed, formatTimeRange, unitLabel } from '../../core/units/format';
@@ -68,7 +69,8 @@ function summary(pin: PinData, start: Date, _cursor: Date, end: Date): WindowSum
   };
 }
 
-function cssVar(ctx: CanvasRenderingContext2D, name: string, fallback: string): string {
+/** A colour token as the page has it (the theme in use), or the token's dark value where the page has none. */
+function cssVar(ctx: CanvasRenderingContext2D, name: '--ink' | '--ink-2', fallback: string = tokens.color[name.slice(2) as 'ink' | 'ink-2'].dark): string {
   return getComputedStyle(ctx.canvas).getPropertyValue(name).trim() || fallback;
 }
 
@@ -89,7 +91,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   const top = arrowRow + 4;
   const idx = v.times.flatMap((t, i) => (x(t.getTime()) >= -barW && x(t.getTime()) <= w + barW && Number.isFinite(v.speed[i]) ? [i] : []));
   if (!idx.length) {
-    ctx.fillStyle = cssVar(ctx, '--ink-2', '#9AA6B2');
+    ctx.fillStyle = cssVar(ctx, '--ink-2');
     ctx.font = '400 12px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -99,7 +101,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   const max = Math.max(40, ...idx.map((i) => (Number.isFinite(v.gust[i]) ? v.gust[i]! : v.speed[i]!))) * 1.05;
   const y = (s: number) => h - (Math.min(s, max) / max) * (h - top);
   const ramp = windRamp();
-  const ink = cssVar(ctx, '--ink', '#F2F5F7');
+  const ink = cssVar(ctx, '--ink');
   for (const i of idx) {
     const right = x(v.times[i]!.getTime() + 1_800_000);
     const left = right - barW;
@@ -117,7 +119,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   // local hours (midnight, 6 AM, noon, 6 PM). Calm hours show a small dot instead.
   const pxPerHour = (3_600_000 / span) * w;
   const every = [3, 6, 12, 24].find((hh) => hh * pxPerHour >= 40) ?? 24;
-  ctx.strokeStyle = ctx.fillStyle = cssVar(ctx, '--ink-2', '#9AA6B2');
+  ctx.strokeStyle = ctx.fillStyle = cssVar(ctx, '--ink-2');
   ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   const cy = arrowRow / 2;

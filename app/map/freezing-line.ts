@@ -13,8 +13,8 @@ import { PROFILE_LEVELS } from '../../core/vocabulary';
 import { fillLevels } from '../../core/temperature/profile';
 import type { Mosaic } from './elevation';
 import { stopwatch } from '../../core/perf/stopwatch';
+import { latOf, mercY } from '../../core/geo/mercator';
 
-const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
 export type LineKind = '0c' | 'wetbulb';
 
@@ -180,7 +180,6 @@ export interface GroundPiece {
   shift: number;
 }
 
-const mercY = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
 
 /**
  * Zoomed out on the globe (below zoom 4, Dec 4, globe task 8; Kaden: "the

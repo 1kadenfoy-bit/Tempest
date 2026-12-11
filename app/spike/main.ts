@@ -20,13 +20,13 @@ import { topoStyle } from '../map/style';
 import { addTerrain } from '../map/terrain';
 import { measureViewportGap } from '../shell/viewport';
 import { applyTokens } from '../theme/tokens';
+import { formatBytes } from '../../core/units/format';
 
 applyTokens(document);
 
 const out = document.getElementById('out')!;
 const log = (line: string) => { out.textContent += line + '\n'; };
 const ms = (t: number) => `${Math.round(t)} ms`;
-const mb = (b: number) => `${(b / 1e6).toFixed(1)} MB`;
 const STS: BBox = [-123.40, 49.25, -122.70, 50.35];
 const PIN = { name: 'Mt Seymour', lat: 49.3933, lon: -122.9406 };
 
@@ -58,7 +58,7 @@ async function storage(): Promise<void> {
   const s = navigator.storage;
   if (!s) { log('storage api: missing'); return; }
   const est = await s.estimate();
-  log(`storage: quota ${mb(est.quota ?? 0)}, used ${mb(est.usage ?? 0)}`);
+  log(`storage: quota ${formatBytes(est.quota ?? 0)}, used ${formatBytes(est.usage ?? 0)}`);
   log(`persisted before: ${String(await s.persisted?.())}; persist() granted: ${String(await s.persist?.())}`);
   log(`opfs: ${typeof s.getDirectory === 'function' ? 'yes' : 'no'}`);
   const probe = new RangeOrWholeSource(new URL('tiles/detail-sea-to-sky.pmtiles', location.href).href);
@@ -184,7 +184,7 @@ async function pmtilesFromStorage(): Promise<void> {
     await res.body!.pipeTo(w);
     const file = await fh.getFile();
     if (file.size < 1e6) throw new Error(`map file arrived truncated (${file.size} bytes)`);
-    log(`map file saved to device storage: ${mb(file.size)} in ${ms(performance.now() - t0)}`);
+    log(`map file saved to device storage: ${formatBytes(file.size)} in ${ms(performance.now() - t0)}`);
     const archive = new PMTiles(new FileSliceSource(file));
     const h = await archive.getHeader();
     const t1 = performance.now();

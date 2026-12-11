@@ -108,10 +108,6 @@ export function setShowUtc(on: boolean): boolean {
   for (const fn of zoneListeners) fn(timeZone());
   return true;
 }
-export function showUtc(): boolean {
-  return utc;
-}
-
 /** True when the browser knows the zone's name. */
 function knownZone(zone: string): boolean {
   try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; }
@@ -386,4 +382,17 @@ export function formatConcentration(ug: number, unit = true): string {
 /** A fire's size as issued, in hectares: "500 ha", "3.5 ha", "0.009 ha". */
 export function formatHectares(ha: number): string {
   return `${ha >= 1 ? upToOne.format(ha) : upToThree.format(ha)} ha`;
+}
+
+/** Bytes in plain words: "340 kB", "8.4 MB" (one decimal under 10 MB, Kaden, Dec 11), "48 MB", "1.2 GB". Every size the app shows. */
+export function formatBytes(b: number): string {
+  if (b < 1e6) return `${Math.max(1, Math.round(b / 1e3))} kB`;
+  if (b < 1e9) return `${b < 1e7 ? (b / 1e6).toFixed(1) : Math.round(b / 1e6)} MB`;
+  return `${(b / 1e9).toFixed(1)} GB`;
+}
+
+/** An area in plain words: "0.8 km²", "38 km²", "1,240 km²". */
+export function formatArea(km2: number): string {
+  if (km2 < 10) return `${km2.toFixed(1)} km²`;
+  return `${Math.round(km2).toLocaleString('en-CA')} km²`;
 }

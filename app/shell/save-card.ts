@@ -14,7 +14,8 @@ import { modelsFor } from '../data/forecast';
 import { trackSave } from '../notify/track-save';
 import { S } from '../state';
 import { icons } from './icons';
-import { clampFrame, dragFrame, formatArea, formatBytes, ringAreaKm2, type Frame } from './save-math';
+import { clampFrame, dragFrame, ringAreaKm2, type Frame } from './save-math';
+import { formatArea, formatBytes } from '../../core/units/format';
 import { showShape, startDrawing, type Drawing } from '../map/draw-shape';
 import { estimateSave, layerTimeRange, startSave } from '../offline/engine';
 

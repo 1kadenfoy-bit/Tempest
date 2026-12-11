@@ -10,6 +10,8 @@
 // first version Statham, McMahon and Tomm, ISSW 2006). Five classes: 0 Non-
 // avalanche, 1 Simple, 2 Challenging, 3 Complex, 4 Extreme.
 
+import { inRing } from '../geo/ring';
+
 export type AtesRating = 'non-avalanche' | 'simple' | 'challenging' | 'complex' | 'extreme';
 
 /** Class numbers and names on the scale (ATES v2). */
@@ -134,16 +136,6 @@ export function areasInView(index: AtesIndexArea[], view: [number, number, numbe
   const [cx, cy] = centre ?? [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2];
   const dist = (a: AtesIndexArea) => Math.hypot((a.bbox[0] + a.bbox[2]) / 2 - cx, (a.bbox[1] + a.bbox[3]) / 2 - cy);
   return index.filter((a) => overlaps(a.bbox, view)).sort((a, b) => dist(a) - dist(b));
-}
-
-/** Point in a ring (even-odd). */
-function inRing(ring: Position[], x: number, y: number): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]!, [xj, yj] = ring[j]!;
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
 }
 
 /** True when the point is inside one of the polygons (holes respected). */

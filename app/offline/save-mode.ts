@@ -4,7 +4,7 @@
 // box; the area saved is whatever the box covers.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { estimateSaveBytes } from '../../core/offline/saved-area';
-import { formatDistance, formatDistanceNumber } from '../../core/units/format';
+import { formatDistance, formatDistanceNumber, formatBytes } from '../../core/units/format';
 
 export interface SaveChoice {
   bbox: [number, number, number, number];
@@ -25,7 +25,6 @@ const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true
 const DOWNLOAD = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
 const CLOSE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
-const mb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} kB` : `${Math.round(b / 1e6)} MB`);
 /** A box bigger than this would take too long and too much space on a phone. */
 const MAX_BYTES = 400e6;
 
@@ -127,7 +126,7 @@ export function openSaveMode(map: MapLibreMap, opts: {
     // Layers share values (the profile): the total counts each once.
     const shared = new Set<string>();
     for (const l of saveable) {
-      layerRows.get(l.id)!.textContent = `Grids for this area · about ${mb(opts.weatherBytes(bb, h, l.variables.length))}`;
+      layerRows.get(l.id)!.textContent = `Grids for this area · about ${formatBytes(opts.weatherBytes(bb, h, l.variables.length))}`;
       if (ticked.has(l.id)) l.variables.forEach((v) => shared.add(v));
     }
     const weather = opts.weatherBytes(bb, h, shared.size);
@@ -144,11 +143,11 @@ export function openSaveMode(map: MapLibreMap, opts: {
       }, 250);
       return;
     }
-    $('.save-map-size').textContent = `about ${mb(known + est.terrain)}`;
+    $('.save-map-size').textContent = `about ${formatBytes(known + est.terrain)}`;
     const total = est.weather + known + est.terrain + est.other;
     const tooBig = total > MAX_BYTES;
     go.disabled = tooBig || ticked.size === 0;
-    go.textContent = ticked.size === 0 ? 'Choose a layer to save' : tooBig ? `Too big (about ${mb(total)}) · make the box smaller` : `Save area · about ${mb(total)}`;
+    go.textContent = ticked.size === 0 ? 'Choose a layer to save' : tooBig ? `Too big (about ${formatBytes(total)}) · make the box smaller` : `Save area · about ${formatBytes(total)}`;
   };
   const basemapSizes = new Map<string, number>();
   let sizeTimer = 0;

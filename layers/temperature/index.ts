@@ -1,6 +1,7 @@
 // The temperature layer (v8 18-Temp, 19-TempHome): air temperature 2 m above
 // the terrain, corrected from the model's pressure levels (TopoSCALE). Fills
 // the template's slots; asks for data by variable name only.
+import tokens from '../../design/tokens.json';
 import { rampColor } from '../../core/color/ramp';
 import { dewPoint, feelsLike } from '../../core/temperature/feels-like';
 import { freezingLevels, terrainTemperatures } from '../../core/temperature/profile';
@@ -68,7 +69,8 @@ function summary(pin: PinData, start: Date, _cursor: Date, end: Date): WindowSum
   };
 }
 
-function cssVar(ctx: CanvasRenderingContext2D, name: string, fallback: string): string {
+/** A colour token as the page has it (the theme in use), or the token's dark value where the page has none. */
+function cssVar(ctx: CanvasRenderingContext2D, name: '--ink' | '--ink-2' | '--card', fallback: string = tokens.color[name.slice(2) as 'ink' | 'ink-2' | 'card'].dark): string {
   return getComputedStyle(ctx.canvas).getPropertyValue(name).trim() || fallback;
 }
 
@@ -84,7 +86,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   if (!v || !pin.series) return;
   const span = end.getTime() - start.getTime();
   const x = (t: Date) => ((t.getTime() - start.getTime()) / span) * w;
-  const ink2 = cssVar(ctx, '--ink-2', '#9AA6B2');
+  const ink2 = cssVar(ctx, '--ink-2');
   const ramp = temperatureRamp();
   const rgba = (c: number, a: number) => { const [r, g, b] = rampColor(ramp, c); return `rgba(${r},${g},${b},${a})`; };
 

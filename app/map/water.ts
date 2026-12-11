@@ -11,6 +11,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Theme } from '../theme/tokens';
 import { mix } from './style-mix';
 import { shownWater } from './style';
+import { smooth } from './smooth';
 
 export const WATER_LAYERS = { base: 'water', waves: 'water_waves', glint: 'water_glint', foam: 'water_shine' } as const;
 const RIPPLE = 'water-ripple';
@@ -81,7 +82,6 @@ export function waterLayers(theme: Theme): import('maplibre-gl').LayerSpecificat
   ] as unknown as import('maplibre-gl').LayerSpecification[];
 }
 
-const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 /**
  * The water's colour and shine for the sun's height (null: no sun, the plain day look).

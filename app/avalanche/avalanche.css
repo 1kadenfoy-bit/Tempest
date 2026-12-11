@@ -15,7 +15,7 @@
   width: 28px; height: 28px; border-radius: var(--radius-icon-button);
   background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink);
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-small);
 }
 .avy-anchor { position: fixed; width: 1px; height: 1px; pointer-events: none; }
 

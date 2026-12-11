@@ -21,7 +21,6 @@ type LabelFeature = { type: 'Feature'; properties: { label: string; anchor: stri
 
 /** What the border shows now, for tests (`data-border` on the body): each side's labels, sorted. */
 let shownLabels: string[] = [];
-export const borderLabels = (): string[] => shownLabels;
 /** The sources on either side of a stretch of the line labelled on screen (the top bar names only these). */
 let sidesShown = new Set<string>();
 export const sidesOnScreen = (): ReadonlySet<string> => sidesShown;

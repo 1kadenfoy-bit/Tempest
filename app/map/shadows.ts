@@ -16,6 +16,7 @@ import { elevationMosaic, type Mosaic } from './elevation';
 import { answerShadowAsk, shrinkMax, type ShadowAnswer, type ShadowAsk, type ShadowOptions } from './shadow-mask';
 import { tuning } from './tuning';
 import { stopwatch } from '../../core/perf/stopwatch';
+import { latOf, lonOf } from '../../core/geo/mercator';
 
 const SOURCE = 'sun-cast';
 const LAYER = 'sun-cast';
@@ -26,8 +27,6 @@ const MAX_CELLS = 560;
 /** How dark the darkest shadow is before the tuning slider. */
 const BASE_OPACITY = 0.55;
 
-const lngOf = (x: number) => x * 360 - 180;
-const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 const TRANSPARENT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 interface Sun { azimuth: number; altitude: number }
@@ -98,7 +97,7 @@ class CastShadows {
       const pic = await this.picture(m, k, opts);
       const t0 = stopwatch.start();
       const src = map.getSource(SOURCE) as { updateImage?: (o: { image: ImageData; coordinates: number[][] }) => void } | undefined;
-      src?.updateImage?.({ image: new ImageData(pic.rgba as Uint8ClampedArray<ArrayBuffer>, pic.width, pic.height), coordinates: [[lngOf(x0), latOf(y0)], [lngOf(x1), latOf(y0)], [lngOf(x1), latOf(y1)], [lngOf(x0), latOf(y1)]] });
+      src?.updateImage?.({ image: new ImageData(pic.rgba as Uint8ClampedArray<ArrayBuffer>, pic.width, pic.height), coordinates: [[lonOf(x0), latOf(y0)], [lonOf(x1), latOf(y0)], [lonOf(x1), latOf(y1)], [lonOf(x0), latOf(y1)]] });
       stopwatch.stop('Mountain shadows: show the picture', t0);
       this.done = { key: m.key, sun };
     } catch {

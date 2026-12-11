@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bboxAreaKm2, clampFrame, dragFrame, formatArea, formatBytes, ringAreaKm2 } from './save-math';
+import { bboxAreaKm2, clampFrame, dragFrame, ringAreaKm2 } from './save-math';
+import { formatArea, formatBytes } from '../../core/units/format';
 
 const H = 3_600_000;
 
