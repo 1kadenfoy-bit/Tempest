@@ -20,12 +20,6 @@ import { stopwatch } from '../../core/perf/stopwatch';
 
 /** Frames the chip may still be drawing when the map starts another. */
 export const IN_FLIGHT = 2;
-/**
- * The longest a frame is held (ms). A marker that never came back (a lost
- * context, a browser quirk) must never stop the map: after this the frame is
- * drawn anyway. On a phone a frame is never held anywhere near this long.
- */
-export const MAX_HOLD = 1000;
 
 export function paceFrames(map: MapLibreMap, g: WebGL2RenderingContext): void {
   const fences: WebGLSync[] = [];
@@ -46,17 +40,16 @@ export function paceFrames(map: MapLibreMap, g: WebGL2RenderingContext): void {
   });
   const repaint = map.triggerRepaint.bind(map);
   let waiting = 0;
-  let heldSince = 0;
   let heldWhileHidden = false;
   const later = () => {
     waiting = 0;
     if (document.hidden) { heldWhileHidden = true; return; }
-    if (behind() && performance.now() - heldSince < MAX_HOLD) waiting = window.setTimeout(later, 4);
+    if (behind()) waiting = window.setTimeout(later, 4);
     else repaint();
   };
   map.triggerRepaint = () => {
     if (waiting) return;
-    if (behind()) { heldSince = performance.now(); waiting = window.setTimeout(later, 4); }
+    if (behind()) waiting = window.setTimeout(later, 4);
     else repaint();
   };
   document.addEventListener('visibilitychange', () => {
