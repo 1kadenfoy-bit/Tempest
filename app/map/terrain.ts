@@ -48,6 +48,12 @@ export function addTerrain(map: MapLibreMap, beforeLayerId?: string, theme: Them
     encoding: 'terrarium',
     maxzoom: TERRAIN_MAXZOOM,
     worker: true,
+    // Its worker keeps this many tiles three ways (as downloaded, as decoded heights at about 1 MB
+    // each, and as contour lines); the library's default is 100. With its leak fixed
+    // (tools/vite-plugin-contour-fix.ts) that is what it holds (Performance task 16, Dec 11): the
+    // most a tilted view at Whistler used at once was 16 contour tiles (each reads the nine terrain
+    // tiles around it) and 13 terrain tiles, so 48 covers the screen with room to spare.
+    cacheSize: 48,
   });
   dem.setupMaplibre(maplibregl);
 

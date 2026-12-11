@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { appManifest } from './tools/vite-plugin-app-manifest.ts';
+import { contourCacheFix } from './tools/vite-plugin-contour-fix.ts';
 
 // Cross-origin isolation lets the starter weather library share decoded data with
 // its workers (SharedArrayBuffer). The same headers are sent by the preview host
@@ -13,7 +14,7 @@ const isolation = {
 export default defineConfig({
   // GitHub Pages serves the app under /Tempest/; local runs use the root.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [appManifest()],
+  plugins: [appManifest(), contourCacheFix()],
   // allowedHosts: the Claude app's live view reaches the dev server under its
   // own address (docs/sections/README.md, "Showing your work").
   server: { headers: isolation, host: true, allowedHosts: true },
@@ -32,9 +33,10 @@ export default defineConfig({
     },
   },
   worker: { format: 'es' },
-  optimizeDeps: { exclude: ['@openmeteo/weather-map-layer'] },
+  // maplibre-contour is left out so the cache fix above applies on the dev server too (pre-bundled files skip the app's plugins).
+  optimizeDeps: { exclude: ['@openmeteo/weather-map-layer', 'maplibre-contour'] },
   test: {
-    include: ['{core,adapters,layers,render,app}/**/*.test.ts'],
+    include: ['{core,adapters,layers,render,app,tools}/**/*.test.ts'],
     environment: 'node',
     // Kaden's phone is in BC, and so are the browser tests' pages (playwright.config.ts): the phone's zone decides when a time is named ("CET").
     env: { TZ: 'America/Vancouver' },
