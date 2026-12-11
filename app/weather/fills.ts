@@ -28,7 +28,7 @@ import { TerrainWindLayer } from '../../render/grid-gl/terrain-wind-layer';
 import { ModelGroundLayer, type GroundField } from '../../render/grid-gl/model-ground-layer';
 import { fetchSurfaceField, type SurfaceVariable } from '../../adapters/openmeteo-maps/surface-field';
 import { gustAt } from '../../core/wind/wind';
-import { regridNative } from '../../render/openmeteo-starter';
+import { regridAsync } from '../../render/openmeteo-starter/regrid';
 import { MODEL_SPACING_DEG, type NodeData } from '../data/profile-source';
 import { mapTime, nodeNeeds, runAt, runsPending } from '../data/forecast';
 import { nearestStep } from '../../core/sources/plan';
@@ -111,7 +111,8 @@ export async function savedField(r: RunMetadata, t: Date, need: Box | null, over
     if (i < 0) continue;
     // Resampled from the saved model cells exactly as live fields are.
     const box = savedStep(w, i);
-    const values = Object.fromEntries(precip.needs.map((v) => [v, regridNative(box, v, a.bbox, a.weather.nx, a.weather.ny)]));
+    // Fitted in a worker (Performance fix 14); the saved arrays are kept, so they are copied, not handed over.
+    const values = await regridAsync(box, precip.needs, a.bbox, a.weather.nx, a.weather.ny);
     const field: GridField = {
       label: { source: a.weather.source, model: a.weather.model, run: new Date(a.weather.run), gridKm: MODELS[a.weather.model]?.gridKm ?? NaN, licence: '', attribution: '', fetchedAt: new Date(a.savedAt), offline: true },
       validTime: t, stepHours: a.weather.stepHours, bbox: a.bbox, nx: a.weather.nx, ny: a.weather.ny, values,
