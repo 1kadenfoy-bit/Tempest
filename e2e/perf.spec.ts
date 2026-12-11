@@ -1,3 +1,4 @@
+// Area: performance
 import { expect, pickLayer, test, type Page } from './fixtures';
 
 // The lasting speed checks (Performance section, docs/wishes/performance.md).

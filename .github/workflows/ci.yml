@@ -20,23 +20,27 @@ permissions:
   contents: read
 
 jobs:
-  # The browser tests are split across four machines that run at the same
+  # The browser tests are split across five machines that run at the same
   # time, one test at a time on each: the map draws in software on these
   # machines, and two tests sharing one machine starved each other (the
   # Nov 21 run hit the time limit). Every test still runs, unchanged.
   # tools/test-plan.mjs gives each machine an even share by measured time
-  # (e2e/durations.json), and the tests most likely to fail first (Kaden,
-  # Nov 27): last run's failures, then the areas this branch changed.
-  # 45 minutes (Dec 10; 35 before): each machine has about 26 minutes of
-  # tests plus about 6 of setup, and a slow machine needs the margin.
+  # (e2e/durations.json, refreshed with tools/durations.mjs), and the tests
+  # most likely to fail first (Kaden, Nov 27): last run's failures, then the
+  # areas this branch changed.
+  # Five, not four (Dec 11): about 48 minutes of tests in all, so about 10 a
+  # machine plus 2 to 3 of setup. Not six: with three chats at once, three
+  # runs of six machines would use 18 of the account's 20 machines at a time,
+  # and the publish to GitHub Pages would wait.
+  # 30 minutes (Dec 11; 45 before): each machine has about 10 minutes of tests.
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    name: check (${{ matrix.shard }} of 4)
+        shard: [1, 2, 3, 4, 5]
+    name: check (${{ matrix.shard }} of 5)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -90,13 +94,21 @@ jobs:
       - name: Install browser for screenshot tests
         if: steps.browser.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
-      - name: Install the browser's system libraries
+      # The machine usually has every library the browser needs already;
+      # installing them anyway took up to 6 minutes (Dec 11, run 48847323810).
+      # Only when the kept browser cannot start are they installed.
+      - name: Install the browser's system libraries (only if missing)
         if: steps.browser.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: |
+          if node -e "require('@playwright/test').chromium.launch().then((b) => b.close()).catch(() => process.exit(1))"; then
+            echo "The browser starts: no libraries to install."
+          else
+            npx playwright install-deps chromium
+          fi
 
       # Failed tests first (Kaden, Nov 26): every machine keeps the list of
       # tests that failed on its last run of this branch; each machine reads
-      # all four lists, since a test can move to another machine when the
+      # all five lists, since a test can move to another machine when the
       # shares are rebalanced.
       - name: Failures from this branch's last run (machine 1)
         uses: actions/cache/restore@v6
@@ -123,26 +135,39 @@ jobs:
           key: last-run-${{ github.head_ref || github.ref_name }}-4-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: last-run-${{ github.head_ref || github.ref_name }}-4-
 
+      - name: Failures from this branch's last run (machine 5)
+        uses: actions/cache/restore@v6
+        with:
+          path: .last-run/5
+          key: last-run-${{ github.head_ref || github.ref_name }}-5-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: last-run-${{ github.head_ref || github.ref_name }}-5-
+
       - name: This machine's tests, most likely to fail first
         id: plan
         run: |
-          node tools/test-plan.mjs --shard=${{ matrix.shard }}/4 --write-failed=.last-run/all.json
-          node tools/test-plan.mjs --shard=${{ matrix.shard }}/4 --github >> "$GITHUB_OUTPUT"
+          node tools/test-plan.mjs --shard=${{ matrix.shard }}/5 --write-failed=.last-run/all.json
+          node tools/test-plan.mjs --shard=${{ matrix.shard }}/5 --github >> "$GITHUB_OUTPUT"
 
       # Each step stops the machine when a test fails, so a failure shows in
       # minutes; the steps after it are skipped. Each keeps its own results
       # folder (a new run of the tests empties its folder).
       - name: 1. Last run's failed tests
         if: steps.plan.outputs.failed != ''
-        run: npx playwright test --trace off --workers=1 --last-failed --last-failed-file=.last-run/all.json --pass-with-no-tests --output=test-results/1-failed ${{ steps.plan.outputs.failed }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/1-failed/results.json
+        run: npx playwright test --trace off --workers=1 --last-failed --last-failed-file=.last-run/all.json --pass-with-no-tests --reporter=list,json --output=test-results/1-failed ${{ steps.plan.outputs.failed }}
 
       - name: 2. Tests of the areas this branch changed
         if: steps.plan.outputs.changed != ''
-        run: npx playwright test --trace off --workers=1 --output=test-results/2-changed ${{ steps.plan.outputs.changed }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/2-changed/results.json
+        run: npx playwright test --trace off --workers=1 --reporter=list,json --output=test-results/2-changed ${{ steps.plan.outputs.changed }}
 
       - name: 3. The rest of this machine's tests (390 x 844)
         if: steps.plan.outputs.rest != ''
-        run: npx playwright test --trace off --workers=1 --output=test-results/3-rest ${{ steps.plan.outputs.rest }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/3-rest/results.json
+        run: npx playwright test --trace off --workers=1 --reporter=list,json --output=test-results/3-rest ${{ steps.plan.outputs.rest }}
 
       - name: Remember this run's failed tests
         if: always()
@@ -160,6 +185,17 @@ jobs:
         with:
           path: .last-run/${{ matrix.shard }}
           key: last-run-${{ github.head_ref || github.ref_name }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Each test file's time on this machine, for tools/durations.mjs
+      # (e2e/durations.json, the machines' shares).
+      - name: Keep the test times
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: timings-${{ matrix.shard }}
+          path: test-results/*/results.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Where pixel tests differ
         if: failure()

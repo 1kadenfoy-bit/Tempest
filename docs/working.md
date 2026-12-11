@@ -61,14 +61,24 @@ section chats knew lives in files, not in chats:
 - **When your round makes a current doc wrong, fix it in the same pull
   request.** Tick a finished task off in its task list.
 
-## Two chats at once
+## Up to three chats at once (Dec 11, 2026)
 
 - **Fine when they work on different areas** (the map in one, the menus in
-  the other). The areas and their files are listed in
-  `docs/sections/sections.json`.
-- **The second to finish** merges `main` into its branch before its pull
-  request merges, re-runs the checks, and fixes any clash.
-- **More than two at once** brings back the combining work; avoid it.
+  another). The areas and their files are in `docs/sections/sections.json`;
+  each browser test file names its own area on its first line
+  (`// Area: weather`), so a new test needs no edit there.
+- **Look before you start.** `npm run check:section -- <area> --area` lists the
+  other chat branches pushed in the last 3 days whose pull request is still
+  open, and the files they share with yours. Keep out of another chat's files
+  where you can; say so to Kaden when you cannot.
+- **The files every chat touches** (`app/main.ts`, `app/state.ts`,
+  `app/weather/fills.ts`, `app/data/forecast.ts`, `app/shell/top-bar.ts`, and
+  the current docs): change them only as far as the task needs, and add rather
+  than rewrite. A doc with a list gets a new line, not a reworded paragraph.
+- **The second (or third) to finish** merges `main` into its branch before its
+  pull request merges, re-runs the checks, and fixes any clash.
+- **More than three at once** brings back the combining work, and three runs of
+  the tests already use most of GitHub's machines; avoid it.
 
 ## Which model
 

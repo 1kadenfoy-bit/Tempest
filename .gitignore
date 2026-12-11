@@ -3,7 +3,7 @@ dist/
 test-results/
 playwright-report/
 blob-report/
-# Regional map files are cut at build time by tools/fetch-region.mjs
+# Regional map files are cut at build time by tools/build-basemap.mjs (npm run tiles)
 public/tiles/*.pmtiles
 *.log
 .DS_Store

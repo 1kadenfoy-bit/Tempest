@@ -2,7 +2,7 @@
 // on the phone (docs/wishes/effects.md, rules 3 and 7). The wind itself
 // (direction and speed) comes from the forecast; these only say how it is
 // drawn and how much the hills and gusts shape it.
-import type { WindShape } from '../effects-lab/synthetic-wind';
+import type { WindShape } from './shape-wind';
 
 export interface WindLook extends WindShape {
   /** Streaks on screen. */

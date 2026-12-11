@@ -1,3 +1,4 @@
+// Area: maps
 import { expect, test, type Page } from './fixtures';
 
 // 3D terrain and 3D buildings (map panel, TERRAIN group). Nothing here waits

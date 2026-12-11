@@ -1,3 +1,4 @@
+// Area: data
 // Auto by area (docs/tasks/globe.md, task 6; Interface rule 4): Auto picks
 // the best models for the area on screen when the map comes to rest, names a
 // model whose run is missing or too old, and the pin reads the best models

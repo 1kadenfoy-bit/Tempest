@@ -1,3 +1,4 @@
+// Area: effects
 // The effects lab page (effects.html): the wind particles draw over 3D terrain,
 // follow the sliders, and stop asking for frames when paused.
 import { expect, test } from './fixtures';

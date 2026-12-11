@@ -3,6 +3,7 @@
 > **Amended Nov 15, 2026, and Nov 28.** The body below is the original research-based spec. Where it disagrees with these notes or with `docs/06-decisions-and-open-items.md`, the notes win. The code is the final word on what is built; `CLAUDE.md` has the folder layout and the rules.
 >
 > - **What is built (Nov 28):** a home-screen web app (no Capacitor wrapper yet), on MapLibre GL JS, published on GitHub Pages (`docs/hosting.md`). Layers: precipitation, temperature, wind, radar, avalanche, air quality (`layers/`). The drawing is the app's own GPU renderer (`render/grid-gl/`); the GPL-2.0 starter library only reads Open-Meteo's map files, behind `render/openmeteo-starter/`. Effects (3D wind streaks, clouds) are in `render/effects/`. Both draw on MapLibre's globe too (Dec 3; the globe is on for everyone since Dec 4, `?flat` draws the flat map to compare): on the globe each layer builds a second program from the globe code MapLibre hands it and draws its picture as a grid of small cells that bends with the ball (`render/globe.ts`); on the flat map and into 3D terrain tiles it draws as before. Saved areas and the app's offline copy work through a service worker (`public/sw.js`). Garmin and the home server are not started.
+> - **How data is kept today (checked Dec 11):** the "one store" below is a goal, not yet one place. The store is a small in-memory class (`core/store/memory-store.ts`) with separate copies: the pin's forecast series (`S.store`, used by `app/data/forecast.ts` and `app/summary/wiring.ts`) and the map's weather fields (`fieldStore`, `app/weather/fills.ts`). The forecast service's answers, other fetched files and saved areas sit in the browser's Cache Storage, each under its own name (`app/data/api-cache.ts`, `app/data/kept-fetch.ts`, `app/offline/saved-areas.ts`). Live and saved data are still read the same way, so offline is not a separate mode.
 > - **How work is done** is `docs/working.md` (one chat per round), not the "Working with Claude Code" section below.
 >
 > - The app is called Tempest. The interface is Template v8 (`docs/02-design-spec.md`), not the earlier concept canvas.
@@ -15,7 +16,7 @@
 
 2026-11-14 · Kaden Foy
 
-A TypeScript web app on MapLibre, wrapped with Capacitor, reading free open data (Open-Meteo and ECCC first) through adapters into a small set of standard shapes that every layer reads from one on-device store, live or offline.
+A TypeScript web app on MapLibre (a home-screen web app today; a Capacitor wrapper is planned, not built), reading free open data (Open-Meteo and ECCC first) through adapters into a small set of standard shapes that every layer reads from one on-device store, live or offline.
 
 ## Stack at a glance
 
@@ -23,7 +24,7 @@ Kaden left the stack to Claude; these are the research picks, all free for perso
 
 | Part | Pick | Runner-up | Why |
 | --- | --- | --- | --- |
-| App | TypeScript web app, wrapped with Capacitor for iOS and Android | Tauri 2, then React Native | The open weather-rendering tools are all JavaScript; one codebase serves phone, browser and desktop; Claude Code can run and check it in a browser |
+| App | TypeScript web app, to be wrapped with Capacitor for iOS and Android (not built; a home-screen web app today) | Tauri 2, then React Native | The open weather-rendering tools are all JavaScript; one codebase serves phone, browser and desktop; Claude Code can run and check it in a browser |
 | First install on iOS | Home-screen web app (PWA) | Native build with a paid Apple developer account | Avoids the yearly fee while prototyping |
 | Map engine | MapLibre GL JS | MapLibre Native | Custom protocols read PMTiles and weather files; hillshade and 3D terrain built in |
 | Base map | Protomaps' hosted map (OpenStreetMap) for the whole globe, with our own BC PMTiles for saved areas and tests | CanVec vectors | Same Basemap layers (version 4) both ways; the hosted map needs a free key; daily builds can be cut out by area |

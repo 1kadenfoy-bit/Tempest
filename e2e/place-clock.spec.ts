@@ -1,3 +1,4 @@
+// Area: interface
 import { expect, test } from './fixtures';
 
 // The clock follows the place (Interface rule 35, globe task 4). The map is

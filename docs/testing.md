@@ -9,26 +9,82 @@ one, or "not covered" where none does yet.
 | Step | What | Time |
 | --- | --- | --- |
 | Typecheck, lint | The code is consistent; the architecture rules hold | under a minute |
-| Unit tests | The calculations, without a browser (396 checks on Nov 28) | under 10 s |
-| Browser tests | The app itself at 390 × 844, on recorded weather | about 10 min on each of 4 GitHub machines |
+| Unit tests | The calculations, without a browser (572 checks on Dec 11) | under 20 s |
+| Browser tests | The app itself at 390 × 844, on recorded weather | about 10 min on each of 5 GitHub machines (Dec 11) |
 
 **The order (Kaden, Nov 27): the tests most likely to fail go first,** on
 each machine:
 1. the tests that failed on the branch's last run;
-2. the test files of the areas the branch changed (`docs/sections/sections.json`),
-   and on every branch the server budget (`e2e/requests.spec.ts`, below), which
-   any change can trip;
+2. the test files of the areas the branch changed, and on every branch the
+   server budget (`e2e/requests.spec.ts`, below), which any change can trip;
 3. the rest.
 
 A machine stops at the first step that fails, so a run that is going to fail
 says so in minutes. `npm run test:plan` shows the plan for a working copy;
 `tools/test-plan.mjs` makes it. The machines' shares are balanced by how long
-each file takes (`e2e/durations.json`), so they finish together (before: 6,
-13 and 17 minutes on the three machines; Nov 28, from the last green run: 7.6,
-8.2, 8.2 and 10.4 minutes of tests on four machines, 11.5 minutes in all;
-with the Nov 28 numbers the plan is 9, 9, 9 and 8). A runner can be half as
-fast again as another (the same tests took 8.2 and 12.5 minutes on the same
-machine number in two runs), so the numbers are for balancing, not promises.
+each file takes (`e2e/durations.json`), so they finish together. A runner can
+be half as fast again as another, so the numbers are for balancing, not
+promises.
+
+**Five machines, measured times (Dec 11).** The run of main on Dec 11 took 23
+minutes: the shares were built from guesses made Nov 28 to Dec 10 (the borders
+zoom tests were guessed at 44 minutes and took 13), so one machine had 15
+minutes of tests and another 10. One machine also spent 6 minutes installing
+the browser's system libraries, which it already had. Now:
+- `e2e/durations.json` holds the times measured in that run (48 minutes of
+  tests in all), and each CI machine keeps its times as the run's
+  `timings-<machine>` file. Refresh the numbers from a green run of main with
+  `node tools/durations.mjs --run=<run id>`, never by hand.
+- Five machines instead of four: about 10 minutes of tests each, plus 2 to 3
+  of setup. Not six: with three chats at once, three runs of six machines
+  would take 18 of the account's 20 machines.
+- The system libraries are installed only when the kept browser cannot start.
+
+**Which area a test belongs to.** Each test file names its area(s) on its first
+line (`// Area: weather`, or `shared` for the whole app). The area check, the
+test plan and the unit test that every file has an owner
+(`tools/sections.test.ts`) read it through `tools/lib/sections.mjs`. A new test
+file needs no edit to `docs/sections/sections.json`.
+
+## The test files
+
+One line each; the sections further down are dated notes on how they came
+about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
+
+| File | Area | Min | What it checks |
+| --- | --- | --- | --- |
+| `3d.spec.ts` | maps | 1.3 | 3D terrain on and off, 3D buildings, the night side of the globe |
+| `air-quality.spec.ts` | weather | 0.9 | Air quality from CAMS and ECCC as issued, with fires, the source menu and the save panel |
+| `alerts.spec.ts` | interface | 0.2 | Weather alerts at the pin: the badge, its count and the panel |
+| `ates.spec.ts` | weather | 0.5 | Avalanche terrain ratings: the button, outlines, zones, taps, light theme and 3D |
+| `auto-area.spec.ts` | data | 0.4 | Auto picks the models for the area on screen (the Alps, Colorado, the globe) |
+| `avalanche.spec.ts` | weather | 1.5 | Avalanche regions and danger as issued, reports, light theme, saved-only mode, where forecasts end |
+| `borders.spec.ts` | weather | 1.1 | Where a model ends: grey beyond a hand-picked model, the US border, source menus |
+| `borders-zoom-precipitation.spec.ts`, `-temperature`, `-wind` | weather | 4.2, 3.1, 5.3 | Each layer on Auto zoomed from 10 to 3 and back: always a fill, a labelled border (shared steps in `borders-zoom.ts`) |
+| `consistency.spec.ts` | data | 3.7 | The numbers on screen never change with zoom, taps, time zone or units |
+| `details.spec.ts` | interface | 0.4 | The details cards for temperature and precipitation |
+| `effects.spec.ts` | effects | 0.1 | The effects lab: wind particles draw, follow and pause |
+| `everywhere.spec.ts` | weather | 0.8 | Zoomed out: the model's own 2 m temperature; drawing across the 180° line |
+| `globe.spec.ts` | weather, effects | 4.4 | Colours sit in the same place on the globe as on the flat map; streaks and clouds on the ball |
+| `layers-area.spec.ts` | weather | 0.5 | Outside BC and Canada no Canadian source is asked; crossing the border |
+| `models.spec.ts` | data | 0.3 | The model menu and falling back from a missing model |
+| `new-run.spec.ts` | data | 0.6 | A new run arriving while the app is open never mixes two runs |
+| `offline.spec.ts` | data | 2.5 | A saved area works with no signal, for every layer |
+| `perf.spec.ts` | performance | 1.8 | At rest the app does no work; memory does not grow; taps start short work |
+| `phone-tests.spec.ts` | shared | 1.5 | The phone test page (`spike.html`) runs every check |
+| `place-clock.spec.ts` | interface | 0.1 | The clock follows the place (Zurich time abroad, nothing changes in BC) |
+| `radar.spec.ts` | weather | 0.4 | Radar frames on the one cursor, the loop, the pin's value, the network's edge |
+| `requests.spec.ts` | data | 1.7 | A session, then an hour untouched, stays within each server's budget |
+| `save-interrupted.spec.ts` | data | 2.3 | Closing the app mid-save leaves nothing half saved |
+| `search.spec.ts` | maps | 0.4 | Place search in BC and worldwide, no results, no connection |
+| `settings.spec.ts` | interface | 0.6 | Units, theme, credits, save for offline, UTC times |
+| `shell.spec.ts` | interface | 1.6 | The screen matches the v8 template (pixel pictures); the one cursor |
+| `signal.spec.ts` | data | 0.4 | The signal drops mid-load and comes back |
+| `stations.spec.ts` | weather | 1.1 | Weather stations: markers, panels, units, offline |
+| `summary.spec.ts` | interface | 0.7 | Press-and-hold summary window and its shared time line |
+| `temperature.spec.ts` | weather | 0.1 | Temperature: menu, fill, readout, summary, week values |
+| `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal |
+| `wind.spec.ts` | weather | 1.7 | Wind: fill, streaks, readout, chart, cards; a missing piece is asked again |
 
 Locally, `npm run check:section -- <area>` runs last time's failures first,
 then the area's tests and those of every other area whose files changed.
@@ -418,7 +474,7 @@ weather. Taking the globe code out makes the checks fail (tried Dec 3).
   the recording was missing what they read (above). Not an app bug; green
   since the Nov 28 set.
 - **Open (Dec 4): the wind streaks sometimes stop for good on the build
-  machine.** `e2e/wind.spec.ts:50` (the streaks moving again after the app is
+  machine.** `e2e/wind.spec.ts:51` (the streaks moving again after the app is
   shown) failed in 3 of 6 runs of main and 3 of 4 of the globe branch (some one
   test at a time). When it fails, the streak layer is gone from the map, though
   the app still holds it, so nothing draws it again. Nothing in the app

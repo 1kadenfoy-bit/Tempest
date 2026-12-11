@@ -1,3 +1,4 @@
+// Area: interface
 import { expect, test, type Page } from './fixtures';
 
 // App settings (M9): units, theme, saved data only, credits. Asserts on the

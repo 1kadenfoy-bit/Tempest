@@ -1,3 +1,4 @@
+// Area: weather
 import { readFileSync } from 'node:fs';
 import { expect, pickLayer, test, type BrowserContext } from './fixtures';
 

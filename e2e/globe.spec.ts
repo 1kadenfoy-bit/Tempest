@@ -1,3 +1,4 @@
+// Area: weather, effects
 import type { Page } from '@playwright/test';
 import { expect, pickLayer, test } from './fixtures';
 import { YOU, dragChart, jump, settled, steady } from './readings';

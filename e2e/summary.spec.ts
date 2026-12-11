@@ -1,3 +1,4 @@
+// Area: interface
 import { expect, test, type Page, reportDir } from './fixtures';
 
 // The forecast summary window: press-and-hold on the map (or a right click)

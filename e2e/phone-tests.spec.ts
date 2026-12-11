@@ -1,3 +1,4 @@
+// Area: shared
 import { expect, test } from './fixtures';
 
 test('phone test page runs every check', async ({ page }) => {

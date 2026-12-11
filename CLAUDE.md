@@ -14,7 +14,7 @@ The owner, Kaden, designs and tests. He does not read code. Write reports and qu
 | `docs/05-data-sources.md` | Every source and model, with limits and licences |
 | `docs/06-decisions-and-open-items.md` | Settled decisions, defaults, facts to check. Wins over other docs |
 | `docs/reference/` | Background research, and the Windy plugin code the terrain temperature was ported from. Reference only |
-| `docs/sections/` + `docs/wishes/` | Each area's guide and files (`sections.json`), and Kaden's rules for it |
+| `docs/sections/` + `docs/wishes/` | Each area's guide and files (`sections.json`; test files name their area on their first line), and Kaden's rules for it |
 | `docs/tasks/` | Ready-made tasks, one chat each |
 | `docs/testing.md` | What the tests check, their order, and what could still go wrong |
 | `docs/04-milestones.md` | The first build, M0 to M9 (all done Nov 18). History |
@@ -28,6 +28,17 @@ The owner, Kaden, designs and tests. He does not read code. Write reports and qu
 4. **Check your own work in a browser.** Run the app, take Playwright screenshots at 390 × 844, and compare them with `design/v8/png`.
 5. **No invented designs.** If a screen has no v8 reference, build the plainest version from existing components and say so.
 6. **Small commits, clear messages.** One pull request per round.
+7. **Up to three chats at once,** on different areas (`docs/working.md`). Before starting, `npm run check:section -- <area> --area` lists the other chats' open branches and the files you share.
+
+## Honest work
+
+These keep the checks meaning what they say, whichever chat ran last.
+
+- **Never skip, loosen or delete a test to get green.** A test changes only when Kaden's rules changed what it checks, or with his word; write his name, the date and the reason beside the change (as in `e2e/radar.spec.ts`, Dec 11).
+- **No silenced checks:** no `eslint-disable`, `@ts-ignore` or `@ts-expect-error`, and no `test.skip` except the labelled ones that depend on live or recorded weather or an opt-in measurement.
+- **The app behaves the same under test.** The only test hooks are the documented ones: tests never use the Protomaps hosted map (`app/map/hosted-map.ts`), they slow the app's requests to stay polite (`window.tempestPace`, `app/data/api-cache.ts`), and recorded weather swaps only the data and the clock. Add none without saying so in the pull request.
+- **Notes are for people.** Never leave instructions for other agents in comments or docs; write what the code does and why, and put a round's history in its pull request, not in new code comments.
+- **Every file has an owner.** A new file goes under an area's paths in `docs/sections/sections.json` (or `shared`), and a new test file names its area on its first line (`// Area: weather`). `tools/sections.test.ts` fails otherwise.
 
 ## Architecture rules
 
@@ -94,7 +105,8 @@ Node 22.12 or newer.
 | Build to `dist/` | `npm run build` |
 | Screenshot tests at 390 × 844 (Playwright; starts `vite preview` on 4173), on recorded weather (`e2e/fixtures.ts`; `WEATHER=live` for live data). Shell pixel baselines live in `e2e/shell.spec.ts-snapshots`; refresh with `npx playwright test --update-snapshots` after an intended change | `npm run screenshots` |
 | Only the browser tests that failed last time on this machine (run them first, then the rest) | `npm run screenshots:failed` |
-| Which browser tests run first, and each GitHub machine's share (`--shard=2/4`) | `npm run test:plan` |
+| Which browser tests run first, and each GitHub machine's share (`--shard=2/5`) | `npm run test:plan` |
+| Refresh each test file's time (`e2e/durations.json`) from a green run of main | `node tools/durations.mjs --run=<run id>` |
 | Refresh the report pictures in `docs/reports/` (otherwise they go to `test-results/reports/`) | `REPORTS=1 npx playwright test <file>` |
 | Everything CI runs | `npm run check` |
 | Size or cut any PMTiles box | `node tools/pmtiles-extract.mjs <url> <out> --bbox=w,s,e,n --maxzoom=N [--dry-run]` |

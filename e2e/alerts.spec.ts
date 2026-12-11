@@ -1,3 +1,4 @@
+// Area: interface
 import { readFileSync } from 'node:fs';
 import { expect, test, type BrowserContext } from './fixtures';
 
