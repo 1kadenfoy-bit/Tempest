@@ -7,6 +7,7 @@ import type { Theme } from '../theme/tokens';
 import { onWeatherCover, weatherCover } from './grey-map';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { MapGlow } from './glow';
+import { paceFrames } from './frame-pace';
 
 /**
  * How much of the bloom each theme takes. On the light theme nearly the whole map is
@@ -65,6 +66,9 @@ export function setupBloom(): void {
     }
     stopwatch.stop('Frame: glow', t0);
   });
+  // With the glow on the chip nothing makes the page wait for the drawing: frames are paced instead
+  // (frame-pace.ts). Set up after the glow, so each frame's marker comes after its glow.
+  paceFrames(map, g);
   const apply = () => map.triggerRepaint(); // one draw with the glow's new strength
   tuning.onChange(apply);
   onWeatherCover(apply);
