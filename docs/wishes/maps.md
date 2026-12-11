@@ -32,6 +32,7 @@ the old wording moves to "Changed".
 22. The map is shown in 2D while a shape is drawn for offline saving (the tilt comes back afterwards). One finger draws, two fingers pan and zoom. (Nov 22, 2026)
 23. The map's settings (until Kaden changes them): haze 0.85, relief strength 1.2, shadow and light tint 0.55, mountain shadows 0.65, bloom 0.65. (Nov 22, 2026)
 24. Every combination (dark or light theme; day/night sync off, by day, at dusk or at night; the Map layer or another condition layer) keeps the desired look, and the map's details stay easy to read. Under a condition layer other than Map, the map is grey (terrain colours, roads, labels and the satellite picture), with water a grey blue, so the layer's colours are the only colour on screen and gaps in its data show; the relief shading stays, in grey. The Map layer shows the map in its own colours. The glow is only a hint on the light theme and is softened under a condition layer; the night is a clear blue dusk on both themes. (Nov 27, 2026; grey map from Dec 3)
+29. The glow is drawn under the pin's label: the label stays the plain dark chip whatever is behind it (it used to pick up a faint tint over bright map). Kaden chose this with performance fix 1, which draws the glow on the graphics chip: "I notice almost no difference." (Dec 11, 2026)
 
 ## The Map panel
 

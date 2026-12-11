@@ -40,7 +40,7 @@ report.
 
 Each line after the number is what to paste after the starter prompt.
 
-- [ ] **1. The glow without copying the frame back** (Maps, Opus).
+- [x] **1. The glow without copying the frame back** (Maps, Opus). Done Dec 11: drawn on the graphics chip into the map's own frame (app/map/glow.ts), the same steps and strength; at rest within 4 shades of 255 of the old glow except the pin's label, which no longer takes the glow's tint (Kaden chose that, Maps rule 29).
   Performance fix 1 in docs/reports/performance/report.md: make the same glow
   (app/map/bloom.ts) inside the map's own drawing on the graphics chip, with no
   copy of the frame back to the processor. Same look, the same strength (Maps
