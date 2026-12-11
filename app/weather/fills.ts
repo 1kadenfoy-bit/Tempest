@@ -502,11 +502,12 @@ export async function updatePrecipLine(plan: ViewPlan, mine: number, cachedOnly 
   if (grids.some((g) => !g) && S.profiles.apiRetryAt) { clearTimeout(apiRetryTimer); apiRetryTimer = window.setTimeout(() => void updateFills(), S.profiles.apiRetryAt - clockNow() + 500); }
   else if (grids.some((g) => !g) && !S.usingSaved) pieceMissing(null);
   mosaic = m;
+  // The temperature layer's terrain (hidden here) is handed over at once, as before the worker.
+  showElevation(m);
   const got = withProfile.sources.map((src, k) => ({ src, grid: grids[k]! })).filter((x) => !!x.grid);
   // Worked out in a worker (Performance fix 2): the picture already shown stays until the new one is ready.
   const lines = await planLines(got, plan, m);
   if (lines === undefined || mine !== fillSeq || S.active.id !== 'precipitation') return;
-  showElevation(m);
   const res = applyLines(lines, lines ? freezingRange(got.map((x) => x.grid)) : undefined);
   precipLayer.setShare(res?.share ?? null);
   // In view: type each on-screen cell by the same field.
@@ -715,6 +716,7 @@ async function updateFillsUntimed(moving = false) {
       return src.index >= 0 ? { ...d, maskIndex: src.index } : d;
     }), plan.single ? null : plan.mask);
     fillCame(main.run);
+    document.body.dataset.fill = 'ready';
     // The run the map shows, for tests (e2e/new-run.spec.ts).
     document.body.dataset.fillRun = `${main.id}@${main.run.referenceTime.toISOString()}`;
     // In view: the rates on screen, heaviest first; each from the model shown there.
@@ -738,8 +740,7 @@ async function updateFillsUntimed(moving = false) {
     stopwatch.stop('Precipitation: list what is in view', cellsT0);
     S.view = { ...S.view, cells };
     app.scheduleDetails();
-    // The fill is ready (data-fill, for tests) once its rain/snow colours and lines are on the map too: they come from a worker (Performance fix 2).
-    void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err)).finally(() => { if (mine === fillSeq) document.body.dataset.fill = 'ready'; });
+    void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err));
     // Fetch each model's next step ahead of time, so playing and scrubbing stay smooth.
     const i = S.cursor.allSteps.findIndex((s) => s.getTime() === when.getTime());
     const next = S.cursor.allSteps[i + 1];
