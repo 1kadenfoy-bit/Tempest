@@ -30,7 +30,8 @@ export const pool = new OmHttpBackendPool({ backendOptions: { retries: 2, timeou
 /** Browsers open about six connections per host; more only queue. */
 const PARALLEL = 6;
 
-function domainFor(model: string) {
+/** The starter library's description of a model (its grid), or an error for an unknown one. */
+export function domainFor(model: string) {
   const domain = domainOptions.find((d) => d.value === model);
   if (!domain) throw new Error(`Unknown model ${model}`);
   return domain;

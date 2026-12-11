@@ -10,7 +10,7 @@ import { fetchApiRun, fetchApiSeries, apiUrl } from '../../adapters/openmeteo-ap
 import { apiWeight, cachedFetch } from '../data/api-cache';
 import { gridRequest } from '../../core/geo/grid-request';
 import { SAVED_AREA_VERSION, areaParts, parseSavedAreas, tilesInBox, weatherFiles, type SavedArea, type SavedWeatherPart } from '../../core/offline/saved-area';
-import { writePmtiles, zxyToTileId, type TileIn } from '../../core/pmtiles/writer';
+import { gzip, writePmtiles, zxyToTileId, type TileIn } from '../../core/pmtiles/writer';
 import { REGION_FILE_VERSION, decodeRegionFile, encodeRegionFile } from '../../core/region-file/format';
 import type { VariableName } from '../../core/vocabulary';
 import type { Basemap } from '../map/basemap-router';
@@ -27,11 +27,6 @@ export async function listSavedAreas(): Promise<SavedArea[]> {
 }
 
 export interface SaveProgress { done: number; total: number; label: string }
-
-async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
 
 /** Run jobs a few at a time. */
 async function pool<T>(items: T[], n: number, fn: (item: T) => Promise<void>): Promise<void> {

@@ -14,7 +14,8 @@ export interface ArchiveInfo {
   metadata: unknown;
 }
 
-async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
+/** Gzip bytes with the browser's own compressor (also used for saved areas' files). */
+export async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }

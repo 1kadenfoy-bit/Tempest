@@ -5,6 +5,7 @@
 // The formulas are the usual low-precision ones (about a hundredth of a degree in
 // declination), far finer than anything the map can show.
 import { stopwatch } from '../../core/perf/stopwatch';
+import { smooth } from './smooth';
 
 const RAD = Math.PI / 180;
 const DAY_MS = 86_400_000;
@@ -33,7 +34,6 @@ export function sunPosition(date: Date, lat: number, lng: number): { azimuth: nu
   return { azimuth: (((fromSouth / RAD + 180) % 360) + 360) % 360, altitude: altitude / RAD };
 }
 
-const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 /** How dark the night wash is, 0 (day) to 1 (full night): dusk starts at 6° above the horizon and the dark is full at 12° below. */
 export function nightAmount(altitudeDeg: number): number {

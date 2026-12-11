@@ -4,6 +4,8 @@
 // words and colours are never re-scored, recoloured or summarised here: this
 // file only looks values up and picks which issued day applies.
 
+import { inRing } from '../geo/ring';
+
 /** The words Avalanche Canada's data uses for a rating (its own values). */
 export type DangerValue =
   | 'low' | 'moderate' | 'considerable' | 'high' | 'extreme'
@@ -220,16 +222,6 @@ export function mapValue(b: Bulletin | undefined, t: Date, choice: BandChoice): 
 }
 
 // ---- Point in region ---------------------------------------------------------
-
-function inRing(ring: number[][], x: number, y: number): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]!;
-    const [xj, yj] = ring[j]!;
-    if ((yi! > y) !== (yj! > y) && x < ((xj! - xi!) * (y - yi!)) / (yj! - yi!) + xi!) inside = !inside;
-  }
-  return inside;
-}
 
 function inPolygon(rings: number[][][], x: number, y: number): boolean {
   if (!rings[0] || !inRing(rings[0], x, y)) return false;

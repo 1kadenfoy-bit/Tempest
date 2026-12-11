@@ -7,14 +7,13 @@ import {
   GridFactory,
   defaultDerivationRules,
   defaultOmProtocolSettings,
-  domainOptions,
   getDomainBoundary,
   getProtocolInstance,
   type OmProtocolSettings,
 } from '@openmeteo/weather-map-layer';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { regridAsync } from './regrid';
-import { pool } from './om-reader';
+import { domainFor, pool } from './om-reader';
 
 // Reader settings. Since M3 the app draws with its own renderer
 // (render/grid-gl); the starter library only reads the model files.
@@ -39,12 +38,6 @@ export interface NativeBox {
   ranges: { start: number; end: number }[];
   /** Values per variable, in the file's own cell order. */
   values: Record<string, Float32Array>;
-}
-
-function domainFor(model: string) {
-  const domain = domainOptions.find((d) => d.value === model);
-  if (!domain) throw new Error(`Unknown model ${model}`);
-  return domain;
 }
 
 /**

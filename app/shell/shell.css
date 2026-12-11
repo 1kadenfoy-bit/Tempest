@@ -17,6 +17,13 @@
      shorter than the screen, leaving a band at the bottom. app/shell/viewport.ts
      measures it; fixed layers reach past it to the real screen edge. */
   --viewport-gap: 0px;
+  /* Shadows and the drag handle's tint: design/tokens.json has none, so they
+     are named once here instead of typed into each rule (Dec 11, 2026). */
+  --shadow-button: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --shadow-small: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-icon: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  --tint-handle: rgba(255, 255, 255, 0.10);
   --sheet-visible: var(--sheet-collapsed);
 }
 
@@ -94,7 +101,7 @@ body[data-weather='recorded'] .run-age::after { content: ' · recorded'; }
 .thumb {
   width: var(--thumb); height: var(--thumb); border-radius: 50%;
   background: var(--surface); border: 1px solid var(--stroke);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-button);
   display: flex; align-items: center; justify-content: center;
 }
 .thumb[data-busy='true'] svg { animation: pulse 1s ease-in-out infinite; }
@@ -354,7 +361,7 @@ body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
   max-height: calc(min(100%, 100dvh) - var(--safe-top) - var(--bottom-inset) - 32px);
   border-radius: var(--radius-grow-panel);
   background: var(--panel); border: 1px solid var(--stroke);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-panel);
   display: flex; flex-direction: column; overflow: hidden;
   touch-action: pan-y;
   transform: scale(0.15); opacity: 0;
@@ -430,7 +437,7 @@ body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
   isolation: isolate;
 }
 .layer-tile-icon::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--panel); opacity: 0.32; z-index: -1; }
-.layer-tile-icon svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.layer-tile-icon svg { filter: var(--shadow-icon); }
 .layer-tile-name { min-width: 0; font: 600 13px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Map attribution, kept clear of the sheet */
@@ -489,7 +496,7 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
 .save-panel {
   position: absolute; left: var(--screen-edge); right: var(--screen-edge); bottom: calc(var(--bottom-inset) + 16px - var(--viewport-gap));
   border-radius: var(--radius-grow-panel); background: var(--panel); border: 1px solid var(--stroke);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; pointer-events: auto;
+  box-shadow: var(--shadow-panel); display: flex; flex-direction: column; pointer-events: auto;
 }
 .check-row { min-height: var(--touch-min); display: flex; align-items: center; gap: 12px; }
 .check-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -702,7 +709,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .ofl-days { position: absolute; inset: 0; pointer-events: none; }
 .ofl-days span { position: absolute; top: 6px; transform: translateX(-50%); font: var(--type-micro); color: var(--ink-2); border-left: 1px solid var(--stroke); padding-left: 3px; height: 52px; }
 .ofl-frame {
-  position: absolute; top: 0; bottom: 0; border: 2px solid var(--ink); border-radius: 10px; background: rgba(255, 255, 255, 0.10); cursor: grab; touch-action: none;
+  position: absolute; top: 0; bottom: 0; border: 2px solid var(--ink); border-radius: 10px; background: var(--tint-handle); cursor: grab; touch-action: none;
 }
 .ofl-grip { position: absolute; top: 0; bottom: 0; width: 28px; touch-action: none; }
 .ofl-grip::after { content: ''; position: absolute; top: 14px; bottom: 14px; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); }

@@ -43,16 +43,3 @@ export function dragFrame(start: Frame, part: 'from' | 'to' | 'move', deltaMs: n
   const from = Math.max(axis.from, Math.min(start.from + deltaMs, axis.to - len));
   return { from, to: from + len };
 }
-
-/** Bytes in plain words: "48 MB", "1.2 GB", "340 kB". */
-export function formatBytes(b: number): string {
-  if (b < 1e6) return `${Math.max(1, Math.round(b / 1e3))} kB`;
-  if (b < 1e9) return `${b < 1e7 ? (b / 1e6).toFixed(1) : Math.round(b / 1e6)} MB`;
-  return `${(b / 1e9).toFixed(1)} GB`;
-}
-
-/** An area in plain words: "0.8 km²", "38 km²", "1,240 km²". */
-export function formatArea(km2: number): string {
-  if (km2 < 10) return `${km2.toFixed(1)} km²`;
-  return `${Math.round(km2).toLocaleString('en-CA')} km²`;
-}

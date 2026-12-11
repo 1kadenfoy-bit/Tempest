@@ -7,6 +7,7 @@ import { API_MODEL, apiUrl } from '../../adapters/openmeteo-api/point-series';
 import { estimateSave, type PlanContext } from '../../core/offline/save-plan';
 import { tilesInBox } from '../../core/offline/saved-area';
 import { coveringRanges } from '../../render/openmeteo-starter';
+import { formatBytes } from '../../core/units/format';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MODEL_IDS = Object.keys(MODELS) as ModelId[];
@@ -27,7 +28,6 @@ function table(head: string[], rows: (string | number)[][]): HTMLElement {
   return wrap;
 }
 const show = (id: string, ...nodes: (HTMLElement | string)[]) => { const el = $(id); el.replaceChildren(...nodes.map((n) => { if (typeof n !== 'string') return n; const p = document.createElement('p'); p.className = 'note'; p.textContent = n; return p; })); };
-const mb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} kB` : `${(b / 1e6).toFixed(1)} MB`);
 
 $('clouds').addEventListener('click', async () => {
   show('clouds-out', 'Loading…');
@@ -86,7 +86,7 @@ $('estimate').addEventListener('click', async () => {
     const shape = { bbox, outline: [[bbox[0], bbox[1]], [bbox[2], bbox[1]], [bbox[2], bbox[3]], [bbox[0], bbox[3]]] as [number, number][] };
     const est = await estimateSave({ shape, layers: Object.keys(ctx.layers).map((layer) => ({ layer, model: 'auto' })), from: now, to: new Date(now.getTime() + 24 * 3_600_000) }, ctx);
     show('estimate-out',
-      table(['Layer', 'Space', 'Covers', 'Note'], est.layers.map((l) => [l.layer, mb(l.bytes), l.covers ? `${l.covers.from.toISOString().slice(5, 13)}Z to ${l.covers.to.toISOString().slice(5, 13)}Z` : 'nothing', l.note ?? ''])),
-      `Map and terrain: about ${mb(est.mapBytes)} (a stand-in count until the outline tiles arrive). Total: ${mb(est.totalBytes)}.`);
+      table(['Layer', 'Space', 'Covers', 'Note'], est.layers.map((l) => [l.layer, formatBytes(l.bytes), l.covers ? `${l.covers.from.toISOString().slice(5, 13)}Z to ${l.covers.to.toISOString().slice(5, 13)}Z` : 'nothing', l.note ?? ''])),
+      `Map and terrain: about ${formatBytes(est.mapBytes)} (a stand-in count until the outline tiles arrive). Total: ${formatBytes(est.totalBytes)}.`);
   } catch (err) { show('estimate-out', `Could not load: ${String((err as Error).message ?? err)}`); }
 });

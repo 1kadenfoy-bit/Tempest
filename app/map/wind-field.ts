@@ -9,6 +9,7 @@ import type { WindLattice } from '../../render/grid-gl/terrain-wind-layer';
 import type { NodeData } from '../data/profile-source';
 import type { Mosaic } from './elevation';
 import { stopwatch } from '../../core/perf/stopwatch';
+import { mercX, mercY } from '../../core/geo/mercator';
 
 /** Each node's wind profile at the step, levels with missing wind borrowing the next level up. */
 function nodeProfilesUntimed(grid: NodeData): WindProfile[] {
@@ -59,8 +60,6 @@ function modelGroundUntimed(m: Mosaic, gridKm: number): Float32Array {
   return smoothGround(m.data, m.width, m.height, (gridKm * 1000) / 2 / metresPerPixel);
 }
 
-const mercX = (lon: number) => (lon + 180) / 360;
-const mercY = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
 
 /** Blend the four nodes' profiles around a point, into a fresh profile. */
 function blend(grid: NodeData, profiles: WindProfile[], lat: number, lon: number): WindProfile {

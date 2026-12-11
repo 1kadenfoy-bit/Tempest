@@ -18,6 +18,7 @@
 // Pure logic: no map library, no provider.
 import { pickModels, type Catalogue, type SourceEntry } from './catalogue';
 import { areaContains, type Area, type Box, type Ring } from './area';
+import { latOf, lonOf, mercX, mercY as webMercY } from '../geo/mercator';
 
 /** The source shown at a spot, or null where no source of the layer reaches (or the one picked by hand does not). */
 export type Chooser = (lon: number, lat: number) => string | null;
@@ -69,10 +70,11 @@ export function handChooser(id: string, area: Area, ok = true): Chooser {
 // ---------------------------------------------------------------------------
 // The mask.
 
-const toLon = (x: number) => x * 360 - 180;
-const toLat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
-export const mercX = (lon: number) => (lon + 180) / 360;
-export const mercY = (lat: number) => (1 - Math.asinh(Math.tan((Math.max(-85.06, Math.min(85.06, lat)) * Math.PI) / 180)) / Math.PI) / 2;
+const toLon = lonOf;
+const toLat = latOf;
+export { mercX };
+/** Mercator y, clamped short of the poles (the mask's rows never reach them). */
+export const mercY = (lat: number) => webMercY(Math.max(-85.06, Math.min(85.06, lat)));
 
 /**
  * Which source each square of a box shows. `merc`: Web Mercator 0..1, west x,
