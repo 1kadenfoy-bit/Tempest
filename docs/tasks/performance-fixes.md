@@ -26,11 +26,11 @@ is fine across different lines of this table.
 | Order | Maps | Weather on the map | Data | App start and timers (`app/main.ts`) | Effects |
 | --- | --- | --- | --- | --- | --- |
 | 1st | **1. The glow** (every frame: 25–31 ms → 17 ms without it, Dec 10) | 2. Rain or snow height | **14. Weather file to the grid, off the main thread** (Dec 10: the globe's 2–6 s freezes) | | |
-| 2nd | 3. Mountain shadows | 7. Retry a failed layer | 6. No silent 90 s wait, then 9. Read variables together | 8. Weather starts with the map | 13. Clouds' cost |
+| 2nd | 3. Mountain shadows, then 16. The phone's memory | 7. Retry a failed layer | 6. No silent 90 s wait, then 9. Read variables together, then 17. The pin's forecast time | 8. Weather starts with the map | 13. Clouds' cost |
 | 3rd | 4. One terrain-height reader | 10. Wind smoothing | 12. Installed app's first start | 5. Time slider draws what it has | |
 | 4th | 15. Slow frames on the globe | | | 11. No redraws while untouched | |
 
-Model: **Opus, high effort**, for 1 to 4 and 13 to 15 (work done off the main thread
+Model: **Opus, high effort**, for 1 to 4 and 13 to 16 (work done off the main thread
 or on the graphics chip; easy to get subtly wrong). **Sonnet** for the rest.
 
 After 1 to 4, run the `?perf` tour on the iPhone again and compare with the
@@ -114,3 +114,23 @@ Each line after the number is what to paste after the starter prompt.
   Time the parts of MapLibre's frame before it draws (which pieces cover the
   globe, label placement, terrain) with `?perf`, find the cause, and fix it
   without changing the look. Labels off did not remove it.
+- [ ] **16. The phone reloads the page during the speed test** (Maps, with
+  Data; Opus). Added Dec 11 from two phone runs
+  (docs/reports/performance/speed-test-dec-10.md, "Two more runs"): Safari
+  reloaded the page once at Manning Park and once on the globe, most likely
+  out of memory. The Dec 10 17:53 run, before the Whistler, pin and Manning
+  steps, reached the end. Likely parts: the terrain-height pictures (107 in
+  Whistler's mountain to range alone) and the globe's large weather files.
+  Find what the app holds on to after a place is left, and let go of what
+  is not on screen, without anything looking different or loading again
+  where you are looking. Safari does not report memory: measure on the build
+  machine (Chromium's memory figures) and check on the phone that `?perf`
+  reaches the end.
+- [ ] **17. Time the pin's forecast; why the village took 9 s** (Data,
+  Sonnet). Added Dec 11 from the pin drops (performance rule 16): the pin
+  shows its value in about 20 ms, but its whole forecast took 2.1 s on
+  Whistler Peak and 9.2 s in the village. The stopwatch does not time the
+  pin's download (`pinSeries` in app/data/profile-source.ts), so the file
+  cannot say whether the service was slow or the app waited. Add the
+  stopwatch there (only with `?perf`), find where the time goes, and fix it
+  if it is the app's.
