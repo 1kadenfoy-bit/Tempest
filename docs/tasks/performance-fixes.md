@@ -130,13 +130,26 @@ Each line after the number is what to paste after the starter prompt.
   finding where each cell of the bent-grid models (HRDPS, RDPS, HRRR) falls,
   again for every variable; now once per file: six variables of one HRDPS
   file, 1.47 s of work before, 0.33 s now, none of it on the main thread.
-- [ ] **15. Find the slow frames on the globe** (Maps, Opus). Added Dec 10
+- [x] **15. Find the slow frames on the globe** (Maps, Opus). Added Dec 10
   from the feature check (docs/reports/performance/speed-test-dec-10.md):
   panning the globe, frames of about 82 ms, almost none of it MapLibre's
   drawing or the app's layers; and one 4.4 s frame zooming out to the globe.
   Time the parts of MapLibre's frame before it draws (which pieces cover the
   globe, label placement, terrain) with `?perf`, find the cause, and fix it
   without changing the look. Labels off did not remove it.
+  Done Dec 11: MapLibre's frame is now timed in parts (app/perf/frame-timing.ts).
+  The time was not MapLibre's: "the map moved" listeners run inside its frame,
+  and the weather's refresh while moving (twice a second) did its planning
+  there: cutting the screen into each model's region worked out each of
+  about 600,000 squares' latitude and longitude every time (now once per row
+  and column), and the air quality layer, the model picker and the runs to
+  fetch still tested model outlines edge by edge (now the quick test of task
+  18, in core/sources/area.ts). The same answers (plan-index.test.ts compares
+  with the old code on every model's outline). On the build machine's tour,
+  the app's work inside the globe's frames went from about 1.0 s to 0.25 s,
+  and the worst frame turning the globe from 90 to 37 ms (zooming out 119 to
+  43 ms, the Alps 69 to 16 ms). "Layers on the globe" keeps its slow frames
+  here: that is the 3D wind streaks drawn in software on this machine.
 - [x] **16. The phone reloads the page during the speed test** (Maps, with
   Data; Opus). Added Dec 11 from two phone runs
   (docs/reports/performance/speed-test-dec-10.md, "Two more runs"): Safari

@@ -44,8 +44,12 @@ function layerName(id: string): string {
 type Internals = {
   _render?: Fn;
   painter?: { render?: Fn };
-  style?: { _layers?: Record<string, { type: string; id: string; implementation?: Record<string, unknown> }> };
+  style?: { _layers?: Record<string, { type: string; id: string; implementation?: Record<string, unknown> }> } & Record<string, unknown>;
+  _renderTaskQueue?: Record<string, unknown>;
+  _camera?: Record<string, unknown>;
+  terrain?: { tileManager?: Record<string, unknown> } | null;
   addLayer: Fn;
+  on: (type: string, fn: () => void) => void;
 };
 
 /** Times one custom layer's drawing calls. */
@@ -65,6 +69,30 @@ export function timeFrames(map: MapLibreMap): { whole: boolean; drawing: boolean
   const m = map as unknown as Internals & Record<string, unknown>;
   const whole = wrap(m, '_render', 'Frame: whole frame');
   const drawing = !!m.painter && wrap(m.painter as Record<string, unknown>, 'render', 'Frame: MapLibre drawing');
+  // The parts of MapLibre's frame before it draws (task 15, Dec 11: on the globe, frames of about
+  // 82 ms with almost none of it in the drawing). Each is internal: a later MapLibre that renames
+  // one just leaves it out of the results.
+  if (m._renderTaskQueue) wrap(m._renderTaskQueue, 'run', 'Frame: queued work (camera, gestures)');
+  if (m.style) {
+    wrap(m.style, 'update', 'Frame: style update');
+    wrap(m.style, '_updateSources', 'Frame: which map pieces cover the view');
+    wrap(m.style, '_updatePlacement', 'Frame: label placement');
+    // Each source's own share of that (sources added later too).
+    const each = () => {
+      const tms = (m.style as { tileManagers?: Record<string, Record<string, unknown>> }).tileManagers ?? {};
+      for (const [id, tm] of Object.entries(tms)) wrap(tm, 'update', `Frame: map pieces for ${id}`);
+    };
+    each();
+    m.on('sourcedata', each);
+  }
+  if (m._camera) {
+    wrap(m._camera, 'prepareNextFrame', 'Frame: camera');
+    wrap(m._camera, 'clampCenterToGround', 'Frame: camera on the ground');
+  }
+  // 3D terrain's own map pieces: its tile manager exists once 3D is on.
+  const terrain = () => { const tm = m.terrain?.tileManager; if (tm) wrap(tm, 'update', 'Frame: terrain pieces for 3D'); };
+  terrain();
+  m.on('terrain', terrain);
   for (const l of Object.values(m.style?._layers ?? {})) if (l.type === 'custom') wrapCustom(l.id, l.implementation);
   // Layers added later (the 3D streaks and clouds when switched on).
   const add = m.addLayer.bind(map) as (layer: { id: string; type: string; render?: unknown }, before?: string) => unknown;
