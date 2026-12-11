@@ -19,7 +19,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/map/image-frames.ts`, `adapters/eccc-radar/` |
 | The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`; every fill draws its boxes through `surface.ts`: flat, into a 3D terrain tile, or on the globe); WebGL helpers shared with Effects in `render/webgl.ts` and, for the globe, `render/globe.ts` |
-| Lines and wind on the terrain | `app/map/freezing-line.ts`, `app/map/wind-field.ts` |
+| Lines and wind on the terrain | `app/map/freezing-line.ts`, `app/map/wind-field.ts`; rain or snow at real height (the lines, In view's temperatures, the snow share) is worked out in a worker since Dec 11 (`app/weather/lines.ts` hands it over, `lines-worker.ts`, `lines-pack.ts`; Performance fix 2). `app/weather/lines-worker.test.ts` keeps the code from before the fix and checks the worker gives the same numbers: change both together |
 | Weather maths | `core/temperature/`, `core/wind/`, `core/precip/`, `core/elevation/`, `core/color/` |
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/` |
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |

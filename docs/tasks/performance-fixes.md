@@ -47,7 +47,7 @@ Each line after the number is what to paste after the starter prompt.
   rules 19, 21, 23), and no white pulse while panning. Compare screenshots at
   rest pixel by pixel, and `?perf` with and without `&off=bloom`, before and
   after.
-- [ ] **2. Rain or snow at real height off the main thread** (Weather, Opus).
+- [x] **2. Rain or snow at real height off the main thread** (Weather, Opus). Done Dec 11: worked out in a worker (app/weather/lines.ts), the same numbers to the bit (app/weather/lines-worker.test.ts), and not again when nothing it reads changed. On the build machine's pan, its time on the main thread went from about 1.3 s to 0.03 s.
   Performance fix 2: run levelLine and its inputs in a worker, and skip it
   when nothing it reads changed. Same numbers: add a unit test comparing the
   worker's output with today's (decision "Rain or snow", Nov 16).
