@@ -281,6 +281,22 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
     w.setRunning(!stop);
     w.map.getLayer('clouds').implementation.setRunning(!stop);
   }, on);
+  /**
+   * Shows or hides the streaks, and waits until the map has drawn a frame
+   * since (at least `ms`). The map's frames wait for the graphics chip since
+   * Dec 11 (app/map/frame-pace.ts): on GitHub's software drawing, busy after
+   * the tests before, that frame sometimes came after a fixed 0.8 s, and both
+   * pictures still showed the streaks (main's runs, Dec 11).
+   */
+  const showStreaks = (on: boolean, ms: number) => page.evaluate(([show, wait]) => new Promise<void>((done) => {
+    const w = (window as unknown as Streaks).tempestWind;
+    const map = (window as unknown as { tempestMap: { once(e: string, f: () => void): void } }).tempestMap;
+    let drawn = false, waited = false;
+    const check = () => { if (drawn && waited) done(); };
+    map.once('render', () => requestAnimationFrame(() => { drawn = true; check(); }));
+    setTimeout(() => { waited = true; check(); }, wait);
+    w.setVisible(show);
+  }), [on, ms] as const);
   // Zoomed in on the ball, then far out: the streaks keep moving, and they are drawn on screen.
   for (const view of [IN, { center: [-123, 50], zoom: 3 }]) {
     await jump(page, view);
@@ -293,8 +309,7 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
     await page.waitForTimeout(800);
     const box = { x: 20, y: 140, width: 280, height: 280 };
     const on = await page.screenshot({ clip: box });
-    await page.evaluate(() => (window as unknown as Streaks).tempestWind.setVisible(false));
-    await page.waitForTimeout(800);
+    await showStreaks(false, 800);
     const off = await page.screenshot({ clip: box });
     await page.evaluate(() => (window as unknown as Streaks).tempestWind.setVisible(true));
     await still(false);
