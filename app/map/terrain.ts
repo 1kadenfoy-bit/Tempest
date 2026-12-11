@@ -9,6 +9,7 @@ import { plainHillshade } from './look';
 import { addPlaces, applyPlacesTheme } from './places';
 import { mapSun } from './sun';
 import { addSatellite } from './satellite';
+import { readHeightsFrom } from './elevation';
 
 export { terrainSource } from './terrain-source';
 import { terrainSource } from './terrain-source';
@@ -52,10 +53,14 @@ export function addTerrain(map: MapLibreMap, beforeLayerId?: string, theme: Them
     // each, and as contour lines); the library's default is 100. With its leak fixed
     // (tools/vite-plugin-contour-fix.ts) that is what it holds (Performance task 16, Dec 11): the
     // most a tilted view at Whistler used at once was 16 contour tiles (each reads the nine terrain
-    // tiles around it) and 13 terrain tiles, so 48 covers the screen with room to spare.
-    cacheSize: 48,
+    // tiles around it) and 13 terrain tiles. The app's terrain heights read the same cache since
+    // task 4 (app/map/elevation.ts: up to 25 tiles for the view and its margin, mostly the same
+    // ones), so 64 covers both with room to spare.
+    cacheSize: 64,
   });
   dem.setupMaplibre(maplibregl);
+  // The app's terrain heights (temperature, wind, rain or snow, mountain shadows, the pin) read this worker's tiles.
+  readHeightsFrom(dem);
 
   map.addSource('terrain-dem', {
     type: 'raster-dem',

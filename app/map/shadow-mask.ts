@@ -77,3 +77,46 @@ function shrinkMaxUntimed(heights: Float32Array, width: number, height: number, 
 // Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
 export const shadowMask = stopwatch.timed('Mountain shadows: work out', shadowMaskUntimed);
 export const shrinkMax = stopwatch.timed('Mountain shadows: shrink heights', shrinkMaxUntimed);
+
+/** Shadow colour: the cool blue-violet of the game's shadows. */
+export const SHADOW_RGB: readonly [number, number, number] = [52, 66, 128];
+
+/**
+ * The shadows' picture: each cell the shadow colour, as opaque as it is deep
+ * in shadow (rows north to south), ready for the map as pixels. Before Dec 11
+ * this was drawn on a canvas and handed to the map as a PNG file
+ * (Performance task 3).
+ */
+export function shadowPicture(heights: Float32Array, width: number, height: number, o: ShadowOptions): Uint8ClampedArray {
+  const mask = shadowMask(heights, width, height, o);
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < mask.length; i++) {
+    rgba[i * 4] = SHADOW_RGB[0]; rgba[i * 4 + 1] = SHADOW_RGB[1]; rgba[i * 4 + 2] = SHADOW_RGB[2];
+    rgba[i * 4 + 3] = mask[i]!;
+  }
+  return rgba;
+}
+
+/** What the page asks the shadows' worker (app/map/shadow-worker.ts): the grid only when it changed. */
+export interface ShadowAsk {
+  seq: number;
+  gridId: number;
+  grid?: { data: Float32Array; width: number; height: number };
+  opts: ShadowOptions;
+}
+export interface ShadowAnswer {
+  seq: number;
+  /** The worker did not hold this grid (the page then sends it again). */
+  missing?: boolean;
+  rgba?: Uint8ClampedArray;
+  width?: number;
+  height?: number;
+}
+
+/** The worker's side: keeps the last grid, so a moving sun sends only the sun. */
+export function answerShadowAsk(ask: ShadowAsk, kept: { current: { id: number; data: Float32Array; width: number; height: number } | null }): ShadowAnswer {
+  if (ask.grid) kept.current = { id: ask.gridId, ...ask.grid };
+  const g = kept.current;
+  if (!g || g.id !== ask.gridId) return { seq: ask.seq, missing: true };
+  return { seq: ask.seq, rgba: shadowPicture(g.data, g.width, g.height, ask.opts), width: g.width, height: g.height };
+}

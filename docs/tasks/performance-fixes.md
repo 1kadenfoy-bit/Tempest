@@ -51,15 +51,33 @@ Each line after the number is what to paste after the starter prompt.
   Performance fix 2: run levelLine and its inputs in a worker, and skip it
   when nothing it reads changed. Same numbers: add a unit test comparing the
   worker's output with today's (decision "Rain or snow", Nov 16).
-- [ ] **3. Mountain shadows off the main thread** (Maps, Opus).
+- [x] **3. Mountain shadows off the main thread** (Maps, Opus).
   Performance fix 3: the shadow mask (app/map/shadows.ts, shadow-mask.ts)
   worked out in a worker, with the pixels handed over directly instead of
   through a PNG. Same mask, colour and opacity (Maps rules 18, 20, 23).
-- [ ] **4. One terrain-height reader, in a worker** (Maps, Opus).
+  Done Dec 11, with task 4: worked out in a worker (app/map/shadow-worker.ts)
+  that keeps the grid, so a moving sun sends only the sun; the pixels go to
+  the map as they are. The same picture (a unit test compares it with the
+  page's old one cell for cell; the map's pixels at Whistler, flat and in 3D,
+  match before and after). On the build machine's tour at midday, the
+  shadows' time on the main thread went from 1.8 s to 0.34 s (what is left is
+  shrinking the heights before handing them over).
+- [x] **4. One terrain-height reader, in a worker** (Maps, Opus).
   Performance fix 4: read the heights under the view once, off the main
   thread, and share them among shadows, rain or snow, temperature and wind.
   Reuse the terrain tiles the map already downloaded where possible. Same
   heights.
+  Done Dec 11: the heights come from the map's own terrain worker
+  (maplibre-contour's, which already downloads, decodes and keeps the tiles
+  for the hillshade, contours and 3D; app/map/elevation.ts). No second
+  download, no decoding on the main thread, no second cache (42 MB); its
+  cache is 64 tiles. The same heights: compared on ten tiles from Whistler to
+  the whole globe, no point differs. A tile the worker cannot give (offline,
+  where only the page reaches the saved copies) is read on the page as
+  before. On the build machine's tour, the terrain heights' time on the main
+  thread went from 1.1 s to 0.19 s (copying rows into the view's mosaic).
+  The fills and the shadows still build their own mosaic (their margins and
+  sharpness differ); they share the tiles.
 - [ ] **5. The time slider draws each step it already has** (app start and
   timers, with Weather; Sonnet).
   Performance fix 5: when a step's weather is already in memory, draw it at
