@@ -17,7 +17,7 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | Reading the base map pieces (saved, then Protomaps' hosted map with the key, then our own BC files), overzoom, byte-range reads | `app/map/basemap-router.ts`, `hosted-map.ts`, `overzoom.ts`, `range-source.ts`, `maplibre.ts` |
 | Glaciers outside BC (OpenStreetMap's, none inside BC) | `app/map/osm-glaciers.ts`, `glacier-filter.ts`, `core/basemap/region.ts` |
 | Terrain: hillshade, contours, 3D terrain and buildings, the compass; the fix to the contour library's cache, applied as the app is built (Dec 11: it held decoded terrain pictures it had let go) | `app/map/terrain.ts`, `terrain-source.ts`, `three-d.ts`, `elevation.ts`, `tools/vite-plugin-contour-fix.ts` |
-| The look (after Geographical Adventures): lighting, sun and mountain shadows, sky and haze, water, glow, terrain colours, the grey map under every condition layer but Map (Dec 3; it replaced the ground veil) | `app/map/look.ts`, `sun.ts`, `solar.ts` (the astronomy), `night.ts` (the night side of the globe, zoomed out), `shadows.ts`, `shadow-mask.ts`, `atmosphere.ts`, `water.ts`, `bloom.ts` and `glow.ts` (the glow, drawn on the graphics chip since Dec 11), `tuning.ts` (the settled values), `terrain-colours.ts`, `grey-map.ts` |
+| The look (after Geographical Adventures): lighting, sun and mountain shadows, sky and haze, water, glow, terrain colours, the grey map under every condition layer but Map (Dec 3; it replaced the ground veil) | `app/map/look.ts`, `sun.ts`, `solar.ts` (the astronomy), `night.ts` (the night side of the globe, zoomed out), `shadows.ts`, `shadow-mask.ts`, `shadow-worker.ts` (worked out off the main thread since Dec 11), `atmosphere.ts`, `water.ts`, `bloom.ts` and `glow.ts` (the glow, drawn on the graphics chip since Dec 11), `tuning.ts` (the settled values), `terrain-colours.ts`, `grey-map.ts` |
 | Satellite ground, trails, huts and peaks, what the map panel's switches do | `app/map/satellite.ts`, `places.ts`, `map-settings.ts` |
 | Tracing the area to save | `app/map/draw-shape.ts` |
 | Place search and names (BC's names, then Open-Meteo's worldwide search; the pin's name from the map's labels, `nameNear` in `app/shell/pin.ts`) | `app/search/`, `core/search/`, `adapters/bc-geonames/`, `adapters/openmeteo-geocoding/` |
@@ -46,7 +46,14 @@ Not Maps', though they sit in `app/map/`:
   - A new level, such as trails over the weather or effects over the
     terrain, is changed there; say so in the pull request.
 - **Terrain heights** (`app/map/elevation.ts`) feed the temperature and wind
-  fills. Keep their meaning and units the same, or note the change.
+  fills, rain or snow, the mountain shadows and the pin. Keep their meaning
+  and units the same, or note the change. Since Dec 11 (performance task 4)
+  they come from the map's own terrain worker (maplibre-contour's, set up in
+  `app/map/terrain.ts`), which also feeds the hillshade, contours and 3D: one
+  download and one decoding per tile, off the main thread. A tile the worker
+  cannot give is read on the page as before.
+- **Mountain shadows** are worked out in a worker since Dec 11 (performance
+  task 3, `app/map/shadow-worker.ts`) and handed to the map as pixels.
 - **Colours** come from `design/tokens.json` (`app/theme/tokens.ts` reads
   them). New colours are Kaden's call.
 

@@ -1,60 +1,108 @@
 // Ground elevation at a point, read from the same Mapterhorn terrain tiles the
 // hillshade uses (zoom 12, about 12 m per pixel here).
+//
+// One reader (Performance task 4, Dec 11): the heights come from the map's own
+// terrain worker (maplibre-contour, app/map/terrain.ts), which already
+// downloads, decodes and keeps these tiles for the hillshade, the contours and
+// 3D. Until then the app downloaded and decoded each tile a second time, on
+// the main thread (on the phone tour, 380 pictures and 5 s of stops), and kept
+// 40 of them (42 MB). The worker decodes the same way (the picture drawn on a
+// canvas, then height = red × 256 + green + blue / 256 − 32768), so the heights
+// are the same. Where the worker cannot give a tile (its download failed, as
+// offline where only the page reaches the saved copies), it is read here as
+// before.
 import { pixelAt, terrariumElevation } from '../../core/geo/terrain';
-import { terrainSource } from './terrain';
+import { terrainSource } from './terrain-source';
 import { stopwatch } from '../../core/perf/stopwatch';
 
 const Z = 12;
 const SIZE = 512;
-// A view needs up to 16 tiles; keep a few views' worth.
-const cache = new Map<string, Promise<ImageData | null>>();
+
+/** The map's terrain worker: decoded heights, one tile at a time (maplibre-contour's DemSource). */
+export interface HeightTiles {
+  getDemTile(z: number, x: number, y: number): Promise<{ width: number; height: number; data: Float32Array }>;
+}
+let mapTiles: HeightTiles | null = null;
+/** The map's terrain worker, once the map has its terrain (app/map/terrain.ts). */
+export function readHeightsFrom(tiles: HeightTiles): void {
+  mapTiles = tiles;
+}
+
+interface Heights { width: number; data: Float32Array }
 
 /**
- * One terrain tile's pixels; null where Mapterhorn has no tile: the open sea
+ * One terrain tile's heights; null where Mapterhorn has no tile: the open sea
  * (it answers 404 there, checked Dec 5 off California and in the open
  * Pacific), read as sea level. Lakes and the coast have tiles, with the water's
  * own surface height. Before Dec 5 a pin on the open sea waited for a height
  * for good (Kaden: "the pin should just use the elevation of that body of water").
  */
-async function tilePixels(z: number, x: number, y: number): Promise<ImageData | null> {
+async function tileHeights(z: number, x: number, y: number): Promise<Heights | null> {
+  // Past the 180° line the tiles go round again (a mosaic keeps the screen's own columns).
+  const n = 2 ** z;
+  const wx = ((x % n) + n) % n;
+  if (mapTiles) {
+    const w0 = stopwatch.start();
+    try {
+      const t = await mapTiles.getDemTile(z, wx, y);
+      stopwatch.stop('Terrain heights: from the map\'s terrain worker', w0, 'wait');
+      return { width: t.width, data: t.data };
+    } catch (err) {
+      if (/Bad response: 404\b/.test(String(err))) return null;
+      // Read here instead (below).
+    }
+  }
+  return ownTile(z, wx, y);
+}
+
+/** A tile downloaded and decoded here, as before Dec 11: without the map's terrain, or when its worker could not get it. */
+async function ownTile(z: number, x: number, y: number): Promise<Heights | null> {
+  const url = terrainSource.url.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+  const w0 = stopwatch.start();
+  const res = await fetch(url, { mode: 'cors' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`terrain ${res.status}`);
+  const bmp = await createImageBitmap(await res.blob());
+  stopwatch.stop('Terrain heights: download a picture', w0, 'wait');
+  const t0 = stopwatch.start();
+  const canvas = new OffscreenCanvas(bmp.width, bmp.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(bmp, 0, 0);
+  const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+  // Let go of the decoded picture and the canvas now (Performance task 16): Safari's clean-up does not
+  // see their size, so without this each held about 1 MB until it happened to run.
+  const width = bmp.width;
+  bmp.close();
+  canvas.width = canvas.height = 0;
+  const data = new Float32Array(d.length / 4);
+  for (let i = 0; i < data.length; i++) data[i] = terrariumElevation(d[i * 4]!, d[i * 4 + 1]!, d[i * 4 + 2]!);
+  stopwatch.stop('Terrain heights: unpack a picture', t0);
+  return { width, data };
+}
+
+/**
+ * The few tiles points were last read from (the pin, the model's ground near
+ * it): a pin's 49 samples fall on one to four tiles. Mosaics read the worker,
+ * which keeps the tiles itself.
+ */
+const pointTiles = new Map<string, Promise<Heights | null>>();
+function pointTile(z: number, x: number, y: number): Promise<Heights | null> {
   const key = `${z}/${x}/${y}`;
-  let p = cache.get(key);
+  let p = pointTiles.get(key);
   if (!p) {
-    p = (async () => {
-      // Past the 180° line the tiles go round again (a mosaic keeps the screen's own columns).
-      const n = 2 ** z;
-      const url = terrainSource.url.replace('{z}', String(z)).replace('{x}', String(((x % n) + n) % n)).replace('{y}', String(y));
-      const w0 = stopwatch.start();
-      const res = await fetch(url, { mode: 'cors' });
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`terrain ${res.status}`);
-      const bmp = await createImageBitmap(await res.blob());
-      stopwatch.stop('Terrain heights: download a picture', w0, 'wait');
-      const t0 = stopwatch.start();
-      const canvas = new OffscreenCanvas(bmp.width, bmp.height);
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-      ctx.drawImage(bmp, 0, 0);
-      const pixels = ctx.getImageData(0, 0, bmp.width, bmp.height);
-      // Let go of the decoded picture and the canvas now (Performance task 16): Safari's clean-up does not
-      // see their size, so without this each held about 1 MB until it happened to run.
-      bmp.close();
-      canvas.width = canvas.height = 0;
-      stopwatch.stop('Terrain heights: unpack a picture', t0);
-      return pixels;
-    })();
-    p.catch(() => cache.delete(key));
-    cache.set(key, p);
-    if (cache.size > 40) cache.delete(cache.keys().next().value!);
+    p = tileHeights(z, x, y);
+    p.catch(() => pointTiles.delete(key));
+    pointTiles.set(key, p);
+    while (pointTiles.size > 6) pointTiles.delete(pointTiles.keys().next().value!);
   }
   return p;
 }
 
 export async function elevationAt(lng: number, lat: number): Promise<number> {
   const t = pixelAt(lng, lat, Z, SIZE);
-  const img = await tilePixels(t.z, t.x, t.y);
-  if (!img) return 0;
-  const i = (t.py * img.width + t.px) * 4;
-  return terrariumElevation(img.data[i]!, img.data[i + 1]!, img.data[i + 2]!);
+  const h = await pointTile(t.z, t.x, t.y);
+  if (!h) return 0;
+  return h.data[t.py * h.width + t.px]!;
 }
 
 /**
@@ -72,10 +120,9 @@ export async function groundNear(lng: number, lat: number, cellKm: number): Prom
       const x = lng + ((b + 0.5) / 7 - 0.5) * dLng, y = lat + ((a + 0.5) / 7 - 0.5) * dLat;
       samples.push((async () => {
         const t = pixelAt(x, y, z, SIZE);
-        const img = await tilePixels(t.z, t.x, t.y);
-        if (!img) return 0;
-        const i = (t.py * img.width + t.px) * 4;
-        return Math.max(0, terrariumElevation(img.data[i]!, img.data[i + 1]!, img.data[i + 2]!));
+        const h = await pointTile(t.z, t.x, t.y);
+        if (!h) return 0;
+        return Math.max(0, h.data[t.py * h.width + t.px]!);
       })());
     }
   }
@@ -125,19 +172,12 @@ async function buildMosaic(z: number, r: { x0: number; y0: number; x1: number; y
   const jobs: Promise<void>[] = [];
   for (let ty = r.y0; ty <= r.y1; ty++) {
     for (let tx = r.x0; tx <= r.x1; tx++) {
-      jobs.push(tilePixels(z, tx, ty).then((img) => {
-        if (!img) return;
+      jobs.push(tileHeights(z, tx, ty).then((h) => {
+        if (!h) return;
         const t0 = stopwatch.start();
         const ox = (tx - r.x0) * SIZE;
         const oy = (ty - r.y0) * SIZE;
-        const d = img.data;
-        for (let y = 0; y < SIZE; y++) {
-          const row = (oy + y) * width + ox;
-          for (let x = 0; x < SIZE; x++) {
-            const i = (y * img.width + x) * 4;
-            data[row + x] = terrariumElevation(d[i]!, d[i + 1]!, d[i + 2]!);
-          }
-        }
+        for (let y = 0; y < SIZE; y++) data.set(h.data.subarray(y * h.width, y * h.width + SIZE), (oy + y) * width + ox);
         stopwatch.stop('Terrain heights: piece together', t0);
       }).catch(() => undefined));
     }

@@ -58,6 +58,14 @@ weather, with his own setup. Add one of these to the address:
   the page). Its check is timed as "Frame: pace check": on Safari, asking
   whether a frame is drawn may make the page wait for the browser's graphics
   process.
+  Terrain heights come from the map's terrain worker since Dec 11 (task 4):
+  "Terrain heights: from the map's terrain worker" (a wait) and "…: piece
+  together" (busy, now copying rows); "…: download a picture" and "…: unpack
+  a picture" appear only for a tile read on the page (the worker could not
+  get it). Mountain shadows are worked out in a worker since Dec 11 (task 3):
+  "Mountain shadows: shrink heights", "…: hand over" and "…: show the
+  picture" (busy), "…: in a worker" (a wait); "…: work out" only when no
+  worker could start.
   The pin's forecast is timed since Dec 11 (task 17): "Pin forecast: first
   model", "…: point service (model)", "…: waiting out the per-minute limit",
   "…: from the map files" and "…: waiting to ask again", all waits.
