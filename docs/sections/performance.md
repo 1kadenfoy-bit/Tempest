@@ -94,6 +94,16 @@ the forecast map files are not reachable, so it runs on a recorded set
 (`--weather=recorded`, `--weather=everywhere`...): the world part's flights and
 frames are timed, but the Alps and the 180° line have no recorded weather.
 
+**Memory (Dec 11, task 16).** Safari reports none, so it is measured on the
+build machine: `node tools/perf/memory.mjs --kaden` runs the same tour with
+Kaden's setup and reads, every 2 s, the page's process and the graphics
+process (their share of the machine's memory), and each part of the page (the
+page itself and every worker: the map's, the contour lines', rain or snow, the
+weather grid). `--gc` cleans up first, so what is left is what the app holds
+on to. Run one at a time: the process figures add up every browser on the
+machine. The first measurements and what was fixed are in
+`docs/reports/performance/memory-dec-11.md`.
+
 ## Its files
 
 The exact list is `performance` in `docs/sections/sections.json`.

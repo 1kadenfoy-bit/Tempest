@@ -119,7 +119,7 @@ Each line after the number is what to paste after the starter prompt.
   Time the parts of MapLibre's frame before it draws (which pieces cover the
   globe, label placement, terrain) with `?perf`, find the cause, and fix it
   without changing the look. Labels off did not remove it.
-- [ ] **16. The phone reloads the page during the speed test** (Maps, with
+- [x] **16. The phone reloads the page during the speed test** (Maps, with
   Data; Opus). Added Dec 11 from two phone runs
   (docs/reports/performance/speed-test-dec-10.md, "Two more runs"): Safari
   reloaded the page once at Manning Park and once on the globe, most likely
@@ -131,6 +131,15 @@ Each line after the number is what to paste after the starter prompt.
   where you are looking. Safari does not report memory: measure on the build
   machine (Chromium's memory figures) and check on the phone that `?perf`
   reaches the end.
+  Done Dec 11 (docs/reports/performance/memory-dec-11.md): the contour
+  library kept decoded terrain pictures alive after its cache let them go
+  (fixed as the app is built, tools/vite-plugin-contour-fix.ts; its cache 48
+  tiles instead of 100), the wind's smoothed ground was kept for past places,
+  and terrain pictures are let go at once. On the build machine the contour
+  worker stays at 45–80 MB instead of 200, and the page's process in BC is
+  100–250 MB lower. The globe's peak is not lower: reading fewer models at
+  once there is a trade-off offered to Kaden. Measured with
+  `node tools/perf/memory.mjs --kaden`.
 - [ ] **17. Time the pin's forecast; why the village took 9 s** (Data,
   Sonnet). Added Dec 11 from the pin drops (performance rule 16): the pin
   shows its value in about 20 ms, but its whole forecast took 2.1 s on

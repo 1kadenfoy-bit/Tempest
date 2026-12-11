@@ -35,6 +35,10 @@ async function tilePixels(z: number, x: number, y: number): Promise<ImageData | 
       const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
       ctx.drawImage(bmp, 0, 0);
       const pixels = ctx.getImageData(0, 0, bmp.width, bmp.height);
+      // Let go of the decoded picture and the canvas now (Performance task 16): Safari's clean-up does not
+      // see their size, so without this each held about 1 MB until it happened to run.
+      bmp.close();
+      canvas.width = canvas.height = 0;
       stopwatch.stop('Terrain heights: unpack a picture', t0);
       return pixels;
     })();
@@ -100,6 +104,19 @@ export async function elevationMosaic(bbox: [number, number, number, number], ma
   while (z > 0 && ((r.x1 - r.x0 + 1) > 5 || (r.y1 - r.y0 + 1) > 5)) r = tileRange(--z);
   const key = `${z}/${r.x0}/${r.y0}/${r.x1}/${r.y1}`;
   if (reuse?.key === key) return reuse;
+  // The same box asked again while it is being put together (the fills and the shadows, or two
+  // fill updates in a row) shares the one being made: each is up to 26 MB (Performance task 16).
+  let p = building.get(key);
+  if (!p) {
+    p = buildMosaic(z, r, key).finally(() => building.delete(key));
+    building.set(key, p);
+  }
+  return p;
+}
+
+const building = new Map<string, Promise<Mosaic>>();
+
+async function buildMosaic(z: number, r: { x0: number; y0: number; x1: number; y1: number }, key: string): Promise<Mosaic> {
   const nx = r.x1 - r.x0 + 1;
   const ny = r.y1 - r.y0 + 1;
   const width = nx * SIZE;

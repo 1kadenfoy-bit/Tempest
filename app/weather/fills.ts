@@ -351,23 +351,37 @@ function mapEdge(): void {
 /** The model's ground under the mosaic, per mosaic and model grid (computed once each). */
 export let windGround: { key: string; data: Float32Array } | null = null;
 
-/** The model's ground under the mosaic for each model's grid (computed once each), joined by the mask where models differ. */
+/**
+ * The model's ground under the mosaic for each model's grid (computed once each), joined by the mask where models differ.
+ * Each is as large as the mosaic (up to 26 MB), so only the mosaic now in use keeps them, a few at most
+ * (Performance task 16: before Dec 11, up to eight of past places' were kept, and a joined one for every
+ * pan near a model's border, with no limit).
+ */
 const groundCache = new Map<string, Float32Array>();
+const GROUND_KEPT = 4;
+let groundMosaic = '';
+function keepGround(k: string, g: Float32Array): void {
+  groundCache.delete(k);
+  groundCache.set(k, g);
+  while (groundCache.size > GROUND_KEPT) groundCache.delete(groundCache.keys().next().value!);
+}
 const maskIds = new WeakMap<SourceMask, number>();
 let maskCount = 0;
 const maskId = (mk: SourceMask) => { let id = maskIds.get(mk); if (id === undefined) maskIds.set(mk, (id = ++maskCount)); return id; };
 function groundFor(m: Mosaic, plan: ViewPlan, got: { src: PlanSource }[]): { key: string; data: Float32Array } {
+  if (m.key !== groundMosaic) { groundCache.clear(); groundMosaic = m.key; }
   const kmOf = (id: ModelId) => REGISTRY[id]?.gridKm || 2.5;
   const own = (km: number) => {
     const k = `${m.key}|${km}`;
     let g = groundCache.get(k);
-    if (!g) { g = modelGround(m, km); groundCache.set(k, g); if (groundCache.size > 8) groundCache.delete(groundCache.keys().next().value!); }
+    if (!g) g = modelGround(m, km);
+    keepGround(k, g);
     return g;
   };
   if (plan.single || got.length === 1) { const km = kmOf(got[0]!.src.id); return { key: `${m.key}|${km}`, data: own(km) }; }
   const key = `${m.key}|mask${maskId(plan.mask)}|${got.map((x) => `${x.src.id}:${kmOf(x.src.id)}`).join(',')}`;
   const hit = groundCache.get(key);
-  if (hit) return { key, data: hit };
+  if (hit) { keepGround(key, hit); return { key, data: hit }; }
   const byId = new Map(got.map((x) => [x.src.id as string, own(kmOf(x.src.id))]));
   const first = byId.get(got[0]!.src.id)!;
   const data = new Float32Array(m.width * m.height);
@@ -380,7 +394,7 @@ function groundFor(m: Mosaic, plan: ViewPlan, got: { src: PlanSource }[]): { key
       data[r * m.width + c] = (id ? byId.get(id) ?? first : first)[r * m.width + c]!;
     }
   }
-  groundCache.set(key, data);
+  keepGround(key, data);
   return { key, data };
 }
 
