@@ -190,37 +190,62 @@ instead of flying it.
 
 Also still to check: radar drew no picture within 15 s in the tour.
 
-## Second run, Dec 10 at 23:56 UTC (after this round's fixes)
+## Two more runs after this round's fixes (Dec 10 23:56 and Dec 11 00:07 UTC)
 
 The same phone, Safari, live weather, the preview with fixes 6 and 7 and the
-kept results. The Yardstick took 9 ms again (full speed). The file:
-`data/phone-iphone12-safari-dec10-tour-2.json`. The question was only
-whether anything got slower; this round changed nothing that draws.
+kept results; the second of them also has the pin drops (rule 16). The
+Yardstick took 9 and 8 ms (full speed). The files:
+`data/phone-iphone12-safari-dec10-tour-2.json` and
+`data/phone-iphone12-safari-dec11-tour.json`. The question was only whether
+anything got slower; this round changed nothing that draws.
 
-| Part | 17:53 run | 23:56 run |
+| Part | Dec 10 17:53 | Dec 10 23:56 | Dec 11 00:07 |
+| --- | --- | --- | --- |
+| Open, everything loaded | 3.7 s | 4.1 s | 2.2 s |
+| One still frame | 26 ms | 22 ms flat, 25 ms tilted | 17 ms flat and tilted |
+| Pan (fps / slowest 1%) | 15.6 / 3.1 | 18.5 / 5.4 | 33.7 / 6.6 |
+| Pinch | 14.2 / 6.0 | 19.3 / 5.8 | 39.1 / 5.7 |
+| Tilt 3D | 18.6 / 5.8 | 16.5 / 3.2 | 30.3 / 5.1 |
+| Whistler, mountain to range | — | 15.9–17.6 | 22.7–31.6 |
+| Drag the time | 14 of 48 steps, 9.9 fps | 14 of 48, 16.4 fps | 13 of 48, 37.7 fps |
+| Play | 14 of 14, 34.7 fps | 14 of 14, 44.8 fps | 14 of 14, 49.3 fps |
+| Layer switch | wind 1.5 s, air quality 1.4 s, radar no picture in 15 s | wind 0.2 s, air quality 1.2 s, radar no picture | wind 0.2 s, air quality 1.4 s, radar 0.4 s |
+| Taps | 19–208 ms (median 30) | 25–271 ms (median 34) | 24–88 ms (median 34) |
+
+Nothing is slower. The 00:07 run was much faster everywhere, a still frame
+included (17 ms, the screen's own limit, with the glow on), with the same
+app and settings 11 minutes after the 23:56 run. What changed on the phone
+is not known (other apps, warmth, the map pieces already on the phone); the
+same phone moves this much from one run to the next, so one run is never
+enough to call a fix good or bad. In every run rain or snow at height still
+leads most stops while moving (0.06–0.28 s each), and the slowest 1% stays
+at 3–7 fps.
+
+**The pin drops (rule 16, 00:07 run):**
+
+| Drop | Pin shows its value | Whole forecast in |
 | --- | --- | --- |
-| Open, everything loaded | 3.7 s | 4.1 s |
-| One still frame | 26 ms | 22 ms flat, 25 ms tilted |
-| Pan (fps / slowest 1%) | 15.6 / 3.1 | 18.5 / 5.4 |
-| Pinch | 14.2 / 6.0 | 19.3 / 5.8 |
-| Tilt 3D | 18.6 / 5.8 | 16.5 / 3.2 |
-| Drag the time | 14 of 48 steps, 9.9 fps | 14 of 48 steps, 16.4 fps |
-| Play | 14 of 14, 34.7 fps | 14 of 14, 44.8 fps |
-| Layer switch | wind 1.5 s, air quality 1.4 s, radar no picture in 15 s | wind 0.2 s, air quality 1.2 s, radar no picture in 15 s |
-| Taps | 19–208 ms (median 30) | 25–271 ms (median 34) |
+| Whistler Peak (2,173 m) | 21 ms | 2.1 s |
+| Whistler Village (670 m) | 19 ms | **9.2 s** |
+| The peak again | 21 ms | 0.3 s |
 
-Nothing is clearly slower. Tilt and the slowest tap are a little worse and
-pan, pinch, the time drag and play a little better, which is the spread of
-one run against another; rain or snow at height still leads most stops
-(0.06–0.12 s each). Radar again drew no picture in 15 s.
+The map ran at 59.6 fps (slowest 1% at 45) through all three: dropping the
+pin does not slow the map. The village took 9 s, much longer than the peak;
+the forecast for the pin is not yet timed by the stopwatch, so the file
+cannot say whether the service was slow or the app waited. To time it in the
+next performance round (6 requests to the forecast service, 46 of its calls,
+for the three drops).
 
-**The phone reloaded the page** during "Manning: mountain to range", about
-2.5 minutes in, after the jump to Manning Park. The kept results showed the
-card afterwards with that warning, so the steps up to there are in the file;
-the world parts did not run. The 17:53 run, before the Whistler and Manning
-steps were added, reached the end. Most likely Safari ran out of memory: the
-mountain steps download many more terrain-height pictures (107 in Whistler's
-mountain to range alone). This is for the next performance round.
+**The phone reloaded the page in both runs**: at 23:56 during "Manning:
+mountain to range" (about 2.5 minutes in, before the world parts), and at
+00:07 during "Layers on the globe" (with wind on the globe: 6.8 s to its
+picture, a 2.7 s stop). The kept results showed the card afterwards with
+that warning, so the steps up to there are in the files. The 17:53 run,
+before the Whistler, pin and Manning steps were added, reached the end. Most
+likely Safari ran out of memory: the mountain steps download many more
+terrain-height pictures (107 in Whistler's mountain to range alone), and the
+globe then downloads large weather files (64 s of downloads zooming out).
+This is for the next performance round.
 
 ## Still to run
 
