@@ -17,7 +17,7 @@
 //   each side.
 // Pure logic: no map library, no provider.
 import { pickModels, type Catalogue, type SourceEntry } from './catalogue';
-import type { Area, Box, Ring } from './area';
+import { areaContains, type Area, type Box, type Ring } from './area';
 
 /** The source shown at a spot, or null where no source of the layer reaches (or the one picked by hand does not). */
 export type Chooser = (lon: number, lat: number) => string | null;
@@ -26,63 +26,11 @@ export type Chooser = (lon: number, lat: number) => string | null;
 export const NONE = 255;
 
 // ---------------------------------------------------------------------------
-// Containment, quick: each ring's box is checked first, then only the edges
-// that reach the point's latitude.
-//
-// Task 18 (Dec 11): on Kaden's phone "Auto by area: plan the screen" led
-// most of the remaining stops while moving the map in BC (0.06 to 0.12 s
-// each). Each pick tested the spot against every edge of each model's
-// outline, thousands of them. An edge can only count for a spot when the
-// spot's latitude lies between its ends, so each outline's edges are filed
-// once into bands of latitude, and a spot reads only its band's. The answer
-// is the same: the edges left out are exactly ones that never count
-// (plan-index.test.ts compares with the old test on every model's outline).
+// Containment: the quick test (task 18) lives in core/sources/area.ts since
+// task 15 (Dec 11), so every area test in the app uses it.
 
-/** Bands of latitude per ring. */
-const BANDS = 256;
-interface RingIndex { box: Box; s: number; dy: number; bands: Int32Array[] }
-const ringIndexes = new WeakMap<Ring, RingIndex>();
-
-function indexOf(r: Ring): RingIndex {
-  let idx = ringIndexes.get(r);
-  if (idx) return idx;
-  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-  for (const [x, y] of r) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
-  const dy = n > s ? (n - s) / BANDS : 1;
-  const band = (y: number) => Math.min(BANDS - 1, Math.max(0, Math.floor((y - s) / dy)));
-  const lists: number[][] = Array.from({ length: BANDS }, () => []);
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const yi = r[i]![1], yj = r[j]![1];
-    // Every band the edge's latitudes reach (ends included): the only bands where it can count.
-    for (let b = band(Math.min(yi, yj)); b <= band(Math.max(yi, yj)); b++) lists[b]!.push(i);
-  }
-  idx = { box: [w, s, e, n], s, dy, bands: lists.map((l) => Int32Array.from(l)) };
-  ringIndexes.set(r, idx);
-  return idx;
-}
-
-function inRing(ring: Ring, x: number, y: number): boolean {
-  const { box: [w, s, e, n], dy, bands } = indexOf(ring);
-  // (A spot that is not a number is never inside, as before.)
-  if (!(x >= w && x <= e && y >= s && y <= n)) return false;
-  const edges = bands[Math.min(BANDS - 1, Math.max(0, Math.floor((y - s) / dy)))]!;
-  let inside = false;
-  for (let k = 0; k < edges.length; k++) {
-    const i = edges[k]!;
-    const j = i === 0 ? ring.length - 1 : i - 1;
-    const [xi, yi] = ring[i]!;
-    const [xj, yj] = ring[j]!;
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/** Whether an area holds a point (as core/sources/area.ts, faster for many points). Longitudes may be a turn off. */
-export function holds(area: Area, lon: number, lat: number): boolean {
-  if (area.world) return true;
-  for (const r of area.rings) if (inRing(r, lon, lat) || inRing(r, lon + 360, lat) || inRing(r, lon - 360, lat)) return true;
-  return false;
-}
+/** Whether an area holds a point (core/sources/area.ts). Longitudes may be a turn off. */
+export const holds = (area: Area, lon: number, lat: number): boolean => areaContains(area, lon, lat);
 
 // ---------------------------------------------------------------------------
 // Choosers.
@@ -185,13 +133,17 @@ export const hasGap = (m: SourceMask): boolean => m.data.includes(NONE);
 export function regionBoxes(m: SourceMask): Map<string, Box> {
   const [x0, y0, x1, y1] = m.merc;
   const out = new Map<string, Box>();
+  // Each column's and row's edges, worked out once (task 15, Dec 11: once per square, they took
+  // most of a globe frame's time while moving; the same numbers).
+  const lons = Float64Array.from({ length: m.width + 1 }, (_, i) => toLon(x0 + (i / m.width) * (x1 - x0)));
+  const lats = Float64Array.from({ length: m.height + 1 }, (_, j) => toLat(y0 + (j / m.height) * (y1 - y0)));
   for (let j = 0; j < m.height; j++) {
     for (let i = 0; i < m.width; i++) {
       const k = m.data[j * m.width + i]!;
       if (k === NONE) continue;
       const id = m.ids[k]!;
-      const w = toLon(x0 + (i / m.width) * (x1 - x0)), e = toLon(x0 + ((i + 1) / m.width) * (x1 - x0));
-      const n = toLat(y0 + (j / m.height) * (y1 - y0)), s = toLat(y0 + ((j + 1) / m.height) * (y1 - y0));
+      const w = lons[i]!, e = lons[i + 1]!;
+      const n = lats[j]!, s = lats[j + 1]!;
       const b = out.get(id);
       if (!b) out.set(id, [w, s, e, n]);
       else { if (w < b[0]) b[0] = w; if (s < b[1]) b[1] = s; if (e > b[2]) b[2] = e; if (n > b[3]) b[3] = n; }

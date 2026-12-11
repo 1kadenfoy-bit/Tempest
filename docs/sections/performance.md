@@ -40,7 +40,13 @@ weather, with his own setup. Add one of these to the address:
   shadows, the night side, Auto by area, the weather files, the time chart,
   the details) as busy time on the main processor, and downloads and holds
   as waits. `app/perf/frame-timing.ts` times each map frame from the outside
-  (the whole frame, MapLibre's drawing, each of the app's drawing layers);
+  (the whole frame, MapLibre's drawing, each of the app's drawing layers),
+  and since Dec 11 (task 15) the parts before the drawing: "Frame: queued
+  work (camera, gestures)" (camera moves, and every "the map moved" listener
+  of the app, which MapLibre runs inside its frame), "…: style update",
+  "…: camera", "…: which map pieces cover the view" (with "…: map pieces for
+  <source>" for each source), "…: terrain pieces for 3D" and "…: label
+  placement";
   the glow is timed in `app/map/bloom.ts` ("Frame: glow"; until Dec 11 it
   was "Frame: glow copy", a copy of each frame back to the processor). The graphics chip's own time
   cannot be read on the phone: it shows only where the processor waits for it.
