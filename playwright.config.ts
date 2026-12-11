@@ -27,9 +27,7 @@ export default defineConfig({
     command: `npx vite preview --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     reuseExistingServer: true,
-    // Longer than the longest wait inside a test (the pin's live forecast: up
-  // to 90 s on a slow runner), so a slow answer fails as a wait, not as a
-  // cut-off test.
-  timeout: 150_000,
+    // How long the preview server may take to start.
+    timeout: 150_000,
   },
 });

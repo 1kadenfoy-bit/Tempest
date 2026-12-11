@@ -1,3 +1,4 @@
+// Area: data
 import { expect, test, upTo } from './fixtures';
 
 // Mt Seymour area.

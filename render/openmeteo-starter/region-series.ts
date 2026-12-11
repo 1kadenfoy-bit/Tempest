@@ -1,7 +1,7 @@
 // Read one variable for one box across a run's valid times, using the starter
-// library's partial-read file reader, and sample it at a point. Used by the M0
-// region-file spike (docs/spikes/08-region-file.md); a candidate for the M3
-// saved-area path.
+// library's partial-read file reader, and sample it at a point. Used only by
+// the phone test page (app/spike/main.ts) for the M0 region-file spike
+// (docs/spikes/08-region-file.md); saved areas took another path.
 import { GridFactory, defaultOmProtocolSettings, domainOptions, getProtocolInstance } from '@openmeteo/weather-map-layer';
 
 export type BBox = [west: number, south: number, east: number, north: number];

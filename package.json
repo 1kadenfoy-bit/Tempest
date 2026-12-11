@@ -40,6 +40,7 @@
     "@mapbox/point-geometry": "1.1.0",
     "@mapbox/vector-tile": "3.0.0",
     "@maplibre/vt-pbf": "4.3.3",
+    "@openmeteo/file-reader": "0.0.21",
     "@openmeteo/weather-map-layer": "0.3.2",
     "@photostructure/tz-lookup": "11.8.0",
     "@protomaps/basemaps": "5.7.2",

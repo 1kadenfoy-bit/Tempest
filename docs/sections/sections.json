@@ -1,5 +1,5 @@
 {
-  "$comment": "Which files belong to which area (docs/sections/README.md). Read by tools/check-section.mjs (npm run check:section -- <area>) and tools/test-plan.mjs, to run the browser tests of every area a branch changes. Since Nov 27 one chat per round may change any area's files (docs/working.md); it reads each area's guide and Kaden's rules first. design/ is Kaden's and nobody edits it. Patterns: * is any characters but /, ** is any depth.",
+  "$comment": "Which files belong to which area (docs/sections/README.md). Read by tools/check-section.mjs (npm run check:section -- <area>) and tools/test-plan.mjs, to run the browser tests of every area a branch changes. Since Nov 27 one chat per round may change any area's files (docs/working.md); it reads each area's guide and Kaden's rules first. design/ is Kaden's and nobody edits it. Browser test files are not listed here: each names its area(s) on its first line (// Area: weather), read by tools/lib/sections.mjs, so a new test needs no edit here. Patterns: * is any characters but /, ** is any depth.",
   "sections": {
     "maps": {
       "title": "Maps",
@@ -19,8 +19,6 @@
         "adapters/bc-geonames/**",
         "adapters/openmeteo-geocoding/**",
         "public/tiles/**",
-        "e2e/3d.spec.ts",
-        "e2e/search.spec.ts",
         "docs/reports/maps-*/**",
         "docs/handoffs/maps/**",
         "docs/reports/3d/**",
@@ -39,11 +37,8 @@
         "app/map/freezing-line.ts",
         "app/map/wind-field.ts",
         "app/map/image-frames.ts",
-        "app/map/source-border.ts"
-      ],
-      "specs": [
-        "e2e/3d.spec.ts",
-        "e2e/search.spec.ts"
+        "app/map/source-border.ts",
+        "tools/lib/sections.mjs"
       ]
     },
     "interface": {
@@ -61,11 +56,7 @@
         "index.html",
         "public/icon*",
         "public/_headers",
-        "e2e/shell.spec.ts",
         "e2e/shell.spec.ts-snapshots/**",
-        "e2e/settings.spec.ts",
-        "e2e/summary.spec.ts",
-        "e2e/details.spec.ts",
         "docs/reports/interface-*/**",
         "docs/handoffs/interface/**",
         "docs/reports/summary/**",
@@ -73,15 +64,7 @@
         "app/notify/**",
         "app/alerts/**",
         "core/alerts/**",
-        "adapters/eccc-alerts/**",
-        "e2e/alerts.spec.ts"
-      ],
-      "specs": [
-        "e2e/shell.spec.ts",
-        "e2e/settings.spec.ts",
-        "e2e/summary.spec.ts",
-        "e2e/details.spec.ts",
-        "e2e/alerts.spec.ts"
+        "adapters/eccc-alerts/**"
       ]
     },
     "weather": {
@@ -109,18 +92,7 @@
         "adapters/eccc-radar/**",
         "adapters/eccc-swob/**",
         "adapters/avcan-weather/**",
-        "e2e/temperature.spec.ts",
-        "e2e/wind.spec.ts",
-        "e2e/radar.spec.ts",
-        "e2e/stations.spec.ts",
-        "e2e/globe.spec.ts",
-        "e2e/everywhere.spec.ts",
-        "e2e/borders.spec.ts",
         "e2e/borders-zoom.ts",
-        "e2e/borders-zoom-temperature.spec.ts",
-        "e2e/borders-zoom-wind.spec.ts",
-        "e2e/borders-zoom-precipitation.spec.ts",
-        "e2e/layers-area.spec.ts",
         "docs/reports/weather-*/**",
         "docs/handoffs/weather/**",
         "docs/reports/stations/**",
@@ -139,35 +111,16 @@
         "adapters/eccc-geomet/raqdps*",
         "adapters/eccc-geomet/geotiff*",
         "adapters/eccc-geomet/fixtures/raqdps*",
+        "adapters/eccc-geomet/fixtures/*RAQDPS*",
         "adapters/avalanche-org/**",
         "public/ates/**",
         "tools/ates-index.mjs",
-        "e2e/avalanche.spec.ts",
-        "e2e/ates.spec.ts",
-        "e2e/air-quality.spec.ts",
         "e2e/avalanche-test-photo.png",
         "docs/reports/safety-*/**",
         "docs/handoffs/safety/**",
         "docs/reports/air-quality/**",
         "docs/reports/ates/**",
         "docs/reports/avalanche/**"
-      ],
-      "specs": [
-        "e2e/temperature.spec.ts",
-        "e2e/wind.spec.ts",
-        "e2e/globe.spec.ts",
-        "e2e/everywhere.spec.ts",
-        "e2e/borders.spec.ts",
-        "e2e/borders-zoom.ts",
-        "e2e/borders-zoom-temperature.spec.ts",
-        "e2e/borders-zoom-wind.spec.ts",
-        "e2e/borders-zoom-precipitation.spec.ts",
-        "e2e/layers-area.spec.ts",
-        "e2e/radar.spec.ts",
-        "e2e/stations.spec.ts",
-        "e2e/avalanche.spec.ts",
-        "e2e/ates.spec.ts",
-        "e2e/air-quality.spec.ts"
       ]
     },
     "effects": {
@@ -179,14 +132,9 @@
         "app/effects/**",
         "app/effects-lab/**",
         "effects.html",
-        "e2e/effects.spec.ts",
         "docs/reports/effects-*/**",
         "docs/handoffs/effects/**",
         "docs/wishes/effects.md"
-      ],
-      "specs": [
-        "e2e/effects.spec.ts",
-        "e2e/globe.spec.ts"
       ]
     },
     "data": {
@@ -215,32 +163,12 @@
         "tools/record/**",
         "tools/build-satellite.py",
         "public/satellite/**",
-        "e2e/offline.spec.ts",
-        "e2e/models.spec.ts",
-        "e2e/consistency.spec.ts",
-        "e2e/requests.spec.ts",
-        "e2e/signal.spec.ts",
-        "e2e/new-run.spec.ts",
-        "e2e/save-interrupted.spec.ts",
-        "e2e/update.spec.ts",
         "e2e/readings.ts",
         "e2e/save-area.ts",
         "tools/stamp-sw.ts",
         "docs/reports/data-*/**",
         "docs/handoffs/data/**",
-        "docs/wishes/data.md",
-        "e2e/auto-area.spec.ts"
-      ],
-      "specs": [
-        "e2e/offline.spec.ts",
-        "e2e/models.spec.ts",
-        "e2e/consistency.spec.ts",
-        "e2e/requests.spec.ts",
-        "e2e/signal.spec.ts",
-        "e2e/new-run.spec.ts",
-        "e2e/save-interrupted.spec.ts",
-        "e2e/update.spec.ts",
-        "e2e/auto-area.spec.ts"
+        "docs/wishes/data.md"
       ]
     },
     "performance": {
@@ -250,13 +178,9 @@
         "app/perf/**",
         "core/perf/**",
         "tools/perf/**",
-        "e2e/perf.spec.ts",
         "docs/reports/performance/**",
         "docs/handoffs/performance/**",
         "docs/wishes/performance.md"
-      ],
-      "specs": [
-        "e2e/perf.spec.ts"
       ]
     }
   },
@@ -284,7 +208,6 @@
       "e2e/pace.ts",
       "e2e/durations.json",
       "tools/test-plan.mjs",
-      "e2e/phone-tests.spec.ts",
       "app/spike/**",
       "spike.html",
       "tools/check-section.mjs",
@@ -306,7 +229,11 @@
       "docs/reports/m*/**",
       "docs/working.md",
       "docs/testing.md",
-      "docs/tasks/**"
+      "docs/tasks/**",
+      "tools/lib/sections.mjs",
+      "tools/sections.test.ts",
+      "tools/durations.mjs",
+      "tools/lib/sections.d.mts"
     ]
   },
   "nobody": [

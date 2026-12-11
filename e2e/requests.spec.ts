@@ -1,3 +1,4 @@
+// Area: data
 import { expect, reportDir, pickLayer, test, type BrowserContext, type Page, type Request } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { nextRunPossibleAt } from '../core/time/run-schedule';

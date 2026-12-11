@@ -1,3 +1,4 @@
+// Area: interface
 import { expect, test, type Page } from './fixtures';
 
 // Mt Seymour area, where the v8 screens place "You · 1,180 m".

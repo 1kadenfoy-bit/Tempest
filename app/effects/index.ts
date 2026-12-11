@@ -19,7 +19,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { CloudLayer, type CloudSheet } from '../../render/effects/cloud-layer';
 import { WindParticlesLayer } from '../../render/effects/wind-particles-layer';
-import { shapeWind } from '../effects-lab/synthetic-wind';
+import { shapeWind } from './shape-wind';
 import type { MercatorWind } from '../map/wind-field';
 import { PX_PER_KMH, WIND_LOOK, zoomScale } from './wind-look';
 import { TERRAIN_3D_SOURCE } from '../map/terrain';

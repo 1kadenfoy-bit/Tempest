@@ -1,3 +1,4 @@
+// Area: data
 import type { Page } from '@playwright/test';
 import { expect, pickLayer, test } from './fixtures';
 import { HOME, YOU, dragChart, jump, readings, settled, steady, type MapHandle } from './readings';

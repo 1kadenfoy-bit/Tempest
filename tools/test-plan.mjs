@@ -20,14 +20,15 @@ import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { loadSections, ownersOf, specFiles, specsOf } from './lib/sections.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.join('=') || true]; }));
 const sh = (cmd) => { try { return execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 
-const files = readdirSync('e2e').filter((f) => f.endsWith('.spec.ts') && !f.startsWith('zz-')).map((f) => `e2e/${f}`).sort();
+const files = specFiles().filter((f) => !f.startsWith('e2e/zz-'));
 const durations = JSON.parse(readFileSync('e2e/durations.json', 'utf8')).seconds;
 const secs = (f) => durations[f] ?? 60;
-const cfg = JSON.parse(readFileSync('docs/sections/sections.json', 'utf8'));
+const cfg = loadSections();
 
 // 1. Last run's failures, as test files (a test's id starts with the hash of its file's path under e2e/).
 const failedIds = new Set();
@@ -42,8 +43,6 @@ const fileId = (f) => createHash('sha1').update(f.replace(/^e2e\//, '')).digest(
 const failedFiles = new Set(files.filter((f) => [...failedIds].some((id) => id.startsWith(`${fileId(f)}-`))));
 
 // 2. Areas this branch changed.
-const toRegex = (glob) => new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '@@').replace(/\*/g, '[^/]*').replace(/@@/g, '.*')}$`);
-const matches = (file, globs) => (globs ?? []).some((g) => toRegex(g).test(file));
 const base = args.base ?? (sh('git merge-base HEAD origin/main') || sh('git merge-base HEAD main'));
 const changed = [
   ...(base ? sh(`git diff --name-only ${base}`).split('\n') : []),
@@ -55,8 +54,8 @@ const inert = (f) => /^docs\//.test(f) || /\.md$/.test(f) || /^design\//.test(f)
 for (const f of changed) {
   if (inert(f)) continue;
   if (files.includes(f)) { changedFiles.add(f); continue; }
-  const areas = Object.values(cfg.sections).filter((s) => matches(f, s.paths) && !matches(f, s.except));
-  if (areas.length) for (const s of areas) for (const spec of s.specs) changedFiles.add(spec);
+  const areas = ownersOf(f, cfg);
+  if (areas.length) for (const a of areas) for (const spec of specsOf(a)) changedFiles.add(spec);
   // A shared file, or one no area lists: every test may read it.
   else for (const spec of files) changedFiles.add(spec);
 }

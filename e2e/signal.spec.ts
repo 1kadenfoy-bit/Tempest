@@ -1,3 +1,4 @@
+// Area: data
 import { expect, test, type Browser, type BrowserContext, type Page, type Route } from './fixtures';
 import { HOME, YOU, settled, steady } from './readings';
 import { RECORDED_HOSTS, useRecordedWeather } from './recorded';

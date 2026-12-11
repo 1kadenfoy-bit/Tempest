@@ -1,3 +1,4 @@
+// Area: weather
 // Layers outside their area (docs/tasks/globe.md, task 10; Interface rule 34).
 // Each layer and overlay asks its sources only inside their declared areas
 // (core/sources, task 2). Elsewhere it draws nothing and asks nothing: radar,

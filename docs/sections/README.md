@@ -10,9 +10,12 @@ its files and its tests.
   its rules. Read the ones for the areas your task touches, with Kaden's rules
   for them (`docs/wishes/<area>.md`).
 - **[`sections.json`](sections.json):** which files belong to which area.
-  `npm run check:section -- <area>` uses it to run that area's browser tests
-  and those of every area whose files changed; it also tells whether two
-  chats at once would clash. Files under `shared` (the app's start, shared
+  Browser test files are not listed there: each names its area(s) on its
+  first line (`// Area: weather`, or `shared`). `npm run check:section -- <area>`
+  uses both (through `tools/lib/sections.mjs`) to run that area's browser tests
+  and those of every area whose files changed, and lists the other chats'
+  open branches and the files they share with yours. `tools/sections.test.ts`
+  fails when a file has no owner. Files under `shared` (the app's start, shared
   state, the layer template, the variable list, units, packages, settings,
   the docs) belong to no area: change them when the task needs it and say why
   in the pull request.

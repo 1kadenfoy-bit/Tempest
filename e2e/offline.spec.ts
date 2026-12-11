@@ -1,3 +1,4 @@
+// Area: data
 import { expect, pickLayer, test, upTo } from './fixtures';
 import { startSaving } from './save-area';
 

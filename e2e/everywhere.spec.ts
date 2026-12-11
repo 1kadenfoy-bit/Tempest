@@ -1,3 +1,4 @@
+// Area: weather
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { HOME, YOU, jump, settled } from './readings';

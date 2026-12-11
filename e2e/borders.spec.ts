@@ -1,3 +1,4 @@
+// Area: weather
 // Model borders, the zoom glitch and the source menus (Kaden, Dec 5, 2026).
 //
 // Auto fills every spot from the best source that reaches it and draws a

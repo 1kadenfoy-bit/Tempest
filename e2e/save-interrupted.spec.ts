@@ -1,3 +1,4 @@
+// Area: data
 import { expect, test, type Page, type Route, upTo } from './fixtures';
 import { startSaving, stored } from './save-area';
 
