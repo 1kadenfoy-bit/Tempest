@@ -41,7 +41,8 @@ weather, with his own setup. Add one of these to the address:
   the details) as busy time on the main processor, and downloads and holds
   as waits. `app/perf/frame-timing.ts` times each map frame from the outside
   (the whole frame, MapLibre's drawing, each of the app's drawing layers);
-  the glow's copy is timed in `app/map/bloom.ts`. The graphics chip's own time
+  the glow is timed in `app/map/bloom.ts` ("Frame: glow"; until Dec 11 it
+  was "Frame: glow copy", a copy of each frame back to the processor). The graphics chip's own time
   cannot be read on the phone: it shows only where the processor waits for it.
   For each freeze over 0.1 s the recorder lists what ran inside it, and how
   much of it the stopwatch covers ("untimed" is the browser's own work or a
