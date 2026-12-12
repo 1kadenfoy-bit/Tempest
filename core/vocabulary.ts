@@ -23,6 +23,8 @@ export const VOCABULARY = {
   cloud_cover_high: { unit: '%', meaning: 'Share of the sky covered by high cloud (above about 6 km), for the hour' },
   pm2_5: { unit: 'µg/m³', meaning: 'Fine particles (PM2.5) near the ground, from every source, for the hour' },
   pm2_5_smoke: { unit: 'µg/m³', meaning: 'Fine particles (PM2.5) near the ground from wildfire smoke only, for the hour' },
+  uv_index: { unit: 'index', meaning: 'UV index at the model’s own ground with the forecast clouds, for the hour (WHO scale, 0 to 11+)' },
+  uv_index_clear_sky: { unit: 'index', meaning: 'UV index at the model’s own ground if the sky were clear, for the hour' },
 } as const;
 
 /** The temperature profile: temperature and height of each pressure level. */

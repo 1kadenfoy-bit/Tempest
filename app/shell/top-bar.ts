@@ -9,6 +9,7 @@ import { segmentAt } from '../../core/time/timeline';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
+import { sun } from '../../layers/sun';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { setupNotifications } from '../notify/centre';
@@ -69,6 +70,8 @@ export function showLayer() {
   // An issued layer names its source instead of a model.
   if (S.active.id === 'avalanche') $('model-pill-label').textContent = autoOn('avalanche') ? 'Auto' : AVALANCHE_SOURCES[0]!.short;
   if (S.active.id === airQuality.id) $('model-pill-label').textContent = autoOn(airQuality.id) ? 'Auto' : S.air.short();
+  // The Sun layer's UV comes from one model.
+  if (S.active === sun) $('model-pill-label').textContent = autoOn(sun.id) ? 'Auto' : 'GFS';
   // The Map layer names the map's source (Protomaps, or the satellite picture's maker).
   if (S.active.mapOnly) $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
   document.body.dataset.layer = S.active.id;
@@ -102,6 +105,13 @@ export function renderRunAge() {
     $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
     $('run-age').textContent = mapAgeLine();
     $('run-age').dataset.stale = 'false';
+    return;
+  }
+  if (S.active === sun) {
+    const a = S.sun.ageLine();
+    $('model-pill-label').textContent = autoOn(sun.id) ? 'Auto' : 'GFS';
+    $('run-age').textContent = a.text;
+    $('run-age').dataset.stale = String(a.stale);
     return;
   }
   if (S.active.id === airQuality.id) {
@@ -213,6 +223,7 @@ layerBtn.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#run-age') && S.active.frames && radarError) { void app.loadRadarFrames(true); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === 'avalanche' && S.avy.needsRetry()) { S.avy.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === airQuality.id && S.air.needsRetry()) { S.air.retry(); return; }
+  if ((e.target as HTMLElement).closest('#run-age') && S.active === sun && S.sun.needsRetry()) { S.sun.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && document.body.dataset.run === 'error') { void app.loadRun(); return; }
   if (isOpenFrom(layerBtn)) { closePanel(); return; }
   openPanel({
@@ -274,6 +285,13 @@ modelBtn().addEventListener('click', () => {
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id), elsewhere: src.id === 'sentinel-2-cloudless' && !satelliteOnScreen() },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
+    return;
+  }
+  if (layer === sun) {
+    // The UV: one model, listed so the button always has a menu (the radar menu's form; no v8 design).
+    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+      { id: 'gfs-uv', label: 'NOAA GFS', detail: 'UV index with clouds and clear sky · 13 km · 16 days', age: S.sun.ageLine().text, current: !autoOn(layer.id) },
+    ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); }), 'The only model in the app’s set that forecasts the UV. Sun and moon times are worked out on the phone.') });
     return;
   }
   if (layer.frames) {
