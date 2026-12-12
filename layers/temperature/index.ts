@@ -232,6 +232,7 @@ function weekDay(pin: PinData, dayStart: Date, dayEnd: Date): string | null {
 export const temperature: LayerSlots = {
   id: 'temperature',
   title: 'Temperature',
+  profile: true,
   swatches: [temperatureGradient()],
   pinNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...SURFACE],
   saveNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...SURFACE],

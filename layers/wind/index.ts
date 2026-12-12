@@ -175,6 +175,7 @@ function legend(doc: Document): HTMLElement {
 export const wind: LayerSlots = {
   id: 'wind',
   title: 'Wind',
+  profile: true,
   swatches: [windGradient()],
   pinNeeds: WIND_NEEDS,
   saveNeeds: WIND_NEEDS,

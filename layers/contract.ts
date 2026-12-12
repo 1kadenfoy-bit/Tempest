@@ -90,6 +90,19 @@ export interface LayerSlots extends DetailSlots {
    * `windowHours`, and Play loops over the last `loopHours`.
    */
   frames?: { windowHours: number; loopHours: number; stepMinutes: number } | undefined;
+  /**
+   * Its data is issued by its own source and loaded by its own part of the app
+   * (avalanche bulletins, air quality): no model run, no model series at the
+   * pin, no "outside the model" hand-off. The shell asks this instead of the
+   * layer's name (Dec 11, 2026).
+   */
+  ownData?: boolean | undefined;
+  /**
+   * Read at the terrain from the models' pressure-level profiles (temperature,
+   * wind): a model without profiles shows its own surface values instead,
+   * labelled as such.
+   */
+  profile?: boolean | undefined;
 }
 
 // ---- Point details (M5): the standard cards, in the fixed order --------------

@@ -46,6 +46,7 @@ These keep the checks meaning what they say, whichever chat ran last.
 - **One read path** for live and saved data. Offline is not a separate mode.
 - **One time cursor** for the whole app.
 - **Layers never import each other.** A layer is one folder that fills the template's slots.
+- **The shell asks a layer's traits, not its name** (`mapOnly`, `frames`, `ownData`, `profile` in `layers/contract.ts`). New code adds a trait rather than another `id === '…'` check.
 - **No interface without two real implementations.** Write the first one concretely; extract the contract when the second exists.
 - **Core logic has no UI code** and runs in unit tests without a browser.
 - **Rendering sits behind one seam**, so the starter library can be replaced. It is GPL-2.0; keep it isolated.

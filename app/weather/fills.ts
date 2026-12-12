@@ -669,7 +669,7 @@ async function updateFillsUntimed(moving = false) {
   hideRadar();
   // Avalanche: issued bulletins, not model grids; the weather fills step aside. The Map layer: no weather at all.
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());
-  if (S.active.id === 'avalanche' || S.active.id === airQuality.id || S.active.mapOnly) {
+  if (S.active.ownData || S.active.mapOnly) {
     windLayer.visible = false;
     setShownPlan(null);
     if (S.active.mapOnly) mapEdge();

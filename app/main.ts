@@ -176,7 +176,7 @@ function renderReadout() {
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
   // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
   const p = S.pin.get();
-  const outside = p && !S.active.frames && !S.active.mapOnly && S.active.id !== airQuality.id && S.active.id !== 'avalanche' ? handOutside(S.active, p.lng, p.lat) : null;
+  const outside = p && !S.active.frames && !S.active.mapOnly && !S.active.ownData ? handOutside(S.active, p.lng, p.lat) : null;
   // No longer asked for (the service refused, Data rule 1): no spinning wheel; the time line says why.
   S.pin.setReadout(outside ? { value: `Outside ${MODEL_SPECS[outside].label}` } : seriesRetry.stopped && !S.series && r.value === '…' ? { value: '' } : r);
   // The run the readout and chart read at the cursor, for tests (e2e/new-run.spec.ts: never two runs at once).
@@ -393,7 +393,7 @@ S.map.on('load', () => {
   addFreezingLineLayers(firstLabel);
   S.avy.addLayers(underShading, firstLabel);
   S.air.addLayers(underShading, firstLabel);
-  if (S.active.id === 'avalanche' || S.active.id === airQuality.id) void updateFills();
+  if (S.active.ownData) void updateFills();
   S.threeD.apply({ terrain: S.prefs.terrain3d, buildings: buildingsOk() && S.prefs.buildings3d }, false);
   radarBefore(firstLabel);
   // Clouds and 3D wind streaks (Effects), drawn only while their Map panel switch is on.

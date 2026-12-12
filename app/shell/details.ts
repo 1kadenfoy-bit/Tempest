@@ -11,7 +11,6 @@ import { windowRange } from '../../core/time/window';
 import { formatRunAge } from '../../core/time/run-age';
 import { formatElevation } from '../../core/units/format';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
-import { airQuality } from '../../layers/air-quality';
 import { renderCard } from './cards';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
@@ -69,9 +68,9 @@ function renderDetailsUntimed() {
     : pinSegs[0] ? label(pinSegs[0].model) : S.run ? modelForMapModel(S.run.model)?.label ?? S.run.model : '';
   const elev = p.elevation === null ? '' : ` · ${formatElevation(p.elevation)}`;
   // A model without height data on temperature or wind (ECMWF IFS, picked by hand): said here too (Dec 5).
-  const plainHere = (S.active.id === 'temperature' || S.active.id === 'wind') && pinSegs.some((x) => REGISTRY[x.model as ModelId] && !REGISTRY[x.model as ModelId].profile);
+  const plainHere = !!S.active.profile && pinSegs.some((x) => REGISTRY[x.model as ModelId] && !REGISTRY[x.model as ModelId].profile);
   // A model picked by hand that does not reach the pin: no run is read there.
-  const outside = !S.active.frames && !S.active.mapOnly && S.active.id !== airQuality.id && S.active.id !== 'avalanche' ? handOutside(S.active, p.lng, p.lat) : null;
+  const outside = !S.active.frames && !S.active.mapOnly && !S.active.ownData ? handOutside(S.active, p.lng, p.lat) : null;
   const modelLine = outside ? `Outside ${REGISTRY[outside].label} · it covers ${areaOf(outside).name}` : `${model}${plainHere ? ' · no terrain detail' : ''} · ${runText}${elev}`;
   // The map's models where it shows more than one (Auto at a border), or where a model picked by hand ends.
   const mapNote = plan ? placeNote(plan, shownBox(), S.active.id, sidesOnScreen()) : '';
@@ -83,7 +82,7 @@ function renderDetailsUntimed() {
   // Radar is observed and an avalanche bulletin is issued: their own lines only (no model, run or bands of the app's).
   // The Map layer: where the map comes from, and the pin's height.
   const footLines = S.active.mapOnly ? [mapSourceLine(), ...(p.elevation === null ? [] : [`Elevation ${formatElevation(p.elevation)}`])]
-    : S.active.frames || S.active.id === 'avalanche' || S.active.id === airQuality.id ? extra : [...own, modelLine, ...mapLine, ...after, `Elevation bands approximate (${bands.region})`];
+    : S.active.frames || S.active.ownData ? extra : [...own, modelLine, ...mapLine, ...after, `Elevation bands approximate (${bands.region})`];
   for (const text of footLines) {
     const l = document.createElement('span');
     l.textContent = text;

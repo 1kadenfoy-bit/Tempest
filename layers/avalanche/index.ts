@@ -193,6 +193,7 @@ export function settingsNote(): string {
 
 export const avalanche: LayerSlots = {
   id,
+  ownData: true,
   title,
   swatches: (['low', 'moderate', 'considerable', 'high', 'extreme'] as DangerValue[]).map((v) => DANGER_COLOURS[v]),
   pinNeeds: [],
