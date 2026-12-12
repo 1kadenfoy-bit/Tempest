@@ -160,6 +160,7 @@
         "public/recorded-sw.js",
         "recorded/**",
         "tools/record-weather.mjs",
+        "tools/recorded-weather.mjs",
         "tools/record/**",
         "tools/build-satellite.py",
         "public/satellite/**",

@@ -1,0 +1,16 @@
+{
+  "release": "recorded-default-20261128-0700",
+  "repo": "1kadenfoy-bit/Tempest",
+  "files": [
+    {
+      "file": "bodies.bin",
+      "bytes": 103416501,
+      "sha256": "66223b4a29c1f0b176285c7e92ebb9b798b2a8409fbba81dbf87fd9786b0d91d"
+    },
+    {
+      "file": "bodies-2.bin",
+      "bytes": 2609226,
+      "sha256": "179bc0b0865eab58347b127fb32d715c9203e74e26a828fb8e21bddd5e92f15d"
+    }
+  ]
+}

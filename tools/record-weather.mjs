@@ -146,7 +146,8 @@ function merge() {
       added++;
     }
   }
-  if (extra.length) appendBodies(dir, index, extra);
+  // The answers change: the release named in bodies.json no longer holds them (tools/recorded-weather.mjs publish writes a new one).
+  if (extra.length) { appendBodies(dir, index, extra); rmSync(join(dir, 'bodies.json'), { force: true }); }
   writeFileSync(join(dir, 'index.json'), JSON.stringify(index.parts ? { entries, parts: index.parts } : { entries }));
   rmSync(FILL, { recursive: true, force: true });
   for (const k of refused.keys()) if (entries[k]) refused.delete(k);

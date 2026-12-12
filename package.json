@@ -8,6 +8,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "predev": "node tools/recorded-weather.mjs get",
     "dev": "vite",
     "tiles": "node tools/build-basemap.mjs --only=overview,bc-6-10-21,detail-sea-to-sky,detail-north-shore",
     "prebuild": "node tools/build-basemap.mjs --only=overview,bc-6-10-21,detail-sea-to-sky,detail-north-shore",
@@ -21,6 +22,7 @@
     "check": "npm run typecheck && npm run lint && npm run test && npm run build && npm run screenshots",
     "check:section": "node tools/check-section.mjs",
     "weather:record": "node tools/record-weather.mjs",
+    "weather:get": "node tools/recorded-weather.mjs get",
     "tiles:all": "node tools/build-basemap.mjs",
     "screenshots:failed": "playwright test --trace off --last-failed",
     "test:plan": "node tools/test-plan.mjs"

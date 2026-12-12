@@ -130,7 +130,9 @@ tests stayed red until the Nov 28 recording.
    the recorder. Live-weather tests run on the set too. A check that fails
    does not stop its test while recording (it is "soft"), so the test still
    asks for everything it reads; the failures are listed;
-3. the merge into `recorded/<set>/`, each body kept once, and a report: the
+3. the merge into `recorded/<set>/`, each body kept once (the answer files
+   then go in a GitHub release, `bodies.json` names it: `docs/sections/data.md`,
+   "Where a set's files live"), and a report: the
    size (on disk and in git), what the servers refused (not recorded), and
    whether a model's newer run came out during the recording (which would mix
    two runs: record again).

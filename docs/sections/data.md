@@ -87,9 +87,18 @@ The Data area keeps the recorded sets.
   bigger.
 - **The "world" set** (Dec 4, globe task 6): Zermatt and Aspen, for Auto by area outside BC (`e2e/auto-area.spec.ts`) and layers outside their area (`e2e/layers-area.spec.ts`, which needs no new answers). Recorded on GitHub with the workflow's `spots`, `layers` and `tests` inputs: `spots=zermatt,aspen`, `layers=precipitation,temperature,wind`, `tests=e2e/auto-area.spec.ts`. A test picks it with `test.use({ weather: 'world' })`; the dev server with `?weather=world`.
 - **The "everywhere" set** (Dec 4, globe task 8): Seymour, then zoomed out to North America and across the 180° line, for `e2e/everywhere.spec.ts`. Recorded on GitHub with `spots=seymour`, `layers=precipitation,temperature,wind`, `tests=e2e/everywhere.spec.ts` (12.6 MB). Zoomed out (below zoom 4) the map reads the model's own surface values from the map files on a coarse grid (`adapters/openmeteo-maps/surface-field.ts`, 64 kB blocks for wide boxes), never the point service.
-- **Size:** keep sets to tens of MB. A set is stored in the repository for
-  good, so replace sets rarely. The recorder reports the size and stops over
-  120 MB on disk (`--max-mb=`; Kaden, Nov 28: a set covering every test is about 110 MB, 75 MB in git).
+- **Where a set's files live** (Kaden, Dec 11, 2026): `meta.json`,
+  `index.json` and `bodies.json` are in git; the answers' bytes
+  (`bodies*.bin`) are GitHub release files, one release per set, named in
+  `bodies.json` with each file's size and checksum. `npm run weather:get`
+  (`tools/recorded-weather.mjs`) fetches what is missing or outdated; it runs
+  by itself before `npm run dev` and before the browser tests. The Record
+  weather workflow uploads a new set's files (`publish`); the "Recorded
+  weather files" workflow uploads any a release lacks. Sets recorded before
+  Dec 11 also stay in git's history; nothing was rewritten.
+- **Size:** keep sets to tens of MB; each download costs every machine that
+  runs the tests. The recorder reports the size and stops over 120 MB on disk
+  (`--max-mb=`; Kaden, Nov 28: a set covering every test is about 110 MB).
 
 ## Rules for this area
 
