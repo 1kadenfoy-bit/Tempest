@@ -230,15 +230,15 @@ test('the pencil: draw a route along the trails, undo, and finish it', async ({ 
     await page.mouse.click(at.x + 10, at.y + 6);
     await page.waitForTimeout(500);
   }
-  await idle(page);
-  const onTrail = await page.evaluate(() => {
+  // Polled rather than waiting for the map's next idle: the dots may be drawn before the wait begins, and then no idle follows.
+  const onTrail = () => page.evaluate(() => {
     const m = (window as unknown as Win).tempestMap;
     return m.queryRenderedFeatures({ layers: ['route-point-dots'] }).map((f) => {
       const p = m.project(f.geometry.coordinates as [number, number]);
       return m.queryRenderedFeatures([[p.x - 2, p.y - 2], [p.x + 2, p.y + 2]], { layers: ['trails', 'roads_other'] }).length > 0;
     });
   });
-  expect(onTrail).toEqual([true, true]);
+  await expect.poll(onTrail, { timeout: 30_000 }).toEqual([true, true]);
   // The route so far, live (Kaden, Dec 12; it said only "1 km so far" before): distance, climb, descent and time.
   const stat = (label: string) => card.locator('.route-stat', { hasText: label }).locator('.route-stat-value');
   await expect(stat('Up')).toHaveText(/^[\d,]+ m$/);
