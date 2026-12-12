@@ -1,0 +1,36 @@
+name: Recorded weather files
+
+# Recorded weather's answer files (recorded/<set>/bodies*.bin) live in GitHub
+# release files, not in git (Kaden, Dec 11, 2026: each new recording added
+# about 100 MB to the repository for good). recorded/<set>/bodies.json names
+# each set's release; tools/recorded-weather.mjs fetches the files before the
+# tests and the dev server need them. This puts any file a release lacks into
+# it, from the copy in this commit: once, for the sets recorded before the
+# change, and again by hand if a release is ever lost. New recordings are
+# uploaded by the Record weather workflow itself.
+on:
+  push:
+    branches: [main]
+    paths: ['recorded/*/bodies.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recorded-weather-files
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Put each set's files in its release, where missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/recorded-weather.mjs upload

@@ -98,6 +98,7 @@ Node 22.12 or newer.
 | Dev server on recorded weather (same weather every time, no server limits) | `npm run dev`, then open `/?weather=recorded` |
 | An area's checks before the pull request (typecheck, lint, unit tests, that area's browser tests on recorded weather; areas in `docs/sections/sections.json`) | `npm run check:section -- <area>` |
 | Record a new weather set into `recorded/` (Data section) | `npm run weather:record -- --set=<name>` |
+| Fetch the recorded weather's answer files (GitHub release files named in `recorded/<set>/bodies.json`); runs by itself before `dev` and the browser tests | `npm run weather:get` |
 | Base map pieces the tests use (overview, North Shore piece, Sea to Sky detail) into `public/tiles`; skips files present; also runs before `build` | `npm run tiles` |
 | Base map for all of BC (about 680 MB in 28 files; the Pages publish runs this) | `npm run tiles:all` |
 | Unit tests (Vitest, no browser) | `npm test` |

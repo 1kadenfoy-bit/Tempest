@@ -11,6 +11,9 @@ export default defineConfig({
   timeout: 150_000,
   expect: { timeout: 30_000 },
   reporter: [['list']],
+  // Recorded weather's answer files come from GitHub release files, fetched
+  // here when missing (tools/recorded-weather.mjs).
+  globalSetup: './tools/recorded-weather.mjs',
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 390, height: 844 },

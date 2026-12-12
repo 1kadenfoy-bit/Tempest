@@ -20,7 +20,7 @@ on:
         description: What the day holds, in a few words (e.g. "Snow to 600 m, strong outflow")
         default: ''
       max_mb:
-        description: Stop if the set is bigger than this many MB (it is stored in git for good)
+        description: Stop if the set is bigger than this many MB (its answer files go in a release, its index in git)
         default: '120'
       spots:
         description: The tour's places (tools/record/tour.spec.ts), comma-separated
@@ -66,6 +66,9 @@ jobs:
         run: npm run tiles
       - name: Browser
         run: npx playwright install --with-deps chromium
+      # When adding to a set that exists, its answer files (GitHub release files, tools/recorded-weather.mjs).
+      - name: Recorded weather files
+        run: npm run weather:get
       - name: Record the tour
         run: node tools/record-weather.mjs --step=tour --set="$SET" --description="$DESCRIPTION" --spots="$SPOTS" --layers="$LAYERS"
         env:
@@ -152,6 +155,12 @@ jobs:
         run: |
           node tools/record-weather.mjs --step=merge --set="$SET" --max-mb=${{ inputs.max_mb }} --summary=../summary.md
           cat ../summary.md >> "$GITHUB_STEP_SUMMARY"
+      # The answer files go in a GitHub release, not in git (Kaden, Dec 11, 2026);
+      # bodies.json, committed with the set, names the release.
+      - name: Put the answer files in a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/recorded-weather.mjs publish --set="$SET"
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -161,7 +170,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add "recorded/$SET"
+          git add "recorded/$SET"  # bodies*.bin are left out (.gitignore)
           git commit -q -m "Recorded weather: $SET, $day UTC" -m "Recorded by the Record weather workflow (run ${{ github.run_id }})."
           git push -u origin "$branch"
           {

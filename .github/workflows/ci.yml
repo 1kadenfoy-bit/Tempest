@@ -81,6 +81,16 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Recorded weather's answer files live in GitHub release files
+      # (tools/recorded-weather.mjs; Kaden, Dec 11, 2026). Kept between runs
+      # until a set changes; the tests' setup fetches what is missing.
+      - uses: actions/cache@v6
+        with:
+          path: recorded/*/bodies*.bin
+          key: recorded-${{ hashFiles('recorded/*/bodies.json') }}
+      - name: Recorded weather files
+        run: npm run weather:get
+
       # The browser is kept between runs (about 110 MB); only the system
       # libraries it needs are installed each time.
       - name: Playwright version
