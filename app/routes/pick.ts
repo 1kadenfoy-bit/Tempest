@@ -120,7 +120,7 @@ export async function followTrail(map: MapLibreMap, near: LngLat, onName: (name:
 const HUT_KINDS = ['alpine_hut', 'wilderness_hut', 'shelter', 'hut'];
 
 /** Named peaks, huts, campsites, trailheads and lakes the map has drawn now. */
-function placesIn(map: MapLibreMap): Place[] {
+export function placesIn(map: MapLibreMap): Place[] {
   const out: Place[] = [];
   for (const f of map.querySourceFeatures('protomaps', { sourceLayer: 'pois' })) {
     const name = f.properties?.name;

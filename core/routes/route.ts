@@ -94,8 +94,12 @@ export function hoursAlong(s: readonly Sample[], activity: Activity, pace: Pace)
   return out;
 }
 
-/** A trail from end to end becomes a route. A trail whose ends meet is a loop; otherwise it is walked out and back. */
-export type Shape = 'loop' | 'out-and-back';
+/**
+ * A trail from end to end becomes a route. A trail whose ends meet is a loop;
+ * otherwise it is walked out and back. A route drawn by hand goes as drawn:
+ * a loop if it comes back to its start, otherwise one way.
+ */
+export type Shape = 'loop' | 'out-and-back' | 'one-way';
 /** Ends closer than this are a loop. */
 export const LOOP_M = 150;
 
@@ -107,8 +111,8 @@ export function shapeOf(line: readonly LngLat[]): Shape {
  * The trail as walked: started from its lower end (trailheads are usually low),
  * and for an out-and-back, the way back too. `heightAt` reads the ground.
  */
-export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = 20): { samples: Sample[]; shape: Shape; turn: number } {
-  const shape = shapeOf(line);
+export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = 20, asDrawn = false): { samples: Sample[]; shape: Shape; turn: number } {
+  const shape: Shape = asDrawn && shapeOf(line) !== 'loop' ? 'one-way' : shapeOf(line);
   const pts = resample(line, stepM);
   const spacing = pts.length > 1 ? pts[1]!.d - pts[0]!.d : stepM;
   let e = smooth(pts.map((p) => heightAt(p.lng, p.lat)), spacing);
@@ -119,7 +123,7 @@ export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, la
     e = e.slice().reverse();
   }
   const there: Sample[] = out.map((p, i) => ({ ...p, e: e[i]!, s: slopeAt(heightAt, p.lng, p.lat) }));
-  if (shape === 'loop') return { samples: there, shape, turn: -1 };
+  if (shape !== 'out-and-back') return { samples: there, shape, turn: -1 };
   const total = there[there.length - 1]!.d;
   const back = there.slice(0, -1).reverse().map((p) => ({ ...p, d: 2 * total - p.d }));
   return { samples: [...there, ...back], shape, turn: there.length - 1 };
@@ -178,6 +182,6 @@ export function keyPoints(s: readonly Sample[], shape: Shape, turn: number, plac
     const at = pts.find((p) => Math.abs(s[p.i]!.d - s[far]!.d) < 200);
     if (at && at.kind !== 'start') at.i = far;
   }
-  pts.push({ i: last, name: 'Back at the start', kind: 'end' });
+  pts.push({ i: last, name: shape === 'one-way' ? 'End' : 'Back at the start', kind: 'end' });
   return pts.sort((a, b) => a.i - b.i).map((p, k) => ({ ...p, n: k + 1 }));
 }

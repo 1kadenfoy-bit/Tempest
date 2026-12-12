@@ -1,11 +1,12 @@
-// The Routes layer (Dec 12 2026, Kaden's concept E): hikes and tours instead of
-// weather. The map keeps its own colours, like the Map layer, and the sheet's
-// lower part is the route card (app/routes) instead of the time bar. Tap a
-// trail on the map to pick it: the card gives its distance, climb, time, an
-// elevation graph with arrival times at the key points, the start time and
-// the pace.
+// The Routes layer (Dec 12 2026, Kaden's concepts D and E): hikes and tours
+// instead of weather, and the one layer of the map alone (it replaced the Map
+// layer). The map keeps its own colours, and the sheet's lower part is the
+// route card (app/routes) instead of the time bar: a search of every listed
+// trail, filters, the trails in view, and a pencil to draw a route. Picking or
+// drawing one shows its distance, climb, time, an elevation graph with arrival
+// times at the key points, the start time and the pace.
 //
-// Every other slot is the plainest one, as for the Map layer. Trails come from
+// Every other slot is the plainest one. Trails come from
 // the base map (OpenStreetMap through Protomaps) and heights from the map's
 // terrain (Mapterhorn); both are credited already.
 import type { Card, LayerSlots, Readout, WindowSummary } from '../contract';
@@ -30,7 +31,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number): 
 export function details(): Card[] {
   return [{
     kind: 'status', icon: 'info', text: 'Trails from the map, heights from its terrain',
-    note: 'Trails are OpenStreetMap’s, as the base map draws them. Heights come from the map’s terrain, smoothed over about 100 m. Times are estimates from a pace rule, for planning only.',
+    note: 'Trails are OpenStreetMap’s, as the base map draws them. Heights come from the map’s terrain, smoothed over about 100 m. Times are estimates from a pace rule, for planning only. Terrain or Satellite, the overlays and day/night sync are in the map panel.',
   }];
 }
 

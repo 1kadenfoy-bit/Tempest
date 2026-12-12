@@ -75,7 +75,7 @@ the old wording moves to "Changed".
 
 ## The world (Dec 3)
 
-33. (Dec 3) There is a condition layer called **Map**: it shows just the map data (terrain or satellite, in its own colours), with no weather. It takes the place of an on/off switch for the condition layer.
+33. (Dec 12) The **Routes** layer is the one condition layer with no weather: the map in its own colours, with its trails. It took the place of the Map layer, which Kaden removed as redundant.
 34. (Dec 3) Layer tiles are **never greyed out**. A layer with no data where you are looking shows the grey map there (for now).
 35. (Dec 3) Times are shown in the **local time of the place** (the pin's) by default. A setting in app settings ("Time": Place's time or UTC, Dec 5) shows every time in UTC, named "UTC". (Dec 4) When that clock differs from the phone's, the time carries the zone's short name ("Wed 9 AM CET"). Safety bulletins keep their issue times as issued, in the issuer's own zone.
 
@@ -89,6 +89,8 @@ the old wording moves to "Changed".
 41. (Dec 5) A **pin on water** uses the height of that water: sea level on the sea (no terrain tile there), the lake's own surface on a lake. It never waits for a height. Kaden: "the pin should just use the elevation of that body of water".
 
 ## Changed
+
+- Rule 33 was: "(Dec 3) There is a condition layer called **Map**: it shows just the map data (terrain or satellite, in its own colours), with no weather. It takes the place of an on/off switch for the condition layer." until Dec 12, 2026 (Kaden: the Routes layer is all that's needed, the Map layer is redundant).
 - Rule 4 (Dec 3 wording): "a model chosen by hand starts the chain there where it holds the screen; where it does not, Auto stands in and the top bar says 'HRDPS does not cover this view'", and the model menu listed only the screen's models (ECMWF IFS for precipitation only), until Dec 5 (rules 36 to 40).
 
 - Rules 8 and 27: unbuilt tiles were shown dimmed and marked "Soon", until Nov 22.
