@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dayStart, weekRange } from '../time/window';
 import {
-  DEFAULT_TIME_ZONE, formatAxisTime, formatCursorTime, formatDateTime, formatDayLabel, formatHourOfDay, formatIsoDay,
+  DEFAULT_TIME_ZONE, formatAxisTime, formatClock, formatCursorTime, formatDuration, formatDateTime, formatDayLabel, formatHourOfDay, formatIsoDay,
   formatIssuedWeekday, formatTimeRange, formatWhen, onTimeZoneChange, placeTimeZone, setPhoneTimeZone, setShowUtc, setTimeZone, timeZone, zoneTag,
 } from './format';
 
@@ -117,5 +117,17 @@ describe('the UTC setting', () => {
     const text = formatDateTime(FRI_5PM_UTC, 'America/Vancouver');
     expect(text.startsWith(`Fri Dec 4, ${hour}`)).toBe(true);
     expect(text).not.toContain('UTC');
+  });
+});
+
+describe('route times', () => {
+  it('gives arrival clock times in the place\'s time, long and short', () => {
+    expect(formatClock(new Date('2026-12-04T09:40:00Z'), false, 'UTC')).toBe('9:40 AM');
+    expect(formatClock(new Date('2026-12-04T13:05:00Z'), true, 'UTC')).toBe('1:05p');
+  });
+  it('gives durations to the nearest 5 minutes', () => {
+    expect(formatDuration(0.7)).toBe('40 min');
+    expect(formatDuration(3)).toBe('3 h');
+    expect(formatDuration(5.33)).toBe('5 h 20 min');
   });
 });

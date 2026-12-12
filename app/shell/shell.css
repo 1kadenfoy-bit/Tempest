@@ -158,6 +158,12 @@ body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
 .sheet-scroll, .panel-body { scrollbar-width: none; }
 .sheet-scroll::-webkit-scrollbar, .panel-body::-webkit-scrollbar { display: none; }
 .sheet-scrubber { display: flex; flex-direction: column; gap: 6px; }
+/* A layer with its own card (the ownCard trait, Routes) shows it in place of the time bar. */
+.layer-card { display: none; }
+body[data-own-card='true'] .layer-card, body[data-own-card='true'] .layer-card-more { display: flex; }
+.layer-card-more { display: none; }
+.sheet:not([data-state='up']):not([data-dragging]) .layer-card-more { visibility: hidden; }
+body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; }
 .time-row { height: var(--touch-min); display: flex; align-items: center; justify-content: space-between; }
 .time-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .time-line { display: flex; align-items: baseline; gap: 8px; }

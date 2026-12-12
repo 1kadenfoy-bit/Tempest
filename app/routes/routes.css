@@ -1,0 +1,65 @@
+/* The route card (Routes layer, concept E). Sizes and colours from the design tokens. */
+
+.layer-card, .layer-card-more { flex-direction: column; gap: 10px; color: var(--ink); }
+.layer-card-more:not(:empty) { margin-top: 16px; border-top: 1px solid var(--stroke); padding-top: 12px; }
+.route-more-title { font: var(--type-caption); color: var(--ink-2); }
+.route-head { display: flex; gap: 10px; align-items: flex-start; }
+.route-titles { flex: 1; min-width: 0; }
+.route-meta { font: var(--type-caption); color: var(--ink-2); }
+.route-name { font: var(--type-stat); line-height: 1.2; overflow-wrap: anywhere; }
+.route-close {
+  width: var(--touch-min); height: var(--touch-min); flex: none; border-radius: var(--radius-icon-button);
+  border: 0; background: var(--fill-control); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.route-hint { margin: 0; font: var(--type-secondary); color: var(--ink-2); }
+
+.route-stats { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.route-stat { display: flex; flex-direction: column; min-width: 0; }
+.route-stat-label { font: var(--type-caption); color: var(--ink-2); }
+.route-stat-value { font: var(--type-body); white-space: nowrap; }
+
+.route-graph { touch-action: none; cursor: ew-resize; }
+.route-graph svg { display: block; width: 100%; height: auto; overflow: visible; }
+.route-graph-area { fill: var(--fill-control); }
+.route-graph-base { stroke: var(--stroke-strong); }
+.route-graph-line { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.route-graph-label { font: var(--type-caption); fill: var(--ink-2); }
+.route-graph-needle { stroke: var(--ink); stroke-width: 1.5; }
+.route-graph-dot, .route-flag-dot { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+.route-flag-stem { stroke: var(--ink); stroke-dasharray: 2 3; opacity: 0.45; }
+.route-flag-leader { stroke: var(--ink); stroke-width: 1.5; }
+.route-flag-box { fill: var(--ink); }
+.route-flag-n { font: var(--type-micro); fill: var(--surface); opacity: 0.7; }
+.route-flag-eta { font: var(--type-caption); font-weight: 600; fill: var(--surface); }
+
+.route-readout { font: var(--type-caption); text-align: center; min-height: 16px; font-variant-numeric: tabular-nums; }
+
+.route-keys {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--screen-edge)); padding: 0 var(--screen-edge);
+}
+.route-keys::-webkit-scrollbar { display: none; }
+.route-key { flex: none; width: 150px; padding: 10px; box-sizing: border-box; border-radius: var(--radius-button-tile-row); background: var(--card); }
+.route-key-top { display: flex; align-items: center; gap: 6px; font: var(--type-caption); color: var(--ink-2); white-space: nowrap; }
+.route-key-n {
+  width: 18px; height: 18px; flex: none; border-radius: var(--radius-icon-button); background: var(--ink); color: var(--surface);
+  font: var(--type-micro); display: flex; align-items: center; justify-content: center;
+}
+.route-key-name { font: var(--type-secondary); font-weight: 500; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-key-eta { font: var(--type-panel-title); font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+.route-controls { display: flex; gap: 8px; align-items: center; }
+.route-step {
+  width: var(--touch-min); height: var(--touch-min); flex: none; border-radius: var(--radius-button-tile-row);
+  border: 1px solid var(--stroke-strong); background: transparent; color: var(--ink); font: var(--type-body); cursor: pointer;
+}
+.route-step:disabled { opacity: 0.4; cursor: default; }
+.route-start { width: 70px; flex: none; display: flex; flex-direction: column; align-items: center; font: var(--type-caption); color: var(--ink-2); }
+.route-start-time { font: var(--type-body); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.route-paces { display: flex; flex: 1; min-width: 0; padding: 2px; border-radius: var(--radius-button-tile-row); border: 1px solid var(--stroke); }
+.route-pace {
+  flex: 1; min-width: 0; height: 40px; border: 0; border-radius: var(--radius-chart-and-time-track); background: transparent; color: var(--ink-2);
+  font: var(--type-caption); font-weight: 600; cursor: pointer;
+}
+.route-pace[aria-checked='true'] { background: var(--fill-control); color: var(--ink); }
+.route-note { margin: 0; font: var(--type-caption); color: var(--ink-3); }

@@ -21,6 +21,8 @@ import { avalanche, setAvalancheCursor } from '../layers/avalanche';
 import { setAvalanchePin } from '../core/avalanche/danger';
 import { airQuality } from '../layers/air-quality';
 import { map as mapLayer } from '../layers/map';
+import { routes as routesLayer } from '../layers/routes';
+import { setupRoutes } from './routes/routes';
 import { zoneAt } from '../core/geo/zone';
 import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/format';
 import { startRecordedWeather } from './data/recorded';
@@ -105,8 +107,13 @@ Object.assign(S, {
 S.basemap = await loadBasemap(document.baseURI);
 // Saved areas: their base map files are read first, inside their boxes.
 await registerSavedAreas();
-// The map is built grey under any condition layer but Map (app/map/grey-map.ts).
-showMapFor(S.prefs.layer);
+// The condition layers that work, in menu order. One is shown at a time.
+// Map first: the map alone, no weather (Interface rule 33). Routes next: trails, no weather (Dec 12).
+const LAYERS: LayerSlots[] = [mapLayer, routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality];
+/** The map's look for a layer: its own colours under a layer of the map only (Map, Routes), grey under the weather. */
+const mapLook = (l: LayerSlots) => (l.mapOnly ? mapLayer.id : l.id);
+// The map is built grey under any condition layer but Map and Routes (app/map/grey-map.ts).
+showMapFor(mapLook(LAYERS.find((l) => l.id === S.prefs.layer) ?? precipitation));
 S.map = createMap();
 
 // Weather stations: an overlay over every layer (map panel), online only.
@@ -132,11 +139,10 @@ S.air = setupAir(S.map, {
   onData: () => { if (S.active.id === airQuality.id) { renderReadout(); renderRunAge(); renderLegend(); S.scrubber.refresh(); } refreshSummary(); },
 });
 
-// The condition layers that work, in menu order. One is shown at a time.
-// Map first: the map alone, no weather (Interface rule 33). The app still opens on precipitation.
-S.layers = [mapLayer, precipitation, temperature, wind, radar, avalanche, airQuality];
+// The app still opens on precipitation.
+S.layers = LAYERS;
 S.active = S.layers.find((l) => l.id === S.prefs.layer) ?? precipitation;
-showMapFor(S.active.id);
+showMapFor(mapLook(S.active));
 /** The Wind animation is on while the Wind layer is shown, and back to the saved choice after (Kaden, Nov 27). */
 function holdWindAnimation() { features.hold('wind', S.active.id === 'wind' ? true : null); }
 holdWindAnimation();
@@ -265,6 +271,14 @@ function rememberPin(p: { lng: number; lat: number; name: string | null }) {
   savePrefs(S.prefs);
 }
 
+// The Routes layer: a tapped trail, its card and its line on the map (app/routes).
+const routesPart = setupRoutes({
+  map: S.map, cursor: S.cursor, card: $('layer-card'), more: $('layer-card-more'),
+  active: () => S.active === routesLayer,
+  onCardSize: () => fitPadding(),
+});
+onTimeZoneChange(() => routesPart.redraw());
+
 // The forecast summary window and press-and-hold (app/summary).
 setupSummary();
 // The locate button, the place line and the map panel (app/map).
@@ -279,6 +293,8 @@ S.map.on('click', (e) => {
   if (S.stations.hit(e.originalEvent.target)) return;
   // Air quality: a tap on a fire opens it; the pin stays.
   if (S.active.id === airQuality.id && S.air.tapped(e.point)) return;
+  // Routes: a tap on a trail picks it; the pin stays.
+  if (routesPart.tapped(e.point)) return;
   // A tap near a named peak, hut or trail takes that place (and its name) for the pin.
   const named = namedPlaceAt(S.map, e.point);
   const at = named ?? { lng: e.lngLat.lng, lat: e.lngLat.lat };
@@ -324,7 +340,8 @@ function setActive(l: LayerSlots) {
   // The last layer's source border goes; the new layer draws its own (Dec 5).
   clearBorder(S.map);
   // The map turns grey under a condition layer, and back to its colours on Map.
-  showMapFor(l.id);
+  showMapFor(mapLook(l));
+  routesPart.shown(l === routesLayer);
   holdWindAnimation();
   syncStreaks();
   S.prefs.layer = l.id;
@@ -356,6 +373,7 @@ function redrawForUnits() {
   renderRunAge();
   S.scrubber.refresh();
   renderDetails();
+  routesPart.redraw();
   // The line on the map is labelled with its height.
   void updateFills();
 }
@@ -368,6 +386,7 @@ function recolourForTheme(t: Theme) {
     recolourSavedOutlines(t);
     S.avy.recolour(t);
     S.air.recolour(t);
+    routesPart.recolour(t);
   }
   // Canvases read the CSS variables when drawn.
   S.scrubber.refresh();
@@ -393,6 +412,9 @@ S.map.on('load', () => {
   addFreezingLineLayers(firstLabel);
   S.avy.addLayers(underShading, firstLabel);
   S.air.addLayers(underShading, firstLabel);
+  // The picked route: its line under the labels, its numbered points on top (Routes layer).
+  routesPart.addLayers(firstLabel, S.settings.theme());
+  routesPart.shown(S.active === routesLayer);
   if (S.active.ownData) void updateFills();
   S.threeD.apply({ terrain: S.prefs.terrain3d, buildings: buildingsOk() && S.prefs.buildings3d }, false);
   radarBefore(firstLabel);

@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { joinTrail, lineLength, metres, type LngLat } from './join';
+import { hoursAlong, keyPoints, legHours, resample, routeSamples, shapeOf, slopeAt, smooth, totals, type Sample } from './route';
+
+/** A point `east` and `north` metres from a base point near Whistler. */
+const at = (east: number, north: number): LngLat => [-123 + east / (111_320 * Math.cos((50 * Math.PI) / 180)), 50 + north / 111_320];
+
+describe('distance', () => {
+  it('measures a kilometre north as a kilometre', () => {
+    expect(metres(at(0, 0), at(0, 1000))).toBeCloseTo(1000, -1);
+    expect(lineLength([at(0, 0), at(0, 500), at(500, 500)])).toBeCloseTo(1000, -1);
+  });
+});
+
+describe('joining a trail from tile pieces', () => {
+  it('joins pieces cut at tile edges, with overlaps, into one line from end to end', () => {
+    // A 3 km trail east, cut into three pieces that overlap by 40 m (the tiles' margins), points a hair apart where they meet.
+    const piece = (from: number, to: number): LngLat[] => {
+      const pts: LngLat[] = [];
+      for (let x = from; x <= to; x += 100) pts.push(at(x, 0));
+      if (pts[pts.length - 1]![0] !== at(to, 0)[0]) pts.push(at(to, 0));
+      return pts;
+    };
+    const a = piece(0, 1040);
+    const b = piece(1000, 2040).map(([x, y]) => [x + 1e-6, y] as LngLat);
+    const c = piece(2000, 3000);
+    const line = joinTrail([c, a, b], at(1500, 5));
+    expect(lineLength(line)).toBeGreaterThan(2950);
+    expect(lineLength(line)).toBeLessThan(3050);
+    const ends = [line[0]!, line[line.length - 1]!].map((p) => metres(p, at(0, 0))).sort((x, y) => x - y);
+    expect(ends[0]).toBeLessThan(5);
+    expect(ends[1]).toBeGreaterThan(2995);
+  });
+
+  it('joins a piece whose cut end lies on the next piece, between its points', () => {
+    // The neighbour's points are 400 m apart; the cut end is 7 m off one of them, on the line.
+    const a: LngLat[] = [at(0, 0), at(400, 0), at(800, 0)];
+    const b: LngLat[] = [at(407, 0), at(407, 1000)];
+    const line = joinTrail([a, b], at(407, 900));
+    expect(lineLength(line)).toBeGreaterThan(1390);
+  });
+
+  it('joins across a short gap, such as a bridge with no name', () => {
+    const line = joinTrail([[at(0, 0), at(1000, 0)], [at(1025, 0), at(2000, 0)]], at(100, 0));
+    expect(lineLength(line)).toBeGreaterThan(1990);
+  });
+
+  it('leaves out pieces that do not touch the tapped one, and short side spurs', () => {
+    const main: LngLat[] = [at(0, 0), at(1000, 0), at(2000, 0)];
+    const spur: LngLat[] = [at(1000, 0), at(1000, 200)];
+    const elsewhere: LngLat[] = [at(0, 5000), at(3000, 5000)];
+    const line = joinTrail([main, spur, elsewhere], at(10, 0));
+    expect(lineLength(line)).toBeCloseTo(2000, -1);
+  });
+
+  it('gives nothing for no pieces', () => {
+    expect(joinTrail([], at(0, 0))).toEqual([]);
+  });
+});
+
+describe('the route along the trail', () => {
+  it('resamples a line at even spacing, ends included', () => {
+    const r = resample([at(0, 0), at(1000, 0)], 100);
+    expect(r).toHaveLength(11);
+    expect(r[10]!.d).toBeCloseTo(1000, -1);
+  });
+
+  it('keeps long lines to the most points asked for', () => {
+    expect(resample([at(0, 0), at(100_000, 0)], 20, 500).length).toBeLessThanOrEqual(501);
+  });
+
+  it('smooths out single-pixel noise', () => {
+    const noisy = Array.from({ length: 50 }, (_, i) => 1000 + (i % 2 ? 4 : -4));
+    const climb = (h: number[]) => h.reduce((s, x, i) => s + (i && x > h[i - 1]! ? x - h[i - 1]! : 0), 0);
+    expect(climb(smooth(noisy, 20))).toBeLessThan(climb(noisy) / 5);
+  });
+
+  it('walks an out-and-back from its lower end and back again', () => {
+    // 2 km rising 500 m from west to east; given east to west.
+    const line: LngLat[] = [at(2000, 0), at(1000, 0), at(0, 0)];
+    const heightAt = (lng: number) => 1000 + ((lng - at(0, 0)[0]) / (at(2000, 0)[0] - at(0, 0)[0])) * 500;
+    const { samples, shape, turn } = routeSamples(line, heightAt, 50);
+    expect(shape).toBe('out-and-back');
+    expect(samples[0]!.e).toBeLessThan(1010);
+    expect(samples[turn]!.e).toBeGreaterThan(1490);
+    expect(samples[samples.length - 1]!.d).toBeCloseTo(4000, -1);
+    const t = totals(samples);
+    expect(t.up).toBeGreaterThan(470);
+    expect(t.down).toBeCloseTo(t.up, 0);
+  });
+
+  it('reads the slope of the ground in degrees', () => {
+    // Rising 1 m for every metre north: 45°.
+    const north = (_lng: number, lat: number) => (lat - 50) * 111_320;
+    expect(slopeAt(north, -123, 50)).toBeCloseTo(45, 0);
+    expect(slopeAt(() => 900, -123, 50)).toBe(0);
+  });
+
+  it('calls a trail whose ends meet a loop', () => {
+    expect(shapeOf([at(0, 0), at(1000, 0), at(1000, 1000), at(0, 50)])).toBe('loop');
+    expect(shapeOf([at(0, 0), at(1000, 0)])).toBe('out-and-back');
+  });
+});
+
+describe('pace', () => {
+  it('hikes 4 km/h plus 1 hour per 600 m up', () => {
+    expect(legHours('hike', 8, 600, 0)).toBeCloseTo(3);
+  });
+
+  it('ski tours by Munter: 4 units an hour up, 10 down', () => {
+    expect(legHours('ski', 4, 800, 0)).toBeCloseTo(3);
+    expect(legHours('ski', 4, 0, 800)).toBeCloseTo(1.2);
+  });
+
+  it('adds up the time along the route, slower when relaxed', () => {
+    const s: Sample[] = [0, 1, 2].map((k) => ({ lng: 0, lat: 0, d: k * 2000, e: 1000 + k * 300, s: 0 }));
+    const moderate = hoursAlong(s, 'hike', 'moderate');
+    expect(moderate[2]).toBeCloseTo(4 / 4 + 600 / 600);
+    expect(hoursAlong(s, 'hike', 'relaxed')[2]).toBeCloseTo(moderate[2]! * 1.25);
+    expect(hoursAlong(s, 'hike', 'fast')[2]).toBeCloseTo(moderate[2]! * 0.8);
+  });
+});
+
+describe('key points', () => {
+  const line: LngLat[] = [at(0, 0), at(3000, 0)];
+  const flat = () => 1000;
+
+  it('names the start, places on the way, the turnaround and the return', () => {
+    const { samples, shape, turn } = routeSamples(line, flat, 50);
+    const kp = keyPoints(samples, shape, turn, [
+      { name: 'Taylor Meadows', kind: 'camp', lng: at(1500, 60)[0], lat: at(1500, 60)[1] },
+      { name: 'Far Away Hut', kind: 'hut', lng: at(1500, 900)[0], lat: at(1500, 900)[1] },
+    ]);
+    expect(kp.map((k) => k.name)).toEqual(['Start', 'Taylor Meadows', 'Turnaround', 'Back at the start']);
+    expect(kp.map((k) => k.n)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('a place at the far end is the turnaround, and one at the start names the start', () => {
+    const { samples, shape, turn } = routeSamples(line, flat, 50);
+    const kp = keyPoints(samples, shape, turn, [
+      { name: 'Lake', kind: 'lake', lng: at(2950, 0)[0], lat: at(2950, 0)[1] },
+      { name: 'Trailhead', kind: 'camp', lng: at(20, 0)[0], lat: at(20, 0)[1] },
+    ]);
+    expect(kp.map((k) => k.name)).toEqual(['Trailhead', 'Lake', 'Back at the start']);
+    expect(kp[1]!.i).toBe(turn);
+  });
+});

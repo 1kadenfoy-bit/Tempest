@@ -103,6 +103,12 @@ export interface LayerSlots extends DetailSlots {
    * labelled as such.
    */
   profile?: boolean | undefined;
+  /**
+   * The layer shows its own card in the sheet's lower part instead of the
+   * time bar (Routes: the picked route's card, Dec 12 2026). The app's part
+   * for the layer fills the card; the time cursor stays the one for the app.
+   */
+  ownCard?: boolean | undefined;
 }
 
 // ---- Point details (M5): the standard cards, in the fixed order --------------
