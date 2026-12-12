@@ -13,3 +13,6 @@ public/tiles/*.pmtiles
 
 # Recorded weather being recorded: each test process's answers, merged into the set by tools/record-weather.mjs
 recorded/*/fill/
+
+# Recorded weather's answer files live in GitHub release files (recorded/<set>/bodies.json names them; npm run weather:get fetches them)
+recorded/*/bodies*.bin
