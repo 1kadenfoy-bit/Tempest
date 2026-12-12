@@ -99,7 +99,7 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
     return marks;
   };
 
-  async function pick(point: { x: number; y: number }) {
+  async function pick(near: LngLat) {
     const mine = ++seq;
     busyName = 'Finding the trail';
     view = 'busy';
@@ -108,7 +108,7 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
     line.show(null, []);
     redraw();
     try {
-      const found = await followTrail(map, point, (n) => { if (mine === seq) { busyName = n; redraw(); } });
+      const found = await followTrail(map, near, (n) => { if (mine === seq) { busyName = n; redraw(); } });
       if (mine !== seq) return;
       if (!found) { view = 'empty'; redraw(); return; }
       const { name, line: trail, places } = found;
@@ -138,7 +138,8 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
     tapped(point) {
       if (!opts.active()) return false;
       if (!trailUnder(map, point)) return false;
-      void pick(point);
+      const g = map.unproject([point.x, point.y]);
+      void pick([g.lng, g.lat]);
       return true;
     },
     addLayers: (before, theme) => line.addLayers(before, theme),

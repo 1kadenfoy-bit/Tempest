@@ -74,10 +74,10 @@ function moveTo(map: MapLibreMap, center: LngLat, zoom: number): Promise<void> {
  * until both ends are on screen (at most a few moves). A trail with no name is
  * the stretch under the tap. Null when there is no trail there.
  */
-export async function followTrail(map: MapLibreMap, point: { x: number; y: number }, onName: (name: string) => void): Promise<Trail | null> {
-  const tapped = map.unproject([point.x, point.y]);
-  const near: LngLat = [tapped.lng, tapped.lat];
-  let hit = nearestTrail(map, point);
+export async function followTrail(map: MapLibreMap, near: LngLat, onName: (name: string) => void): Promise<Trail | null> {
+  // The tap is kept as a place on the ground: the map can shift on screen meanwhile (the card's size sets its padding).
+  const at = map.project(near);
+  let hit = nearestTrail(map, { x: at.x, y: at.y });
   if (!hit) return null;
   if (map.getZoom() < NAMES_ZOOM - 0.01) {
     // Zoomed in, the trail's finer line can lie a little beside the tap: the same ground distance is looked over.

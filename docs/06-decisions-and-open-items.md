@@ -49,7 +49,7 @@ Kaden asked not to be interrupted, so these were chosen for him. Each is easy to
 | Units | Metric; Imperial (°F, in, mph, ft, mi) in app settings since M9. Only text changes: map colours, thresholds and stored data stay metric. Imperial rain rates show two decimals (three under 0.01 in/h); snow in whole inches | The screens are metric |
 | Theme (M9) | Dark; Light and Match phone in app settings. Light uses the light tokens for the shell, map ground, roads, labels and contours; hillshade shadows are the light ground darkened toward the ink. Weather ramps stay as they are. Rain and snow amounts written as text use the darkest stop of each light ramp in light, since the tokens give text accents for dark only | v8 has no light screens |
 | Sources | Free ones only | Budget is "free for now" |
-| Routes and trails | Not in the first build | The brief left it open; the design has no route screens |
+| Routes and trails | A Routes layer, built from Dec 12, 2026 (Kaden's concept E): tap a trail for its route card | Trails are the base map's (OpenStreetMap through Protomaps); heights are the map's terrain (Mapterhorn). Search, filters and drawing come next (Maps rules) |
 | Icon variant | The dark two-peak version | It was the lead option on the icon board |
 | Temperature averages | Daytime and night-time averages restored as a note in the TODAY card | Asked for in an early comment, dropped by accident in a later redraw |
 | Layer menu | Shows the whole layer plan; unbuilt layers are hidden in the app | The template menu had placeholder tiles |
