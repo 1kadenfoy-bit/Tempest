@@ -15,8 +15,9 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   await page.click('#layer-button');
   const menu = page.getByRole('dialog', { name: 'Condition layer' });
   await expect(menu).toBeVisible();
-  // Map first, the map alone (Kaden's interface rule 33, Dec 3).
-  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality']);
+  // Map first, the map alone (Kaden's interface rule 33, Dec 3). Routes after it:
+  // Kaden asked for the Routes layer on Dec 12, 2026 (Maps rule 30), so the list gained it.
+  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Routes', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality']);
   await expect(menu.getByRole('button', { name: 'Precipitation' })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Temperature' }).click();
 
