@@ -50,9 +50,12 @@ the old wording moves to "Changed".
 ## Routes
 
 30. A Routes layer, like AllTrails or Garmin: not weather. All the route parts live in the layer's card at the bottom. Picking or making a route shows a summary: the route highlighted on the map, an elevation graph of the whole trip with arrival times at the key points (from a pace estimate), and a card per key point. A route-shape picture stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026, concept E on the mockup board)
-31. Still to come: search all hikes, a list of the routes in the map area with filters for length, elevation and activity (hiking, skiing, camping, canoe and kayak), and a pencil to draw your own route (concept D). (Kaden, Dec 11, 2026)
+31. The card opens on a search bar that looks up all hikes, then filters for length, climb and activity, then a list of the routes in the map area, closest first, each with its shape. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; built Dec 12)
+32. The Routes layer is the one layer of the map alone: there is no separate Map layer. (Kaden, Dec 12, 2026: "the route layer is all that's needed")
 
 ## Changed
+
+- Rule 31 said "Still to come: search all hikes, a list of the routes in the map area with filters for length, elevation and activity (hiking, skiing, camping, canoe and kayak), and a pencil to draw your own route (concept D)." until Dec 12, 2026 (built). Skiing and canoe/kayak are not offered: the map's trail data does not say which trails are ski tours or paddling routes. The pencil sits beside the search in the card rather than on the map, where it met the map's buttons.
 
 - Rule 24 said "the terrain colours are quietened (not hidden) under such a layer so the weather colours read true", until Dec 3, 2026 (under a condition layer the map is now grey, with water a grey blue).
 - Rule 14 said only "Lakes, rivers and the sea are a clear blue, not black.", until Dec 3, 2026 (under a condition layer water is a grey blue).

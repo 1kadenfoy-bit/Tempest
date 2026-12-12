@@ -172,3 +172,90 @@ export function joinTrail(lines: readonly (readonly LngLat[])[], near: LngLat, s
   for (let i = b; i >= 0; i = prev[i]!) out.push(net.pts[i]!);
   return out;
 }
+
+/**
+ * Every trail in a set of pieces: the pieces fall into groups that touch, and
+ * each group gives its longest way from end to end (as joinTrail does for one).
+ * Used to list a name's trails: two trails far apart can share a name.
+ */
+export function joinTrails(lines: readonly (readonly LngLat[])[], snapM = 3): LngLat[][] {
+  const net = network(lines, snapM);
+  const seen = new Uint8Array(net.pts.length);
+  const out: LngLat[][] = [];
+  for (let s = 0; s < net.pts.length; s++) {
+    if (seen[s]) continue;
+    const first = shortest(net, s);
+    for (let i = 0; i < first.dist.length; i++) if (first.dist[i]! < Infinity) seen[i] = 1;
+    const a = farthest(first.dist);
+    const { dist, prev } = shortest(net, a);
+    const b = farthest(dist);
+    const line: LngLat[] = [];
+    for (let i = b; i >= 0; i = prev[i]!) line.push(net.pts[i]!);
+    if (line.length > 1) out.push(line);
+  }
+  return out;
+}
+
+/** A line with points closer than `tolM` metres to the straight between their neighbours left out (Douglas–Peucker). */
+export function simplifyLine(line: readonly LngLat[], tolM: number): LngLat[] {
+  if (line.length < 3) return line.slice();
+  const kx = 111_320 * Math.cos(line[0]![1] * RAD), ky = 111_320;
+  const keep = new Uint8Array(line.length);
+  keep[0] = keep[line.length - 1] = 1;
+  const stack: [number, number][] = [[0, line.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop()!;
+    const ax = line[i]![0] * kx, ay = line[i]![1] * ky, bx = line[j]![0] * kx, by = line[j]![1] * ky;
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    let worst = -1, wd = tolM;
+    for (let k = i + 1; k < j; k++) {
+      const px = line[k]![0] * kx, py = line[k]![1] * ky;
+      const u = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+      const d = Math.hypot(px - ax - u * dx, py - ay - u * dy);
+      if (d > wd) { wd = d; worst = k; }
+    }
+    if (worst > 0) { keep[worst] = 1; stack.push([i, worst], [worst, j]); }
+  }
+  return line.filter((_, k) => keep[k]);
+}
+
+/**
+ * The way from one point to another along trails (drawing a route with
+ * "follow trails"): each end goes to the nearest trail point within `snapM`
+ * metres, and the shortest way over the trails joins them. Null when either
+ * end is too far from a trail, or no trail joins them.
+ */
+export function wayAlong(lines: readonly (readonly LngLat[])[], from: LngLat, to: LngLat, snapM = 60): LngLat[] | null {
+  // Each end is first put onto the trail at its closest spot (inside a segment, not only at a
+  // bend), so the way starts and ends beside the taps instead of running on to the next bend.
+  const cut = lines.map((l) => [...l]);
+  for (const p of [from, to]) {
+    const kx = Math.cos((p[1] * Math.PI) / 180);
+    let best: { l: number; i: number; q: LngLat } | null = null, bd = Infinity;
+    cut.forEach((l, li) => {
+      for (let i = 0; i + 1 < l.length; i++) {
+        const [ax, ay] = l[i]!, [bx, by] = l[i + 1]!;
+        const dx = (bx - ax) * kx, dy = by - ay, len = dx * dx + dy * dy;
+        const t = len ? Math.max(0, Math.min(1, (((p[0] - ax) * kx) * dx + (p[1] - ay) * dy) / len)) : 0;
+        const q: LngLat = [ax + (bx - ax) * t, ay + (by - ay) * t];
+        const d = metres(q, p);
+        if (d < bd) { bd = d; best = { l: li, i, q }; }
+      }
+    });
+    if (best && bd <= snapM) { const b: { l: number; i: number; q: LngLat } = best; cut[b.l]!.splice(b.i + 1, 0, b.q); }
+  }
+  const net = network(cut, 3);
+  const nearest = (p: LngLat) => {
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < net.pts.length; i++) { const d = metres(net.pts[i]!, p); if (d < bd) { bd = d; best = i; } }
+    return bd <= snapM ? best : -1;
+  };
+  const a = nearest(from), b = nearest(to);
+  if (a < 0 || b < 0) return null;
+  const { dist, prev } = shortest(net, a);
+  if (dist[b] === Infinity) return null;
+  const way: LngLat[] = [];
+  for (let i = b; i >= 0; i = prev[i]!) way.push(net.pts[i]!);
+  way.reverse();
+  return [from, ...way, to];
+}

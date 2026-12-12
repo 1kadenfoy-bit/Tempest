@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joinTrail, lineLength, metres, type LngLat } from './join';
+import { joinTrail, joinTrails, lineLength, metres, simplifyLine, wayAlong, type LngLat } from './join';
 import { hoursAlong, keyPoints, legHours, resample, routeSamples, shapeOf, slopeAt, smooth, totals, type Sample } from './route';
 
 /** A point `east` and `north` metres from a base point near Whistler. */
@@ -53,6 +53,27 @@ describe('joining a trail from tile pieces', () => {
     expect(lineLength(line)).toBeCloseTo(2000, -1);
   });
 
+  it('lists two trails that share a name but do not touch as two', () => {
+    const trails = joinTrails([[at(0, 0), at(1000, 0)], [at(1000, 0), at(2000, 0)], [at(0, 9000), at(500, 9000)]]);
+    expect(trails.map((t) => Math.round(lineLength(t) / 100) * 100).sort((a, b) => a - b)).toEqual([500, 2000]);
+  });
+
+  it('simplifies a line without moving it more than asked', () => {
+    const wiggly: LngLat[] = Array.from({ length: 101 }, (_, i) => at(i * 10, i % 2 ? 2 : 0));
+    const simple = simplifyLine(wiggly, 5);
+    expect(simple.length).toBe(2);
+    expect(simplifyLine([at(0, 0), at(500, 100), at(1000, 0)], 5)).toHaveLength(3);
+  });
+
+  it('finds the way along trails between two taps, and none far from a trail', () => {
+    // An L of trail: east 1 km, then north 1 km; a spur west.
+    const trails: LngLat[][] = [[at(0, 0), at(1000, 0), at(1000, 1000)], [at(0, 0), at(-500, 0)]];
+    const way = wayAlong(trails, at(20, 10), at(1010, 980))!;
+    expect(lineLength(way)).toBeGreaterThan(1950);
+    expect(lineLength(way)).toBeLessThan(2100);
+    expect(wayAlong(trails, at(20, 10), at(3000, 3000))).toBeNull();
+  });
+
   it('gives nothing for no pieces', () => {
     expect(joinTrail([], at(0, 0))).toEqual([]);
   });
@@ -94,6 +115,17 @@ describe('the route along the trail', () => {
     const north = (_lng: number, lat: number) => (lat - 50) * 111_320;
     expect(slopeAt(north, -123, 50)).toBeCloseTo(45, 0);
     expect(slopeAt(() => 900, -123, 50)).toBe(0);
+  });
+
+  it('keeps a drawn route as drawn: one way, from where it was started', () => {
+    const line: LngLat[] = [at(2000, 0), at(0, 0)];
+    const heightAt = (lng: number) => 1000 + ((lng - at(0, 0)[0]) / (at(2000, 0)[0] - at(0, 0)[0])) * 500;
+    const { samples, shape } = routeSamples(line, heightAt, 50, true);
+    expect(shape).toBe('one-way');
+    expect(samples[0]!.e).toBeGreaterThan(1490);
+    expect(samples[samples.length - 1]!.d).toBeCloseTo(2000, -1);
+    const kp = keyPoints(samples, shape, -1, []);
+    expect(kp[kp.length - 1]!.name).toBe('End');
   });
 
   it('calls a trail whose ends meet a loop', () => {

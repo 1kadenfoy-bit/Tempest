@@ -16,7 +16,7 @@
 // `greyMapOn()` when they build their paint.
 import { mix } from './style-mix';
 
-/** The Map layer's id: the one condition layer that shows the map in its own colours. */
+/** The look of a layer of the map only (Routes; once the Map layer, whose id it keeps): the map in its own colours. */
 export const MAP_LAYER_ID = 'map';
 
 /**
@@ -26,7 +26,7 @@ export const MAP_LAYER_ID = 'map';
  */
 const WATER_BLUE = 0.35;
 
-/** Is the map grey under this condition layer? Every layer but Map. */
+/** Is the map grey under this condition layer? Every layer but those of the map only (Routes). */
 export const greyFor = (layerId: string): boolean => layerId !== MAP_LAYER_ID;
 
 const clamp = (x: number) => Math.min(255, Math.max(0, Math.round(x)));
