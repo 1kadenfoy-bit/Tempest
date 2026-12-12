@@ -1,0 +1,85 @@
+// Area: weather
+// The Sun layer (Dec 12, 2026): the UV index from NOAA's GFS map files, and
+// sunrise, sunset and the moon worked out on the phone.
+//
+// Runs on the default recorded set (Mt Seymour, Nov 28, 2026, the clock at
+// 07:00 UTC: night in BC). That set holds no GFS files, so the UV answers
+// "not recorded": what is checked is what works without it (the sun and moon
+// at the pin, the night readout, the legend, the source menu, and the top
+// bar saying the UV did not come). The UV itself is checked by the unit tests
+// (core/sun, adapters/openmeteo-maps/uv.test.ts) until a set holds GFS UV.
+import { mkdirSync } from 'node:fs';
+import { expect, pickLayer, reportDir, test, upTo } from './fixtures';
+
+test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 }, permissions: ['geolocation'] });
+
+const SHOTS = reportDir('sun');
+mkdirSync(SHOTS, { recursive: true });
+
+const minutes = (clock: string) => {
+  const m = /^(\d{1,2}):(\d\d) (AM|PM)$/.exec(clock.trim());
+  if (!m) throw new Error(`not a clock time: ${clock}`);
+  return ((Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2]);
+};
+
+test('Sun layer: sun and moon at the pin, night readout, UV source named', async ({ page }) => {
+  test.setTimeout(upTo(300_000, 150_000));
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?insets=47,34');
+  await expect(page.locator('body')).toHaveAttribute('data-pin', 'ready', { timeout: upTo(240_000) });
+  await pickLayer(page, 'Sun');
+  await expect(page.locator('body')).toHaveAttribute('data-layer', 'sun');
+
+  // Night at the pin: no UV, and the readout says so with the next sunrise.
+  await expect(page.locator('.pin-readout')).toContainText('Sun down', { timeout: 30_000 });
+  await expect(page.locator('.legend')).toContainText('UV index');
+  // The set holds no GFS files: the top bar says the UV did not come, never a made-up value.
+  await expect(page.locator('#run-age')).toContainText(/GFS did not answer|Finding the GFS run/, { timeout: 30_000 });
+  await expect(page.locator('#model-pill-label')).toHaveText(/Auto|GFS/);
+  await page.screenshot({ path: `${SHOTS}/night-map.png` });
+
+  await page.click('#sheet-handle');
+  await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
+  const d = page.locator('.details');
+  await expect(d.locator('.card-headline .headline-value')).toHaveText('Sun down');
+  const titles = await d.locator('.card-title').allTextContents();
+  expect(titles.slice(0, 2)).toEqual(['SUN', 'MOON']);
+  // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM, about 8½ hours of daylight
+  // (either clock BC keeps: the times are the place's).
+  const sun = d.locator('.card', { has: page.locator('.card-title', { hasText: /^SUN$/ }) });
+  const values = await sun.locator('.stat-value').allTextContents();
+  expect(minutes(values[0]!)).toBeGreaterThanOrEqual(7 * 60);
+  expect(minutes(values[0]!)).toBeLessThanOrEqual(9 * 60);
+  expect(minutes(values[1]!)).toBeGreaterThanOrEqual(16 * 60);
+  expect(minutes(values[1]!)).toBeLessThanOrEqual(18 * 60);
+  expect(values[2]).toMatch(/^8 h [34]\d min$/);
+  await expect(sun).toContainText('first light');
+  await expect(sun).toContainText('For a flat horizon');
+  // The moon on Nov 28, 2026: four days after the full moon of Nov 24, so waning.
+  const moon = d.locator('.card', { has: page.locator('.card-title', { hasText: /^MOON$/ }) });
+  await expect(moon).toContainText(/Moonrise/);
+  await expect(moon).toContainText(/Waning gibbous|Full moon/);
+  await expect(d).toContainText('Higher up and on snow');
+  await expect(d.locator('.details-footer')).toContainText('Sun and moon: worked out on the phone');
+  await page.screenshot({ path: `${SHOTS}/night-details.png` });
+  await page.click('#sheet-handle');
+
+  // The source menu names the one model, with Auto first.
+  await page.click('#model-pill');
+  const menu = page.getByRole('dialog', { name: 'Source' });
+  await expect(menu).toContainText('NOAA GFS');
+  await expect(menu).toContainText('UV index with clouds and clear sky');
+  await page.screenshot({ path: `${SHOTS}/source-menu.png` });
+  await menu.getByRole('button', { name: 'Close' }).click();
+
+  // Settings (at the foot of the details): the map can show the clear-sky UV instead.
+  await page.click('#sheet-handle');
+  await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
+  await page.click('#layer-settings');
+  const panel = page.getByRole('dialog', { name: 'Sun settings' });
+  await expect(panel.getByRole('button', { name: 'UV, clear sky' })).toBeVisible();
+  await expect(panel).toContainText('only model in the app’s set that forecasts UV');
+  await page.screenshot({ path: `${SHOTS}/settings.png` });
+  expect(errors).toEqual([]);
+});

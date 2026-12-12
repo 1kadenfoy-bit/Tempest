@@ -24,13 +24,14 @@ import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
+import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { terrainSource } from '../map/terrain-source';
 import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 
 /** Every adapter's own declaration. */
 export const ADAPTER_SOURCES: readonly SourceEntry[] = [
   openMeteoMaps, openMeteoApi, ecccHrdpa, ecccAlerts, ecccRadar, ecccSwob, avcanWeather, avalancheCanada, avalancheMin,
-  avalancheAtes, ecccRaqdps, ecccAqhi, openMeteoAir, bcWildfire, bcGeonames, worldGeonames,
+  avalancheAtes, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames,
 ];
 
 /**

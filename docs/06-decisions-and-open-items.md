@@ -51,6 +51,7 @@ Kaden asked not to be interrupted, so these were chosen for him. Each is easy to
 | Sources | Free ones only | Budget is "free for now" |
 | Routes and trails | A Routes layer, built from Dec 12, 2026 (Kaden's concept E): tap a trail for its route card | Trails are the base map's (OpenStreetMap through Protomaps); heights are the map's terrain (Mapterhorn). Search, filters and drawing come next (Maps rules) |
 | Icon variant | The dark two-peak version | It was the lead option on the icon board |
+| Sun layer (Dec 12, 2026) | UV index from GFS (13 km, the only model in the set that forecasts it), with the forecast clouds by default and a clear-sky option in its settings; coloured by the international UV scale (Low green to Extreme violet), blended; nothing drawn under 0.5. Sun and moon times worked out on the phone for a flat horizon. No v8 design: the plainest version from existing parts | Kaden asked for UV at the ground, sunrise and sunset, and the moon; the colours are the scale people already know, as air quality uses ECCC's own |
 | Temperature averages | Daytime and night-time averages restored as a note in the TODAY card | Asked for in an early comment, dropped by accident in a later redraw |
 | Layer menu | Shows the whole layer plan; unbuilt layers are hidden in the app | The template menu had placeholder tiles |
 | Top bar offset | 8 px below the safe area | "Just below the status bar" needed a number |

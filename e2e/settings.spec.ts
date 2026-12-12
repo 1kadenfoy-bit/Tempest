@@ -155,7 +155,8 @@ test('save for offline: draw the area, pull the card up, save; the bell tells th
   // Pulled up: the time frame, every layer, and the total on the Save button.
   await page.locator('.ofl-handle').click();
   await expect(card).toHaveAttribute('data-state', 'up');
-  await expect(page.locator('.ofl-row')).toHaveCount(6);
+  // Kaden, Dec 12, 2026: 6 → 7, the Sun layer he asked for joins the list.
+  await expect(page.locator('.ofl-row')).toHaveCount(7);
   await expect(page.locator('.ofl-frame')).toBeVisible();
   await expect(page.locator('.ofl-go')).toContainText(/Save data · [\d.]+ [kM]B/);
 

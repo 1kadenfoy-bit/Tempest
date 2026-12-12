@@ -344,6 +344,16 @@ Checked Nov 18, 2026 (used by the Air quality layer: `adapters/eccc-geomet/raqdp
 - **BC Wildfire licence:** the dataset pages (catalogue.data.gov.bc.ca, open.canada.ca) are blocked from the build machine. A search found Open Canada's listing saying the data is for "reference purposes" and may not reflect the current situation; a third-party copy of the related historical dataset lists the Open Government Licence – British Columbia. **Not confirmed.**
 - **CAMS global via Open-Meteo.** `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=a,b&longitude=x,y&hourly=pm2_5&domains=cams_global&start_date=…&end_date=…` answers µg/m³, hourly, UTC, a list for several places (CORS `*`). Values sit on 0.4° cells centred on multiples of 0.4° (places inside one cell answered the same number; the answer's own coordinates are on a 0.1° grid). Forecast to about 4½ days (Nov 22 12Z from Nov 18); August 2026 still there. Every place counts as a call against the free daily limit shared with the weather. Licence: Open-Meteo CC BY 4.0; CAMS data under the Copernicus licence — the exact attribution wording on open-meteo.com could not be opened from the build machine. Manning Park cell (49.2, −120.8) daily maximum PM2.5 in August 2026: Aug 10 265 µg/m³, Aug 13 247, Aug 20 253, Aug 22 236; under 11 on Aug 25, 28, 29, 30.
 
+### Sun and UV (Dec 12, 2026)
+
+Checked Dec 12, 2026 against the point service at North Vancouver and each model's `latest.json` in the map files.
+
+- **UV index: GFS only, through the map files** (`adapters/openmeteo-maps/uv.ts`). `ncep_gfs013` (13 km) lists `uv_index` and `uv_index_clear_sky`; HRDPS, ECMWF IFS and the others list neither, and the point service answers `null` for them from GEM and ICON. Both values are hourly to 5 days, then every 3 hours to 16 days. `uv_index` includes the forecast clouds; `uv_index_clear_sky` is a clear sky's. On a grey day they differ a lot (Dec 13 1 PM: 0.2 with cloud, 1.35 clear). Open-Meteo's developer has written that its forecast UV comes from GFS, a simplified calculation next to CAMS's. Public domain (NOAA), credited "Forecast data from NOAA/NCEP", through Open-Meteo (CC BY 4.0).
+- **CAMS** (the air-quality service above) also gives `uv_index` and `uv_index_clear_sky`, cloud-aware, with ozone and haze modelled more carefully. But it is about 40 km, 5 days ahead, and every place counts against the shared daily limit. Not used.
+- **ECCC** issues the UV index only as words in city forecasts ("UV index 3 or moderate"), with no grid. Not used.
+- **Limits:** the UV is at the model's smoothed ground. It rises about 10% per 1,000 m, and fresh snow reflects up to 80% back. The details say so.
+- **Sun and moon** (rise, set, civil twilight, phase): worked out on the phone (`core/sun/astro.ts`; Meeus's low-precision formulas, as in the SunCalc library). No source, works offline. For a flat horizon.
+
 ### Weather alerts
 
 ECCC alerts come as GeoJSON from the [weather-alerts collection](https://api.weather.gc.ca/collections/weather-alerts) and as a map layer. The [GeoMet 3.0 release](https://comm.collab.science.gc.ca/mailman3/hyperkitty/list/dd_info@comm.collab.science.gc.ca/2026/2/) replaced the old `ALERTS` layer with `Current-Alerts`. Fetch on open, cache, show the fetch time.

@@ -12,6 +12,7 @@ import { MODELS as REGISTRY, type ModelId } from '../../adapters/openmeteo-maps/
 import { precipitation } from '../../layers/precipitation';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
+import { sun } from '../../layers/sun';
 import { nameNear } from '../shell/pin';
 import { savePrefs } from '../shell/prefs';
 import { loadObserved, modelSeries, pinTimelineNow, stitch, STOPPED_STATUS } from '../data/forecast';
@@ -52,6 +53,7 @@ export async function loadSummarySeries() {
   const shown = summaryShown();
   if (shown.includes(avalanche)) S.avy.load();
   if (shown.includes(airQuality) && S.active.id !== airQuality.id) void S.air.forSummary();
+  if (shown.includes(sun) && S.active !== sun) void S.sun.forSummary();
   if (!needsSeries(shown)) { refreshSummary(); return; }
   const p = S.pin.get();
   if (!S.run || !p || !pinTimelineNow().segments.length) return; // loadRun asks again once the run is in

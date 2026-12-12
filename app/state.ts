@@ -23,6 +23,7 @@ import type { Basemap } from './map/basemap-router';
 import type { ProfileSource } from './data/profile-source';
 import type { setupStations } from './stations/stations';
 import type { setupAir } from './air/air';
+import type { setupSun } from './sun/sun';
 import type { setupAvalanche } from './avalanche/avalanche';
 import type { setupThreeD } from './map/three-d';
 
@@ -84,6 +85,7 @@ export interface AppState {
   // Features with their own map wiring (set up by main.ts, used by others).
   stations: ReturnType<typeof setupStations>;
   air: ReturnType<typeof setupAir>;
+  sun: ReturnType<typeof setupSun>;
   avy: ReturnType<typeof setupAvalanche>;
   threeD: ReturnType<typeof setupThreeD>;
 }

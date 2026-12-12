@@ -15,6 +15,7 @@ import { areaContains, coverage, touches, type Area, type Box } from './area';
 export type SourceKind =
   | 'model'
   | 'air-model'
+  | 'uv-model'
   | 'observed-precipitation'
   | 'radar'
   | 'stations'
