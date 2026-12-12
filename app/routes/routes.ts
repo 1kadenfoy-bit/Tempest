@@ -7,15 +7,15 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { TimeCursor } from '../../core/time/cursor';
 import { mercX, mercY } from '../../core/geo/mercator';
-import { lineLength, wayAlong, type LngLat } from '../../core/routes/join';
-import { listTrails, parseTrails, tripMetres, type ActivityFilter, type GainFilter, type LengthFilter, type TrailEntry, type TrailsFile } from '../../core/routes/list';
-import { hoursAlong, keyPoints, routeSamples, totals, type Pace, type Place } from '../../core/routes/route';
+import { closestOn, lineLength, wayAlong, type LngLat } from '../../core/routes/join';
+import { listTrails, parsePlaces, parseTrails, tripMetres, type ActivityFilter, type GainFilter, type LengthFilter, type TrailEntry, type TrailsFile } from '../../core/routes/list';
+import { hoursAlong, keyPoints, POINT_KINDS, POINTS_ON, routeSamples, streamCrossings, totals, type Pace, type Place, type PointKind } from '../../core/routes/route';
 import { formatDistance, formatDuration, formatElevation } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import type { Theme } from '../theme/tokens';
 import { drawCard, SHAPE_LABEL, type CardRoute, type CardView, type FilterId, type ListItem } from './card';
 import { routeMap } from './map-line';
-import { followTrail, placesIn, trailUnder } from './pick';
+import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
 
 /** Ground height at a point from a terrain mosaic (rows north to south, Web Mercator), read between its pixels. */
 function heightsFrom(m: Mosaic): (lng: number, lat: number) => number {
@@ -41,6 +41,16 @@ async function heightsFor(line: readonly LngLat[]) {
   return heightsFrom(await elevationMosaic(boxOf(line, 0.002), 12));
 }
 
+/** What a hike to a place is called in the list. */
+const PLACE_HIKE: Record<NonNullable<TrailEntry['place']>, string> = { peak: 'Hike to a peak', lake: 'Hike to a lake', hut: 'Hike to a hut', camp: 'Hike, camping' };
+
+/** A hike's trails, the first two by name: "Via A, B and 3 more". */
+function viaText(via: readonly string[]): string {
+  if (!via.length) return '';
+  const shown = via.slice(0, 2).join(', ');
+  return via.length > 2 ? `Via ${shown} and ${via.length - 2} more` : `Via ${shown}`;
+}
+
 /** Heights are read for this many of the closest trails in the list. */
 const MEASURED = 30;
 const FIT = { top: 130, bottom: 32, left: 40, right: 40 };
@@ -58,19 +68,29 @@ export interface Routes {
 
 interface Measured { up: number; hours: number; profile: number[] }
 
-export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: HTMLElement; more: HTMLElement; active: () => boolean; onCardSize: () => void }): Routes {
+export function setupRoutes(opts: {
+  map: MapLibreMap; cursor: TimeCursor; card: HTMLElement; more: HTMLElement; active: () => boolean; onCardSize: () => void;
+  points: () => Record<string, string | boolean>; setPoints: (on: Record<string, boolean>) => void;
+}): Routes {
   const { map, cursor, card, more } = opts;
   const line = routeMap(map);
   let mode: 'browse' | 'busy' | 'failed' | 'route' | 'draw' = 'browse';
-  let route: (CardRoute & { line: LngLat[] }) | null = null;
+  let route: (CardRoute & { line: LngLat[]; places: Place[]; turn: number }) | null = null;
   let busyName = '';
   let failedText = '';
   let pace: Pace = 'moderate';
   let scrubAt: number | null = null;
   let seq = 0;
+  /** The kinds of point the card marks: each kind's saved choice, or its default. */
+  const shownPoints = (): Set<PointKind> => {
+    const saved = opts.points();
+    return new Set(POINT_KINDS.filter((k) => (typeof saved[k] === 'boolean' ? saved[k] : POINTS_ON.includes(k))));
+  };
 
   // The list (concept D).
   let trails: TrailEntry[] | null = null;
+  /** Named places from the trails file: key points are named even where the map has not loaded its places. */
+  let filePlaces: Place[] = [];
   let trailsFailed = false;
   const browse = { query: '', activity: 'any' as ActivityFilter, length: 'any' as LengthFilter, gain: 'any' as GainFilter, menu: null as FilterId | null };
   const measured = new Map<number, Measured>();
@@ -78,7 +98,8 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
   let measuring = false;
 
   // Drawing.
-  const draw = { follow: true, points: [] as LngLat[], legs: [] as LngLat[][], note: '' };
+  const draw = { follow: true, points: [] as LngLat[], legs: [] as LngLat[][], note: '', stats: null as Measured & { m: number; down: number } | null, reading: false };
+  let drawSeq = 0;
 
 
   const steps = () => cursor.allSteps;
@@ -89,7 +110,9 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
     try {
       const r = await fetch(new URL('places/trails.json', document.baseURI).href);
       if (!r.ok) throw new Error(String(r.status));
-      trails = parseTrails(await r.json() as TrailsFile);
+      const file = await r.json() as TrailsFile;
+      trails = parseTrails(file);
+      filePlaces = parsePlaces(file);
     } catch {
       trailsFailed = true;
     }
@@ -104,7 +127,7 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
       const t = queue.shift()!;
       if (measured.has(t.id)) continue;
       try {
-        const { samples } = routeSamples(t.line, await heightsFor(t.line), 25);
+        const { samples } = routeSamples(t.line, await heightsFor(t.line), 25, false, t.place !== null);
         const hrs = hoursAlong(samples, 'hike', 'moderate');
         const step = Math.max(1, Math.floor(samples.length / 40));
         measured.set(t.id, { up: totals(samples).up, hours: hrs[hrs.length - 1]!, profile: samples.filter((_, i) => i % step === 0).map((x) => x.e) });
@@ -147,7 +170,8 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
       return {
         id: t.id,
         name: t.name,
-        meta: `${t.camp ? 'Hike, camping' : 'Hike'} · ${SHAPE_LABEL[t.shape]} · ${here(t)}`,
+        meta: `${t.place ? PLACE_HIKE[t.place] : t.camp ? 'Hike, camping' : 'Hike'} · ${SHAPE_LABEL[t.shape]} · ${here(t)}`,
+        via: viaText(t.via),
         line: known ? `${dist} · ${formatElevation(m.up)} up · ${formatDuration(m.hours)}` : `${dist} · reading heights…`,
         shape: t.line,
         profile: known ? m.profile : null,
@@ -158,14 +182,42 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
 
   const drawView = (): CardView => {
     const all = draw.legs.flat();
-    const text = draw.points.length >= 2 ? `${formatDistance(lineLength(all) / 1000)} so far` : draw.points.length ? 'Tap the next point' : 'Tap the map to start your route';
-    return { kind: 'draw', follow: draw.follow, points: draw.points.length, line: text, note: draw.note };
+    const text = draw.points.length ? 'Tap the next point' : 'Tap the map to start your route';
+    const st = draw.stats;
+    const wait = '…';
+    const stats = draw.points.length < 2 ? null : {
+      distance: formatDistance(lineLength(all) / 1000),
+      up: st && !draw.reading ? formatElevation(st.up) : wait,
+      down: st && !draw.reading ? formatElevation(st.down) : wait,
+      time: st && !draw.reading ? formatDuration(st.hours) : wait,
+    };
+    return { kind: 'draw', follow: draw.follow, points: draw.points.length, line: text, stats, note: draw.note };
   };
+
+  /** The drawn route's climb, descent and time, read again after each change (shown live while drawing). */
+  async function measureDrawing() {
+    const mine = ++drawSeq;
+    const all = draw.legs.flat();
+    if (draw.points.length < 2 || all.length < 2) { draw.stats = null; draw.reading = false; return; }
+    draw.reading = true;
+    try {
+      const { samples } = routeSamples(all, await heightsFor(all), 20, true);
+      if (mine !== drawSeq) return;
+      const t = totals(samples);
+      const hrs = hoursAlong(samples, 'hike', pace);
+      draw.stats = { m: t.m, up: t.up, down: t.down, hours: hrs[hrs.length - 1]!, profile: [] };
+    } catch {
+      if (mine !== drawSeq) return;
+      draw.stats = null;
+    }
+    draw.reading = false;
+    if (mode === 'draw') redraw();
+  }
 
   const cardView = (): CardView => {
     if (mode === 'route' && route) {
       const i = index();
-      return { kind: 'route', route, start: cursor.time ?? new Date(), pace, at: scrubAt, canEarlier: i > 0, canLater: i >= 0 && i < steps().length - 1 };
+      return { kind: 'route', route, start: cursor.time ?? new Date(), pace, at: scrubAt, canEarlier: i > 0, canLater: i >= 0 && i < steps().length - 1, points: shownPoints() };
     }
     if (mode === 'busy') return { kind: 'busy', name: busyName };
     if (mode === 'failed') return { kind: 'failed', text: failedText };
@@ -195,6 +247,15 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
         line.cursor(s ? { lng: s.lng, lat: s.lat } : null);
         redraw();
       },
+      point: (kind) => {
+        const on = !shownPoints().has(kind);
+        opts.setPoints({ [kind]: on });
+        if (route) {
+          route.keys = keyPoints(route.samples, route.shape, route.turn, route.places, shownPoints());
+          line.show(route.line, mapPoints(route));
+        }
+        redraw();
+      },
       query: (text) => { browse.query = text; redraw(); },
       menu: (id) => { browse.menu = id; redraw(); },
       filter: (id, value) => {
@@ -208,7 +269,7 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
       pick: (id) => { const t = trails?.[id]; if (t) void pickEntry(t); },
       draw: () => startDrawing(),
       drawFollow: (on) => { draw.follow = on; redraw(); },
-      drawUndo: () => { draw.points.pop(); draw.legs.pop(); draw.note = ''; showDrawing(); redraw(); },
+      drawUndo: () => { draw.points.pop(); draw.legs.pop(); draw.note = ''; showDrawing(); void measureDrawing(); redraw(); },
       drawDone: () => {
         const all = draw.legs.flat();
         const mine = ++seq;
@@ -217,7 +278,7 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
         redraw();
         void show('Your route', all, placesIn(map), true, mine);
       },
-      drawCancel: () => { draw.points = []; draw.legs = []; draw.note = ''; back(); },
+      drawCancel: () => { ++drawSeq; draw.points = []; draw.legs = []; draw.note = ''; draw.stats = null; back(); },
     });
     if (card.offsetHeight !== h) opts.onCardSize();
   }
@@ -234,13 +295,14 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
   };
 
   /** A line becomes the route card and the route on the map. */
-  async function show(name: string, trail: LngLat[], places: Place[], asDrawn: boolean, mine: number) {
+  async function show(name: string, trail: LngLat[], places: Place[], asDrawn: boolean, mine: number, via = '', fromStart = false) {
     try {
       const heights = await heightsFor(trail);
       if (mine !== seq) return;
-      const { samples, shape, turn } = routeSamples(trail, heights, 20, asDrawn);
-      const keys = keyPoints(samples, shape, turn, places);
-      route = { name, activity: 'hike', shape, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail };
+      const { samples, shape, turn } = routeSamples(trail, heights, 20, asDrawn, fromStart);
+      const all = [...places, ...filePlaces, ...streamCrossings(trail, streamsIn(map))];
+      const keys = keyPoints(samples, shape, turn, all, shownPoints());
+      route = { name, activity: 'hike', shape, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail, places: all, turn, via };
       mode = 'route';
       line.show(trail, mapPoints(route));
       document.body.dataset.route = `${name}|${Math.round(lineLength(trail))}`;
@@ -285,26 +347,65 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
       map.fitBounds([[w, s], [e, n]], { padding: FIT, maxZoom: 15, duration: 600 });
     });
     if (mine !== seq) return;
-    await show(t.name, t.line, placesIn(map), false, mine);
+    // A hike ends at its place: it names the turnaround.
+    const end = t.line[t.line.length - 1]!;
+    const own: Place[] = t.place ? [{ name: t.name, kind: t.place, lng: end[0], lat: end[1] }] : [];
+    await show(t.name, t.line, [...own, ...placesIn(map)], false, mine, t.via.length ? `Via ${t.via.join(', ')}` : '', t.place !== null);
   }
 
-  /** A tap while drawing: the next point, joined along the trails when asked and where they join. */
-  function addPoint(p: LngLat) {
+  /** Lines a drawn route can follow near two points: the paths and roads the map has loaded, and the listed trails (whole, so a way can leave the screen). */
+  function followable(a: LngLat, b: LngLat): { map: LngLat[][]; listed: LngLat[][] } {
+    const WALKABLE = ['path', 'minor_road', 'major_road', 'other'];
+    const lines = map.querySourceFeatures('protomaps', { sourceLayer: 'roads', filter: ['in', ['get', 'kind'], ['literal', WALKABLE]] })
+      .flatMap((f) => (f.geometry.type === 'LineString' ? [f.geometry.coordinates as LngLat[]] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates as LngLat[][] : []));
+    // Only lines near the two points: a way rarely strays far beyond them, and fewer lines keep the search quick.
+    const pad = Math.max(0.015, Math.abs(a[0] - b[0]) * 0.6, Math.abs(a[1] - b[1]) * 0.6);
+    const w = Math.min(a[0], b[0]) - pad, e = Math.max(a[0], b[0]) + pad, so = Math.min(a[1], b[1]) - pad, n = Math.max(a[1], b[1]) + pad;
+    const near = (l: readonly LngLat[]) => l.some(([x, y]) => x > w && x < e && y > so && y < n);
+    const listed: LngLat[][] = [];
+    for (const t of trails ?? []) if (t.bbox[0] < e && t.bbox[2] > w && t.bbox[1] < n && t.bbox[3] > so) listed.push(t.line);
+    return { map: lines.filter(near), listed };
+  }
+
+  /** How far a tap may land from a trail and still be put on it: about 30 screen pixels, at least 25 m. */
+  function snapMetres(at: LngLat): number {
+    const perPixel = (40_075_016 * Math.cos((at[1] * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
+    return Math.max(25, 30 * perPixel);
+  }
+
+  /**
+   * A tap while drawing: the next point. With "follow trails", the point is put
+   * on the closest trail (Kaden, Dec 12: no short pieces off the trail), and the
+   * shortest way along the trails joins it to the last point.
+   */
+  function addPoint(tap: LngLat) {
     const prev = draw.points[draw.points.length - 1];
     draw.note = '';
+    let p = tap;
     let leg: LngLat[] = [p];
-    if (prev) {
-      leg = [prev, p];
-      if (draw.follow) {
-        const lines = map.querySourceFeatures('protomaps', { sourceLayer: 'roads', filter: ['==', ['get', 'kind'], 'path'] })
-          .flatMap((f) => (f.geometry.type === 'LineString' ? [f.geometry.coordinates as LngLat[]] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates as LngLat[][] : []));
-        const way = wayAlong(lines, prev, p);
-        if (way) leg = way; else draw.note = 'No trail joins those two points on the map here, so that stretch is a straight line.';
+    if (draw.follow) {
+      // The map's own lines first (exact); the listed trails (simplified, but whole) only where the map has none near or
+      // no way over them, so the two never make small detours between each other.
+      const lines = followable(prev ?? tap, tap);
+      const snapM = snapMetres(tap);
+      const onMap = closestOn(lines.map, tap);
+      const near = onMap && onMap.m <= snapM ? onMap : closestOn(lines.listed, tap);
+      if (near && near.m <= snapM) p = near.at;
+      else draw.note = 'That point is off the trails, so it joins with a straight line.';
+      leg = [p];
+      if (prev) {
+        const way = p !== tap ? wayAlong(lines.map, prev, p, 5) ?? wayAlong([...lines.map, ...lines.listed], prev, p, 5) : null;
+        if (way) leg = way;
+        else {
+          leg = [prev, p];
+          if (p !== tap) draw.note = 'No trail the map has loaded joins those two points, so that stretch is a straight line. Zoom out a little and try again.';
+        }
       }
-    }
+    } else if (prev) leg = [prev, p];
     draw.points.push(p);
     draw.legs.push(prev ? leg.slice(1) : leg);
     showDrawing();
+    void measureDrawing();
     redraw();
   }
 
@@ -315,6 +416,8 @@ export function setupRoutes(opts: { map: MapLibreMap; cursor: TimeCursor; card: 
     draw.points = [];
     draw.legs = [];
     draw.note = '';
+    draw.stats = null;
+    ++drawSeq;
     mode = 'draw';
     line.show(null, []);
     document.body.dataset.route = '';

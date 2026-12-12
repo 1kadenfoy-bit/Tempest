@@ -52,6 +52,9 @@ the old wording moves to "Changed".
 30. A Routes layer, like AllTrails or Garmin: not weather. All the route parts live in the layer's card at the bottom. Picking or making a route shows a summary: the route highlighted on the map, an elevation graph of the whole trip with arrival times at the key points (from a pace estimate), and a card per key point. A route-shape picture stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026, concept E on the mockup board)
 31. The card opens on a search bar that looks up all hikes, then filters for length, climb and activity, then a list of the routes in the map area, closest first, each with its shape. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; built Dec 12)
 32. The Routes layer is the one layer of the map alone: there is no separate Map layer. (Kaden, Dec 12, 2026: "the route layer is all that's needed")
+33. Drawing with Follow trails puts each point on the trail, so the route never has short pieces off the trail, and it finds a way along the trails between points rather than giving up. The route's distance, climb, descent and time show live while drawing. (Kaden, Dec 12, 2026)
+34. The search finds hikes, not only single trails: most hikes use several trails named differently, so a hike to a place (a peak, lake, hut or campsite) is listed by the place's name with the trails it follows. (Kaden, Dec 12, 2026)
+35. The route's points include peaks, campsites, water sources, the highest point and the lowest point, and each kind can be switched on or off in the card. (Kaden, Dec 12, 2026)
 
 ## Changed
 

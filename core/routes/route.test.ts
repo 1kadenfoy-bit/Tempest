@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { joinTrail, joinTrails, lineLength, metres, simplifyLine, wayAlong, type LngLat } from './join';
-import { hoursAlong, keyPoints, legHours, resample, routeSamples, shapeOf, slopeAt, smooth, totals, type Sample } from './route';
+import { hoursAlong, keyPoints, legHours, resample, routeSamples, shapeOf, slopeAt, smooth, streamCrossings, totals, type Sample } from './route';
 
 /** A point `east` and `north` metres from a base point near Whistler. */
 const at = (east: number, north: number): LngLat => [-123 + east / (111_320 * Math.cos((50 * Math.PI) / 180)), 50 + north / 111_320];
@@ -72,6 +72,18 @@ describe('joining a trail from tile pieces', () => {
     expect(lineLength(way)).toBeGreaterThan(1950);
     expect(lineLength(way)).toBeLessThan(2100);
     expect(wayAlong(trails, at(20, 10), at(3000, 3000))).toBeNull();
+    // The way starts and ends on the trail, not at the taps beside it (Kaden, Dec 12: points snap to the trail).
+    expect(metres(way[0]!, at(20, 0))).toBeLessThan(1);
+    expect(metres(way[way.length - 1]!, at(1000, 980))).toBeLessThan(1);
+  });
+
+  it('joins two trails that cross with no shared point', () => {
+    // A + of two trails; neither has a point where they cross.
+    const trails: LngLat[][] = [[at(-1000, 0), at(1000, 0)], [at(0, -1000), at(0, 1000)]];
+    const way = wayAlong(trails, at(-900, 0), at(0, 900))!;
+    expect(way).not.toBeNull();
+    expect(lineLength(way)).toBeGreaterThan(1790);
+    expect(lineLength(way)).toBeLessThan(1810);
   });
 
   it('gives nothing for no pieces', () => {
@@ -128,6 +140,15 @@ describe('the route along the trail', () => {
     expect(kp[kp.length - 1]!.name).toBe('End');
   });
 
+  it('starts a hike to a place at its trailhead, even when the place is lower', () => {
+    const line: LngLat[] = [at(0, 0), at(2000, 0)];
+    const down = (lng: number) => 1500 - ((lng - at(0, 0)[0]) / (at(2000, 0)[0] - at(0, 0)[0])) * 500;
+    expect(routeSamples(line, down, 50).samples[0]!.e).toBeLessThan(1010);
+    const { samples, shape } = routeSamples(line, down, 50, false, true);
+    expect(shape).toBe('out-and-back');
+    expect(samples[0]!.e).toBeGreaterThan(1490);
+  });
+
   it('calls a trail whose ends meet a loop', () => {
     expect(shapeOf([at(0, 0), at(1000, 0), at(1000, 1000), at(0, 50)])).toBe('loop');
     expect(shapeOf([at(0, 0), at(1000, 0)])).toBe('out-and-back');
@@ -175,5 +196,35 @@ describe('key points', () => {
     ]);
     expect(kp.map((k) => k.name)).toEqual(['Trailhead', 'Lake', 'Back at the start']);
     expect(kp[1]!.i).toBe(turn);
+  });
+
+  // Kaden, Dec 12: points on the route can be switched on and off on the card; water, highest and lowest points added.
+  it('leaves out the kinds switched off, and marks the highest and lowest points when asked', () => {
+    // Up 600 m to 1.5 km, then down to 300 m below the start by 3 km (one way).
+    const hill = (lng: number) => { const x = ((lng - at(0, 0)[0]) / (at(3000, 0)[0] - at(0, 0)[0])) * 3000; return x < 1500 ? 1000 + x * 0.4 : 1600 - (x - 1500) * 0.6; };
+    const { samples, shape } = routeSamples(line, hill, 50, true);
+    const camp = { name: 'Camp', kind: 'camp' as const, lng: at(800, 30)[0], lat: at(800, 30)[1] };
+    const all = keyPoints(samples, shape, -1, [camp], new Set(['camp', 'high', 'low']));
+    expect(all.map((k) => k.name)).toEqual(['Start', 'Camp', 'Highest point', 'End']);
+    const none = keyPoints(samples, shape, -1, [camp], new Set());
+    expect(none.map((k) => k.name)).toEqual(['Start', 'End']);
+    // A lowest point away from the ends.
+    const valley = (lng: number) => { const x = ((lng - at(0, 0)[0]) / (at(3000, 0)[0] - at(0, 0)[0])) * 3000; return 1000 - 200 * Math.sin((x / 3000) * Math.PI); };
+    const v = routeSamples(line, valley, 50, true);
+    const low = keyPoints(v.samples, v.shape, -1, [], new Set(['low']));
+    expect(low.map((k) => k.name)).toEqual(['Start', 'Lowest point', 'End']);
+    expect(v.samples[low[1]!.i]!.d).toBeCloseTo(1500, -2);
+  });
+
+  it('finds the streams a route crosses, once per crossing', () => {
+    const route: LngLat[] = [at(0, 0), at(3000, 0)];
+    const streams = [
+      { name: 'Rubble Creek', line: [at(1000, -200), at(1000, 200)] },
+      { name: '', line: [at(2000, -200), at(2010, 200)] },
+      { name: 'Far Creek', line: [at(500, 300), at(500, 900)] },
+    ];
+    const found = streamCrossings(route, streams);
+    expect(found.map((p) => p.name)).toEqual(['Rubble Creek', 'Stream crossing']);
+    expect(found.every((p) => p.kind === 'water')).toBe(true);
   });
 });

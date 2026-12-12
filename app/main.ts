@@ -279,6 +279,9 @@ const routesPart = setupRoutes({
   map: S.map, cursor: S.cursor, card: $('layer-card'), more: $('layer-card-more'),
   active: () => S.active === routesLayer,
   onCardSize: () => fitPadding(),
+  // Which points the route card marks, switched on the card itself; remembered with the layer's settings.
+  points: () => S.prefs.layerSettings[routesLayer.id] ?? {},
+  setPoints: (on) => { S.prefs.layerSettings[routesLayer.id] = { ...(S.prefs.layerSettings[routesLayer.id] ?? {}), ...on }; savePrefs(S.prefs); },
 });
 onTimeZoneChange(() => routesPart.redraw());
 

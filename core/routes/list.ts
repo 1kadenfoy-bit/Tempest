@@ -3,7 +3,8 @@
 // map's area when nothing is typed, filtered by length, climb and activity,
 // closest to the middle of the map first. No UI here.
 import { metres, type LngLat } from './join';
-import { LOOP_M, type Shape } from './route';
+import type { DestKind } from './hikes';
+import { LOOP_M, type Place, type Shape } from './route';
 
 export interface TrailEntry {
   id: number;
@@ -15,20 +16,45 @@ export interface TrailEntry {
   line: LngLat[];
   bbox: [number, number, number, number];
   shape: Shape;
+  /** A hike to a place over one or more trails (core/routes/hikes.ts): the place's kind; null for a single trail. */
+  place: DestKind | null;
+  /** The trails a hike follows, in order; empty for a single trail. */
+  via: string[];
 }
 
 /** The trails file as the app reads it. */
-export interface TrailsFile { version: 1; trails: [name: string, m: number, flags: number, flat: number[]][] }
+export interface TrailsFile {
+  version: 1;
+  trails: [name: string, m: number, flags: number, flat: number[]][];
+  hikes?: [name: string, m: number, kind: DestKind, via: string[], flat: number[]][];
+  places?: [name: string, kind: DestKind, lng: number, lat: number][];
+}
 
+/** The named places in the trails file, as key points can use them. */
+export function parsePlaces(file: TrailsFile): Place[] {
+  return (file.places ?? []).map(([name, kind, lng, lat]) => ({ name, kind, lng, lat }));
+}
+
+function lineOf(flat: readonly number[]) {
+  const line: LngLat[] = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) line.push([flat[i]!, flat[i + 1]!]);
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of line) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  return { line, bbox: [w, s, e, n] as [number, number, number, number] };
+}
+
+/** Trails first, then hikes; an entry's id is its place in the list. */
 export function parseTrails(file: TrailsFile): TrailEntry[] {
-  return file.trails.map(([name, m, flags, flat], id) => {
-    const line: LngLat[] = [];
-    for (let i = 0; i + 1 < flat.length; i += 2) line.push([flat[i]!, flat[i + 1]!]);
-    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-    for (const [x, y] of line) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  const trails = file.trails.map(([name, m, flags, flat], id): TrailEntry => {
+    const { line, bbox } = lineOf(flat);
     const loop = line.length > 2 && metres(line[0]!, line[line.length - 1]!) <= LOOP_M;
-    return { id, name, m, camp: (flags & 1) === 1, line, bbox: [w, s, e, n], shape: loop ? 'loop' : 'out-and-back' };
+    return { id, name, m, camp: (flags & 1) === 1, line, bbox, shape: loop ? 'loop' : 'out-and-back', place: null, via: [] };
   });
+  const hikes = (file.hikes ?? []).map(([name, m, kind, via, flat], k): TrailEntry => {
+    const { line, bbox } = lineOf(flat);
+    return { id: trails.length + k, name, m, camp: kind === 'camp', line, bbox, shape: 'out-and-back', place: kind, via };
+  });
+  return [...trails, ...hikes];
 }
 
 /** The whole trip's length: out and back is twice the trail. */
@@ -81,9 +107,10 @@ export interface ListAsk {
 }
 
 /**
- * The list: typed words search every trail, otherwise the trails in the map's
- * area; then the filters; closest first. A climb filter keeps only trails
- * whose climb is known.
+ * The list: typed words search every trail and hike, otherwise those in the
+ * map's area; then the filters; hikes to a place first (they are what most
+ * people look for), then single trails, each closest first. A climb filter
+ * keeps only those whose climb is known.
  */
 export function listTrails(all: readonly TrailEntry[], ask: ListAsk, max = 50): TrailEntry[] {
   const l = LENGTHS.find((x) => x[0] === ask.length)!;
@@ -102,7 +129,7 @@ export function listTrails(all: readonly TrailEntry[], ask: ListAsk, max = 50): 
   });
   return kept
     .map((t) => ({ t, d: distanceTo(t, ask.centre) }))
-    .sort((a, b) => a.d - b.d)
+    .sort((a, b) => (a.t.place ? 0 : 1) - (b.t.place ? 0 : 1) || a.d - b.d)
     .slice(0, max)
     .map((x) => x.t);
 }

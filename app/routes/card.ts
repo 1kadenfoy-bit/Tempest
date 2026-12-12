@@ -10,7 +10,7 @@
 // slope colours under the graph (they need colours in the design tokens), and
 // the Save offline and Edit buttons (a button appears only when it works).
 import { formatClock, formatDistance, formatDuration, formatElevation } from '../../core/units/format';
-import { METHOD, PACE_LABEL, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
+import { METHOD, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
 import type { LngLat } from '../../core/routes/join';
 import { ACTIVITIES, GAINS, LENGTHS, type ActivityFilter, type GainFilter, type LengthFilter } from '../../core/routes/list';
 import './routes.css';
@@ -24,6 +24,8 @@ export interface CardRoute {
   keys: KeyPoint[];
   /** Hours from the start to each sample, at the pace chosen. */
   hours: number[];
+  /** A hike's trails, in order ("Via Garibaldi Lake Trail, Taylor Meadows Trail, Black Tusk Trail"); empty for one trail. */
+  via: string;
 }
 
 /** One trail in the list. */
@@ -34,6 +36,8 @@ export interface ListItem {
   meta: string;
   /** "6 km · 450 m up · 2 h 30 min", or the distance alone until the heights are read. */
   line: string;
+  /** A hike's trails: "Via Garibaldi Lake Trail, Taylor Meadows Trail and 2 more"; empty for a single trail. */
+  via: string;
   shape: LngLat[];
   /** Heights along the trip, for the faint profile behind the shape, once read. */
   profile: number[] | null;
@@ -59,8 +63,10 @@ export interface DrawView {
   kind: 'draw';
   follow: boolean;
   points: number;
-  /** "2.4 km · 310 m up", or the hint before two points. */
+  /** The hint before two points; empty once there are stats. */
   line: string;
+  /** Distance, climb, descent and time of the route so far (Kaden, Dec 12: shown live while drawing); null before two points. Values are text, "…" while heights are read. */
+  stats: { distance: string; up: string; down: string; time: string } | null;
   note: string;
 }
 
@@ -69,7 +75,7 @@ export type CardView =
   | DrawView
   | { kind: 'busy'; name: string }
   | { kind: 'failed'; text: string }
-  | { kind: 'route'; route: CardRoute; start: Date; pace: Pace; at: number | null; canEarlier: boolean; canLater: boolean };
+  | { kind: 'route'; route: CardRoute; start: Date; pace: Pace; at: number | null; canEarlier: boolean; canLater: boolean; points: ReadonlySet<PointKind> };
 
 export interface CardCalls {
   close(): void;
@@ -86,6 +92,8 @@ export interface CardCalls {
   /** The pencil: start drawing a route. */
   draw(): void;
   drawFollow(on: boolean): void;
+  /** A kind of point switched on or off on the route card. */
+  point(kind: PointKind): void;
   drawUndo(): void;
   drawDone(): void;
   drawCancel(): void;
@@ -142,6 +150,7 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   const head = el('div', 'route-head');
   const titles = el('div', 'route-titles');
   titles.append(el('div', 'route-meta', `${ACTIVITY_LABEL[r.activity]} · ${SHAPE_LABEL[r.shape]}`), el('div', 'route-name', r.name));
+  if (r.via) titles.append(el('div', 'route-via', r.via));
   const close = el('button', 'route-close');
   close.setAttribute('aria-label', 'Close the route');
   close.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -149,13 +158,7 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   head.append(titles, close);
 
   // Distance, climb, descent, time.
-  const stats = el('div', 'route-stats');
-  const stat = (label: string, value: string) => {
-    const s = el('span', 'route-stat');
-    s.append(el('span', 'route-stat-label', label), el('span', 'route-stat-value', value));
-    return s;
-  };
-  stats.append(stat('Distance', km(r.totals.m)), stat('Up', formatElevation(r.totals.up)), stat('Down', formatElevation(r.totals.down)), stat('Time', formatDuration(r.hours[last]!)));
+  const stats = statRow([['Distance', km(r.totals.m)], ['Up', formatElevation(r.totals.up)], ['Down', formatElevation(r.totals.down)], ['Time', formatDuration(r.hours[last]!)]]);
 
   // The elevation graph, with arrival times at the key points.
   const graph = el('div', 'route-graph');
@@ -268,7 +271,27 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
 
   const note = el('p', 'route-note', `Times use ${METHOD[r.activity]}, at your pace. The start time is the app's time.`);
   box.append(head, stats, graph, readout);
-  more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, note);
+  // Which points are marked (Kaden, Dec 12): each kind switched on or off here.
+  const toggles = el('div', 'route-chips route-points');
+  toggles.setAttribute('role', 'group');
+  toggles.setAttribute('aria-label', 'Points on the route');
+  for (const k of POINT_KINDS) {
+    const b = button('route-chip', POINT_LABEL[k], () => calls.point(k));
+    b.setAttribute('aria-pressed', String(view.points.has(k)));
+    toggles.append(b);
+  }
+  more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles, note);
+}
+
+/** The row of numbers at the top of a route: distance, climb, descent, time. */
+function statRow(items: [string, string][]): HTMLElement {
+  const row = el('div', 'route-stats');
+  for (const [label, value] of items) {
+    const s = el('span', 'route-stat');
+    s.append(el('span', 'route-stat-label', label), el('span', 'route-stat-value', value));
+    row.append(s);
+  }
+  return row;
 }
 
 const button = (cls: string, text: string, fn: () => void, label?: string) => {
@@ -382,6 +405,7 @@ function drawBrowse(box: HTMLElement, more: HTMLElement, v: BrowseView, calls: C
     b.addEventListener('click', () => calls.pick(it.id));
     const text = el('div', 'route-item-text');
     text.append(el('div', 'route-item-name', it.name), el('div', 'route-item-meta', it.meta), el('div', 'route-item-line', it.line));
+    if (it.via) text.append(el('div', 'route-item-via', it.via));
     b.append(thumb(it.shape, it.profile), text);
     return b;
   };
@@ -412,7 +436,7 @@ function drawDrawing(box: HTMLElement, v: DrawView, calls: CardCalls): void {
     b.setAttribute('aria-checked', String(v.follow === on));
     how.append(b);
   }
-  const line = el('div', 'route-draw-line', v.line);
+  const line = v.stats ? statRow([['Distance', v.stats.distance], ['Up', v.stats.up], ['Down', v.stats.down], ['Time', v.stats.time]]) : el('div', 'route-draw-line', v.line);
   const actions = el('div', 'route-actions');
   const undo = button('route-action', 'Undo', () => calls.drawUndo());
   undo.disabled = v.points === 0;

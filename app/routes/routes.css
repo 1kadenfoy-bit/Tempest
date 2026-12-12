@@ -86,6 +86,7 @@
   margin: 0 calc(-1 * var(--screen-edge)); padding: 0 var(--screen-edge);
 }
 .route-chips::-webkit-scrollbar { display: none; }
+.route-points { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .route-chip, .route-option {
   flex: none; display: flex; align-items: center; gap: 4px; height: 36px; min-height: 36px; padding: 0 12px;
   border-radius: 999px; border: 1px solid var(--stroke-strong); background: transparent; color: var(--ink);
@@ -105,6 +106,7 @@
 .route-item-name { font: var(--type-body); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .route-item-meta { font: var(--type-caption); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .route-item-line { font: var(--type-caption); font-variant-numeric: tabular-nums; }
+.route-item-via, .route-via { font: var(--type-caption); color: var(--ink-2); }
 .route-thumb { flex: none; border-radius: var(--radius-chart-and-time-track); background: var(--surface); }
 .route-thumb-profile { fill: var(--fill-control); }
 .route-thumb-line { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

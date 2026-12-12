@@ -55,3 +55,23 @@ describe('the list', () => {
     expect(names(ask({ gain: 'g500', climbOf: (t) => (t.name === 'Lakeshore Loop' ? 120 : 900) }))).toEqual(['Lakeshore Loop']);
   });
 });
+
+describe('hikes over several trails', () => {
+  // The same trails, and a hike to a peak over two of them, 4 km north-east (Kaden, Dec 12: hikes made of several trails).
+  const withHikes = parseTrails({ ...file, hikes: [['The Black Tusk', 4000, 'peak', ['Garibaldi Lake Trail', 'Black Tusk Trail'], [-123.0, 50.0, -122.97, 50.03]]] });
+  const hikeNames = (a: ListAsk) => listTrails(withHikes, a).map((t) => t.name);
+
+  it('reads them after the trails, out and back, with the trails they follow', () => {
+    const h = withHikes[3]!;
+    expect(h.name).toBe('The Black Tusk');
+    expect(h.place).toBe('peak');
+    expect(h.via).toEqual(['Garibaldi Lake Trail', 'Black Tusk Trail']);
+    expect(h.shape).toBe('out-and-back');
+    expect(withHikes[0]!.place).toBeNull();
+  });
+
+  it('lists hikes before single trails, and finds them by name', () => {
+    expect(hikeNames(ask())[0]).toBe('The Black Tusk');
+    expect(hikeNames(ask({ query: 'tusk' }))).toEqual(['The Black Tusk']);
+  });
+});
