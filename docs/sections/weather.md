@@ -23,8 +23,9 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Weather maths | `core/temperature/`, `core/wind/`, `core/precip/`, `core/elevation/`, `core/color/` |
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/` |
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
+| Sun (Dec 12): the UV fill and the pin's UV from GFS's map files, sun and moon times worked out on the phone | `app/sun/`, `layers/sun/`, `core/sun/`, `adapters/openmeteo-maps/uv.ts` (Data area) |
 | Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
-| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts` |
+| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts` |
 
 ## Connection points
 
@@ -94,7 +95,8 @@ where it is not asked. Safety data inside its area is unchanged.
 - **Cloud layer.** The cloud cover variables exist (`cloud_cover`, and low,
   mid and high, in `core/vocabulary.ts`; the Effects clouds use them). The
   layer waits for a design.
-- **Sun and UV, and a new-snow totals map.**
+- **A new-snow totals map.** (Sun and UV: built Dec 12.)
+- **Sun layer next steps:** a recorded set holding GFS's UV files, so the browser tests can check the UV fill; a "sun over the ridge" time from the terrain; saving the UV in saved areas.
 - **Colour scheme options** for Kaden to compare, from the same recorded day.
 - **Compare two models,** in `docs/04-milestones.md` and waiting for a design.
 - **From the Safety area** (ask Kaden which comes first):

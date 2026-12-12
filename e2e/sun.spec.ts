@@ -73,7 +73,9 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   await page.screenshot({ path: `${SHOTS}/source-menu.png` });
   await menu.getByRole('button', { name: 'Close' }).click();
 
-  // Settings: the map can show the clear-sky UV instead.
+  // Settings (at the foot of the details): the map can show the clear-sky UV instead.
+  await page.click('#sheet-handle');
+  await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
   await page.click('#layer-settings');
   const panel = page.getByRole('dialog', { name: 'Sun settings' });
   await expect(panel.getByRole('button', { name: 'UV, clear sky' })).toBeVisible();
