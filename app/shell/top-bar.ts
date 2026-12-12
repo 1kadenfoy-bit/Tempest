@@ -72,6 +72,8 @@ export function showLayer() {
   // The Map layer names the map's source (Protomaps, or the satellite picture's maker).
   if (S.active.mapOnly) $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
   document.body.dataset.layer = S.active.id;
+  // A layer with its own card (Routes) shows it in place of the time bar.
+  document.body.dataset.ownCard = String(!!S.active.ownCard);
 }
 export function renderRunAge() {
   if (S.active.frames) {

@@ -200,6 +200,20 @@ export function formatCursorTime(d: Date, timeZone: string = zoneNow()): string 
   return tagged(clock(d, timeZone), zoneTag(d, timeZone));
 }
 
+/** "9:40 AM" in the place's time, to the minute (a route's arrival times); `short` gives "9:40a" for tight spaces. */
+export function formatClock(d: Date, short = false, timeZone: string = zoneNow()): string {
+  const { hour, minute, period } = parts(d, timeZone);
+  return short ? `${hour}:${minute}${period.charAt(0).toLowerCase()}` : `${hour}:${minute} ${period}`;
+}
+
+/** "45 min", "3 h", "5 h 20 min": how long something takes, to the nearest 5 minutes. */
+export function formatDuration(hours: number): string {
+  const total = Math.max(0, Math.round((hours * 60) / 5) * 5);
+  const h = Math.floor(total / 60), m = total % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
 /** "now", "in 6 h", "3 h ago", "in 2 d". */
 export function formatRelative(target: Date, now: Date): string {
   const hours = Math.round((target.getTime() - now.getTime()) / 3_600_000);

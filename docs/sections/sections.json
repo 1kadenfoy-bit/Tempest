@@ -31,7 +31,10 @@
         "tools/build-terrain-tiles.mjs",
         "tools/lib/mvt.mjs",
         "tools/lib/geometry.mjs",
-        "tools/vite-plugin-contour-fix*"
+        "tools/vite-plugin-contour-fix*",
+        "app/routes/**",
+        "core/routes/**",
+        "layers/routes/**"
       ],
       "except": [
         "app/map/freezing-line.ts",

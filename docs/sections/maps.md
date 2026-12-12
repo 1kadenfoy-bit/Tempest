@@ -22,7 +22,8 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | Tracing the area to save | `app/map/draw-shape.ts` |
 | Place search and names (BC's names, then Open-Meteo's worldwide search; the pin's name from the map's labels, `nameNear` in `app/shell/pin.ts`) | `app/search/`, `core/search/`, `adapters/bc-geonames/`, `adapters/openmeteo-geocoding/` |
 | The map pieces: regions, detail areas, cutting tools | `tools/build-basemap.mjs`, `tools/regions.json`, `tools/pmtiles-extract.mjs`, `tools/lib/`, `core/basemap/`, `core/pmtiles/` |
-| Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts` |
+| The Routes layer (Dec 12): picking a trail and following it at zoom 14.6, where the base map names trails; the route card (concept E); the route on the map. The maths (joining a trail's tile pieces, heights, pace, key points) has no UI | `layers/routes/`, `app/routes/`, `core/routes/` |
+| Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts`, `e2e/routes.spec.ts` |
 
 Not Maps', though they sit in `app/map/`:
 - the freezing line, wind field and radar pictures (Weather on the map);
@@ -60,8 +61,10 @@ Not Maps', though they sit in `app/map/`:
 ## Ideas waiting
 
 Most need a design or decision from Kaden first.
-- Trails, huts, peaks and ski runs on the map (routes and trails are in
-  `docs/04-milestones.md`).
+- Routes: search, a list of routes in view with filters, drawing your own
+  (concept D, Kaden's rules), the temperature at each key point, and the
+  slope colours under the graph (they need colours in the design tokens).
+- Ski runs on the map.
 - Finer terrain near busy areas: Mapterhorn zoom 15, or lidar.
 - How the map feels: gestures, zoom limits, tilt, labels.
 - How saved areas keep their map pieces, shared with Data.

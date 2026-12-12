@@ -47,6 +47,11 @@ the old wording moves to "Changed".
 9. Tapping near a named peak, hut or trail puts the pin on that named place and uses its name. (Nov 20, 2026)
 28. Search finds places worldwide: BC's own names come first, then the rest of the world's (Open-Meteo's place search). Outside BC the pin takes the name of the nearest place the map labels, and if there is none, what the ground is, as the map draws it. (Dec 4, 2026)
 
+## Routes
+
+30. A Routes layer, like AllTrails or Garmin: not weather. All the route parts live in the layer's card at the bottom. Picking or making a route shows a summary: the route highlighted on the map, an elevation graph of the whole trip with arrival times at the key points (from a pace estimate), and a card per key point. A route-shape picture stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026, concept E on the mockup board)
+31. Still to come: search all hikes, a list of the routes in the map area with filters for length, elevation and activity (hiking, skiing, camping, canoe and kayak), and a pencil to draw your own route (concept D). (Kaden, Dec 11, 2026)
+
 ## Changed
 
 - Rule 24 said "the terrain colours are quietened (not hidden) under such a layer so the weather colours read true", until Dec 3, 2026 (under a condition layer the map is now grey, with water a grey blue).
