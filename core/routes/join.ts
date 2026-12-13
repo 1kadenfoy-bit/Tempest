@@ -348,3 +348,68 @@ export function networkOf(lines: readonly (readonly LngLat[])[], snapM = 3): Net
 export function shortestFrom(net: Net, from: readonly number[]): { dist: Float64Array; prev: Int32Array } {
   return shortest(net, from);
 }
+
+/**
+ * A way back from a route's end to its start along other trails, to make a
+ * loop (Kaden, Dec 13). Trails within `avoidM` of the way out cost `penalty`
+ * times their length, so a different way is taken where one exists. `shared`
+ * is the part of the way back that runs along the way out (0 to 1), and
+ * `newM` the metres of it that do not: near none, there is no other way. Null
+ * when no trail leads back.
+ */
+export function wayBack(lines: readonly (readonly LngLat[])[], out: readonly LngLat[], avoidM = 25, penalty = 6): { way: LngLat[]; shared: number; newM: number } | null {
+  if (out.length < 2) return null;
+  const from = out[out.length - 1]!, to = out[0]!;
+  const cut = lines.map((l) => [...l]);
+  const ends: LngLat[] = [];
+  for (const p of [from, to]) {
+    const c = closestOn(cut, p);
+    if (!c || c.m > 60) return null;
+    cut[c.line]!.splice(c.seg + 1, 0, c.at);
+    ends.push(c.at);
+  }
+  const net = network(cut, 3, true);
+  // The way out as points about every 10 m, in a grid, for "is this near the way out".
+  const outPts: LngLat[] = [];
+  for (let i = 0; i < out.length; i++) {
+    const a = out[i]!, b = out[i + 1];
+    outPts.push(a);
+    if (!b) continue;
+    const k = Math.floor(metres(a, b) / 10);
+    for (let j = 1; j < k; j++) outPts.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+  }
+  const CELL = 0.001;
+  const cells = new Map<string, LngLat[]>();
+  for (const p of outPts) {
+    const key = `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`;
+    const list = cells.get(key);
+    if (list) list.push(p); else cells.set(key, [p]);
+  }
+  const nearOut = (p: LngLat) => {
+    const cx = Math.floor(p[0] / CELL), cy = Math.floor(p[1] / CELL);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const q of cells.get(`${cx + dx},${cy + dy}`) ?? []) if (metres(p, q) <= avoidM) return true;
+    return false;
+  };
+  const along = net.pts.map(nearOut);
+  for (let a = 0; a < net.adj.length; a++) {
+    for (const [b, w] of net.adj[a]!) if (along[a] && along[b]) net.adj[a]!.set(b, w * penalty);
+  }
+  const nodeAt = (p: LngLat) => {
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < net.pts.length; i++) { const d = metres(net.pts[i]!, p); if (d < bd) { bd = d; best = i; } }
+    return best;
+  };
+  const a = nodeAt(ends[0]!), b = nodeAt(ends[1]!);
+  const { dist, prev } = shortest(net, a);
+  if (a < 0 || b < 0 || dist[b] === Infinity) return null;
+  const way: LngLat[] = [];
+  for (let i = b; i >= 0; i = prev[i]!) way.push(net.pts[i]!);
+  way.reverse();
+  let sharedM = 0, total = 0;
+  for (let i = 1; i < way.length; i++) {
+    const m = metres(way[i - 1]!, way[i]!);
+    total += m;
+    if (nearOut([(way[i - 1]![0] + way[i]![0]) / 2, (way[i - 1]![1] + way[i]![1]) / 2])) sharedM += m;
+  }
+  return { way, shared: total ? sharedM / total : 1, newM: total - sharedM };
+}

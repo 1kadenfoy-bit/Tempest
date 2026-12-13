@@ -154,6 +154,20 @@ test('the list: trails in view, search, filters, and picking one opens its card'
   await card.getByRole('button', { name: 'Clear the filters' }).click();
   await expect(card.getByRole('button', { name: 'Activity: any' })).toHaveAttribute('aria-pressed', 'false');
 
+  // Length is a two-sided slider (Kaden, Dec 13): the top end down to 10 km keeps trips of 10 km or less.
+  await card.getByRole('button', { name: 'Length: any' }).click();
+  const to = card.getByRole('slider', { name: 'Length, to' });
+  await to.focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowLeft');
+  await expect(card.getByRole('button', { name: 'Length: Up to 10 km' })).toHaveAttribute('aria-pressed', 'true');
+  for (const t of await card.locator('.route-item-line').allInnerTexts()) expect(parseFloat(t)).toBeLessThanOrEqual(10);
+  // The bottom end cannot pass the top one.
+  const from = card.getByRole('slider', { name: 'Length, from' });
+  await from.focus();
+  for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowRight');
+  await expect(card.getByRole('button', { name: 'Length: 10 km to 10 km' })).toBeVisible();
+  await card.getByRole('button', { name: 'Clear the filters' }).click();
+
   // The search looks through every listed trail, not only those in view.
   await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ center: [-123.3, 49.4], zoom: 12 }));
   // "garibaldi lake trail", not "garibaldi lake": since Kaden's Dec 12 ask for hikes over several
@@ -201,6 +215,24 @@ test('a hike over several trails: found by its place, with its trails named, and
   expect((await page.evaluate(() => JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { layerSettings: Record<string, Record<string, boolean>> })).layerSettings.routes!.camp).toBe(false);
   await camps.click();
   expect(await names()).toContain('Taylor Meadows Campground');
+
+  // The graph shows the slope: coloured where it is steep (Kaden, Dec 13).
+  const steep = await card.locator('.route-graph svg stop').evaluateAll((st) => st.filter((x) => Number(x.getAttribute('stop-opacity')) > 0.5).length);
+  expect(steep).toBeGreaterThan(5);
+  await expect(card.locator('.route-slope-legend')).toContainText('40%+');
+
+  // One way, then a loop back by other trails (past Garibaldi Lake), then out and back again (Kaden, Dec 13).
+  const metres = async () => Number((await page.evaluate(() => document.body.dataset.route!)).split('|')[1]);
+  const outBack = await metres();
+  await more.getByRole('radio', { name: 'One way' }).click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · One way');
+  await more.getByRole('radio', { name: 'Loop' }).click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · Loop', { timeout: 30_000 });
+  expect(await metres()).toBeGreaterThan(outBack * 1.5);
+  await expect(more.getByRole('radio', { name: 'Loop' })).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: `${reportDir('routes')}/loop.png` });
+  await more.getByRole('radio', { name: 'Out and back' }).click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · Out and back');
 });
 
 // The pencil (concept D): tap points on the map; with Follow trails on, the

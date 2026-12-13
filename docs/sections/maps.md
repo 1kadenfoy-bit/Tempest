@@ -62,10 +62,9 @@ Not Maps', though they sit in `app/map/`:
 ## Ideas waiting
 
 Most need a design or decision from Kaden first.
-- Routes: saving and editing drawn routes, hikes that are loops (the hikes
-  are out and back from the nearest trailhead), the temperature at each key
-  point, the slope colours under the graph (they need colours in the design
-  tokens), trails outside the detail areas, ski tours and paddling routes
+- Routes: saving and editing drawn routes, the temperature at each key
+  point, a slope ramp of its own in the design tokens (the graph borrows the
+  warm ends of the wind and temperature ramps, `app/routes/slope.ts`), trails outside the detail areas, ski tours and paddling routes
   (not in the map's data).
 - Ski runs on the map.
 - Finer terrain near busy areas: Mapterhorn zoom 15, or lidar.

@@ -7,9 +7,9 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { TimeCursor } from '../../core/time/cursor';
 import { mercX, mercY } from '../../core/geo/mercator';
-import { closestOn, lineLength, wayAlong, type LngLat } from '../../core/routes/join';
-import { listTrails, parsePlaces, parseTrails, tripMetres, type ActivityFilter, type GainFilter, type LengthFilter, type TrailEntry, type TrailsFile } from '../../core/routes/list';
-import { hoursAlong, keyPoints, POINT_KINDS, POINTS_ON, routeSamples, streamCrossings, totals, type Pace, type Place, type PointKind } from '../../core/routes/route';
+import { closestOn, lineLength, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
+import { ANY, isAny, listTrails, parsePlaces, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
+import { hoursAlong, keyPoints, POINT_KINDS, POINTS_ON, routeSamples, shapeOf, streamCrossings, totals, type Pace, type Place, type PointKind, type Shape } from '../../core/routes/route';
 import { formatDistance, formatDuration, formatElevation } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import type { Theme } from '../theme/tokens';
@@ -75,7 +75,11 @@ export function setupRoutes(opts: {
   const { map, cursor, card, more } = opts;
   const line = routeMap(map);
   let mode: 'browse' | 'busy' | 'failed' | 'route' | 'draw' = 'browse';
-  let route: (CardRoute & { line: LngLat[]; places: Place[]; turn: number }) | null = null;
+  /** What a route was made from, so its shape can be changed (Kaden, Dec 13): the way out, as picked or drawn. */
+  interface Base { name: string; line: LngLat[]; places: Place[]; asDrawn: boolean; via: string; fromStart: boolean }
+  let route: (CardRoute & { line: LngLat[]; places: Place[]; turn: number; base: Base }) | null = null;
+  /** Why the shape asked for could not be made, shown on the card until the next route. */
+  let shapeNote = '';
   let busyName = '';
   let failedText = '';
   let pace: Pace = 'moderate';
@@ -92,7 +96,7 @@ export function setupRoutes(opts: {
   /** Named places from the trails file: key points are named even where the map has not loaded its places. */
   let filePlaces: Place[] = [];
   let trailsFailed = false;
-  const browse = { query: '', activity: 'any' as ActivityFilter, length: 'any' as LengthFilter, gain: 'any' as GainFilter, menu: null as FilterId | null };
+  const browse = { query: '', activity: 'any' as ActivityFilter, length: ANY as Range, gain: ANY as Range, menu: null as FilterId | null };
   const measured = new Map<number, Measured>();
   const queue: TrailEntry[] = [];
   let measuring = false;
@@ -149,10 +153,10 @@ export function setupRoutes(opts: {
     const ask = { ...browse, view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as [number, number, number, number], centre: [c.lng, c.lat] as LngLat, climbOf: (t: TrailEntry) => measured.get(t.id)?.up };
     const items = listTrails(trails, ask);
     // Heights for the closest ones, whatever the climb filter, so it can sort them.
-    for (const t of listTrails(trails, { ...ask, gain: 'any' }, MEASURED)) if (!measured.has(t.id) && !queue.includes(t)) queue.push(t);
+    for (const t of listTrails(trails, { ...ask, gain: ANY }, MEASURED)) if (!measured.has(t.id) && !queue.includes(t)) queue.push(t);
     void measure();
     const typed = browse.query.trim().length > 0;
-    const anyFilter = browse.activity !== 'any' || browse.length !== 'any' || browse.gain !== 'any';
+    const anyFilter = browse.activity !== 'any' || !isAny(browse.length) || !isAny(browse.gain);
     const n = items.length;
     const count = `${n >= 50 ? '50+' : n} ${n === 1 ? 'route' : 'routes'}${typed ? '' : ' in view'}`;
     const empty = typed || anyFilter ? 'No routes match. Clear a filter, try another name, or draw your own with the pencil.'
@@ -217,7 +221,7 @@ export function setupRoutes(opts: {
   const cardView = (): CardView => {
     if (mode === 'route' && route) {
       const i = index();
-      return { kind: 'route', route, start: cursor.time ?? new Date(), pace, at: scrubAt, canEarlier: i > 0, canLater: i >= 0 && i < steps().length - 1, points: shownPoints() };
+      return { kind: 'route', route, start: cursor.time ?? new Date(), pace, at: scrubAt, canEarlier: i > 0, canLater: i >= 0 && i < steps().length - 1, points: shownPoints(), shapes: shapesFor(route.base), shapeNote };
     }
     if (mode === 'busy') return { kind: 'busy', name: busyName };
     if (mode === 'failed') return { kind: 'failed', text: failedText };
@@ -246,6 +250,7 @@ export function setupRoutes(opts: {
         const s = route && i !== null ? route.samples[i] : null;
         line.cursor(s ? { lng: s.lng, lat: s.lat } : null);
       },
+      shape: (to) => reshape(to),
       point: (kind) => {
         const on = !shownPoints().has(kind);
         opts.setPoints({ [kind]: on });
@@ -259,12 +264,11 @@ export function setupRoutes(opts: {
       menu: (id) => { browse.menu = id; redraw(); },
       filter: (id, value) => {
         if (id === 'activity') browse.activity = value as ActivityFilter;
-        if (id === 'length') browse.length = value as LengthFilter;
-        if (id === 'gain') browse.gain = value as GainFilter;
         browse.menu = null;
         redraw();
       },
-      reset: () => { browse.activity = 'any'; browse.length = 'any'; browse.gain = 'any'; browse.menu = null; redraw(); },
+      range: (id, value) => { browse[id] = value; redraw(); },
+      reset: () => { browse.activity = 'any'; browse.length = ANY; browse.gain = ANY; browse.menu = null; redraw(); },
       pick: (id) => { const t = trails?.[id]; if (t) void pickEntry(t); },
       draw: () => startDrawing(),
       drawFollow: (on) => { draw.follow = on; redraw(); },
@@ -294,14 +298,16 @@ export function setupRoutes(opts: {
   };
 
   /** A line becomes the route card and the route on the map. */
-  async function show(name: string, trail: LngLat[], places: Place[], asDrawn: boolean, mine: number, via = '', fromStart = false) {
+  async function show(name: string, trail: LngLat[], places: Place[], asDrawn: boolean, mine: number, via = '', fromStart = false, force?: Shape, base?: Base) {
     try {
       const heights = await heightsFor(trail);
       if (mine !== seq) return;
-      const { samples, shape, turn } = routeSamples(trail, heights, 20, asDrawn, fromStart);
+      const { samples, shape, turn } = routeSamples(trail, heights, 20, asDrawn, fromStart, force);
       const all = [...places, ...filePlaces, ...streamCrossings(trail, streamsIn(map))];
       const keys = keyPoints(samples, shape, turn, all, shownPoints());
-      route = { name, activity: 'hike', shape, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail, places: all, turn, via };
+      const b = base ?? { name, line: trail, places, asDrawn, via, fromStart };
+      route = { name, activity: 'hike', shape, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail, places: all, turn, via, base: b };
+      if (!base) shapeNote = '';
       mode = 'route';
       line.show(trail, mapPoints(route));
       document.body.dataset.route = `${name}|${Math.round(lineLength(trail))}`;
@@ -314,6 +320,27 @@ export function setupRoutes(opts: {
       failedText = 'The heights for this route could not be read. Try again with a connection, or on a saved area.';
       redraw();
     }
+  }
+
+  /** The shapes a route can take: a trail that is a loop already stays one; any other can go out and back, one way, or round a loop. */
+  const shapesFor = (b: Base): Shape[] => (shapeOf(b.line) === 'loop' ? [] : ['out-and-back', 'one-way', 'loop']);
+
+  /** The route made into another shape. A loop comes back along other trails; where none leads back, the shape stays and the card says why. */
+  function reshape(to: Shape) {
+    if (!route || to === route.shape) return;
+    const b = route.base;
+    shapeNote = '';
+    if (to !== 'loop') { void show(b.name, b.line, b.places, b.asDrawn, ++seq, b.via, b.fromStart, to, b); return; }
+    const [w, s, e, n] = boxOf(b.line);
+    const lines = followable([w, s], [e, n]);
+    const back = wayBack([...lines.map, ...lines.listed], b.line);
+    // A loop needs a real stretch of new trail on the way back; a lollipop (back down the same lower trail) is one.
+    if (!back || back.newM < Math.max(500, 0.2 * lineLength(b.line))) {
+      shapeNote = 'No other trail the map has here leads back to the start, so this route can’t be a loop.';
+      redraw();
+      return;
+    }
+    void show(b.name, [...b.line, ...back.way.slice(1)], b.places, b.asDrawn, ++seq, b.via, b.fromStart, 'loop', b);
   }
 
   const startBusy = (name: string) => {
@@ -436,7 +463,7 @@ export function setupRoutes(opts: {
       return true;
     },
     addLayers: (before, theme) => line.addLayers(before, theme),
-    recolour: (theme) => line.recolour(theme),
+    recolour: (theme) => { line.recolour(theme); redraw(); },
     shown(on) {
       line.visible(on);
       if (on) redraw();

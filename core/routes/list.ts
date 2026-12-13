@@ -60,18 +60,30 @@ export function parseTrails(file: TrailsFile): TrailEntry[] {
 /** The whole trip's length: out and back is twice the trail. */
 export const tripMetres = (t: TrailEntry): number => (t.shape === 'out-and-back' ? 2 * t.m : t.m);
 
-export type LengthFilter = 'any' | 'l5' | 'l10' | 'l15' | 'l99';
-export type GainFilter = 'any' | 'g500' | 'g1000' | 'g1500' | 'g99';
 /** Skiing and paddling are not in the map's trail data, so only these can be told apart (Dec 12). */
 export type ActivityFilter = 'any' | 'hike' | 'camp';
 
-/** Concept D's choices: [id, label, from, to] in metres of trip or of climb. */
-export const LENGTHS: [LengthFilter, string, number, number][] = [
-  ['any', 'Any length', 0, Infinity], ['l5', 'Under 5 km', 0, 5000], ['l10', '5 to 10 km', 5000, 10_000], ['l15', '10 to 15 km', 10_000, 15_000], ['l99', '15 km or more', 15_000, Infinity],
-];
-export const GAINS: [GainFilter, string, number, number][] = [
-  ['any', 'Any climb', 0, Infinity], ['g500', 'Under 500 m', 0, 500], ['g1000', '500 to 1,000 m', 500, 1000], ['g1500', '1,000 to 1,500 m', 1000, 1500], ['g99', '1,500 m or more', 1500, Infinity],
-];
+/**
+ * A from-to range for the length and climb filters (Kaden, Dec 13: two-sided
+ * sliders). The top is Infinity when the slider sits at its end: "30 km or more".
+ */
+export type Range = [lo: number, hi: number];
+export const ANY: Range = [0, Infinity];
+export interface Slider { max: number; step: number }
+/** Trip length, metres: 0 to 30 km in 1 km steps. */
+export const LENGTH_SLIDER: Slider = { max: 30_000, step: 1000 };
+/** Climb, metres: 0 to 2,000 m in 100 m steps. */
+export const GAIN_SLIDER: Slider = { max: 2000, step: 100 };
+
+/** Two slider ends as a range: on the steps, inside the slider, the low end never above the high one; the top end means no limit. */
+export function clampRange(a: number, b: number, s: Slider): Range {
+  const snap = (v: number) => Math.min(s.max, Math.max(0, Math.round(v / s.step) * s.step));
+  const lo = snap(Math.min(a, b)), hi = snap(Math.max(a, b));
+  return [lo, hi >= s.max ? Infinity : hi];
+}
+
+export const isAny = (r: Range): boolean => r[0] <= 0 && r[1] === Infinity;
+
 export const ACTIVITIES: [ActivityFilter, string][] = [['any', 'All activities'], ['hike', 'Hiking'], ['camp', 'Camping']];
 
 /** Words to compare names by: lower case, accents and punctuation left out. */
@@ -99,8 +111,8 @@ export interface ListAsk {
   /** The map's area: the list's trails when nothing is typed. */
   view: [number, number, number, number];
   centre: LngLat;
-  length: LengthFilter;
-  gain: GainFilter;
+  length: Range;
+  gain: Range;
   activity: ActivityFilter;
   /** A trail's climb for the whole trip once its heights have been read, else undefined. */
   climbOf: (t: TrailEntry) => number | undefined;
@@ -113,17 +125,15 @@ export interface ListAsk {
  * keeps only those whose climb is known.
  */
 export function listTrails(all: readonly TrailEntry[], ask: ListAsk, max = 50): TrailEntry[] {
-  const l = LENGTHS.find((x) => x[0] === ask.length)!;
-  const g = GAINS.find((x) => x[0] === ask.gain)!;
   const typed = fold(ask.query).length > 0;
   const kept = all.filter((t) => {
     if (typed ? !nameMatches(ask.query, t.name) : !touches(t.bbox, ask.view)) return false;
     const trip = tripMetres(t);
-    if (trip < l[2] || trip >= l[3]) return false;
+    if (trip < ask.length[0] || trip > ask.length[1]) return false;
     if (ask.activity === 'camp' && !t.camp) return false;
-    if (ask.gain !== 'any') {
+    if (!isAny(ask.gain)) {
       const up = ask.climbOf(t);
-      if (up === undefined || up < g[2] || up >= g[3]) return false;
+      if (up === undefined || up < ask.gain[0] || up > ask.gain[1]) return false;
     }
     return true;
   });

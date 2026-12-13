@@ -10,9 +10,10 @@
 // slope colours under the graph (they need colours in the design tokens), and
 // the Save offline and Edit buttons (a button appears only when it works).
 import { formatClock, formatDistance, formatDuration, formatElevation } from '../../core/units/format';
-import { METHOD, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
+import { grades, METHOD, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
 import type { LngLat } from '../../core/routes/join';
-import { ACTIVITIES, GAINS, LENGTHS, type ActivityFilter, type GainFilter, type LengthFilter } from '../../core/routes/list';
+import { ACTIVITIES, clampRange, GAIN_SLIDER, isAny, LENGTH_SLIDER, type ActivityFilter, type Range, type Slider } from '../../core/routes/list';
+import { SLOPE_FROM, SLOPE_STOPS, slopeColour, themeNow } from './slope';
 import './routes.css';
 
 export interface CardRoute {
@@ -49,8 +50,9 @@ export interface BrowseView {
   kind: 'browse';
   query: string;
   activity: ActivityFilter;
-  length: LengthFilter;
-  gain: GainFilter;
+  /** Trip length and climb, metres, from the two-sided sliders (Kaden, Dec 13). */
+  length: Range;
+  gain: Range;
   menu: FilterId | null;
   items: ListItem[];
   /** Words for the count row: "12 routes in view". */
@@ -75,7 +77,7 @@ export type CardView =
   | DrawView
   | { kind: 'busy'; name: string }
   | { kind: 'failed'; text: string }
-  | { kind: 'route'; route: CardRoute; start: Date; pace: Pace; at: number | null; canEarlier: boolean; canLater: boolean; points: ReadonlySet<PointKind> };
+  | { kind: 'route'; route: CardRoute; start: Date; pace: Pace; at: number | null; canEarlier: boolean; canLater: boolean; points: ReadonlySet<PointKind>; shapes: Shape[]; shapeNote: string };
 
 export interface CardCalls {
   close(): void;
@@ -88,11 +90,15 @@ export interface CardCalls {
   query(text: string): void;
   menu(id: FilterId | null): void;
   filter(id: FilterId, value: string): void;
+  /** A slider let go: its range. */
+  range(id: 'length' | 'gain', value: Range): void;
   reset(): void;
   pick(id: number): void;
   /** The pencil: start drawing a route. */
   draw(): void;
   drawFollow(on: boolean): void;
+  /** The route made out and back, one way or a loop (Kaden, Dec 13). */
+  shape(to: Shape): void;
   /** A kind of point switched on or off on the route card. */
   point(kind: PointKind): void;
   drawUndo(): void;
@@ -173,8 +179,24 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   let path = '';
   for (let i = 0; i <= last; i += step) path += `${path ? 'L' : 'M'}${sx(r.samples[i]!.d).toFixed(1)},${sy(r.samples[i]!.e).toFixed(1)}`;
   path += `L${sx(r.samples[last]!.d).toFixed(1)},${sy(r.samples[last]!.e).toFixed(1)}`;
+  svg.append(svgEl('path', { class: 'route-graph-area', d: `${path}L${width},${BASE}L0,${BASE}Z` }));
+  // The slope under the line (Kaden, Dec 13): one gradient along the trip, clear where it is gentle,
+  // so the colour runs smoothly without seams between shapes.
+  // Over about 250 m: switchbacks and the terrain's pixels would otherwise stripe it.
+  const grade = grades(r.samples, 250);
+  const theme = themeNow();
+  const gradId = `route-slope-${++gradientSeq}`;
+  const grad = svgEl('linearGradient', { id: gradId, x1: 0, x2: 1, y1: 0, y2: 0 });
+  for (let i = 0; i <= last; i += step) {
+    // Fading in from half the first coloured grade, so ground near it does not flicker on and off.
+    const g = grade[i]!;
+    const fade = Math.max(0, Math.min(1, (g - SLOPE_FROM / 2) / (SLOPE_FROM / 2)));
+    grad.append(svgEl('stop', { offset: (r.samples[i]!.d / total).toFixed(4), 'stop-color': slopeColour(Math.max(g, SLOPE_FROM), theme)!, 'stop-opacity': fade.toFixed(2) }));
+  }
+  const defs = svgEl('defs', {});
+  defs.append(grad);
+  svg.append(defs, svgEl('path', { class: 'route-graph-slope', d: `${path}L${width},${BASE}L0,${BASE}Z`, fill: `url(#${gradId})` }));
   svg.append(
-    svgEl('path', { class: 'route-graph-area', d: `${path}L${width},${BASE}L0,${BASE}Z` }),
     svgEl('line', { class: 'route-graph-base', x1: 0, x2: width, y1: BASE, y2: BASE }),
     svgEl('path', { class: 'route-graph-line', d: path }),
     svgEl('text', { class: 'route-graph-label', x: width, y: sy(r.totals.hi) + 16, 'text-anchor': 'end' }, formatElevation(r.totals.hi)),
@@ -276,7 +298,17 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   controls.append(stepBtn('Start earlier', '−', view.canEarlier, () => calls.earlier()), startBox, stepBtn('Start later', '+', view.canLater, () => calls.later()), paces);
 
   const note = el('p', 'route-note', `Times use ${METHOD[r.activity]}, at your pace. The start time is the app's time.`);
-  box.append(head, stats, graph, readout);
+  // What the colours mean: a strip from the first coloured grade to the steepest.
+  const legend = el('div', 'route-slope-legend');
+  legend.append(el('span', 'route-slope-title', 'Slope'));
+  for (const g of SLOPE_STOPS) {
+    const key = el('span', 'route-slope-key');
+    const sw = el('span', 'route-slope-swatch');
+    sw.style.background = slopeColour(g, theme)!;
+    key.append(sw, `${g}%${g === SLOPE_STOPS[SLOPE_STOPS.length - 1] ? '+' : ''}`);
+    legend.append(key);
+  }
+  box.append(head, stats, graph, legend, readout);
   // Which points are marked (Kaden, Dec 12): each kind switched on or off here.
   const toggles = el('div', 'route-chips route-points');
   toggles.setAttribute('role', 'group');
@@ -286,8 +318,25 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
     b.setAttribute('aria-pressed', String(view.points.has(k)));
     toggles.append(b);
   }
+  // The trip's shape: out and back, one way, or round a loop (Kaden, Dec 13).
+  if (view.shapes.length) {
+    const shapes = el('div', 'route-paces route-shapes');
+    shapes.setAttribute('role', 'radiogroup');
+    shapes.setAttribute('aria-label', 'Trip');
+    for (const sh of view.shapes) {
+      const b = button('route-pace', SHAPE_LABEL[sh], () => calls.shape(sh));
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(r.shape === sh));
+      shapes.append(b);
+    }
+    more.append(el('div', 'route-more-title', 'Trip'), shapes);
+    if (view.shapeNote) more.append(el('p', 'route-note', view.shapeNote));
+  }
   more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles, note);
 }
+
+/** Each graph's slope gradient gets its own id. */
+let gradientSeq = 0;
 
 /** The row of numbers at the top of a route: distance, climb, descent, time. */
 function statRow(items: [string, string][]): HTMLElement {
@@ -330,11 +379,65 @@ function thumb(shape: LngLat[], profile: number[] | null): SVGElement {
   return svg;
 }
 
-const FILTERS: { id: FilterId; title: string; options: [string, string][] }[] = [
-  { id: 'activity', title: 'Activity', options: ACTIVITIES.map(([v, l]) => [v, l]) },
-  { id: 'length', title: 'Length', options: LENGTHS.map(([v, l]) => [v, l]) },
-  { id: 'gain', title: 'Climb', options: GAINS.map(([v, l]) => [v, l]) },
+/** A range in words: "Any length", "Up to 12 km", "4 km or more", "4 to 12 km". */
+function rangeText(r: Range, any: string, fmt: (m: number) => string): string {
+  if (isAny(r)) return any;
+  if (r[1] === Infinity) return `${fmt(r[0])} or more`;
+  if (r[0] <= 0) return `Up to ${fmt(r[1])}`;
+  return `${fmt(r[0])} to ${fmt(r[1])}`;
+}
+
+const SLIDERS: { id: 'length' | 'gain'; title: string; any: string; slider: Slider; fmt: (m: number) => string }[] = [
+  { id: 'length', title: 'Length', any: 'Any length', slider: LENGTH_SLIDER, fmt: (m) => km(m) },
+  { id: 'gain', title: 'Climb', any: 'Any climb', slider: GAIN_SLIDER, fmt: (m) => formatElevation(m) },
 ];
+
+/**
+ * A two-sided slider (Kaden, Dec 13): two range inputs on one track, each end
+ * kept from passing the other. While a thumb moves, only its words and the
+ * track change here; the list is asked again when it is let go, so the card
+ * is not drawn again under the finger.
+ */
+function rangeSlider(s: (typeof SLIDERS)[number], value: Range, onDone: (r: Range) => void): HTMLElement {
+  const box = el('div', 'route-range');
+  const words = el('div', 'route-range-text', rangeText(value, s.any, s.fmt));
+  const track = el('div', 'route-range-track');
+  const fill = el('div', 'route-range-fill');
+  track.append(fill);
+  const input = (v: number, label: string) => {
+    const i = el('input', 'route-range-input');
+    i.type = 'range';
+    i.min = '0';
+    i.max = String(s.slider.max);
+    i.step = String(s.slider.step);
+    i.value = String(Math.min(v, s.slider.max));
+    i.setAttribute('aria-label', label);
+    return i;
+  };
+  const lo = input(value[0], `${s.title}, from`), hi = input(value[1], `${s.title}, to`);
+  const now = (): Range => clampRange(Number(lo.value), Number(hi.value), s.slider);
+  const show = () => {
+    // Each end stops at the other.
+    if (Number(lo.value) > Number(hi.value)) { if (document.activeElement === hi) hi.value = lo.value; else lo.value = hi.value; }
+    const r = now();
+    words.textContent = rangeText(r, s.any, s.fmt);
+    const a = (Number(lo.value) / s.slider.max) * 100, b = (Number(hi.value) / s.slider.max) * 100;
+    fill.style.left = `${a}%`;
+    fill.style.width = `${b - a}%`;
+    lo.setAttribute('aria-valuetext', r[0] ? s.fmt(r[0]) : '0');
+    hi.setAttribute('aria-valuetext', r[1] === Infinity ? 'no limit' : s.fmt(r[1]));
+  };
+  for (const i of [lo, hi]) {
+    i.addEventListener('input', show);
+    i.addEventListener('change', () => onDone(now()));
+  }
+  show();
+  const ends = el('div', 'route-range-ends');
+  ends.append(el('span', '', s.fmt(0)), el('span', '', `${s.fmt(s.slider.max)}+`));
+  track.append(lo, hi);
+  box.append(words, track, ends);
+  return box;
+}
 
 /**
  * The list (concept D). The search field stays in place between draws, so
@@ -365,40 +468,50 @@ function drawBrowse(box: HTMLElement, more: HTMLElement, v: BrowseView, calls: C
   if (input.value !== v.query) input.value = v.query;
   box.querySelector<HTMLButtonElement>('.route-pencil')!.onclick = () => calls.draw();
   const body = box.querySelector<HTMLElement>('.route-browse')!;
+  // A slider used from the keyboard keeps its focus when the list is drawn again.
+  const focused = document.activeElement?.classList.contains('route-range-input') ? document.activeElement.getAttribute('aria-label') : null;
   body.replaceChildren();
   more.replaceChildren();
 
   // Filter chips: all filters off, then activity, length and climb, each opening its choices below.
   const chips = el('div', 'route-chips');
-  const anyOn = v.activity !== 'any' || v.length !== 'any' || v.gain !== 'any';
+  const anyOn = v.activity !== 'any' || !isAny(v.length) || !isAny(v.gain);
   const all = button('route-chip', anyOn ? 'Clear' : 'All', () => calls.reset(), anyOn ? 'Clear the filters' : 'No filters on');
   all.setAttribute('aria-pressed', 'false');
   chips.append(all);
-  for (const f of FILTERS) {
-    const value = v[f.id];
-    const on = value !== 'any';
-    const label = on ? f.options.find((o) => o[0] === value)![1] : f.title;
-    const chip = button('route-chip', '', () => calls.menu(v.menu === f.id ? null : f.id));
-    chip.append(label);
-    chip.insertAdjacentHTML('beforeend', CHEVRON);
-    chip.setAttribute('aria-pressed', String(on));
-    chip.setAttribute('aria-expanded', String(v.menu === f.id));
-    chip.setAttribute('aria-label', `${f.title}: ${on ? label : 'any'}`);
-    chips.append(chip);
-  }
+  const chip = (id: FilterId, title: string, on: boolean, label: string) => {
+    const c = button('route-chip', '', () => calls.menu(v.menu === id ? null : id));
+    c.append(label);
+    c.insertAdjacentHTML('beforeend', CHEVRON);
+    c.setAttribute('aria-pressed', String(on));
+    c.setAttribute('aria-expanded', String(v.menu === id));
+    c.setAttribute('aria-label', `${title}: ${on ? label : 'any'}`);
+    chips.append(c);
+  };
+  const activity = ACTIVITIES.find((a) => a[0] === v.activity)!;
+  chip('activity', 'Activity', v.activity !== 'any', v.activity !== 'any' ? activity[1] : 'Activity');
+  for (const s of SLIDERS) chip(s.id, s.title, !isAny(v[s.id]), isAny(v[s.id]) ? s.title : rangeText(v[s.id], s.any, s.fmt));
   body.append(chips);
-  const open = FILTERS.find((f) => f.id === v.menu);
-  if (open) {
+  if (v.menu === 'activity') {
     const menu = el('div', 'route-menu');
     menu.setAttribute('role', 'radiogroup');
-    menu.setAttribute('aria-label', open.title);
-    for (const [value, label] of open.options) {
-      const b = button('route-option', label, () => calls.filter(open.id, value));
+    menu.setAttribute('aria-label', 'Activity');
+    for (const [value, label] of ACTIVITIES) {
+      const b = button('route-option', label, () => calls.filter('activity', value));
       b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(v[open.id] === value));
+      b.setAttribute('aria-checked', String(v.activity === value));
       menu.append(b);
     }
     body.append(menu);
+  }
+  const open = SLIDERS.find((s) => s.id === v.menu);
+  if (open) {
+    const menu = el('div', 'route-menu');
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', open.title);
+    menu.append(rangeSlider(open, v[open.id], (r) => calls.range(open.id, r)));
+    body.append(menu);
+    if (focused) menu.querySelector<HTMLInputElement>(`[aria-label="${focused}"]`)?.focus();
   }
   const count = el('div', 'route-count');
   count.append(el('span', 'route-count-text', v.count), el('span', 'route-count-sort', 'Closest first'));

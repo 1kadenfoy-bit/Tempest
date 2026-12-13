@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { joinTrail, joinTrails, lineLength, metres, simplifyLine, wayAlong, type LngLat } from './join';
-import { hoursAlong, keyPoints, legHours, resample, routeSamples, shapeOf, slopeAt, smooth, streamCrossings, totals, type Sample } from './route';
+import { joinTrail, joinTrails, lineLength, metres, simplifyLine, wayAlong, wayBack, type LngLat } from './join';
+import { grades, hoursAlong, keyPoints, legHours, resample, routeSamples, shapeOf, slopeAt, smooth, streamCrossings, totals, type Sample } from './route';
 
 /** A point `east` and `north` metres from a base point near Whistler. */
 const at = (east: number, north: number): LngLat => [-123 + east / (111_320 * Math.cos((50 * Math.PI) / 180)), 50 + north / 111_320];
@@ -86,6 +86,19 @@ describe('joining a trail from tile pieces', () => {
     expect(lineLength(way)).toBeLessThan(1810);
   });
 
+  // Kaden, Dec 13: a route can be made a loop.
+  it('finds a different way back for a loop, and says when there is none', () => {
+    // A square of trails, 1 km a side: out along the south and east sides, back along the north and west.
+    const square: LngLat[][] = [[at(0, 0), at(1000, 0), at(1000, 1000)], [at(1000, 1000), at(0, 1000), at(0, 0)]];
+    const out: LngLat[] = [at(0, 0), at(1000, 0), at(1000, 1000)];
+    const back = wayBack(square, out)!;
+    expect(lineLength(back.way)).toBeCloseTo(2000, -2);
+    expect(back.shared).toBeLessThan(0.1);
+    // One trail only: the way back is the way out.
+    const single = wayBack([out], out)!;
+    expect(single.shared).toBeGreaterThan(0.9);
+  });
+
   it('gives nothing for no pieces', () => {
     expect(joinTrail([], at(0, 0))).toEqual([]);
   });
@@ -152,6 +165,21 @@ describe('the route along the trail', () => {
   it('calls a trail whose ends meet a loop', () => {
     expect(shapeOf([at(0, 0), at(1000, 0), at(1000, 1000), at(0, 50)])).toBe('loop');
     expect(shapeOf([at(0, 0), at(1000, 0)])).toBe('out-and-back');
+  });
+});
+
+describe('slope along the route', () => {
+  it('gives each point its steepness in percent, up or down alike', () => {
+    // Flat for 500 m, up 1 m per 5 m for 500 m, then down 1 m per 2 m for 500 m.
+    const s: Sample[] = Array.from({ length: 76 }, (_, k) => {
+      const d = k * 20;
+      const e = d <= 500 ? 1000 : d <= 1000 ? 1000 + (d - 500) / 5 : 1100 - (d - 1000) / 2;
+      return { lng: 0, lat: 0, d, e, s: 0 };
+    });
+    const g = grades(s);
+    expect(g[10]).toBeCloseTo(0);
+    expect(g[37]).toBeCloseTo(20, 0);
+    expect(g[62]).toBeCloseTo(50, 0);
   });
 });
 

@@ -71,6 +71,21 @@ export function smooth(heights: readonly number[], spacingM: number, windowM = 1
   });
 }
 
+/**
+ * The route's own steepness at each sample, percent (rise over run, up or
+ * down alike), measured over about `windowM` metres so the terrain's pixel
+ * noise does not show (Kaden, Dec 13: the graph shows the slope).
+ */
+export function grades(s: readonly Sample[], windowM = 100): number[] {
+  return s.map((_, i) => {
+    let a = i, b = i;
+    while (a > 0 && s[i]!.d - s[a]!.d < windowM / 2) a--;
+    while (b < s.length - 1 && s[b]!.d - s[i]!.d < windowM / 2) b++;
+    const run = s[b]!.d - s[a]!.d;
+    return run > 0 ? (Math.abs(s[b]!.e - s[a]!.e) / run) * 100 : 0;
+  });
+}
+
 export interface Totals { m: number; up: number; down: number; hi: number; lo: number }
 
 export function totals(s: readonly Sample[]): Totals {
@@ -108,18 +123,21 @@ export function shapeOf(line: readonly LngLat[]): Shape {
 }
 
 /**
+ * `force` picks the shape (Kaden, Dec 13: a route can be out and back, one
+ * way or a loop); a loop's line must already come back to its start.
  * The trail as walked: started from its lower end (trailheads are usually low),
  * or from its first point when that is known to be the trailhead (`fromStart`,
  * a hike to a place), and for an out-and-back, the way back too. `heightAt`
  * reads the ground.
  */
-export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = 20, asDrawn = false, fromStart = false): { samples: Sample[]; shape: Shape; turn: number } {
-  const shape: Shape = asDrawn && shapeOf(line) !== 'loop' ? 'one-way' : shapeOf(line);
+export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = 20, asDrawn = false, fromStart = false, force?: Shape): { samples: Sample[]; shape: Shape; turn: number } {
+  const shape: Shape = force ?? (asDrawn && shapeOf(line) !== 'loop' ? 'one-way' : shapeOf(line));
   const pts = resample(line, stepM);
   const spacing = pts.length > 1 ? pts[1]!.d - pts[0]!.d : stepM;
   let e = smooth(pts.map((p) => heightAt(p.lng, p.lat)), spacing);
   let out = pts;
-  if (shape === 'out-and-back' && !fromStart && e.length > 1 && e[e.length - 1]! < e[0]!) {
+  // A trail (not drawn, no known trailhead) is walked from its lower end, out and back or one way.
+  if (shape !== 'loop' && !asDrawn && !fromStart && e.length > 1 && e[e.length - 1]! < e[0]!) {
     const total = pts[pts.length - 1]!.d;
     out = pts.map((p) => ({ ...p })).reverse().map((p) => ({ ...p, d: total - p.d }));
     e = e.slice().reverse();

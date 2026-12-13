@@ -55,6 +55,9 @@ the old wording moves to "Changed".
 33. Drawing with Follow trails puts each point on the trail, so the route never has short pieces off the trail, and it finds a way along the trails between points rather than giving up. The route's distance, climb, descent and time show live while drawing. (Kaden, Dec 12, 2026)
 34. The search finds hikes, not only single trails: most hikes use several trails named differently, so a hike to a place (a peak, lake, hut or campsite) is listed by the place's name with the trails it follows. (Kaden, Dec 12, 2026)
 35. The route's points include peaks, campsites, water sources, the highest point and the lowest point, and each kind can be switched on or off in the card. (Kaden, Dec 12, 2026)
+36. A route can be made out and back, one way, or a loop that comes back by other trails. (Kaden, Dec 13, 2026)
+37. The elevation graph shows the slope along the route, redder the steeper it gets. (Kaden, Dec 13, 2026)
+38. The length and climb filters are two-sided sliders; the two ends cannot pass each other. (Kaden, Dec 13, 2026)
 
 ## Changed
 

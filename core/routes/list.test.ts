@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listTrails, nameMatches, parseTrails, tripMetres, type ListAsk, type TrailsFile } from './list';
+import { ANY, clampRange, GAIN_SLIDER, LENGTH_SLIDER, listTrails, nameMatches, parseTrails, tripMetres, type ListAsk, type TrailsFile } from './list';
 
 const file: TrailsFile = {
   version: 1,
@@ -14,7 +14,7 @@ const file: TrailsFile = {
 };
 const trails = parseTrails(file);
 const ask = (over: Partial<ListAsk> = {}): ListAsk => ({
-  query: '', view: [-123.05, 49.98, -122.9, 50.06], centre: [-123.0, 50.0], length: 'any', gain: 'any', activity: 'any', climbOf: () => undefined, ...over,
+  query: '', view: [-123.05, 49.98, -122.9, 50.06], centre: [-123.0, 50.0], length: ANY, gain: ANY, activity: 'any', climbOf: () => undefined, ...over,
 });
 const names = (a: ListAsk) => listTrails(trails, a).map((t) => t.name);
 
@@ -43,16 +43,22 @@ describe('the list', () => {
   it('lists the trails in the map area, closest first', () => {
     expect(names(ask())).toEqual(['Garibaldi Lake Trail', 'Lakeshore Loop']);
   });
+  // Kaden, Dec 13: length and climb are two-sided sliders, not set bands ("Under 5 km", "5 to 10 km"), so these ask by range.
   it('filters by trip length', () => {
-    expect(names(ask({ length: 'l5' }))).toEqual(['Lakeshore Loop']);
-    expect(names(ask({ length: 'l10' }))).toEqual(['Garibaldi Lake Trail']);
+    expect(names(ask({ length: [0, 5000] }))).toEqual(['Lakeshore Loop']);
+    expect(names(ask({ length: [5000, 10_000] }))).toEqual(['Garibaldi Lake Trail']);
   });
   it('filters by activity: camping keeps trails with a campsite', () => {
     expect(names(ask({ activity: 'camp' }))).toEqual(['Garibaldi Lake Trail']);
   });
   it('filters by climb once it is known', () => {
-    expect(names(ask({ gain: 'g500' }))).toEqual([]);
-    expect(names(ask({ gain: 'g500', climbOf: (t) => (t.name === 'Lakeshore Loop' ? 120 : 900) }))).toEqual(['Lakeshore Loop']);
+    expect(names(ask({ gain: [0, 500] }))).toEqual([]);
+    expect(names(ask({ gain: [0, 500], climbOf: (t) => (t.name === 'Lakeshore Loop' ? 120 : 900) }))).toEqual(['Lakeshore Loop']);
+  });
+  it('keeps the two ends of a slider on its steps and in order, the top end meaning no limit', () => {
+    expect(clampRange(12_400, 3_600, LENGTH_SLIDER)).toEqual([4000, 12_000]);
+    expect(clampRange(-500, 40_000, LENGTH_SLIDER)).toEqual([0, Infinity]);
+    expect(clampRange(800, 800, GAIN_SLIDER)).toEqual([800, 800]);
   });
 });
 
