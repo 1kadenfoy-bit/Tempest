@@ -393,6 +393,29 @@ export function formatConcentration(ug: number, unit = true): string {
   return unit ? `${v} µg/m³` : v;
 }
 
+/** The UV index (no unit): one decimal under 3, where winter values sit, whole numbers above ("0.4", "6"). */
+export function formatUvIndex(v: number): string {
+  const x = Math.max(0, v);
+  return x < 3 ? (Math.round(x * 10) / 10).toFixed(1) : String(Math.round(x));
+}
+
+/** "×1.08": a factor a value is multiplied by, to two decimals. */
+export function formatFactor(f: number): string {
+  return `×${f.toFixed(2)}`;
+}
+
+/** "+800 m" or "−300 m": a height difference with its sign. */
+export function formatElevationGap(metres: number, u: UnitSystem = current): string {
+  const r = Math.round(elevationValue(metres, u));
+  return `${r > 0 ? '+' : r < 0 ? '−' : ''}${intl.format(Math.abs(r))} ${unitLabel('elevation', u)}`;
+}
+
+/** Hours and minutes of a span: "8 h 11 min". */
+export function formatHoursMinutes(hours: number): string {
+  const m = Math.round(hours * 60);
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
 /** A fire's size as issued, in hectares: "500 ha", "3.5 ha", "0.009 ha". */
 export function formatHectares(ha: number): string {
   return `${ha >= 1 ? upToOne.format(ha) : upToThree.format(ha)} ha`;

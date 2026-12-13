@@ -7,6 +7,7 @@ import { source, stepFileUrl, type RunMetadata } from './run-metadata';
 /** Grid spacing of the models this adapter offers. */
 export const MODELS: Record<string, { label: string; gridKm: number }> = {
   cmc_gem_hrdps: { label: 'HRDPS', gridKm: 2.5 },
+  ncep_gfs013: { label: 'GFS', gridKm: 13 },
 };
 
 export async function fetchPointSeries(run: RunMetadata, variables: VariableName[], lat: number, lon: number): Promise<PointSeries> {

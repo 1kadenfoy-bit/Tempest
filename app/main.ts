@@ -20,6 +20,7 @@ import { wind } from '../layers/wind';
 import { avalanche, setAvalancheCursor } from '../layers/avalanche';
 import { setAvalanchePin } from '../core/avalanche/danger';
 import { airQuality } from '../layers/air-quality';
+import { sun } from '../layers/sun';
 import { routes as routesLayer } from '../layers/routes';
 import { setupRoutes } from './routes/routes';
 import { zoneAt } from '../core/geo/zone';
@@ -56,6 +57,7 @@ import { setupSearch } from './search/search';
 import { setupStations } from './stations/stations';
 import { setupAvalanche } from './avalanche/avalanche';
 import { setupAir } from './air/air';
+import { setupSun } from './sun/sun';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
 import { features } from './shell/feature-switches';
@@ -110,7 +112,7 @@ await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
 // Routes first: the map in its own colours with its trails, no weather. It took the
 // Map layer's place on Dec 12, 2026 (Kaden: "map is redundant").
-const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality];
+const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality, sun];
 /** The layer a saved choice names; a phone that last showed the Map layer opens on Routes. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id) ?? (id === MAP_LAYER_ID ? routesLayer : precipitation);
 /** The map's look for a layer: its own colours under a layer of the map only (Routes), grey under the weather. */
@@ -140,6 +142,12 @@ S.air = setupAir(S.map, {
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   onSteps: () => { if (S.active.id === airQuality.id) rebuildTimeline(); },
   onData: () => { if (S.active.id === airQuality.id) { renderReadout(); renderRunAge(); renderLegend(); S.scrubber.refresh(); } refreshSummary(); },
+});
+// The Sun layer's UV fill and the pin's UV (online only); its sun and moon times need nothing.
+S.sun = setupSun(S.map, {
+  settings: () => settingsFor(sun),
+  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
+  onData: () => { if (S.active === sun) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } refreshSummary(); },
 });
 
 // The app still opens on precipitation.
@@ -181,6 +189,7 @@ function renderReadout() {
   // The avalanche layer needs no model run: until the time line is built, it reads now.
   setAvalancheCursor(S.cursor.time ?? new Date());
   S.air.setCursor(S.cursor.time ?? null);
+  S.sun.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
   // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
@@ -263,6 +272,7 @@ const renderPlace = (p: PinState) => {
     alertsAt(p.lat, p.lng);
     pastMoved();
     S.air.pinMoved();
+    S.sun.pinMoved();
     scheduleRadarPin();
     clearTimeout(seriesTimer);
     seriesTimer = window.setTimeout(() => void loadSeries(), 250);
@@ -337,6 +347,7 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   void updateFills();
   if (layer.id === 'avalanche') { syncAtesThumb(); renderLegend(); }
   if (layer.id === airQuality.id) { S.air.changed(); renderLegend(); }
+  if (layer === sun) S.sun.changed();
 }
 
 /** Show another condition layer (from the layer menu). */
@@ -418,6 +429,7 @@ S.map.on('load', () => {
   addFreezingLineLayers(firstLabel);
   S.avy.addLayers(underShading, firstLabel);
   S.air.addLayers(underShading, firstLabel);
+  S.sun.addLayers(underShading);
   // The picked route: its line under the labels, its numbered points on top (Routes layer).
   routesPart.addLayers(firstLabel, S.settings.theme());
   routesPart.shown(S.active === routesLayer);

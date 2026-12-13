@@ -17,6 +17,11 @@ the old wording moves to "Changed".
 
 3. (Dec 5) Every weather layer (precipitation, temperature, wind) uses **all ten models**: Auto fills each spot from the best model that reaches it and draws the labelled border where the model changes (Interface rules 36 to 40). ECMWF IFS, picked by hand, shows temperature and wind as its plain 2 m and 10 m values ("no terrain detail"); the 3D wind streaks follow whatever the map shows. Air quality: RAQDPS, then CAMS global beyond it, with the line between them. Radar: a line where ECCC's radar network ends. Avalanche: a line where Avalanche Canada's forecast regions end; the issued colours are never changed by it. The Map layer: a plain line only where a source truly stops (the satellite picture's edge). Overlays (stations, alerts, fires) have no border.
 
+## Sun (Dec 13)
+
+4. (Dec 13) With the **Sun layer**, the pin has **rays toward where the sun rises and sets, and where it is now; the same for the moon**. They can be switched off (the layer's settings: "Sun and moon directions at the pin").
+5. (Dec 13) The **Sun layer's map shows either the model's UV or the corrected UV**. At a chosen place the details show **the model's value, a separate value for each factor (height, snow), and the total, the predicted UV**. Snow comes from the models' snow depth, placed on the terrain by a local snow line.
+
 ## Changed
 
 _Nothing yet._
