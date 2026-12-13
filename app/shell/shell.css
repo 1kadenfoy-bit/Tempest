@@ -755,3 +755,20 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .ground-tile { flex-direction: row; justify-content: flex-start; gap: 10px; text-align: left; }
 .ground-tile .tile-soon { margin-left: auto; }
 .segmented .seg-icon svg { width: 18px; height: 18px; }
+
+/* How it's calculated (Kaden, Dec 13 2026): one part per thing the layer shows. */
+.method-open { justify-content: center; }
+.method-part { display: flex; flex-direction: column; gap: 6px; }
+.method-part .group-title { margin: 0; }
+.method-when { font: var(--type-caption); color: var(--ink-2); line-height: 16px; margin-top: -4px; }
+.method-equations {
+  border-radius: var(--radius-chart-and-time-track); background: var(--card); padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+/* A long equation wraps at its spaces, the following lines indented. */
+.method-eq { font: 500 15px var(--font-display); line-height: 22px; font-variant-numeric: tabular-nums; padding-left: 16px; text-indent: -16px; }
+.method-eq sub, .method-terms dt sub { font-size: 0.72em; vertical-align: -0.3em; line-height: 0; }
+.method-eq sup, .method-terms dt sup { font-size: 0.72em; vertical-align: 0.6em; line-height: 0; }
+.method-terms { display: grid; grid-template-columns: minmax(44px, max-content) 1fr; column-gap: 12px; row-gap: 4px; margin: 0; }
+.method-terms dt { font: 500 14px var(--font-display); line-height: 18px; white-space: nowrap; }
+.method-terms dd { margin: 0; font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }

@@ -16,6 +16,7 @@ import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { nameNear } from './pin';
 import { openSummaryFrom } from '../summary/wiring';
+import { openMethod } from './method';
 import { mapSourceLine } from './map-source';
 import { areaOf, placeNote, shownPlan, visibleSources } from '../weather/source-plan';
 import { handOutside, shownBox } from '../data/forecast';
@@ -102,7 +103,19 @@ function renderDetailsUntimed() {
   full.setAttribute('aria-haspopup', 'dialog');
   full.innerHTML = `${icons['pin-small']}<span>Forecast summary for this point</span>`;
   full.addEventListener('click', () => openSummaryFrom(full));
-  nodes.push(foot, full);
+  nodes.push(foot);
+  // How the layer's numbers are worked out, for layers that say (Kaden, Dec 13 2026).
+  if (S.active.method?.length) {
+    const how = document.createElement('button');
+    how.className = 'secondary-button method-open';
+    how.id = 'method-open';
+    how.setAttribute('aria-haspopup', 'dialog');
+    how.innerHTML = `${icons.info}<span>How it’s calculated</span>`;
+    const layer = S.active;
+    how.addEventListener('click', () => openMethod(how, layer));
+    nodes.push(how);
+  }
+  nodes.push(full);
   box.replaceChildren(...nodes);
   document.body.dataset.details = 'ready';
 }
