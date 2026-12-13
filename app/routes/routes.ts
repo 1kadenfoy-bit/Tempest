@@ -36,9 +36,13 @@ function boxOf(line: readonly LngLat[], padDeg = 0): [number, number, number, nu
   return [w - padDeg, s - padDeg, e + padDeg, n + padDeg];
 }
 
-/** A line's heights from the terrain (zoom 12, one value about every 20 m). */
-async function heightsFor(line: readonly LngLat[]) {
-  return heightsFrom(await elevationMosaic(boxOf(line, 0.002), 12));
+/**
+ * A line's heights from the terrain: zoom 12 (a height about every 20 m) for a
+ * route on its card, and zoom 11 for the list's estimates, which needs a
+ * quarter of the terrain for each trail.
+ */
+async function heightsFor(line: readonly LngLat[], zoom = 12) {
+  return heightsFrom(await elevationMosaic(boxOf(line, 0.002), zoom));
 }
 
 /** What a hike to a place is called in the list. */
@@ -51,8 +55,14 @@ function viaText(via: readonly string[]): string {
   return via.length > 2 ? `Via ${shown} and ${via.length - 2} more` : `Via ${shown}`;
 }
 
-/** Heights are read for this many of the closest trails in the list. */
-const MEASURED = 30;
+/**
+ * Heights are read for this many of the closest trails in the list, one at a
+ * time. It was 30 at zoom 12 until Dec 13: with the hikes (long, so many
+ * terrain pieces each) that held hundreds of megabytes at once, more than an
+ * iPhone gives a web app, and it stopped the app from opening (Kaden, Dec 13).
+ */
+const MEASURED = 12;
+const LIST_ZOOM = 11;
 const FIT = { top: 130, bottom: 32, left: 40, right: 40 };
 
 export interface Routes {
@@ -109,10 +119,20 @@ export function setupRoutes(opts: {
   const steps = () => cursor.allSteps;
   const index = () => { const t = cursor.time?.getTime(); return t === undefined ? -1 : steps().findIndex((x) => x.getTime() === t); };
 
-  async function loadTrails() {
-    if (trails || trailsFailed) return;
+  /**
+   * Reads the list of trails once. Every redraw asks for it until it arrives;
+   * before Dec 13 each ask started another read of the whole file, so a phone
+   * busy drawing the map read and parsed it many times over (Kaden, Dec 13:
+   * the app stuck on "Reading the trails…"). A read that takes over 30 s gives up.
+   */
+  let reading: Promise<void> | null = null;
+  function loadTrails() {
+    reading ??= readTrails();
+    return reading;
+  }
+  async function readTrails() {
     try {
-      const r = await fetch(new URL('places/trails.json', document.baseURI).href);
+      const r = await fetch(new URL('places/trails.json', document.baseURI).href, { signal: AbortSignal.timeout(30_000) });
       if (!r.ok) throw new Error(String(r.status));
       const file = await r.json() as TrailsFile;
       trails = parseTrails(file);
@@ -131,7 +151,7 @@ export function setupRoutes(opts: {
       const t = queue.shift()!;
       if (measured.has(t.id)) continue;
       try {
-        const { samples } = routeSamples(t.line, await heightsFor(t.line), 25, false, t.place !== null);
+        const { samples } = routeSamples(t.line, await heightsFor(t.line, LIST_ZOOM), 25, false, t.place !== null);
         const hrs = hoursAlong(samples, 'hike', 'moderate');
         const step = Math.max(1, Math.floor(samples.length / 40));
         measured.set(t.id, { up: totals(samples).up, hours: hrs[hrs.length - 1]!, profile: samples.filter((_, i) => i % step === 0).map((x) => x.e) });
