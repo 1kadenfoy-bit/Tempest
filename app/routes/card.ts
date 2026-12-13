@@ -83,6 +83,7 @@ export interface CardCalls {
   later(): void;
   pace(p: Pace): void;
   /** The finger on the graph: a sample's index, or null when it lifts. */
+  /** A spot on the graph touched: the card shows it itself; this moves the dot on the map. */
   scrub(i: number | null): void;
   query(text: string): void;
   menu(id: FilterId | null): void;
@@ -201,19 +202,30 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
     );
     svg.append(g);
   }
-  if (view.at !== null) {
-    const s = r.samples[view.at]!;
-    svg.append(
-      svgEl('line', { class: 'route-graph-needle', x1: sx(s.d), x2: sx(s.d), y1: 30, y2: BASE }),
-      svgEl('circle', { class: 'route-graph-dot', cx: sx(s.d), cy: sy(s.e), r: 5 }),
-    );
-  }
+  // The needle and its dot: always there, hidden until the graph is touched, moved in place while dragging.
+  const needle = svgEl('line', { class: 'route-graph-needle', x1: 0, x2: 0, y1: 30, y2: BASE });
+  const dot = svgEl('circle', { class: 'route-graph-dot', cx: 0, cy: 0, r: 5 });
+  svg.append(needle, dot);
   svg.append(
     svgEl('text', { class: 'route-graph-label', x: 0, y: H - 4 }, km(0)),
     svgEl('text', { class: 'route-graph-label', x: width / 2, y: H - 4, 'text-anchor': 'middle' }, km(total / 2)),
     svgEl('text', { class: 'route-graph-label', x: width, y: H - 4, 'text-anchor': 'end' }, km(total)),
   );
   graph.append(svg);
+  const readout = el('div', 'route-readout');
+  // One spot shown: the needle, the dot and the words. Done here rather than by drawing the card
+  // again, which would take the graph from under a dragging finger (Kaden, Dec 12: drag, not only tap).
+  const showAt = (i: number | null) => {
+    needle.style.display = dot.style.display = i === null ? 'none' : '';
+    if (i === null) { readout.textContent = 'Drag along the graph to see any spot'; return; }
+    const s = r.samples[i]!;
+    needle.setAttribute('x1', String(sx(s.d)));
+    needle.setAttribute('x2', String(sx(s.d)));
+    dot.setAttribute('cx', String(sx(s.d)));
+    dot.setAttribute('cy', String(sy(s.e)));
+    readout.textContent = `${km(s.d)} · ${formatElevation(s.e)} · ${Math.round(s.s)}° slope · there at ${formatClock(at(start, r.hours[i]!))}`;
+  };
+  showAt(view.at);
   // Dragging along the graph: the spot's distance, height, slope and arrival time, and a dot on the map.
   const indexAt = (clientX: number) => {
     const rect = svg.getBoundingClientRect();
@@ -222,18 +234,12 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
     while (i < last && r.samples[i]!.d < d) i++;
     return i;
   };
+  const scrub = (clientX: number) => { const i = indexAt(clientX); showAt(i); calls.scrub(i); };
   let down = false;
-  graph.addEventListener('pointerdown', (e) => { e.stopPropagation(); down = true; graph.setPointerCapture(e.pointerId); calls.scrub(indexAt(e.clientX)); });
-  graph.addEventListener('pointermove', (e) => { if (down) { e.stopPropagation(); calls.scrub(indexAt(e.clientX)); } });
+  graph.addEventListener('pointerdown', (e) => { e.stopPropagation(); down = true; graph.setPointerCapture(e.pointerId); scrub(e.clientX); });
+  graph.addEventListener('pointermove', (e) => { if (down) { e.stopPropagation(); scrub(e.clientX); } });
   graph.addEventListener('pointerup', () => { down = false; });
   graph.addEventListener('pointercancel', () => { down = false; });
-
-  const readout = el('div', 'route-readout');
-  if (view.at === null) readout.textContent = 'Drag along the graph to see any spot';
-  else {
-    const s = r.samples[view.at]!;
-    readout.textContent = `${km(s.d)} · ${formatElevation(s.e)} · ${Math.round(s.s)}° slope · there at ${formatClock(at(start, r.hours[view.at]!))}`;
-  }
 
   // A card per key point: number, distance and height, name, arrival time.
   const kps = el('div', 'route-keys');

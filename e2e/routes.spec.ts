@@ -96,9 +96,12 @@ test('tap a trail: the route card gives its numbers, graph and arrival times, an
   const box = (await graph.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.32, box.y + box.height / 2);
-  await page.mouse.up();
   await expect(card.locator('.route-readout')).toContainText('there at');
+  const first = await card.locator('.route-readout').innerText();
+  // Kaden, Dec 12: a finger dragged across keeps reading, not only a tap.
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 8 });
+  await expect(card.locator('.route-readout')).not.toHaveText(first);
+  await page.mouse.up();
   await page.screenshot({ path: `${reportDir('routes')}/card.png` });
 
   // Pulled up: a card per key point, the start time and the pace.

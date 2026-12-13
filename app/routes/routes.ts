@@ -245,7 +245,6 @@ export function setupRoutes(opts: {
         scrubAt = i;
         const s = route && i !== null ? route.samples[i] : null;
         line.cursor(s ? { lng: s.lng, lat: s.lat } : null);
-        redraw();
       },
       point: (kind) => {
         const on = !shownPoints().has(kind);
