@@ -49,7 +49,6 @@
       "brief": "docs/sections/interface.md",
       "paths": [
         "app/shell/**",
-        "layers/map/**",
         "app/settings/**",
         "app/summary/**",
         "app/theme/**",
@@ -105,6 +104,10 @@
         "app/air/**",
         "layers/avalanche/**",
         "layers/air-quality/**",
+        "layers/sun/**",
+        "app/sun/**",
+        "core/sun/**",
+        "docs/reports/sun/**",
         "core/avalanche/**",
         "core/air/**",
         "adapters/avalanche-canada/**",

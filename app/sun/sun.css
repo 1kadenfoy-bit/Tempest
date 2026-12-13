@@ -1,0 +1,10 @@
+/* The Sun layer's directions at the pin (app/sun/pin-arrows.ts). Colours come
+   from the theme's tokens; the sun's own colour is set from the UV scale. */
+.sun-arrows { width: 240px; height: 240px; pointer-events: none; color: var(--ink); }
+.sun-arrows svg { overflow: visible; display: block; }
+.sun-ray-halo { stroke: var(--map-ground); stroke-linecap: round; opacity: 0.8; }
+.sun-ray-halo-dot { fill: var(--map-ground); opacity: 0.8; }
+.sun-ray-label {
+  font: var(--type-caption); fill: var(--ink);
+  paint-order: stroke; stroke: var(--map-ground); stroke-width: 3px; stroke-linejoin: round;
+}

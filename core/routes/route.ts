@@ -71,6 +71,21 @@ export function smooth(heights: readonly number[], spacingM: number, windowM = 1
   });
 }
 
+/**
+ * The route's own steepness at each sample, percent (rise over run, up or
+ * down alike), measured over about `windowM` metres so the terrain's pixel
+ * noise does not show (Kaden, Dec 13: the graph shows the slope).
+ */
+export function grades(s: readonly Sample[], windowM = 100): number[] {
+  return s.map((_, i) => {
+    let a = i, b = i;
+    while (a > 0 && s[i]!.d - s[a]!.d < windowM / 2) a--;
+    while (b < s.length - 1 && s[b]!.d - s[i]!.d < windowM / 2) b++;
+    const run = s[b]!.d - s[a]!.d;
+    return run > 0 ? (Math.abs(s[b]!.e - s[a]!.e) / run) * 100 : 0;
+  });
+}
+
 export interface Totals { m: number; up: number; down: number; hi: number; lo: number }
 
 export function totals(s: readonly Sample[]): Totals {
@@ -94,8 +109,12 @@ export function hoursAlong(s: readonly Sample[], activity: Activity, pace: Pace)
   return out;
 }
 
-/** A trail from end to end becomes a route. A trail whose ends meet is a loop; otherwise it is walked out and back. */
-export type Shape = 'loop' | 'out-and-back';
+/**
+ * A trail from end to end becomes a route. A trail whose ends meet is a loop;
+ * otherwise it is walked out and back. A route drawn by hand goes as drawn:
+ * a loop if it comes back to its start, otherwise one way.
+ */
+export type Shape = 'loop' | 'out-and-back' | 'one-way';
 /** Ends closer than this are a loop. */
 export const LOOP_M = 150;
 
@@ -104,43 +123,90 @@ export function shapeOf(line: readonly LngLat[]): Shape {
 }
 
 /**
+ * `force` picks the shape (Kaden, Dec 13: a route can be out and back, one
+ * way or a loop); a loop's line must already come back to its start.
  * The trail as walked: started from its lower end (trailheads are usually low),
- * and for an out-and-back, the way back too. `heightAt` reads the ground.
+ * or from its first point when that is known to be the trailhead (`fromStart`,
+ * a hike to a place), and for an out-and-back, the way back too. `heightAt`
+ * reads the ground.
  */
-export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = 20): { samples: Sample[]; shape: Shape; turn: number } {
-  const shape = shapeOf(line);
+export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = 20, asDrawn = false, fromStart = false, force?: Shape): { samples: Sample[]; shape: Shape; turn: number } {
+  const shape: Shape = force ?? (asDrawn && shapeOf(line) !== 'loop' ? 'one-way' : shapeOf(line));
   const pts = resample(line, stepM);
   const spacing = pts.length > 1 ? pts[1]!.d - pts[0]!.d : stepM;
   let e = smooth(pts.map((p) => heightAt(p.lng, p.lat)), spacing);
   let out = pts;
-  if (shape === 'out-and-back' && e.length > 1 && e[e.length - 1]! < e[0]!) {
+  // A trail (not drawn, no known trailhead) is walked from its lower end, out and back or one way.
+  if (shape !== 'loop' && !asDrawn && !fromStart && e.length > 1 && e[e.length - 1]! < e[0]!) {
     const total = pts[pts.length - 1]!.d;
     out = pts.map((p) => ({ ...p })).reverse().map((p) => ({ ...p, d: total - p.d }));
     e = e.slice().reverse();
   }
   const there: Sample[] = out.map((p, i) => ({ ...p, e: e[i]!, s: slopeAt(heightAt, p.lng, p.lat) }));
-  if (shape === 'loop') return { samples: there, shape, turn: -1 };
+  if (shape !== 'out-and-back') return { samples: there, shape, turn: -1 };
   const total = there[there.length - 1]!.d;
   const back = there.slice(0, -1).reverse().map((p) => ({ ...p, d: 2 * total - p.d }));
   return { samples: [...there, ...back], shape, turn: there.length - 1 };
 }
 
-export interface Place { name: string; kind: 'peak' | 'hut' | 'camp' | 'lake' | 'trailhead'; lng: number; lat: number }
-export interface KeyPoint { n: number; i: number; name: string; kind: 'start' | 'end' | 'turn' | 'high' | Place['kind'] }
+export interface Place { name: string; kind: 'peak' | 'hut' | 'camp' | 'lake' | 'trailhead' | 'water'; lng: number; lat: number }
+export interface KeyPoint { n: number; i: number; name: string; kind: 'start' | 'end' | 'turn' | 'high' | 'low' | Place['kind'] }
+
+/** The kinds of point the card can mark, each switched on or off on the card (Kaden, Dec 12). */
+export type PointKind = Place['kind'] | 'high' | 'low';
+export const POINT_KINDS: readonly PointKind[] = ['peak', 'camp', 'water', 'hut', 'lake', 'trailhead', 'high', 'low'];
+export const POINT_LABEL: Record<PointKind, string> = {
+  peak: 'Peaks', camp: 'Campsites', water: 'Water', hut: 'Huts', lake: 'Lakes', trailhead: 'Trailheads', high: 'Highest point', low: 'Lowest point',
+};
+/** On until switched off: every kind but the lowest point (on most trails, the start). */
+export const POINTS_ON: readonly PointKind[] = ['peak', 'camp', 'water', 'hut', 'lake', 'trailhead', 'high'];
 
 /** Places this close to the route are on it. */
 export const NEAR_M = 150;
+/** A water source this close is on the way (a stream crossed is on the route itself). */
+export const WATER_NEAR_M = 60;
 /** A lake is named at its middle: one whose middle is this close is passed. */
 export const LAKE_NEAR_M = 400;
 /** At most this many named places between the start and the end. */
-export const MAX_PLACES = 4;
+export const MAX_PLACES = 6;
+/** Key points closer than this along the route are one. */
+const SAME_M = 200;
+
+/**
+ * Where a line crosses streams and rivers: one water point per crossing, named
+ * after the stream when the map names it, crossings closer than SAME_M along
+ * each other kept once.
+ */
+export function streamCrossings(line: readonly LngLat[], streams: readonly { name: string; line: readonly LngLat[] }[]): Place[] {
+  const out: Place[] = [];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [px, py] = line[i]!, [qx, qy] = line[i + 1]!;
+    const minX = Math.min(px, qx), maxX = Math.max(px, qx), minY = Math.min(py, qy), maxY = Math.max(py, qy);
+    for (const st of streams) {
+      const l = st.line;
+      for (let j = 0; j + 1 < l.length; j++) {
+        const [rx, ry] = l[j]!, [sx, sy] = l[j + 1]!;
+        if (Math.max(rx, sx) < minX || Math.min(rx, sx) > maxX || Math.max(ry, sy) < minY || Math.min(ry, sy) > maxY) continue;
+        const d = (qx - px) * (sy - ry) - (qy - py) * (sx - rx);
+        if (!d) continue;
+        const t = ((rx - px) * (sy - ry) - (ry - py) * (sx - rx)) / d;
+        const u = ((rx - px) * (qy - py) - (ry - py) * (qx - px)) / d;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        const at: LngLat = [px + (qx - px) * t, py + (qy - py) * t];
+        if (out.some((o) => metres([o.lng, o.lat], at) < SAME_M)) continue;
+        out.push({ name: st.name || 'Stream crossing', kind: 'water', lng: at[0], lat: at[1] });
+      }
+    }
+  }
+  return out;
+}
 
 /**
  * The points the card gives arrival times for, in order along the route: the
  * start, named places the route passes (on the way out), the turnaround (or
  * the high point of a loop), and the end.
  */
-export function keyPoints(s: readonly Sample[], shape: Shape, turn: number, places: readonly Place[]): KeyPoint[] {
+export function keyPoints(s: readonly Sample[], shape: Shape, turn: number, places: readonly Place[], show: ReadonlySet<PointKind> = new Set(POINTS_ON)): KeyPoint[] {
   if (!s.length) return [];
   const last = s.length - 1;
   const outEnd = shape === 'out-and-back' ? turn : last;
@@ -151,13 +217,14 @@ export function keyPoints(s: readonly Sample[], shape: Shape, turn: number, plac
   for (const x of s) { w = Math.min(w, x.lng); e = Math.max(e, x.lng); so = Math.min(so, x.lat); n = Math.max(n, x.lat); }
   const padX = LAKE_NEAR_M / kx, padY = LAKE_NEAR_M / ky;
   for (const p of places) {
+    if (!show.has(p.kind)) continue;
     if (p.lng < w - padX || p.lng > e + padX || p.lat < so - padY || p.lat > n + padY) continue;
     let best = -1, bd = Infinity;
     for (let i = 0; i <= outEnd; i++) {
       const d = Math.hypot((s[i]!.lng - p.lng) * kx, (s[i]!.lat - p.lat) * ky);
       if (d < bd) { bd = d; best = i; }
     }
-    if (best < 0 || bd > (p.kind === 'lake' ? LAKE_NEAR_M : NEAR_M)) continue;
+    if (best < 0 || bd > (p.kind === 'lake' ? LAKE_NEAR_M : p.kind === 'water' ? WATER_NEAR_M : NEAR_M)) continue;
     // A name seen twice (a lake's outline gives many points): the nearest counts.
     const same = found.findIndex((f) => f.name === p.name);
     if (same < 0) found.push({ i: best, name: p.name, kind: p.kind, d: bd });
@@ -171,13 +238,19 @@ export function keyPoints(s: readonly Sample[], shape: Shape, turn: number, plac
     pts.push({ i: c.i, name: c.name, kind: c.kind });
   }
   const far = shape === 'out-and-back' ? turn : s.reduce((b, x, i) => (x.e > s[b]!.e ? i : b), 0);
-  const farTaken = pts.some((p) => Math.abs(s[p.i]!.d - s[far]!.d) < 200);
-  if (!farTaken && far > 0 && far < last) pts.push({ i: far, name: shape === 'out-and-back' ? 'Turnaround' : 'High point', kind: shape === 'out-and-back' ? 'turn' : 'high' });
+  const farTaken = pts.some((p) => Math.abs(s[p.i]!.d - s[far]!.d) < SAME_M);
+  if (!farTaken && far > 0 && far < last && (shape === 'out-and-back' || show.has('high'))) pts.push({ i: far, name: shape === 'out-and-back' ? 'Turnaround' : 'Highest point', kind: shape === 'out-and-back' ? 'turn' : 'high' });
   else if (shape === 'out-and-back') {
     // The place at the far end is the turnaround.
-    const at = pts.find((p) => Math.abs(s[p.i]!.d - s[far]!.d) < 200);
+    const at = pts.find((p) => Math.abs(s[p.i]!.d - s[far]!.d) < SAME_M);
     if (at && at.kind !== 'start') at.i = far;
   }
-  pts.push({ i: last, name: 'Back at the start', kind: 'end' });
+  // The highest and lowest points, when asked for and not already a key point.
+  const near = (i: number) => pts.some((p) => Math.abs(s[p.i]!.d - s[i]!.d) < SAME_M) || s[i]!.d < SAME_M || s[last]!.d - s[i]!.d < SAME_M;
+  const hiI = s.reduce((b, x, i) => (i <= outEnd && x.e > s[b]!.e ? i : b), 0);
+  const loI = s.reduce((b, x, i) => (i <= outEnd && x.e < s[b]!.e ? i : b), 0);
+  if (show.has('high') && !near(hiI)) pts.push({ i: hiI, name: 'Highest point', kind: 'high' });
+  if (show.has('low') && !near(loI)) pts.push({ i: loI, name: 'Lowest point', kind: 'low' });
+  pts.push({ i: last, name: shape === 'one-way' ? 'End' : 'Back at the start', kind: 'end' });
   return pts.sort((a, b) => a.i - b.i).map((p, k) => ({ ...p, n: k + 1 }));
 }

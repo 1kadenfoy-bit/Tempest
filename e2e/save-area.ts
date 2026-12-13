@@ -53,6 +53,10 @@ export async function startSaving(page: Page, beforeSave?: () => Promise<void>) 
   await page.locator('.ofl-handle').click();
   await expect(card).toHaveAttribute('data-state', 'up');
   for (const name of ['Temperature', 'Wind']) await page.locator('.ofl-row', { hasText: name }).locator('.ofl-tick').click();
+  // Kaden, Dec 13, 2026 (the Sun layer he asked for adds a seventh row): ticking the rows can scroll the card's
+  // list far enough that the time strip slides under its header, as it did on GitHub's slower machines. A person
+  // scrolls back up to see the strip before dragging it; so does the test.
+  await page.locator('.ofl-axis').scrollIntoViewIfNeeded();
   const end = (await page.locator('.ofl-frame [data-part="to"]').boundingBox())!;
   const axis = (await page.locator('.ofl-axis').boundingBox())!;
   await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
@@ -60,6 +64,8 @@ export async function startSaving(page: Page, beforeSave?: () => Promise<void>) 
   await page.mouse.move(axis.x + axis.width - 1, end.y + end.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('.ofl-go')).toContainText(/Save data · [\d.]+ [kM]B/, { timeout: 60_000 });
+  // The time frame chosen: printed, to tell why a save asks for hours the recorded weather lacks.
+  console.log(`time to save: ${await page.locator('.ofl-span').textContent()}`);
   await beforeSave?.();
   await page.locator('.ofl-go').click();
   await expect(card).toBeHidden();

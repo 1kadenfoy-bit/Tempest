@@ -10,6 +10,7 @@ import { areaParts, tilesInBox, type SavedArea } from '../../core/offline/saved-
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { source as radarSource } from '../../adapters/eccc-radar/radar';
 import { airQuality } from '../../layers/air-quality';
+import { sun } from '../../layers/sun';
 import { coveringRanges } from '../../render/openmeteo-starter';
 import { setSavedAreaCount } from '../data/connection';
 import { saveChain, WEATHER_BOX } from '../data/catalogue';
@@ -32,6 +33,7 @@ export const onlineOnly = (l: LayerSlots): string | undefined =>
   l.id === radar.id && !radarSource.offline ? 'Its source does not allow saving'
   : l.id === 'avalanche' ? 'The latest bulletins are kept automatically'
   : l.id === airQuality.id ? 'Not to be copied in bulk; the latest fires are kept automatically'
+  : l === sun ? 'The UV needs a connection; sun and moon times work anywhere'
   : undefined;
 export async function registerSavedAreas() {
   try {

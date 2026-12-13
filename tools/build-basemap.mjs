@@ -13,6 +13,7 @@
 //   node tools/build-basemap.mjs [--dry-run] [--only=6-10-21,...] [--build=URL]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildPeaks, placesOutOfDate, readManifest } from './lib/peaks.mjs';
+import { buildTrails, trailsOutOfDate } from './lib/trails.mjs';
 import { mb, openArchive, planBytes, planTiles, tileBounds, writeArchive, lonToX, latToY } from './lib/pmtiles-cut.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => {
@@ -44,6 +45,7 @@ if (only && !args.force && !args['dry-run'] && existsSync(`${OUT}/basemap.json`)
   if (want.every((n) => existsSync(`${OUT}/${n}.pmtiles`))) {
     console.error('base map pieces already present');
     if (placesOutOfDate(readManifest(OUT))) await buildPeaks(OUT, readManifest(OUT));
+    if (trailsOutOfDate(readManifest(OUT))) await buildTrails(OUT, readManifest(OUT));
     process.exit(0);
   }
 }
@@ -116,4 +118,6 @@ if (!args['dry-run']) {
   writeFileSync(`${OUT}/basemap.json`, JSON.stringify(manifest, null, 1));
   // Peaks and huts, cut out of the files just written (see tools/lib/peaks.mjs).
   await buildPeaks(OUT, manifest);
+  // Named trails for the Routes layer's search and list (see tools/lib/trails.mjs).
+  await buildTrails(OUT, manifest);
 } else console.log(JSON.stringify(files.map((f) => [f.file, mb(f.bytes)])));

@@ -22,7 +22,8 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | Tracing the area to save | `app/map/draw-shape.ts` |
 | Place search and names (BC's names, then Open-Meteo's worldwide search; the pin's name from the map's labels, `nameNear` in `app/shell/pin.ts`) | `app/search/`, `core/search/`, `adapters/bc-geonames/`, `adapters/openmeteo-geocoding/` |
 | The map pieces: regions, detail areas, cutting tools | `tools/build-basemap.mjs`, `tools/regions.json`, `tools/pmtiles-extract.mjs`, `tools/lib/`, `core/basemap/`, `core/pmtiles/` |
-| The Routes layer (Dec 12): picking a trail and following it at zoom 14.6, where the base map names trails; the route card (concept E); the route on the map. The maths (joining a trail's tile pieces, heights, pace, key points) has no UI | `layers/routes/`, `app/routes/`, `core/routes/` |
+| The Routes layer (Dec 12), the one layer of the map alone: the list, search and filters (concept D, `core/routes/list.ts`); the pencil, which follows trails between taps; picking a trail and following it at zoom 14.6, where the base map names trails; the route card (concept E); the route on the map. The maths (joining a trail's tile pieces, heights, pace, key points, the way along trails) has no UI | `layers/routes/`, `app/routes/`, `core/routes/` |
+| The list of trails, `public/places/trails.json`: every named path of 300 m or more in the detail pieces, joined, simplified to 8 m, with a campsite flag; the hikes to places over several trails (the shortest way from the nearest trailhead, where trails meet roads or car parks, `core/routes/hikes.ts`); and the named places near the trails, for key points. Built with the base map (`npm run tiles`, about 30 s for Sea to Sky) | `tools/lib/trails.mjs` |
 | Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts`, `e2e/routes.spec.ts` |
 
 Not Maps', though they sit in `app/map/`:
@@ -61,9 +62,10 @@ Not Maps', though they sit in `app/map/`:
 ## Ideas waiting
 
 Most need a design or decision from Kaden first.
-- Routes: search, a list of routes in view with filters, drawing your own
-  (concept D, Kaden's rules), the temperature at each key point, and the
-  slope colours under the graph (they need colours in the design tokens).
+- Routes: saving and editing drawn routes, the temperature at each key
+  point, a slope ramp of its own in the design tokens (the graph borrows the
+  warm ends of the wind and temperature ramps, `app/routes/slope.ts`), trails outside the detail areas, ski tours and paddling routes
+  (not in the map's data).
 - Ski runs on the map.
 - Finer terrain near busy areas: Mapterhorn zoom 15, or lidar.
 - How the map feels: gestures, zoom limits, tilt, labels.

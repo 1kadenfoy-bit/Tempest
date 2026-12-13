@@ -19,6 +19,7 @@ import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
+import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { originators } from '../../adapters/openmeteo-maps/models';
 import { terrainSource } from '../map/terrain-source';
 import { renderer } from '../../render/openmeteo-starter/about';
@@ -72,6 +73,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(ecccRaqdps),
     adapter(ecccAqhi),
     adapter(openMeteoAir),
+    adapter(openMeteoUv),
     adapter(bcWildfire),
     ...Object.values(originators).map((o) => ({ ...o, group: 'Weather data' as const })),
     {

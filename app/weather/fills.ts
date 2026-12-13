@@ -22,6 +22,7 @@ import { precipitation } from '../../layers/precipitation';
 import { temperature, temperatureRenderStyle } from '../../layers/temperature';
 import { wind, windRenderStyle } from '../../layers/wind';
 import { airQuality } from '../../layers/air-quality';
+import { sun } from '../../layers/sun';
 import { TypedRateLayer } from '../../render/grid-gl/typed-rate-layer';
 import { TerrainTemperatureLayer } from '../../render/grid-gl/terrain-temperature-layer';
 import { TerrainWindLayer } from '../../render/grid-gl/terrain-wind-layer';
@@ -652,6 +653,7 @@ function applyLines(res: LineResult | null, freezing?: [number, number]): LineRe
 async function updateFillsUntimed(moving = false) {
   if (!S.mapReady) return;
   S.air.update(S.active.id === airQuality.id, S.cursor.time ?? null, moving);
+  S.sun.update(S.active === sun, S.cursor.time ?? null, moving);
   if (S.active.frames) {
     // Radar alone fills the map: the forecast fills step aside (and any still on their way are dropped).
     ++fillSeq;
