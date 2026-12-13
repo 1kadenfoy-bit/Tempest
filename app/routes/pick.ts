@@ -118,14 +118,23 @@ export async function followTrail(map: MapLibreMap, near: LngLat, onName: (name:
 }
 
 const HUT_KINDS = ['alpine_hut', 'wilderness_hut', 'shelter', 'hut'];
+/** Water sources the map marks (mostly at its finest zoom), named or not. */
+const WATER_KINDS: Record<string, string> = { drinking_water: 'Drinking water', spring: 'Spring', water_point: 'Water' };
 
 /** Named peaks, huts, campsites, trailheads and lakes the map has drawn now. */
-function placesIn(map: MapLibreMap): Place[] {
+export function placesIn(map: MapLibreMap): Place[] {
   const out: Place[] = [];
   for (const f of map.querySourceFeatures('protomaps', { sourceLayer: 'pois' })) {
-    const name = f.properties?.name;
     const kind = f.properties?.kind;
-    if (typeof name !== 'string' || !name || f.geometry.type !== 'Point') continue;
+    if (f.geometry.type !== 'Point') continue;
+    const water = WATER_KINDS[String(kind)];
+    if (water) {
+      const n = f.properties?.name;
+      out.push({ name: typeof n === 'string' && n ? n : water, kind: 'water', lng: f.geometry.coordinates[0]!, lat: f.geometry.coordinates[1]! });
+      continue;
+    }
+    const name = f.properties?.name;
+    if (typeof name !== 'string' || !name) continue;
     const k: Place['kind'] | null = kind === 'peak' ? 'peak' : HUT_KINDS.includes(kind) ? 'hut' : kind === 'camp_site' ? 'camp'
       : kind === 'parking' && /trailhead/i.test(name) ? 'trailhead' : null;
     if (k) out.push({ name, kind: k, lng: f.geometry.coordinates[0]!, lat: f.geometry.coordinates[1]! });
@@ -135,6 +144,16 @@ function placesIn(map: MapLibreMap): Place[] {
     const name = f.properties?.name;
     if (typeof name !== 'string' || !name || f.geometry.type !== 'Point') continue;
     out.push({ name, kind: 'lake', lng: f.geometry.coordinates[0]!, lat: f.geometry.coordinates[1]! });
+  }
+  return out;
+}
+
+/** Streams and rivers the map has drawn now, as lines, for the crossings on a route. */
+export function streamsIn(map: MapLibreMap): { name: string; line: LngLat[] }[] {
+  const out: { name: string; line: LngLat[] }[] = [];
+  for (const f of map.querySourceFeatures('protomaps', { sourceLayer: 'water', filter: ['in', ['get', 'kind'], ['literal', ['stream', 'river']]] })) {
+    const name = typeof f.properties?.name === 'string' ? f.properties.name : '';
+    for (const line of linesOf(f.geometry)) out.push({ name, line });
   }
   return out;
 }

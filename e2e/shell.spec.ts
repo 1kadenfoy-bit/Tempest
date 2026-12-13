@@ -87,8 +87,10 @@ test('precipitation: top bar, readout, summary and fills', async ({ page }) => {
   await page.screenshot({ path: 'test-results/screens/m2-home.png' });
 });
 
-// The Map layer and the grey map (Kaden's interface rule 33, maps rules 14, 24 and 26; Dec 3).
-test('the Map layer shows the map in its own colours; every other layer turns the map grey', async ({ page }) => {
+// The map's own colours and the grey map (Kaden's interface rule 33, maps rules 14, 24 and 26; Dec 3).
+// Kaden, Dec 12 2026: the Map layer is gone ("the route layer is all that's needed"), so the
+// Routes layer, the one layer of the map alone, carries these checks; it has its card in place of the time bar.
+test('the Routes layer shows the map in its own colours; every other layer turns the map grey', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(HOME);
@@ -111,14 +113,14 @@ test('the Map layer shows the map in its own colours; every other layer turns th
   const [wr, , wb] = rgb(grey.water);
   expect(wb).toBeGreaterThan(wr!);
 
-  // Map is the first tile, with the Terrain mountain icon.
+  // Routes is the first tile, with its icon.
   await page.click('#layer-button');
   const menu = page.getByRole('dialog', { name: 'Condition layer' });
-  await expect(menu.locator('.layer-tile').first()).toHaveText('Map');
+  await expect(menu.locator('.layer-tile').first()).toHaveText('Routes');
   await expect(menu.locator('.layer-tile').first().locator('svg')).toHaveCount(1);
   await menu.locator('.layer-tile').first().click();
-  await expect(page.locator('#layer-name')).toHaveText('Map');
-  await expect(page.locator('body')).toHaveAttribute('data-layer', 'map');
+  await expect(page.locator('#layer-name')).toHaveText('Routes');
+  await expect(page.locator('body')).toHaveAttribute('data-layer', 'routes');
 
   // The map's own colours come back: green forest, clear blue water.
   await expect.poll(async () => isGrey((await paint()).forest)).toBe(false);
@@ -139,15 +141,11 @@ test('the Map layer shows the map in its own colours; every other layer turns th
   await page.keyboard.press('Escape');
   await expect(source).toHaveCount(0);
 
-  // The time bar has no chart and no model hand-overs, but still moves the one time cursor.
+  // No model hand-overs, and the route card stands in for the time bar (its start time
+  // moves the one time cursor: e2e/routes.spec.ts).
   await expect(page.locator('#chart-seams span')).toHaveCount(0);
-  const before = await page.locator('#cursor-time').textContent();
-  const chart = (await page.locator('#chart').boundingBox())!;
-  await page.mouse.move(chart.x + chart.width - 20, chart.y + chart.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(chart.x + chart.width - 120, chart.y + chart.height / 2, { steps: 5 });
-  await page.mouse.up();
-  await expect(page.locator('#cursor-time')).not.toHaveText(before!);
+  await expect(page.locator('#chart')).toBeHidden();
+  await expect(page.locator('#layer-card')).toBeVisible();
 
   // The weather fills step aside: nothing of the precipitation layer is drawn.
   expect(await page.evaluate(() => document.body.dataset.fill)).toBe('');
@@ -155,7 +153,7 @@ test('the Map layer shows the map in its own colours; every other layer turns th
   // Back to a condition layer: grey again. The choice is remembered.
   await page.reload();
   await mapReady(page);
-  await expect(page.locator('#layer-name')).toHaveText('Map');
+  await expect(page.locator('#layer-name')).toHaveText('Routes');
   expect(isGrey((await paint()).forest)).toBe(false);
   await page.click('#layer-button');
   await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
