@@ -109,6 +109,29 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /**
+   * "How it's calculated" (Kaden, Dec 13 2026): what the app does with the
+   * model's numbers for each thing the layer shows, as equations with their
+   * terms named. Not how the models work out their own numbers. A layer
+   * without it has no button.
+   */
+  method?: readonly MethodPart[] | undefined;
+}
+
+/**
+ * One part of "How it's calculated". Equations are plain text; `_{…}` and
+ * `^{…}` mark subscripts and superscripts.
+ */
+export interface MethodPart {
+  /** What is calculated ("Temperature on the map and at the pin"). */
+  title: string;
+  /** When it applies, in a few words ("zoom 4 and closer"). */
+  when?: string | undefined;
+  equations: readonly string[];
+  /** Each symbol in the equations, with a short meaning. */
+  terms: readonly { symbol: string; meaning: string }[];
+  /** One or two plain sentences after the terms. */
+  note?: string | undefined;
 }
 
 // ---- Point details (M5): the standard cards, in the fixed order --------------

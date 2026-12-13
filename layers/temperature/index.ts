@@ -11,6 +11,7 @@ import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type Variabl
 import type { LayerSlots, PinData, WindowSummary } from '../contract';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView } from './details';
+import { method } from './method';
 
 export { temperatureRenderStyle } from './fill';
 
@@ -259,4 +260,5 @@ export const temperature: LayerSlots = {
   footer: () => ['Corrected to terrain from pressure levels'],
   settings,
   settingsNote,
+  method,
 };

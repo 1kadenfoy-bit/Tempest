@@ -36,6 +36,17 @@ test('temperature details: the standard cards in order, and settings remembered'
   await expect(d.locator('.details-footer')).toContainText('Corrected to terrain from pressure levels');
   await page.screenshot({ path: 'test-results/screens/m5-temperature-up.png' });
 
+  // How it's calculated (Kaden, Dec 13 2026): the layer's equations, each term named.
+  await page.click('#method-open');
+  const how = page.getByRole('dialog', { name: 'How it’s calculated' });
+  await expect(how.locator('.method-part .group-title').first()).toHaveText('TEMPERATURE ON THE MAP AND AT THE PIN');
+  await expect(how.locator('.method-eq').first()).toContainText('T = T');
+  await expect(how.locator('.method-terms dt').first()).toHaveText('T');
+  await expect(how).toContainText('Feels-like: wind chill'.toUpperCase());
+  await page.screenshot({ path: 'test-results/screens/temperature-method.png' });
+  await how.getByRole('button', { name: 'Close' }).click();
+  await expect(how).toHaveCount(0);
+
   // Settings: the Feels-like map, remembered (the lines have their own buttons in the map panel).
   await page.click('#layer-settings');
   const panel = page.getByRole('dialog', { name: 'Temperature settings' });
