@@ -15,7 +15,7 @@ type Feature = { properties: Record<string, unknown>; geometry: { type: string; 
 type MapHandle = {
   jumpTo(o: object): void;
   project(c: [number, number]): { x: number; y: number };
-  queryRenderedFeatures(o: object): Feature[];
+  queryRenderedFeatures(a: object, b?: object): Feature[];
 };
 type Win = { tempestMap: MapHandle };
 
@@ -47,7 +47,8 @@ test('tap a trail: the route card gives its numbers, graph and arrival times, an
   // The map keeps its own colours, and the card stands in for the time bar.
   await expect(page.locator('#layer-card')).toBeVisible();
   await expect(page.locator('#chart')).toBeHidden();
-  await expect(page.locator('#layer-card')).toContainText('Pick a trail');
+  // The card opens on the list (Kaden's concept D, Dec 12 2026): a search of all hikes and a pencil.
+  await expect(page.getByRole('searchbox', { name: 'Search all hikes' })).toBeVisible();
 
   // Tap the trail from further out (zoom 13, where the map has no trail names): the app zooms in and follows it.
   // On its lower switchbacks, away from the other named trails.
@@ -95,9 +96,12 @@ test('tap a trail: the route card gives its numbers, graph and arrival times, an
   const box = (await graph.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.32, box.y + box.height / 2);
-  await page.mouse.up();
   await expect(card.locator('.route-readout')).toContainText('there at');
+  const first = await card.locator('.route-readout').innerText();
+  // Kaden, Dec 12: a finger dragged across keeps reading, not only a tap.
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 8 });
+  await expect(card.locator('.route-readout')).not.toHaveText(first);
+  await page.mouse.up();
   await page.screenshot({ path: `${reportDir('routes')}/card.png` });
 
   // Pulled up: a card per key point, the start time and the pace.
@@ -117,9 +121,180 @@ test('tap a trail: the route card gives its numbers, graph and arrival times, an
   expect(await lastEta()).not.toBe(relaxed);
   await page.screenshot({ path: `${reportDir('routes')}/card-up.png` });
 
-  // Closing the route leaves the map as it was, ready for another tap.
+  // Closing the route goes back to the list, and the map is ready for another tap.
   await page.click('#sheet-handle');
   await card.getByRole('button', { name: 'Close the route' }).click();
-  await expect(card).toContainText('Pick a trail');
+  await expect(page.getByRole('searchbox', { name: 'Search all hikes' })).toBeVisible();
   expect(await page.evaluate(() => document.body.dataset.route)).toBe('');
+});
+
+// Concept D (Kaden, Dec 12 2026): a search of every listed hike, filters for
+// activity, length and climb, the trails in view closest first, each with its
+// shape; picking one opens its route card.
+test('the list: trails in view, search, filters, and picking one opens its card', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/?insets=47,34');
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await pickLayer(page, 'Routes');
+  await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ center: [-123.08, 49.95], zoom: 12 }));
+  const card = page.locator('#layer-card');
+  await expect(card.locator('.route-count-text')).toHaveText(/^\d+ routes? in view$/, { timeout: 30_000 });
+  await expect(card.locator('.route-item').first()).toBeVisible();
+  await expect(card.locator('.route-item').first().locator('.route-thumb')).toHaveCount(1);
+  // Each trail says how far it is and, once its heights are read, its climb and time.
+  await expect(card.locator('.route-item-line').first()).toHaveText(/ km · [\d,]+ m up · \d+ h/, { timeout: 60_000 });
+
+  // Camping: only trails with a campsite on the way.
+  await card.getByRole('button', { name: 'Activity: any' }).click();
+  await card.getByRole('radio', { name: 'Camping' }).click();
+  await expect(card.getByRole('button', { name: 'Activity: Camping' })).toHaveAttribute('aria-pressed', 'true');
+  const metas = await card.locator('.route-item-meta').allInnerTexts();
+  expect(metas.length).toBeGreaterThan(0);
+  for (const m of metas) expect(m).toContain('camping');
+  await card.getByRole('button', { name: 'Clear the filters' }).click();
+  await expect(card.getByRole('button', { name: 'Activity: any' })).toHaveAttribute('aria-pressed', 'false');
+
+  // Length is a two-sided slider (Kaden, Dec 13): the top end down to 10 km keeps trips of 10 km or less.
+  await card.getByRole('button', { name: 'Length: any' }).click();
+  const to = card.getByRole('slider', { name: 'Length, to' });
+  await to.focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowLeft');
+  await expect(card.getByRole('button', { name: 'Length: Up to 10 km' })).toHaveAttribute('aria-pressed', 'true');
+  for (const t of await card.locator('.route-item-line').allInnerTexts()) expect(parseFloat(t)).toBeLessThanOrEqual(10);
+  // The bottom end cannot pass the top one.
+  const from = card.getByRole('slider', { name: 'Length, from' });
+  await from.focus();
+  for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowRight');
+  await expect(card.getByRole('button', { name: 'Length: 10 km to 10 km' })).toBeVisible();
+  await card.getByRole('button', { name: 'Clear the filters' }).click();
+
+  // The search looks through every listed trail, not only those in view.
+  await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ center: [-123.3, 49.4], zoom: 12 }));
+  // "garibaldi lake trail", not "garibaldi lake": since Kaden's Dec 12 ask for hikes over several
+  // trails, the hike to Garibaldi Lake itself is listed first for the shorter words.
+  await page.getByRole('searchbox', { name: 'Search all hikes' }).fill('garibaldi lake trail');
+  await expect(card.locator('.route-item-name').first()).toHaveText('Garibaldi Lake Trail');
+  await page.screenshot({ path: `${reportDir('routes')}/list.png` });
+
+  await card.locator('.route-item').first().click();
+  await page.waitForFunction(() => !!document.body.dataset.route, null, { timeout: 90_000 });
+  expect((await page.evaluate(() => document.body.dataset.route!)).split('|')[0]).toBe('Garibaldi Lake Trail');
+  await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake Trail');
+  await expect(card.locator('.route-flag').first()).toBeVisible();
+});
+
+// Hikes over several trails, and the points on the route switched on and off (Kaden, Dec 12 2026).
+test('a hike over several trails: found by its place, with its trails named, and points switched off', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/?insets=47,34');
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await pickLayer(page, 'Routes');
+  const card = page.locator('#layer-card');
+  await page.getByRole('searchbox', { name: 'Search all hikes' }).fill('black tusk');
+  const first = card.locator('.route-item').first();
+  await expect(first.locator('.route-item-name')).toHaveText('The Black Tusk');
+  await expect(first.locator('.route-item-meta')).toContainText('Hike to a peak');
+  await expect(first.locator('.route-item-via')).toHaveText(/^Via Garibaldi Lake Trail, Taylor Meadows Trail/);
+  await first.click();
+  await page.waitForFunction(() => !!document.body.dataset.route, null, { timeout: 90_000 });
+  await expect(card.locator('.route-name')).toHaveText('The Black Tusk');
+  await expect(card.locator('.route-via')).toContainText('Taylor Meadows Trail');
+  // Out and back from the trailhead: the peak is the turnaround, the campsite on the way a key point.
+  await page.click('#sheet-handle');
+  const more = page.locator('#layer-card-more');
+  const names = () => more.locator('.route-key-name').allInnerTexts();
+  await expect.poll(names).toContain('The Black Tusk');
+  expect(await names()).toContain('Taylor Meadows Campground');
+  await page.screenshot({ path: `${reportDir('routes')}/hike.png` });
+  // Campsites off: it goes from the card and the graph; on again, it comes back, and the choice is kept.
+  const camps = more.getByRole('button', { name: 'Campsites' });
+  await expect(camps).toHaveAttribute('aria-pressed', 'true');
+  await camps.click();
+  await expect(camps).toHaveAttribute('aria-pressed', 'false');
+  expect(await names()).not.toContain('Taylor Meadows Campground');
+  expect((await page.evaluate(() => JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { layerSettings: Record<string, Record<string, boolean>> })).layerSettings.routes!.camp).toBe(false);
+  await camps.click();
+  expect(await names()).toContain('Taylor Meadows Campground');
+
+  // The graph shows the slope: coloured where it is steep (Kaden, Dec 13).
+  const steep = await card.locator('.route-graph svg stop').evaluateAll((st) => st.filter((x) => Number(x.getAttribute('stop-opacity')) > 0.5).length);
+  expect(steep).toBeGreaterThan(5);
+  await expect(card.locator('.route-slope-legend')).toContainText('40%+');
+
+  // One way, then a loop back by other trails (past Garibaldi Lake), then out and back again (Kaden, Dec 13).
+  const metres = async () => Number((await page.evaluate(() => document.body.dataset.route!)).split('|')[1]);
+  const outBack = await metres();
+  await more.getByRole('radio', { name: 'One way' }).click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · One way');
+  await more.getByRole('radio', { name: 'Loop' }).click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · Loop', { timeout: 30_000 });
+  expect(await metres()).toBeGreaterThan(outBack * 1.5);
+  await expect(more.getByRole('radio', { name: 'Loop' })).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: `${reportDir('routes')}/loop.png` });
+  await more.getByRole('radio', { name: 'Out and back' }).click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · Out and back');
+});
+
+// The pencil (concept D): tap points on the map; with Follow trails on, the
+// line between two taps runs along the trails; Done gives the route card.
+test('the pencil: draw a route along the trails, undo, and finish it', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/?insets=47,34');
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await pickLayer(page, 'Routes');
+  const card = page.locator('#layer-card');
+  await card.getByRole('button', { name: 'Draw a route' }).click();
+  await expect(card.locator('.route-name')).toHaveText('Draw a route');
+  await expect(card.getByRole('radio', { name: 'Follow trails' })).toHaveAttribute('aria-checked', 'true');
+  await expect(card.getByRole('button', { name: 'Done' })).toBeDisabled();
+
+  // Two points on Garibaldi Lake Trail's switchbacks, from the app's own list of trails: the drawn
+  // line follows the trail between them, so it is longer than the straight line.
+  const [a, b] = await page.evaluate(async () => {
+    const t = await (await fetch(new URL('places/trails.json', document.baseURI).href)).json() as { trails: [string, number, number, number[]][] };
+    const l = t.trails.find((x) => x[0] === 'Garibaldi Lake Trail')![3];
+    const n = l.length / 2, at = (f: number): [number, number] => [l[2 * Math.floor(n * f)]!, l[2 * Math.floor(n * f) + 1]!];
+    return [at(0.3), at(0.45)];
+  });
+  const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  await page.evaluate((mid) => (window as unknown as Win).tempestMap.jumpTo({ center: mid, zoom: 14.6 }), mid);
+  await idle(page);
+  // Each tap a little beside the trail: with Follow trails the point goes onto the trail (Kaden, Dec 12).
+  for (const c of [a, b]) {
+    const at = await page.evaluate((c) => (window as unknown as Win).tempestMap.project(c), c);
+    await page.mouse.click(at.x + 10, at.y + 6);
+    await page.waitForTimeout(500);
+  }
+  // Polled rather than waiting for the map's next idle: the dots may be drawn before the wait begins, and then no idle follows.
+  const onTrail = () => page.evaluate(() => {
+    const m = (window as unknown as Win).tempestMap;
+    return m.queryRenderedFeatures({ layers: ['route-point-dots'] }).map((f) => {
+      const p = m.project(f.geometry.coordinates as [number, number]);
+      return m.queryRenderedFeatures([[p.x - 2, p.y - 2], [p.x + 2, p.y + 2]], { layers: ['trails', 'roads_other'] }).length > 0;
+    });
+  });
+  await expect.poll(onTrail, { timeout: 30_000 }).toEqual([true, true]);
+  // The route so far, live (Kaden, Dec 12; it said only "1 km so far" before): distance, climb, descent and time.
+  const stat = (label: string) => card.locator('.route-stat', { hasText: label }).locator('.route-stat-value');
+  await expect(stat('Up')).toHaveText(/^[\d,]+ m$/);
+  await expect(stat('Time')).toHaveText(/\d+ (h|min)/);
+  const drawnKm = parseFloat(await stat('Distance').innerText());
+  const k = Math.cos((a[1] * Math.PI) / 180) * 111.32;
+  const straightKm = Math.hypot((a[0] - b[0]) * k, (a[1] - b[1]) * 111.32);
+  expect(drawnKm).toBeGreaterThan(straightKm * 1.2);
+  await page.screenshot({ path: `${reportDir('routes')}/draw.png` });
+
+  // Undo takes the last point away; a third point brings Done back.
+  await card.getByRole('button', { name: 'Undo' }).click();
+  await expect(card.getByRole('button', { name: 'Done' })).toBeDisabled();
+  const at = await page.evaluate((c) => (window as unknown as Win).tempestMap.project(c), b);
+  await page.mouse.click(at.x, at.y);
+  await expect(card.getByRole('button', { name: 'Done' })).toBeEnabled();
+
+  await card.getByRole('button', { name: 'Done' }).click();
+  await page.waitForFunction(() => !!document.body.dataset.route, null, { timeout: 90_000 });
+  await expect(card.locator('.route-meta')).toContainText('One way');
+  await expect(card.locator('.route-stat', { hasText: 'Distance' })).toBeVisible();
+  await card.getByRole('button', { name: 'Close the route' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search all hikes' })).toBeVisible();
 });

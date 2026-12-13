@@ -135,7 +135,7 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 | ECCC alerts (Canada) | the pin is in Canada | the bell says "not covered at the pin" (`data-alerts="outside"`), never "none in force" |
 | Weather stations: ECCC's and Avalanche Canada's (Canada) | the screen touches Canada; ECCC's by whole-degree cells its area touches | no markers (`data-stations="outside"`) |
 | Observed past rain, ECCC HRDPA (Canada) | the pin is in Canada | **the scrubber's past:** the 48 hours before the model's first hour exist only where observed rain does, so outside Canada the scrubber starts at the model's first hour (`observedHere`, `pastMoved` in `app/data/forecast.ts`; `data-past-steps`) |
-| Satellite picture (BC) | its tiles are asked only inside its manifest's box (`satelliteBounds`) | none is drawn; the Map layer's line says "no picture here yet". A world picture from EOX is a later source |
+| Satellite picture (BC) | its tiles are asked only inside its manifest's box (`satelliteBounds`) | none is drawn; the Routes layer's line says "no picture here yet". A world picture from EOX is a later source |
 
 Safety data inside the areas is unchanged: as issued, with source, issue time and link. Layer tiles are never greyed out (Interface rule 34). Not changed: ECCC's smoke map is still asked only inside the BC box `LIMIT` in `app/air/air.ts` (BC and its neighbours), narrower than its declared area.
 

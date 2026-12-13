@@ -16,8 +16,7 @@ The exact list is `interface` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| Top bar: layer menu, model and source menus, run age, legend row | `app/shell/top-bar.ts`, `layer-menu.ts`, `model-menu.ts`, `map-source.ts` (the Map layer's source and status line) |
-| The Map layer (the map alone, no weather; Dec 3, no v8 design) | `layers/map/` |
+| Top bar: layer menu, model and source menus, run age, legend row | `app/shell/top-bar.ts`, `layer-menu.ts`, `model-menu.ts`, `map-source.ts` (the Routes layer's source and status line: the map's) |
 | Sheet, scrubber, chart frame, week strip, Now and Play | `app/shell/sheet.ts`, `scrubber.ts` |
 | Detail cards and the layer settings panel | `app/shell/details.ts`, `cards.ts` |
 | Panels (grow panel), the map panel's look, pin and readout, icons, insets | `app/shell/panel.ts`, `map-panel.ts`, `pin.ts`, `icons.ts`, `insets.ts`, `viewport.ts`, `prefs.ts` |

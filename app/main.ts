@@ -21,7 +21,6 @@ import { avalanche, setAvalancheCursor } from '../layers/avalanche';
 import { setAvalanchePin } from '../core/avalanche/danger';
 import { airQuality } from '../layers/air-quality';
 import { sun } from '../layers/sun';
-import { map as mapLayer } from '../layers/map';
 import { routes as routesLayer } from '../layers/routes';
 import { setupRoutes } from './routes/routes';
 import { zoneAt } from '../core/geo/zone';
@@ -31,6 +30,7 @@ import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
 import { handOutside, loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
 import { MODELS as MODEL_SPECS } from '../adapters/openmeteo-maps/models';
+import { MAP_LAYER_ID } from './map/grey-map';
 import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
@@ -110,12 +110,15 @@ S.basemap = await loadBasemap(document.baseURI);
 // Saved areas: their base map files are read first, inside their boxes.
 await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
-// Map first: the map alone, no weather (Interface rule 33). Routes next: trails, no weather (Dec 12).
-const LAYERS: LayerSlots[] = [mapLayer, routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality, sun];
-/** The map's look for a layer: its own colours under a layer of the map only (Map, Routes), grey under the weather. */
-const mapLook = (l: LayerSlots) => (l.mapOnly ? mapLayer.id : l.id);
-// The map is built grey under any condition layer but Map and Routes (app/map/grey-map.ts).
-showMapFor(mapLook(LAYERS.find((l) => l.id === S.prefs.layer) ?? precipitation));
+// Routes first: the map in its own colours with its trails, no weather. It took the
+// Map layer's place on Dec 12, 2026 (Kaden: "map is redundant").
+const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality, sun];
+/** The layer a saved choice names; a phone that last showed the Map layer opens on Routes. */
+const savedLayer = (id: string) => LAYERS.find((l) => l.id === id) ?? (id === MAP_LAYER_ID ? routesLayer : precipitation);
+/** The map's look for a layer: its own colours under a layer of the map only (Routes), grey under the weather. */
+const mapLook = (l: LayerSlots) => (l.mapOnly ? MAP_LAYER_ID : l.id);
+// The map is built grey under any condition layer but Routes (app/map/grey-map.ts).
+showMapFor(mapLook(savedLayer(S.prefs.layer)));
 S.map = createMap();
 
 // Weather stations: an overlay over every layer (map panel), online only.
@@ -149,7 +152,7 @@ S.sun = setupSun(S.map, {
 
 // The app still opens on precipitation.
 S.layers = LAYERS;
-S.active = S.layers.find((l) => l.id === S.prefs.layer) ?? precipitation;
+S.active = savedLayer(S.prefs.layer);
 showMapFor(mapLook(S.active));
 /** The Wind animation is on while the Wind layer is shown, and back to the saved choice after (Kaden, Nov 27). */
 function holdWindAnimation() { features.hold('wind', S.active.id === 'wind' ? true : null); }
@@ -286,6 +289,9 @@ const routesPart = setupRoutes({
   map: S.map, cursor: S.cursor, card: $('layer-card'), more: $('layer-card-more'),
   active: () => S.active === routesLayer,
   onCardSize: () => fitPadding(),
+  // Which points the route card marks, switched on the card itself; remembered with the layer's settings.
+  points: () => S.prefs.layerSettings[routesLayer.id] ?? {},
+  setPoints: (on) => { S.prefs.layerSettings[routesLayer.id] = { ...(S.prefs.layerSettings[routesLayer.id] ?? {}), ...on }; savePrefs(S.prefs); },
 });
 onTimeZoneChange(() => routesPart.redraw());
 
