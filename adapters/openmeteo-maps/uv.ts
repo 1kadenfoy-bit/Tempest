@@ -40,6 +40,18 @@ export const source = {
   offline: false,
 } as const;
 
+/**
+ * Snow on the ground for the corrected UV (Kaden, Dec 13, 2026): HRDPS's
+ * 2.5 km cells for its two days, then GFS's own. Both list snow_depth (m) in
+ * their map files (checked Dec 13, 2026). One depth per cell, for the cell's
+ * average height.
+ */
+export const SNOW_NEAR_MODEL = 'cmc_gem_hrdps';
+export const fetchSnowRun = (fetchFn: typeof fetch = fetch): Promise<RunMetadata> => fetchRunMetadata(SNOW_NEAR_MODEL, fetchFn);
+
+/** Snow depth over a box for one step, from either run. */
+export const fetchSnowField = (run: RunMetadata, step: Date, req: GridRequest): Promise<GridField> => fetchGridField(run, step, ['snow_depth'], req);
+
 export const fetchUvRun = (fetchFn: typeof fetch = fetch): Promise<RunMetadata> => fetchRunMetadata(UV_MAP_MODEL, fetchFn);
 
 /** Whether the run's files carry the UV index. */

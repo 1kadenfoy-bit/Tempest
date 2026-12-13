@@ -1,6 +1,8 @@
 // What the Sun layer holds, set by the app's wiring (app/sun) and read by the
 // layer (layers/sun), so the layer never sees a provider. Pure state, no UI.
 import type { PointSeries } from '../vocabulary';
+import { dayStart } from '../time/window';
+import { breakdown, type UvBreakdown } from './correction';
 
 /** The UV model, as the layer names it. */
 export interface UvSource {
@@ -23,9 +25,32 @@ export interface SunState {
   view: { lon: number; lat: number; value: number }[];
   cursor: Date | null;
   pin: { lat: number; lon: number } | null;
+  /** What the corrected UV at the pin needs, or null while loading. */
+  adjust: PinAdjust | null;
+  /** The map shows the corrected UV (the 'uv' setting); the chart follows it. */
+  corrected: boolean;
 }
 
-let state: SunState = { source: null, run: null, series: null, problem: null, view: [], cursor: null, pin: null };
+/** The snow around the pin on one day. */
+export interface PinSnow {
+  /** "HRDPS", "GFS". */
+  model: string;
+  /** The local snow line (m); −Infinity: white everywhere around, Infinity: no snow around; null: no data. */
+  line: number | null;
+  /** Share (0..1) of the land within about 10 km above the snow line, or null. */
+  share: number | null;
+}
+
+export interface PinAdjust {
+  /** The pin's own height (m). */
+  elevation: number | null;
+  /** The model's smoothed ground there (m). */
+  ground: number | null;
+  /** By day (dayKey). */
+  snow: Record<string, PinSnow>;
+}
+
+let state: SunState = { source: null, run: null, series: null, problem: null, view: [], cursor: null, pin: null, adjust: null, corrected: true };
 
 export function sunState(): SunState { return state; }
 export function setSunState(patch: Partial<SunState>): void { state = { ...state, ...patch }; }
@@ -49,4 +74,26 @@ export function uvValue(s: PointSeries | null, i: number, clear = false): number
   if (!s || i < 0) return null;
   const v = (clear ? s.values.uv_index_clear_sky : s.values.uv_index)?.[i];
   return v === undefined || !Number.isFinite(v) ? null : v;
+}
+
+/** The day a time falls in, as the snow is kept. */
+export const dayKey = (t: Date): string => dayStart(t).toISOString();
+
+/** The snow around the pin for the day holding t, or null. */
+export function snowOn(s: SunState, t: Date): PinSnow | null {
+  return s.adjust?.snow[dayKey(t)] ?? null;
+}
+
+/** The model's value at step i and each factor for the pin, or null with no value. */
+export function pinBreakdown(s: SunState, i: number, clear = false): UvBreakdown | null {
+  const v = uvValue(s.series, i, clear);
+  if (v === null || !s.series) return null;
+  const a = s.adjust;
+  const gap = a && a.elevation !== null && a.ground !== null ? a.elevation - a.ground : null;
+  return breakdown(v, gap, snowOn(s, s.series.times[i]!)?.share ?? null);
+}
+
+/** The value shown at step i: the model's, or the corrected one. */
+export function uvShown(s: SunState, i: number, clear: boolean, corrected: boolean): number | null {
+  return corrected ? (pinBreakdown(s, i, clear)?.total ?? null) : uvValue(s.series, i, clear);
 }

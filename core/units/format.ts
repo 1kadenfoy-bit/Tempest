@@ -399,6 +399,17 @@ export function formatUvIndex(v: number): string {
   return x < 3 ? (Math.round(x * 10) / 10).toFixed(1) : String(Math.round(x));
 }
 
+/** "×1.08": a factor a value is multiplied by, to two decimals. */
+export function formatFactor(f: number): string {
+  return `×${f.toFixed(2)}`;
+}
+
+/** "+800 m" or "−300 m": a height difference with its sign. */
+export function formatElevationGap(metres: number, u: UnitSystem = current): string {
+  const r = Math.round(elevationValue(metres, u));
+  return `${r > 0 ? '+' : r < 0 ? '−' : ''}${intl.format(Math.abs(r))} ${unitLabel('elevation', u)}`;
+}
+
 /** Hours and minutes of a span: "8 h 11 min". */
 export function formatHoursMinutes(hours: number): string {
   const m = Math.round(hours * 60);

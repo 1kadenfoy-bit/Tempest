@@ -9,13 +9,24 @@
 // every 3 hours). Hours when the sun is down over the whole screen, or at the
 // pin, read no file: the UV is 0 then.
 //
+// The corrected UV (Kaden, Dec 13, 2026; core/sun/correction.ts): the model's
+// UV times a height factor (the real terrain against the model's smoothed
+// ground, from the app's terrain tiles) and a snow factor (the land around
+// above the local snow line, from HRDPS's snow depth for its two days, then
+// GFS's). The snow is read once per day, at noon. The map shows the model's
+// value or the corrected one (the 'uv' setting); the pin shows both, with
+// each factor.
+//
 // Online only. Asked politely: the run's list again every 30 minutes, the
 // map's box snapped to whole degrees and kept in memory, and the pin's hours
 // read 4 files at a time.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { TypedRateLayer } from '../../render/grid-gl/typed-rate-layer';
 import { uvDrawField, uvRenderStyle } from '../../layers/sun';
-import { setSunState, sunState } from '../../core/sun/state';
+import { dayKey, setSunState, sunState, type PinSnow } from '../../core/sun/state';
+import { correctGrid } from '../../core/sun/correction';
+import { elevationAt, elevationMosaic, type Mosaic } from '../map/elevation';
+import type { GridRequest } from '../../core/geo/grid-request';
 import { sunAltitude } from '../../core/sun/astro';
 import { gridRequests } from '../../core/geo/grid-request';
 import type { GridField } from '../../core/vocabulary';
@@ -43,6 +54,12 @@ const PIN_DAYS = 7;
 /** Grid spacing no finer than about 10 km: the model's cells are 13 km. */
 const FINEST_ZOOM = 6.4;
 
+/** The pin's snow and ground are worked out over this far around it (degrees of latitude), in cells this many to a side. */
+const PIN_BOX = 0.19;
+const PIN_CELLS = 17;
+/** Terrain tiles for the pin's box: about 2.5 km cells need no finer. */
+const PIN_TERRAIN_ZOOM = 11;
+
 const SOURCE = { short: uv.source.short, label: uv.source.label, gridKm: uv.source.gridKm };
 
 export function setupSun(map: MapLibreMap, opts: SunOptions) {
@@ -58,6 +75,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
   const online = () => navigator.onLine && !savedOnlyActive();
   const clear = () => opts.settings().sky === 'clear';
   const variable = () => (clear() ? 'uv_index_clear_sky' : 'uv_index');
+  const corrected = () => opts.settings().uv !== 'model';
 
   async function loadRun(force = false): Promise<RunMetadata | null> {
     if (run && !force && Date.now() - runAt < RUN_TTL) return run;
@@ -82,6 +100,90 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
       return run;
     })();
     return runLoading;
+  }
+
+  // ---- Snow and terrain for the corrected UV -------------------------------------
+  let snowRun: RunMetadata | null = null;
+  let snowRunAt = 0;
+  async function loadSnowRun(): Promise<RunMetadata | null> {
+    if (snowRun && Date.now() - snowRunAt < RUN_TTL) return snowRun;
+    try {
+      snowRun = await uv.fetchSnowRun();
+      snowRunAt = Date.now();
+    } catch (err) {
+      console.warn('HRDPS snow run unavailable', err);
+    }
+    return snowRun;
+  }
+
+  /** Noon of the day holding t, moved into the run's hours. */
+  function snowStep(r: RunMetadata, t: Date): Date | null {
+    const noon = new Date(new Date(dayKey(t)).getTime() + 12 * 3_600_000);
+    const first = r.validTimes[0];
+    if (!first) return null;
+    return uv.stepFor(r, noon.getTime() < first.getTime() ? first : noon);
+  }
+
+  const snowFields = new Map<string, Promise<{ depths: Float32Array; model: string } | null>>();
+
+  /**
+   * Snow depths over a grid for the day holding t: HRDPS within its two days,
+   * GFS's own beyond them and where HRDPS's area ends. Null with neither.
+   */
+  function snowFor(t: Date, req: GridRequest): Promise<{ depths: Float32Array; model: string } | null> {
+    const key = `${dayKey(t)}|${req.key}|${req.nx}x${req.ny}`;
+    let p = snowFields.get(key);
+    if (p) return p;
+    p = (async () => {
+      const [near, far] = await Promise.all([loadSnowRun(), loadRun()]);
+      let depths: Float32Array | null = null;
+      let model = '';
+      const nearStep = near ? snowStep(near, t) : null;
+      if (near && nearStep) {
+        const f = await uv.fetchSnowField(near, nearStep, req).catch(() => null);
+        if (f?.values.snow_depth) { depths = Float32Array.from(f.values.snow_depth); model = 'HRDPS'; }
+      }
+      const gaps = !depths || depths.some((d) => !Number.isFinite(d));
+      const farStep = far ? snowStep(far, t) : null;
+      if (gaps && far && farStep) {
+        const f = await uv.fetchSnowField(far, farStep, req).catch(() => null);
+        const g = f?.values.snow_depth;
+        if (g) {
+          if (!depths) { depths = Float32Array.from(g); model = 'GFS'; }
+          else { for (let i = 0; i < depths.length; i++) if (!Number.isFinite(depths[i]!)) depths[i] = g[i]!; model = 'HRDPS and GFS'; }
+        }
+      }
+      return depths ? { depths, model } : null;
+    })().catch((err) => { console.warn('no snow depth', err); return null; });
+    p.then((got) => { if (!got) snowFields.delete(key); }, () => snowFields.delete(key));
+    snowFields.set(key, p);
+    if (snowFields.size > 24) snowFields.delete(snowFields.keys().next().value!);
+    return p;
+  }
+
+  /** The terrain at each cell's middle of a grid (rows south to north, as the fields), sea as 0. */
+  function heightsOn(m: Mosaic, req: GridRequest): Float32Array {
+    const out = new Float32Array(req.nx * req.ny);
+    const [w, s, e, n] = req.bbox;
+    for (let j = 0; j < req.ny; j++) {
+      const lat = s + ((j + 0.5) / req.ny) * (n - s);
+      const my = (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
+      const py = Math.min(m.height - 1, Math.max(0, Math.floor(((my - m.merc[1]) / (m.merc[3] - m.merc[1])) * m.height)));
+      for (let i = 0; i < req.nx; i++) {
+        const lon = w + ((i + 0.5) / req.nx) * (e - w);
+        const mx = (lon + 180) / 360;
+        const px = Math.min(m.width - 1, Math.max(0, Math.floor(((mx - m.merc[0]) / (m.merc[2] - m.merc[0])) * m.width)));
+        out[j * req.nx + i] = Math.max(0, m.data[py * m.width + px]!);
+      }
+    }
+    return out;
+  }
+
+  /** Each cell's width and height in km. */
+  function cellKm(req: GridRequest): [number, number] {
+    const [w, s, e, n] = req.bbox;
+    const mid = ((s + n) / 2) * (Math.PI / 180);
+    return [((e - w) / req.nx) * 111.32 * Math.cos(mid), ((n - s) / req.ny) * 111.32];
   }
 
   // ---- The map fill -------------------------------------------------------------
@@ -118,7 +220,9 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     const r = await loadRun();
     if (mine !== fillSeq || !active) return;
     const step = r ? uv.stepFor(r, t) : null;
-    const req = gridRequests(viewBox(), Math.min(map.getZoom(), FINEST_ZOOM))[0];
+    const fix = corrected();
+    // The corrected map follows the terrain, so it is asked for as fine as the zoom allows.
+    const req = gridRequests(viewBox(), fix ? map.getZoom() : Math.min(map.getZoom(), FINEST_ZOOM))[0];
     if (!r || !step || !req) {
       fill.setFields([]);
       setSunState({ view: [] });
@@ -134,10 +238,20 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
       fields.set(key, p);
       if (fields.size > 24) fields.delete(fields.keys().next().value!);
     }
-    const field = await p;
+    let field = await p;
     if (mine !== fillSeq || !active) return;
     if (!field) { fill.setFields([]); document.body.dataset.sunFill = 'error'; opts.onData(); return; }
-    fill.setFields([uvDrawField(field, `${req.key}|${v}`, clear())]);
+    if (fix) {
+      const raw = field.values[v];
+      const [snow, mosaic] = await Promise.all([snowFor(t, req), elevationMosaic(req.bbox, map.getZoom()).catch(() => null)]);
+      if (mine !== fillSeq || !active) return;
+      if (raw && mosaic) {
+        const [kx, ky] = cellKm(req);
+        const g = correctGrid(raw, heightsOn(mosaic, req), snow?.depths ?? null, req.nx, req.ny, kx, ky);
+        field = { ...field, values: { ...field.values, [v]: g.uv } };
+      }
+    }
+    fill.setFields([uvDrawField(field, `${req.key}|${v}|${fix ? 'corrected' : 'model'}`, clear())]);
     document.body.dataset.sunFill = 'ready';
     // In view: the cells on screen.
     const b = map.getBounds();
@@ -184,6 +298,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
       if (mine !== pinSeq) return;
       setSunState({ series, problem: series.times.length ? null : 'No UV at the pin' });
       document.body.dataset.sunSeries = 'ready';
+      void loadAdjust(p, series.times, mine);
     } catch (err) {
       if (mine !== pinSeq) return;
       pinKey = '';
@@ -192,6 +307,49 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
       document.body.dataset.sunSeries = 'error';
     }
     opts.onData();
+  }
+
+  /**
+   * The pin's height, the model's ground there and the snow around it for each
+   * day of the series: one terrain box, then one snow read per day (noon).
+   */
+  async function loadAdjust(p: { lat: number; lon: number }, times: Date[], mine: number) {
+    setSunState({ adjust: null });
+    const dLon = PIN_BOX / Math.cos((p.lat * Math.PI) / 180);
+    const req: GridRequest = {
+      bbox: [p.lon - dLon, p.lat - PIN_BOX, p.lon + dLon, p.lat + PIN_BOX], nx: PIN_CELLS, ny: PIN_CELLS,
+      key: `pin|${p.lat.toFixed(3)},${p.lon.toFixed(3)}`, shift: 0, spacing: (2 * PIN_BOX) / PIN_CELLS,
+    };
+    const mid = Math.floor(PIN_CELLS / 2) * PIN_CELLS + Math.floor(PIN_CELLS / 2);
+    try {
+      const [elevation, mosaic] = await Promise.all([elevationAt(p.lon, p.lat).catch(() => null), elevationMosaic(req.bbox, PIN_TERRAIN_ZOOM).catch(() => null)]);
+      if (mine !== pinSeq) return;
+      const heights = mosaic ? heightsOn(mosaic, req) : null;
+      const [kx, ky] = cellKm(req);
+      const flat = new Float32Array(PIN_CELLS * PIN_CELLS).fill(1);
+      const ground = heights ? correctGrid(flat, heights, null, PIN_CELLS, PIN_CELLS, kx, ky).ground[mid]! : null;
+      const snow: Record<string, PinSnow> = {};
+      setSunState({ adjust: { elevation: elevation === null ? null : Math.max(0, elevation), ground, snow } });
+      opts.onData();
+      if (!heights) return;
+      const days = [...new Set(times.map((x) => dayKey(x)))];
+      for (const d of days) {
+        const got = await snowFor(new Date(d), req);
+        if (mine !== pinSeq) return;
+        if (got) {
+          const g = correctGrid(flat, heights, got.depths, PIN_CELLS, PIN_CELLS, kx, ky);
+          const line = g.line[mid]!, share = g.share[mid]!;
+          snow[d] = { model: got.model, line: Number.isNaN(line) ? null : line, share: Number.isFinite(share) ? share : null };
+        } else {
+          snow[d] = { model: '', line: null, share: null };
+        }
+        setSunState({ adjust: { ...sunState().adjust!, snow: { ...snow } } });
+        opts.onData();
+      }
+      document.body.dataset.sunAdjust = 'ready';
+    } catch (err) {
+      console.warn('no height or snow at the pin', err);
+    }
   }
 
   /** The directions at the pin follow the layer, its switch, the pin and the cursor. */
@@ -206,7 +364,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     active = isActive;
     cursor = t;
     const p = opts.pin();
-    setSunState({ cursor: t, pin: p ? { lat: p.lat, lon: p.lon } : null });
+    setSunState({ cursor: t, pin: p ? { lat: p.lat, lon: p.lon } : null, corrected: corrected() });
     syncArrows();
     if (!active) {
       if (was) { fill.setFields([]); ++fillSeq; }
@@ -233,7 +391,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     changed() {
       syncArrows();
       fill.setFields([]);
-      setSunState({ view: [] });
+      setSunState({ view: [], corrected: corrected() });
       if (active && cursor) void showFill(cursor, false);
     },
     /** The top bar's line: the run and its age, or why there is none. */

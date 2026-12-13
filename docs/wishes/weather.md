@@ -20,6 +20,7 @@ the old wording moves to "Changed".
 ## Sun (Dec 13)
 
 4. (Dec 13) With the **Sun layer**, the pin has **rays toward where the sun rises and sets, and where it is now; the same for the moon**. They can be switched off (the layer's settings: "Sun and moon directions at the pin").
+5. (Dec 13) The **Sun layer's map shows either the model's UV or the corrected UV**. At a chosen place the details show **the model's value, a separate value for each factor (height, snow), and the total, the predicted UV**. Snow comes from the models' snow depth, placed on the terrain by a local snow line.
 
 ## Changed
 

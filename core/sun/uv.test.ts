@@ -1,8 +1,8 @@
 // Area: weather
 import { describe, expect, it } from 'vitest';
 import { uvCategory, uvPosition, uvRamp, UV_STOPS } from './uv';
-import { uvIndexAt, uvValue } from './state';
-import { formatUvIndex } from '../units/format';
+import { dayKey, pinBreakdown, uvIndexAt, uvShown, uvValue, type SunState } from './state';
+import { formatElevationGap, formatFactor, formatUvIndex } from '../units/format';
 import type { PointSeries } from '../vocabulary';
 
 describe('UV index scale', () => {
@@ -48,5 +48,28 @@ describe('the pin’s UV steps', () => {
     expect(uvValue(series, 2, true)).toBe(1.4);
     expect(uvValue(series, 3, true)).toBeNull();
     expect(uvValue(series, -1)).toBeNull();
+  });
+
+  it('corrects the pin’s value for its height and the snow on its day, and shows either', () => {
+    const s = {
+      series, adjust: { elevation: 1500, ground: 500, snow: { [dayKey(h(20))]: { model: 'HRDPS', line: 800, share: 0.6 } } },
+    } as unknown as SunState;
+    const b = pinBreakdown(s, 2)!;
+    expect(b.height).toBeCloseTo(1.1);
+    expect(b.snowF).toBeCloseTo(1.15);
+    expect(b.total).toBeCloseTo(1.2 * 1.1 * 1.15);
+    expect(uvShown(s, 2, false, true)).toBeCloseTo(b.total);
+    expect(uvShown(s, 2, false, false)).toBe(1.2);
+    // Before the height and snow are known, the corrected value is the model's.
+    expect(uvShown({ ...s, adjust: null }, 2, false, true)).toBe(1.2);
+  });
+});
+
+describe('the breakdown’s numbers', () => {
+  it('writes factors and height gaps with their signs', () => {
+    expect(formatFactor(1.08)).toBe('×1.08');
+    expect(formatElevationGap(799.6, 'metric')).toBe('+800 m');
+    expect(formatElevationGap(-300, 'metric')).toBe('−300 m');
+    expect(formatElevationGap(0, 'metric')).toBe('0 m');
   });
 });

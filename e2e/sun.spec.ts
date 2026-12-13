@@ -67,7 +67,9 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   const moon = d.locator('.card', { has: page.locator('.card-title', { hasText: /^MOON$/ }) });
   await expect(moon).toContainText(/Moonrise/);
   await expect(moon).toContainText(/Waning gibbous|Full moon/);
-  await expect(d).toContainText('Higher up and on snow');
+  // Kaden, Dec 13, 2026: the "Higher up and on snow" warning gave way to the corrected UV and its breakdown,
+  // which show only with UV (the recorded weather has no GFS files); at night there is no breakdown.
+  await expect(d).not.toContainText('PREDICTED UV');
   await expect(d.locator('.details-footer')).toContainText('Sun and moon: worked out on the phone');
   await page.screenshot({ path: `${SHOTS}/night-details.png` });
   await page.click('#sheet-handle');
@@ -85,7 +87,10 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
   await page.click('#layer-settings');
   const panel = page.getByRole('dialog', { name: 'Sun settings' });
-  await expect(panel.getByRole('button', { name: 'UV, clear sky' })).toBeVisible();
+  // Kaden, Dec 13, 2026: the map shows the model's UV or the corrected one; the sky is its own choice.
+  await expect(panel.getByRole('button', { name: 'Corrected UV' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Model UV' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Clear sky', exact: true })).toBeVisible();
   await expect(panel).toContainText('only model in the app’s set that forecasts UV');
   await page.screenshot({ path: `${SHOTS}/settings.png` });
   // The directions can be switched off, and come back.

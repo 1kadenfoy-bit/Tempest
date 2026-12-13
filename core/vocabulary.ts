@@ -25,6 +25,7 @@ export const VOCABULARY = {
   pm2_5_smoke: { unit: 'µg/m³', meaning: 'Fine particles (PM2.5) near the ground from wildfire smoke only, for the hour' },
   uv_index: { unit: 'index', meaning: 'UV index at the model’s own ground with the forecast clouds, for the hour (WHO scale, 0 to 11+)' },
   uv_index_clear_sky: { unit: 'index', meaning: 'UV index at the model’s own ground if the sky were clear, for the hour' },
+  snow_depth: { unit: 'm', meaning: 'Snow on the ground, one depth per model cell for the cell’s average height, at the hour' },
 } as const;
 
 /** The temperature profile: temperature and height of each pressure level. */
