@@ -37,6 +37,13 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   // The set holds no GFS files: the top bar says the UV did not come, never a made-up value.
   await expect(page.locator('#run-age')).toContainText(/GFS did not answer|Finding the GFS run/, { timeout: 30_000 });
   await expect(page.locator('#model-pill-label')).toHaveText(/Auto|GFS/);
+  // Kaden, Dec 13: rays from the pin to where the sun rises and sets, and the same for the moon.
+  const arrows = page.locator('.sun-arrows');
+  await expect(arrows).toHaveAttribute('data-shown', 'true');
+  await expect(arrows.locator('[data-ray="sun-rise"]')).toHaveCount(1);
+  await expect(arrows.locator('[data-ray="sun-set"]')).toHaveCount(1);
+  // Night: no ray for the sun where it is now.
+  await expect(arrows.locator('[data-ray="sun-now"]')).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/night-map.png` });
 
   await page.click('#sheet-handle');
@@ -81,5 +88,8 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   await expect(panel.getByRole('button', { name: 'UV, clear sky' })).toBeVisible();
   await expect(panel).toContainText('only model in the app’s set that forecasts UV');
   await page.screenshot({ path: `${SHOTS}/settings.png` });
+  // The directions can be switched off, and come back.
+  await panel.getByRole('switch', { name: 'Sun and moon directions at the pin' }).click();
+  await expect(page.locator('.sun-arrows[data-shown="true"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

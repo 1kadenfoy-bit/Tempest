@@ -1,6 +1,6 @@
 // Area: weather
 import { describe, expect, it } from 'vitest';
-import { moonDay, moonPhase, phaseName, sunDay } from './astro';
+import { moonDay, moonPhase, moonPosition, phaseName, sunDay, sunPosition } from './astro';
 
 // Expected values (looked up Dec 12, 2026): Vancouver (49.28 N 123.12 W) has
 // 8 h 11 min of daylight on the winter solstice, sunrise about 8:05 AM and
@@ -63,5 +63,32 @@ describe('moon', () => {
     const riseHourLocal = (m.rise!.getUTCHours() + 24 - 8) % 24;
     expect(riseHourLocal).toBeGreaterThanOrEqual(10);
     expect(riseHourLocal).toBeLessThanOrEqual(14);
+  });
+});
+
+describe('directions', () => {
+  it('the sun rises in the south-east and sets in the south-west in December, stands due south at noon', () => {
+    const s = sunDay(new Date('2026-12-21T08:00:00Z'), VAN.lat, VAN.lon);
+    // About 126° and 234° at 49° N on the solstice.
+    expect(sunPosition(s.rise!, VAN.lat, VAN.lon).azimuth).toBeGreaterThan(122);
+    expect(sunPosition(s.rise!, VAN.lat, VAN.lon).azimuth).toBeLessThan(130);
+    expect(sunPosition(s.set!, VAN.lat, VAN.lon).azimuth).toBeGreaterThan(230);
+    expect(sunPosition(s.set!, VAN.lat, VAN.lon).azimuth).toBeLessThan(238);
+    expect(sunPosition(s.noon, VAN.lat, VAN.lon).azimuth).toBeCloseTo(180, 0);
+  });
+
+  it('the summer sun rises in the north-east', () => {
+    const s = sunDay(new Date('2026-06-21T07:00:00Z'), VAN.lat, VAN.lon);
+    const az = sunPosition(s.rise!, VAN.lat, VAN.lon).azimuth;
+    expect(az).toBeGreaterThan(48);
+    expect(az).toBeLessThan(56);
+  });
+
+  it('gives the moon a compass direction', () => {
+    const p = moonPosition(new Date('2026-12-24T08:00:00Z'), VAN.lat, VAN.lon);
+    // The full moon near local midnight stands high in the south.
+    expect(p.azimuth).toBeGreaterThan(150);
+    expect(p.azimuth).toBeLessThan(210);
+    expect(p.altitude).toBeGreaterThan(40);
   });
 });

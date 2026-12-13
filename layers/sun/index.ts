@@ -24,6 +24,8 @@ export const SETTINGS: Setting[] = [
     key: 'sky', title: 'MAP SHOWS', kind: 'segmented', default: 'clouds',
     options: [{ value: 'clouds', label: 'UV with clouds' }, { value: 'clear', label: 'UV, clear sky' }],
   },
+  // Kaden, Dec 13, 2026: rays from the pin to sunrise, sunset and the sun now; the same for the moon.
+  { key: 'arrows', title: 'Sun and moon directions at the pin', kind: 'toggle', default: true },
 ];
 
 const clearOn = (settings: Record<string, string | boolean>) => settings.sky === 'clear';
@@ -269,7 +271,7 @@ export function footer(now = new Date()): string[] {
   return lines;
 }
 
-export const SETTINGS_NOTE = 'The UV index is NOAA’s GFS model (13 km, hourly to 5 days, then every 3 hours), through Open-Meteo: with the forecast clouds, or what a clear sky would give. It is the only model in the app’s set that forecasts UV. Colours follow the international UV index scale (Low, Moderate, High, Very high, Extreme). Sunrise, sunset, the moon and its phase are worked out on the phone for any place and day, with or without signal. The UV needs a connection.';
+export const SETTINGS_NOTE = 'The UV index is NOAA’s GFS model (13 km, hourly to 5 days, then every 3 hours), through Open-Meteo: with the forecast clouds, or what a clear sky would give. It is the only model in the app’s set that forecasts UV. Colours follow the international UV index scale (Low, Moderate, High, Very high, Extreme). Sunrise, sunset, the moon and its phase, and their directions around the pin (dashed: rise and set; solid with a dot: where it is at the time shown), are worked out on the phone for any place and day, with or without signal. The UV needs a connection.';
 
 export const sun: LayerSlots = {
   id,

@@ -56,6 +56,27 @@ function altitudeOf(c: Equatorial, d: number, lat: number, lon: number): number 
   return Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(h)) / RAD;
 }
 
+function horizontalOf(c: Equatorial, d: number, lat: number, lon: number): { altitude: number; azimuth: number } {
+  const h = sidereal(d, lon) - c.ra;
+  const phi = lat * RAD;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(h));
+  // Measured from south, then turned to the compass: clockwise from north.
+  const az = Math.atan2(Math.sin(h), Math.cos(h) * Math.sin(phi) - Math.tan(c.dec) * Math.cos(phi));
+  return { altitude: alt / RAD, azimuth: ((az / RAD + 180) % 360 + 360) % 360 };
+}
+
+/** Where the sun is in the sky: height above the horizon and compass direction (degrees clockwise from north). */
+export function sunPosition(t: Date, lat: number, lon: number): { altitude: number; azimuth: number } {
+  const d = daysSinceJ2000(t);
+  return horizontalOf(sunCoords(d), d, lat, lon);
+}
+
+/** Where the moon is in the sky, as sunPosition. */
+export function moonPosition(t: Date, lat: number, lon: number): { altitude: number; azimuth: number } {
+  const d = daysSinceJ2000(t);
+  return horizontalOf(moonCoords(d), d, lat, lon);
+}
+
 /** The sun's centre above the horizon, in degrees (no refraction). */
 export function sunAltitude(t: Date, lat: number, lon: number): number {
   const d = daysSinceJ2000(t);

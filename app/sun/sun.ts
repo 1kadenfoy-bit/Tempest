@@ -25,6 +25,8 @@ import * as uv from '../../adapters/openmeteo-maps/uv';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { failureReason } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
+import { setupPinArrows } from './pin-arrows';
+import './sun.css';
 
 export interface SunOptions {
   settings(): Record<string, string | boolean>;
@@ -45,6 +47,7 @@ const SOURCE = { short: uv.source.short, label: uv.source.label, gridKm: uv.sour
 
 export function setupSun(map: MapLibreMap, opts: SunOptions) {
   const fill = new TypedRateLayer('sun-grid', uvRenderStyle());
+  const arrows = setupPinArrows(map);
   let active = false;
   let cursor: Date | null = null;
   let run: RunMetadata | null = null;
@@ -191,6 +194,12 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     opts.onData();
   }
 
+  /** The directions at the pin follow the layer, its switch, the pin and the cursor. */
+  function syncArrows() {
+    const p = opts.pin();
+    arrows.show(active && opts.settings().arrows !== false && p && cursor ? { lat: p.lat, lon: p.lon, time: cursor } : null);
+  }
+
   /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
   function update(isActive: boolean, t: Date | null, moving = false) {
     const was = active;
@@ -198,6 +207,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     cursor = t;
     const p = opts.pin();
     setSunState({ cursor: t, pin: p ? { lat: p.lat, lon: p.lon } : null });
+    syncArrows();
     if (!active) {
       if (was) { fill.setFields([]); ++fillSeq; }
       return;
@@ -210,16 +220,18 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     addLayers(fillBefore?: string) { map.addLayer(fill, fillBefore); },
     update,
     /** The time line's cursor moved without a fill update (the readout reads it). */
-    setCursor(t: Date | null) { cursor = t; setSunState({ cursor: t }); },
+    setCursor(t: Date | null) { cursor = t; setSunState({ cursor: t }); syncArrows(); },
     pinMoved() {
       const p = opts.pin();
       setSunState({ pin: p ? { lat: p.lat, lon: p.lon } : null });
+      syncArrows();
       if (active) void loadPin();
     },
     /** The forecast summary shows this layer's strip while another layer is on the map: load the pin's values anyway. */
     async forSummary() { await loadPin(); },
     /** A setting changed: the fill follows (the pin holds both values already). */
     changed() {
+      syncArrows();
       fill.setFields([]);
       setSunState({ view: [] });
       if (active && cursor) void showFill(cursor, false);
