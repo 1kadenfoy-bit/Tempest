@@ -143,11 +143,18 @@ export function setupRoutes(opts: {
     redraw();
   }
 
-  /** Read the heights of the closest trails, one at a time, and redraw as each arrives. */
+  /**
+   * Read the heights of the closest trails, one at a time, while the map is
+   * still. A move stops it; the list asks again for what is closest once the
+   * map stops. Before Dec 13 every pan added trails to the queue and they were
+   * all read, with the list rebuilt after each one, even while the map was
+   * moving: fast panning on a phone piled up terrain reads and froze the app
+   * (Kaden, Dec 13).
+   */
   async function measure() {
     if (measuring) return;
     measuring = true;
-    while (queue.length) {
+    while (queue.length && !map.isMoving()) {
       const t = queue.shift()!;
       if (measured.has(t.id)) continue;
       try {
@@ -158,9 +165,19 @@ export function setupRoutes(opts: {
       } catch {
         measured.set(t.id, { up: NaN, hours: NaN, profile: [] });
       }
-      if (opts.active() && mode === 'browse') redraw();
+      if (opts.active() && mode === 'browse') redrawSoon();
     }
     measuring = false;
+  }
+
+  /** One redraw for a few heights arriving close together, never while the map moves. */
+  let soon = 0;
+  function redrawSoon() {
+    if (soon) return;
+    soon = window.setTimeout(() => {
+      soon = 0;
+      if (opts.active() && mode === 'browse' && !map.isMoving()) redraw();
+    }, 400);
   }
 
   const listView = (): CardView => {
@@ -173,7 +190,9 @@ export function setupRoutes(opts: {
     const ask = { ...browse, view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as [number, number, number, number], centre: [c.lng, c.lat] as LngLat, climbOf: (t: TrailEntry) => measured.get(t.id)?.up };
     const items = listTrails(trails, ask);
     // Heights for the closest ones, whatever the climb filter, so it can sort them.
-    for (const t of listTrails(trails, { ...ask, gain: ANY }, MEASURED)) if (!measured.has(t.id) && !queue.includes(t)) queue.push(t);
+    // Only what is closest now: trails from earlier views are dropped.
+    queue.length = 0;
+    for (const t of listTrails(trails, { ...ask, gain: ANY }, MEASURED)) if (!measured.has(t.id)) queue.push(t);
     void measure();
     const typed = browse.query.trim().length > 0;
     const anyFilter = browse.activity !== 'any' || !isAny(browse.length) || !isAny(browse.gain);
