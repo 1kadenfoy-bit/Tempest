@@ -49,12 +49,11 @@ test('home: shell sits where the v8 template puts it', async ({ page }) => {
 
   // Top bar: 16 from the sides, 8 below the 47 px status bar, 56 tall.
   expect(await box(page, '.topbar')).toMatchObject({ x: 16, y: 55, width: 358, height: 56 });
-  // Sheet: collapsed to 320 px including the 34 px bottom inset when the
-  // totals fit one line each; it grows a line at a time when they stack.
-  await page.addStyleTag({ content: '.summary-main span:nth-child(n+2) { display: none; } .summary-sub { white-space: nowrap !important; }' });
-  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 320);
+  // Sheet: collapsed to 388 px including the 34 px bottom inset. Kaden's Round 5 board (Dec 15 2026): card
+  // down holds the time, the place and bar size, the big number with two facts, and the bars with their line.
+  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 388);
   // Thumb buttons: 56 px, 16 from the right, stacked 16 above the sheet.
-  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 336);
+  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 404);
   const layers = await box(page, '#map-layers');
   expect(layers).toMatchObject({ x: 390 - 16 - 56, width: 56, height: 56 });
   // Pin and readout describe your location with its elevation.
@@ -183,15 +182,22 @@ test('one cursor: drag the chart, Now, play', async ({ page }) => {
 });
 
 // Kaden's Round 5 card (Dec 15 2026): the window menu became the bar-size picker. Every bar keeps its
-// width, so 1 h bars show a third of the time 3 h bars do, and the week box follows.
-test('bar-size picker sets the chart span and the week box together', async ({ page }) => {
+// width, so 1 h bars show a third of the time 3 h bars do. Round 5 board, second pass (Kaden, Dec 15 2026):
+// no week strip, so the chart's own line ("Each bar: …") and its window say what the bars cover.
+test('bar-size picker sets the chart span', async ({ page }) => {
   await page.goto(HOME);
   await ready(page);
   await expect(page.getByRole('button', { name: 'Bars of 3 h' })).toHaveAttribute('aria-pressed', 'true');
-  const wide = (await box(page, '#week-box')).width;
+  await expect(page.locator('#chart-caption')).toContainText('3 h');
+  const span = async () => {
+    const [a, b] = (await page.locator('#week-box').getAttribute('aria-label'))!.replace('Window: ', '').split(' to ');
+    return { a: a!, b: b! };
+  };
+  const before = await span();
   await page.getByRole('button', { name: 'Bars of 1 h' }).click();
   await expect(page.getByRole('button', { name: 'Bars of 1 h' })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => Math.abs((await box(page, '#week-box')).width - wide / 3), { timeout: 5_000 }).toBeLessThan(5);
+  await expect(page.locator('#chart-caption')).toContainText('1 h');
+  await expect.poll(async () => (await span()).b, { timeout: 5_000 }).not.toBe(before.b);
   await page.reload();
   await ready(page);
   await expect(page.getByRole('button', { name: 'Bars of 1 h' })).toHaveAttribute('aria-pressed', 'true');
@@ -247,7 +253,8 @@ test('sheet pulls up under the top bar and back down', async ({ page }) => {
   await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
   // 16 below the top bar: 55 + 56 + 16 = 127 on the artboard (waits for the slide to finish).
   await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(127);
-  await expect(page.locator('#subject-place')).toContainText('Your location');
+  // Round 5 board (Kaden, Dec 15 2026): the place line at the top of the card names the pin; no subject line below.
+  await expect(page.locator('#place-text')).toContainText('Your location');
   await page.screenshot({ path: 'test-results/screens/m1-sheet-up.png' });
 
   // Drag the handle down to collapse.

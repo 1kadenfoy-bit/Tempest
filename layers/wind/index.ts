@@ -4,9 +4,9 @@
 import tokens from '../../design/tokens.json';
 import { rampColor } from '../../core/color/ramp';
 import { compass, terrainWind, windProfileAt } from '../../core/wind/wind';
-import { formatBearing, formatCursorTime, formatHourOfDay, formatSpeed, unitLabel } from '../../core/units/format';
+import { formatBearing, formatCursorTime, formatHourOfDay, formatSpan, formatSpeed, unitLabel } from '../../core/units/format';
 import { PROFILE_LEVELS, PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, WIND_SURFACE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
-import type { Bars, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
+import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
 import { WIND_RANGE, windGradient, windRamp } from './fill';
@@ -171,7 +171,25 @@ function bars(pin: PinData, start: Date, end: Date, binHours: number): Bars | nu
     return [{ start: b.start, end: b.end, lo, hi, avg, label: formatSpeed(avg, false), colorLo: color(lo), colorHi: color(hi) }];
   });
   if (!bins.length) return null;
-  return { bins, min: 0, max: Math.max(40, ...bins.map((b) => b.hi)) * 1.05, arrows };
+  return {
+    bins, min: 0, max: Math.max(40, ...bins.map((b) => b.hi)) * 1.05, arrows,
+    caption: `Each bar: ${formatSpan(binHours)}, lull to gust · tick = average · arrows = where it blows`,
+  };
+}
+
+/** Arrows that point where the wind blows, for a direction it comes from. */
+const DOWNWIND = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
+
+/** Beside the big number: the lulls around now, and where the wind comes from. */
+function facts(pin: PinData, i: number): Fact[] {
+  const v = pinWind(pin);
+  if (!v || i < 0) return [];
+  const near = [i - 1, i, i + 1].filter((k) => k >= 0 && Number.isFinite(v.speed[k]));
+  const d = v.dir[i];
+  return [
+    { label: 'Lulls', value: near.length ? formatSpeed(Math.min(...near.map((k) => v.speed[k]!))) : '–' },
+    { label: 'From', value: d !== undefined && Number.isFinite(d) ? `${compass(d)} ${DOWNWIND[Math.round(d / 45) % 8]}` : '–' },
+  ];
 }
 
 /** The card's big number: the speed, with the gust in the chip. */
@@ -229,6 +247,7 @@ export const wind: LayerSlots = {
   details: (ctx) => windDetails(pinWind(ctx.pin), ctx, (i) => groundAt(ctx.pin, i)),
   bars,
   hero,
+  facts,
   inView: (view) => windInView(view),
   footer: () => ['At the terrain, from 10 m wind and pressure levels'],
   // Read when the panel opens, so the labels follow the units setting.

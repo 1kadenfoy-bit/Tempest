@@ -20,6 +20,15 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
   const ink = css('--ink') || '#F2F4F6';
   const ink2 = css('--ink-2') || '#A9B2BC';
   const sheet = css('--sheet') || '#11151A';
+  const card = css('--card') || '#1A1F26';
+
+  // The panel the bars stand on (Round 5 board); the arrows, when shown, ride above it.
+  ctx.save();
+  ctx.fillStyle = card;
+  ctx.beginPath();
+  ctx.roundRect(0, b.arrows ? ARROWS : 0, w, h - (b.arrows ? ARROWS : 0), 8);
+  ctx.fill();
+  ctx.restore();
 
   if (b.guide !== undefined && b.guide > b.min && b.guide < b.max) {
     ctx.save();
@@ -38,8 +47,8 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
     ctx.font = '400 12px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Left of the needle, which sits mid-chart.
-    ctx.fillText(b.empty, w / 4, h / 2);
+    // Over what is coming, right of the needle (a sixth of the way in).
+    ctx.fillText(b.empty, w * 0.58, h / 2);
   }
 
   b.bins.forEach((bin, k) => {

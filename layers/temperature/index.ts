@@ -6,9 +6,9 @@ import { rampColor } from '../../core/color/ramp';
 import { dewPoint, feelsLike } from '../../core/temperature/feels-like';
 import { freezingLevels, terrainTemperatures } from '../../core/temperature/profile';
 import { isDaylight } from '../../core/time/sun';
-import { formatDegrees, formatElevation, formatTemp, formatTempNumber, formatTimeRange, unitLabel } from '../../core/units/format';
+import { formatDegrees, formatElevation, formatSpan, formatTemp, formatTempNumber, formatTimeRange, unitLabel } from '../../core/units/format';
 import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
-import type { Bars, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
+import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView } from './details';
@@ -222,7 +222,20 @@ function bars(pin: PinData, start: Date, end: Date, binHours: number): Bars | nu
   if (lo > 0 && lo < 6) lo = 0;
   if (hi < 0 && hi > -6) hi = 0;
   if (hi - lo < 6) { const m = (hi + lo) / 2; hi = m + 3; lo = m - 3; }
-  return { bins, min: lo - 1, max: hi + 1, guide: 0 };
+  return { bins, min: lo - 1, max: hi + 1, guide: 0, caption: `Each bar: ${formatSpan(binHours)}, low to high · white tick = average` };
+}
+
+/** Beside the big number: the next 24 hours' high and low, and the freezing level now. */
+function facts(pin: PinData, i: number): Fact[] {
+  const v = pinValues(pin);
+  if (!v || i < 0) return [];
+  const t0 = v.times[i]!.getTime();
+  const next = v.temp.filter((t, k) => Number.isFinite(t) && v.times[k]!.getTime() > t0 && v.times[k]!.getTime() <= t0 + 24 * 3_600_000);
+  const fl = v.freezing[i];
+  return [
+    { label: 'Next 24 h', value: next.length ? `${formatDegrees(Math.max(...next), false)} / ${formatDegrees(Math.min(...next), false)}` : '–' },
+    { label: 'Freezing level', value: fl !== null && fl !== undefined && Number.isFinite(fl) ? formatElevation(Math.max(0, Math.round(fl / 50) * 50)) : '–' },
+  ];
 }
 
 /** The card's big number: the temperature, and a simple feels-like under it. */
@@ -294,6 +307,7 @@ export const temperature: LayerSlots = {
   drawChart,
   bars,
   hero,
+  facts,
   weekDay,
   details: (ctx) => temperatureDetails(pinValues(ctx.pin), ctx),
   inView: (view) => temperatureInView(view),

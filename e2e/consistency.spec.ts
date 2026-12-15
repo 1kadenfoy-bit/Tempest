@@ -190,9 +190,10 @@ test('the data’s age matches the run and the clock', async ({ page }) => {
   await settled(page);
   await page.click('#sheet-handle');
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
-  // "HRDPS · 18Z run, 6 h old": the run's hour, and how old it is by the page's clock.
+  // "HRDPS 2.5 km · 18Z run · 6 h old": the run's hour, and how old it is by the page's clock.
   const footer = (await page.locator('.details-footer').textContent()) ?? '';
-  const m = footer.match(/(\d\d)Z run, (\d+) h old/);
+  // Round 5 board (Kaden, Dec 15 2026): the source line reads "00Z run · 7 h old".
+  const m = footer.match(/(\d\d)Z run · (\d+) h old/);
   expect(m, footer).not.toBeNull();
   const now = await page.evaluate(() => Date.now());
   const run = new Date(now);

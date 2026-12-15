@@ -15,10 +15,10 @@
 import './avalanche.css';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
-  BANDS, BAND_NAMES, DANGER_COLOURS, avalancheData, avalanchePin, setAvalancheOutside, titleParts, bulletinAt, dayAt, inkOn, mapValue, ratingLabel, setAvalancheData,
-  type BandChoice, type Bulletin, type DangerValue, type FieldReport,
+  DANGER_COLOURS, avalancheData, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAvalancheData,
+  type BandChoice, type FieldReport,
 } from '../../core/avalanche/danger';
-import { formatDateTime, formatRelative, formatWhen } from '../../core/units/format';
+import { formatRelative, formatWhen } from '../../core/units/format';
 import { areasUrl, parseAreas, parseProducts, productsUrl, source as forecastSource } from '../../adapters/avalanche-canada/forecasts';
 import { parseSubmissions, photoAt, source as minSource, submissionsUrl } from '../../adapters/avalanche-canada/min';
 import { areaContains, boxOfBounds, touches, type Area, type Ring } from '../../core/sources/area';
@@ -28,16 +28,15 @@ import { savedOnlyActive } from '../data/connection';
 import { closePanel, openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
 import { maplibregl } from '../map/maplibre';
-import { issuedHtml } from './html';
 import { anchorAt } from './dom';
 import { el } from '../shell/dom';
 import { setupAtes } from './ates';
+import { SLOPES_FROM_ZOOM, setupSlopes } from './slopes';
 
 /** Bulletins change once or twice a day: asking every 30 minutes is plenty, and polite. */
 const FORECAST_TTL = 30 * 60_000;
 const REPORTS_TTL = 10 * 60_000;
 
-const MOUNTAIN = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 19 6.5-11 4 6.5 2-3L21 19z"/><path d="m8 10.5 1.5 1.5 1.5-1.5"/></svg>';
 const NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/></svg>';
 // The report pin: a neutral note mark (not a danger colour).
 const PIN_GLYPH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h7l3.5 3.5V20H7z"/><path d="M10 11h5M10 14.5h5"/></svg>';
@@ -49,17 +48,29 @@ export interface AvalancheOptions {
   onData(): void;
   /** The terrain ratings' legend line changed (areas loaded, zoom). */
   onLegend(): void;
+  /** A tap on a region (the pin has moved there): its forecast fills the card. */
+  onRegion(): void;
 }
 
-/** The danger fill's opacity; with terrain ratings on it fades from zoom 8 to 10, where the zones appear. */
-const fillOpacity = (atesShown: boolean): unknown[] => {
+/**
+ * The danger fill's opacity. Painted by height, the whole-region fill gives
+ * way to the slopes from zoom 8; with terrain ratings on it fades from zoom 8
+ * to 10, where the zones appear.
+ */
+const fillOpacity = (atesShown: boolean, slopes: boolean): unknown[] => {
   const at = (o: number) => ['match', ['coalesce', ['feature-state', 'value'], 'none'], 'none', 0, o];
   // Always the same kind of expression (by zoom): MapLibre 6.18 throws when a
   // paint property changes between a zoom expression and a plain one.
+  if (slopes) return ['interpolate', ['linear'], ['zoom'], SLOPES_FROM_ZOOM - 0.5, at(0.42), SLOPES_FROM_ZOOM + 0.5, at(0)];
   return ['interpolate', ['linear'], ['zoom'], 8, at(0.42), 10, at(atesShown ? 0.12 : 0.42)];
 };
 
 const bandOf = (s: Record<string, string | boolean>): BandChoice => (s.band === 'alp' || s.band === 'tln' || s.band === 'btl' ? s.band : 'highest');
+/** Painted by height (the default): each slope in its band's colour, the region's edge in its highest. */
+const slopesOf = (s: Record<string, string | boolean>): boolean => !(s.band === 'alp' || s.band === 'tln' || s.band === 'btl' || s.band === 'highest');
+
+/** The outline's colour lookup: the region's highest rating, as Avalanche Canada's map colours it. */
+const edgeMatch = (none: string): unknown[] => ['match', ['coalesce', ['feature-state', 'edge'], 'none'], ...Object.entries(DANGER_COLOURS).flat(), none];
 
 /** The colour lookup the map runs on the device: rating value → official colour. */
 const colourMatch = (none: string): unknown[] => ['match', ['coalesce', ['feature-state', 'value'], 'none'], ...Object.entries(DANGER_COLOURS).flat(), none];
@@ -77,6 +88,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Terrain ratings (ATES): the layer's switch, shown only with the layer. */
   const atesOn = () => active && opts.settings().ates === true;
   const ates = setupAtes(map, { theme: opts.theme, shown: atesOn, onChange: opts.onLegend });
+  const slopes = setupSlopes(map);
 
   /** "Saved data only" asks for no network at all; the kept copy is shown instead. */
   const online = () => !savedOnlyActive();
@@ -193,13 +205,16 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     for (const id of ['avy-fill', 'avy-casing', 'avy-line']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
     // With terrain ratings on, the danger colour fades as the zones come in, so
     // the zones read clearly; the region outlines keep their danger colour.
-    if (map.getLayer('avy-fill')) map.setPaintProperty('avy-fill', 'fill-opacity', fillOpacity(atesOn()) as never);
+    const bySlope = slopesOf(opts.settings());
+    if (map.getLayer('avy-fill')) map.setPaintProperty('avy-fill', 'fill-opacity', fillOpacity(atesOn(), bySlope) as never);
+    slopes.set(d && cursor && active && bySlope ? { regions: d.regions, bulletinOf: (id) => d.bulletins.get(id), cursor } : null, atesOn());
     if (!d || !cursor || !active) return;
     // Where the forecasts end: a neutral dashed line on top, the regions' colours exactly as issued beneath it.
     if (regionsArea) setCoverageBorder(map, regionsArea, 'Avalanche Canada', 'Avalanche Canada ends here');
     const band = bandOf(opts.settings());
     for (const id of regionIds) {
-      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(d.bulletins.get(id), cursor, band) });
+      const b = d.bulletins.get(id);
+      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band), edge: mapValue(b, cursor, 'highest') });
     }
     document.body.dataset.avalancheMap = 'ready';
   }
@@ -211,17 +226,19 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
       id: 'avy-fill', type: 'fill', source: 'avy-regions', layout: { visibility: 'none' },
       paint: {
         'fill-color': colourMatch('rgba(0,0,0,0)') as never,
-        'fill-opacity': fillOpacity(false) as never,
+        'fill-opacity': fillOpacity(false, true) as never,
       },
     }, fillBefore);
+    // The slopes by band, over the whole-region fill and under the hillshade.
+    slopes.addLayer(fillBefore);
     // A neutral casing under each outline keeps every colour (white, black) readable on the map.
     map.addLayer({
       id: 'avy-casing', type: 'line', source: 'avy-regions', layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': colorToken('surface', t), 'line-width': 4, 'line-opacity': 0.75 },
+      paint: { 'line-color': colorToken('surface', t), 'line-width': 5, 'line-opacity': 0.75 },
     }, lineBefore);
     map.addLayer({
       id: 'avy-line', type: 'line', source: 'avy-regions', layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': colourMatch(colorToken('ink-2', t)) as never, 'line-width': 2 },
+      paint: { 'line-color': edgeMatch(colorToken('ink-2', t)) as never, 'line-width': 3 },
     }, lineBefore);
     layersAdded = true;
     ates.addLayers(lineBefore);
@@ -232,7 +249,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   function recolour(t: Theme) {
     if (!layersAdded) return;
     map.setPaintProperty('avy-casing', 'line-color', colorToken('surface', t));
-    map.setPaintProperty('avy-line', 'line-color', colourMatch(colorToken('ink-2', t)) as never);
+    map.setPaintProperty('avy-line', 'line-color', edgeMatch(colorToken('ink-2', t)) as never);
     ates.recolour(t);
   }
 
@@ -260,134 +277,23 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     paint();
   }
 
-  /** A tap on the map while the layer is on: the region's full forecast, growing from the tap. */
+  /**
+   * A tap on the map while the layer is on (the pin has moved there): the
+   * region's forecast fills the card (Kaden, Dec 15 2026), in place of a
+   * window over the map.
+   */
   function tapped(point: { x: number; y: number }, lngLat: { lng: number; lat: number }) {
     if (!active) return;
     // Terrain ratings first: a tap on a zone, line, point or area opens that.
     if (ates.tapped(point, lngLat)) return;
-    const here = bulletinAt(lngLat.lng, lngLat.lat);
-    if (!here) return;
-    const r = map.getContainer().getBoundingClientRect();
-    openRegion(here.bulletin, anchorAt(r.left + point.x, r.top + point.y));
-  }
-
-  // ---- The region's forecast ------------------------------------------------
-
-  function dangerCell(value: DangerValue, text: string, number: string): HTMLElement {
-    const c = el('span', 'avy-cell');
-    c.style.background = DANGER_COLOURS[value];
-    c.style.color = inkOn(value);
-    if (value === 'norating' || value === 'offseason' || value === 'noforecast') c.dataset.light = 'true';
-    if (number) c.append(el('span', 'avy-cell-number', number));
-    c.append(el('span', 'avy-cell-name', text));
-    return c;
-  }
-
-  function dangerTable(b: Bulletin): HTMLElement {
-    const t = el('table', 'avy-table');
-    const head = el('tr');
-    head.append(el('th'));
-    const today = cursor ? dayAt(b, cursor) : { kind: 'none' as const };
-    b.days.forEach((d, i) => {
-      const th = el('th', today.kind === 'day' && today.index === i ? 'avy-now' : '', d.label);
-      head.append(th);
-    });
-    t.append(head);
-    for (const band of BANDS) {
-      const tr = el('tr');
-      tr.dataset.band = band;
-      tr.append(el('th', 'avy-band', BAND_NAMES[band]));
-      b.days.forEach((d, i) => {
-        const r = d.ratings[band];
-        const td = el('td', today.kind === 'day' && today.index === i ? 'avy-now' : '');
-        const n = ratingLabel(r) === r.display ? '' : ratingLabel(r).replace(/^.*\((\d)\)$/, '$1');
-        td.append(dangerCell(r.value, r.display, n));
-        tr.append(td);
-      });
-      t.append(tr);
-    }
-    return t;
+    if (!bulletinAt(lngLat.lng, lngLat.lat)) return;
+    opts.onRegion();
   }
 
   function section(title: string, ...body: Node[]): HTMLElement {
     const g = el('div', 'group avy-section');
     g.append(el('span', 'group-title', title), ...body);
     return g;
-  }
-
-  function openRegion(b: Bulletin | null, origin: HTMLElement) {
-    const body = el('div', 'panel-groups avy-forecast');
-    const now = new Date();
-    if (!b) {
-      body.append(el('p', 'panel-note', 'No forecast is issued for this region.'));
-      openPanel({ origin, icon: MOUNTAIN, title: 'Avalanche forecast', caption: 'No forecast', body, onClose: () => origin.remove() });
-      return;
-    }
-    const times = el('div', 'avy-times');
-    times.append(
-      el('span', '', `Issued ${formatDateTime(b.issued, b.timeZone)} (${formatRelative(b.issued, now)})`),
-      el('span', b.validUntil < now ? 'avy-expired' : '', `${b.validUntil < now ? 'Expired' : 'Valid until'} ${formatDateTime(b.validUntil, b.timeZone)}`),
-      el('span', '', b.forecaster && b.forecaster !== b.owner ? `${b.owner} · ${b.forecaster}` : b.owner),
-    );
-    body.append(times);
-    const where = cursor ? dayAt(b, cursor) : { kind: 'none' as const };
-    if (where.kind === 'none') body.append(el('p', 'avy-flag', 'No forecast for the day under the time cursor. The days below are the ones issued.'));
-    if (where.kind === 'seasonal') body.append(el('p', 'avy-flag', `${where.rating.display}: the rating below applies while this bulletin is valid.`));
-    body.append(section('DANGER RATINGS', dangerTable(b)));
-    if (b.highlights.trim()) body.append(section('HIGHLIGHTS', issuedHtml(b.highlights)));
-    if (b.confidence) {
-      const c = el('div', 'avy-text');
-      c.append(el('p', '', `Confidence: ${b.confidence.display}`));
-      for (const s of b.confidence.statements) c.append(el('p', '', s));
-      body.append(section('CONFIDENCE', c));
-    }
-    if (b.problems.length) {
-      const list = el('div', 'avy-problems');
-      for (const p of b.problems) {
-        const row = el('article', 'avy-problem');
-        row.append(el('span', 'avy-problem-name', p.name));
-        const facts: [string, string][] = [];
-        if (p.elevations.length) facts.push(['Elevation', p.elevations.join(', ')]);
-        if (p.aspects.length) facts.push(['Aspects', p.aspects.join(', ')]);
-        if (p.likelihood) facts.push(['Likelihood', p.likelihood]);
-        if (p.size) facts.push(['Expected size', p.size.min === p.size.max ? p.size.min : `${p.size.min} – ${p.size.max}`]);
-        const dl = el('dl', 'avy-facts');
-        for (const [k, v] of facts) dl.append(el('dt', '', k), el('dd', '', v));
-        row.append(dl);
-        if (p.html.trim()) row.append(issuedHtml(p.html));
-        list.append(row);
-      }
-      body.append(section('AVALANCHE PROBLEMS', list));
-    }
-    if (b.travelAdvice.length) {
-      const ul = el('ul', 'avy-text');
-      for (const a of b.travelAdvice) ul.append(el('li', '', a));
-      body.append(section('TERRAIN AND TRAVEL ADVICE', ul));
-    }
-    for (const s of b.summaries) {
-      const d = el('details', 'avy-summary');
-      const sum = el('summary', '', s.title);
-      d.append(sum, issuedHtml(s.html));
-      body.append(d);
-    }
-    for (const n of b.notifications) body.append(section('NOTICE', issuedHtml(n)));
-    const { short, names } = titleParts(b.title);
-    if (names.length) {
-      const d = el('details', 'avy-summary');
-      d.append(el('summary', '', `Regions covered (${names.length})`), el('p', 'avy-text', names.join(', ')));
-      body.append(d);
-    }
-    const link = el('a', 'link-row avy-link');
-    link.href = b.url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.append(el('span', '', 'Read the full forecast on avalanche.ca'));
-    body.append(link);
-    const d = avalancheData();
-    const note = el('p', 'panel-note', `${forecastSource.attribution}. As issued; fetched ${d ? formatWhen(d.fetchedAt, now) : '–'}. Kept on the phone for use without signal.`);
-    body.append(note);
-    openPanel({ origin, icon: MOUNTAIN, title: short, caption: 'Avalanche forecast · as issued', body, onClose: () => origin.remove() });
-    document.body.dataset.avalanchePanel = 'region';
   }
 
   // ---- A field report -------------------------------------------------------

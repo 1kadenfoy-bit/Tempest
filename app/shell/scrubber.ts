@@ -3,10 +3,10 @@
 // fixed needle and now line, the axis labels and the week strip. The layer
 // supplies only its chart drawing and its window summary.
 import { TimeCursor } from '../../core/time/cursor';
-import { DEFAULT_WINDOW_HOURS, dayStart, weekRange, windowRange } from '../../core/time/window';
+import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, cardRange, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
 import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
-import type { Bars, Hero, WindowSummary } from '../../layers/contract';
+import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
 import { drawBars } from './bars';
 import { icons } from './icons';
 import { fitCanvas } from './dom';
@@ -25,8 +25,14 @@ export interface ScrubberLayer {
   bars?(start: Date, end: Date, binHours: number): Bars | null;
   /** The card's big number now; without it the hero stays empty. */
   hero?(): Hero | null;
+  /** The two facts beside the big number, across the chart's window. */
+  facts?(start: Date, end: Date): Fact[];
+  /** What card down shows in place of the chart (Avalanche: the danger table), or null. */
+  peek?(start: Date, end: Date): HTMLElement | null;
   /** The layer's bar size in hours (remembered per layer, Kaden Dec 15 2026). */
-  bin?: { get(): number | undefined; set(hours: number): void } | undefined;
+  /** Issued by the day (Avalanche): the time row names the day, not the hour. */
+  daily?: boolean | undefined;
+  bin?: { get(): number | undefined; set(hours: number): void; options?: readonly number[] } | undefined;
 }
 
 const H = 3_600_000;
@@ -48,10 +54,17 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   let beyondLabel: string | null = null;
   const canvas = $('chart-canvas') as HTMLCanvasElement;
   const chart = $('chart');
+  chart.style.setProperty('--needle-at', `${CARD_LOOKBACK * 100}%`);
   const week = $('week');
   /** A bar size for layers that keep none of their own, from the span chosen before bar sizes (12 h to 7 d). */
   let fallbackBin = binForSpan(initialWindowHours, 16);
-  const binHours = () => layer?.bin?.get() ?? fallbackBin;
+  /** The bar sizes this layer offers (Sun: 1 h and 3 h only). */
+  const binOptions = (): readonly number[] => layer?.bin?.options ?? BIN_OPTIONS;
+  const binHours = () => {
+    const h = layer?.bin?.get() ?? fallbackBin;
+    const o = binOptions();
+    return o.includes(h) ? h : o.reduce((a, b) => (Math.abs(b - h) < Math.abs(a - h) ? b : a));
+  };
   /** The bars that fit across the chart: every bar is the same width on every layer (Kaden, Dec 15 2026). */
   const barCount = () => barsFor(chart.clientWidth || 358);
   /** The chosen span: the bar size times the bars that fit. */
@@ -66,11 +79,11 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   let lastSpan = 0;
   const renderPicker = () => {
     const picker = $('bin-picker');
-    picker.hidden = Boolean(layer?.frames);
+    picker.hidden = Boolean(layer?.frames) || !layer?.bars || Boolean(layer?.peek);
     const now = binHours();
-    if (shownBin === now && picker.childElementCount) return;
+    if (shownBin === now && picker.childElementCount === binOptions().length) return;
     shownBin = now;
-    picker.replaceChildren(...BIN_OPTIONS.map((h) => {
+    picker.replaceChildren(...binOptions().map((h) => {
       const b = document.createElement('button');
       b.textContent = `${h} h`;
       b.setAttribute('aria-pressed', String(h === now));
@@ -102,16 +115,36 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     const t = cursor.time;
     const now = new Date();
     // Time row
-    $('cursor-time').textContent = t ? formatCursorTime(t) : formatCursorTime(now);
-    $('cursor-note').textContent = t ? (layer?.frames ? formatMinutesAgo(t, now) : formatRelative(t, now)) : '';
+    $('cursor-time').textContent = layer?.daily ? formatCursorTime(t ?? now).split(' ')[0]! : t ? formatCursorTime(t) : formatCursorTime(now);
+    const dayGap = t ? Math.round((dayStart(t).getTime() - dayStart(now).getTime()) / 86_400_000) : 0;
+    $('cursor-note').textContent = layer?.daily ? (dayGap === 0 ? 'today' : dayGap === 1 ? 'tomorrow' : dayGap === -1 ? 'yesterday' : '') : t ? (layer?.frames ? formatMinutesAgo(t, now) : formatRelative(t, now)) : '';
     renderPicker();
     renderHero();
-    $('subject-time').textContent = t ? formatCursorTime(t) : '';
     // Said even before there is a time line (no run reached yet: "No signal…"; Nov 28).
     $('chart-status').textContent = status;
     if (!t) return;
-    const { start, end } = windowRange(t, chartHours());
+    const { start, end } = cardRange(t, chartHours());
     if (spanHours() !== lastSpan) { lastSpan = spanHours(); onWindowChange?.(lastSpan); }
+
+    // The facts beside the big number, or the window's summary for a layer without them.
+    const facts = layer?.facts?.(start, end) ?? [];
+    $('facts').replaceChildren(...facts.map((f) => {
+      const d = document.createElement('div');
+      d.className = 'hero-fact';
+      const l = document.createElement('span');
+      l.className = 'hero-fact-label';
+      l.textContent = f.label;
+      const v = document.createElement('span');
+      v.className = 'hero-fact-value';
+      v.textContent = f.value;
+      d.append(l, v);
+      return d;
+    }));
+    // A layer whose card down is not a time chart (Avalanche: the danger table).
+    const peek = layer?.peek?.(start, end) ?? null;
+    $('card-peek').hidden = !peek;
+    $('chart-block').hidden = Boolean(peek);
+    if (peek) $('card-peek').replaceChildren(peek);
 
     // Summary
     const sum: WindowSummary = layer?.summary(start, t, end) ?? { kind: 'split', before: [], after: [] };
@@ -150,6 +183,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     ctx.save();
     const bars = layer?.bars?.(start, end, binHours()) ?? null;
     chart.dataset.bars = String(Boolean(bars));
+    $('chart-caption').textContent = bars?.caption ?? '';
     if (bars) drawBars(ctx, w, h, bars, start, end, t, now);
     else layer?.drawChart(ctx, w, h, start, end);
     ctx.restore();

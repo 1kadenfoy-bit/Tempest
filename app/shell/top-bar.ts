@@ -20,6 +20,8 @@ import { touches } from '../../core/sources/area';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
 import { icons } from './icons';
+import { renderCard } from './cards';
+import { bandsAt } from '../../core/elevation/bands';
 import { layerMenuBody } from './layer-menu';
 import { mapAgeLine, mapSource, satelliteOnScreen } from './map-source';
 import { source as avalancheSource } from '../../adapters/avalanche-canada/forecasts';
@@ -68,6 +70,16 @@ function heroNow(): Hero | null {
   return { value: m ? m[1]! : r.value, unit: m ? m[2]! : '', chip: r.note ? { text: r.note, color: 'var(--ink-2)' } : undefined };
 }
 
+/** Card down's own part for a layer whose card down is not a time chart (Avalanche). */
+function peekCard(start: Date, end: Date): HTMLElement | null {
+  const t = S.cursor.time;
+  const p = S.pin?.get();
+  if (!t || !p || !S.active.peek) return null;
+  const bands = bandsAt(p.lat, p.lng);
+  const c = S.active.peek({ pin: app.pinData(), index: app.seriesIndex(), cursor: t, start, end, now: new Date(), bands, settings: app.settingsFor(S.active), binHours: S.scrubber.binHours });
+  return c ? renderCard(c, bands, start, end) : null;
+}
+
 /** Point the shell's slots at the active layer. */
 export function showLayer() {
   $('layer-name').textContent = S.active.title;
@@ -80,12 +92,16 @@ export function showLayer() {
     summary: (start, c, end) => S.active.summary(app.pinData(), start, c, end, app.settingsFor(S.active)),
     ...(weekDay ? { weekDay: (a: Date, b: Date) => weekDay(app.pinData(), a, b) } : {}),
     frames: S.active.frames,
+    daily: S.active.daily,
     ...(S.active.bars ? { bars: (start: Date, end: Date, binHours: number) => S.active.bars?.(app.pinData(), start, end, binHours, app.settingsFor(S.active)) ?? null } : {}),
     hero: () => heroNow(),
+    ...(S.active.facts ? { facts: (start: Date, end: Date) => S.active.facts?.(app.pinData(), app.seriesIndex(), start, end, app.settingsFor(S.active)) ?? [] } : {}),
+    ...(S.active.peek ? { peek: (start: Date, end: Date) => peekCard(start, end) } : {}),
     bin: {
       // A layer with no bar size of its own takes the one nearest the span chosen before bar sizes.
       get: () => Number(S.prefs.layerSettings[S.active.id]?.bin) || undefined,
       set: (h: number) => app.setLayerSetting(S.active, 'bin', String(h)),
+      ...(S.active.binOptions ? { options: S.active.binOptions } : {}),
     },
   });
   // The source button is always shown, even where there is one source (radar names ECCC).

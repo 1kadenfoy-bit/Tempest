@@ -33,11 +33,9 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   await expect(page.locator('.readout-text .muted')).toHaveText(/^[\d,]+ m$/);
   await expect(page.locator('#summary-before')).toHaveText(/^High [+−]?\d+° · Low [+−]?\d+°$/);
   await expect(page.locator('#legend-row')).toContainText('20 °C');
-  // Daily high and low under at least one day the model covers. The week strip shows once the card is
-  // pulled up (Kaden's Round 5 card, Dec 15 2026: card down is the top of card up).
-  await page.click('#sheet-handle');
-  await expect(page.locator('.week-day-extra').filter({ hasText: /\d+°\s(−)?\d+°/ }).first()).toBeVisible();
-  await page.click('#sheet-handle');
+  // The next 24 h's high and low beside the big number (Kaden's Round 5 board, second pass, Dec 15 2026:
+  // it took the week strip's daily values; there is no week strip).
+  await expect(page.locator('#facts .hero-fact').first()).toContainText(/Next 24 h(−)?\d+° \/ (−)?\d+°/);
   // The dashed 0 °C line source exists (empty when no slope in view crosses 0 °C).
   expect(await page.evaluate(() => Boolean((window as unknown as { tempestMap: { getLayer(id: string): unknown } }).tempestMap.getLayer('freezing-line')))).toBe(true);
   await page.screenshot({ path: 'test-results/screens/m4-temperature.png' });

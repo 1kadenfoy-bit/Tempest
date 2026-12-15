@@ -3,13 +3,13 @@
 import { rampColor } from '../../core/color/ramp';
 import { precipTotals } from '../../core/precip/totals';
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';
-import { formatCm, formatCmNumber, formatMm, formatMmNumber, formatRate, formatRateNumber, formatRateRange, unitLabel } from '../../core/units/format';
+import { formatCm, formatCmNumber, formatMm, formatMmNumber, formatRate, formatRateNumber, formatRateRange, formatSpan, unitLabel } from '../../core/units/format';
 import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { ratioFor, shareAtHeight, type SnowRatio } from '../../core/precip/by-elevation';
 import { snowLines } from '../../core/temperature/profile';
 import { formatElevation } from '../../core/units/format';
 import { precipDetails, precipFooter, precipInView, settings, settingsNote } from './details';
-import type { Bars, Hero, LayerSlots, PinData } from '../contract';
+import type { Bars, Fact, Hero, LayerSlots, PinData } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { observedAt, withObserved, type Observed } from './observed';
 import { precipGradient, precipRamp, PRECIP_TYPES } from './fill';
@@ -147,7 +147,26 @@ export function bars(pin: PinData, start: Date, end: Date, binHours: number, rat
     return { start: b.start, end: b.end, lo: 0, hi: water < PRECIP_CUTOFF ? 0 : water, label, colorLo: c, colorHi: c };
   });
   if (!bins.length) return null;
-  return { bins, min: 0, max: Math.max(binHours, ...bins.map((b) => b.hi)) * 1.05, empty: 'Dry through this window' };
+  return {
+    bins, min: 0, max: Math.max(binHours, ...bins.map((b) => b.hi)) * 1.05, empty: 'Dry through this window',
+    caption: `Each bar: what falls in ${formatSpan(binHours)} · snow cm, rain mm · colour = type`,
+  };
+}
+
+/** Beside the big number: what falls in the next 24 hours, and the snow line now. */
+export function facts(pin: PinData, i: number, ratio: SnowRatio = DEFAULT_RATIO): Fact[] {
+  const s = withObserved(pin.series, pin.observed);
+  if (!s || i < 0 || !s.times[i]) return [];
+  const ground = Math.max(0, pin.elevation ?? 0);
+  const { p, w } = series(s);
+  const t0 = s.times[i]!;
+  const t = precipTotals(s.times, p, w, t0, new Date(t0.getTime() + 24 * 3_600_000), (k) => ratioFor(ratio, s, k, ground) ?? 10, (k) => pinShare(s, k, ground));
+  const parts = [t.snowCm >= 0.5 ? formatCm(t.snowCm) : '', t.rainMm >= PRECIP_CUTOFF ? formatMm(t.rainMm) : ''].filter(Boolean);
+  const sl = pin.series ? snowLines(pin.series)[i] : null;
+  return [
+    { label: 'Next 24 h', value: parts.length ? parts.join(' · ') : 'Dry' },
+    { label: 'Snow line', value: sl !== undefined && sl !== null && Number.isFinite(sl) ? formatElevation(Math.max(0, Math.round(sl / 50) * 50)) : '–' },
+  ];
 }
 
 /** The card's big number: the rate now, snow in cm/h, rain and mixed in mm/h, with the type in the chip. */
@@ -213,6 +232,7 @@ export const precipitation: LayerSlots = {
   drawChart: (ctx, w, h, pin, start, end) => drawChart(ctx, w, h, pin.series, start, end, Math.max(0, pin.elevation ?? 0), pin.observed),
   bars: (pin, start, end, binHours, set) => bars(pin, start, end, binHours, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
   hero: (pin, i, set) => hero(pin, i, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
+  facts: (pin, i, _start, _end, set) => facts(pin, i, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
   details: (ctx) => precipDetails(ctx),
   inView: (view) => precipInView(view),
   footer: (ctx) => precipFooter(ctx),

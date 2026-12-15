@@ -216,7 +216,7 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
 .week-seams span { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-2); }
 .chart-now { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink-2); display: none; }
 .chart-needle {
-  position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; border-radius: 1px;
+  position: absolute; top: 0; bottom: 0; left: calc(var(--needle-at, 50%) - 1px); width: 2px; border-radius: 1px;
   background: var(--ink); box-shadow: 0 0 0 2px var(--surface);
 }
 .chart-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: var(--type-caption); color: var(--ink-2); pointer-events: none; }
@@ -277,7 +277,8 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
 }
 .segmented button { height: 36px; border-radius: 9px; font: 500 13px var(--font-body); }
 .segmented button[aria-pressed='true'] { background: var(--ink); color: var(--surface); font-weight: 600; }
-.sheet:not([data-state='up']):not([data-dragging]) .details { visibility: hidden; }
+.sheet:not([data-state='up']):not([data-dragging]) .details,
+.sheet:not([data-state='up']):not([data-dragging]) .legend-row { visibility: hidden; }
 .sheet-scroll { transition: opacity 200ms ease; }
 .sheet[data-state='tucked']:not([data-dragging]) .sheet-scroll { opacity: 0; }
 .details { margin-top: 16px; border-top: 1px solid var(--stroke); padding-top: 12px; display: flex; flex-direction: column; gap: 12px; }
@@ -336,8 +337,12 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
 .hourly th:first-child, .hourly td:first-child { text-align: left; }
 .card-later { border: 1.5px dashed var(--slot-dash); background: none; text-align: center; color: var(--ink-2); font: var(--type-secondary); line-height: 18px; }
 .in-view { font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
-.details-footer { display: flex; align-items: center; gap: 12px; }
-.footer-lines { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
+.details-footer { display: flex; align-items: flex-start; gap: 12px; padding-top: 12px; border-top: 1px solid var(--stroke); }
+.footer-lines { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: var(--type-caption); color: var(--ink-2); line-height: 16px; }
+.footer-lines span[data-stale='true'] { color: var(--warning); }
+.footer-actions { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 0; }
+.link-button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch-min); padding: 0 2px; font: 500 12px var(--font-body); color: var(--ink); white-space: nowrap; }
+.link-button svg { width: 14px; height: 14px; }
 .secondary-button {
   flex: 0 0 auto; height: var(--touch-min); padding: 0 16px; border-radius: 22px;
   border: 1px solid var(--stroke-strong); display: flex; align-items: center; gap: 8px; font: var(--type-body);
@@ -773,48 +778,50 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .method-terms dt { font: 500 14px var(--font-display); line-height: 18px; white-space: nowrap; }
 .method-terms dd { margin: 0; font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
 
-/* ---- The card (Kaden, Dec 15 2026, Round 5 of the card redesign) ----
-   Card down is the top of card up: time, place with the bar size, the big
-   number with its chip and the window's facts, the bars, the legend. Every
-   row has a fixed height so card down is as tall on every layer, and as tall
-   as before the redesign (v8: 320 px at one legend line), so the map keeps
-   the same room above it. */
-.time-row { height: 36px; }
+/* ---- The card (Kaden's Round 5 board, Dec 15 2026) ----
+   Card down is exactly the top of card up: time, place with the bar size,
+   the big number with its chip under it and two facts beside it, the bars on
+   their panel with a line saying what a bar shows. The legend sits lower,
+   with the pulled-up parts. */
+.time-row { height: var(--touch-min); }
 .place-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-controls); height: 32px; }
-.place-row .place { flex: 1 1 auto; min-width: 0; font: var(--type-secondary); }
+.place-row .place { flex: 1 1 auto; min-width: 0; font: var(--type-body); font-weight: 400; color: var(--ink-2); }
 .place-row .place span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.bin-picker { flex: 0 0 auto; grid-auto-columns: 40px; gap: 2px; padding: 2px; border-radius: 10px; border: none; background: var(--fill-control); }
-.bin-picker button { height: 28px; border-radius: 8px; font: 500 12px var(--font-body); color: var(--ink-2); padding: 0; }
+.bin-picker { flex: 0 0 auto; grid-auto-columns: minmax(36px, auto); gap: 2px; padding: 2px; border-radius: 10px; border: none; background: var(--fill-control); }
+.bin-picker button { height: 28px; padding: 0 8px; border-radius: 8px; font: 500 12px var(--font-body); color: var(--ink-2); }
 .bin-picker button[aria-pressed='true'] { background: var(--ink); color: var(--surface); }
 .bin-picker[hidden] { display: none; }
-.window-row { height: 56px; min-height: 0; align-items: center; gap: 12px; }
-.hero { flex: 0 0 auto; display: flex; align-items: center; }
+.window-row { min-height: 0; align-items: center; justify-content: flex-start; gap: 16px; margin-top: 2px; }
+.hero { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .hero[data-empty='true'] { display: none; }
-.hero-number { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-.hero-value { font: 600 44px var(--font-display); line-height: 48px; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
-.hero-unit { font: 500 16px var(--font-display); color: var(--ink-2); }
-.hero[data-word='true'] { flex: 0 1 auto; min-width: 0; max-width: 45%; }
+.hero-number { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.hero-value { font: 600 60px var(--font-display); line-height: 56px; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.hero-unit { font: 500 20px var(--font-display); color: var(--ink-2); }
+.hero[data-word='true'] { flex: 0 1 auto; min-width: 0; max-width: 50%; }
 .hero[data-word='true'] .hero-number { white-space: normal; }
-.hero[data-word='true'] .hero-value { font: 600 20px var(--font-display); line-height: 24px; letter-spacing: 0; }
-/* Beside the number: its chip, then the window's facts (label over value), divided from it by a line. */
-.hero-side { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
-.hero:not([data-empty='true']) + .hero-side { padding-left: 12px; border-left: 1px solid var(--stroke); }
-.hero-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 9px 0 7px; border-radius: 10px; background: var(--fill-control); font: 500 12px var(--font-body); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hero[data-word='true'] .hero-value { font-size: 24px; line-height: 28px; letter-spacing: 0; }
+.hero-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px 0 10px; border-radius: 13px; background: var(--fill-control); font: 500 13px var(--font-body); white-space: nowrap; max-width: 100%; overflow: hidden; }
 .hero-chip[hidden] { display: none; }
-.hero-chip-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
-.hero-side .window-summary { flex: 0 0 auto; gap: 10px; }
-.hero-side .summary-half { align-items: flex-start; text-align: left; flex-direction: column-reverse; }
-.hero-side .summary-half + .summary-half { border-left: none; }
-.hero-side .summary-main { align-items: flex-start; flex-direction: row; gap: 4px; font: 600 14px var(--font-display); line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hero-side .summary-main > span { overflow: hidden; text-overflow: ellipsis; }
-.hero-side .summary-sub { font: var(--type-caption); line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hero-side .summary-half:has(.summary-main:empty):has(.summary-sub:empty) { display: none; }
-/* The bars carry their numbers over them. Every layer's chart has the same height. */
-.chart-block { height: auto; }
-.chart { height: 62px; }
+.hero-chip-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+/* The two facts beside the number: a small label over its value, divided from it by a line. */
+.facts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.hero:not([data-empty='true']) + .facts { padding-left: 14px; border-left: 1px solid var(--stroke); }
+.facts:empty, .facts:not(:empty) + .window-summary { display: none; }
+.hero-fact { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.hero-fact-label { font: 400 11px var(--font-body); line-height: 14px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-fact-value { font: 600 16px var(--font-display); line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The bars on their panel; the arrows (wind) ride above it. */
+.chart-block { height: auto; gap: 3px; margin-top: 4px; }
+.chart { height: 96px; }
 .chart[data-bars='true'] { background: transparent; }
 .chart[data-bars='true'] .chart-past { display: none; }
 .chart[data-bars='true'] + .chart-axis { margin-top: 0; }
+.chart-caption { font: 400 11px var(--font-body); line-height: 14px; color: var(--ink-3); }
+.chart-caption:empty { display: none; }
+.card-peek[hidden], .chart-block[hidden] { display: none; }
+/* The week strip is not on the Round 5 card. */
+.week { display: none; }
+.details > .legend-row, .sheet-scroll > .legend-row { margin-top: 4px; }
 
 /* Round 5 pulled-up parts: the sum, the height × time grid, the bars per height. */
 .sum-row { display: flex; align-items: flex-start; gap: 4px; }
@@ -850,5 +857,29 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .danger-cell b { font: 600 13px var(--font-display); }
 .danger-cell.current { opacity: 1; outline: 2px solid var(--ink); outline-offset: -2px; }
 .danger-name { font: 600 10px var(--font-body); overflow: hidden; text-overflow: ellipsis; }
-/* The week strip sits under the card-down part: it shows once the card is pulled up. */
-.sheet:not([data-state='up']) .week { visibility: hidden; }
+
+/* Avalanche cards (Round 5, Kaden, Dec 15 2026): laid out like Avalanche Canada's forecast page. */
+.danger-note { font: var(--type-caption); color: var(--ink-2); }
+.card-peek .card-danger { background: none; padding: 0; }
+.avy-problem-head { display: flex; align-items: baseline; gap: 8px; }
+.avy-problem-title { font: 600 17px var(--font-display); color: var(--ink); }
+.avy-q-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.avy-q { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 10px 10px; border-radius: var(--radius-button-tile-row); background: var(--fill-control); }
+.avy-q-title { align-self: flex-start; font: var(--type-micro); font-weight: 600; letter-spacing: 0.06em; color: var(--ink-2); }
+.avy-q svg { display: block; }
+.avy-lit { fill: var(--ink); stroke: var(--card); }
+.avy-unlit { fill: var(--surface); stroke: var(--stroke-strong); }
+.avy-rose-label { fill: var(--ink-2); font-family: var(--font-body); }
+.avy-scale { align-self: stretch; display: flex; flex-direction: column; gap: 1px; padding-left: 8px; border-left: 2px solid var(--stroke-strong); }
+.avy-step { font: var(--type-caption); line-height: 16px; color: var(--ink-3); position: relative; }
+.avy-step.on { color: var(--ink); font-weight: 600; }
+.avy-step.on::before { content: ''; position: absolute; left: -10px; top: 1px; bottom: 1px; width: 2px; border-radius: 1px; background: var(--ink); }
+.avy-step-extra { margin-left: 6px; font-weight: 400; color: var(--ink-2); }
+.card-issued .avy-text, .card-avy-problem > .avy-text { color: var(--ink); }
+.card-issued.card-expand summary { display: flex; justify-content: space-between; align-items: baseline; cursor: pointer; list-style: none; min-height: var(--touch-min); align-items: center; }
+.card-issued.card-expand summary::-webkit-details-marker { display: none; }
+.card-link { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.card-link-note { font: var(--type-caption); color: var(--ink-2); }
+/* Card up's parts sit on the sheet as sections, as on the Round 5 board; boxes stay for issued text and notes. */
+.details > .card-sum, .details > .card-grid, .details > .card-height-bars, .details > .card-sky { background: none; padding: 0; }
+.legend-row[hidden] { display: none; }

@@ -112,29 +112,28 @@ test('avalanche: regions coloured as issued, region forecast, report with photos
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${SHOTS}/map.png` });
 
-  // Tap the region: the pin moves there and the region's forecast opens.
+  // Tap the region: the pin moves there and the region's forecast fills the card.
+  // Kaden, Dec 15 2026: "clicking the map brings up a window. It should instead fill the card with the
+  // forecast for that area/region." The danger table is card down's; the rest is card up's.
   const box = (await page.locator('#map').boundingBox())!;
   const at = await page.evaluate(() => { const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap; return m.project([-123.3, 49.75]); });
   await page.mouse.click(box.x + at.x, box.y + at.y);
-  const panel = page.getByRole('dialog', { name: /^Akamina, Badshot and \d+ more regions$/ });
-  await expect(panel).toBeVisible();
-  await expect(panel.locator('.panel-caption')).toHaveText('Avalanche forecast · as issued');
-  const rows = panel.locator('.avy-table tr[data-band]');
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0).locator('th')).toHaveText('Alpine');
-  await expect(rows.nth(1).locator('th')).toHaveText('Treeline');
-  await expect(rows.nth(2).locator('th')).toHaveText('Below treeline');
-  await expect(rows.nth(0).locator('td')).toHaveCount(3);
-  await expect(rows.nth(0).locator('td').first()).toHaveText('Early Season');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
+  await expect(page.getByRole('dialog', { name: /more regions$/ })).toHaveCount(0);
+  const table = page.locator('#card-peek .card-danger');
+  await expect(table.locator('.danger-band')).toHaveText(['Alpine', 'Treeline', 'Below treeline']);
+  await expect(table.locator('.danger-cell')).toHaveCount(9);
+  await expect(table.locator('.danger-cell.current').first()).toContainText('Early Season');
   // Avalanche Canada's early-season blue.
-  expect(await rows.nth(0).locator('.avy-cell').first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(0, 114, 198)');
-  await expect(panel.locator('.avy-times')).toContainText('Issued');
-  await expect(panel.getByRole('link', { name: 'Read the full forecast on avalanche.ca' })).toHaveAttribute('href', /^https:\/\/avalanche\.ca\/forecasts\//);
-  await expect(panel).toContainText('Daily avalanche forecasts will begin November 25 at 4 PM.');
+  await expect.poll(() => table.locator('.danger-cell').first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(0, 114, 198)');
+  await expect(table.locator('.danger-note')).toContainText('issued');
+  const details = page.locator('.details');
+  await expect(details.getByRole('link', { name: 'Full bulletin ↗' })).toHaveAttribute('href', /^https:\/\/avalanche\.ca\/forecasts\//);
+  await expect(details).toContainText('Daily avalanche forecasts will begin November 25 at 4 PM.');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/region.png` });
-  await panel.getByRole('button', { name: 'Close' }).click();
-  await expect(panel).toBeHidden();
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'collapsed');
 
   // A report pin: the report as written, with its photos.
   await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-117.6, 51.33], zoom: 9 }));
@@ -174,16 +173,17 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   // Highest band today: Considerable.
   expect(await regionValue(page, -123.08, 49.6)).toBe('considerable');
   await expect(page.locator('.readout-text')).toContainText('Considerable (3)');
+  // The region's forecast fills the card, the danger table first (Kaden, Dec 15 2026: no window over the map).
   const box = (await page.locator('#map').boundingBox())!;
   const at = await page.evaluate(() => { const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap; return m.project([-123.3, 49.75]); });
   await page.mouse.click(box.x + at.x, box.y + at.y);
-  const panel = page.getByRole('dialog', { name: /^Akamina, Badshot and \d+ more regions$/ });
-  await expect(panel).toBeVisible();
-  const cells = panel.locator('.avy-table tr[data-band] .avy-cell');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
+  const cells = page.locator('#card-peek .danger-cell');
   await expect(cells).toHaveCount(9);
-  const bg = await cells.evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+  // The card redraws as the time line settles: read the colours once they hold.
+  const bg = () => page.locator('#card-peek .danger-cell').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
   // Rows: alpine, treeline, below; columns: today, tomorrow, the day after.
-  expect(bg).toEqual([
+  await expect.poll(bg).toEqual([
     'rgb(247, 148, 30)', 'rgb(237, 28, 36)', 'rgb(35, 31, 32)',
     'rgb(255, 242, 0)', 'rgb(247, 148, 30)', 'rgb(237, 28, 36)',
     'rgb(80, 184, 72)', 'rgb(255, 242, 0)', 'rgb(255, 255, 255)',
@@ -191,7 +191,16 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   await expect(cells.nth(0)).toHaveText('3Considerable');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/region-test-ratings.png` });
-  await panel.getByRole('button', { name: 'Close' }).click();
+  await page.click('#sheet-handle');
+
+  // By height (Kaden, Dec 15 2026): zoomed in, each slope takes its band's colour, the region's edge its highest.
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-123.05, 49.4], zoom: 10.5 }));
+  await expect(page.locator('body')).toHaveAttribute('data-avalanche-slopes', 'ready', { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.getLayoutProperty('avy-slopes', 'visibility'))).toBe('visible');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/slopes.png` });
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-122.6, 50.1], zoom: 6.2 }));
+  await page.waitForTimeout(800);
 
   // The layer settings: band choice recolours the map.
   await page.locator('#sheet-handle').click();

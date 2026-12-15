@@ -223,6 +223,8 @@ S.avy = setupAvalanche(S.map, {
   settings: () => settingsFor(avalanche),
   onData: () => { renderReadout(); renderRunAge(); S.scrubber.refresh(); refreshSummary(); },
   onLegend: () => { if (S.active.id === 'avalanche') renderLegend(); },
+  // A tapped region's forecast fills the card (Kaden, Dec 15 2026).
+  onRegion: () => { S.sheet?.set('up'); renderDetails(); },
 });
 // The top bar's buttons and menus, and the avalanche terrain ratings' quick switch.
 setupTopBar();
@@ -259,7 +261,6 @@ const renderPlace = (p: PinState) => {
   const text = p.elevation === null ? label : `${label} · ${formatElevation(p.elevation)}`;
   $('place-text').textContent = text;
   $('place-line').setAttribute('aria-label', `Centre the map on ${label}`);
-  $('subject-place').textContent = text;
   document.body.dataset.pin = p.elevation === null ? 'pending' : 'ready';
   // Temperature is read at the pin's ground height: refresh once it is known.
   renderReadout();
@@ -333,6 +334,7 @@ setupSearch($('search-button') as HTMLButtonElement, {
 
 // Sheet: the details are drawn when it is pulled up, and kept fresh while it is.
 S.sheet = setupSheet($('sheet'), $('sheet-handle'), (st) => { if (st === 'up') renderDetails(); });
+$('sheet').addEventListener('sheet-drag-start', () => renderDetails());
 
 /** Change one of a layer's settings (remembered between sessions) and redraw what depends on it. */
 function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {

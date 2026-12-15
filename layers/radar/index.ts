@@ -3,8 +3,8 @@
 // is the plainest version built from the shell's existing parts. The layer
 // never sees the provider: the shell hands it the image's legend and, at the
 // pin, what the cursor's frame shows there.
-import { formatCursorTime, formatMinutesAgo, formatRate, formatRateRange, formatSnowRate, formatSnowRateRange } from '../../core/units/format';
-import type { Card, DetailContext, ImageLegend, LayerSlots, PinData, RadarPoint, Readout, Setting, WindowSummary } from '../contract';
+import { formatClock, formatCursorTime, formatMinutesAgo, formatRate, formatRateRange, formatSnowRate, formatSnowRateRange } from '../../core/units/format';
+import type { Card, DetailContext, Fact, ImageLegend, LayerSlots, PinData, RadarPoint, Readout, Setting, WindowSummary } from '../contract';
 
 export type RadarShown = 'type' | 'rain' | 'snow';
 export const DEFAULT_SHOWN: RadarShown = 'type';
@@ -99,35 +99,28 @@ export function radarSummary(pin: PinData): WindowSummary {
   };
 }
 
+/** Beside the big word: how old the frame shown is, and the frames kept. */
+export function radarFacts(pin: PinData, now = new Date()): Fact[] {
+  const r = pin.radar;
+  if (!r?.frames.length) return [];
+  const first = r.frames[0]!;
+  return [
+    { label: 'This frame', value: r.time ? formatMinutesAgo(r.time, now) : '–' },
+    { label: 'Frames', value: `${r.frames.length} since ${formatClock(first)}` },
+  ];
+}
+
 export function radarDetails(ctx: DetailContext): Card[] {
   const r = ctx.pin.radar;
-  const time = r?.time ?? null;
-  const value = pointText(r?.point ?? null);
   const point = r && typeof r.point === 'object' ? r.point : null;
-  const cards: Card[] = [{
-    kind: 'headline',
-    value,
-    sentence: time
-      ? `What the radar saw at the pin at ${formatCursorTime(time)}, ${formatMinutesAgo(time, ctx.now)}. Observed, not a forecast.`
-      : 'What the radar saw at the pin. Observed, not a forecast.',
-  }];
-  if (r?.frames.length) {
-    const first = r.frames[0]!, last = r.frames[r.frames.length - 1]!;
-    const minAgo = (t: Date) => String(Math.max(0, Math.round((ctx.now.getTime() - t.getTime()) / 60_000)));
-    cards.push({
-      kind: 'stats', title: 'Frames', meta: 'ECCC radar composite',
-      stats: [
-        { label: 'This frame', value: time ? minAgo(time) : '–', unit: time ? 'min ago' : undefined },
-        { label: 'Newest', value: minAgo(last), unit: 'min ago' },
-        { label: 'Kept', value: String(r.frames.length), sub: `since ${formatCursorTime(first)}` },
-      ],
-    });
-  }
+  // Round 5 (Kaden, Dec 15 2026): what the frame shows and how old it is moved up beside the big word.
+  const cards: Card[] = [];
   if (point?.covered === false) cards.push({ kind: 'status', icon: 'info', text: 'The pin is outside radar range', note: 'Grey areas on the map are beyond the radars’ reach: no radar there is not the same as dry.' });
   cards.push({
     kind: 'status', icon: 'info', text: 'Radar can miss mountain weather',
     note: 'Beams pass over deep valleys and are blocked by ridges, so “nothing seen” is not proof of dry weather, and low snow can be missed. The grey veil shows only where the radars’ range ends.',
   });
+  cards.push({ kind: 'status', icon: 'info', text: 'No elevation chart', note: 'Radar sees one slice of the sky, not each height.' });
   return cards;
 }
 
@@ -154,6 +147,7 @@ export function radarLayer(legendFor: (shown: RadarShown) => ImageLegend, shownN
     summary: (pin) => radarSummary(pin),
     drawChart: (ctx, w, h, pin, start, end) => drawFrames(ctx, w, h, pin, start, end),
     details: (ctx) => radarDetails(ctx),
+    facts: (pin) => radarFacts(pin),
     inView: () => null,
     footer: () => ['ECCC radar composite · 1 km · every 6 min · shown in ECCC’s colours', 'Online only: its source does not allow saving'],
     settings,

@@ -33,9 +33,12 @@ test('temperature details: the standard cards in order, and settings remembered'
   const titles = await d.locator('.card-title').allTextContents();
   expect(titles.slice(0, 2)).toEqual(['FEELS LIKE', 'HEIGHT × TIME']);
   await expect(d.locator('.card-sum .sum-label')).toHaveText(['Feels like', 'Air', 'Wind', 'Humidity']);
-  await expect(d.locator('.card-status')).toContainText('Freeze-thaw');
-  await expect(d.locator('.card-expand summary')).toContainText('Hourly detail');
-  await expect(d.locator('.details-footer')).toContainText(/HRDPS · \d\dZ run, \d+ h old/);
+  // Round 5 board, second pass (Kaden, Dec 15 2026): no freeze-thaw card or hourly table; the next 24 h and
+  // the freezing level sit beside the big number.
+  await expect(page.locator('#facts .hero-fact-label')).toHaveText(['Next 24 h', 'Freezing level']);
+  await expect(d.locator('.card-expand')).toHaveCount(0);
+  // Round 5 board (Kaden, Dec 15 2026): one source line, the model with its grid, then the run and its age.
+  await expect(d.locator('.details-footer')).toContainText(/HRDPS 2\.5 km · .*\d\dZ run · \d+ h old/);
   await expect(d.locator('.details-footer')).toContainText('Corrected to terrain from pressure levels');
   await page.screenshot({ path: 'test-results/screens/m5-temperature-up.png' });
 
@@ -86,4 +89,27 @@ test('precipitation details: totals by elevation, snow ratio and type shown', as
   const saved = await page.evaluate(() => (JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { layerSettings: Record<string, Record<string, unknown>> }).layerSettings.precipitation);
   expect(saved).toEqual({ ratio: '10:1', type: 'rain' });
   expect(errors).toEqual([]);
+});
+
+// Kaden, Dec 15 2026: "as the window slides up some elements will only appear after you let go.
+// Everything should become visible as it is shown." The parts below card down are drawn as the drag starts.
+test('sliding the card up shows its parts while the finger is still down', async ({ page }) => {
+  test.setTimeout(upTo(360_000, 180_000));
+  await page.goto('/?insets=47,34');
+  await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: upTo(360_000) });
+  await expect(page.locator('body')).toHaveAttribute('data-pin', 'ready', { timeout: 60_000 });
+  const handle = (await page.locator('#sheet-handle').boundingBox())!;
+  const x = handle.x + handle.width / 2, y = handle.y + 10;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // A first small step while still over the card, as a finger does, so the card holds the pointer.
+  await page.mouse.move(x, y - 8);
+  await page.mouse.move(x, y - 200, { steps: 8 });
+  await page.mouse.move(x, y - 360, { steps: 8 });
+  // Still held: the sheet is mid-drag, and what it uncovers is already there.
+  await expect(page.locator('#sheet')).toHaveAttribute('data-dragging', 'true');
+  await expect(page.locator('.details .card').first()).toBeVisible();
+  await expect(page.locator('.details .details-footer')).toBeAttached();
+  await page.mouse.up();
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
 });

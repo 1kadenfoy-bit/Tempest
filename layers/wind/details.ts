@@ -3,7 +3,7 @@
 // read at the pin's ground height, at real model hours.
 import { rampColor } from '../../core/color/ramp';
 import { compass, terrainWind, windProfileAt } from '../../core/wind/wind';
-import { formatBearing, formatSpeed, formatWhen, unitLabel } from '../../core/units/format';
+import { formatSpeed, unitLabel } from '../../core/units/format';
 import { PROFILE_LEVELS } from '../../core/vocabulary';
 import type { Card, DetailContext, Setting, ViewSample } from '../contract';
 import { WIND_RANGE, windGradient, windRamp } from './fill';
@@ -65,30 +65,12 @@ function heightTime(ctx: DetailContext, ground: (i: number) => number): Card | n
   };
 }
 
-function hourly(v: PinWind, ctx: DetailContext): Card {
-  const s = ctx.pin.series!;
-  const rows: string[][] = [];
-  v.times.forEach((t, k) => {
-    if (t < ctx.start || t > ctx.end || !Number.isFinite(v.speed[k])) return;
-    const s10 = s.values.wind_speed_10m?.[k] ?? NaN;
-    rows.push([
-      formatWhen(t, ctx.cursor),
-      formatSpeed(v.speed[k]!),
-      formatSpeed(v.gust[k]!),
-      formatBearing(compass(v.dir[k]!), v.dir[k]!),
-      Number.isFinite(s10) ? formatSpeed(s10) : '–',
-    ]);
-  });
-  return { kind: 'expandable', title: 'Hourly detail', caption: 'Speed, gusts and direction by hour', header: ['Time', 'Speed', 'Gusts', 'From', 'Model 10 m'], rows };
-}
-
 export function windDetails(v: PinWind | null, ctx: DetailContext, ground: (i: number) => number = () => 0): Card[] {
   if (!v || ctx.index < 0 || !Number.isFinite(v.speed[ctx.index])) return [];
-  // Round 5 (Kaden, Dec 15 2026): the height × time grid, then the hourly table.
+  // Round 5 (Kaden, Dec 15 2026): the height × time grid.
   const cards: Card[] = [];
   const grid = heightTime(ctx, ground);
   if (grid) cards.push(grid);
-  cards.push(hourly(v, ctx));
   return cards;
 }
 

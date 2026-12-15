@@ -52,23 +52,20 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   // Kaden's Round 5 card (Dec 15 2026): the headline became the big number's chip, and the sun and moon
   // across the sky come before the SUN and MOON times.
   await expect(page.locator('#hero-chip')).toHaveText('Sun down');
+  // Kaden's Round 5 board, second pass (Dec 15 2026): card up is the sum and the sky only; sunrise and
+  // sunset sit beside the big number ("Sun"), the moon's phase under the sky.
   const titles = await d.locator('.card-title').allTextContents();
-  expect(titles.slice(0, 3)).toEqual(['SUN AND MOON IN THE SKY', 'SUN', 'MOON']);
-  // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM, about 8½ hours of daylight
-  // (either clock BC keeps: the times are the place's).
-  const sun = d.locator('.card', { has: page.locator('.card-title', { hasText: /^SUN$/ }) });
-  const values = await sun.locator('.stat-value').allTextContents();
-  expect(minutes(values[0]!)).toBeGreaterThanOrEqual(7 * 60);
-  expect(minutes(values[0]!)).toBeLessThanOrEqual(9 * 60);
-  expect(minutes(values[1]!)).toBeGreaterThanOrEqual(16 * 60);
-  expect(minutes(values[1]!)).toBeLessThanOrEqual(18 * 60);
-  expect(values[2]).toMatch(/^8 h [34]\d min$/);
-  await expect(sun).toContainText('first light');
-  await expect(sun).toContainText('For a flat horizon');
-  // The moon on Nov 28, 2026: four days after the full moon of Nov 24, so waning.
-  const moon = d.locator('.card', { has: page.locator('.card-title', { hasText: /^MOON$/ }) });
-  await expect(moon).toContainText(/Moonrise/);
-  await expect(moon).toContainText(/Waning gibbous|Full moon/);
+  expect(titles).toEqual(['SUN AND MOON IN THE SKY']);
+  // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM (the place's clock).
+  const facts = page.locator('#facts .hero-fact');
+  await expect(facts.locator('.hero-fact-label')).toHaveText(['Clear sky', 'Sun']);
+  const [rise, set] = (await facts.nth(1).locator('.hero-fact-value').textContent())!.split(' – ');
+  expect(minutes(rise!)).toBeGreaterThanOrEqual(7 * 60);
+  expect(minutes(rise!)).toBeLessThanOrEqual(9 * 60);
+  expect(minutes(set!)).toBeGreaterThanOrEqual(16 * 60);
+  expect(minutes(set!)).toBeLessThanOrEqual(18 * 60);
+  // The moon on Nov 28, 2026: four days after the full moon of Nov 24, so shrinking.
+  await expect(d.locator('.card-sky')).toContainText(/Moon · \d+% shrinking/);
   // Kaden, Dec 13, 2026: the "Higher up and on snow" warning gave way to the corrected UV and its breakdown,
   // which show only with UV (the recorded weather has no GFS files); at night there is no breakdown.
   await expect(d).not.toContainText('PREDICTED UV');

@@ -15,7 +15,7 @@ test.describe('a place in Switzerland', () => {
     await expect(page.locator('body')).toHaveAttribute('data-pin', /pending|ready/, { timeout: 60_000 });
     // The time bar names the zone the time is read in.
     await expect(page.locator('#cursor-time')).toHaveText(new RegExp(`${CLOCK.source}.* CES?T$`), { timeout: 60_000 });
-    await expect(page.locator('#subject-time')).toHaveText(/ CES?T$/);
+    // (Kaden's Round 5 board, Dec 15 2026: card up has no subject line repeating the time, so only the time bar is read.)
     // The week strip counts days in Zurich: today's box starts at Zurich midnight, not Pacific.
     const todayStart = await page.evaluate(() => document.getElementById('week-days')!.dataset.today!);
     const zurichMidnight = await page.evaluate((iso) => {

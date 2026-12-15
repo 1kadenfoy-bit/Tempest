@@ -68,7 +68,10 @@ map.on('idle', () => void applyIconGrey(map, S.settings.theme()));
   return map;
 }
 export const fitPadding = () => {
-  S.map.setPadding({ top: 0, bottom: S.sheet?.collapsedHeight() ?? 320, left: 0, right: 0 });
+  // A card of its own (Routes) sets the view's bottom; the weather card keeps the v8 card's, so the
+  // centre does not move as the Round 5 card grows and shrinks (Dec 15 2026).
+  const sheet = S.sheet;
+  S.map.setPadding({ top: 0, bottom: sheet ? (S.active.ownCard ? sheet.collapsedHeight() : sheet.mapBottom()) : 320, left: 0, right: 0 });
 };
 
 // Terrain switches: the map's settings decide (app/map/map-settings.ts), including the panel's hillshade and contour switches.

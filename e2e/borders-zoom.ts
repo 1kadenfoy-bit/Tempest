@@ -52,10 +52,12 @@ export function zoomTest(id: 'temperature' | 'wind' | 'precipitation', name: str
       await expect(page.locator('#chart-status')).not.toHaveText(/busy|not available|did not load/);
       const on = (await body(page, 'borderOnScreen')).split('|').filter(Boolean);
       if (z <= 3) {
-        // The map above the sheet reaches past HRDPS: the line is on screen, each side named with its grid
-        // (at zoom 3.5 to 4 it runs under the sheet or the map's credits: only HRDPS shows).
-        expect(on, `border at zoom ${z}`).toContain('HRDPS 2.5 km');
-        expect(on.length, `both sides named at zoom ${z}`).toBeGreaterThan(1);
+        // The map reaches past HRDPS: the line is drawn, each side named with its grid. Kaden's Round 5 card
+        // (Dec 15 2026) stands taller than the v8 card while the map's centre stays where it was, so at zoom 3
+        // the line can run under the card; whether it shows above it is checked with the top bar below.
+        const drawn = (await body(page, 'border')).split('|').filter(Boolean);
+        expect(drawn, `border at zoom ${z}`).toContain('HRDPS 2.5 km');
+        expect(drawn.length, `both sides named at zoom ${z}`).toBeGreaterThan(1);
       }
       // The top bar says "beyond the line" exactly when a line shows above the sheet and the credits.
       if (on.length) await expect(page.locator('#run-age')).toContainText('beyond the line');
