@@ -190,6 +190,7 @@ const IN_CHECKER: Checker = { box: pinBox(0.12, 0.07), cols: 8, rows: 6 };
  * squares' middles and none in the dry ones, and the globe's colour in each
  * square matches the flat map's.
  */
+const WET = 75;
 function checkChecker(c: Checker, flat: Shot, globe: Shot, atLeast: number) {
   expect(globe.readout, 'the same value under the pin').toBe(flat.readout);
   let seen = 0;
@@ -200,8 +201,12 @@ function checkChecker(c: Checker, flat: Shot, globe: Shot, atLeast: number) {
     if (!fc || !fb || !gc || !gb) return;
     seen++;
     const w = wet(c, i, j);
-    if (w !== far(fc, fb) > 24) wrong.push(`square ${i},${j}: flat ${w ? 'dry' : 'wet'}`);
-    if (w !== far(gc, gb) > 24) wrong.push(`square ${i},${j}: globe ${w ? 'dry' : 'wet'} (${gc.join()} over ${gb.join()})`);
+    // Wet is more than 75 levels from the bare map (24 until Dec 15, 2026). Kaden's Classic radar colours
+    // (that day) make the lightest steps bright, so the blend a few px into a dry square's middle, which the
+    // old ramp's near-background low end hid, now reads up to about 60 levels (most on the globe, at the
+    // snow rows' edge); a wet square reads 90 or more. 75 sits between the two.
+    if (w !== far(fc, fb) > WET) wrong.push(`square ${i},${j}: flat ${w ? 'dry' : 'wet'}`);
+    if (w !== far(gc, gb) > WET) wrong.push(`square ${i},${j}: globe ${w ? 'dry' : 'wet'} (${gc.join()} over ${gb.join()})`);
     if (w && far(fc, gc) > 16) wrong.push(`square ${i},${j}: flat ${fc.join()}, globe ${gc.join()}`);
   });
   expect(seen, 'squares on screen on both maps').toBeGreaterThanOrEqual(atLeast);
@@ -239,7 +244,7 @@ test('globe, 2D: a checkerboard of rain zoomed out to the ball sits on its squar
     const [c, b] = [ball.colours[k], ball.bare[k]];
     if (!c || !b) return;
     seen++;
-    expect(far(c, b) > 24, `square ${i},${j} on the ball`).toBe(wet(BALL_CHECKER, i, j));
+    expect(far(c, b) > WET, `square ${i},${j} on the ball`).toBe(wet(BALL_CHECKER, i, j));
   });
   expect(seen, 'squares on the ball').toBeGreaterThanOrEqual(20);
   expect(errors).toEqual([]);

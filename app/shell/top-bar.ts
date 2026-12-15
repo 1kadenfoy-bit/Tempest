@@ -6,7 +6,6 @@ import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
 import { formatRunAge, runAgeHours } from '../../core/time/run-age';
 import { segmentAt } from '../../core/time/timeline';
-import { DEFAULT_BIN_HOURS } from '../../core/time/bins';
 import type { Hero } from '../../layers/contract';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { avalanche } from '../../layers/avalanche';
@@ -84,7 +83,8 @@ export function showLayer() {
     ...(S.active.bars ? { bars: (start: Date, end: Date, binHours: number) => S.active.bars?.(app.pinData(), start, end, binHours, app.settingsFor(S.active)) ?? null } : {}),
     hero: () => heroNow(),
     bin: {
-      get: () => Number(S.prefs.layerSettings[S.active.id]?.bin) || DEFAULT_BIN_HOURS,
+      // A layer with no bar size of its own takes the one nearest the span chosen before bar sizes.
+      get: () => Number(S.prefs.layerSettings[S.active.id]?.bin) || undefined,
       set: (h: number) => app.setLayerSetting(S.active, 'bin', String(h)),
     },
   });

@@ -20,8 +20,8 @@ export function precipGradient(type: PrecipType): string {
   return stepGradient(p[type].dark);
 }
 
-/** Light amounts let the map show through a little: 70% at the cutoff, full from the third step (1 mm/h). */
-export const PRECIP_ALPHA = { from: 0.7, full: 0.4 };
+/** Light amounts let the map show through: 40% at the cutoff, full from the third step (1 mm/h). */
+export const PRECIP_ALPHA = { from: 0.4, full: 0.4 };
 /** Overall strength of the fill, so terrain shading reads through at any rate. */
 export const PRECIP_OPACITY = 0.78;
 

@@ -793,6 +793,9 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .hero-number { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
 .hero-value { font: 600 44px var(--font-display); line-height: 48px; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
 .hero-unit { font: 500 16px var(--font-display); color: var(--ink-2); }
+.hero[data-word='true'] { flex: 0 1 auto; min-width: 0; max-width: 45%; }
+.hero[data-word='true'] .hero-number { white-space: normal; }
+.hero[data-word='true'] .hero-value { font: 600 20px var(--font-display); line-height: 24px; letter-spacing: 0; }
 /* Beside the number: its chip, then the window's facts (label over value), divided from it by a line. */
 .hero-side { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .hero:not([data-empty='true']) + .hero-side { padding-left: 12px; border-left: 1px solid var(--stroke); }
@@ -808,7 +811,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .hero-side .summary-half:has(.summary-main:empty):has(.summary-sub:empty) { display: none; }
 /* The bars carry their numbers over them. Every layer's chart has the same height. */
 .chart-block { height: auto; }
-.chart { height: 90px; }
+.chart { height: 62px; }
 .chart[data-bars='true'] { background: transparent; }
 .chart[data-bars='true'] .chart-past { display: none; }
 .chart[data-bars='true'] + .chart-axis { margin-top: 0; }

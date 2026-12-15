@@ -26,7 +26,7 @@ export interface ScrubberLayer {
   /** The card's big number now; without it the hero stays empty. */
   hero?(): Hero | null;
   /** The layer's bar size in hours (remembered per layer, Kaden Dec 15 2026). */
-  bin?: { get(): number; set(hours: number): void } | undefined;
+  bin?: { get(): number | undefined; set(hours: number): void } | undefined;
 }
 
 const H = 3_600_000;
@@ -94,6 +94,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
     }
     $('hero').dataset.empty = String(!hero);
+    // A word in place of a number ("Nothing seen") is set smaller, so it fits beside the facts.
+    $('hero').dataset.word = String(Boolean(hero && !/\d/.test(hero.value)));
   };
 
   const render = () => {

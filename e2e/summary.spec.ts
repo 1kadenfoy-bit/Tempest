@@ -87,7 +87,9 @@ test('dragging the shared time line moves the app’s one cursor', async ({ page
   await expect(win(page)).toBeHidden();
   // The map and sheet are left at that hour.
   await expect(page.locator('#cursor-time')).toHaveText(moved!);
-  await expect(page.locator('#window-label')).toHaveText('24 h');
+  // The sheet takes the bar size nearest that span: 1 h bars (16 across, Kaden's Round 5 card, Dec 15 2026;
+  // until then the sheet's window read "24 h").
+  await expect(page.getByRole('button', { name: 'Bars of 1 h' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('settings add and remove a layer, remembered after a reload', async ({ page }) => {

@@ -72,7 +72,7 @@ test('precipitation details: totals by elevation, snow ratio and type shown', as
   // with its type chip (card down) and three rows of bars by height, each with its total.
   await expect(page.locator('#hero-chip')).toContainText(/^(Dry|Rain|Snow|Mixed)$/);
   await expect(d.locator('.card-title').first()).toHaveText('BY HEIGHT × TIME');
-  await expect(d.locator('.hb-name')).toHaveText(['Alpine', 'Mid', 'Base']);
+  await expect(d.locator('.hb-name')).toHaveText([/^Alpine · /, /^Mid · /, /^Base · /]);
   await expect(d.locator('.details-footer')).toContainText('Snow ratio Kuchera');
   await page.screenshot({ path: 'test-results/screens/m5-precipitation-up.png' });
 

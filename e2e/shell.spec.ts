@@ -182,17 +182,19 @@ test('one cursor: drag the chart, Now, play', async ({ page }) => {
   await page.click('#play-button');
 });
 
-test('window control sets the chart span and the week box together', async ({ page }) => {
+// Kaden's Round 5 card (Dec 15 2026): the window menu became the bar-size picker. Every bar keeps its
+// width, so 1 h bars show a third of the time 3 h bars do, and the week box follows.
+test('bar-size picker sets the chart span and the week box together', async ({ page }) => {
   await page.goto(HOME);
   await ready(page);
+  await expect(page.getByRole('button', { name: 'Bars of 3 h' })).toHaveAttribute('aria-pressed', 'true');
   const wide = (await box(page, '#week-box')).width;
-  await page.click('#window-button');
-  await page.getByRole('dialog', { name: 'Window' }).getByRole('button', { name: '24 h' }).click();
-  await expect(page.locator('#window-label')).toHaveText('24 h');
-  await expect.poll(async () => Math.abs((await box(page, '#week-box')).width - wide / 2), { timeout: 5_000 }).toBeLessThan(5);
+  await page.getByRole('button', { name: 'Bars of 1 h' }).click();
+  await expect(page.getByRole('button', { name: 'Bars of 1 h' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => Math.abs((await box(page, '#week-box')).width - wide / 3), { timeout: 5_000 }).toBeLessThan(5);
   await page.reload();
   await ready(page);
-  await expect(page.locator('#window-label')).toHaveText('24 h');
+  await expect(page.getByRole('button', { name: 'Bars of 1 h' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the map panel has no phone tests button (Kaden, Nov 22)', async ({ page }) => {
