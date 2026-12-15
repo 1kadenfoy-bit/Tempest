@@ -88,6 +88,18 @@ the old wording moves to "Changed".
 40. (Dec 5) The top bar **names both sources** where there is a border ("HRDPS · GDPS beyond the line"), and says what is true when a source picked by hand does not cover the view ("this view reaches outside HRDPS"; never "the forecast service is busy" for a place a model does not cover). The details footer and the In view line name the source or sources.
 41. (Dec 5) A **pin on water** uses the height of that water: sea level on the sea (no terrain tile there), the lake's own surface on a lake. It never waits for a height. Kaden: "the pin should just use the elevation of that body of water".
 
+## The weather card, Round 5 (Dec 15)
+
+From Kaden's Round 5 mockups (Design canvas, Dec 15 2026), built into the app the same day.
+
+42. (Dec 15) **The card is always the same; it just shows more as it is pulled up.** Card down is exactly the top of card up: time and Now/Play, the place and the bar-size picker, the big number, the bars, the legend. The week strip sits just under the fold and shows once the card is pulled up.
+43. (Dec 15) **One big hero value** at the pin and cursor, with a chip under it ("Feels like −4°", "Gust 76 km/h", "Dry", the danger name). The window facts sit beside it.
+44. (Dec 15) **Bar charts, not lines.** Each bar is one bar size of time (1, 3 or 6 h, picked per layer and remembered), from low to high in the layer's colours, with a white average tick and its value above it (the current bar bold, past bars dimmed). Every bar has **the same width on every layer**: a bigger bar size shows more time, never wider bars (16 bars on a phone: 6 h bars show 4 days). Bars start on the place's midnight. Bars nearly touch: the gap is 18% of a bar, at least 3 px, rounded ends. Radar keeps its own frame chart and has no picker.
+45. (Dec 15) **Calculated values are shown as a sum**: the base value, plus each factor, equals the total (Temperature: Air + Wind + Humidity = Feels like; Sun: Model + Height + Snow = Corrected UV), placed under the bars.
+46. (Dec 15) **Height × time grids** when pulled up: Y = height from the region's valleys to its peaks (Peak, Mid, Valley marked), X = the same bars as the chart, cells in the layer's colours with the value inside, tap a cell for its value. The pin's row is outlined (no pin line). Temperature draws only the freezing line; Wind draws direction arrows on top, all pointing downwind, no threshold line. Precipitation uses three small bar rows (Alpine, Mid, Base) with amounts on each bar and the row's total.
+47. (Dec 15) **Sun** pulled up shows the sun and moon across the sky (height over the day). **Avalanche** shows the danger table with the days as columns and the bands as rows, in Avalanche Canada's own colours and names.
+48. (Dec 15) **The forecast summary** shows one row per layer, for the pin only: the layer's value in a box on the left, its bars to the right on one shared time line.
+
 ## Changed
 
 - Rule 33 was: "(Dec 3) There is a condition layer called **Map**: it shows just the map data (terrain or satellite, in its own colours), with no weather. It takes the place of an on/off switch for the condition layer." until Dec 12, 2026 (Kaden: the Routes layer is all that's needed, the Map layer is redundant).

@@ -12,6 +12,7 @@ export type SheetState = 'tucked' | 'collapsed' | 'up';
 export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s: SheetState) => void) {
   const scroll = sheet.querySelector<HTMLElement>('.sheet-scroll')!;
   const scrubber = sheet.querySelector<HTMLElement>('.sheet-scrubber')!;
+  const legend = sheet.querySelector<HTMLElement>('#legend-row')!;
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;height:var(--bottom-inset)';
   document.body.append(probe);
@@ -21,8 +22,10 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   const visibleHeights = () => {
     const inset = probe.offsetHeight;
     const handleH = handle.offsetHeight;
-    // Measured from the sheet's top (the sheet is the scrubber's offset parent).
-    const top = scrubber.offsetTop + scrubber.offsetHeight;
+    // Measured from the sheet's top (the offset parent of the scrubber and its rows). Card down ends
+    // at the legend; the week strip under it shows once the card is pulled up (Kaden, Dec 15 2026:
+    // the card is always the same, it shows more as it is pulled up).
+    const top = legend.offsetParent ? legend.offsetTop + legend.offsetHeight : scrubber.offsetTop + scrubber.offsetHeight;
     // v8 leaves 9 px of room under the legend (320 px tall at one line).
     return { collapsed: Math.round(top + 9 + inset), tucked: Math.round(handleH + 8 + inset) };
   };

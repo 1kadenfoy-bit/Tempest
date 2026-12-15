@@ -76,3 +76,31 @@ export function tokenGradient(t: TokenRamp): string {
   const stops = (t.valueStops as [number, number][]).map(([, pos], i) => `${t.dark[i]} ${(pos * 100).toFixed(1)}%`);
   return `linear-gradient(90deg, ${stops.join(', ')})`;
 }
+
+/**
+ * A stepped ramp (precipitation's classic radar colours, Dec 15 2026): each
+ * colour holds from its value up to the next value, with a hard edge between.
+ * Built as a continuous ramp with each colour twice, so the same lookup strips
+ * draw it.
+ */
+export function steppedRamp(values: readonly number[], colors: readonly string[], cutoff?: number): Ramp {
+  const n = colors.length;
+  const last = 2 * n - 1;
+  const stops: [number, number][] = [];
+  const doubled: string[] = [];
+  colors.forEach((c, k) => {
+    doubled.push(c, c);
+    const from = values[k]!;
+    const to = values[k + 1];
+    stops.push([from, (2 * k) / last]);
+    // The colour holds to just under the next value; the last one holds to the top.
+    stops.push([to === undefined ? from + 1e-6 : to - 1e-6, (2 * k + 1) / last]);
+  });
+  return { valueStops: stops, colors: doubled, ...(cutoff !== undefined ? { cutoff } : {}) };
+}
+
+/** CSS gradient with hard edges, each colour an equal share: a stepped ramp's legend. */
+export function stepGradient(colors: readonly string[], angle = '90deg'): string {
+  const n = colors.length;
+  return `linear-gradient(${angle}, ${colors.map((c, k) => `${c} ${((k / n) * 100).toFixed(1)}%, ${c} ${(((k + 1) / n) * 100).toFixed(1)}%`).join(', ')})`;
+}

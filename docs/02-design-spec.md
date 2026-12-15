@@ -17,7 +17,7 @@ The whole app is one full-screen map with a small fixed shell on top. There are 
 | Top bar | 16 px from the sides, 8 px below the status bar, 56 px tall | Alert badge, layer name with model age under it, model button, search |
 | Pin and readout | On the map | Always present. One-line readout from the current layer |
 | Thumb buttons | Right edge, above the sheet, 56 px round | Locate-me, then map layers |
-| Bottom sheet | Bottom, 20 px top radius | Collapsed: time, window, layer chart, week strip, legend. Pulled up: details for the pin |
+| Bottom sheet | Bottom, 20 px top radius | Collapsed (Round 5, Dec 15 2026): time, place and bar size, big number, bars, legend; the week strip shows once pulled up. Pulled up: details for the pin |
 
 Design principles, from the Tokens board:
 

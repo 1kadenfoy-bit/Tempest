@@ -1,0 +1,123 @@
+// The card's bar chart (Kaden, Dec 15 2026, Round 5 of the card redesign),
+// drawn the same way for every layer: one bar per bar size, a small gap
+// between bars, the low-to-high span coloured from the layer's ramp, a white
+// tick for the average, and the bar's number written over it. The bar the
+// cursor is in is bold; bars in the past fade.
+import type { Bars } from '../../layers/contract';
+import { css } from './dom';
+
+/** The room over the bars for their numbers, and for wind arrows when shown. */
+const NUMBERS = 14;
+const ARROWS = 14;
+
+export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b: Bars, start: Date, end: Date, cursor: Date, now: Date): void {
+  const span = end.getTime() - start.getTime();
+  const x = (t: Date) => ((t.getTime() - start.getTime()) / span) * w;
+  const top = NUMBERS + (b.arrows ? ARROWS : 0) + 2;
+  const bottom = h - 4;
+  const range = b.max - b.min || 1;
+  const y = (v: number) => bottom - ((Math.min(Math.max(v, b.min), b.max) - b.min) / range) * (bottom - top);
+  const ink = css('--ink') || '#F2F4F6';
+  const ink2 = css('--ink-2') || '#A9B2BC';
+  const sheet = css('--sheet') || '#11151A';
+
+  if (b.guide !== undefined && b.guide > b.min && b.guide < b.max) {
+    ctx.save();
+    ctx.strokeStyle = ink2;
+    ctx.globalAlpha = 0.5;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(0, Math.round(y(b.guide)) + 0.5);
+    ctx.lineTo(w, Math.round(y(b.guide)) + 0.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (b.empty && b.bins.every((x) => x.hi <= b.min)) {
+    ctx.fillStyle = ink2;
+    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Left of the needle, which sits mid-chart.
+    ctx.fillText(b.empty, w / 4, h / 2);
+  }
+
+  b.bins.forEach((bin, k) => {
+    const x0 = x(bin.start), x1 = x(bin.end);
+    const slot = x1 - x0;
+    const gap = Math.max(3, slot * 0.18);
+    const bw = slot - gap;
+    const bx = x0 + gap / 2;
+    if (bx + bw < 0 || bx > w) return;
+    const past = bin.end <= now;
+    const current = cursor >= bin.start && cursor < bin.end;
+    ctx.globalAlpha = past ? 0.45 : 1;
+    if (bin.ghost !== undefined && bin.ghost > b.min) {
+      const gy = y(bin.ghost);
+      ctx.save();
+      ctx.strokeStyle = ink;
+      ctx.globalAlpha *= 0.4;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.roundRect(bx + 0.5, gy + 0.5, bw - 1, Math.max(1, y(b.min) - gy - 1), 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    let barTop = y(bin.hi);
+    const empty = bin.hi <= b.min && bin.lo <= b.min;
+    if (!empty) {
+      let y0 = y(bin.lo), y1 = y(bin.hi);
+      // A bar is never thinner than 6 px, so a steady value still shows.
+      if (y0 - y1 < 6) { const m = (y0 + y1) / 2; y0 = m + 3; y1 = m - 3; }
+      barTop = y1;
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, bin.colorLo);
+      g.addColorStop(1, bin.colorHi);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(bx, y1, bw, y0 - y1, Math.min(3, bw / 3));
+      ctx.fill();
+      if (bin.avg !== undefined && Number.isFinite(bin.avg)) {
+        const ay = Math.min(y0 - 2, Math.max(y1 + 2, y(bin.avg)));
+        ctx.fillStyle = sheet;
+        ctx.fillRect(bx, ay - 2, bw, 4);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(bx + 1, ay - 1, bw - 2, 2);
+      }
+    }
+    if (bin.label) {
+      ctx.font = `${current ? 700 : 500} ${current ? 10 : 9}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = current ? ink : ink2;
+      const ly = Math.max(NUMBERS - 1 + (b.arrows ? ARROWS : 0), (empty ? bottom : barTop) - 2);
+      ctx.fillText(bin.label, bx + bw / 2, ly);
+    }
+    const a = b.arrows?.[k];
+    if (a !== undefined && Number.isFinite(a)) drawArrow(ctx, bx + bw / 2, 8, a, ink2);
+    ctx.globalAlpha = 1;
+  });
+}
+
+/** A small arrow pointing where the wind blows (it comes from `from` degrees). */
+export function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, from: number, color: string, len = 5) {
+  const a = ((from + 180) * Math.PI) / 180;
+  const ux = Math.sin(a), uy = -Math.cos(a);
+  const tx = cx + ux * len, ty = cy + uy * len;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - ux * len, cy - uy * len);
+  ctx.lineTo(tx - ux * 2, ty - uy * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(tx - ux * 4 - uy * 3, ty - uy * 4 + ux * 3);
+  ctx.lineTo(tx - ux * 4 + uy * 3, ty - uy * 4 - ux * 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}

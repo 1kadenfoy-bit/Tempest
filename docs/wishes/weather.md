@@ -22,6 +22,10 @@ the old wording moves to "Changed".
 4. (Dec 13) With the **Sun layer**, the pin has **rays toward where the sun rises and sets, and where it is now; the same for the moon**. They can be switched off (the layer's settings: "Sun and moon directions at the pin").
 5. (Dec 13) The **Sun layer's map shows either the model's UV or the corrected UV**. At a chosen place the details show **the model's value, a separate value for each factor (height, snow), and the total, the predicted UV**. Snow comes from the models' snow depth, placed on the terrain by a local snow line.
 
+## Precipitation colours (Dec 15)
+
+6. (Dec 15) **Precipitation uses the Classic radar colours**, in six hard steps at 0.1, 0.5, 1, 2, 4 and 6+ mm/h: rain green to yellow to red to purple, snow light to deep blue and violet, mixed in pinks (`design/tokens.json`). The radar layer's pictures are ECCC's own and keep their colours.
+
 ## Changed
 
-_Nothing yet._
+- Precipitation colours were continuous ramps (rain blue, mixed orange, snow purple) until Dec 15, 2026 (rule 6).

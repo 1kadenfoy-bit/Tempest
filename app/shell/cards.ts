@@ -7,6 +7,7 @@ import { formatAxisTime, formatElevation } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { icons } from './icons';
 import { canvasBox, css, el } from './dom';
+import { renderDangerTable, renderHeightBars, renderHeightTime, renderSky, renderSum } from './cards-grid';
 
 const H = 3_600_000;
 
@@ -273,5 +274,15 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
     }
     case 'later':
       return el('div', 'card card-later', c.text);
+    case 'sum':
+      return renderSum(c);
+    case 'height-time':
+      return renderHeightTime(c);
+    case 'height-bars':
+      return renderHeightBars(c);
+    case 'sky':
+      return renderSky(c);
+    case 'danger-table':
+      return renderDangerTable(c);
   }
 }

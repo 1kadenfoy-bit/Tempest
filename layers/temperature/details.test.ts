@@ -33,36 +33,33 @@ describe('temperature details trace to the series', () => {
   const cards = temperature.details(ctx);
   const atPin = (i: number) => -0.0065 * (1180 - 1000) + 4 * Math.sin(((i - 9) / 24) * 2 * Math.PI);
 
-  it('headline is the temperature at the pin’s height at the cursor', () => {
-    const h = cards[0]!;
-    expect(h.kind).toBe('headline');
-    if (h.kind === 'headline') expect(h.value).toBe(`${Math.round(atPin(12)) < 0 ? '−' : ''}${Math.abs(Math.round(atPin(12))) || 0} °C`);
+  // Round 5 (Kaden, Dec 15 2026): the headline, TODAY stats and BY ELEVATION
+  // cards were replaced by the hero number, the feels-like sum and the
+  // height × time grid. These checks trace those to the series instead.
+  it('the hero is the temperature at the pin’s height at the cursor', () => {
+    const h = temperature.hero!(ctx.pin, 12, {})!;
+    expect(h.value).toBe(`${Math.round(atPin(12)) < 0 ? '−' : ''}${Math.abs(Math.round(atPin(12))) || 0}`);
+    expect(h.unit).toBe('°C');
   });
 
-  it('TODAY low and high are the series’ extremes at the pin, with their hours', () => {
-    const st = cards[1]!;
-    if (st.kind !== 'stats') throw new Error('no stats');
-    const temps = s.times.map((_, i) => atPin(i));
-    const lo = temps.indexOf(Math.min(...temps));
-    const hi = temps.indexOf(Math.max(...temps));
-    const fmt = (v: number) => Math.round(v);
-    expect(st.stats[0]!.value).toContain(String(Math.abs(fmt(temps[lo]!))));
-    expect(st.stats[1]!.value).toContain(String(Math.abs(fmt(temps[hi]!))));
-    expect(lo).toBe(3); // the swing's lowest hour
-    expect(hi).toBe(15); // and its highest
+  it('the feels-like sum adds up: air plus each factor is the total', () => {
+    const sum = cards.find((c) => c.kind === 'sum');
+    if (!sum || sum.kind !== 'sum') throw new Error('no sum');
+    const n = (x: string) => Number(x.replace('−', '-').replace('°', '').replace('+', ''));
+    expect(n(sum.base.text)).toBe(Math.round(atPin(12)) || 0);
+    expect(n(sum.base.text) + sum.factors.reduce((a, f) => a + n(f.text), 0)).toBe(n(sum.total.text));
   });
 
-  it('freezing level is where the cursor hour’s profile crosses 0 °C', () => {
-    const st = cards[1]!;
-    if (st.kind !== 'stats') throw new Error('no stats');
-    const expected = 1000 + atPin(12) / 0.0065 + 180; // 0 °C height for that hour
-    expect(Number(st.stats[2]!.value.replace(',', ''))).toBeCloseTo(Math.round(expected / 10) * 10, -1);
-  });
-
-  it('BY ELEVATION puts the pin on its own profile', () => {
-    const be = cards.find((c) => c.kind === 'value-elevation');
-    if (!be || be.kind !== 'value-elevation') throw new Error('no profile card');
-    expect(be.you.elevation).toBe(1180);
-    expect(be.you.value).toBeCloseTo(atPin(12), 5);
+  it('the height × time grid outlines the pin’s row, and its freezing line is where the profile crosses 0 °C', () => {
+    const g = cards.find((c) => c.kind === 'height-time');
+    if (!g || g.kind !== 'height-time') throw new Error('no grid');
+    expect(Math.abs(g.heights[g.pinRow]! - 1180)).toBeLessThanOrEqual(200);
+    const col = g.times.findIndex((t, k) => t <= s.times[12]! && (g.times[k + 1] ?? new Date(8.64e15)) > s.times[12]!);
+    expect(col).toBeGreaterThanOrEqual(0);
+    // The line is the bar's average freezing level: between the lowest and highest of its hours.
+    const fl = g.lines![0]!.heights[col]!;
+    const hours = [-2, -1, 0, 1, 2].map((d) => 1000 + atPin(12 + d) / 0.0065 + 180);
+    expect(fl).toBeGreaterThan(Math.min(...hours) - 60);
+    expect(fl).toBeLessThan(Math.max(...hours) + 60);
   });
 });

@@ -6,6 +6,8 @@ import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
 import { formatRunAge, runAgeHours } from '../../core/time/run-age';
 import { segmentAt } from '../../core/time/timeline';
+import { DEFAULT_BIN_HOURS } from '../../core/time/bins';
+import type { Hero } from '../../layers/contract';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
@@ -51,6 +53,22 @@ export function nextText(dueMs: number, now = Date.now()): string {
   return `late ≈ ${Math.max(1, Math.round(-min / 60))} h`;
 }
 
+/**
+ * The card's big number: the layer's own, or its readout split into number
+ * and unit, with the readout's note as the chip.
+ */
+function heroNow(): Hero | null {
+  if (!S.pin?.get()) return null;
+  const pin = app.pinData();
+  const i = app.seriesIndex();
+  const settings = app.settingsFor(S.active);
+  if (S.active.hero) return S.active.hero(pin, i, settings);
+  const r = S.active.readout(pin, i, settings);
+  if (!r.value || r.value === '…' || r.value === '–') return null;
+  const m = /^([−+-]?[\d.,]+)\s*(.*)$/.exec(r.value);
+  return { value: m ? m[1]! : r.value, unit: m ? m[2]! : '', chip: r.note ? { text: r.note, color: 'var(--ink-2)' } : undefined };
+}
+
 /** Point the shell's slots at the active layer. */
 export function showLayer() {
   $('layer-name').textContent = S.active.title;
@@ -63,6 +81,12 @@ export function showLayer() {
     summary: (start, c, end) => S.active.summary(app.pinData(), start, c, end, app.settingsFor(S.active)),
     ...(weekDay ? { weekDay: (a: Date, b: Date) => weekDay(app.pinData(), a, b) } : {}),
     frames: S.active.frames,
+    ...(S.active.bars ? { bars: (start: Date, end: Date, binHours: number) => S.active.bars?.(app.pinData(), start, end, binHours, app.settingsFor(S.active)) ?? null } : {}),
+    hero: () => heroNow(),
+    bin: {
+      get: () => Number(S.prefs.layerSettings[S.active.id]?.bin) || DEFAULT_BIN_HOURS,
+      set: (h: number) => app.setLayerSetting(S.active, 'bin', String(h)),
+    },
   });
   // The source button is always shown, even where there is one source (radar names ECCC).
   $('model-pill').hidden = false;

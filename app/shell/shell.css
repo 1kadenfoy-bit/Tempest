@@ -772,3 +772,80 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .method-terms { display: grid; grid-template-columns: minmax(44px, max-content) 1fr; column-gap: 12px; row-gap: 4px; margin: 0; }
 .method-terms dt { font: 500 14px var(--font-display); line-height: 18px; white-space: nowrap; }
 .method-terms dd { margin: 0; font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
+
+/* ---- The card (Kaden, Dec 15 2026, Round 5 of the card redesign) ----
+   Card down is the top of card up: time, place with the bar size, the big
+   number with its chip and the window's facts, the bars, the legend. Every
+   row has a fixed height so card down is as tall on every layer, and as tall
+   as before the redesign (v8: 320 px at one legend line), so the map keeps
+   the same room above it. */
+.time-row { height: 36px; }
+.place-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-controls); height: 32px; }
+.place-row .place { flex: 1 1 auto; min-width: 0; font: var(--type-secondary); }
+.place-row .place span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.bin-picker { flex: 0 0 auto; grid-auto-columns: 40px; gap: 2px; padding: 2px; border-radius: 10px; border: none; background: var(--fill-control); }
+.bin-picker button { height: 28px; border-radius: 8px; font: 500 12px var(--font-body); color: var(--ink-2); padding: 0; }
+.bin-picker button[aria-pressed='true'] { background: var(--ink); color: var(--surface); }
+.bin-picker[hidden] { display: none; }
+.window-row { height: 56px; min-height: 0; align-items: center; gap: 12px; }
+.hero { flex: 0 0 auto; display: flex; align-items: center; }
+.hero[data-empty='true'] { display: none; }
+.hero-number { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.hero-value { font: 600 44px var(--font-display); line-height: 48px; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
+.hero-unit { font: 500 16px var(--font-display); color: var(--ink-2); }
+/* Beside the number: its chip, then the window's facts (label over value), divided from it by a line. */
+.hero-side { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.hero:not([data-empty='true']) + .hero-side { padding-left: 12px; border-left: 1px solid var(--stroke); }
+.hero-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 9px 0 7px; border-radius: 10px; background: var(--fill-control); font: 500 12px var(--font-body); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hero-chip[hidden] { display: none; }
+.hero-chip-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.hero-side .window-summary { flex: 0 0 auto; gap: 10px; }
+.hero-side .summary-half { align-items: flex-start; text-align: left; flex-direction: column-reverse; }
+.hero-side .summary-half + .summary-half { border-left: none; }
+.hero-side .summary-main { align-items: flex-start; flex-direction: row; gap: 4px; font: 600 14px var(--font-display); line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-side .summary-main > span { overflow: hidden; text-overflow: ellipsis; }
+.hero-side .summary-sub { font: var(--type-caption); line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-side .summary-half:has(.summary-main:empty):has(.summary-sub:empty) { display: none; }
+/* The bars carry their numbers over them. Every layer's chart has the same height. */
+.chart-block { height: auto; }
+.chart { height: 90px; }
+.chart[data-bars='true'] { background: transparent; }
+.chart[data-bars='true'] .chart-past { display: none; }
+.chart[data-bars='true'] + .chart-axis { margin-top: 0; }
+
+/* Round 5 pulled-up parts: the sum, the height × time grid, the bars per height. */
+.sum-row { display: flex; align-items: flex-start; gap: 4px; }
+.sum-cell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sum-box { width: 100%; height: 32px; box-sizing: border-box; border-radius: 8px; display: flex; align-items: center; justify-content: center; font: 600 15px var(--font-display); white-space: nowrap; }
+.sum-total, .sum-base { background: var(--sum-color); color: #11151A; }
+.sum-total { outline: 2px solid var(--ink); outline-offset: 1px; }
+.sum-factor { border: 1px dashed var(--stroke-strong); }
+.sum-label { font: var(--type-micro); font-weight: 400; color: var(--ink-2); white-space: nowrap; }
+.sum-op { flex: 0 0 auto; height: 32px; display: flex; align-items: center; font: 500 14px var(--font-body); color: var(--ink-2); }
+.grid-wrap { position: relative; }
+.grid-tip { position: absolute; transform: translateX(-50%); padding: 4px 8px; border-radius: 10px; background: var(--sheet); border: 1px solid var(--stroke-strong); font: 600 11px var(--font-body); white-space: nowrap; pointer-events: none; }
+.grid-tip[hidden] { display: none; }
+.grid-axis { position: relative; height: 14px; font: var(--type-micro); font-weight: 400; color: var(--ink-2); }
+.grid-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.grid-legend { margin-top: 4px; }
+.hb-row { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; margin: 0 -6px; border-radius: 8px; border: 1.6px solid transparent; }
+.hb-row.hb-pin { border-color: var(--ink); background: var(--fill-control); }
+.hb-head { display: flex; justify-content: space-between; align-items: baseline; font: 400 11px var(--font-body); color: var(--ink-2); }
+.hb-head b { color: var(--ink); font-weight: 600; }
+.hb-total b { font: 600 13px var(--font-display); color: var(--ink); }
+.sky-key { display: flex; gap: 14px; font: var(--type-caption); color: var(--ink-2); }
+.sky-key-item { display: inline-flex; align-items: center; gap: 6px; }
+.sky-swatch-sun { width: 14px; height: 3px; border-radius: 2px; }
+.sky-swatch-moon { width: 14px; height: 0; border-top: 2px dotted var(--ink); }
+.danger-body { display: flex; align-items: center; gap: 10px; }
+.danger-body svg { flex: 0 0 auto; }
+.danger-table { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; align-items: center; }
+.danger-day { font: var(--type-caption); color: var(--ink-2); text-align: center; }
+.danger-day.current { color: var(--ink); font-weight: 600; }
+.danger-band { font: var(--type-caption); color: var(--ink-2); white-space: nowrap; padding-right: 4px; }
+.danger-cell { height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; overflow: hidden; opacity: 0.85; }
+.danger-cell b { font: 600 13px var(--font-display); }
+.danger-cell.current { opacity: 1; outline: 2px solid var(--ink); outline-offset: -2px; }
+.danger-name { font: 600 10px var(--font-body); overflow: hidden; text-overflow: ellipsis; }
+/* The week strip sits under the card-down part: it shows once the card is pulled up. */
+.sheet:not([data-state='up']) .week { visibility: hidden; }

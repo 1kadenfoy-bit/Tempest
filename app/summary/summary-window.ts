@@ -12,8 +12,10 @@
 import './summary.css';
 import type { TimeCursor } from '../../core/time/cursor';
 import { WINDOW_OPTIONS, dayStart, windowRange } from '../../core/time/window';
-import { formatAxisTime, formatCursorTime, formatRelative, formatSpan } from '../../core/units/format';
-import type { LayerSlots, PinData, WindowSummary } from '../../layers/contract';
+import { formatAxisTime, formatCursorTime, formatRelative } from '../../core/units/format';
+import { barsFor, binForSpan } from '../../core/time/bins';
+import type { Hero, LayerSlots, PinData } from '../../layers/contract';
+import { drawBars } from '../shell/bars';
 import { icons } from '../shell/icons';
 import { closePanel, openPanel } from '../shell/panel';
 import { el, fitCanvas } from '../shell/dom';
@@ -52,8 +54,10 @@ interface Strip {
   layer: LayerSlots;
   root: HTMLElement;
   value: HTMLElement;
+  num: HTMLElement;
+  unit: HTMLElement;
   note: HTMLElement;
-  summary: HTMLElement;
+  dot: HTMLElement;
   chart: HTMLElement;
   canvas: HTMLCanvasElement;
   past: HTMLElement;
@@ -86,18 +90,25 @@ export function setupSummaryWindow(deps: SummaryWindowDeps) {
 
   // ---- Building ---------------------------------------------------------
 
+  /**
+   * One row per layer (Kaden's Round 5, Dec 15 2026): the layer's value now in
+   * a box on the left, and its bars on the shared time line to the right.
+   */
   function buildStrip(layer: LayerSlots): Strip {
     const root = el('section', 'summary-strip');
     root.dataset.layer = layer.id;
     root.setAttribute('aria-label', layer.title);
-    const head = el('div', 'strip-head');
+    const box = el('div', 'strip-box');
     const title = el('span', 'card-title', layer.title.toUpperCase());
-    const readout = el('span', 'strip-readout');
     const value = el('strong', 'strip-value');
+    const num = el('span', 'strip-num');
+    const unit = el('span', 'strip-unit');
+    value.append(num, unit);
+    const chip = el('span', 'strip-chip');
+    const dot = el('span', 'strip-dot');
     const note = el('span', 'strip-note');
-    readout.append(value, note);
-    head.append(title, readout);
-    const summary = el('div', 'window-summary strip-summary');
+    chip.append(dot, note);
+    box.append(title, value, chip);
     const chart = el('div', 'chart summary-chart');
     chart.setAttribute('aria-label', `${layer.chartLabel} Drag to move through time.`);
     const past = el('div', 'chart-past');
@@ -107,8 +118,8 @@ export function setupSummaryWindow(deps: SummaryWindowDeps) {
     const status = el('div', 'chart-status');
     chart.append(past, canvas, now, needle, status);
     dragToMove(chart);
-    root.append(head, summary, chart);
-    return { layer, root, value, note, summary, chart, canvas, past, now, status };
+    root.append(box, chart);
+    return { layer, root, value, num, unit, note, dot, chart, canvas, past, now, status };
   }
 
   /** Drag a strip: the data moves under the fixed needle, as on the sheet's chart. */
@@ -167,34 +178,23 @@ export function setupSummaryWindow(deps: SummaryWindowDeps) {
 
   // ---- Drawing ----------------------------------------------------------
 
-  function summaryLines(target: HTMLElement, sum: WindowSummary, start: Date, end: Date, t: Date) {
-    const now = new Date();
-    const half = formatSpan(deps.windowHours() / 2);
-    const atNow = Math.abs(t.getTime() - now.getTime()) < 60 * 60_000;
-    const halfEl = (lines: string[], label: string) => {
-      const h = el('div', 'summary-half');
-      const main = el('span', 'summary-main');
-      main.append(...lines.map((x) => el('span', '', x)));
-      h.append(main, el('span', 'summary-sub', label));
-      return h;
-    };
-    target.dataset.kind = sum.kind;
-    if (sum.kind === 'whole') { target.replaceChildren(halfEl(sum.lines, sum.label)); return; }
-    // The same labels as the sheet's window row.
-    const dataStart = cursor.first ? new Date(cursor.first.getTime() - H) : start;
-    const dataEnd = cursor.last ?? end;
-    const before = start < dataStart ? `Since ${formatCursorTime(dataStart)}` : atNow ? `Last ${half}` : `${half} before`;
-    const after = end > dataEnd ? `Until ${formatCursorTime(dataEnd)}` : atNow ? `Next ${half}` : `${half} after`;
-    target.replaceChildren(halfEl(sum.before, sum.beforeNote ? `${before} · ${sum.beforeNote}` : before), halfEl(sum.after, after));
+  /** The layer's value at the cursor: its hero, or its readout split into number and unit. */
+  function heroOf(l: LayerSlots, pin: PinData, i: number, settings: Record<string, string | boolean>): Hero | null {
+    if (l.hero) return l.hero(pin, i, settings);
+    const r = l.readout(pin, i, settings);
+    const m = /^([−+-]?[\d.,]+)\s*(.*)$/.exec(r.value);
+    return { value: m ? m[1]! : r.value, unit: m ? m[2]! : '', chip: r.note ? { text: r.note, color: '' } : undefined };
   }
 
   function drawStrip(s: Strip, pin: PinData, i: number, start: Date, end: Date, t: Date) {
     const settings = deps.settingsFor(s.layer);
     const status = deps.status(s.layer);
-    const r = s.layer.readout(pin, i, settings);
-    s.value.textContent = status ? '' : r.value;
-    s.note.textContent = status ? '' : r.note ?? '';
-    summaryLines(s.summary, status ? { kind: 'whole', lines: [], label: '' } : s.layer.summary(pin, start, t, end, settings), start, end, t);
+    const hero = status ? null : heroOf(s.layer, pin, i, settings);
+    s.num.textContent = hero?.value ?? '';
+    s.unit.textContent = hero?.unit ?? '';
+    s.note.textContent = hero?.chip?.text ?? '';
+    s.dot.style.background = hero?.chip?.color ?? '';
+    s.dot.hidden = !hero?.chip?.color;
     s.status.textContent = status;
     s.root.dataset.state = status ? 'waiting' : 'ready';
     const w = s.chart.clientWidth, h = s.chart.clientHeight;
@@ -202,7 +202,13 @@ export function setupSummaryWindow(deps: SummaryWindowDeps) {
     if (ctx) {
       // Each draw starts from the canvas's own settings (as the sheet's chart, app/shell/scrubber.ts).
       ctx.save();
-      if (!status) s.layer.drawChart(ctx, w, h, pin, start, end);
+      if (!status) {
+        const bin = binForSpan(deps.windowHours(), barsFor(w));
+        const bars = s.layer.bars?.(pin, start, end, bin, settings) ?? null;
+        s.chart.dataset.bars = String(!!bars);
+        if (bars) drawBars(ctx, w, h, bars, start, end, t, new Date());
+        else s.layer.drawChart(ctx, w, h, pin, start, end);
+      }
       ctx.restore();
     }
     const span = end.getTime() - start.getTime();
