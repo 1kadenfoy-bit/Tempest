@@ -196,7 +196,7 @@ test('a new run arriving while the app is open never mixes two runs, and the age
   const fresh = await freshApp(browser, weather, r1, world, await page.evaluate(() => Date.now()));
   expect(after, 'exactly what an app opened on the new run shows').toEqual(fresh.readings);
   await expect(page.locator('.details-footer')).toHaveText(fresh.footer ?? '');
-  await expect(page.locator('.details-footer')).toContainText(`${r2.toISOString().slice(11, 13)}Z run, ${after.age}`);
+  await expect(page.locator('.details-footer')).toContainText(`${r2.toISOString().slice(11, 13)}Z run · ${after.age}`); // Round 5 source line (Kaden, Dec 15 2026)
   expect(await page.evaluate(() => (window as unknown as { mixes: string[] }).mixes), 'a readout from one run with the age of another').toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -47,15 +47,18 @@ test('model menu: only fitting models, info card, switching changes everything t
     return p.layerModels.precipitation;
   });
   expect(reach).toBe('gdps');
-  // Dragging the week strip to its end reaches beyond the 3.5 days RDPS would give. The week strip shows
-  // once the card is pulled up (Kaden's Round 5 card, Dec 15 2026).
-  await page.click('#sheet-handle');
-  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
-  const wk = (await page.locator('#week').boundingBox())!;
-  await page.mouse.click(wk.x + wk.width - 4, wk.y + wk.height / 2);
+  // Moving the time far enough reaches beyond the 3.5 days RDPS would give. Kaden's Round 5 card (Dec 15
+  // 2026) has no week strip: 6 h bars show four days, and dragging the chart moves on through time.
+  await page.getByRole('button', { name: 'Bars of 6 h' }).click();
+  const chart = (await page.locator('#chart').boundingBox())!;
+  for (let k = 0; k < 3; k++) {
+    await page.mouse.move(chart.x + chart.width - 8, chart.y + chart.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(chart.x + 8, chart.y + chart.height / 2, { steps: 12 });
+    await page.mouse.up();
+  }
   await expect(page.locator('#cursor-note')).toHaveText(/in ([4-9]|1\d) d/);
   expect(await page.textContent('#run-age')).not.toBe('');
-  await page.click('#sheet-handle');
   void before;
 
   // Temperature: ECMWF IFS has no height data. Before Dec 5 it was not offered; now every model is

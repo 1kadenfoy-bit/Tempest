@@ -3,17 +3,11 @@
 // cell, read at the pin's ground height, at real model hours.
 import { rampColor } from '../../core/color/ramp';
 import { gridHeights } from '../../core/elevation/grid';
-import { dewPoint } from '../../core/temperature/feels-like';
 import { freezingLevels, terrainTemperatures } from '../../core/temperature/profile';
 import { timeBins } from '../../core/time/bins';
-import { crossings as rawCrossings, type Crossing } from '../../core/time/crossings';
-import { isDaylight } from '../../core/time/sun';
-import { formatDegrees, formatSpeed, formatTemp, formatTempNumber, formatTempSigned, formatWhen, tempValue, unitLabel } from '../../core/units/format';
+import { formatDegrees, formatTemp, formatTempNumber, formatTempSigned, tempValue, unitLabel } from '../../core/units/format';
 import type { Card, DetailContext, Setting, ViewSample } from '../contract';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
-
-/** Crossings to the nearest hour: they are "about", from hourly model steps. */
-const crossings = (...a: Parameters<typeof rawCrossings>): Crossing[] => rawCrossings(...a).map((c) => ({ ...c, time: new Date(Math.round(c.time.getTime() / 3_600_000) * 3_600_000) }));
 
 export interface PinValues { times: Date[]; temp: number[]; feels: number[]; kind: string[]; freezing: (number | null)[] }
 
@@ -75,54 +69,14 @@ function heightTime(ctx: DetailContext): Card | null {
   };
 }
 
-function freezeThaw(v: PinValues, ctx: DetailContext): Card {
-  const s = ctx.pin.series!;
-  const cross = crossings(v.times, v.temp, 0).filter((c) => c.time >= ctx.start && c.time <= ctx.end);
-  if (!cross.length) {
-    const t = v.temp[ctx.index]!;
-    return { kind: 'status', icon: 'snowflake', text: `Freeze-thaw: none in this window · ${t < 0 ? 'below' : 'above'} ${formatTemp(0)} throughout the model’s hours here` };
-  }
-  const text = cross.map((c, n) => `${c.dir}${n === cross.length - 1 && c.time > ctx.now ? ' about' : ''} ${formatWhen(c.time, n ? cross[n - 1]!.time : ctx.start)}`).join(', ');
-  // A refreeze at night after a thaw of 3 hours or more: a crust is likely.
-  let note: string | undefined;
-  cross.forEach((c, n) => {
-    const prev = cross[n - 1];
-    const thawHours = prev && prev.dir === 'up' ? (c.time.getTime() - prev.time.getTime()) / 3_600_000 : 0;
-    if (c.dir === 'down' && !isDaylight(c.time, s.lat, s.lon) && thawHours >= 3) note = 'Snow surface likely crusted overnight';
-  });
-  return { kind: 'status', icon: 'snowflake', text: `Freeze-thaw: crossed ${formatTemp(0)} ${text}`, note };
-}
-
-function hourly(v: PinValues, ctx: DetailContext): Card {
-  const s = ctx.pin.series!;
-  const rows: string[][] = [];
-  v.times.forEach((t, k) => {
-    if (t < ctx.start || t > ctx.end || !Number.isFinite(v.temp[k])) return;
-    const t2 = s.values.temperature_2m?.[k] ?? NaN;
-    const rh = s.values.relative_humidity_2m?.[k] ?? NaN;
-    const wind = s.values.wind_speed_10m?.[k] ?? NaN;
-    const kind = v.kind[k] === 'air' ? '' : ` ${v.kind[k]}`;
-    rows.push([
-      formatWhen(t, ctx.cursor),
-      formatTemp(v.temp[k]!),
-      `${formatTempNumber(v.feels[k]!)}${kind}`,
-      Number.isFinite(rh) ? `${Math.round(rh)}%` : '–',
-      Number.isFinite(t2) && Number.isFinite(rh) ? formatDegrees(dewPoint(t2, rh), false) : '–',
-      Number.isFinite(wind) ? formatSpeed(wind) : '–',
-    ]);
-  });
-  return { kind: 'expandable', title: 'Hourly detail', caption: 'Humidity, dew point, feels-like index and the wind it used', header: ['Time', 'Air', 'Feels', 'Humidity', 'Dew point', 'Wind 10 m'], rows };
-}
-
 export function temperatureDetails(v: PinValues | null, ctx: DetailContext): Card[] {
   if (!v || ctx.index < 0 || !Number.isFinite(v.temp[ctx.index])) return [];
-  // Round 5 (Kaden, Dec 15 2026): the sum under the bars, the height × time grid, freeze-thaw and the hourly table.
+  // Round 5 (Kaden, Dec 15 2026): the sum under the bars, then the height × time grid.
   const cards: Card[] = [];
   const sum = feelsSum(v, ctx.index);
   if (sum) cards.push(sum);
   const grid = heightTime(ctx);
   if (grid) cards.push(grid);
-  cards.push(freezeThaw(v, ctx), hourly(v, ctx));
   return cards;
 }
 

@@ -73,6 +73,9 @@ export interface Hero {
   chip?: { text: string; color: string } | undefined;
 }
 
+/** A labelled fact beside the big number ("Freezing level" over "850 m"). */
+export interface Fact { label: string; value: string }
+
 /**
  * One bar of the card's bar chart: the time it covers, the low and high it
  * spans (a total starts at 0), an optional average tick, the number written
@@ -104,6 +107,8 @@ export interface Bars {
   arrows?: number[] | undefined;
   /** Said on the chart when no bar has a height ("Dry through this window"). */
   empty?: string | undefined;
+  /** The line under the chart saying what a bar shows ("Each bar: 3 h, low to high · white tick = average"). */
+  caption?: string | undefined;
 }
 
 export interface LayerSlots extends DetailSlots {
@@ -123,6 +128,17 @@ export interface LayerSlots extends DetailSlots {
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date): void;
   /** The card's big number at step i (Round 5 card); without it the shell shows the readout. */
   hero?(pin: PinData, i: number, settings: Record<string, string | boolean>): Hero | null;
+  /** Issued by the day (Avalanche): the card's time row names the day. */
+  daily?: boolean;
+  /** The bar sizes the card's picker offers, when not the usual 1, 3 and 6 h. */
+  binOptions?: readonly number[];
+  /** The two facts beside the big number, at step i and across the chart's window (Round 5 card). */
+  facts?(pin: PinData, i: number, start: Date, end: Date, settings: Record<string, string | boolean>): Fact[];
+  /**
+   * What card down shows in place of the time chart (Avalanche: the danger
+   * table, as issued). The shell draws it like a details card.
+   */
+  peek?(ctx: DetailContext): Card | null;
   /**
    * The card's bar chart (Round 5 card): one bar per `binHours` across the
    * window. The shell draws it, so every layer's bars look alike. Without it
@@ -282,7 +298,33 @@ export type Card =
       kind: 'danger-table'; title: string; meta?: string | undefined;
       days: { label: string; current: boolean }[];
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
+      /** A line under the table: who issued it, when, and until when. */
+      note?: string | undefined;
     }
+  | {
+      /**
+       * One avalanche problem as Avalanche Canada lays it out (Kaden, Dec 15
+       * 2026): its four questions (what elevation, which slopes, the chances,
+       * the expected size) and the forecaster's comment. Words as issued.
+       */
+      kind: 'avy-problem'; number: number; name: string;
+      /** The bands it applies in, as issued ("Alpine", "Treeline", "Below Treeline"). */
+      elevations: string[];
+      /** The aspects, as issued ("N", "NE" …). */
+      aspects: string[];
+      likelihood: string | null;
+      size: { min: string; max: string } | null;
+      /** The comment, as the issuer's HTML. */
+      html: string;
+    }
+  | {
+      /** The issuer's own words: HTML, or a list of lines, shown as issued. */
+      kind: 'issued'; title: string; meta?: string | undefined;
+      html?: string | undefined; items?: string[] | undefined;
+      /** Collapsed behind its title (long summaries). */
+      folded?: boolean | undefined;
+    }
+  | { kind: 'link'; text: string; href: string; note?: string | undefined }
   | { kind: 'status'; icon: 'snowflake' | 'info' | 'shift' | 'calm'; text: string; note?: string | undefined }
   | { kind: 'expandable'; title: string; caption: string; header: string[]; rows: string[][] }
   | { kind: 'later'; text: string };

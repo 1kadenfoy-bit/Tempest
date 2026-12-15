@@ -9,10 +9,12 @@
 // lines.
 export type SheetState = 'tucked' | 'collapsed' | 'up';
 
+/** The map's view ends this far above the screen's bottom inset (px): the v8 card's height. */
+const MAP_BOTTOM = 286;
+
 export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s: SheetState) => void) {
   const scroll = sheet.querySelector<HTMLElement>('.sheet-scroll')!;
   const scrubber = sheet.querySelector<HTMLElement>('.sheet-scrubber')!;
-  const legend = sheet.querySelector<HTMLElement>('#legend-row')!;
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;height:var(--bottom-inset)';
   document.body.append(probe);
@@ -22,10 +24,9 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   const visibleHeights = () => {
     const inset = probe.offsetHeight;
     const handleH = handle.offsetHeight;
-    // Measured from the sheet's top (the offset parent of the scrubber and its rows). Card down ends
-    // at the legend; the week strip under it shows once the card is pulled up (Kaden, Dec 15 2026:
-    // the card is always the same, it shows more as it is pulled up).
-    const top = legend.offsetParent ? legend.offsetTop + legend.offsetHeight : scrubber.offsetTop + scrubber.offsetHeight;
+    // Measured from the sheet's top (the sheet is the scrubber's offset parent): card down is the
+    // scrubber, the top of card up (Kaden's Round 5 board, Dec 15 2026).
+    const top = scrubber.offsetTop + scrubber.offsetHeight;
     // v8 leaves 9 px of room under the legend (320 px tall at one line).
     return { collapsed: Math.round(top + 9 + inset), tucked: Math.round(handleH + 8 + inset) };
   };
@@ -117,7 +118,11 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     if (!moved && Math.abs(dy) < 6) return;
     // Elsewhere on the sheet, only a clearly vertical drag moves it.
     if (!moved && Math.abs(e.clientX - startX) > Math.abs(dy)) { dragging = false; return; }
-    if (!moved) sheet.setPointerCapture(pointerId);
+    if (!moved) {
+      sheet.setPointerCapture(pointerId);
+      // What the card shows below the fold is drawn now, so it is there as it slides into view.
+      sheet.dispatchEvent(new CustomEvent('sheet-drag-start'));
+    }
     moved = true;
     sheet.dataset.dragging = 'true';
     const offset = Math.min(offsetFor('tucked'), Math.max(0, startOffset + dy));
@@ -157,8 +162,14 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   return {
     set,
     get: () => state,
-    /** Visible height of the collapsed sheet, for the map's centre. */
+    /** Visible height of the collapsed sheet. */
     collapsedHeight: () => visibleHeights().collapsed,
+    /**
+     * The bottom of the map's view, for its centre: the weather card's first
+     * height (the v8 card, 320 px with the artboard's insets), so the centre
+     * stays put while cards of different heights come and go.
+     */
+    mapBottom: () => MAP_BOTTOM + probe.offsetHeight,
     place,
   };
 }

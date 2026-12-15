@@ -21,6 +21,16 @@ export function windowRange(cursor: Date, hours: number): { start: Date; end: Da
   return { start: new Date(cursor.getTime() - half), end: new Date(cursor.getTime() + half) };
 }
 
+/**
+ * The card's chart window (Kaden's Round 5 board, Dec 15 2026): a short look
+ * back, then mostly what is coming. The needle sits a sixth of the way in.
+ */
+export const CARD_LOOKBACK = 1 / 6;
+export function cardRange(cursor: Date, hours: number): { start: Date; end: Date } {
+  const before = hours * CARD_LOOKBACK * H;
+  return { start: new Date(cursor.getTime() - before), end: new Date(cursor.getTime() - before + hours * H) };
+}
+
 /** Start of the calendar day holding t in the place's zone, as a UTC instant. */
 export function dayStart(t: Date, timeZone: string = placeZone()): Date {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t);

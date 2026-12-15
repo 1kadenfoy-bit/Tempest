@@ -137,7 +137,9 @@ test('ATES: the round button, outlines, zones on demand, taps', async ({ page, c
   await expect(page.locator('#legend-row .legend-ates')).toContainText('Challenging');
   await expect(page.locator('#legend-row .legend-ates')).toContainText('Complex');
   // The danger fill fades under the zones; the danger outlines stay.
-  expect(await page.evaluate(() => JSON.stringify((window as unknown as W).tempestMap.getPaintProperty('avy-fill', 'fill-opacity')))).toContain('0.12');
+  // Kaden, Dec 15 2026: the danger is now painted on the slopes by band (whole-region fill only zoomed out),
+  // so the slopes are what fade under the zones.
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as W).tempestMap.getPaintProperty('avy-slopes', 'raster-opacity')))).toContain('0.12');
   await page.screenshot({ path: `${SHOTS}/zones.png` });
 
   // A tap on a complex zone: the class and its meaning, as published.

@@ -7,11 +7,11 @@
 // from the shell's existing parts.
 import { moonAltitude, moonDay, moonPhase, sunAltitude, sunDay, SUN_HORIZON } from '../../core/sun/astro';
 import { UV_STOPS, uvCategory, uvPosition } from '../../core/sun/uv';
-import { pinBreakdown, sunState, uvIndexAt, uvShown, uvValue, type SunState } from '../../core/sun/state';
+import { pinBreakdown, sunState, uvIndexAt, uvShown, type SunState } from '../../core/sun/state';
 import { dayStart } from '../../core/time/window';
-import { formatClock, formatCursorTime, formatHoursMinutes, formatTimeRange, formatUvIndex } from '../../core/units/format';
+import { formatClock, formatCursorTime, formatTimeRange, formatUvIndex } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
-import type { Bars, Card, DetailContext, Hero, LayerSlots, Readout, Setting, Stat, WindowSummary } from '../contract';
+import type { Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { uvColor, uvGradient } from './fill';
 
@@ -204,7 +204,25 @@ export function bars(start: Date, end: Date, binHours: number, settings: Record<
     return { start: b.start, end: b.end, lo: 0, hi: hi < 0.05 ? 0 : hi, label: hi < 0.05 ? '' : formatUvIndex(hi), colorLo: shade(hi), colorHi: shade(hi), ...(ghost !== undefined && ghost >= 0.05 && !clear ? { ghost } : {}) };
   });
   if (!bins.length) return null;
-  return { bins, min: 0, max: Math.max(3, ...bins.map((b) => Math.max(b.hi, b.ghost ?? 0))) * 1.08, empty: 'No UV through this window' };
+  return {
+    bins, min: 0, max: Math.max(3, ...bins.map((b) => Math.max(b.hi, b.ghost ?? 0))) * 1.08, empty: 'No UV through this window',
+    caption: binHours === 1 ? 'Each bar: UV in that hour' + (clear ? '' : ' · dashed box = what a clear sky would give') : `Each bar: highest UV in ${binHours} h` + (clear ? '' : ' · dashed box = clear sky'),
+  };
+}
+
+/** Beside the big number: what a clear sky would give now, and the sun's day. */
+export function facts(settings: Record<string, string | boolean>): Fact[] {
+  const s = sunState();
+  const p = pinAt(s);
+  const t = s.cursor;
+  if (!p || !t) return [];
+  const c = isDark(t, p.lat, p.lon) ? null : uvShown(s, uvIndexAt(s.series, t), true, correctedOn(settings));
+  const day = dayAt(t, p.lat, p.lon);
+  const rise = day.sun.rise, set = day.sun.set;
+  return [
+    { label: 'Clear sky', value: c === null ? '–' : formatUvIndex(c) },
+    { label: 'Sun', value: rise && set ? `${formatClock(rise)} – ${formatClock(set)}` : rise ? `up ${formatClock(rise)}` : set ? `down ${formatClock(set)}` : '–' },
+  ];
 }
 
 /** The card's big number: the UV at the pin now, with its category in the chip. */
@@ -216,7 +234,10 @@ export function hero(settings: Record<string, string | boolean>): Hero | null {
   if (isDark(t, p.lat, p.lon)) return { value: '0', unit: 'UV', chip: { text: 'Sun down', color: 'var(--ink-2)' } };
   const v = uvShown(s, uvIndexAt(s.series, t), clearOn(settings), correctedOn(settings));
   if (v === null) return null;
-  return { value: formatUvIndex(v), unit: 'UV', chip: { text: uvCategory(v).name, color: shade(v) } };
+  // Say when clouds take a good part of what a clear sky would give.
+  const c = clearOn(settings) ? null : uvShown(s, uvIndexAt(s.series, t), true, correctedOn(settings));
+  const cloudy = c !== null && c >= 0.5 && v < c * 0.75;
+  return { value: formatUvIndex(v), unit: 'UV', chip: { text: `${uvCategory(v).name}${cloudy ? ' · cloudy' : ''}`, color: shade(v) } };
 }
 
 /**
@@ -262,29 +283,6 @@ function skyCard(t: Date, lat: number, lon: number): Card {
   };
 }
 
-const clock = (d: Date | null, none: string) => (d ? formatClock(d) : none);
-
-function sunStats(day: ReturnType<typeof dayAt>): Stat[] {
-  const { sun } = day;
-  const none = sun.allDay === 'up' ? 'Up all day' : sun.allDay === 'down' ? 'Not today' : '–';
-  return [
-    { label: 'Sunrise', value: clock(sun.rise, none), sub: sun.firstLight ? `first light ${formatClock(sun.firstLight)}` : undefined },
-    { label: 'Sunset', value: clock(sun.set, none), sub: sun.lastLight ? `last light ${formatClock(sun.lastLight)}` : undefined },
-    { label: 'Daylight', value: formatHoursMinutes(sun.daylightHours), sub: `sun at most ${Math.max(0, Math.round(sun.noonAltitude))}° up, ${formatClock(sun.noon)}` },
-  ];
-}
-
-function moonStats(day: ReturnType<typeof dayAt>, t: Date): Stat[] {
-  const { moon } = day;
-  const none = moon.allDay === 'up' ? 'Up all day' : moon.allDay === 'down' ? 'Not today' : 'Not today';
-  const ph = moonPhase(t);
-  return [
-    { label: 'Moonrise', value: clock(moon.rise, none) },
-    { label: 'Moonset', value: clock(moon.set, none) },
-    { label: 'Moon', value: `${Math.round(ph.lit * 100)}%`, unit: 'lit', sub: ph.name },
-  ];
-}
-
 /** The snow around the pin, as a sentence's end. */
 
 /** The pin's corrected UV, one factor at a time (Kaden, Dec 13, 2026). */
@@ -296,11 +294,9 @@ export function details(ctx: DetailContext): Card[] {
   const fix = correctedOn(ctx.settings);
   const cards: Card[] = [];
   if (!p) return [{ kind: 'status', icon: 'info', text: 'Place a pin to see the sun and the moon there' }];
-  const day = dayAt(t, p.lat, p.lon);
   const ser = s.series;
   const i = uvIndexAt(ser, t);
   const v = uvShown(s, i, clear, fix);
-  const runText = s.run ? `the ${String(s.run.getUTCHours()).padStart(2, '0')}Z run of ${s.source?.short ?? 'GFS'}` : (s.source?.short ?? 'GFS');
   // Round 5 (Kaden, Dec 15 2026): the sum under the bars, then the sun and moon in the sky.
   if (!isDark(t, p.lat, p.lon) && v !== null && fix) {
     const card = sumCard(s, i, clear);
@@ -309,17 +305,8 @@ export function details(ctx: DetailContext): Card[] {
     cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No UV value for ${formatCursorTime(t)}` : 'Loading the UV at the pin…') });
   }
   cards.push(skyCard(t, p.lat, p.lon));
-  cards.push({ kind: 'stats', title: 'SUN', meta: formatCursorTime(day.start).split(' ')[0], stats: sunStats(day), note: 'For a flat horizon. In a valley the sun shows later and leaves earlier behind the ridges.' });
-  cards.push({ kind: 'stats', title: 'MOON', meta: formatCursorTime(day.start).split(' ')[0], stats: moonStats(day, t) });
-  if (ser) {
-    const rows = ser.times.flatMap((x, k) => (x >= ctx.start && x <= ctx.end && !isDark(x, p.lat, p.lon)
-      ? [[formatCursorTime(x), fmt(uvShown(s, k, false, true)), fmt(uvValue(ser, k)), fmt(uvValue(ser, k, true))]] : []));
-    if (rows.length) cards.push({ kind: 'expandable', title: 'Hour by hour', caption: `UV index at the pin, daylight hours, from ${runText}: corrected for height and snow, and the model’s own with clouds and for a clear sky`, header: ['Hour', 'Corrected', 'Model', 'Clear sky'], rows });
-  }
   return cards;
 }
-
-const fmt = (v: number | null) => (v === null ? '–' : formatUvIndex(v));
 
 /** In view: the highest UV on screen, and where. */
 export function inView(nameAt: (lon: number, lat: number) => string | null): string | null {
@@ -355,6 +342,8 @@ export const sun: LayerSlots = {
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),
   bars: (_pin, start, end, binHours, settings) => bars(start, end, binHours, settings),
   hero: (_pin, _i, settings) => hero(settings),
+  facts: (_pin, _i, _start, _end, settings) => facts(settings),
+  binOptions: [1, 3],
   details,
   inView: (view) => inView(view.nameAt),
   footer: (ctx) => footer(ctx.now),

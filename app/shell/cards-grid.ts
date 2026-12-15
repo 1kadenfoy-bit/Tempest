@@ -346,7 +346,7 @@ export function renderSky(c: Extract<Card, { kind: 'sky' }>): HTMLElement {
 /** The mountain with its three bands, and the bands by day, as the avalanche bulletin gives them. */
 export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): HTMLElement {
   const card = el('div', 'card card-danger');
-  card.append(head(c.title, c.meta));
+  if (c.title || c.meta) card.append(head(c.title, c.meta));
   const body = el('div', 'danger-body');
   const cur = Math.max(0, c.days.findIndex((d) => d.current));
   // The mountain: three stacked bands of a triangle, alpine on top.
@@ -393,5 +393,6 @@ export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): H
   }
   body.append(svg, table);
   card.append(body);
+  if (c.note) card.append(el('span', 'danger-note', c.note));
   return card;
 }

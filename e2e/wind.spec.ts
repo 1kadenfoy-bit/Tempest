@@ -75,7 +75,9 @@ test('wind: terrain fill, streaks that pause, readout, chart, cards, settings', 
   await page.click('#sheet-handle');
   const details = page.locator('.details');
   await expect(details.locator('.card-title').first()).toHaveText('HEIGHT × TIME');
-  await expect(details.locator('.card-expand summary')).toContainText('Hourly detail');
+  // Kaden's Round 5 board, second pass (Dec 15 2026): no hourly table; Lulls and From sit beside the big number.
+  await expect(page.locator('#facts .hero-fact-label')).toHaveText(['Lulls', 'From']);
+  await expect(details.locator('.card-expand')).toHaveCount(0);
   await expect(details).toContainText('At the terrain, from 10 m wind and pressure levels');
   await page.screenshot({ path: 'test-results/screens/m7-wind-up.png' });
 

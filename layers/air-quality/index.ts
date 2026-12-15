@@ -9,7 +9,7 @@ import { airIndex, airState, airValue, aqhiForecastAt, type AirState } from '../
 import { fireTitle, firesNear } from '../../core/air/fires';
 import { formatConcentration, formatCursorTime, formatDateTime, formatDistance, formatTimeRange, formatWhen } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
-import type { Bars, Card, DetailContext, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
+import type { Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { airColor, airGradient } from './fill';
 
@@ -31,7 +31,6 @@ export const SETTINGS: Setting[] = [
 
 /** What the numbers are, in words. */
 const what = (s: AirState) => (s.source?.variable === 'pm2_5_smoke' ? 'smoke' : 'PM2.5');
-const whatLong = (s: AirState) => (s.source?.variable === 'pm2_5_smoke' ? 'Wildfire smoke (PM2.5) near the ground' : 'Fine particles (PM2.5) near the ground, from every source');
 
 export function legend(doc: Document): HTMLElement {
   const el = doc.createElement('div');
@@ -102,7 +101,31 @@ export function bars(start: Date, end: Date, binHours: number): Bars | null {
   if (!bins.length) return null;
   // Under ECCC's lowest step the map draws nothing: the chart says so in words.
   if (Math.max(...bins.map((b) => b.hi)) < PM25_STOPS[0]!.value) return { bins: [], min: 0, max: 1, empty: `No ${what(airState())} above 1 µg/m³` };
-  return { bins, min: 0, max: Math.max(35, ...bins.map((b) => b.hi)) * 1.08, empty: `No ${what(airState())} above 1 µg/m³` };
+  return {
+    bins, min: 0, max: Math.max(35, ...bins.map((b) => b.hi)) * 1.08, empty: `No ${what(airState())} above 1 µg/m³`,
+    caption: `Each bar: lowest to highest ${airState().source?.variable === 'pm2_5_smoke' ? 'smoke' : 'PM2.5'} in ${binHours} h · tick = average`,
+  };
+}
+
+/**
+ * Beside the big number: ECCC's forecast AQHI at the nearest station for
+ * this hour (as issued), and the wildfires burning near the pin.
+ */
+export function facts(now: Date): Fact[] {
+  const s = airState();
+  const t = s.cursor;
+  const a = s.aqhi;
+  const at = a && a !== 'error' && a !== 'outside' ? aqhiForecastAt(a.forecast, t) : null;
+  const sh = at ? aqhiShown(at.value) : null;
+  let fires = '–';
+  if (s.firesShown && s.firesCovered && s.fires && s.pin && t) {
+    const n = firesNear(s.fires.list, s.pin, t, now, NEAR_KM).length;
+    fires = n ? `${n} within ${formatDistance(NEAR_KM, undefined, true)}` : 'None nearby';
+  }
+  return [
+    { label: 'AQHI', value: sh ? `${sh.text} · ${sh.risk}` : '–' },
+    { label: 'Wildfires', value: fires },
+  ];
 }
 
 /** The card's big number: PM2.5 at the pin now, with what it is in the chip. */
@@ -226,34 +249,10 @@ export function details(ctx: DetailContext): Card[] {
   const i = airIndex(ser, t);
   const v = airValue(ser, i);
   // Round 5 (Kaden, Dec 15 2026): the number and its bars are in the card above; the details keep what is issued.
-  if (v === null) {
-    cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No ${what(s)} value for ${formatCursorTime(t)}` : 'Loading the values at the pin…') });
-  } else {
-    const seg = ser?.segments?.find((x) => t >= x.from && t <= x.to);
-    const run = seg?.run ?? s.run;
-    const from = s.source.model + (run && s.source.id === 'eccc' ? ` ${String(run.getUTCHours()).padStart(2, '0')}Z run${seg?.kind === 'earlier' ? ' (an earlier run)' : ''}` : '');
-    cards.push({ kind: 'status', icon: 'info', text: `${formatConcentration(v)} from ${from} (${s.source.gridKm} km cells)`, note: 'A model forecast, not a measurement.' });
-  }
+  // The value, its model and run are in the card above and the footer.
+  if (v === null) cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No ${what(s)} value for ${formatCursorTime(t)}` : 'Loading the values at the pin…') });
   cards.push(...aqhiCards(s, t), ...fireCards(s, t, ctx.now));
-  if (ser) {
-    const rows = ser.times.flatMap((x, k) => (x >= ctx.start && x <= ctx.end ? [[formatCursorTime(x), airValue(ser, k) === null ? '–' : formatConcentration(airValue(ser, k)!, false), segLabel(ser, k)]] : []));
-    if (rows.length) cards.push({ kind: 'expandable', title: 'Hour by hour', caption: `${whatLong(s)}, µg/m³, at the pin`, header: ['Hour', 'µg/m³', 'From'], rows });
-  }
-  const a = s.aqhi;
-  if (a && a !== 'error' && a !== 'outside' && a.forecast?.hours.length) {
-    cards.push({
-      kind: 'expandable', title: 'AQHI forecast, as issued', caption: `${a.forecast.station} · issued ${formatDateTime(a.forecast.published)} by ECCC`,
-      header: ['Hour', 'AQHI', 'Risk'], rows: a.forecast.hours.map((x) => { const sh = aqhiShown(x.value); return [formatCursorTime(x.time), sh.text, sh.risk]; }),
-    });
-  }
   return cards;
-}
-
-function segLabel(ser: NonNullable<AirState['series']>, k: number): string {
-  const t = ser.times[k]!;
-  const seg = ser.segments?.find((x) => t >= x.from && t <= x.to);
-  if (!seg) return ser.label.model;
-  return `${String(seg.run.getUTCHours()).padStart(2, '0')}Z ${seg.run.toISOString().slice(5, 10)}`;
 }
 
 /** In view: the highest value on screen, and where. */
@@ -293,6 +292,7 @@ export const airQuality: LayerSlots = {
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),
   bars: (_pin, start, end, binHours) => bars(start, end, binHours),
   hero: () => hero(),
+  facts: () => facts(new Date()),
   details,
   inView: (view) => inView(view.nameAt),
   footer: (ctx) => footer(ctx.now),

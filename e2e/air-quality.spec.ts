@@ -134,8 +134,9 @@ test('air quality: a smoky August hour (CAMS, recorded) with the fires burning t
   await page.locator('#sheet-handle').click();
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
   const details = page.locator('.details');
-  await expect(details).toContainText('84 µg/m³');
-  await expect(details).toContainText('A model forecast, not a measurement.');
+  // Round 5 board, second pass (Kaden, Dec 15 2026): the value is the big number, its model in the source line.
+  await expect(page.locator('#hero-value')).toHaveText('84');
+  await expect(details.locator('.details-footer')).toContainText('CAMS');
   await expect(details).toContainText(/wildfires? burning within 50 km (now|on Sun)/);
   await expect(details).toContainText('No AQHI station within 100 km');
   await page.waitForTimeout(500);
