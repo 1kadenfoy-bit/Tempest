@@ -66,27 +66,26 @@ test('wind: terrain fill, streaks that pause, readout, chart, cards, settings', 
   expect(farther.pxPerKmh).toBeGreaterThan(0);
   await map(11);
 
-  // Details: headline, now, strongest gusts, direction and calm lines, hourly.
+  // Kaden's Round 5 card (Dec 15 2026): the speed is the big number with the gust in its chip, the bars
+  // carry the direction arrows, and the pulled-up part is the height × time grid (arrows on top) and the
+  // hourly table. The headline, NOW, STRONGEST GUSTS, BY ELEVATION and the direction and calm lines (and
+  // the calm setting) went with the old card.
+  await expect(page.locator('#hero-value')).toHaveText(/^\d+$|^Calm$/);
+  await expect(page.locator('#hero-chip')).toContainText(/^Gust \d+ km\/h$/);
   await page.click('#sheet-handle');
   const details = page.locator('.details');
-  await expect(details.locator('.card-headline')).toContainText(/\d+ km\/h/);
-  await expect(details.locator('.card-headline')).toContainText(/From the (N|NE|E|SE|S|SW|W|NW), gusting \d+\./);
-  await expect(details).toContainText('NOW');
-  await expect(details).toContainText('STRONGEST GUSTS');
-  await expect(details).toContainText('BY ELEVATION');
-  await expect(details.locator('.status-main').filter({ hasText: /^Direction/ })).toHaveCount(1);
-  await expect(details.locator('.status-main').filter({ hasText: /below 15 km\/h/ })).toHaveCount(1);
+  await expect(details.locator('.card-title').first()).toHaveText('HEIGHT × TIME');
+  await expect(details.locator('.card-expand summary')).toContainText('Hourly detail');
   await expect(details).toContainText('At the terrain, from 10 m wind and pressure levels');
   await page.screenshot({ path: 'test-results/screens/m7-wind-up.png' });
 
-  // Settings: the calm threshold changes the calm line. The flat flow's switches are gone.
+  // Settings: the flat flow's switches are gone.
   await page.click('#layer-settings');
   const panel = page.getByRole('dialog', { name: 'Wind settings' });
   await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: '25 km/h' }).click();
+  await expect(panel.getByRole('button', { name: 'Gusts' })).toBeVisible();
   await expect(panel.getByRole('switch', { name: 'Flow animation' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(details.locator('.status-main').filter({ hasText: /below 25 km\/h/ })).toHaveCount(1);
 
   // Leaving the Wind layer puts the animation back to the saved choice (off): the streaks stop.
   await page.click('#layer-button');

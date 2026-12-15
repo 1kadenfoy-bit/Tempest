@@ -4,9 +4,10 @@
 import tokens from '../../design/tokens.json';
 import { rampColor } from '../../core/color/ramp';
 import { compass, terrainWind, windProfileAt } from '../../core/wind/wind';
-import { formatBearing, formatCursorTime, formatHourOfDay, formatSpeed, formatTimeRange, unitLabel } from '../../core/units/format';
+import { formatBearing, formatCursorTime, formatHourOfDay, formatSpeed, unitLabel } from '../../core/units/format';
 import { PROFILE_LEVELS, PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, WIND_SURFACE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
-import type { LayerSlots, PinData, WindowSummary } from '../contract';
+import type { Bars, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
+import { timeBins } from '../../core/time/bins';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
 import { WIND_RANGE, windGradient, windRamp } from './fill';
 
@@ -65,7 +66,7 @@ function summary(pin: PinData, start: Date, _cursor: Date, end: Date): WindowSum
   return {
     kind: 'whole',
     lines: [`Gusts to ${formatSpeed(v.gust[peak]!)}`],
-    label: `${formatCursorTime(v.times[peak]!)} · ${formatTimeRange(v.times[idx[0]!]!, v.times[idx[idx.length - 1]!]!)}`,
+    label: formatCursorTime(v.times[peak]!),
   };
 }
 
@@ -147,6 +148,41 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   }
 }
 
+const color = (s: number) => { const [r, g, b] = rampColor(windRamp(), s); return `rgb(${r},${g},${b})`; };
+
+/**
+ * The card's bars (Round 5): bottom = the lull (weakest hour), top = the
+ * strongest gust, a white tick and the number for the average speed, and an
+ * arrow over each bar pointing where it blows.
+ */
+function bars(pin: PinData, start: Date, end: Date, binHours: number): Bars | null {
+  const v = pinWind(pin);
+  if (!v) return null;
+  const arrows: number[] = [];
+  const bins = timeBins(v.times, start, end, binHours).flatMap((b) => {
+    const k = b.idx.filter((i) => Number.isFinite(v.speed[i]));
+    if (!k.length) return [];
+    const lo = Math.min(...k.map((i) => v.speed[i]!));
+    const hi = Math.max(...k.map((i) => (Number.isFinite(v.gust[i]) ? v.gust[i]! : v.speed[i]!)));
+    const avg = k.reduce((a, i) => a + v.speed[i]!, 0) / k.length;
+    let u = 0, w = 0;
+    for (const i of k) { const r = (v.dir[i]! * Math.PI) / 180; u += Math.sin(r) * v.speed[i]!; w += Math.cos(r) * v.speed[i]!; }
+    arrows.push(avg < 3 || !Number.isFinite(u) ? NaN : ((Math.atan2(u, w) * 180) / Math.PI + 360) % 360);
+    return [{ start: b.start, end: b.end, lo, hi, avg, label: formatSpeed(avg, false), colorLo: color(lo), colorHi: color(hi) }];
+  });
+  if (!bins.length) return null;
+  return { bins, min: 0, max: Math.max(40, ...bins.map((b) => b.hi)) * 1.05, arrows };
+}
+
+/** The card's big number: the speed, with the gust in the chip. */
+function hero(pin: PinData, i: number): Hero | null {
+  const v = pinWind(pin);
+  const s = v?.speed[i];
+  if (!v || s === undefined || !Number.isFinite(s)) return null;
+  const g = v.gust[i]!;
+  return { value: formatSpeed(s, false), unit: unitLabel('speed'), chip: Number.isFinite(g) ? { text: `Gust ${formatSpeed(g)}`, color: color(g) } : undefined };
+}
+
 function legend(doc: Document): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'legend legend-scale';
@@ -190,7 +226,9 @@ export const wind: LayerSlots = {
   },
   summary,
   drawChart,
-  details: (ctx) => windDetails(pinWind(ctx.pin), ctx, ctx.pin.series && ctx.index >= 0 ? groundAt(ctx.pin, ctx.index) : 0),
+  details: (ctx) => windDetails(pinWind(ctx.pin), ctx, (i) => groundAt(ctx.pin, i)),
+  bars,
+  hero,
   inView: (view) => windInView(view),
   footer: () => ['At the terrain, from 10 m wind and pressure levels'],
   // Read when the panel opens, so the labels follow the units setting.

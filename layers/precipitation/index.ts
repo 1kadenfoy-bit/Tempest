@@ -3,15 +3,16 @@
 import { rampColor } from '../../core/color/ramp';
 import { precipTotals } from '../../core/precip/totals';
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';
-import { formatCm, formatMm, formatRate, formatRateRange } from '../../core/units/format';
+import { formatCm, formatCmNumber, formatMm, formatMmNumber, formatRate, formatRateNumber, formatRateRange, unitLabel } from '../../core/units/format';
 import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { ratioFor, shareAtHeight, type SnowRatio } from '../../core/precip/by-elevation';
 import { snowLines } from '../../core/temperature/profile';
 import { formatElevation } from '../../core/units/format';
 import { precipDetails, precipFooter, precipInView, settings, settingsNote } from './details';
-import type { LayerSlots } from '../contract';
+import type { Bars, Hero, LayerSlots, PinData } from '../contract';
+import { timeBins } from '../../core/time/bins';
 import { observedAt, withObserved, type Observed } from './observed';
-import { precipRamp, PRECIP_TYPES } from './fill';
+import { precipGradient, precipRamp, PRECIP_TYPES } from './fill';
 
 export { precipDrawField, precipRenderStyle } from './fill';
 
@@ -125,16 +126,55 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   }
 }
 
+const rgb = (t: PrecipType, rate: number) => { const [r, g, b] = rampColor(precipRamp(t), Math.max(PRECIP_CUTOFF, rate)); return `rgb(${r},${g},${b})`; };
+
+/**
+ * The card's bars (Round 5): what falls in each bar, as water, coloured by
+ * the type that falls most and how hard. The number over a bar is the amount:
+ * snow in cm, rain in mm.
+ */
+export function bars(pin: PinData, start: Date, end: Date, binHours: number, ratio: SnowRatio = DEFAULT_RATIO): Bars | null {
+  const s = withObserved(pin.series, pin.observed);
+  if (!s) return null;
+  const ground = Math.max(0, pin.elevation ?? 0);
+  const { p, w } = series(s);
+  const bins = timeBins(s.times, start, end, binHours).map((b) => {
+    const t = precipTotals(s.times, p, w, b.start, b.end, (i) => ratioFor(ratio, s, i, ground) ?? 10, (i) => pinShare(s, i, ground));
+    const water = t.rainMm + t.snowMm;
+    const kind: PrecipType = t.mixedMm > Math.max(t.rainMm - t.mixedMm, t.snowMm - t.mixedMm) ? 'mixed' : t.snowMm > t.rainMm ? 'snow' : 'rain';
+    const c = rgb(kind, water / binHours);
+    const label = water < PRECIP_CUTOFF ? '' : kind === 'snow' ? formatCmNumber(t.snowCm) : formatMmNumber(water);
+    return { start: b.start, end: b.end, lo: 0, hi: water < PRECIP_CUTOFF ? 0 : water, label, colorLo: c, colorHi: c };
+  });
+  if (!bins.length) return null;
+  return { bins, min: 0, max: Math.max(binHours, ...bins.map((b) => b.hi)) * 1.05, empty: 'Dry through this window' };
+}
+
+/** The card's big number: the rate now, snow in cm/h, rain and mixed in mm/h, with the type in the chip. */
+export function hero(pin: PinData, i: number, ratio: SnowRatio = DEFAULT_RATIO): Hero | null {
+  const s = pin.series;
+  const mm = s?.values.precipitation?.[i];
+  if (!s || mm === undefined || !Number.isFinite(mm)) return null;
+  const rate = mm / s.stepHours;
+  if (mm < PRECIP_CUTOFF) return { value: '0', unit: unitLabel('rate'), chip: { text: 'Dry', color: 'var(--ink-2)' } };
+  const ground = Math.max(0, pin.elevation ?? 0);
+  const kind = typeFromShare(pinShare(s, i, ground));
+  const name = kind[0]!.toUpperCase() + kind.slice(1);
+  if (kind === 'snow') {
+    const cm = (rate * (ratioFor(ratio, s, i, ground) ?? 10)) / 10;
+    return { value: formatCmNumber(cm), unit: `${unitLabel('snow')}/h`, chip: { text: name, color: rgb('snow', rate) } };
+  }
+  return { value: formatRateNumber(rate), unit: unitLabel('rate'), chip: { text: name, color: rgb(kind, rate) } };
+}
+
 /** Legend: the three colour families on one mm/h scale. */
 export function legend(doc: Document): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'legend';
   for (const t of PRECIP_TYPES) {
-    const ramp = precipRamp(t);
-    const stops = ramp.colors.map((c, i) => `${c} ${Math.round((i / (ramp.colors.length - 1)) * 100)}%`).join(', ');
     const item = doc.createElement('span');
     item.className = 'legend-item';
-    item.innerHTML = `<span class="legend-name"></span><span class="legend-bar" style="background: linear-gradient(90deg, ${stops})"></span>`;
+    item.innerHTML = `<span class="legend-name"></span><span class="legend-bar" style="background: ${precipGradient(t)}"></span>`;
     item.querySelector('.legend-name')!.textContent = t[0]!.toUpperCase() + t.slice(1);
     el.append(item);
   }
@@ -145,10 +185,7 @@ export function legend(doc: Document): HTMLElement {
   return el;
 }
 
-const gradient = (t: PrecipType) => {
-  const r = precipRamp(t);
-  return `linear-gradient(90deg, ${r.colors.map((c, i) => `${c} ${Math.round((i / (r.colors.length - 1)) * 100)}%`).join(', ')})`;
-};
+const gradient = precipGradient;
 
 /** The layer's slots, as the shell asks for them (layers/contract.ts). */
 export const precipitation: LayerSlots = {
@@ -174,6 +211,8 @@ export const precipitation: LayerSlots = {
     beforeNote: pin.observed?.some((o) => o.end > start && o.end.getTime() - o.hours * 3_600_000 < cursor.getTime()) ? 'observed' : undefined,
   }),
   drawChart: (ctx, w, h, pin, start, end) => drawChart(ctx, w, h, pin.series, start, end, Math.max(0, pin.elevation ?? 0), pin.observed),
+  bars: (pin, start, end, binHours, set) => bars(pin, start, end, binHours, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
+  hero: (pin, i, set) => hero(pin, i, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
   details: (ctx) => precipDetails(ctx),
   inView: (view) => precipInView(view),
   footer: (ctx) => precipFooter(ctx),

@@ -60,7 +60,9 @@ test('a saved area works with no signal, for every layer, past HRDPS', async ({ 
     after: await page.textContent('#summary-after'),
   });
   await drag(0.5);
-  await expect(page.locator('#cursor-note')).toHaveText(/in [5-7] h/);
+  // The saved 12 h window now means bars of 1 h, 16 across the chart (Kaden's Round 5 card, Dec 15 2026):
+  // half the chart is 8 h (it was 6 h of a 12 h chart).
+  await expect(page.locator('#cursor-note')).toHaveText(/in [7-9] h/);
   // The save used the service's per-minute allowance: the pin's profile (snow line) may come a minute later.
   // The pin shows only name · value · elevation (Kaden's interface rule, Nov 21): wait until it has loaded.
   await expect(page.locator('.pin-readout')).toHaveAttribute('data-loading', 'false', { timeout: 120_000 });
@@ -73,7 +75,9 @@ test('a saved area works with no signal, for every layer, past HRDPS', async ({ 
   await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: 30_000 });
   await page.waitForTimeout(2000);
   await drag(0.5);
-  await expect(page.locator('#cursor-note')).toHaveText(/in [5-7] h/);
+  // The saved 12 h window now means bars of 1 h, 16 across the chart (Kaden's Round 5 card, Dec 15 2026):
+  // half the chart is 8 h (it was 6 h of a 12 h chart).
+  await expect(page.locator('#cursor-note')).toHaveText(/in [7-9] h/);
   const offline = await read();
   console.log('online :', JSON.stringify(online));
   console.log('offline:', JSON.stringify(offline));

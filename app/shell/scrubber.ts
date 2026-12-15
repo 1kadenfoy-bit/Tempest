@@ -3,11 +3,12 @@
 // fixed needle and now line, the axis labels and the week strip. The layer
 // supplies only its chart drawing and its window summary.
 import { TimeCursor } from '../../core/time/cursor';
-import { DEFAULT_WINDOW_HOURS, WINDOW_OPTIONS, dayStart, weekRange, windowRange } from '../../core/time/window';
+import { DEFAULT_WINDOW_HOURS, dayStart, weekRange, windowRange } from '../../core/time/window';
+import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
 import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
-import type { WindowSummary } from '../../layers/contract';
+import type { Bars, Hero, WindowSummary } from '../../layers/contract';
+import { drawBars } from './bars';
 import { icons } from './icons';
-import { closePanel, isOpenFrom, openPanel } from './panel';
 import { fitCanvas } from './dom';
 import { stopwatch } from '../../core/perf/stopwatch';
 
@@ -20,6 +21,12 @@ export interface ScrubberLayer {
   chartLabel: string;
   /** An observed layer's own frames (radar): fixed chart span, minutes-ago times, and Play loops the last `loopHours`. */
   frames?: { windowHours: number; loopHours: number; stepMinutes: number } | undefined;
+  /** The card's bar chart (Round 5); the shell draws it in place of the layer's own chart. */
+  bars?(start: Date, end: Date, binHours: number): Bars | null;
+  /** The card's big number now; without it the hero stays empty. */
+  hero?(): Hero | null;
+  /** The layer's bar size in hours (remembered per layer, Kaden Dec 15 2026). */
+  bin?: { get(): number | undefined; set(hours: number): void } | undefined;
 }
 
 const H = 3_600_000;
@@ -33,21 +40,63 @@ function shortDay(d: Date, dateOnly = false): string {
 const $ = (id: string) => document.getElementById(id)!;
 
 export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_WINDOW_HOURS, onWindowChange?: (h: number) => void) {
-  let windowHours = initialWindowHours;
   let layer: ScrubberLayer | null = null;
   let status = '';
   /** Where one model hands over to the next, marked on the chart and the week strip. */
   let seams: { time: Date; label: string }[] = [];
   /** A model picked by hand: the week strip names it after its last hour ("Beyond HRDPS", Dec 5); else "Beyond model". */
   let beyondLabel: string | null = null;
-  /** The chart's span: the chosen window, or an observed layer's own span. */
-  const chartHours = () => layer?.frames?.windowHours ?? windowHours;
-  /** Hours between the cursor's steps while dragging (forecast steps are treated as hourly). */
-  const stepHours = () => (layer?.frames ? layer.frames.stepMinutes / 60 : 1);
-
   const canvas = $('chart-canvas') as HTMLCanvasElement;
   const chart = $('chart');
   const week = $('week');
+  /** A bar size for layers that keep none of their own, from the span chosen before bar sizes (12 h to 7 d). */
+  let fallbackBin = binForSpan(initialWindowHours, 16);
+  const binHours = () => layer?.bin?.get() ?? fallbackBin;
+  /** The bars that fit across the chart: every bar is the same width on every layer (Kaden, Dec 15 2026). */
+  const barCount = () => barsFor(chart.clientWidth || 358);
+  /** The chosen span: the bar size times the bars that fit. */
+  const spanHours = () => binHours() * barCount();
+  /** The chart's span: the bars' span, or an observed layer's own span. */
+  const chartHours = () => layer?.frames?.windowHours ?? spanHours();
+  const windowHoursNow = () => spanHours();
+  /** Hours between the cursor's steps while dragging (forecast steps are treated as hourly). */
+  const stepHours = () => (layer?.frames ? layer.frames.stepMinutes / 60 : 1);
+
+  let shownBin = 0;
+  let lastSpan = 0;
+  const renderPicker = () => {
+    const picker = $('bin-picker');
+    picker.hidden = Boolean(layer?.frames);
+    const now = binHours();
+    if (shownBin === now && picker.childElementCount) return;
+    shownBin = now;
+    picker.replaceChildren(...BIN_OPTIONS.map((h) => {
+      const b = document.createElement('button');
+      b.textContent = `${h} h`;
+      b.setAttribute('aria-pressed', String(h === now));
+      b.setAttribute('aria-label', `Bars of ${h} h`);
+      b.addEventListener('click', () => setBin(h));
+      return b;
+    }));
+  };
+  const setBin = (h: number) => {
+    if (layer?.bin) layer.bin.set(h); else fallbackBin = h;
+    schedule();
+  };
+  const renderHero = () => {
+    const hero = layer?.hero?.() ?? null;
+    $('hero-value').textContent = hero?.value ?? '';
+    $('hero-unit').textContent = hero?.unit ?? '';
+    const chip = $('hero-chip');
+    chip.hidden = !hero?.chip;
+    if (hero?.chip) {
+      $('hero-chip-text').textContent = hero.chip.text;
+      ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
+    }
+    $('hero').dataset.empty = String(!hero);
+    // A word in place of a number ("Nothing seen") is set smaller, so it fits beside the facts.
+    $('hero').dataset.word = String(Boolean(hero && !/\d/.test(hero.value)));
+  };
 
   const render = () => {
     const t = cursor.time;
@@ -55,13 +104,14 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Time row
     $('cursor-time').textContent = t ? formatCursorTime(t) : formatCursorTime(now);
     $('cursor-note').textContent = t ? (layer?.frames ? formatMinutesAgo(t, now) : formatRelative(t, now)) : '';
-    $('window-button').hidden = Boolean(layer?.frames);
+    renderPicker();
+    renderHero();
     $('subject-time').textContent = t ? formatCursorTime(t) : '';
     // Said even before there is a time line (no run reached yet: "No signal…"; Nov 28).
     $('chart-status').textContent = status;
     if (!t) return;
     const { start, end } = windowRange(t, chartHours());
-    $('window-label').textContent = WINDOW_OPTIONS.find((o) => o.hours === windowHours)?.label ?? `${windowHours} h`;
+    if (spanHours() !== lastSpan) { lastSpan = spanHours(); onWindowChange?.(lastSpan); }
 
     // Summary
     const sum: WindowSummary = layer?.summary(start, t, end) ?? { kind: 'split', before: [], after: [] };
@@ -98,7 +148,10 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // the last draw (round line ends) changed the 0° guide's dashes on every
     // redraw after the first (found by e2e/consistency.spec.ts, Nov 27).
     ctx.save();
-    layer?.drawChart(ctx, w, h, start, end);
+    const bars = layer?.bars?.(start, end, binHours()) ?? null;
+    chart.dataset.bars = String(Boolean(bars));
+    if (bars) drawBars(ctx, w, h, bars, start, end, t, now);
+    else layer?.drawChart(ctx, w, h, start, end);
     ctx.restore();
     const span = end.getTime() - start.getTime();
     const nowLine = $('chart-now');
@@ -121,7 +174,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Axis: midnights and noons inside the window (every 6 h for short windows).
     const axis = $('chart-axis');
     axis.innerHTML = '';
-    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : windowHours <= 24 ? 6 : windowHours <= 72 ? 12 : 24;
+    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : chartHours() <= 24 ? 6 : chartHours() <= 72 ? 12 : 24;
     // Ticks line up with the place's midnight and noon, not UTC.
     let first = dayStart(start).getTime();
     while (first < start.getTime()) first += every * H;
@@ -276,30 +329,6 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });
 
-  // Window control: grows into a panel with the five spans.
-  const windowBtn = $('window-button');
-  windowBtn.addEventListener('click', () => {
-    if (isOpenFrom(windowBtn)) { closePanel(); return; }
-    const body = document.createElement('div');
-    body.className = 'group';
-    const seg = document.createElement('div');
-    seg.className = 'segmented';
-    for (const o of WINDOW_OPTIONS) {
-      const b = document.createElement('button');
-      b.textContent = o.label;
-      b.setAttribute('aria-pressed', String(o.hours === windowHours));
-      b.addEventListener('click', () => {
-        windowHours = o.hours;
-        onWindowChange?.(o.hours);
-        schedule();
-        closePanel();
-      });
-      seg.append(b);
-    }
-    body.append(seg);
-    openPanel({ origin: windowBtn, icon: icons.chevron, title: 'Window', caption: 'Chart span and the box on the week', body });
-  });
-
   return {
     setLayer(l: ScrubberLayer) { layer = l; chart.setAttribute('aria-label', l.chartLabel); schedule(); },
     setStatus(s: string) { status = s; schedule(); },
@@ -308,8 +337,10 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     setTimeline(t: { seams: { time: Date; label: string }[]; beyond?: string | null }) { seams = t.seams; beyondLabel = t.beyond ?? null; schedule(); },
     refresh: schedule,
     get windowHours() { return chartHours(); },
-    /** The chosen window (12 h to 7 d), whatever an observed layer shows; set from elsewhere (the forecast summary window). */
-    get chosenHours() { return windowHours; },
-    setWindowHours(h: number) { if (h === windowHours) return; windowHours = h; onWindowChange?.(h); schedule(); },
+    /** The chosen span (bar size times bars), whatever an observed layer shows. */
+    get chosenHours() { return windowHoursNow(); },
+    /** A span set from elsewhere (the forecast summary window): the nearest bar size. */
+    setWindowHours(h: number) { const b = binForSpan(h, barCount()); if (b !== binHours()) setBin(b); },
+    get binHours() { return binHours(); },
   };
 }

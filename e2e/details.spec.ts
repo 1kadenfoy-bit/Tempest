@@ -24,14 +24,17 @@ test('temperature details: the standard cards in order, and settings remembered'
   page.on('pageerror', (e) => errors.push(e.message));
   await openDetails(page, 'temperature');
   const d = page.locator('.details');
-  await expect(d.locator('.card-headline .headline-value')).toHaveText(/^(−)?\d+ °C$/);
-  await expect(d.locator('.card-headline .headline-sentence')).toContainText('Feels like');
+  // Round 5 card (Kaden, Dec 15 2026): the headline, TODAY and BY ELEVATION cards became the big
+  // number with its Feels-like chip (card down), the feels-like sum and the height × time grid.
+  // The "comes with ensembles" placeholder went with them (no error bars anywhere).
+  await expect(page.locator('#hero-value')).toHaveText(/^(−)?\d+$/);
+  await expect(page.locator('#hero-unit')).toHaveText('°C');
+  await expect(page.locator('#hero-chip')).toContainText('Feels like');
   const titles = await d.locator('.card-title').allTextContents();
-  expect(titles).toEqual(['TODAY', 'BY ELEVATION', 'ABOVE OR BELOW 0 °C AT EACH ELEVATION'].filter((t) => titles.includes(t)));
-  expect(titles[0]).toMatch(/TODAY|[A-Z]{3} \d+/);
+  expect(titles.slice(0, 2)).toEqual(['FEELS LIKE', 'HEIGHT × TIME']);
+  await expect(d.locator('.card-sum .sum-label')).toHaveText(['Feels like', 'Air', 'Wind', 'Humidity']);
   await expect(d.locator('.card-status')).toContainText('Freeze-thaw');
   await expect(d.locator('.card-expand summary')).toContainText('Hourly detail');
-  await expect(d.locator('.card-later').first()).toContainText('comes with ensembles');
   await expect(d.locator('.details-footer')).toContainText(/HRDPS · \d\dZ run, \d+ h old/);
   await expect(d.locator('.details-footer')).toContainText('Corrected to terrain from pressure levels');
   await page.screenshot({ path: 'test-results/screens/m5-temperature-up.png' });
@@ -65,11 +68,11 @@ test('precipitation details: totals by elevation, snow ratio and type shown', as
   page.on('pageerror', (e) => errors.push(e.message));
   await openDetails(page, 'precipitation');
   const d = page.locator('.details');
-  await expect(d.locator('.card-headline .headline-value')).toHaveText(/^(Dry|Rain|Snow|Mixed)$/);
-  await expect(d.locator('.card-title').first()).toHaveText('NOW');
-  const table = d.locator('.band-table');
-  await expect(table.locator('.band-name')).toHaveText(['Alpine', /^Mid/, 'Valley']);
-  await expect(table.locator('tr.you .you-chip')).toHaveText('You');
+  // Round 5 card (Kaden, Dec 15 2026): the headline, NOW and the totals table became the big number
+  // with its type chip (card down) and three rows of bars by height, each with its total.
+  await expect(page.locator('#hero-chip')).toContainText(/^(Dry|Rain|Snow|Mixed)$/);
+  await expect(d.locator('.card-title').first()).toHaveText('BY HEIGHT × TIME');
+  await expect(d.locator('.hb-name')).toHaveText([/^Alpine · /, /^Mid · /, /^Base · /]);
   await expect(d.locator('.details-footer')).toContainText('Snow ratio Kuchera');
   await page.screenshot({ path: 'test-results/screens/m5-precipitation-up.png' });
 

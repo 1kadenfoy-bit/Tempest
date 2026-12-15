@@ -1,0 +1,397 @@
+// The pulled-up card's shared parts from Round 5 of the card redesign (Kaden,
+// Dec 15 2026): a calculated value as a sum, the height × time grid, and the
+// small bar chart per height. One renderer for every layer.
+import type { Card } from '../../layers/contract';
+import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
+import { dayStart } from '../../core/time/window';
+import { drawArrow } from './bars';
+import { canvasBox, css, el } from './dom';
+
+const H = 3_600_000;
+
+function head(title: string, meta?: string) {
+  const h = el('div', 'card-head');
+  h.append(el('span', 'card-title', title));
+  if (meta) h.append(el('span', 'card-meta', meta));
+  return h;
+}
+
+/** total = base + each factor: the total first, outlined, then the parts. */
+export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
+  const card = el('div', 'card card-sum');
+  card.append(head(c.title));
+  const row = el('div', 'sum-row');
+  const box = (cls: string, text: string, label: string, color?: string) => {
+    const cell = el('div', 'sum-cell');
+    const b = el('span', `sum-box ${cls}`, text);
+    if (color) b.style.setProperty('--sum-color', color);
+    cell.append(b, el('span', 'sum-label', label));
+    return cell;
+  };
+  row.append(box('sum-total', c.total.text, c.total.label, c.total.color), el('span', 'sum-op', '='), box('sum-base', c.base.text, c.base.label, c.base.color));
+  for (const f of c.factors) row.append(el('span', 'sum-op', '+'), box('sum-factor', f.text, f.label));
+  card.append(row);
+  return card;
+}
+
+/** Time labels under a chart: the place's midnights and noons (6-hourly for short spans). */
+function axis(start: Date, end: Date, left: number, right: number): HTMLElement {
+  const a = el('div', 'grid-axis');
+  a.style.marginLeft = `${left}px`;
+  a.style.marginRight = `${right}px`;
+  const span = end.getTime() - start.getTime();
+  const hours = span / H;
+  const every = hours <= 24 ? 6 : hours <= 72 ? 12 : 24;
+  // Ticks on the place's midnight and every few hours after it.
+  const d0 = dayStart(start).getTime();
+  const t0 = d0 + Math.ceil((start.getTime() - d0) / (every * H)) * every * H;
+  for (let t = t0; t < end.getTime(); t += every * H) {
+    const at = (t - start.getTime()) / span;
+    if (at < 0.04 || at > 0.96) continue;
+    const s = el('span', '', formatAxisTime(new Date(t)));
+    s.style.left = `${at * 100}%`;
+    a.append(s);
+  }
+  return a;
+}
+
+/**
+ * Height up the side, time along the bottom: each cell its value's colour.
+ * The pin's row is outlined; key levels are lines; a tap shows the cell's value.
+ */
+export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTMLElement {
+  const card = el('div', 'card card-grid');
+  card.append(head(c.title, c.meta ?? 'tap a cell for its value'));
+  const LEFT = 64;
+  const rows = c.heights.length;
+  const cols = c.times.length;
+  const HEIGHT = Math.max(150, Math.min(220, rows * 16));
+  const start = c.times[0]!;
+  const end = new Date(c.times[cols - 1]!.getTime() + c.binHours * H);
+  let picked: [number, number] | null = null;
+  const wrap = el('div', 'grid-wrap');
+  const tip = el('div', 'grid-tip');
+  tip.hidden = true;
+  const canvas = canvasBox('card-canvas grid-canvas', HEIGHT, (ctx, w, h) => {
+    const cw = (w - LEFT) / cols;
+    const rh = h / rows;
+    const ink = css('--ink') || '#F2F4F6';
+    const ink2 = css('--ink-2') || '#A9B2BC';
+    const sheet = css('--sheet') || '#11151A';
+    const gap = Math.min(2, cw * 0.12);
+    const yOf = (r: number) => h - (r + 1) * rh;
+    for (let r = 0; r < rows; r++) {
+      for (let k = 0; k < cols; k++) {
+        const cell = c.cells[r]?.[k];
+        if (!cell || !cell.color) continue;
+        ctx.fillStyle = cell.color;
+        ctx.beginPath();
+        ctx.roundRect(LEFT + k * cw + gap / 2, yOf(r) + gap / 2, cw - gap, rh - gap, 2);
+        ctx.fill();
+      }
+    }
+    // Height labels: the top, the middle and the bottom rows, and the pin's.
+    ctx.font = '600 11px Inter, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const label = (r: number, name: string) => {
+      const y = Math.min(h - 8, Math.max(14, yOf(r) + rh / 2));
+      ctx.fillStyle = ink; ctx.font = '600 11px Inter, system-ui, sans-serif';
+      ctx.fillText(name, 0, y - 6);
+      ctx.fillStyle = ink2; ctx.font = '400 10px Inter, system-ui, sans-serif';
+      ctx.fillText(formatElevation(c.heights[r]!), 0, y + 7);
+    };
+    const mid = Math.round((rows - 1) / 2);
+    const marks = new Map<number, string>([[rows - 1, 'Peak'], [0, 'Valley']]);
+    if (Math.abs(c.pinRow - mid) > 1) marks.set(mid, 'Mid');
+    marks.set(c.pinRow, 'Pin');
+    for (const [r, n] of marks) if (r >= 0 && r < rows && (n === 'Pin' || Math.abs(r - c.pinRow) > 1)) label(r, n);
+    // Key levels (the freezing level), through the columns' middles.
+    for (const line of c.lines ?? []) {
+      const lo = c.heights[0]!, hi = c.heights[rows - 1]!;
+      const yH = (z: number) => h - ((z - lo) / (hi - lo)) * (h - rh) - rh / 2;
+      ctx.save();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur = 2;
+      ctx.beginPath();
+      let on = false;
+      let lastX = 0, lastY = 0;
+      line.heights.forEach((z, k) => {
+        if (z === null || !Number.isFinite(z)) { on = false; return; }
+        const x = LEFT + (k + 0.5) * cw, y = Math.min(h - 1, Math.max(1, yH(z)));
+        if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        on = true; lastX = x; lastY = y;
+      });
+      ctx.stroke();
+      ctx.restore();
+      if (on || lastX) {
+        ctx.font = '600 10px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.lineWidth = 3; ctx.strokeStyle = sheet; ctx.strokeText(line.label, w - 2, Math.max(8, lastY - 8));
+        ctx.fillStyle = ink; ctx.fillText(line.label, w - 2, Math.max(8, lastY - 8));
+        ctx.textAlign = 'left';
+      }
+    }
+    // Wind arrows, drawn after the cells so no cell covers them: every second column, at valley, mid and peak.
+    if (c.arrows) {
+      for (const r of [1, mid, rows - 2]) {
+        for (let k = 0; k < cols; k += 2) {
+          const d = c.arrows[r]?.[k];
+          if (d === undefined || !Number.isFinite(d)) continue;
+          const cx = LEFT + (k + 1) * cw, cy = yOf(r) + rh / 2;
+          drawArrow(ctx, cx, cy, d, sheet, 7);
+          drawArrow(ctx, cx, cy, d, '#FFFFFF', 6);
+        }
+      }
+    }
+    // The pin's row, outlined.
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(LEFT - 3, yOf(c.pinRow) + 0.5, w - LEFT + 2, rh - 1, 4);
+    ctx.stroke();
+    // The cursor.
+    const span = end.getTime() - start.getTime();
+    const cx = LEFT + ((c.cursor.getTime() - start.getTime()) / span) * (w - LEFT);
+    if (cx > LEFT && cx < w) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(Math.round(cx) - 1, 0, 2, h);
+    }
+    if (picked) {
+      const [r, k] = picked;
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2;
+      ctx.strokeRect(LEFT + k * cw + 1, yOf(r) + 1, cw - 2, rh - 2);
+    }
+  });
+  canvas.addEventListener('click', (e) => {
+    const r0 = canvas.getBoundingClientRect();
+    const x = e.clientX - r0.left, y = e.clientY - r0.top;
+    if (x < LEFT) return;
+    const k = Math.min(cols - 1, Math.floor(((x - LEFT) / (r0.width - LEFT)) * cols));
+    const r = Math.min(rows - 1, Math.max(0, Math.floor((r0.height - y) / (r0.height / rows))));
+    const cell = c.cells[r]?.[k];
+    if (!cell) return;
+    picked = [r, k];
+    tip.hidden = false;
+    tip.textContent = `${formatWhen(c.times[k]!, c.cursor)} · ${formatElevation(c.heights[r]!)} · ${cell.text}`;
+    tip.style.left = `${Math.min(r0.width - 10, Math.max(10, x))}px`;
+    tip.style.top = `${Math.max(0, y - 34)}px`;
+    canvas.dispatchEvent(new Event('repaint'));
+  });
+  wrap.append(canvas, tip);
+  card.append(wrap, axis(start, end, LEFT, 0));
+  if (c.legend) {
+    const lg = el('div', 'legend legend-scale grid-legend');
+    const unit = el('span', 'legend-unit', c.legend.unit);
+    const track = el('span', 'legend-track');
+    const bar = el('span', 'legend-bar legend-bar-wide');
+    bar.style.background = c.legend.gradient;
+    const ticks = el('span', 'legend-ticks');
+    for (const t of c.legend.ticks) { const s = el('span', '', t.text); s.style.left = `${t.at * 100}%`; ticks.append(s); }
+    track.append(bar, ticks);
+    lg.append(unit, track);
+    card.append(lg);
+  }
+  return card;
+}
+
+/** A small bar chart per height, sharing one scale, each row ending with its total from now. */
+export function renderHeightBars(c: Extract<Card, { kind: 'height-bars' }>): HTMLElement {
+  const card = el('div', 'card card-height-bars');
+  card.append(head(c.title, c.meta));
+  const ROW = 62;
+  const max = Math.max(0.1, ...c.rows.flatMap((r) => r.bars.map((b) => b.value)));
+  const start = c.times[0]!;
+  const end = new Date(c.times[c.times.length - 1]!.getTime() + c.binHours * H);
+  for (const r of c.rows) {
+    const row = el('div', `hb-row${r.pin ? ' hb-pin' : ''}`);
+    const top = el('div', 'hb-head');
+    const name = el('span', 'hb-name');
+    name.append(el('b', '', r.label), el('span', '', ` · ${r.sub}${r.pin ? ' · pin' : ''}`));
+    const total = el('span', 'hb-total');
+    total.append(el('b', '', r.total), el('span', '', ' from now'));
+    top.append(name, total);
+    const cv = canvasBox('card-canvas hb-canvas', ROW - 20, (ctx, w, h) => {
+      const n = r.bars.length;
+      const slot = w / n;
+      const gap = Math.max(3, slot * 0.18);
+      const bw = slot - gap;
+      const base = h - 2;
+      const ink = css('--ink') || '#F2F4F6';
+      const ink2 = css('--ink-2') || '#A9B2BC';
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.beginPath(); ctx.moveTo(0, base + 0.5); ctx.lineTo(w, base + 0.5); ctx.stroke();
+      const span = end.getTime() - start.getTime();
+      r.bars.forEach((b, k) => {
+        const t = c.times[k]!;
+        const past = new Date(t.getTime() + c.binHours * H) <= new Date();
+        const cur = c.cursor >= t && c.cursor.getTime() < t.getTime() + c.binHours * H;
+        if (b.value <= 0) return;
+        const bh = Math.max(3, (b.value / max) * (h - 14));
+        const x = k * slot + gap / 2;
+        ctx.globalAlpha = past ? 0.45 : 1;
+        ctx.fillStyle = b.color;
+        ctx.beginPath(); ctx.roundRect(x, base - bh, bw, bh, 2); ctx.fill();
+        if (b.text) {
+          ctx.font = `${cur ? 700 : 500} ${cur ? 10 : 9}px Inter, system-ui, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.fillStyle = cur ? ink : ink2;
+          ctx.fillText(b.text, x + bw / 2, base - bh - 2);
+        }
+        ctx.globalAlpha = 1;
+      });
+      const cx = ((c.cursor.getTime() - start.getTime()) / span) * w;
+      if (cx > 0 && cx < w) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(Math.round(cx) - 1, 0, 2, h); }
+    });
+    row.append(top, cv);
+    card.append(row);
+  }
+  card.append(axis(start, end, 0, 0));
+  return card;
+}
+
+/** The sun and the moon through a day: height above the horizon, rise and set on it, dots at the selected time. */
+export function renderSky(c: Extract<Card, { kind: 'sky' }>): HTMLElement {
+  const card = el('div', 'card card-sky');
+  card.append(head(c.title, c.meta));
+  const n = c.sun.length;
+  const end = new Date(c.start.getTime() + (n - 1) * c.stepMinutes * 60_000);
+  const canvas = canvasBox('card-canvas sky-canvas', 120, (ctx, w, h) => {
+    const sunC = c.sunColor;
+    const moonC = css('--ink') || '#F2F4F6';
+    const ink2 = css('--ink-2') || '#A9B2BC';
+    const hz = h - 30;
+    const top = 8;
+    const maxAlt = Math.max(20, ...c.sun, ...c.moon) * 1.1;
+    const x = (k: number) => (k / (n - 1)) * w;
+    const y = (a: number) => hz - (a / maxAlt) * (hz - top);
+    // Below the horizon: a darker band.
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, hz, w, h - hz - 14);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.moveTo(0, hz + 0.5); ctx.lineTo(w, hz + 0.5); ctx.stroke();
+    for (const g of [10, 20, 30, 40, 50, 60]) {
+      if (g > maxAlt) break;
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.beginPath(); ctx.moveTo(0, y(g) + 0.5); ctx.lineTo(w, y(g) + 0.5); ctx.stroke();
+      ctx.fillStyle = ink2; ctx.font = '400 9px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`${g}°`, w - 2, y(g) - 1);
+    }
+    const curve = (alt: number[], color: string, dash: number[], width: number) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, hz + 10);
+      ctx.clip();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.lineCap = 'round';
+      ctx.beginPath();
+      // Above the horizon only, with a short dip below it at rise and set.
+      let on = false;
+      alt.forEach((a, k) => {
+        if (a < -3) { on = false; return; }
+        const py = y(a);
+        if (on) ctx.lineTo(x(k), py); else ctx.moveTo(x(k), py);
+        on = true;
+      });
+      ctx.stroke();
+      ctx.restore();
+    };
+    curve(c.moon, moonC, [1, 4], 2);
+    curve(c.sun, sunC, [], 2.5);
+    const ck = (c.cursor.getTime() - c.start.getTime()) / (c.stepMinutes * 60_000);
+    if (ck >= 0 && ck <= n - 1) {
+      const cx = x(ck);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.fillRect(Math.round(cx) - 0.75, top - 4, 1.5, hz - top + 4);
+      const at = (alt: number[]) => { const k0 = Math.floor(ck), t = ck - k0; return alt[k0]! * (1 - t) + (alt[Math.min(n - 1, k0 + 1)]! * t); };
+      const ma = at(c.moon), sa = at(c.sun);
+      if (ma > -2) {
+        const my = y(ma);
+        ctx.fillStyle = '#3A434D'; ctx.beginPath(); ctx.arc(cx, my, 6, 0, Math.PI * 2); ctx.fill();
+        // The lit part: a half disc and an ellipse, on the right while growing.
+        ctx.save(); ctx.beginPath(); ctx.arc(cx, my, 6, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = moonC;
+        const side = c.waxing ? 1 : -1;
+        ctx.beginPath(); ctx.arc(cx, my, 6, -Math.PI / 2, Math.PI / 2, side < 0); ctx.fill();
+        const rx = Math.abs(1 - 2 * c.moonLit) * 6;
+        ctx.fillStyle = c.moonLit > 0.5 ? moonC : '#3A434D';
+        ctx.beginPath(); ctx.ellipse(cx, my, rx, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      if (sa > -2) {
+        ctx.fillStyle = sunC; ctx.strokeStyle = '#11151A'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx, y(sa), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+    // Rise and set times on the horizon.
+    ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const m of c.marks) {
+      const k = (m.time.getTime() - c.start.getTime()) / (c.stepMinutes * 60_000);
+      if (k < 0 || k > n - 1) continue;
+      ctx.fillStyle = m.body === 'sun' ? sunC : moonC;
+      ctx.fillText(m.text, Math.min(w - 22, Math.max(22, x(k))), hz + 3);
+    }
+  });
+  card.append(canvas, axis(c.start, end, 0, 0));
+  const key = el('div', 'sky-key');
+  const item = (cls: string, text: string) => { const s = el('span', 'sky-key-item'); s.append(el('span', cls), text); return s; };
+  const sunItem = item('sky-swatch-sun', c.key.sun);
+  (sunItem.firstChild as HTMLElement).style.background = c.sunColor;
+  key.append(sunItem, item('sky-swatch-moon', c.key.moon));
+  card.append(key);
+  return card;
+}
+
+/** The mountain with its three bands, and the bands by day, as the avalanche bulletin gives them. */
+export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): HTMLElement {
+  const card = el('div', 'card card-danger');
+  card.append(head(c.title, c.meta));
+  const body = el('div', 'danger-body');
+  const cur = Math.max(0, c.days.findIndex((d) => d.current));
+  // The mountain: three stacked bands of a triangle, alpine on top.
+  const W = 84, Hm = 88;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', String(W)); svg.setAttribute('height', String(Hm)); svg.setAttribute('viewBox', `0 0 ${W} ${Hm}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const ys = [2, Hm * 0.36, Hm * 0.66, Hm - 2];
+  const xs = (y: number) => { const t = (y - 2) / (Hm - 4); return [W / 2 - t * (W / 2 - 2), W / 2 + t * (W / 2 - 2)] as const; };
+  c.rows.forEach((r, k) => {
+    const cell = r.cells[cur];
+    if (!cell) return;
+    const [a0, b0] = xs(ys[k]!), [a1, b1] = xs(ys[k + 1]!);
+    const poly = document.createElementNS(ns, 'polygon');
+    poly.setAttribute('points', `${a0},${ys[k]} ${b0},${ys[k]} ${b1},${ys[k + 1]} ${a1},${ys[k + 1]}`);
+    poly.setAttribute('fill', cell.color);
+    poly.setAttribute('stroke', 'var(--sheet)');
+    poly.setAttribute('stroke-width', '1.5');
+    const text = document.createElementNS(ns, 'text');
+    text.setAttribute('x', String(W / 2));
+    text.setAttribute('y', String(k ? (ys[k]! + ys[k + 1]!) / 2 + 5 : (ys[k]! + ys[k + 1]!) / 2 + 9));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('font-size', '13');
+    text.setAttribute('font-weight', '700');
+    text.setAttribute('fill', cell.ink);
+    text.textContent = cell.text;
+    svg.append(poly, text);
+  });
+  const table = el('div', 'danger-table');
+  table.style.gridTemplateColumns = `auto ${c.days.map((_, k) => (k === cur ? '2fr' : '1fr')).join(' ')}`;
+  table.append(el('span'));
+  c.days.forEach((d) => table.append(el('span', `danger-day${d.current ? ' current' : ''}`, d.label)));
+  for (const r of c.rows) {
+    table.append(el('span', 'danger-band', r.band));
+    r.cells.forEach((x, k) => {
+      const cell = el('span', `danger-cell${k === cur ? ' current' : ''}`);
+      cell.style.background = x.color;
+      cell.style.color = x.ink;
+      cell.append(el('b', '', x.text));
+      if (k === cur && x.name) cell.append(el('span', 'danger-name', x.name));
+      table.append(cell);
+    });
+  }
+  body.append(svg, table);
+  card.append(body);
+  return card;
+}

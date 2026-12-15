@@ -61,6 +61,51 @@ export interface Readout {
   extra?: string | undefined;
 }
 
+/**
+ * The card's big number (Kaden, Dec 15 2026, Round 5 of the card redesign):
+ * one value with its unit, an optional chip under it (feels like, gust,
+ * what falls) and up to two facts beside it.
+ */
+export interface Hero {
+  value: string;
+  unit: string;
+  /** A short phrase in a pill under the number, with the data colour of its dot. */
+  chip?: { text: string; color: string } | undefined;
+}
+
+/**
+ * One bar of the card's bar chart: the time it covers, the low and high it
+ * spans (a total starts at 0), an optional average tick, the number written
+ * over it, and its colours at the low and high ends.
+ */
+export interface Bin {
+  start: Date;
+  end: Date;
+  lo: number;
+  hi: number;
+  avg?: number | undefined;
+  /** The number over the bar (the average, or the total), already formatted; empty for none. */
+  label: string;
+  colorLo: string;
+  colorHi: string;
+  /** A dashed outline to this value (UV under a clear sky). */
+  ghost?: number | undefined;
+}
+
+/** The bar chart's scale and guides, as the layer wants them. */
+export interface Bars {
+  bins: Bin[];
+  /** The value range the chart spans, in the bins' units. */
+  min: number;
+  max: number;
+  /** A dashed guide line (0 °C). */
+  guide?: number | undefined;
+  /** Arrows over the bars, degrees the wind comes from; one per bin (NaN for none). */
+  arrows?: number[] | undefined;
+  /** Said on the chart when no bar has a height ("Dry through this window"). */
+  empty?: string | undefined;
+}
+
 export interface LayerSlots extends DetailSlots {
   id: string;
   title: string;
@@ -76,6 +121,14 @@ export interface LayerSlots extends DetailSlots {
   readout(pin: PinData, i: number, settings: Record<string, string | boolean>): Readout;
   summary(pin: PinData, start: Date, cursor: Date, end: Date, settings: Record<string, string | boolean>): WindowSummary;
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date): void;
+  /** The card's big number at step i (Round 5 card); without it the shell shows the readout. */
+  hero?(pin: PinData, i: number, settings: Record<string, string | boolean>): Hero | null;
+  /**
+   * The card's bar chart (Round 5 card): one bar per `binHours` across the
+   * window. The shell draws it, so every layer's bars look alike. Without it
+   * the layer draws its own chart.
+   */
+  bars?(pin: PinData, start: Date, end: Date, binHours: number, settings: Record<string, string | boolean>): Bars | null;
   /** Small values under a week-strip day (temperature: high and low), or null. */
   weekDay?(pin: PinData, dayStart: Date, dayEnd: Date): string | null;
   /**
@@ -171,6 +224,65 @@ export type Card =
       /** Where the guide line sits, in the shown unit (0 °C is 32 °F); 0 when absent. */
       zeroAt?: number | undefined;
     }
+  | {
+      /**
+       * A calculated value as a sum (Kaden, Dec 15 2026): the total first, then
+       * the value it starts from and each factor's change, so total = base + factors.
+       */
+      kind: 'sum'; title: string;
+      total: { label: string; text: string; color: string };
+      base: { label: string; text: string; color: string };
+      factors: { label: string; text: string }[];
+    }
+  | {
+      /**
+       * Height up the side, time along the bottom (Kaden, Dec 15 2026): each
+       * cell coloured by its value, tap a cell to read it. The pin's row is
+       * outlined; `lines` draw key levels (the freezing level); `arrows`
+       * show where the wind blows.
+       */
+      kind: 'height-time'; title: string; meta?: string | undefined;
+      times: Date[]; binHours: number; heights: number[]; cursor: Date;
+      /** cells[row][column], rows from the lowest height up. */
+      cells: { color: string; text: string }[][];
+      pinRow: number;
+      lines?: { label: string; heights: (number | null)[] }[] | undefined;
+      /** Degrees the wind comes from, per row and column (NaN for none). */
+      arrows?: number[][] | undefined;
+      legend?: { gradient: string; ticks: { at: number; text: string }[]; unit: string } | undefined;
+    }
+  | {
+      /** A small bar chart per height (precipitation at alpine, mid and base), one bar per time step, with the total from now. */
+      kind: 'height-bars'; title: string; meta?: string | undefined;
+      times: Date[]; binHours: number; cursor: Date;
+      rows: { label: string; sub: string; pin: boolean; total: string; bars: { value: number; text: string; color: string }[] }[];
+    }
+  | {
+      /**
+       * The sun and the moon in the sky through a day (Kaden, Dec 15 2026):
+       * height above the horizon in degrees, sampled every `stepMinutes` from
+       * `start`, with rise and set marks and the selected time.
+       */
+      kind: 'sky'; title: string; meta?: string | undefined;
+      start: Date; stepMinutes: number; cursor: Date;
+      sun: number[]; moon: number[];
+      /** The moon's lit share (0–1) and whether it is growing. */
+      moonLit: number; waxing: boolean;
+      marks: { time: Date; text: string; body: 'sun' | 'moon' }[];
+      key: { sun: string; moon: string };
+      /** The sun's line colour (the layer's own scale); the moon is drawn in the interface's muted ink. */
+      sunColor: string;
+    }
+  | {
+      /**
+       * The danger table as Avalanche Canada lays it out (Kaden, Dec 14–15
+       * 2026): the mountain with its three bands for the day shown, and a row
+       * per band with the bulletin's days as columns. Colours and words as issued.
+       */
+      kind: 'danger-table'; title: string; meta?: string | undefined;
+      days: { label: string; current: boolean }[];
+      rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
+    }
   | { kind: 'status'; icon: 'snowflake' | 'info' | 'shift' | 'calm'; text: string; note?: string | undefined }
   | { kind: 'expandable'; title: string; caption: string; header: string[]; rows: string[][] }
   | { kind: 'later'; text: string };
@@ -185,6 +297,8 @@ export interface DetailContext {
   now: Date;
   bands: BandsInfo;
   settings: Record<string, string | boolean>;
+  /** The card's bar size in hours (Round 5): the grids use the same columns as the bars. */
+  binHours?: number | undefined;
 }
 
 /** What the map holds now, for the In view line. Sampled over the screen only. */

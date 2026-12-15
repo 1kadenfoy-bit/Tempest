@@ -57,13 +57,10 @@ test('units: imperial everywhere, remembered', async ({ page }) => {
   await pickLayer(page, 'Wind');
   await expect(page.locator('.legend-ticks span').last()).toHaveText('37+ mph');
 
-  // Layer settings follow too: the calm thresholds in mph.
+  // The card's big number follows too. (It checked the calm thresholds in the wind settings until
+  // Dec 15, 2026: Kaden's Round 5 card dropped the calm lines and their setting.)
   await expect(page.locator('.panel')).toHaveCount(0);
-  await page.click('#sheet-handle');
-  await page.click('#layer-settings');
-  const wind = page.getByRole('dialog', { name: 'Wind settings' });
-  await expect(wind.getByRole('button', { name: '16 mph' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#hero-unit')).toHaveText('mph');
 
   await page.reload();
   await started(page);

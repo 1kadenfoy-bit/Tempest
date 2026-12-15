@@ -8,7 +8,8 @@ import { freezingLevels, terrainTemperatures } from '../../core/temperature/prof
 import { isDaylight } from '../../core/time/sun';
 import { formatDegrees, formatElevation, formatTemp, formatTempNumber, formatTimeRange, unitLabel } from '../../core/units/format';
 import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
-import type { LayerSlots, PinData, WindowSummary } from '../contract';
+import type { Bars, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
+import { timeBins } from '../../core/time/bins';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView } from './details';
 import { method } from './method';
@@ -196,6 +197,43 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   }
 }
 
+/** "rgb(…)" for a temperature, from the layer's ramp. */
+function color(c: number): string {
+  const [r, g, b] = rampColor(temperatureRamp(), c);
+  return `rgb(${r},${g},${b})`;
+}
+
+/**
+ * The card's bars (Round 5): each bar runs from the lowest to the highest
+ * hour in it, coloured from the ramp, with a white tick and the number for
+ * the average.
+ */
+function bars(pin: PinData, start: Date, end: Date, binHours: number): Bars | null {
+  const v = pinValues(pin);
+  if (!v) return null;
+  const bins = timeBins(v.times, start, end, binHours).map((b) => {
+    const t = b.idx.map((i) => v.temp[i]!).filter(Number.isFinite);
+    if (!t.length) return { start: b.start, end: b.end, lo: NaN, hi: NaN, label: '', colorLo: '', colorHi: '' };
+    const lo = Math.min(...t), hi = Math.max(...t), avg = t.reduce((a, x) => a + x, 0) / t.length;
+    return { start: b.start, end: b.end, lo, hi, avg, label: formatDegrees(avg, false), colorLo: color(lo), colorHi: color(hi) };
+  }).filter((b) => Number.isFinite(b.lo));
+  if (!bins.length) return null;
+  let lo = Math.min(...bins.map((b) => b.lo)), hi = Math.max(...bins.map((b) => b.hi));
+  if (lo > 0 && lo < 6) lo = 0;
+  if (hi < 0 && hi > -6) hi = 0;
+  if (hi - lo < 6) { const m = (hi + lo) / 2; hi = m + 3; lo = m - 3; }
+  return { bins, min: lo - 1, max: hi + 1, guide: 0 };
+}
+
+/** The card's big number: the temperature, and a simple feels-like under it. */
+function hero(pin: PinData, i: number): Hero | null {
+  const v = pinValues(pin);
+  const t = v?.temp[i];
+  if (!v || t === undefined || !Number.isFinite(t)) return null;
+  const f = v.feels[i]!;
+  return { value: formatTempNumber(t), unit: unitLabel('temp'), chip: Number.isFinite(f) ? { text: `Feels like ${formatDegrees(f, false)}`, color: color(f) } : undefined };
+}
+
 function legend(doc: Document): HTMLElement {
   const el = doc.createElement('div');
   el.className = 'legend legend-scale';
@@ -254,6 +292,8 @@ export const temperature: LayerSlots = {
   },
   summary,
   drawChart,
+  bars,
+  hero,
   weekDay,
   details: (ctx) => temperatureDetails(pinValues(ctx.pin), ctx),
   inView: (view) => temperatureInView(view),

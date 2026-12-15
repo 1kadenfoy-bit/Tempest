@@ -49,9 +49,11 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   await page.click('#sheet-handle');
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
   const d = page.locator('.details');
-  await expect(d.locator('.card-headline .headline-value')).toHaveText('Sun down');
+  // Kaden's Round 5 card (Dec 15 2026): the headline became the big number's chip, and the sun and moon
+  // across the sky come before the SUN and MOON times.
+  await expect(page.locator('#hero-chip')).toHaveText('Sun down');
   const titles = await d.locator('.card-title').allTextContents();
-  expect(titles.slice(0, 2)).toEqual(['SUN', 'MOON']);
+  expect(titles.slice(0, 3)).toEqual(['SUN AND MOON IN THE SKY', 'SUN', 'MOON']);
   // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM, about 8½ hours of daylight
   // (either clock BC keeps: the times are the place's).
   const sun = d.locator('.card', { has: page.locator('.card-title', { hasText: /^SUN$/ }) });

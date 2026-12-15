@@ -107,6 +107,10 @@ test('air quality: a smoky August hour (CAMS, recorded) with the fires burning t
   await page.screenshot({ path: `${SHOTS}/smoky-aug10-cams.png` });
 
   // The fire's panel: as issued, with today's status and the day's flag.
+  // The Round 5 card (Kaden, Dec 15 2026) has a different height, so the map buttons that ride on it
+  // sit a few px lower and the search button now covers this fire's icon: move the map 60 px left first.
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.panBy([60, 0], { duration: 0 }));
+  await page.waitForTimeout(300);
   const at = await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.project([-120.5624, 49.0016]));
   const box = (await page.locator('#map').boundingBox())!;
   const pinBefore = await page.locator('#place-text').textContent();

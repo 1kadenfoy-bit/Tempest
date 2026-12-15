@@ -37,7 +37,7 @@ function renderDetailsUntimed() {
   if (!box || !t || !p) return;
   const bands = bandsAt(p.lat, p.lng);
   const { start, end } = windowRange(t, S.scrubber.windowHours);
-  const ctx: DetailContext = { pin: app.pinData(), index: app.seriesIndex(), cursor: t, start, end, now: new Date(), bands, settings: app.settingsFor(S.active) };
+  const ctx: DetailContext = { pin: app.pinData(), index: app.seriesIndex(), cursor: t, start, end, now: new Date(), bands, settings: app.settingsFor(S.active), binHours: S.scrubber.binHours };
   const nodes: HTMLElement[] = [$('subject')];
   for (const c of S.active.details(ctx)) {
     const el = renderCard(c, bands, start, end);

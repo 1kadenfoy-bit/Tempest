@@ -29,7 +29,7 @@ export function fitCanvas(c: HTMLCanvasElement, w: number, h: number): CanvasRen
   return ctx;
 }
 
-/** A canvas of a fixed height, sized to its box and redrawn when the box changes. Each draw starts from the canvas's own settings. */
+/** A canvas of a fixed height, sized to its box and redrawn when the box changes or on a 'repaint' event. Each draw starts from the canvas's own settings. */
 export function canvasBox(cls: string, height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
   const c = el('canvas', cls);
   c.style.height = `${height}px`;
@@ -42,5 +42,7 @@ export function canvasBox(cls: string, height: number, draw: (ctx: CanvasRenderi
     ctx.restore();
   };
   new ResizeObserver(paint).observe(c);
+  // A part that changes what it draws (a tapped cell) asks for a fresh paint.
+  c.addEventListener('repaint', paint);
   return c;
 }

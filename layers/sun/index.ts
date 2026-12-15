@@ -5,14 +5,14 @@
 // and from the astronomy worked out on the phone (core/sun/astro); never sees
 // a provider. No v8 design exists: every slot is the plainest version built
 // from the shell's existing parts.
-import { moonDay, moonPhase, sunAltitude, sunDay, SUN_HORIZON } from '../../core/sun/astro';
+import { moonAltitude, moonDay, moonPhase, sunAltitude, sunDay, SUN_HORIZON } from '../../core/sun/astro';
 import { UV_STOPS, uvCategory, uvPosition } from '../../core/sun/uv';
-import { pinBreakdown, snowOn, sunState, uvIndexAt, uvShown, uvValue, type PinSnow, type SunState } from '../../core/sun/state';
-import { HEIGHT_PER_KM, SNOW_FULL } from '../../core/sun/correction';
+import { pinBreakdown, sunState, uvIndexAt, uvShown, uvValue, type SunState } from '../../core/sun/state';
 import { dayStart } from '../../core/time/window';
-import { formatClock, formatCursorTime, formatElevation, formatElevationGap, formatFactor, formatHoursMinutes, formatTimeRange, formatUvIndex } from '../../core/units/format';
+import { formatClock, formatCursorTime, formatHoursMinutes, formatTimeRange, formatUvIndex } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
-import type { Card, DetailContext, LayerSlots, Readout, Setting, Stat, WindowSummary } from '../contract';
+import type { Bars, Card, DetailContext, Hero, LayerSlots, Readout, Setting, Stat, WindowSummary } from '../contract';
+import { timeBins } from '../../core/time/bins';
 import { uvColor, uvGradient } from './fill';
 
 export { uvRenderStyle, uvDrawField } from './fill';
@@ -36,7 +36,6 @@ export const SETTINGS: Setting[] = [
 
 const clearOn = (settings: Record<string, string | boolean>) => settings.sky === 'clear';
 const correctedOn = (settings: Record<string, string | boolean>) => settings.uv !== 'model';
-const skyWords = (clear: boolean) => (clear ? 'for a clear sky' : 'with the forecast clouds');
 
 export function legend(doc: Document): HTMLElement {
   const el = doc.createElement('div');
@@ -187,6 +186,82 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   ctx.setLineDash([]);
 }
 
+/** A UV value's colour, or a quiet grey under the scale's first step. */
+const shade = (v: number) => (v < UV_STOPS[0]!.value ? 'rgba(255,255,255,0.28)' : uvColor(v));
+
+/** The card's bars (Round 5): the highest UV in each bar, a dashed box to what a clear sky would give. */
+export function bars(start: Date, end: Date, binHours: number, settings: Record<string, string | boolean>): Bars | null {
+  const s = sunState();
+  const ser = s.series;
+  if (!ser) return null;
+  const fix = correctedOn(settings);
+  const clear = clearOn(settings);
+  const bins = timeBins(ser.times, start, end, binHours).map((b) => {
+    const v = b.idx.map((i) => uvShown(s, i, clear, fix)).filter((x): x is number => x !== null);
+    const c = b.idx.map((i) => uvShown(s, i, true, fix)).filter((x): x is number => x !== null);
+    const hi = v.length ? Math.max(...v) : 0;
+    const ghost = c.length ? Math.max(...c) : undefined;
+    return { start: b.start, end: b.end, lo: 0, hi: hi < 0.05 ? 0 : hi, label: hi < 0.05 ? '' : formatUvIndex(hi), colorLo: shade(hi), colorHi: shade(hi), ...(ghost !== undefined && ghost >= 0.05 && !clear ? { ghost } : {}) };
+  });
+  if (!bins.length) return null;
+  return { bins, min: 0, max: Math.max(3, ...bins.map((b) => Math.max(b.hi, b.ghost ?? 0))) * 1.08, empty: 'No UV through this window' };
+}
+
+/** The card's big number: the UV at the pin now, with its category in the chip. */
+export function hero(settings: Record<string, string | boolean>): Hero | null {
+  const s = sunState();
+  const p = pinAt(s);
+  const t = s.cursor;
+  if (!p || !t) return null;
+  if (isDark(t, p.lat, p.lon)) return { value: '0', unit: 'UV', chip: { text: 'Sun down', color: 'var(--ink-2)' } };
+  const v = uvShown(s, uvIndexAt(s.series, t), clearOn(settings), correctedOn(settings));
+  if (v === null) return null;
+  return { value: formatUvIndex(v), unit: 'UV', chip: { text: uvCategory(v).name, color: shade(v) } };
+}
+
+/**
+ * The corrected UV as a sum (Kaden, Dec 13 and 15 2026): the model's value,
+ * plus what the height adds, plus what the snow adds.
+ */
+function sumCard(s: SunState, i: number, clear: boolean): Card | null {
+  const b = pinBreakdown(s, i, clear);
+  if (!b) return null;
+  const hAdd = b.model * (b.height - 1);
+  const sAdd = b.total - b.model - hAdd;
+  const plus = (x: number) => `${x < 0 ? '−' : '+'}${formatUvIndex(Math.abs(x))}`;
+  return {
+    kind: 'sum', title: 'CORRECTED UV',
+    total: { label: 'Corrected', text: formatUvIndex(b.total), color: shade(b.total) },
+    base: { label: s.source?.short ?? 'Model', text: formatUvIndex(b.model), color: shade(b.model) },
+    factors: [{ label: 'Height', text: plus(hAdd) }, { label: 'Snow', text: plus(sAdd) }],
+  };
+}
+
+/** The sun and moon in the sky over the cursor's day, 6 AM to midnight. */
+function skyCard(t: Date, lat: number, lon: number): Card {
+  const d0 = dayStart(t);
+  const start = new Date(d0.getTime() + 6 * 3_600_000);
+  const step = 10;
+  const n = (18 * 60) / step + 1;
+  const times = Array.from({ length: n }, (_, k) => new Date(start.getTime() + k * step * 60_000));
+  const day = dayAt(t, lat, lon);
+  const ph = moonPhase(t);
+  const marks: { time: Date; text: string; body: 'sun' | 'moon' }[] = [];
+  if (day.sun.rise) marks.push({ time: day.sun.rise, text: `↑ ${formatClock(day.sun.rise)}`, body: 'sun' });
+  if (day.sun.set) marks.push({ time: day.sun.set, text: `↓ ${formatClock(day.sun.set)}`, body: 'sun' });
+  if (day.moon.rise) marks.push({ time: day.moon.rise, text: `↑ ${formatClock(day.moon.rise)}`, body: 'moon' });
+  if (day.moon.set) marks.push({ time: day.moon.set, text: `↓ ${formatClock(day.moon.set)}`, body: 'moon' });
+  const sunAlt = times.map((x) => sunAltitude(x, lat, lon));
+  const peak = sunAlt.reduce((a, v, k) => (v > sunAlt[a]! ? k : a), 0);
+  return {
+    kind: 'sky', title: 'SUN AND MOON IN THE SKY', meta: 'height above the horizon',
+    start, stepMinutes: step, cursor: t, sun: sunAlt, moon: times.map((x) => moonAltitude(x, lat, lon)),
+    moonLit: ph.lit, waxing: ph.phase < 0.5,
+    marks, sunColor: UV_STOPS[2]!.color,
+    key: { sun: `Sun · ${Math.round(sunAlt[peak]!)}° up at ${formatClock(times[peak]!)}`, moon: `Moon · ${Math.round(ph.lit * 100)}% ${ph.phase < 0.5 ? 'growing' : 'shrinking'}` },
+  };
+}
+
 const clock = (d: Date | null, none: string) => (d ? formatClock(d) : none);
 
 function sunStats(day: ReturnType<typeof dayAt>): Stat[] {
@@ -211,38 +286,8 @@ function moonStats(day: ReturnType<typeof dayAt>, t: Date): Stat[] {
 }
 
 /** The snow around the pin, as a sentence's end. */
-function snowWords(sn: PinSnow | null): string {
-  if (!sn) return 'loading the snow around the pin';
-  if (sn.line === null || sn.share === null) return 'no snow data around the pin';
-  const by = sn.model ? ` (${sn.model})` : '';
-  if (sn.line === -Infinity) return `snow down to the lowest ground around${by}`;
-  if (sn.line === Infinity) return `no snow on the ground around${by}`;
-  return `the snow line is about ${formatElevation(sn.line)}${by}, and ${Math.round(sn.share * 100)}% of the ground within 10 km is above it`;
-}
 
 /** The pin's corrected UV, one factor at a time (Kaden, Dec 13, 2026). */
-function breakdownCard(s: SunState, i: number, clear: boolean, t: Date): Card | null {
-  const b = pinBreakdown(s, i, clear);
-  if (!b) return null;
-  const a = s.adjust;
-  const sn = snowOn(s, t);
-  const short = s.source?.short ?? 'GFS';
-  const heightLine = a && a.elevation !== null && a.ground !== null && b.gap !== null
-    ? `Height: the pin is at ${formatElevation(a.elevation)}, ${formatElevationGap(b.gap)} from ${short}’s smoothed ground (${formatElevation(a.ground)}); UV changes about ${Math.round(HEIGHT_PER_KM * 100)}% per 1,000 m.`
-    : 'Height: loading the ground around the pin.';
-  const snowLine = `Snow: ${snowWords(sn)}; up to +${Math.round(SNOW_FULL * 100)}% when all of it is white.`;
-  return {
-    kind: 'stats', title: 'PREDICTED UV', meta: formatCursorTime(t),
-    stats: [
-      { label: 'Model', value: formatUvIndex(b.model), sub: `${short}, ${clear ? 'clear sky' : 'with clouds'}` },
-      { label: 'Height', value: formatFactor(b.height), sub: b.gap === null ? '…' : formatElevationGap(b.gap) },
-      { label: 'Snow', value: formatFactor(b.snowF), sub: b.snow === null ? (sn ? 'no data' : '…') : `${Math.round(b.snow * 100)}% white` },
-      { label: 'Predicted', value: formatUvIndex(b.total), sub: uvCategory(b.total).name },
-    ],
-    note: `${heightLine} ${snowLine} Not counted: trees hiding the snow, old snow reflecting less, ridges shading the sun.`,
-  };
-}
-
 export function details(ctx: DetailContext): Card[] {
   const s = sunState();
   const t = ctx.cursor;
@@ -255,39 +300,18 @@ export function details(ctx: DetailContext): Card[] {
   const ser = s.series;
   const i = uvIndexAt(ser, t);
   const v = uvShown(s, i, clear, fix);
-  const other = uvShown(s, i, clear, !fix);
   const runText = s.run ? `the ${String(s.run.getUTCHours()).padStart(2, '0')}Z run of ${s.source?.short ?? 'GFS'}` : (s.source?.short ?? 'GFS');
-  if (isDark(t, p.lat, p.lon)) {
-    cards.push({ kind: 'headline', value: 'Sun down', sentence: `No UV at the pin at ${formatCursorTime(t)}. ${day.sun.rise && day.sun.rise > t ? `The sun rises at ${formatClock(day.sun.rise)}.` : 'Sunrise and sunset are below.'}` });
-  } else if (v !== null) {
-    const cat = uvCategory(v);
-    cards.push({
-      kind: 'headline', value: `UV ${formatUvIndex(v)} · ${cat.name}`,
-      sentence: `${fix ? 'Predicted' : 'The model’s'} UV index at the pin ${skyWords(clear)}, ${formatCursorTime(t)}${other !== null ? ` (${fix ? 'the model gives' : 'corrected for height and snow'}: ${formatUvIndex(other)})` : ''}, from ${runText} (${s.source?.gridKm ?? 13} km cells). ${cat.advice}.`,
-    });
-    const card = breakdownCard(s, i, clear, t);
+  // Round 5 (Kaden, Dec 15 2026): the sum under the bars, then the sun and moon in the sky.
+  if (!isDark(t, p.lat, p.lon) && v !== null && fix) {
+    const card = sumCard(s, i, clear);
     if (card) cards.push(card);
-  } else {
+  } else if (v === null && !isDark(t, p.lat, p.lon)) {
     cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No UV value for ${formatCursorTime(t)}` : 'Loading the UV at the pin…') });
   }
+  cards.push(skyCard(t, p.lat, p.lon));
   cards.push({ kind: 'stats', title: 'SUN', meta: formatCursorTime(day.start).split(' ')[0], stats: sunStats(day), note: 'For a flat horizon. In a valley the sun shows later and leaves earlier behind the ridges.' });
   cards.push({ kind: 'stats', title: 'MOON', meta: formatCursorTime(day.start).split(' ')[0], stats: moonStats(day, t) });
   if (ser) {
-    const at = (k: number, c = clear) => uvShown(s, k, c, fix);
-    const inWin = ser.times.flatMap((x, k) => (x >= ctx.start && x <= ctx.end && at(k) !== null ? [k] : []));
-    if (inWin.length) {
-      const peak = inWin.reduce((a, b) => (at(b)! > at(a)! ? b : a));
-      const pv = at(peak)!;
-      const o = at(i, !clear);
-      cards.push({
-        kind: 'stats', title: fix ? 'PREDICTED UV AT THE PIN' : 'MODEL UV AT THE PIN', meta: formatTimeRange(ser.times[inWin[0]!]!, ser.times[inWin[inWin.length - 1]!]!),
-        stats: [
-          { label: 'Now', value: v === null ? '–' : formatUvIndex(v), sub: formatCursorTime(t) },
-          { label: 'Peak', value: formatUvIndex(pv), sub: `${uvCategory(pv).name}, ${formatCursorTime(ser.times[peak]!)}` },
-          { label: clear ? 'With clouds' : 'Clear sky', value: o === null ? '–' : formatUvIndex(o), sub: 'now' },
-        ],
-      });
-    }
     const rows = ser.times.flatMap((x, k) => (x >= ctx.start && x <= ctx.end && !isDark(x, p.lat, p.lon)
       ? [[formatCursorTime(x), fmt(uvShown(s, k, false, true)), fmt(uvValue(ser, k)), fmt(uvValue(ser, k, true))]] : []));
     if (rows.length) cards.push({ kind: 'expandable', title: 'Hour by hour', caption: `UV index at the pin, daylight hours, from ${runText}: corrected for height and snow, and the model’s own with clouds and for a clear sky`, header: ['Hour', 'Corrected', 'Model', 'Clear sky'], rows });
@@ -329,6 +353,8 @@ export const sun: LayerSlots = {
   readout: (_pin, _i, settings) => readout(settings),
   summary: (_pin, start, _cursor, end, settings) => summary(start, end, settings),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),
+  bars: (_pin, start, end, binHours, settings) => bars(start, end, binHours, settings),
+  hero: (_pin, _i, settings) => hero(settings),
   details,
   inView: (view) => inView(view.nameAt),
   footer: (ctx) => footer(ctx.now),

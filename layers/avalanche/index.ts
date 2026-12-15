@@ -4,11 +4,11 @@
 // issuer's: nothing here re-scores, recolours or summarises them. There is no
 // v8 design for this layer; it is built from the template's existing parts.
 import {
-  BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, localDate, ratingFor, ratingLabel, shownAt, titleParts,
+  BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, localDate, ratingLabel, shownAt, titleParts,
   type BandChoice, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
 import { formatDateTime, formatIssuedWeekday, formatWhen } from '../../core/units/format';
-import type { Card, DetailContext, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
+import type { Card, DetailContext, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 
 export const id = 'avalanche';
 export const title = 'Avalanche';
@@ -145,9 +145,34 @@ export function summary(cursor: Date, s: Record<string, string | boolean>): Wind
   };
 }
 
-const stat = (r: Rating, band: string) => ({ label: band, value: LEVELS[r.value] !== undefined ? String(LEVELS[r.value]) : '–', sub: r.display });
+/** The rating's name as issued, without the number it starts with ("1 - Low" is shown as 1 and Low). */
+const plainName = (r: Rating) => r.display.replace(/^\d\s*[-–]\s*/, '');
 
-/** The details cards: headline, the three bands, issue and validity, problems, the three days, a pointer to the full forecast. */
+/** The danger table: a row per band, the bulletin's days as columns, the cursor's day outlined. Colours and words as issued. */
+function dangerTable(b: NonNullable<ReturnType<typeof bulletinAt>>['bulletin'], current: string | null): Card | null {
+  if (!b || !b.days.length) return null;
+  const cell = (r: Rating) => {
+    const n = LEVELS[r.value];
+    return { text: n === undefined ? '–' : String(n), name: plainName(r), color: DANGER_COLOURS[r.value], ink: inkOn(r.value) };
+  };
+  return {
+    kind: 'danger-table', title: 'DANGER BY ELEVATION', meta: 'as issued',
+    days: b.days.map((x, k) => ({ label: x.label.slice(0, 3), current: current === null ? k === 0 : x.label === current })),
+    rows: BANDS.map((k) => ({ band: BAND_NAMES[k], cells: b.days.map((x) => cell(x.ratings[k])) })),
+  };
+}
+
+/** The card's big number: the rating shown for the cursor's day, its name in the chip. */
+export function hero(t: Date | null, s: Record<string, string | boolean>): Hero | null {
+  const here = at();
+  if (!here?.bulletin || !t) return null;
+  const shown = shownAt(here.bulletin, t, bandChoice(s));
+  if (!shown) return null;
+  const n = LEVELS[shown.rating.value];
+  return { value: n === undefined ? '–' : String(n), unit: shown.band ? BAND_NAMES[shown.band] : '', chip: { text: plainName(shown.rating), color: DANGER_COLOURS[shown.rating.value] } };
+}
+
+/** The details cards: the danger table, issue and validity, problems, a pointer to the full forecast. */
 export function details(ctx: DetailContext): Card[] {
   const data = avalancheData();
   if (!data && avalancheOutside()) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast here', note: 'Avalanche Canada forecasts the mountain regions of Canada.' }];
@@ -156,27 +181,16 @@ export function details(ctx: DetailContext): Card[] {
   if (!here) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast at the pin', note: 'Avalanche Canada and its partners forecast the mountain regions outlined on the map.' }];
   const b = here.bulletin;
   if (!b) return [{ kind: 'status', icon: 'info', text: 'No forecast for this region' }];
-  const choice = bandChoice(ctx.settings);
   const d = dayAt(b, ctx.cursor);
   const cards: Card[] = [];
   if (d.kind === 'none') {
-    cards.push({ kind: 'headline', value: 'No forecast', sentence: `${b.owner} has issued no rating for ${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))} in ${titleParts(b.title).short}. Its bulletin covers ${b.days.map((x) => x.label).join(', ')}.` });
-  } else {
-    const ratings = d.kind === 'day' ? d.day.ratings : { alp: d.rating, tln: d.rating, btl: d.rating };
-    const shown = ratingFor(ratings, choice);
-    const when = d.kind === 'day' ? d.day.label : 'while this bulletin is valid';
-    cards.push({ kind: 'headline', value: ratingLabel(shown.rating), sentence: `${d.kind === 'day' ? BAND_NAMES[shown.band] : 'All bands'}, ${when}, as issued by ${b.owner} for ${titleParts(b.title).short}.` });
-    cards.push({ kind: 'stats', title: 'Danger by elevation', meta: d.kind === 'day' ? d.day.label : 'Seasonal', stats: BANDS.map((k) => stat(ratings[k], BAND_NAMES[k])) });
+    cards.push({ kind: 'status', icon: 'info', text: `No rating for ${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))}`, note: `${b.owner}’s bulletin for ${titleParts(b.title).short} covers ${b.days.map((x) => x.label).join(', ')}.` });
   }
+  // Round 5 (Kaden, Dec 14–15 2026): Avalanche Canada's danger table, the bulletin's days as columns.
+  const table = dangerTable(b, d.kind === 'day' ? d.day.label : null);
+  if (table) cards.push(table);
   cards.push({ kind: 'status', icon: 'info', text: `Issued ${formatDateTime(b.issued, b.timeZone)} · valid until ${formatDateTime(b.validUntil, b.timeZone)}`, note: `${b.owner}${b.forecaster && b.forecaster !== b.owner ? ` · ${b.forecaster}` : ''}` });
   if (b.problems.length) cards.push({ kind: 'status', icon: 'snowflake', text: `Avalanche problems: ${b.problems.map((p) => p.name).join(', ')}` });
-  if (b.days.length) {
-    cards.push({
-      kind: 'expandable', title: 'Three days', caption: 'Each band’s rating, as issued',
-      header: ['Day', 'Alpine', 'Treeline', 'Below'],
-      rows: b.days.map((x) => [x.label, ...BANDS.map((k) => ratingLabel(x.ratings[k]))]),
-    });
-  }
   cards.push({ kind: 'status', icon: 'info', text: 'Tap the region on the map for the full forecast', note: 'Highlights, problems and summaries as issued, with a link to avalanche.ca' });
   return cards;
 }
@@ -202,6 +216,7 @@ export const avalanche: LayerSlots = {
   chartLabel: 'Avalanche danger for each issued day across the window: alpine, treeline and below treeline.',
   legend,
   readout: (_pin, _i, s) => readout(currentCursor(), s),
+  hero: (_pin, _i, s) => hero(currentCursor(), s),
   summary: (_pin, _start, cursor, _end, s) => summary(cursor, s),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),
   details,
