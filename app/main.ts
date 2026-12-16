@@ -223,8 +223,8 @@ S.avy = setupAvalanche(S.map, {
   settings: () => settingsFor(avalanche),
   onData: () => { renderReadout(); renderRunAge(); S.scrubber.refresh(); refreshSummary(); },
   onLegend: () => { if (S.active.id === 'avalanche') renderLegend(); },
-  // A tapped region's forecast fills the card (Kaden, Dec 15 2026).
-  onRegion: () => { S.sheet?.set('up'); renderDetails(); },
+  // A tapped region's forecast fills the card, which stays where it is (Kaden, Dec 15 2026).
+  onRegion: () => { renderDetails(); },
 });
 // The top bar's buttons and menus, and the avalanche terrain ratings' quick switch.
 setupTopBar();
