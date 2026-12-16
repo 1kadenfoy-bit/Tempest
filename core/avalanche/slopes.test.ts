@@ -23,13 +23,13 @@ describe('slope bands', () => {
     expect(at(-123.9, 50.0)).toBe(255);
   });
 
-  it('colours each pixel by its band and draws a line where bands meet', () => {
+  // Kaden, Dec 15 2026 (Round 6 comment): no white pixel line where bands meet; bands meet edge to edge.
+  it('colours each pixel by its band, with no line where bands meet', () => {
     const paint: RegionPaint[] = [{ heights: { treeline: 1000, alpine: 2000 }, colours: { btl: [1, 1, 1], tln: [2, 2, 2], alp: [3, 3, 3] } }];
     const heights = new Float32Array([500, 500, 1500, 2500]);
     const regionOf = new Uint8Array([0, 0, 0, 255]);
-    const px = slopePicture(heights, regionOf, 2, 2, paint, [9, 9, 9]);
-    // Top row: both below treeline, the left one meets treeline below it.
-    expect([...px.slice(0, 4)]).toEqual([9, 9, 9, 255]);
+    const px = slopePicture(heights, regionOf, 2, 2, paint);
+    expect([...px.slice(0, 4)]).toEqual([1, 1, 1, 255]);
     expect([...px.slice(4, 8)]).toEqual([1, 1, 1, 255]);
     expect([...px.slice(8, 12)]).toEqual([2, 2, 2, 255]);
     expect(px[15]).toBe(0);

@@ -45,16 +45,14 @@ export function tokenCss(theme: Theme = 'dark'): string {
     `--accent-rain: ${theme === 'dark' ? precip.textAccent.rain : precip.rain.light.at(-1)};`,
     `--accent-snow: ${theme === 'dark' ? precip.textAccent.snow : precip.snow.light.at(-1)};`,
   );
-  // Each layer's colour for its icon chip: the layer's own ramp from the tokens, as a gradient. Radar is
-  // precipitation. Layers with no ramp in the tokens (avalanche, air quality) stay neutral until Kaden picks colours.
-  const grad = (stops: readonly string[]) => `linear-gradient(135deg, ${stops.join(', ')})`;
-  const rain = precip.rain[theme];
-  const ramps: Record<string, string> = {
-    precipitation: grad(rain),
-    radar: grad(rain),
-    temperature: grad(tokens.data.temperature[theme]),
-    wind: grad(tokens.data.wind[theme]),
-  };
+  // Each layer's colour for its icon chip, from the tokens: a two-stop gradient per layer, and a ring of
+  // every layer's colour for Summary (Kaden, Dec 15 2026).
+  const chips = tokens.data.layerChips as Record<string, string[] | string>;
+  const ramps: Record<string, string> = {};
+  for (const [id, stops] of Object.entries(chips)) {
+    if (id.startsWith('$') || !Array.isArray(stops)) continue;
+    ramps[id] = id === 'summary' ? `conic-gradient(from 200deg, ${stops.join(', ')})` : `linear-gradient(135deg, ${stops.join(', ')})`;
+  }
   for (const [id, g] of Object.entries(ramps)) lines.push(`--layer-${id}: ${g};`);
   lines.push(`--layer-neutral: linear-gradient(135deg, var(--stroke-strong), var(--fill-control));`);
   lines.push(`--font-display: ${tokens.font.display};`, `--font-body: ${tokens.font.body};`);

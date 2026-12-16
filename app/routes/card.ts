@@ -10,7 +10,7 @@
 // slope colours under the graph (they need colours in the design tokens), and
 // the Save offline and Edit buttons (a button appears only when it works).
 import { formatClock, formatDistance, formatDuration, formatElevation } from '../../core/units/format';
-import { grades, METHOD, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
+import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
 import type { LngLat } from '../../core/routes/join';
 import { ACTIVITIES, clampRange, GAIN_SLIDER, isAny, LENGTH_SLIDER, type ActivityFilter, type Range, type Slider } from '../../core/routes/list';
 import { SLOPE_FROM, SLOPE_STOPS, slopeColour, themeNow } from './slope';
@@ -239,7 +239,7 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   // again, which would take the graph from under a dragging finger (Kaden, Dec 12: drag, not only tap).
   const showAt = (i: number | null) => {
     needle.style.display = dot.style.display = i === null ? 'none' : '';
-    if (i === null) { readout.textContent = 'Drag along the graph to see any spot'; return; }
+    if (i === null) { readout.textContent = ''; return; }
     const s = r.samples[i]!;
     needle.setAttribute('x1', String(sx(s.d)));
     needle.setAttribute('x2', String(sx(s.d)));
@@ -297,7 +297,6 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   }
   controls.append(stepBtn('Start earlier', '−', view.canEarlier, () => calls.earlier()), startBox, stepBtn('Start later', '+', view.canLater, () => calls.later()), paces);
 
-  const note = el('p', 'route-note', `Times use ${METHOD[r.activity]}, at your pace. The start time is the app's time.`);
   // What the colours mean: a strip from the first coloured grade to the steepest.
   const legend = el('div', 'route-slope-legend');
   legend.append(el('span', 'route-slope-title', 'Slope'));
@@ -329,10 +328,15 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
       b.setAttribute('aria-checked', String(r.shape === sh));
       shapes.append(b);
     }
-    more.append(el('div', 'route-more-title', 'Trip'), shapes);
+    const rev = el('div', 'route-chips');
+    const rb = button('route-chip', '⇅  Reverse direction', () => {});
+    rb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M7 4v15M3.5 7.5 7 4l3.5 3.5M17 20V5M13.5 16.5 17 20l3.5-3.5"/></svg>Reverse direction';
+    rb.setAttribute('aria-pressed', 'false');
+    rev.append(rb);
+    more.append(el('div', 'route-more-title', 'Trip'), shapes, rev);
     if (view.shapeNote) more.append(el('p', 'route-note', view.shapeNote));
   }
-  more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles, note);
+  more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles);
 }
 
 /** Each graph's slope gradient gets its own id. */

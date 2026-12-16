@@ -56,7 +56,7 @@ export function setupSlopes(map: MapLibreMap) {
     map.addSource(SOURCE, { type: 'image', url: TRANSPARENT, coordinates: [[-180, 85], [180, 85], [180, -85], [-180, -85]] });
     map.addLayer({
       id: SLOPES_LAYER, type: 'raster', source: SOURCE, layout: { visibility: 'none' },
-      paint: { 'raster-opacity': opacity(false) as never, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' },
+      paint: { 'raster-opacity': opacity(false) as never, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
     }, before);
     map.on('moveend', () => schedule());
   }

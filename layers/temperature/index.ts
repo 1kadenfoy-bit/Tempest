@@ -212,7 +212,8 @@ function bars(pin: PinData, start: Date, end: Date, binHours: number): Bars | nu
   const v = pinValues(pin);
   if (!v) return null;
   const bins = timeBins(v.times, start, end, binHours).map((b) => {
-    const t = b.idx.map((i) => v.temp[i]!).filter(Number.isFinite);
+    const edge = b.idx.length && b.idx[0]! > 0 && v.times[b.idx[0]! - 1]!.getTime() === b.start.getTime() ? [b.idx[0]! - 1] : [];
+    const t = [...edge, ...b.idx].map((i) => v.temp[i]!).filter(Number.isFinite);
     if (!t.length) return { start: b.start, end: b.end, lo: NaN, hi: NaN, label: '', colorLo: '', colorHi: '' };
     const lo = Math.min(...t), hi = Math.max(...t), avg = t.reduce((a, x) => a + x, 0) / t.length;
     return { start: b.start, end: b.end, lo, hi, avg, label: formatDegrees(avg, false), colorLo: color(lo), colorHi: color(hi) };

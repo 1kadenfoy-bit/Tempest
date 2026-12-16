@@ -447,7 +447,7 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
   background: var(--chip); box-shadow: inset 0 0 0 1.5px var(--stroke-strong);
   isolation: isolate;
 }
-.layer-tile-icon::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--panel); opacity: 0.32; z-index: -1; }
+.layer-tile-icon::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--panel); opacity: 0.12; z-index: -1; }
 .layer-tile-icon svg { filter: var(--shadow-icon); }
 .layer-tile-name { min-width: 0; font: 600 13px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

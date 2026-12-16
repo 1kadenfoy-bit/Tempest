@@ -83,7 +83,7 @@ function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
     const parts = [];
     if (tot.rainMm >= 0.5) parts.push(`${formatMmNumber(tot.rainMm)} ${unitLabel('rain')}`);
     if (tot.snowCm >= 0.5) parts.push(`${formatCmNumber(tot.snowCm)} ${unitLabel('snow')}`);
-    return { label: band, sub: formatElevation(z), pin: band === youBand, total: parts.join(' · ') || `0 ${unitLabel('rain')}`, bars };
+    return { label: band === 'Alpine' ? 'Peak' : band, sub: formatElevation(z), pin: band === youBand, total: parts.join(' · ') || `0 ${unitLabel('rain')}`, bars };
   });
   return { kind: 'height-bars', title: 'BY HEIGHT × TIME', meta: 'total from now', times: bins.map((b) => b.start), binHours, cursor: ctx.cursor, rows };
 }

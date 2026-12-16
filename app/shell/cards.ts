@@ -106,7 +106,7 @@ function drawElevationTime(c: Extract<Card, { kind: 'elevation-time' }>, bands: 
     }
     // Time axis: midnights and noons, as the chart.
     ctx.fillStyle = ink2; ctx.font = '400 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    const every = span <= 24 * H ? 6 * H : span <= 72 * H ? 12 * H : 24 * H;
+    const every = span <= 24 * H ? 3 * H : span <= 72 * H ? 6 * H : 12 * H;
     let t = dayStart(start).getTime();
     while (t < start.getTime()) t += every;
     for (; t < end.getTime(); t += every) {

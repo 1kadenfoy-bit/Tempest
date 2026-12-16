@@ -3,7 +3,7 @@
 // fixed needle and now line, the axis labels and the week strip. The layer
 // supplies only its chart drawing and its window summary.
 import { TimeCursor } from '../../core/time/cursor';
-import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, cardRange, dayStart, weekRange } from '../../core/time/window';
+import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
 import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
 import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
@@ -123,7 +123,9 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Said even before there is a time line (no run reached yet: "No signal…"; Nov 28).
     $('chart-status').textContent = status;
     if (!t) return;
-    const { start, end } = cardRange(t, chartHours());
+    const look = layer?.frames ? 0.85 : CARD_LOOKBACK;
+    chart.style.setProperty('--needle-at', `${look * 100}%`);
+    const start = new Date(t.getTime() - look * chartHours() * 3_600_000), end = new Date(start.getTime() + chartHours() * 3_600_000);
     if (spanHours() !== lastSpan) { lastSpan = spanHours(); onWindowChange?.(lastSpan); }
 
     // The facts beside the big number, or the window's summary for a layer without them.
@@ -208,7 +210,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Axis: midnights and noons inside the window (every 6 h for short windows).
     const axis = $('chart-axis');
     axis.innerHTML = '';
-    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : chartHours() <= 24 ? 6 : chartHours() <= 72 ? 12 : 24;
+    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : chartHours() <= 24 ? 3 : chartHours() <= 72 ? 6 : 12;
     // Ticks line up with the place's midnight and noon, not UTC.
     let first = dayStart(start).getTime();
     while (first < start.getTime()) first += every * H;

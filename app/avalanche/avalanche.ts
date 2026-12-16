@@ -234,11 +234,11 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     // A neutral casing under each outline keeps every colour (white, black) readable on the map.
     map.addLayer({
       id: 'avy-casing', type: 'line', source: 'avy-regions', layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': colorToken('surface', t), 'line-width': 5, 'line-opacity': 0.75 },
+      paint: { 'line-color': colorToken('surface', t), 'line-width': 1.5, 'line-opacity': 0.9 },
     }, lineBefore);
     map.addLayer({
       id: 'avy-line', type: 'line', source: 'avy-regions', layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': edgeMatch(colorToken('ink-2', t)) as never, 'line-width': 3 },
+      paint: { 'line-color': edgeMatch(colorToken('ink-2', t)) as never, 'line-width': 3, 'line-offset': -2.2 },
     }, lineBefore);
     layersAdded = true;
     ates.addLayers(lineBefore);

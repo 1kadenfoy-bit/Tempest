@@ -2,7 +2,7 @@
 // app's renderer, blending the rain, mixed and snow ramps by snow share.
 // Nothing under the 0.1 mm/h cutoff; saturates at 6 mm/h.
 import tokens from '../../design/tokens.json';
-import { lookupStrip, stepGradient, steppedRamp, type Ramp } from '../../core/color/ramp';
+import { lookupStrip, type Ramp } from '../../core/color/ramp';
 import { SNOW_SHARE_MIXED, SNOW_SHARE_SNOW, type PrecipType } from '../../core/precip/type';
 import type { GridField } from '../../core/vocabulary';
 import { stopwatch } from '../../core/perf/stopwatch';
@@ -12,12 +12,13 @@ export const PRECIP_TYPES: PrecipType[] = ['rain', 'mixed', 'snow'];
 
 /** Each type's colours: six hard steps (classic radar, Kaden's pick, Dec 15 2026). */
 export function precipRamp(type: PrecipType): Ramp {
-  return steppedRamp(p.valueStops.map(([v]) => v!), p[type].dark, p.cutoff);
+  const n = p[type].dark.length;
+  return { valueStops: p.valueStops.map(([v], i) => [v!, i / (n - 1)] as [number, number]), colors: p[type].dark, cutoff: p.cutoff };
 }
 
 /** A type's colours as a legend bar or a swatch: one equal step per colour. */
 export function precipGradient(type: PrecipType): string {
-  return stepGradient(p[type].dark);
+  return `linear-gradient(90deg, ${p[type].dark.join(', ')})`;
 }
 
 /** Light amounts let the map show through: 40% at the cutoff, full from the third step (1 mm/h). */

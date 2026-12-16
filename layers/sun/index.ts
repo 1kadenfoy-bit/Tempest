@@ -343,7 +343,7 @@ export const sun: LayerSlots = {
   bars: (_pin, start, end, binHours, settings) => bars(start, end, binHours, settings),
   hero: (_pin, _i, settings) => hero(settings),
   facts: (_pin, _i, _start, _end, settings) => facts(settings),
-  binOptions: [1, 3],
+  binOptions: [1, 3, 6],
   details,
   inView: (view) => inView(view.nameAt),
   footer: (ctx) => footer(ctx.now),

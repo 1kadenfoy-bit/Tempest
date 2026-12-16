@@ -42,7 +42,7 @@ describe('the clock follows the place', () => {
     // 23:30 UTC is already Saturday in Zurich, still Friday in Vancouver.
     const late = new Date('2026-12-04T23:30:00Z');
     expect(formatDayLabel(late, FRI_5PM_UTC)).toBe('Sat 5');
-    expect(formatAxisTime(new Date('2026-12-04T23:00:00Z'))).toBe('Sat');
+    expect(formatAxisTime(new Date('2026-12-04T23:00:00Z'))).toBe('Sat 5'); // Kaden, Dec 15 2026 (Round 9): date at midnight
     expect(formatHourOfDay(FRI_5PM_UTC)).toBe(18);
     expect(formatIsoDay(late)).toBe('2026-12-05');
   });
@@ -96,7 +96,7 @@ describe('the UTC setting', () => {
     expect(timeZone()).toBe('UTC');
     expect(placeTimeZone()).toBe('Europe/Zurich');
     expect(formatCursorTime(FRI_5PM_UTC)).toBe('Fri 5 PM UTC');
-    expect(formatAxisTime(new Date('2026-12-04T00:00:00Z'))).toBe('Fri');
+    expect(formatAxisTime(new Date('2026-12-04T00:00:00Z'))).toBe('Fri 4'); // Kaden, Dec 15 2026 (Round 9): date at midnight
     expect(formatHourOfDay(FRI_5PM_UTC)).toBe(17);
     expect(dayStart(FRI_5PM_UTC).toISOString()).toBe('2026-12-04T00:00:00.000Z');
     setShowUtc(false);

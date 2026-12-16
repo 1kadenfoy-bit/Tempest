@@ -41,7 +41,7 @@ function axis(start: Date, end: Date, left: number, right: number): HTMLElement 
   a.style.marginRight = `${right}px`;
   const span = end.getTime() - start.getTime();
   const hours = span / H;
-  const every = hours <= 24 ? 6 : hours <= 72 ? 12 : 24;
+  const every = hours <= 24 ? 3 : hours <= 72 ? 6 : 12;
   // Ticks on the place's midnight and every few hours after it.
   const d0 = dayStart(start).getTime();
   const t0 = d0 + Math.ceil((start.getTime() - d0) / (every * H)) * every * H;
@@ -105,6 +105,7 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
     if (Math.abs(c.pinRow - mid) > 1) marks.set(mid, 'Mid');
     marks.set(c.pinRow, 'Pin');
     for (const [r, n] of marks) if (r >= 0 && r < rows && (n === 'Pin' || Math.abs(r - c.pinRow) > 1)) label(r, n);
+    const labels: [string, number][] = [];
     // Key levels (the freezing level), through the columns' middles.
     for (const line of c.lines ?? []) {
       const lo = c.heights[0]!, hi = c.heights[rows - 1]!;
@@ -126,13 +127,7 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
       });
       ctx.stroke();
       ctx.restore();
-      if (on || lastX) {
-        ctx.font = '600 10px Inter, system-ui, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.lineWidth = 3; ctx.strokeStyle = sheet; ctx.strokeText(line.label, w - 2, Math.max(8, lastY - 8));
-        ctx.fillStyle = ink; ctx.fillText(line.label, w - 2, Math.max(8, lastY - 8));
-        ctx.textAlign = 'left';
-      }
+      if (on || lastX) labels.push([line.label, Math.max(10, lastY - 10)]);
     }
     // Wind arrows, drawn after the cells so no cell covers them: every second column, at valley, mid and peak.
     if (c.arrows) {
@@ -158,6 +153,14 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
     if (cx > LEFT && cx < w) {
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(Math.round(cx) - 1, 0, 2, h);
+    }
+    for (const [text, y] of labels) {
+      ctx.font = '600 11px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(text).width;
+      const yy = Math.min(h - 10, Math.max(10, y));
+      ctx.fillStyle = sheet;
+      ctx.beginPath(); ctx.roundRect(w - tw - 14, yy - 9, tw + 12, 18, 9); ctx.fill();
+      ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText(text, w - 8, yy + 0.5); ctx.textAlign = 'left';
     }
     if (picked) {
       const [r, k] = picked;
