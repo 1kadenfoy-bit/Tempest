@@ -3,7 +3,7 @@
 // fixed needle and now line, the axis labels and the week strip. The layer
 // supplies only its chart drawing and its window summary.
 import { TimeCursor } from '../../core/time/cursor';
-import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, dayStart, weekRange } from '../../core/time/window';
+import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, OBSERVED_LOOKBACK, cardRange, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
 import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
 import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
@@ -123,9 +123,9 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Said even before there is a time line (no run reached yet: "No signal…"; Nov 28).
     $('chart-status').textContent = status;
     if (!t) return;
-    const look = layer?.frames ? 0.85 : CARD_LOOKBACK;
+    const look = lookback();
     chart.style.setProperty('--needle-at', `${look * 100}%`);
-    const start = new Date(t.getTime() - look * chartHours() * 3_600_000), end = new Date(start.getTime() + chartHours() * 3_600_000);
+    const { start, end } = cardRange(t, chartHours(), look);
     if (spanHours() !== lastSpan) { lastSpan = spanHours(); onWindowChange?.(lastSpan); }
 
     // The facts beside the big number, or the window's summary for a layer without them.
@@ -301,6 +301,36 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   cursor.subscribe(schedule);
   addEventListener('resize', schedule);
 
+  /** Where the now line sits in the chart: observed layers look back, forecasts mostly ahead. */
+  function lookback(): number { return layer?.frames ? OBSERVED_LOOKBACK : CARD_LOOKBACK; }
+
+  /**
+   * Any time chart under the main one drags time the same way (Kaden, Dec 15 2026): a sideways
+   * drag moves the cursor; a tap still reaches the chart (a grid cell's value), and up and down
+   * still scroll the card.
+   */
+  function dragTime(el: HTMLElement) {
+    let x0 = 0, i0 = 0, down = false, moved = false;
+    el.style.touchAction = 'pan-y';
+    el.addEventListener('pointerdown', (e) => { down = true; moved = false; x0 = e.clientX; i0 = cursor.index; });
+    el.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dx = e.clientX - x0;
+      if (!moved) {
+        if (Math.abs(dx) < 6) return;
+        moved = true;
+        el.setPointerCapture(e.pointerId);
+        stopPlay();
+      }
+      cursor.setIndex(i0 - dx * (chartHours() / el.clientWidth / stepHours()));
+    });
+    const end = () => { down = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    // A drag is not a tap: the chart's own tap (a cell's value) waits for a still finger.
+    el.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);
+  }
+
   // Drag the chart: the data moves under the fixed needle.
   let dragX = 0;
   let dragIndex = 0;
@@ -378,5 +408,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     /** A span set from elsewhere (the forecast summary window): the nearest bar size. */
     setWindowHours(h: number) { const b = binForSpan(h, barCount()); if (b !== binHours()) setBin(b); },
     get binHours() { return binHours(); },
+    /** Where the now line sits (0 left, 1 right), so the card's other charts use the same window. */
+    get lookback() { return lookback(); },
+    dragTime,
   };
 }

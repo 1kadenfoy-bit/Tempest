@@ -6,7 +6,7 @@
 import { openSummaryFrom } from '../summary/wiring';
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
-import type { DetailContext } from '../../layers/contract';
+import type { Card, DetailContext } from '../../layers/contract';
 import { bandsAt } from '../../core/elevation/bands';
 import { cardRange } from '../../core/time/window';
 import { formatRunAge, runTooOld } from '../../core/time/run-age';
@@ -29,13 +29,15 @@ export function scheduleDetails() {
   if (detailsFrame || (S.sheet?.get() !== 'up' && !$('sheet').dataset.dragging)) return;
   detailsFrame = requestAnimationFrame(() => { detailsFrame = 0; renderDetails(); });
 }
+/** Cards whose X is the card's time window. */
+const TIME_CHARTS = new Set<Card['kind']>(['height-time', 'height-bars', 'elevation-time']);
 function renderDetailsUntimed() {
   const box = document.querySelector<HTMLElement>('.details');
   const t = S.cursor.time;
   const p = S.pin?.get();
   if (!box || !t || !p) return;
   const bands = bandsAt(p.lat, p.lng);
-  const { start, end } = cardRange(t, S.scrubber.windowHours);
+  const { start, end } = cardRange(t, S.scrubber.windowHours, S.scrubber.lookback);
   const ctx: DetailContext = { pin: app.pinData(), index: app.seriesIndex(), cursor: t, start, end, now: new Date(), bands, settings: app.settingsFor(S.active), binHours: S.scrubber.binHours };
   const nodes: HTMLElement[] = [];
   for (const c of S.active.details(ctx)) {
@@ -45,6 +47,8 @@ function renderDetailsUntimed() {
       d.open = openExpandables.has(c.title);
       d.addEventListener('toggle', () => { if (d.open) openExpandables.add(c.title); else openExpandables.delete(c.title); });
     }
+    // Charts along time drag time like the main chart (Kaden, Dec 15 2026).
+    if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el);
     nodes.push(el);
   }
   // The legend (what the map's colours mean) under the layer's parts (Round 5 board, Dec 15 2026).

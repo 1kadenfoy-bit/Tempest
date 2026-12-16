@@ -31,6 +31,9 @@ export interface RadarPoint {
   unit: 'mm/h' | 'cm/h' | null;
   /** The source's own class in plain words ("Light rain"), when it has one. */
   kind: string | null;
+  /** How hard, as the source's rate pixel says (the rain-rate pixel for the type product). */
+  amount?: number | null | undefined;
+  amountUnit?: 'mm/h' | 'cm/h' | null | undefined;
 }
 
 export interface RadarAtPin {
@@ -40,6 +43,8 @@ export interface RadarAtPin {
   time: Date | null;
   /** That frame at the pin: null while asking, 'error' when the source did not answer, 'offline' with no signal, 'outside' where the source's area does not reach the screen (globe task 10). */
   point: RadarPoint | null | 'error' | 'offline' | 'outside';
+  /** Every frame at the pin, oldest first, as far as asked so far (null: not yet). */
+  series?: { time: Date; point: RadarPoint | 'error' | null }[] | undefined;
 }
 
 /** A legend drawn by the image's source, in its own colours (an image layer never recolours). */

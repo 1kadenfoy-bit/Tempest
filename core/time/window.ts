@@ -26,8 +26,10 @@ export function windowRange(cursor: Date, hours: number): { start: Date; end: Da
  * back, then mostly what is coming. The needle sits a sixth of the way in.
  */
 export const CARD_LOOKBACK = 1 / 6;
-export function cardRange(cursor: Date, hours: number): { start: Date; end: Date } {
-  const before = hours * CARD_LOOKBACK * H;
+/** Observed layers (radar) have no forecast, so their now line sits near the right edge (Kaden, Dec 15 2026). */
+export const OBSERVED_LOOKBACK = 0.85;
+export function cardRange(cursor: Date, hours: number, lookback = CARD_LOOKBACK): { start: Date; end: Date } {
+  const before = hours * lookback * H;
   return { start: new Date(cursor.getTime() - before), end: new Date(cursor.getTime() - before + hours * H) };
 }
 

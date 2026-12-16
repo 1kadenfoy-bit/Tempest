@@ -12,10 +12,11 @@ import { areaContains, boxOfBounds, touches } from '../../core/sources/area';
 import { savedOnlyActive } from '../data/connection';
 import { ImageFrames } from '../map/image-frames';
 import { clearBorder, setCoverageBorder } from '../map/source-border';
+import { recolourUrl } from './recolour';
 
-// Radar (no v8 design yet): ECCC's pictures in ECCC's colours; the layer gets its legend from here, never from the source.
+// Radar: ECCC's pictures, redrawn on the phone in the same colours as Precipitation (Kaden, Dec 15 2026; ./recolour.ts).
 export const radarShown = (): RadarShown => shownOf(app.settingsFor(radar));
-export const radar: LayerSlots = radarLayer((s) => PRODUCTS[s].legend, () => radarShown());
+export const radar: LayerSlots = radarLayer(() => radarShown());
 // ---- Radar frames: the times ECCC holds (last 3 h, every 6 min), and what the cursor's frame shows at the pin.
 export let radarFrames: Date[] = [];
 export let radarFor = '';
@@ -35,7 +36,7 @@ let radarSeenHere = true;
 /** Radar is online only: no signal, or saved data only, means none. */
 export const radarOffline = () => S.usingSaved || savedOnlyActive() || !navigator.onLine;
 export const radarPointKey = (lat: number, lng: number, t: Date) => `${radarShown()}|${lat.toFixed(4)},${lng.toFixed(4)}|${t.toISOString()}`;
-// ECCC's pictures sit over the terrain and under the labels; ECCC's colours, a little see-through so the map reads.
+// ECCC's pictures sit over the terrain and under the labels; in the app's precipitation colours, a little see-through so the map reads.
 let radarImages: ImageFrames;
 /** Creates the radar's picture layer once the map exists. */
 export function setupRadar(): void {
@@ -53,7 +54,8 @@ export function radarPinData(): RadarAtPin | undefined {
   if (radarOffline()) return { frames: radarFrames, time: t, point: 'offline' };
   if (!radarHere()) return { frames: [], time: null, point: 'outside' };
   if (!radarFrames.length) return { frames: [], time: null, point: radarError ? 'error' : null };
-  return { frames: radarFrames, time: t, point: p && t ? radarPoints.get(radarPointKey(p.lat, p.lng, t)) ?? null : null };
+  const series = p ? radarFrames.map((f) => ({ time: f, point: radarPoints.get(radarPointKey(p.lat, p.lng, f)) ?? null })) : undefined;
+  return { frames: radarFrames, time: t, point: p && t ? radarPoints.get(radarPointKey(p.lat, p.lng, t)) ?? null : null, series };
 }
 
 /** The frames the cursor steps through while radar is shown: it stays on the newest unless moved back. */
@@ -106,7 +108,7 @@ export async function loadRadarFrames(force = false) {
 /** The cursor's frame at the pin, once the cursor rests (not on every frame while playing). */
 export function scheduleRadarPin() {
   clearTimeout(radarPinTimer);
-  if (S.active.frames) radarPinTimer = window.setTimeout(() => void loadRadarPin(), 800);
+  if (S.active.frames) radarPinTimer = window.setTimeout(() => { void loadRadarPin(); void loadRadarSeries(); }, 800);
 }
 export async function loadRadarPin() {
   const p = S.pin?.get();
@@ -115,7 +117,7 @@ export async function loadRadarPin() {
   const key = radarPointKey(p.lat, p.lng, t);
   if (radarPoints.get(key) && radarPoints.get(key) !== 'error') return;
   // A pin outside ECCC's area is not asked about: "outside radar range".
-  if (!radarAtPin(p)) { radarPoints.set(key, { covered: false, detected: false, rate: null, unit: null, kind: null }); app.renderReadout(); S.scrubber.refresh(); return; }
+  if (!radarAtPin(p)) { radarPoints.set(key, { covered: false, detected: false, rate: null, unit: null, kind: null, amount: null, amountUnit: null }); app.renderReadout(); S.scrubber.refresh(); return; }
   const v = await radarAt(radarShown(), p.lat, p.lng, t).catch((err) => { console.warn('radar at the pin', err); return 'error' as const; });
   radarPoints.set(key, v);
   if (radarPoints.size > 300) radarPoints.delete(radarPoints.keys().next().value!);
@@ -123,6 +125,35 @@ export async function loadRadarPin() {
   if (v === 'error' && radarRetried !== key) { radarRetried = key; radarPinTimer = window.setTimeout(() => void loadRadarPin(), 3000); }
   app.renderReadout();
   S.scrubber.refresh();
+  void loadRadarSeries();
+}
+
+/** Which pin and product the frame-by-frame walk is for; a new one stops the old walk. */
+let seriesFor = '';
+/**
+ * Every frame at the pin, newest first, one question at a time (the bars: one per frame, Kaden
+ * Dec 15 2026). Each frame is final once issued, so each is asked once; a gap between questions
+ * keeps the load on ECCC's service small.
+ */
+export async function loadRadarSeries() {
+  const p = S.pin?.get();
+  if (!S.active.frames || !p || radarOffline() || !radarFrames.length || !radarAtPin(p)) return;
+  const walk = `${radarShown()}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${radarFrames.at(-1)!.toISOString()}`;
+  if (walk === seriesFor) return;
+  seriesFor = walk;
+  let since = 0;
+  for (const f of [...radarFrames].reverse()) {
+    if (seriesFor !== walk || !S.active.frames) return;
+    const key = radarPointKey(p.lat, p.lng, f);
+    const had = radarPoints.get(key);
+    if (had && had !== 'error') continue;
+    const v = await radarAt(radarShown(), p.lat, p.lng, f).catch(() => 'error' as const);
+    radarPoints.set(key, v);
+    if (++since % 4 === 0) S.scrubber.refresh();
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  if (radarPoints.size > 300) for (const k of [...radarPoints.keys()].slice(0, radarPoints.size - 300)) radarPoints.delete(k);
+  if (seriesFor === walk) S.scrubber.refresh();
 }
 
 /** Show the cursor's frame, with the next ones loading behind it (and the loop's start at the newest). */
@@ -135,7 +166,7 @@ export function showRadarFrame() {
   if (!radarHere() || !t || !radarFrames.length || radarOffline()) { radarImages.show(null); radarImages.setCoverage(null); return; }
   const shown = radarShown();
   const prod = PRODUCTS[shown];
-  radarImages.setSource(shown, (x) => radarTileUrl(prod.layer, prod.style, x));
+  radarImages.setSource(shown, (x) => recolourUrl(radarTileUrl(prod.layer, prod.style, x), shown));
   const i = radarFrames.findIndex((f) => f.getTime() === t.getTime());
   const newest = radarFrames[radarFrames.length - 1]!;
   const loopStart = radarFrames.find((f) => f.getTime() >= newest.getTime() - (S.active.frames?.loopHours ?? 1) * 3_600_000) ?? radarFrames[0]!;

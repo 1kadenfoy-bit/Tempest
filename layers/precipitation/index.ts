@@ -12,7 +12,7 @@ import { precipDetails, precipFooter, precipInView, settings, settingsNote } fro
 import type { Bars, Fact, Hero, LayerSlots, PinData } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { observedAt, withObserved, type Observed } from './observed';
-import { precipGradient, precipRamp, PRECIP_TYPES } from './fill';
+import { precipColour, precipGradient, precipRamp, PRECIP_TYPES } from '../../core/precip/colours';
 
 export { precipDrawField, precipRenderStyle } from './fill';
 
@@ -126,7 +126,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   }
 }
 
-const rgb = (t: PrecipType, rate: number) => { const [r, g, b] = rampColor(precipRamp(t), Math.max(PRECIP_CUTOFF, rate)); return `rgb(${r},${g},${b})`; };
+const rgb = precipColour;
 
 /**
  * The card's bars (Round 5): what falls in each bar, as water, coloured by
