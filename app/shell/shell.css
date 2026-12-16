@@ -883,3 +883,6 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 /* Card up's parts sit on the sheet as sections, as on the Round 5 board; boxes stay for issued text and notes. */
 .details > .card-sum, .details > .card-grid, .details > .card-height-bars, .details > .card-sky { background: none; padding: 0; }
 .legend-row[hidden] { display: none; }
+
+/* The wind's direction beside "From": a drawn arrow, turned to where the wind blows (Kaden, Dec 15 2026). */
+.hero-fact-arrow { display: inline-flex; vertical-align: -2px; }

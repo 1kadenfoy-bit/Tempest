@@ -139,6 +139,14 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       const v = document.createElement('span');
       v.className = 'hero-fact-value';
       v.textContent = f.value;
+      // Where the wind blows, as a drawn arrow (a text arrow shows as an emoji on the phone; Kaden, Dec 15 2026).
+      if (f.downwind !== undefined) {
+        const a = document.createElement('span');
+        a.className = 'hero-fact-arrow';
+        a.innerHTML = icons['arrow-up'];
+        a.style.transform = `rotate(${f.downwind + 180}deg)`;
+        v.append(' ', a);
+      }
       d.append(l, v);
       return d;
     }));

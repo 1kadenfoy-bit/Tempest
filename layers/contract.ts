@@ -79,7 +79,12 @@ export interface Hero {
 }
 
 /** A labelled fact beside the big number ("Freezing level" over "850 m"). */
-export interface Fact { label: string; value: string }
+export interface Fact {
+  label: string;
+  value: string;
+  /** An arrow after the value pointing where the wind blows, as degrees it comes from (drawn as an icon, not a text arrow). */
+  downwind?: number | undefined;
+}
 
 /**
  * One bar of the card's bar chart: the time it covers, the low and high it

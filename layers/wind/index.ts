@@ -178,7 +178,6 @@ function bars(pin: PinData, start: Date, end: Date, binHours: number): Bars | nu
 }
 
 /** Arrows that point where the wind blows, for a direction it comes from. */
-const DOWNWIND = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
 
 /** Beside the big number: the lulls around now, and where the wind comes from. */
 function facts(pin: PinData, i: number): Fact[] {
@@ -188,7 +187,7 @@ function facts(pin: PinData, i: number): Fact[] {
   const d = v.dir[i];
   return [
     { label: 'Lulls', value: near.length ? formatSpeed(Math.min(...near.map((k) => v.speed[k]!))) : '–' },
-    { label: 'From', value: d !== undefined && Number.isFinite(d) ? `${compass(d)} ${DOWNWIND[Math.round(d / 45) % 8]}` : '–' },
+    { label: 'From', value: d !== undefined && Number.isFinite(d) ? compass(d) : '–', downwind: d !== undefined && Number.isFinite(d) ? d : undefined },
   ];
 }
 
