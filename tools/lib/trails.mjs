@@ -32,6 +32,8 @@ const MIN_M = 300;
 const CAMP_M = 150;
 /** The base map's point kinds that make a sensible start or end. */
 const START_KINDS = new Set(['parking', 'trailhead', 'camp_site', 'caravan_site', 'alpine_hut', 'wilderness_hut', 'hotel', 'hostel', 'chalet', 'lodge', 'resort', 'winter_sports', 'ski', 'ski_resort', 'picnic_site', 'visitor_centre', 'ranger_station']);
+/** Places only reached on foot: a trail tapped on the map may start at one, but a hike starts where a road arrives. */
+const BACKCOUNTRY_KINDS = new Set(['camp_site', 'alpine_hut', 'wilderness_hut']);
 
 /** A point inside a ring (even-odd rule). */
 function inside([px, py], ring) {
@@ -100,6 +102,7 @@ export function trailsOutOfDate(manifest, out = TRAILS_FILE) {
 export async function buildTrails(dir, manifest, log = console.error, out = TRAILS_FILE) {
   const pieces = new Map(); // name -> lines
   const camps = [];
+  const onFoot = [];
   // For the hikes: every path (tracks too), the roads they meet, car parks and the places hikers walk to.
   const paths = [];
   const roadPts = [];
@@ -161,7 +164,7 @@ export async function buildTrails(dir, manifest, log = console.error, out = TRAI
           if (kind === 'camp_site') camps.push(g.coordinates);
           // Logical places to start and end a hike (Kaden, Dec 15 2026): car parks and trailheads, lodges and ski
           // areas, campsites and picnic or visitor areas; and below, where a trail meets a road.
-          if (START_KINDS.has(kind)) parking.push(g.coordinates);
+          if (START_KINDS.has(kind)) (BACKCOUNTRY_KINDS.has(kind) ? onFoot : parking).push(g.coordinates);
           const dk = kind === 'peak' ? 'peak' : kind === 'camp_site' ? 'camp' : ['alpine_hut', 'wilderness_hut', 'shelter', 'hut'].includes(kind) ? 'hut' : null;
           if (dk && name) dests.push({ name: String(name), kind: dk, at: g.coordinates });
         }
@@ -207,6 +210,7 @@ export async function buildTrails(dir, manifest, log = console.error, out = TRAI
   const starts = [...parking];
   for (const l of paths) for (const end of [l[0], l[l.length - 1]]) if (roads.nearest(end, 25) >= 0) starts.push(end);
   const namedLines = [...pieces].flatMap(([name, lines]) => lines.map((line) => ({ name, line })));
+  // A hike starts where a road arrives (a backcountry campsite or hut is a place to reach, not to start).
   const hikes = hikesTo(paths, namedLines, starts, dests).map((h) => [
     h.name, Math.round(h.m), h.kind, h.via, simplifyLine(h.line, 8).flatMap(([lng, lat]) => [+lng.toFixed(5), +lat.toFixed(5)]),
   ]);
@@ -227,7 +231,7 @@ export async function buildTrails(dir, manifest, log = console.error, out = TRAI
   // The starts themselves, so a trail tapped on the map starts at its end nearest one (rounded to about 100 m, once each).
   const startKeys = new Set();
   const startsOut = [];
-  for (const [lng, lat] of starts) {
+  for (const [lng, lat] of [...starts, ...onFoot]) {
     const k = `${lng.toFixed(3)},${lat.toFixed(3)}`;
     if (startKeys.has(k)) continue;
     startKeys.add(k);
