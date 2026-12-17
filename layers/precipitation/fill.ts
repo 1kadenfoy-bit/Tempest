@@ -11,7 +11,7 @@ import { stopwatch } from '../../core/perf/stopwatch';
 const p = tokens.data.precipitation;
 export { PRECIP_TYPES, precipGradient, precipRamp } from '../../core/precip/colours';
 
-/** Light amounts let the map show through: 40% at the cutoff, full from the third step (1 mm/h). */
+/** Light amounts let the map show through: 40% at the cutoff, full from 1 mm/h (the third colour). */
 export const PRECIP_ALPHA = { from: 0.4, full: 0.4 };
 /** Overall strength of the fill, so terrain shading reads through at any rate. */
 export const PRECIP_OPACITY = 0.78;

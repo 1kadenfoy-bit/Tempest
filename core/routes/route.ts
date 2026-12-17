@@ -243,7 +243,8 @@ export function keyPoints(s: readonly Sample[], shape: Shape, turn: number, plac
   const pts: Omit<KeyPoint, 'n'>[] = [{ i: 0, name: 'Start', kind: 'start' }];
   // A place right at the start or the end is that point's name instead.
   for (const c of chosen) {
-    if (s[c.i]!.d < 100) { pts[0] = { ...pts[0]!, name: c.name }; continue; }
+    // (A stream crossing never names the start: it is a point on the way, not a place to set off from.)
+    if (s[c.i]!.d < 100) { if (c.kind !== 'water') pts[0] = { ...pts[0]!, name: c.name }; continue; }
     pts.push({ i: c.i, name: c.name, kind: c.kind });
   }
   const far = shape === 'out-and-back' ? turn : s.reduce((b, x, i) => (x.e > s[b]!.e ? i : b), 0);

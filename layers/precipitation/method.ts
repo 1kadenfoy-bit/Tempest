@@ -41,6 +41,7 @@ export const method: readonly MethodPart[] = [
     equations: [R`S = \dfrac{P\,s\,R}{10}`, R`R = \begin{cases} 12 + 2\,(271.16 - T_{\max}) & T_{\max} > 271.16 \\ 12 + (271.16 - T_{\max}) & \text{otherwise} \end{cases}`],
     terms: [
       { symbol: 'S', meaning: 'New snow (cm)' },
+      { symbol: 's', meaning: 'Snow share: on the card and the height rows, 80 % or more counts as all snow and 20 % or less as all rain; along the route it is used as it is' },
       { symbol: 'R', meaning: 'Snow ratio, kept between 3 and 30' },
       { symbol: R`T_{\max}`, meaning: 'Warmest air in the column above the ground, up to 600 hPa (Kuchera used 500 hPa), in K' },
     ],
@@ -60,7 +61,7 @@ export const method: readonly MethodPart[] = [
       { symbol: 'A_{n}', meaning: 'What falls at a route point in the 3 hours around its arrival time: snow in cm, rain in mm' },
       { symbol: 'z_{n}', meaning: 'The point’s height; t_n its arrival time' },
     ],
-    note: 'The pin’s model column stands for the whole route. Each bar is 500 m of route and shows the most at any point on it.',
+    note: 'The pin’s model column stands for the whole route, with the Kuchera ratio whatever the setting. Each bar is 500 m of route and shows the most at any point on it.',
   },
 ];
 

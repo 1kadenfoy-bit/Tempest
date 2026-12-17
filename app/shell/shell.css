@@ -814,7 +814,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 /* The two facts beside the number: a small label over its value, divided from it by a line. */
 .facts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .hero:not([data-empty='true']) + .facts { padding-left: 14px; border-left: 1px solid var(--stroke); }
-.facts:empty, .facts:not(:empty) + .window-summary { display: none; }
+.facts:empty, .facts:not(:empty) ~ .window-summary { display: none; }
 .hero-fact { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .hero-fact-label { font: 400 11px var(--font-body); line-height: 14px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-fact-value { font: 600 16px var(--font-display); line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -911,7 +911,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .layer-section .card-danger { background: none; padding: 0; }
 .card-peek .layer-section { background: none; padding: 0; }
 /* Three big numbers in place of one (Summary). */
-.hero-trio { display: none; flex: 1 1 auto; gap: 10px; }
+.hero-trio { display: none; flex: 1 1 auto; gap: 6px; }
 .window-row[data-trio='true'] .hero-trio { display: flex; }
 .window-row[data-trio='true'] > :not(.hero-trio) { display: none; }
 .trio-cell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -919,8 +919,8 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .trio-number { display: flex; align-items: baseline; gap: 3px; }
 .trio-value { font: 600 40px/40px var(--font-display); letter-spacing: -1px; color: var(--ink); }
 .trio-unit { font: 500 15px var(--font-display); color: var(--ink-2); }
-.trio-cell .hero-chip { align-self: flex-start; height: 24px; padding: 0 8px; gap: 5px; font-size: 12px; text-overflow: ellipsis; }
-.trio-cell .hero-chip-dot { width: 8px; height: 8px; }
+.trio-cell .hero-chip { align-self: flex-start; height: 24px; padding: 0 6px; gap: 4px; font-size: 11px; text-overflow: ellipsis; }
+.trio-cell .hero-chip-dot { width: 6px; height: 6px; }
 
 /* Along the route (Kaden, Dec 15 2026, Round 9): scrolls sideways on its own. */
 .along-route { display: flex; flex-direction: column; gap: 6px; }

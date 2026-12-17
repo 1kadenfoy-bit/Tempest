@@ -42,13 +42,13 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
     ctx.restore();
   }
 
-  if (b.empty && b.bins.every((x) => x.hi <= b.min)) {
+  if (b.empty && b.bins.every((x) => !(x.hi > b.min))) {
     ctx.fillStyle = ink2;
     ctx.font = '400 12px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // Over what is coming, right of the needle (a sixth of the way in).
-    ctx.fillText(b.empty, w * 0.58, h / 2);
+    ctx.fillText(b.empty, Math.min(w * 0.58, w - ctx.measureText(b.empty).width / 2 - 12), h / 2);
   }
 
   b.bins.forEach((bin, k) => {
@@ -73,7 +73,8 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
       ctx.restore();
     }
     let barTop = y(bin.hi);
-    const empty = bin.hi <= b.min && bin.lo <= b.min;
+    // A bar with no value yet (a radar frame still loading) is drawn empty.
+    const empty = !Number.isFinite(bin.hi) || !Number.isFinite(bin.lo) || (bin.hi <= b.min && bin.lo <= b.min);
     if (!empty) {
       let y0 = y(bin.lo), y1 = y(bin.hi);
       // A bar is never thinner than 6 px, so a steady value still shows.

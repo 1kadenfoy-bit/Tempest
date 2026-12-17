@@ -73,11 +73,11 @@ export const method: readonly MethodPart[] = [
     title: 'Freezing level',
     equations: [String.raw`z_{0} = h_{k} + \dfrac{T_{k}}{T_{k} - T_{k+1}}\,\bigl(h_{k+1} - h_{k}\bigr)`],
     terms: [
-      { symbol: 'z_{0}', meaning: 'Height where the air reaches 0 °C, rounded to 10 m' },
+      { symbol: 'z_{0}', meaning: 'Height where the air reaches 0 °C; the card shows it to the nearest 50 m' },
       { symbol: 'h_{k}, h_{k+1}', meaning: 'The lowest pair of levels where the column goes from 0 °C or above to below 0 °C, going up' },
       { symbol: 'T_{k}, T_{k+1}', meaning: 'The model’s temperatures at those two levels' },
     ],
-    note: 'With no such pair it says “none in the column”. The 0 °C line on the map is drawn where the map’s terrain temperature crosses 0.',
+    note: 'With no such pair the card shows a dash. The 0 °C line on the map is drawn where the map’s terrain temperature crosses 0.',
   },
   {
     title: 'Freeze-thaw times',

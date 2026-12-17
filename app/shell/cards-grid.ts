@@ -6,7 +6,7 @@ import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/fo
 import { dayStart } from '../../core/time/window';
 import { drawArrow, drawBars } from './bars';
 import { canvasBox, css, el, fitCanvas } from './dom';
-import { formatDistance, formatClock } from '../../core/units/format';
+import { formatCursorTime, formatDistance } from '../../core/units/format';
 
 const H = 3_600_000;
 
@@ -425,7 +425,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   h.append(el('span', 'card-title', 'ALONG THE ROUTE'), el('span', 'along-value', c.chart.value));
   const r = c.route;
   const first = r.points[0]!;
-  const sub = `${r.fallback ? 'Pin → nearest peak → valley · no route picked' : r.name} · from ${formatClock(first.t)}`;
+  const sub = `${r.fallback ? 'Pin → nearest peak → valley · no route picked' : r.name} · from ${formatCursorTime(first.t)}`;
   card.append(h, el('div', 'along-sub', sub));
   const scroller = el('div', 'along-scroll');
   const canvas = el('canvas', 'along-canvas');
@@ -509,7 +509,8 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     if (ch.spans) {
       ctx.textAlign = 'left'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
       ch.spans.forEach((s, k) => {
-        ctx.fillText(s.label, x(s.from) + 4, 11);
+        // A band's name only where its stretch is wide enough for it.
+        if (ctx.measureText(s.label).width + 8 <= x(s.to) - x(s.from)) ctx.fillText(s.label, x(s.from) + 4, 11);
         if (k) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x(s.from), 2); ctx.lineTo(x(s.from), TOPROOM + H); ctx.stroke(); ctx.restore(); }
       });
     }
@@ -529,13 +530,14 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
       const px = x(p.d);
       // Names never overlap: one too close to the last is left to its tick.
       const tw = ctx.measureText(k.name).width;
-      const left = px < 20 ? px : px > W - 40 ? px - tw : px - tw / 2;
+      // Centred on its point, kept inside the chart at both ends.
+      const left = Math.max(3, Math.min(W - tw - 3, px - tw / 2));
       if (left < lastRight + 6) continue;
       lastRight = left + tw;
       ctx.strokeStyle = ink3; ctx.beginPath(); ctx.moveTo(px + 0.5, ay + 16); ctx.lineTo(px + 0.5, ay + 21); ctx.stroke();
       ctx.fillStyle = ink;
-      ctx.textAlign = px < 20 ? 'left' : px > W - 40 ? 'right' : 'center';
-      ctx.fillText(k.name, px + (px < 20 ? 3 : 0), ay + 31);
+      ctx.textAlign = 'left';
+      ctx.fillText(k.name, left, ay + 31);
     }
     // A row of coloured cells (avalanche: the published ATES rating), under the axis.
     if (ch.row) {

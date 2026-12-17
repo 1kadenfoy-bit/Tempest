@@ -6,6 +6,7 @@ import { ratioFor, shareAtHeight, totalAtHeight, type SnowRatio } from '../../co
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';
 import { timeBins } from '../../core/time/bins';
 import { formatCmNumber, formatElevation, formatElevationNumber, formatMmNumber, formatRate, formatTempOneDecimal, unitLabel } from '../../core/units/format';
+import { SNOW_WET_BULB } from '../../core/temperature/wet-bulb';
 import type { BandsInfo, Card, DetailContext, Setting, ViewSample } from '../contract';
 import { precipRamp } from './fill';
 import { withObserved } from './observed';
@@ -19,7 +20,7 @@ export const settings = (): Setting[] => [
   { key: 'ratio', title: 'SNOW RATIO', kind: 'segmented', options: [{ value: '7:1', label: '7:1' }, { value: 'kuchera', label: 'Kuchera' }, { value: '10:1', label: '10:1' }], default: 'kuchera' },
   // HRDPS's files carry no snow line of its own, so there is no "Model" choice.
 ];
-export const settingsNote = (): string => `Nothing is drawn under ${formatRate(PRECIP_CUTOFF)}. The snow line is where the wet-bulb temperature falls to ${formatTempOneDecimal(0.5)}.`;
+export const settingsNote = (): string => `Nothing is drawn under ${formatRate(PRECIP_CUTOFF)}. The snow line is where the wet-bulb temperature falls to ${formatTempOneDecimal(SNOW_WET_BULB)}.`;
 
 const ratioSetting = (ctx: DetailContext) => (ctx.settings.ratio as SnowRatio | undefined) ?? 'kuchera';
 

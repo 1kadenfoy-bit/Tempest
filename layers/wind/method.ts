@@ -39,7 +39,7 @@ export const method: readonly MethodPart[] = [
       { symbol: 'L, H', meaning: 'Bottom and top of a bar: the calmest hour’s wind and the strongest gust' },
       { symbol: R`\bar{V}`, meaning: 'The tick and the number: the average wind' },
     ],
-    note: 'Along the route the same is read at each point’s height and arrival time, a bar per 500 m.',
+    note: 'No arrow when the average is under 3 km/h. Along the route, each 500 m bar runs from the calmest to the strongest wind at its points’ heights and arrival times, with the gust as a whisker above it.',
   },
 ];
 

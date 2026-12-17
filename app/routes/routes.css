@@ -155,7 +155,7 @@
 .route-paces { padding: 2px; gap: 2px; border: none; border-radius: 10px; background: var(--fill-control); }
 .route-pace { height: 32px; border-radius: 8px; font: 500 13px var(--font-body); color: var(--ink-2); }
 .route-pace[aria-checked='true'] { background: var(--ink); color: var(--surface); font-weight: 600; }
-.route-chip { height: 40px; border-radius: var(--radius-button-tile-row); border: 1px solid var(--stroke-strong); background: transparent; color: var(--ink-2); font: 500 13px var(--font-body); padding: 0 14px; }
+.route-chip { white-space: nowrap; height: 40px; border-radius: var(--radius-button-tile-row); border: 1px solid var(--stroke-strong); background: transparent; color: var(--ink-2); font: 500 13px var(--font-body); padding: 0 14px; }
 .route-chip[aria-pressed='true'] { background: var(--fill-control); color: var(--ink); border-color: var(--ink); }
 .route-readout:empty { display: none; }
 /* Trip shape and Reverse direction side by side (Kaden, Dec 15 2026, Round 6). */
