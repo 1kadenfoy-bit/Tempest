@@ -18,6 +18,7 @@ import { precipitation } from '../layers/precipitation';
 import { temperature } from '../layers/temperature';
 import { wind } from '../layers/wind';
 import { avalanche, setAvalancheCursor } from '../layers/avalanche';
+import { dayStart } from '../core/time/window';
 import { setAvalanchePin } from '../core/avalanche/danger';
 import { airQuality } from '../layers/air-quality';
 import { sun } from '../layers/sun';
@@ -196,6 +197,8 @@ showLayer();
 function renderReadout() {
   // The avalanche layer needs no model run: until the time line is built, it reads now.
   setAvalancheCursor(S.cursor.time ?? new Date());
+  // The time dragged back before today: the past bulletins, as issued.
+  if (S.active.id === 'avalanche' && S.cursor.time && S.cursor.time.getTime() < dayStart(new Date()).getTime()) S.avy?.history();
   setSummaryCursor(S.cursor.time ?? null);
   // The route the "Along the route" charts read when none is picked: pin, nearest peak, valley floor.
   const pinNow = S.pin?.get();
@@ -359,7 +362,7 @@ setupSearch($('search-button') as HTMLButtonElement, {
 });
 
 // Sheet: the details are drawn when it is pulled up, and kept fresh while it is.
-S.sheet = setupSheet($('sheet'), $('sheet-handle'), (st) => { if (st === 'up') renderDetails(); });
+S.sheet = setupSheet($('sheet'), $('sheet-handle'), (st) => { if (st === 'up') { renderDetails(); if (S.active?.combines) void loadSummarySeries(); if (S.active?.id === 'avalanche') S.avy.history(); } });
 $('sheet').addEventListener('sheet-drag-start', () => renderDetails());
 
 /** Change one of a layer's settings (remembered between sessions) and redraw what depends on it. */

@@ -23,7 +23,7 @@ import { areasUrl, parseAreas, parseProducts, productsUrl, source as forecastSou
 import { parseSubmissions, photoAt, source as minSource, submissionsUrl } from '../../adapters/avalanche-canada/min';
 import { areaContains, boxOfBounds, touches, type Area, type Ring } from '../../core/sources/area';
 import { setCoverageBorder } from '../map/source-border';
-import { failureReason, fetchKept, keptAnswer } from '../data/kept-fetch';
+import { failureReason, fetchKept, fetchKeptBytes, keptAnswer } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import { closePanel, openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -122,7 +122,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
         lastFailure = showingKept ? 'no answer' : null;
         fetchedAt = Date.now();
         drawRegions();
-        void loadHistory();
+        void loadHistory(false);
       } catch (err) {
         console.warn('no avalanche forecasts', err);
         lastFailure = failureReason(err);
@@ -143,16 +143,21 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
    * drag the time back to see older bulletins). Avalanche Canada's archive
    * answers with the products that were valid at a time; each day is asked at
    * local noon and the day of that date is kept from each region's bulletin.
-   * Kept on the phone like the current products; asked once per day.
+   * Kept on the phone and never asked again. With the forecast, only the
+   * days already kept are read; the archive is asked for the rest once the
+   * card is pulled up or the time goes back past today (Data rule 1: three
+   * more requests only when the history is looked at).
    */
   let historyFor = '';
-  async function loadHistory(): Promise<void> {
+  async function loadHistory(ask: boolean): Promise<void> {
     const d = avalancheData();
-    if (!d || !online()) return;
+    if (!d) return;
     const zone = [...d.bulletins.values()][0]?.timeZone ?? 'America/Vancouver';
     const today = localDate(new Date(), zone);
-    if (historyFor === today) return;
-    historyFor = today;
+    const asking = ask && online();
+    const key = `${today}|${asking}`;
+    if (historyFor === key || historyFor === `${today}|true`) return;
+    historyFor = key;
     const days = [1, 2, 3].map((k) => {
       // Local noon k days ago (close enough across a time-zone change: the date is what is matched).
       const noon = new Date(Date.now() - k * 86_400_000);
@@ -161,10 +166,12 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     });
     const answers = await Promise.all(days.map(async (x) => {
       try {
-        const got = await fetchKept(productsUrl('en', x.at), `avalanche-products-${x.date}`);
-        return { date: x.date, products: parseProducts(got.json) };
+        // A past bulletin never changes: once kept, it is read from the phone and never asked again.
+        const got = await fetchKeptBytes(productsUrl('en', x.at), `avalanche-products-${x.date}`, Infinity, asking);
+        if (!got) throw new Error('not kept');
+        return { date: x.date, products: parseProducts(JSON.parse(new TextDecoder().decode(got.bytes))) };
       } catch (err) {
-        console.warn('no archived avalanche bulletins for', x.date, err);
+        if (asking) console.warn('no archived avalanche bulletins for', x.date, err);
         return { date: x.date, products: new Map() };
       }
     }));
@@ -432,5 +439,5 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Ask again now (a tap on the top bar's line after a failure). */
   const retry = () => { reports = null; void loadForecasts(true); void loadReports(); ates.retry(); };
   const needsRetry = () => !avalancheData() || showingKept;
-  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { if (forecastsHere()) void loadForecasts(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { if (forecastsHere()) void loadForecasts(); if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); paint(); }, close: closePanel };
+  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The past days from the archive: the card is up, or the time is before today. */ history: () => { void loadHistory(true); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { if (forecastsHere()) void loadForecasts(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { if (forecastsHere()) void loadForecasts(); if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); paint(); }, close: closePanel };
 }
