@@ -522,10 +522,16 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
       ctx.fillText(formatDistance(km), x(km * 1000) + (km === 0 ? 3 : 0), ay + 12);
     }
     ctx.font = '600 10px Inter, system-ui, sans-serif';
+    let lastRight = -Infinity;
     for (const k of r.keys) {
       const p = r.points[k.i];
       if (!p) continue;
       const px = x(p.d);
+      // Names never overlap: one too close to the last is left to its tick.
+      const tw = ctx.measureText(k.name).width;
+      const left = px < 20 ? px : px > W - 40 ? px - tw : px - tw / 2;
+      if (left < lastRight + 6) continue;
+      lastRight = left + tw;
       ctx.strokeStyle = ink3; ctx.beginPath(); ctx.moveTo(px + 0.5, ay + 16); ctx.lineTo(px + 0.5, ay + 21); ctx.stroke();
       ctx.fillStyle = ink;
       ctx.textAlign = px < 20 ? 'left' : px > W - 40 ? 'right' : 'center';

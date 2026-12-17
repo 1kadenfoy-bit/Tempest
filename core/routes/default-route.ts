@@ -11,6 +11,9 @@ import type { RouteInUse } from './weather';
 export const PEAK_KM = 15;
 /** The valley floor is the lowest ground this close to the pin. */
 export const VALLEY_KM = 3;
+/** The peak must be at least this much higher than the pin, and this far away. */
+export const MIN_CLIMB_M = 150;
+export const MIN_PEAK_M = 400;
 
 export interface Peak { name: string; height: number; lng: number; lat: number }
 
@@ -18,9 +21,10 @@ export interface Peak { name: string; height: number; lng: number; lat: number }
 export function nearestPeak(pin: { lng: number; lat: number }, pinHeight: number, peaks: readonly Peak[]): Peak | null {
   let best: Peak | null = null, bd = PEAK_KM * 1000;
   for (const p of peaks) {
-    if (!(p.height > pinHeight + 50)) continue;
+    // A peak worth climbing: clearly higher than the pin and not where it already stands.
+    if (!(p.height > pinHeight + MIN_CLIMB_M)) continue;
     const d = metres([pin.lng, pin.lat], [p.lng, p.lat]);
-    if (d < bd) { bd = d; best = p; }
+    if (d >= MIN_PEAK_M && d < bd) { bd = d; best = p; }
   }
   return best;
 }

@@ -7,8 +7,8 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { TimeCursor } from '../../core/time/cursor';
 import { mercX, mercY } from '../../core/geo/mercator';
-import { closestOn, lineLength, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
-import { ANY, isAny, listTrails, parsePlaces, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
+import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
+import { ANY, isAny, listTrails, parsePlaces, parseStarts, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
 import { hoursAlong, keyPoints, POINT_KINDS, POINTS_ON, routeSamples, shapeOf, streamCrossings, totals, type Pace, type Place, type PointKind, type Shape } from '../../core/routes/route';
 import { formatDistance, formatDuration, formatElevation } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
@@ -66,6 +66,8 @@ function viaText(via: readonly string[]): string {
 const MEASURED = 12;
 const LIST_ZOOM = 11;
 const FIT = { top: 130, bottom: 32, left: 40, right: 40 };
+/** A trail's end this close to a logical start is one. */
+const START_M = 250;
 
 export interface Routes {
   /** A tap on the map while the layer shows: true when the layer used it (the pin stays). */
@@ -111,6 +113,8 @@ export function setupRoutes(opts: {
   let trails: TrailEntry[] | null = null;
   /** Named places from the trails file: key points are named even where the map has not loaded its places. */
   let filePlaces: Place[] = [];
+  /** Logical starts from the trails file (car parks, trailheads, lodges, ski areas, campsites, trail ends at roads). */
+  let fileStarts: LngLat[] = [];
   let trailsFailed = false;
   const browse = { query: '', activity: 'any' as ActivityFilter, length: ANY as Range, gain: ANY as Range, menu: null as FilterId | null };
   const measured = new Map<number, Measured>();
@@ -143,6 +147,7 @@ export function setupRoutes(opts: {
       const file = await r.json() as TrailsFile;
       trails = parseTrails(file);
       filePlaces = parsePlaces(file);
+      fileStarts = parseStarts(file);
     } catch {
       trailsFailed = true;
     }
@@ -371,6 +376,13 @@ export function setupRoutes(opts: {
 
   /** A line becomes the route card and the route on the map. */
   async function show(name: string, trail: LngLat[], places: Place[], asDrawn: boolean, mine: number, via = '', fromStart = false, force?: Shape, base?: Base) {
+    // A trail starts at the end that is a logical place to start (Kaden, Dec 15 2026: parking and roads,
+    // lodges and ski areas, campsites); with neither or both ends at one, at its lower end as before.
+    if (!asDrawn && !fromStart && trail.length > 1 && fileStarts.length) {
+      const near = (p: LngLat) => fileStarts.reduce((m, s) => (Math.abs(s[1] - p[1]) > 0.01 ? m : Math.min(m, metres(s, p))), Infinity);
+      const a = near(trail[0]!) <= START_M, b = near(trail[trail.length - 1]!) <= START_M;
+      if (a !== b) { trail = a ? trail : [...trail].reverse(); fromStart = true; }
+    }
     try {
       const heights = await heightsFor(trail);
       if (mine !== seq) return;

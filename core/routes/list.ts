@@ -28,6 +28,16 @@ export interface TrailsFile {
   trails: [name: string, m: number, flags: number, flat: number[]][];
   hikes?: [name: string, m: number, kind: DestKind, via: string[], flat: number[]][];
   places?: [name: string, kind: DestKind, lng: number, lat: number][];
+  /** Logical starts (car parks, trailheads, lodges, ski areas, campsites, trail ends at roads), flat lng, lat pairs. */
+  starts?: number[];
+}
+
+/** The starts in the trails file, as points. */
+export function parseStarts(file: TrailsFile): LngLat[] {
+  const out: LngLat[] = [];
+  const f = file.starts ?? [];
+  for (let i = 0; i + 1 < f.length; i += 2) out.push([f[i]!, f[i + 1]!]);
+  return out;
 }
 
 /** The named places in the trails file, as key points can use them. */
