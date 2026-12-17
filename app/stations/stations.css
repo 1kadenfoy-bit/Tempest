@@ -33,5 +33,9 @@
 .station-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .station-when[data-stale='true'] { color: var(--warning); }
 .station-chart { width: 100%; display: block; }
+.station-charts { display: flex; flex-direction: column; gap: 10px; }
+.station-chart-block { display: flex; flex-direction: column; gap: 4px; }
+.station-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.station-chart-note { font: var(--type-caption); color: var(--ink-3); text-align: right; }
 .station-source a { color: var(--ink); }
 

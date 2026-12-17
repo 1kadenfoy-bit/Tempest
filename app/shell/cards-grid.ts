@@ -36,7 +36,7 @@ export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
 }
 
 /** Time labels under a chart: the place's midnights and noons (6-hourly for short spans). */
-function axis(start: Date, end: Date, left: number, right: number): HTMLElement {
+export function axis(start: Date, end: Date, left: number, right: number): HTMLElement {
   const a = el('div', 'grid-axis');
   a.style.marginLeft = `${left}px`;
   a.style.marginRight = `${right}px`;
