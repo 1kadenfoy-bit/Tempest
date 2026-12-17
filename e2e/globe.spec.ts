@@ -86,7 +86,7 @@ async function terrainOn(page: Page) {
 
 /**
  * A checkerboard of rain over a box: squares of `cols` × `rows`, rain in
- * every other one (4 mm/h, snow in the north half), none in the rest. Painted
+ * every other one (6 mm/h, snow in the north half), none in the rest. Painted
  * straight into the precipitation layer, so the drawing is checked against a
  * known value at a known place whatever the recorded weather holds there.
  */
@@ -101,7 +101,9 @@ const squares = (c: Checker): [number, number][] => Array.from({ length: c.cols 
 async function paintChecker(page: Page, c: Checker) {
   const data: number[] = [];
   for (let j = 0; j < c.rows; j++) for (let i = 0; i < c.cols; i++) {
-    const rate = wet(c, i, j) ? 4 : 0;
+    // Kaden, Dec 15 2026 (Round 6): precipitation colours became smooth, and smooth snow at 4 mm/h is a deep violet
+    // only just apart from the dark map; the checker paints 6 mm/h, where every ramp ends on its brightest colour.
+    const rate = wet(c, i, j) ? 6 : 0;
     data.push(rate, j >= c.rows / 2 ? rate : 0);
   }
   await page.evaluate(({ c, data }) => {

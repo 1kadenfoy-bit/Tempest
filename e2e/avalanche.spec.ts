@@ -199,7 +199,7 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   await expect(cells.nth(0)).toHaveText('3Considerable');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/region-test-ratings.png` });
-  await page.click('#sheet-handle');
+  // The card is still down (Kaden, Dec 15 2026, Round 9: a map tap leaves it where it is), so no handle tap here.
 
   // By height (Kaden, Dec 15 2026): zoomed in, each slope takes its band's colour, the region's edge its highest.
   await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-123.05, 49.4], zoom: 10.5 }));

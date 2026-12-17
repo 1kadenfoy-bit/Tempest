@@ -19,7 +19,8 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   // Kaden asked for the Routes layer on Dec 12, 2026 (Maps rule 30), so the list gained it.
   // Kaden removed the Map layer on Dec 12, 2026 ("the route layer is all that's needed"), so Routes comes first.
   // Kaden asked for the Sun layer on Dec 12, 2026, so the list gained it at the end.
-  await expect(menu.locator('.layer-tile')).toHaveText(['Routes', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Sun']);
+  // Kaden, Dec 15 2026 (Rounds 7–9): Summary is a layer, last in the menu.
+  await expect(menu.locator('.layer-tile')).toHaveText(['Routes', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Sun', 'Summary']);
   await expect(menu.getByRole('button', { name: 'Precipitation' })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Temperature' }).click();
 

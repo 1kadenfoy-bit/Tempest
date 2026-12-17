@@ -67,7 +67,8 @@ export function openSaveCard(onShowSaved: () => void): void {
   let cardState: CardState = 'peek';
   let est: SaveEstimate | null = null;
   // The Map layer has no weather to save (the map pieces are saved with every area).
-  const rows: RowState[] = S.layers.filter((l) => !l.mapOnly).map((l) => ({ layer: l.id, title: l.title, on: l.id === S.active.id, model: 'auto' }));
+  // The Summary shows other layers' data, saved with them: it has no row of its own.
+  const rows: RowState[] = S.layers.filter((l) => !l.mapOnly && !l.combines).map((l) => ({ layer: l.id, title: l.title, on: l.id === S.active.id, model: 'auto' }));
   const ranges = new Map<string, LayerTimeRange>();
   const now = Date.now();
   let axis: Frame = { from: now - 48 * H, to: now + 72 * H };
