@@ -3,7 +3,6 @@
 // the layer's settings panel. Drawn when the sheet is
 // pulled up and kept fresh while it is. Moved out of app/main.ts; it reads the
 // shared state in app/state.ts.
-import { openSummaryFrom } from '../summary/wiring';
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import type { Card, DetailContext } from '../../layers/contract';
@@ -30,7 +29,7 @@ export function scheduleDetails() {
   detailsFrame = requestAnimationFrame(() => { detailsFrame = 0; renderDetails(); });
 }
 /** Cards whose X is the card's time window. */
-const TIME_CHARTS = new Set<Card['kind']>(['height-time', 'height-bars', 'elevation-time']);
+const TIME_CHARTS = new Set<Card['kind']>(['height-time', 'height-bars', 'elevation-time', 'layer-section']);
 function renderDetailsUntimed() {
   const box = document.querySelector<HTMLElement>('.details');
   const t = S.cursor.time;
@@ -109,14 +108,6 @@ function renderDetailsUntimed() {
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('click', () => openLayerSettings(btn));
   actions.append(btn);
-  // The forecast summary window: every chosen layer at the pin (also press-and-hold on the map).
-  const full = document.createElement('button');
-  full.className = 'link-button summary-open';
-  full.id = 'summary-open';
-  full.setAttribute('aria-haspopup', 'dialog');
-  full.innerHTML = `${icons['pin-small']}<span>Forecast summary</span>`;
-  full.addEventListener('click', () => openSummaryFrom(full));
-  actions.append(full);
   foot.append(lines, actions);
   nodes.push(foot);
   box.replaceChildren(...nodes);

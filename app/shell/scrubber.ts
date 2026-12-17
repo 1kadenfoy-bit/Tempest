@@ -106,6 +106,35 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       $('hero-chip-text').textContent = hero.chip.text;
       ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
     }
+    const trio = hero?.trio ?? null;
+    $('hero').parentElement!.dataset.trio = String(Boolean(trio));
+    $('hero-trio').replaceChildren(...(trio ?? []).map((x) => {
+      const cell = document.createElement('div');
+      cell.className = 'trio-cell';
+      const label = document.createElement('span');
+      label.className = 'trio-label';
+      label.textContent = x.label;
+      const num = document.createElement('span');
+      num.className = 'trio-number';
+      const v = document.createElement('span');
+      v.className = 'trio-value';
+      v.textContent = x.value;
+      const u = document.createElement('span');
+      u.className = 'trio-unit';
+      u.textContent = x.unit;
+      num.append(v, u);
+      cell.append(label, num);
+      if (x.chip) {
+        const chip = document.createElement('span');
+        chip.className = 'hero-chip';
+        const dot = document.createElement('span');
+        dot.className = 'hero-chip-dot';
+        dot.style.background = x.chip.color;
+        chip.append(dot, x.chip.text);
+        cell.append(chip);
+      }
+      return cell;
+    }));
     $('hero-mountain').replaceChildren(...(hero?.mountain ? [mountainSvg(hero.mountain)] : []));
     $('hero').dataset.empty = String(!hero);
     // A word in place of a number ("Nothing seen") is set smaller, so it fits beside the facts.

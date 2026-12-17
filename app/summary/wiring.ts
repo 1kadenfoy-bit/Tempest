@@ -1,46 +1,46 @@
-// The forecast summary window's data and wiring (Interface section): every
-// chosen layer's chart for the pin, on the app's one time line. Opens with
-// press-and-hold on the map (or a right click) and from the details. Loads only
-// while open, through the same read path as the sheet. Moved out of
-// app/main.ts; it reads the shared state in app/state.ts.
+// The Summary layer's data (Kaden, Dec 15 2026, Rounds 7–9): the pin's series
+// for every layer the Summary shows, read in one request as the precipitation
+// layer reads (surface runs, amounts included), and the issued and own-data
+// layers (avalanche, air quality, sun) asked for while the Summary is on the
+// map. It replaced the press-and-hold summary window. Reads the shared state
+// in app/state.ts.
 import { clockNow } from '../data/api-cache';
-import { S, app, $ } from '../state';
-import type { LayerSlots } from '../../layers/contract';
+import { S, app } from '../state';
+import type { LayerSlots, PinData } from '../../layers/contract';
 import type { PointSeries } from '../../core/vocabulary';
-import { formatRunAge, runAgeHours } from '../../core/time/run-age';
 import { MODELS as REGISTRY, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { precipitation } from '../../layers/precipitation';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
 import { sun } from '../../layers/sun';
-import { nameNear } from '../shell/pin';
-import { savePrefs } from '../shell/prefs';
 import { loadObserved, modelSeries, pinTimelineNow, stitch, STOPPED_STATUS } from '../data/forecast';
 import { retryDelay } from '../../core/time/retry';
-import { includedLayers, needsSeries, unionNeeds } from './choice';
-import { setupLongPress } from './long-press';
-import { setupSummaryWindow } from './summary-window';
+import { needsSeries, unionNeeds } from './choice';
 
-let summaryWin: ReturnType<typeof setupSummaryWindow> | null = null;
-let longPress: ReturnType<typeof setupLongPress> | null = null;
-/** Redraw the window, when it exists (the pin and data code can run before it is set up). */
-export function refreshSummary(): void { summaryWin?.refresh(); }
-/** Open the window from a button (the details' "Forecast summary for this point"). */
-export function openSummaryFrom(el: HTMLElement): void { summaryWin?.openFrom(el); }
-/** True once for the click that ends a press-and-hold (it is not a tap). */
-export function consumeLongPressClick(): boolean { return longPress?.consumeClick() ?? false; }
+/** The layers the Summary reads: its three big numbers and its sections. */
+const SHOWN = ['temperature', 'precipitation', 'wind', 'sun', 'avalanche', 'air-quality'];
+const isOn = () => Boolean(S.active?.combines);
+/** Redraw the Summary's card and the pin's label, while it is the layer on the map. */
+export function refreshSummary(): void {
+  if (!isOn()) return;
+  document.body.dataset.summary = summarySeries ? 'ready' : 'waiting';
+  app.renderReadout();
+  S.scrubber.refresh();
+  app.scheduleDetails();
+}
+export const summaryShownLayers = (): LayerSlots[] => S.layers.filter((l) => SHOWN.includes(l.id));
+const summaryShown = summaryShownLayers;
+export const summaryWants = (l: LayerSlots) => isOn() && summaryShown().includes(l);
+/** Which models the Summary's series comes from, for the card's footer. */
+export function summaryModels(): string[] {
+  return [...new Set(S.pinTimeline.segments.map((x) => REGISTRY[x.model as ModelId]?.label ?? x.model))];
+}
 
-// ---- Forecast summary window (app/summary; no v8 design) -------------------
-// Every chosen layer's chart for the pin, stacked on the app's one time line.
-// Opens with press-and-hold on the map (or a right click) and from the details.
-// Loads only while open, through the same read path as the sheet.
 let summarySeries: PointSeries | null = null;
 let summaryState: 'loading' | 'ready' | 'busy' | 'stopped' | 'outside' = 'loading';
 let summaryFor = '';
 let summarySeq = 0;
 const summaryRetry = { timer: 0, tries: 0, key: '' };
-const summaryShown = () => includedLayers(S.layers, S.prefs.summaryLayers);
-export const summaryWants = (l: LayerSlots) => !!summaryWin?.isOpen() && summaryShown().includes(l);
 
 /**
  * The pin's series for every strip at once: one request a model carrying what
@@ -49,7 +49,7 @@ export const summaryWants = (l: LayerSlots) => !!summaryWin?.isOpen() && summary
  * from memory or the phone's cache, not the network.
  */
 export async function loadSummarySeries() {
-  if (!summaryWin?.isOpen()) return;
+  if (!isOn()) return;
   const shown = summaryShown();
   if (shown.includes(avalanche)) S.avy.load();
   if (shown.includes(airQuality) && S.active.id !== airQuality.id) void S.air.forSummary();
@@ -114,57 +114,18 @@ export function retrySummary(key: string): boolean {
   return true;
 }
 
-/** Sets up the window and press-and-hold once the map, pin and scrubber exist. */
-export function setupSummary(): void {
-summaryWin = setupSummaryWindow({
-  cursor: S.cursor,
-  layers: () => S.layers,
-  choice: () => S.prefs.summaryLayers,
-  setChoice: (c) => { S.prefs.summaryLayers = c; savePrefs(S.prefs); },
-  windowHours: () => S.scrubber.chosenHours,
-  setWindowHours: (h) => S.scrubber.setWindowHours(h),
-  pinData: () => ({ series: summarySeries, elevation: S.pin.get()?.elevation ?? null, observed: S.observed, ground: S.pinGround.values }),
-  index: () => { const t = S.cursor.time; return summarySeries && t ? summarySeries.times.findIndex((x) => x.getTime() === t.getTime()) : -1; },
-  settingsFor: (l) => app.settingsFor(l),
-  status: (l) => {
-    if (!l.pinNeeds.length) return '';
-    if (!S.run && document.body.dataset.run === 'error') return 'Could not reach the weather data';
-    if (summaryState === 'outside') return 'The pin is outside the saved areas';
-    if (!summarySeries) return summaryState === 'busy' ? 'The forecast service is busy · trying again shortly' : summaryState === 'stopped' ? STOPPED_STATUS : 'Loading the pin’s forecast…';
-    const values = summarySeries.values;
-    if (l.pinNeeds.some((v) => values[v]?.some(Number.isFinite))) return '';
-    // Online, a part that has not come is still being asked for (the service busy: the map files, read hour by hour, are slow).
-    return S.usingSaved ? `${l.title} is not saved for this area` : `${l.title} still coming · the forecast service is slow or busy`;
-  },
-  place: () => $('place-text').textContent ?? '',
-  footer: () => {
-    const now = new Date();
-    const shown = summaryShown();
-    const lines: { text: string; stale: boolean }[] = [];
-    // The pin's models (task 6: the best models at the pin, which may differ from the map's).
-    const first = S.pinTimeline.segments[0];
-    if (needsSeries(shown) && first) {
-      const labels = [...new Set(S.pinTimeline.segments.map((x) => REGISTRY[x.model as ModelId]?.label ?? x.model))];
-      const later = labels.slice(1);
-      lines.push({
-        text: `${labels[0] ?? ''} · ${formatRunAge(first.run, now)}${S.usingSaved ? ' · saved' : ''}${later.length ? ` · then ${later.join(', ')}` : ''}`,
-        stale: runAgeHours(first.run, now) >= 12 || S.pinTimeline.missing.length > 0,
-      });
-    }
-    const p = S.pin.get();
-    if (p && shown.includes(avalanche)) lines.push(S.avy.ageLine(p.lng, p.lat));
-    return lines;
-  },
-  note: () => (S.active.frames ? `Radar is on the map, so time moves only through its last ${S.active.frames.windowHours} hours. Choose another layer to move through the forecast.` : null),
-  load: () => void loadSummarySeries(),
-});
-// Press-and-hold (or a right click): the pin moves there, as a tap moves it, and the window grows from it.
-longPress = setupLongPress(S.map, (pt) => {
-  const at = S.map.unproject([pt.x, pt.y]);
-  const name = nameNear(S.map, pt);
-  S.pin.set({ lng: at.lng, lat: at.lat, kind: 'dropped', name });
-  app.rememberPin({ lng: at.lng, lat: at.lat, name });
-  const r = S.map.getContainer().getBoundingClientRect();
-  summaryWin?.openAt(r.left + pt.x, r.top + pt.y);
-});
+/** The pin as the Summary's sections read it: its own series, height, observations and ground. */
+export function summaryPin(): PinData {
+  return { series: summarySeries, elevation: S.pin.get()?.elevation ?? null, observed: S.observed, ground: S.pinGround.values };
+}
+
+/** A section's state in plain words ('' when it can be drawn). */
+export function summaryStatus(l: LayerSlots): string {
+  if (!l.pinNeeds.length) return '';
+  if (!S.run && document.body.dataset.run === 'error') return 'Could not reach the weather data';
+  if (summaryState === 'outside') return 'The pin is outside the saved areas';
+  if (!summarySeries) return summaryState === 'busy' ? 'The forecast service is busy · trying again shortly' : summaryState === 'stopped' ? STOPPED_STATUS : 'Loading the pin’s forecast…';
+  const values = summarySeries.values;
+  if (l.pinNeeds.some((v) => values[v]?.some(Number.isFinite))) return '';
+  return S.usingSaved ? `${l.title} is not saved for this area` : `${l.title} still coming · the forecast service is slow or busy`;
 }

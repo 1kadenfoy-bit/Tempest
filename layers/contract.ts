@@ -81,6 +81,11 @@ export interface Hero {
    * three separate bands, alpine on top, each in its issued colour with its rating.
    */
   mountain?: { text: string; color: string; ink: string }[] | undefined;
+  /**
+   * Three big numbers side by side in place of one (Summary, Kaden, Dec 15
+   * 2026, Round 8): each with its label over it and a chip under it.
+   */
+  trio?: { label: string; value: string; unit: string; chip?: { text: string; color: string } | undefined }[] | undefined;
 }
 
 /** A labelled fact beside the big number ("Freezing level" over "850 m"). */
@@ -193,6 +198,11 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /**
+   * The layer shows other layers' values at the pin (Summary): no map colours
+   * of its own and no chart of its own; it reads its own series for the pin.
+   */
+  combines?: boolean | undefined;
   /**
    * "How it's calculated" (Kaden, Dec 13 2026): what the app does with the
    * model's numbers for each thing the layer shows, as equations with their
@@ -315,6 +325,19 @@ export type Card =
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
       /** A line under the table: who issued it, when, and until when. */
       note?: string | undefined;
+    }
+  | {
+      /**
+       * One layer's part of the Summary (Kaden, Dec 15 2026, Round 8): the
+       * layer's name and value now over that layer's own bar chart, or its
+       * own card (Avalanche: the danger table).
+       */
+      kind: 'layer-section'; layer: string; title: string; value: string; color: string;
+      bars?: Bars | null | undefined;
+      card?: Card | null | undefined;
+      cursor: Date;
+      /** Said in place of the chart while the layer's data is on its way. */
+      status?: string | undefined;
     }
   | {
       /**

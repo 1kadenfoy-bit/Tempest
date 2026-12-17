@@ -4,7 +4,7 @@
 import type { Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
-import { drawArrow } from './bars';
+import { drawArrow, drawBars } from './bars';
 import { canvasBox, css, el } from './dom';
 
 const H = 3_600_000;
@@ -384,3 +384,27 @@ export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): H
   if (c.note) card.append(el('span', 'danger-note', c.note));
   return card;
 }
+
+/**
+ * One layer's part of the Summary (Kaden, Dec 15 2026, Round 8): its name and
+ * value now, then that layer's own bar chart on the card's time line (drag to
+ * move time), or its own card (Avalanche's danger table).
+ */
+export function renderLayerSection(c: Extract<Card, { kind: 'layer-section' }>, start: Date, end: Date, inner: (c: Card) => HTMLElement): HTMLElement {
+  const card = el('section', 'card layer-section');
+  card.dataset.layer = c.layer;
+  const h = el('div', 'card-head');
+  const title = el('span', 'card-title layer-section-title');
+  const dot = el('span', 'layer-section-dot');
+  dot.style.background = c.color;
+  title.append(dot, c.title.toUpperCase());
+  h.append(title, el('span', 'layer-section-value', c.value));
+  card.append(h);
+  if (c.card) card.append(inner(c.card));
+  else if (c.bars) {
+    const bars = c.bars;
+    card.append(canvasBox('card-canvas layer-section-chart', bars.arrows ? 112 : 96, (ctx, w, hh) => drawBars(ctx, w, hh, bars, start, end, c.cursor, new Date())), axis(start, end, 0, 0));
+  } else card.append(el('div', 'layer-section-status', c.status ?? ''));
+  return card;
+}
+

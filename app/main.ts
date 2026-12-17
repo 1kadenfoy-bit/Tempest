@@ -61,7 +61,8 @@ import { setupSun } from './sun/sun';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
 import { features } from './shell/feature-switches';
-import { consumeLongPressClick, loadSummarySeries, refreshSummary, setupSummary, summaryWants } from './summary/wiring';
+import { loadSummarySeries, refreshSummary, summaryWants } from './summary/wiring';
+import { setSummaryCursor, summaryLayer } from './summary/layer';
 
 // The ?perf test mode (Performance section): loaded only with ?perf in the address.
 if (new URLSearchParams(location.search).has('perf')) void import('./perf').then((m) => m.startPerf(S));
@@ -112,7 +113,9 @@ await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
 // Routes first: the map in its own colours with its trails, no weather. It took the
 // Map layer's place on Dec 12, 2026 (Kaden: "map is redundant").
+// Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
 const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality, sun];
+LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names; a phone that last showed the Map layer opens on Routes. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id) ?? (id === MAP_LAYER_ID ? routesLayer : precipitation);
 /** The map's look for a layer: its own colours under a layer of the map only (Routes), grey under the weather. */
@@ -188,6 +191,7 @@ showLayer();
 function renderReadout() {
   // The avalanche layer needs no model run: until the time line is built, it reads now.
   setAvalancheCursor(S.cursor.time ?? new Date());
+  setSummaryCursor(S.cursor.time ?? null);
   S.air.setCursor(S.cursor.time ?? null);
   S.sun.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
@@ -296,14 +300,10 @@ const routesPart = setupRoutes({
 });
 onTimeZoneChange(() => routesPart.redraw());
 
-// The forecast summary window and press-and-hold (app/summary).
-setupSummary();
 // The locate button, the place line and the map panel (app/map).
 setupMapControls();
 
 S.map.on('click', (e) => {
-  // The lift that ends a press-and-hold is not a tap (the summary window is opening).
-  if (consumeLongPressClick()) return;
   // While an area is chosen for saving, a finger on the map traces it: no pin moves.
   if (document.body.dataset.saving === 'true') return;
   // A tap on a weather station opens it; the pin stays.
@@ -380,6 +380,7 @@ function setActive(l: LayerSlots) {
   void loadPinGround();
   S.scrubber.setStatus('');
   void loadRadarFrames();
+  if (l.combines) void loadSummarySeries();
 }
 
 /** Units changed in app settings: every number on screen is formatted again. */
