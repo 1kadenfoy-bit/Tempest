@@ -357,7 +357,7 @@ sync on:
 
 - **Temperature on real terrain.** 1: interpolate the model's pressure-level temperatures to each pixel's true elevation (the TopoSCALE step from the Windy plugin; handles inversions). 2: fixed lapse rate of 6.5 °C per km as fallback. 3: Open-Meteo's elevation adjustment, points only.
 
-- **Rain or snow.** Use the model's snowfall and freezing level first. If classifying, a wet-bulb threshold of 0.5 °C measured 93.1% accurate against 93.7% for machine learning; draw a mixed band from 0 to 4 °C, not a hard line.
+- **Rain or snow.** Use the model's snowfall and freezing level first. If classifying, a wet-bulb threshold of 0.5 °C measured 93.1% accurate against 93.7% for machine learning; draw a mixed band from 0 to 4 °C, not a hard line. The app uses 1.0 °C since Dec 15 2026 (Kaden, Round 9: Sims & Liu 2015 put the wet-bulb 50 % rain–snow point near 1 °C over North American land; Jennings et al. 2018 found Northern Hemisphere thresholds near 1 °C).
 
 - **Snow amount.** Ship model snowfall first; then Kuchera, which sets the ratio from the warmest temperature in the column. Real ratios run about 3:1 to 100:1, so show a range.
 
