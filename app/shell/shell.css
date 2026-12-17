@@ -913,3 +913,11 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .trio-unit { font: 500 15px var(--font-display); color: var(--ink-2); }
 .trio-cell .hero-chip { align-self: flex-start; height: 24px; padding: 0 8px; gap: 5px; font-size: 12px; text-overflow: ellipsis; }
 .trio-cell .hero-chip-dot { width: 8px; height: 8px; }
+
+/* Along the route (Kaden, Dec 15 2026, Round 9): scrolls sideways on its own. */
+.along-route { display: flex; flex-direction: column; gap: 6px; }
+.along-value { font: 600 13px var(--font-body); color: var(--ink); }
+.along-sub { font: var(--type-caption); color: var(--ink-2); }
+.along-scroll { overflow-x: auto; overflow-y: hidden; touch-action: pan-x; border-radius: 10px; background: var(--card); scrollbar-width: thin; }
+.along-canvas { display: block; }
+.along-row-label { font: var(--type-caption); color: var(--ink-2); }

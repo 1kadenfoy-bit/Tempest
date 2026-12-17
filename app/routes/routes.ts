@@ -16,6 +16,8 @@ import type { Theme } from '../theme/tokens';
 import { drawCard, SHAPE_LABEL, type CardRoute, type CardView, type FilterId, type ListItem } from './card';
 import { routeMap } from './map-line';
 import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
+import { pointWeather, setRouteInUse, type PointWeather, type WatchContext } from '../../core/routes/weather';
+import type { PointSeries } from '../../core/vocabulary';
 
 /** Ground height at a point from a terrain mosaic (rows north to south, Web Mercator), read between its pixels. */
 function heightsFrom(m: Mosaic): (lng: number, lat: number) => number {
@@ -81,6 +83,10 @@ interface Measured { up: number; hours: number; profile: number[] }
 export function setupRoutes(opts: {
   map: MapLibreMap; cursor: TimeCursor; card: HTMLElement; more: HTMLElement; active: () => boolean; onCardSize: () => void;
   points: () => Record<string, string | boolean>; setPoints: (on: Record<string, boolean>) => void;
+  /** The pin's model column for the key points' weather (null until it is in), and the model's ground there. */
+  weather?: () => { series: PointSeries; ground: number } | null;
+  /** What makes a watch line at a point: dark, avalanche danger, snow lying. */
+  watch?: (lng: number, lat: number, z: number, t: Date) => WatchContext;
 }): Routes {
   const { map, cursor, card, more } = opts;
   const line = routeMap(map);
@@ -257,8 +263,34 @@ export function setupRoutes(opts: {
     if (mode === 'draw') redraw();
   }
 
+  /** The route's points with their arrival times, for every layer's "Along the route" chart (core/routes/weather.ts). */
+  const publish = () => {
+    if (!route) { setRouteInUse(null); return; }
+    const start = (cursor.time ?? new Date()).getTime();
+    const r = route;
+    setRouteInUse({
+      name: r.name, fallback: false,
+      points: r.samples.map((x, k) => ({ lng: x.lng, lat: x.lat, d: x.d, e: x.e, t: new Date(start + r.hours[k]! * 3_600_000) })),
+      keys: r.keys.map((k) => ({ i: k.i, n: k.n, name: k.name })),
+    });
+  };
+
+  /** Each key point's weather at its height and arrival time (Round 5 tiles), or null until the pin's column is in. */
+  const keyWeather = (r: CardRoute): (PointWeather | null)[] | null => {
+    const w = opts.weather?.();
+    if (!w) return null;
+    const start = (cursor.time ?? new Date()).getTime();
+    return r.keys.map((k) => {
+      const x = r.samples[k.i]!;
+      const t = new Date(start + r.hours[k.i]! * 3_600_000);
+      return pointWeather(w.series, x.e, t, w.ground, opts.watch?.(x.lng, x.lat, x.e, t) ?? { dark: false, danger: null, snowLying: false });
+    });
+  };
+
   const cardView = (): CardView => {
     if (mode === 'route' && route) {
+      publish();
+      route.weather = keyWeather(route);
       const i = index();
       return { kind: 'route', route, start: cursor.time ?? new Date(), pace, at: scrubAt, canEarlier: i > 0, canLater: i >= 0 && i < steps().length - 1, points: shownPoints(), shapes: shapesFor(route.base), shapeNote };
     }
@@ -273,7 +305,7 @@ export function setupRoutes(opts: {
     line.show(all.length > 1 ? all : null, draw.points.map(([lng, lat]) => ({ lng, lat, n: '' })));
   };
 
-  const back = () => { ++seq; route = null; mode = 'browse'; scrubAt = null; line.show(null, []); document.body.dataset.route = ''; redraw(); };
+  const back = () => { ++seq; route = null; setRouteInUse(null); mode = 'browse'; scrubAt = null; line.show(null, []); document.body.dataset.route = ''; redraw(); };
 
   function redraw() {
     if (!opts.active()) return;
@@ -290,6 +322,7 @@ export function setupRoutes(opts: {
         line.cursor(s ? { lng: s.lng, lat: s.lat } : null);
       },
       shape: (to) => reshape(to),
+      reverse: () => reverse(),
       point: (kind) => {
         const on = !shownPoints().has(kind);
         opts.setPoints({ [kind]: on });
@@ -359,6 +392,20 @@ export function setupRoutes(opts: {
       failedText = 'The heights for this route could not be read. Try again with a connection, or on a saved area.';
       redraw();
     }
+  }
+
+  /**
+   * The same trip walked the other way (Kaden, Dec 15 2026, Round 6): the start
+   * becomes the far end of the way out (the end of a one-way trip; a loop goes
+   * round the other way). The shape stays.
+   */
+  function reverse() {
+    if (!route) return;
+    const r = route;
+    const outEnd = r.shape === 'out-and-back' ? r.turn : r.samples.length - 1;
+    const walked: LngLat[] = r.samples.slice(0, outEnd + 1).map((x) => [x.lng, x.lat] as LngLat).reverse();
+    const b: Base = { ...r.base, line: walked, fromStart: true, asDrawn: false };
+    void show(r.name, walked, r.base.places, false, ++seq, r.via, true, r.shape, b);
   }
 
   /** The shapes a route can take: a trail that is a loop already stays one; any other can go out and back, one way, or round a loop. */

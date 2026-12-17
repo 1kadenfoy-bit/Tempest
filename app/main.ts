@@ -61,7 +61,12 @@ import { setupSun } from './sun/sun';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
 import { features } from './shell/feature-switches';
-import { loadSummarySeries, refreshSummary, summaryWants } from './summary/wiring';
+import { loadSummarySeries, refreshSummary, summaryPin, summaryWants } from './summary/wiring';
+import { sunAltitude } from '../core/sun/astro';
+import { bandAtHeight, bandHeightsAt } from '../core/avalanche/slopes';
+import { bulletinAt, dayAt, historyOf, LEVELS } from '../core/avalanche/danger';
+import { stepAt } from '../core/routes/weather';
+import { updateFallbackRoute } from './routes/default-route';
 import { setSummaryCursor, summaryLayer } from './summary/layer';
 
 // The ?perf test mode (Performance section): loaded only with ?perf in the address.
@@ -192,6 +197,9 @@ function renderReadout() {
   // The avalanche layer needs no model run: until the time line is built, it reads now.
   setAvalancheCursor(S.cursor.time ?? new Date());
   setSummaryCursor(S.cursor.time ?? null);
+  // The route the "Along the route" charts read when none is picked: pin, nearest peak, valley floor.
+  const pinNow = S.pin?.get();
+  void updateFallbackRoute(pinNow ? { lng: pinNow.lng, lat: pinNow.lat, elevation: pinNow.elevation } : null, S.cursor.time ?? new Date(), () => scheduleDetails());
   S.air.setCursor(S.cursor.time ?? null);
   S.sun.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
@@ -297,7 +305,25 @@ const routesPart = setupRoutes({
   // Which points the route card marks, switched on the card itself; remembered with the layer's settings.
   points: () => S.prefs.layerSettings[routesLayer.id] ?? {},
   setPoints: (on) => { S.prefs.layerSettings[routesLayer.id] = { ...(S.prefs.layerSettings[routesLayer.id] ?? {}), ...on }; savePrefs(S.prefs); },
+  // Each key point's weather (Kaden, Dec 15 2026): from the pin's model column, read for the route card.
+  weather: () => {
+    const pin = summaryPin();
+    if (!pin.series) return null;
+    return { series: pin.series, ground: pin.ground?.[pin.series.label.model] ?? Math.max(0, pin.elevation ?? 0) };
+  },
+  watch: (lng, lat, z, t) => {
+    const here = bulletinAt(lng, lat);
+    const day = here?.bulletin ? dayAt(here.bulletin, t, historyOf(here.bulletin.areaId)) : null;
+    const band = bandAtHeight(bandHeightsAt(lat, lng), z);
+    const danger = day?.kind === 'day' ? LEVELS[day.day.ratings[band].value] ?? null : day?.kind === 'seasonal' ? LEVELS[day.rating.value] ?? null : null;
+    const s = summaryPin().series;
+    const i = s ? stepAt(s, t) : -1;
+    const depth = s && i >= 0 ? s.values.snow_depth?.[i] : undefined;
+    // Civil darkness: the sun 6° below the horizon.
+    return { dark: sunAltitude(t, lat, lng) < -6, danger, snowLying: depth !== undefined && depth >= 0.05 };
+  },
 });
+app.routesRedraw = () => routesPart.redraw();
 onTimeZoneChange(() => routesPart.redraw());
 
 // The locate button, the place line and the map panel (app/map).
@@ -380,7 +406,7 @@ function setActive(l: LayerSlots) {
   void loadPinGround();
   S.scrubber.setStatus('');
   void loadRadarFrames();
-  if (l.combines) void loadSummarySeries();
+  if (l.combines || l.ownCard) void loadSummarySeries();
 }
 
 /** Units changed in app settings: every number on screen is formatted again. */

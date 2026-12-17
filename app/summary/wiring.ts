@@ -19,10 +19,12 @@ import { needsSeries, unionNeeds } from './choice';
 
 /** The layers the Summary reads: its three big numbers and its sections. */
 const SHOWN = ['temperature', 'precipitation', 'wind', 'sun', 'avalanche', 'air-quality'];
-const isOn = () => Boolean(S.active?.combines);
+/** On while the Summary is shown, or a layer with its own card (Routes: each key point's weather). */
+const isOn = () => Boolean(S.active?.combines || S.active?.ownCard);
 /** Redraw the Summary's card and the pin's label, while it is the layer on the map. */
 export function refreshSummary(): void {
   if (!isOn()) return;
+  if (!S.active.combines) { app.routesRedraw?.(); return; }
   document.body.dataset.summary = summarySeries ? 'ready' : 'waiting';
   app.renderReadout();
   S.scrubber.refresh();
@@ -59,7 +61,7 @@ export async function loadSummarySeries() {
   if (!S.run || !p || !pinTimelineNow().segments.length) return; // loadRun asks again once the run is in
   void loadObserved();
   void app.loadPinGround();
-  const union: LayerSlots = { ...precipitation, id: 'summary', pinNeeds: unionNeeds(shown).variables };
+  const union: LayerSlots = { ...precipitation, id: 'summary', pinNeeds: [...new Set([...unionNeeds(shown).variables, 'snow_depth' as const])] };
   const tlKey = S.pinTimeline.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
   const key = `summary|${union.pinNeeds.join(',')}|${tlKey}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${S.usingSaved}`;
   const mine = ++summarySeq;

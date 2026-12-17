@@ -34,19 +34,19 @@
 
 .route-readout { font: var(--type-caption); text-align: center; min-height: 16px; font-variant-numeric: tabular-nums; }
 
-.route-keys {
-  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
-  margin: 0 calc(-1 * var(--screen-edge)); padding: 0 var(--screen-edge);
-}
-.route-keys::-webkit-scrollbar { display: none; }
-.route-key { flex: none; width: 150px; padding: 10px; box-sizing: border-box; border-radius: var(--radius-button-tile-row); background: var(--card); }
-.route-key-top { display: flex; align-items: center; gap: 6px; font: var(--type-caption); color: var(--ink-2); white-space: nowrap; }
-.route-key-n {
-  width: 18px; height: 18px; flex: none; border-radius: var(--radius-icon-button); background: var(--ink); color: var(--surface);
-  font: var(--type-micro); display: flex; align-items: center; justify-content: center;
-}
-.route-key-name { font: var(--type-secondary); font-weight: 500; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.route-key-eta { font: var(--type-panel-title); font-variant-numeric: tabular-nums; margin-top: 2px; }
+/* Key points as a list with weather tiles (Round 8–9 boards, Kaden, Dec 15 2026). */
+.route-keys { display: flex; flex-direction: column; }
+.route-key { display: grid; grid-template-columns: minmax(0, 1fr) 46px 46px 46px 76px; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--stroke); }
+.route-key:last-child { border-bottom: 0; }
+.route-key-head { border-bottom: 0; padding: 0 0 2px; }
+.route-key-col { font: var(--type-caption); color: var(--ink-2); text-align: center; }
+.route-key-what { display: flex; flex-direction: column; min-width: 0; }
+.route-key-name { font: var(--type-secondary); font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-key-where { font: var(--type-caption); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.route-tile { height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 600 13px var(--font-body); color: var(--sheet); background: var(--fill-control); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.route-tile-none { color: var(--ink-3); }
+.route-tile-watch { font-size: 11px; padding: 0 4px; }
+.route-key-wait { font: var(--type-caption); color: var(--ink-2); padding: 6px 0; }
 
 .route-controls { display: flex; gap: 8px; align-items: center; }
 .route-step {
@@ -158,3 +158,6 @@
 .route-chip { height: 40px; border-radius: var(--radius-button-tile-row); border: 1px solid var(--stroke-strong); background: transparent; color: var(--ink-2); font: 500 13px var(--font-body); padding: 0 14px; }
 .route-chip[aria-pressed='true'] { background: var(--fill-control); color: var(--ink); border-color: var(--ink); }
 .route-readout:empty { display: none; }
+/* Trip shape and Reverse direction side by side (Kaden, Dec 15 2026, Round 6). */
+.route-trip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.route-reverse { display: inline-flex; align-items: center; gap: 6px; }

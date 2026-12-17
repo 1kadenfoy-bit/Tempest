@@ -5,7 +5,8 @@ import type { Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { drawArrow, drawBars } from './bars';
-import { canvasBox, css, el } from './dom';
+import { canvasBox, css, el, fitCanvas } from './dom';
+import { formatDistance, formatClock } from '../../core/units/format';
 
 const H = 3_600_000;
 
@@ -408,3 +409,142 @@ export function renderLayerSection(c: Extract<Card, { kind: 'layer-section' }>, 
   return card;
 }
 
+
+/** Bars in view at once on the "Along the route" chart; the rest scroll sideways. */
+const ALONG_IN_VIEW = 10;
+
+/**
+ * "Along the route" (Kaden, Dec 15 2026, Round 9): the layer's value against
+ * distance, a bar per stretch in the layer's style over the route's height
+ * profile, the key points named under the axis. It scrolls sideways on its
+ * own; time does not move.
+ */
+export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTMLElement {
+  const card = el('div', 'card along-route');
+  const h = el('div', 'card-head');
+  h.append(el('span', 'card-title', 'ALONG THE ROUTE'), el('span', 'along-value', c.chart.value));
+  const r = c.route;
+  const first = r.points[0]!;
+  const sub = `${r.fallback ? 'Pin → nearest peak → valley · no route picked' : r.name} · from ${formatClock(first.t)}`;
+  card.append(h, el('div', 'along-sub', sub));
+  const scroller = el('div', 'along-scroll');
+  const canvas = el('canvas', 'along-canvas');
+  const ch = c.chart;
+  const H = 120, AXIS = 36, ROW = ch.row ? 22 : 0, TOPROOM = (ch.bars.some((b) => b.arrow !== undefined) ? 16 : 0) + (ch.spans ? 14 : 0);
+  const total = r.points.at(-1)!.d || 1;
+  scroller.append(canvas);
+  card.append(scroller);
+  const paint = () => {
+    const view = scroller.clientWidth;
+    if (!view) return;
+    const slotM = ch.bars.length ? ch.bars[0]!.to - ch.bars[0]!.from || 500 : 500;
+    const pxPerM = view / ALONG_IN_VIEW / slotM;
+    const W = Math.max(view, Math.ceil(total * pxPerM));
+    const HH = TOPROOM + H + AXIS + ROW;
+    canvas.style.width = `${W}px`;
+    canvas.style.height = `${HH}px`;
+    const ctx = fitCanvas(canvas, W, HH);
+    if (!ctx) return;
+    const x = (d: number) => d * pxPerM;
+    const ink = css('--ink'), ink2 = css('--ink-2'), ink3 = css('--ink-3'), sheet = css('--sheet');
+    ctx.clearRect(0, 0, W, HH);
+    // The route's height profile, faint, behind the bars.
+    const eLo = Math.min(...r.points.map((p) => p.e)), eHi = Math.max(...r.points.map((p) => p.e));
+    const ey = (e: number) => TOPROOM + H - 2 - ((e - eLo) / Math.max(1, eHi - eLo)) * (H - 24);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, TOPROOM + H);
+    for (const p of r.points) ctx.lineTo(x(p.d), ey(p.e));
+    ctx.lineTo(x(total), TOPROOM + H);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.stroke();
+    ctx.restore();
+    const top = TOPROOM + 16, bottom = TOPROOM + H - 4;
+    const range = ch.max - ch.min || 1;
+    const y = (v: number) => bottom - ((Math.min(Math.max(v, ch.min), ch.max) - ch.min) / range) * (bottom - top);
+    if (ch.guide !== undefined && ch.guide > ch.min && ch.guide < ch.max) {
+      ctx.save();
+      ctx.strokeStyle = ink2; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(0, Math.round(y(ch.guide)) + 0.5); ctx.lineTo(W, Math.round(y(ch.guide)) + 0.5); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.font = '500 9px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const b of ch.bars) {
+      if (!Number.isFinite(b.hi) || !b.colorLo || !b.colorHi) continue;
+      const slot = x(b.to) - x(b.from);
+      const gap = Math.max(3, slot * 0.18);
+      const bx = x(b.from) + gap / 2, bw = slot - gap;
+      let y1 = y(b.hi), y0 = y(Number.isFinite(b.lo) ? b.lo : b.hi);
+      if (y0 - y1 < 7) { const m = (y0 + y1) / 2; y1 = m - 3.5; y0 = m + 3.5; }
+      if (b.whisker !== undefined && Number.isFinite(b.whisker)) {
+        const wy = y(b.whisker), cx = bx + bw / 2;
+        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(cx, y1); ctx.lineTo(cx, wy); ctx.moveTo(cx - 3, wy); ctx.lineTo(cx + 3, wy); ctx.stroke(); ctx.restore();
+      }
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, b.colorLo); g.addColorStop(1, b.colorHi);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.roundRect(bx, y1, bw, y0 - y1, 3); ctx.fill();
+      if (b.avg !== undefined && Number.isFinite(b.avg)) {
+        const my = y(b.avg);
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = sheet; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(bx + 1, my - 1.5, bw - 2, 3, 1.5); ctx.fill(); ctx.stroke();
+      }
+      if (b.inside) {
+        ctx.fillStyle = b.ink ?? ink; ctx.font = '700 10px Inter, system-ui, sans-serif';
+        ctx.fillText(b.inside, bx + bw / 2, y0 - 6);
+        ctx.font = '500 9px Inter, system-ui, sans-serif';
+      } else {
+        ctx.fillStyle = ink2;
+        const labelY = Math.min(y1, b.whisker !== undefined && Number.isFinite(b.whisker) ? y(b.whisker) : y1) - 4;
+        ctx.fillText(b.label, bx + bw / 2, labelY);
+      }
+      if (b.arrow !== undefined && Number.isFinite(b.arrow)) drawArrow(ctx, bx + bw / 2, (ch.spans ? 14 : 0) + 8, b.arrow, ink);
+    }
+    // Bands named across the top (avalanche).
+    if (ch.spans) {
+      ctx.textAlign = 'left'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
+      ch.spans.forEach((s, k) => {
+        ctx.fillText(s.label, x(s.from) + 4, 11);
+        if (k) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x(s.from), 2); ctx.lineTo(x(s.from), TOPROOM + H); ctx.stroke(); ctx.restore(); }
+      });
+    }
+    // The axis: every kilometre, and the key points by name.
+    const ay = TOPROOM + H;
+    ctx.textAlign = 'center'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
+    const stepKm = total > 20_000 ? 5 : total > 8_000 ? 2 : 1;
+    for (let km = 0; km * 1000 <= total; km += stepKm) {
+      ctx.textAlign = km === 0 ? 'left' : 'center';
+      ctx.fillText(formatDistance(km), x(km * 1000) + (km === 0 ? 3 : 0), ay + 12);
+    }
+    ctx.font = '600 10px Inter, system-ui, sans-serif';
+    for (const k of r.keys) {
+      const p = r.points[k.i];
+      if (!p) continue;
+      const px = x(p.d);
+      ctx.strokeStyle = ink3; ctx.beginPath(); ctx.moveTo(px + 0.5, ay + 16); ctx.lineTo(px + 0.5, ay + 21); ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.textAlign = px < 20 ? 'left' : px > W - 40 ? 'right' : 'center';
+      ctx.fillText(k.name, px + (px < 20 ? 3 : 0), ay + 31);
+    }
+    // A row of coloured cells (avalanche: the published ATES rating), under the axis.
+    if (ch.row) {
+      const ry = ay + AXIS;
+      for (const cell of ch.row.cells) {
+        ctx.fillStyle = cell.color;
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.beginPath(); ctx.roundRect(x(cell.from) + 1, ry, x(cell.to) - x(cell.from) - 2, 14, 3); ctx.fill(); ctx.stroke();
+      }
+    }
+  };
+  new ResizeObserver(paint).observe(scroller);
+  // The chart scrolls on its own: the sheet and the time line stay put.
+  scroller.addEventListener('pointerdown', (e) => e.stopPropagation());
+  if (ch.row) card.append(el('div', 'along-row-label', `${ch.row.label}${ch.row.cells.length ? '' : ': none published on this route'}`));
+  card.append(el('div', 'chart-caption along-caption', `${ch.caption} · swipe sideways for the rest`));
+  return card;
+}

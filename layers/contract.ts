@@ -3,6 +3,7 @@
 // asks for them and never knows which layer it holds. Layers never import
 // each other, and never see a provider: they get values by variable name.
 import type { PointSeries, VariableName } from '../core/vocabulary';
+import type { RouteInUse } from '../core/routes/weather';
 
 /** What the shell knows about the pin when it asks a layer. */
 export interface PinData {
@@ -131,6 +132,35 @@ export interface Bars {
   caption?: string | undefined;
 }
 
+/**
+ * The layer's value along the route in use (Kaden, Dec 15 2026, Round 9): X is
+ * distance, Y the layer's value, bars in the layer's own style. It scrolls
+ * sideways on its own, apart from time.
+ */
+export interface AlongChart {
+  /** The span in words, beside the title ("−4° to 4°"). */
+  value: string;
+  bars: {
+    from: number; to: number; lo: number; hi: number;
+    avg?: number | undefined;
+    /** A whisker above the bar (wind: the gust). */
+    whisker?: number | undefined;
+    /** The direction the wind comes from (an arrow over the bar points downwind). */
+    arrow?: number | undefined;
+    label: string; colorLo: string; colorHi: string;
+    /** Written inside the bar (avalanche: the rating). */
+    inside?: string | undefined; ink?: string | undefined;
+  }[];
+  min: number;
+  max: number;
+  guide?: number | undefined;
+  /** Bands named across the top (avalanche: the elevation bands), by distance. */
+  spans?: { from: number; to: number; label: string }[] | undefined;
+  /** A row of coloured cells under the axis (avalanche: the ATES rating), by distance; none where nothing is published. */
+  row?: { label: string; cells: { from: number; to: number; color: string; name: string }[] } | undefined;
+  caption: string;
+}
+
 export interface LayerSlots extends DetailSlots {
   id: string;
   title: string;
@@ -198,6 +228,8 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /** The layer's chart along the route in use (Round 9); the shell draws it in card up. */
+  along?(pin: PinData, route: RouteInUse, settings: Record<string, string | boolean>): AlongChart | null;
   /**
    * The layer shows other layers' values at the pin (Summary): no map colours
    * of its own and no chart of its own; it reads its own series for the pin.
@@ -325,6 +357,9 @@ export type Card =
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
       /** A line under the table: who issued it, when, and until when. */
       note?: string | undefined;
+    }
+  | {
+      kind: 'along-route'; chart: AlongChart; route: RouteInUse;
     }
   | {
       /**

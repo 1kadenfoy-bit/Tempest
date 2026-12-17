@@ -8,6 +8,7 @@ import { S, app, $ } from '../state';
 import type { Card, DetailContext } from '../../layers/contract';
 import { bandsAt } from '../../core/elevation/bands';
 import { cardRange } from '../../core/time/window';
+import { routeInUse } from '../../core/routes/weather';
 import { formatRunAge, runTooOld } from '../../core/time/run-age';
 import { formatDistance } from '../../core/units/format';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
@@ -50,6 +51,10 @@ function renderDetailsUntimed() {
     if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el);
     nodes.push(el);
   }
+  // Along the route (Kaden, Dec 15 2026, Round 9): the layer's value against distance on the route in use.
+  const route = routeInUse();
+  const along = route && S.active.along ? S.active.along(ctx.pin, route, ctx.settings) : null;
+  if (route && along) nodes.push(renderCard({ kind: 'along-route', chart: along, route }, bands, start, end));
   // The legend (what the map's colours mean) under the layer's parts (Round 5 board, Dec 15 2026).
   // One scale only: a height × time grid that draws the scale under itself takes its place.
   const legendRow = $('legend-row');

@@ -8,6 +8,10 @@ import {
   type Band, type BandChoice, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
 import { bandAtHeight, bandHeightsAt } from '../../core/avalanche/slopes';
+import { ATES_COLOURS, ATES_CLASSES, ATES_ORDER, atesRatingAt, type AtesRating } from '../../core/avalanche/ates';
+import type { RouteInUse } from '../../core/routes/weather';
+import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import type { AlongChart } from '../contract';
 import { formatDateTime, formatElevation, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import type { Card, DetailContext, Fact, Hero, LayerSlots, PinData, Readout, Setting, WindowSummary } from '../contract';
 
@@ -275,6 +279,43 @@ export function settingsNote(): string {
   return 'Ratings, words and colours are Avalanche Canada’s, as issued. "By height" paints each slope in the colour of its band (below treeline, treeline, alpine) from zoom 8 and outlines each region in the colour of its highest band; zoomed out, regions are filled whole. Avalanche Canada gives the bands no set heights, so the heights used (for the map and for the pin’s band) are approximate, from the typical treeline in each part of BC. "Highest" colours each region by the highest of its three bands, as Avalanche Canada’s own map does. Online only. Terrain complexity shows Avalanche Canada’s ATES areas as published: simple (green), challenging (blue) and complex (black) terrain, access routes and points of interest, from zoom 10; an area seen once is kept on the phone. Ratings describe the terrain, not the day’s danger.';
 }
 
+/**
+ * Along the route (Kaden, Dec 15 2026, Round 9): for each stretch, the rating
+ * as issued for the band it lies in (from its height and the approximate band
+ * heights) on the day the walker is there, and the ATES rating of the terrain
+ * where Avalanche Canada publishes one. Nothing re-scored.
+ */
+function along(route: RouteInUse): AlongChart | null {
+  const bars: AlongChart['bars'] = [];
+  const spans: NonNullable<AlongChart['spans']> = [];
+  const cells: NonNullable<AlongChart['row']>['cells'] = [];
+  for (const x of stretches(route)) {
+    const mid = x.points[Math.floor(x.points.length / 2)]!;
+    const here = bulletinAt(mid.lng, mid.lat);
+    const band = bandAtHeight(bandHeightsAt(mid.lat, mid.lng), mid.e);
+    const d = here?.bulletin ? dayAt(here.bulletin, mid.t, historyOf(here.bulletin.areaId)) : null;
+    const r: Rating | null = d?.kind === 'day' ? d.day.ratings[band] : d?.kind === 'seasonal' ? d.rating : null;
+    const n = r ? LEVELS[r.value] : undefined;
+    if (r) bars.push({ from: x.from, to: x.to, lo: 0, hi: n ?? 0.5, label: '', inside: n === undefined ? '–' : String(n), ink: inkOn(r.value), colorLo: DANGER_COLOURS[r.value], colorHi: DANGER_COLOURS[r.value] });
+    const last = spans.at(-1);
+    if (last && last.label === BAND_NAMES[band]) last.to = x.to; else spans.push({ from: x.from, to: x.to, label: BAND_NAMES[band] });
+    let ates: AtesRating | null = null;
+    for (const p of x.points) {
+      const a = atesRatingAt(p.lng, p.lat);
+      if (a && (!ates || ATES_ORDER.indexOf(a) > ATES_ORDER.indexOf(ates))) ates = a;
+    }
+    if (ates) cells.push({ from: x.from, to: x.to, color: ATES_COLOURS[ates], name: ATES_CLASSES[ates].name });
+  }
+  if (!bars.length) return null;
+  const levels = bars.map((b) => b.hi).filter((v) => v >= 1);
+  return {
+    value: levels.length ? `danger ${Math.min(...levels)} to ${Math.max(...levels)}` : 'no rating',
+    bars, min: 0, max: 5.4, spans,
+    row: { label: 'Terrain (ATES), as published', cells },
+    caption: `Each bar: ${ALONG_BIN_M} m of the route, the rating as issued for its band on the day you are there`,
+  };
+}
+
 export const avalanche: LayerSlots = {
   id,
   ownData: true,
@@ -289,6 +330,7 @@ export const avalanche: LayerSlots = {
   hero: (pin, _i, s) => hero(pin, currentCursor(), s),
   facts: (pin) => facts(pin),
   peek,
+  along: (_pin, route) => along(route),
   daily: true,
   summary: (_pin, _start, cursor, _end, s) => summary(cursor, s),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),

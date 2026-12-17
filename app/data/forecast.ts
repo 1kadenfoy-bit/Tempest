@@ -675,7 +675,7 @@ export function stitch(parts: (PointSeries | null)[]): PointSeries | null {
 export async function loadSeries() {
   // Radar has no forecast at the pin, air quality reads its own, and the Map layer has no weather: drop any series still on its way.
   // The Summary reads its own series for every layer it shows (app/summary/wiring.ts).
-  if (S.active.frames || S.active.id === airQuality.id || S.active.mapOnly || S.active.combines) { ++seriesSeq; S.scrubber.setStatus(''); if (S.active.combines) void app.loadSummarySeries(); return; }
+  if (S.active.frames || S.active.id === airQuality.id || S.active.mapOnly || S.active.combines) { ++seriesSeq; S.scrubber.setStatus(''); if (S.active.combines || S.active.ownCard) void app.loadSummarySeries(); return; }
   const p = S.pin.get();
   if (!p) return;
   // The pin's models follow it (task 6): runs not read yet are asked for first (loadRun comes back here).

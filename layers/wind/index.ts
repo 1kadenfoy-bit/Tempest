@@ -10,6 +10,9 @@ import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../co
 import { timeBins } from '../../core/time/bins';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
 import { WIND_RANGE, windGradient, windRamp } from './fill';
+import { stepAt, windAt, type RouteInUse } from '../../core/routes/weather';
+import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import type { AlongChart } from '../contract';
 
 export { windRenderStyle } from './fill';
 
@@ -225,6 +228,31 @@ function legend(doc: Document): HTMLElement {
   return el;
 }
 
+/** Along the route (Round 9): the wind at each point's height when the walker gets there, lull to strongest per stretch, gust whisker, arrows downwind. */
+function along(pin: PinData, route: RouteInUse): AlongChart | null {
+  const s = pin.series;
+  if (!s) return null;
+  const bars = stretches(route).map((x) => {
+    const w = x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? null : windAt(s, i, p.e, groundAt(pin, i)); }).filter((v): v is NonNullable<typeof v> => v !== null);
+    const sp = spread(w.map((v) => v.speed));
+    const gust = Math.max(...w.map((v) => v.gust).filter(Number.isFinite));
+    // The average direction, from the wind's parts.
+    let u = 0, vv = 0;
+    for (const v of w) { const a = (v.dir * Math.PI) / 180; u += Math.sin(a) * v.speed; vv += Math.cos(a) * v.speed; }
+    const dir = (Math.atan2(u, vv) * 180) / Math.PI;
+    return { from: x.from, to: x.to, lo: sp.lo, hi: sp.hi, avg: sp.avg, whisker: Number.isFinite(gust) ? gust : undefined, arrow: w.length ? (dir + 360) % 360 : undefined, label: Number.isFinite(sp.avg) ? formatSpeed(sp.avg, false) : '', colorLo: Number.isFinite(sp.lo) ? color(sp.lo) : '', colorHi: Number.isFinite(sp.hi) ? color(sp.hi) : '' };
+  });
+  const ok = bars.filter((b) => Number.isFinite(b.hi));
+  if (!ok.length) return null;
+  const lo = Math.min(...ok.map((b) => b.lo)), hi = Math.max(...ok.map((b) => b.hi));
+  const g = Math.max(...ok.map((b) => b.whisker ?? b.hi));
+  return {
+    value: `${formatSpeed(lo, false)} to ${formatSpeed(hi)} · gust ${formatSpeed(g, false)}`,
+    bars, min: 0, max: Math.max(20, g * 1.1),
+    caption: `Each bar: ${ALONG_BIN_M} m of the route, lull to wind when you are there · whisker = gust · arrows = where it blows`,
+  };
+}
+
 export const wind: LayerSlots = {
   id: 'wind',
   title: 'Wind',
@@ -244,6 +272,7 @@ export const wind: LayerSlots = {
   summary,
   drawChart,
   details: (ctx) => windDetails(pinWind(ctx.pin), ctx, (i) => groundAt(ctx.pin, i)),
+  along: (pin, route) => along(pin, route),
   bars,
   hero,
   facts,

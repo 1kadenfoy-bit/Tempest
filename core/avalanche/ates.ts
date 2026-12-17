@@ -235,3 +235,22 @@ export function indexAreaAt(index: AtesIndexArea[], lon: number, lat: number): A
   }
   return null;
 }
+
+// ---- Ratings along a route ---------------------------------------------------
+
+/** The ATES areas the app holds now (read from Avalanche Canada's files as published); set by the app. */
+let heldAreas: readonly AtesArea[] = [];
+export function setAtesAreasHeld(list: readonly AtesArea[]): void { heldAreas = list; }
+
+/** The published rating of the zone holding a point, from the areas held, or null where none is published (or not read yet). */
+export function atesRatingAt(lng: number, lat: number): AtesRating | null {
+  let best: AtesRating | null = null;
+  for (const a of heldAreas) {
+    for (const z of a.zones) {
+      if (!z.polygons.some((rings) => rings[0] && inRing(rings[0], lng, lat) && !rings.slice(1).some((h) => inRing(h, lng, lat)))) continue;
+      // Overlapping zones: the more serious rating counts.
+      if (!best || ATES_ORDER.indexOf(z.rating) > ATES_ORDER.indexOf(best)) best = z.rating;
+    }
+  }
+  return best;
+}
