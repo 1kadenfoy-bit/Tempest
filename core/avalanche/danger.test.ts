@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DANGER_COLOURS, LEVELS, titleParts, dayAt, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type Bulletin, type BulletinDay, type ForecastRegion } from './danger';
+import { DANGER_COLOURS, LEVELS, titleParts, dayAt, pastDays, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type Bulletin, type BulletinDay, type ForecastRegion } from './danger';
 
 const day = (date: string, label: string, alp: string, tln: string, btl: string): BulletinDay => ({
   date, label, ratings: { alp: rating(alp), tln: rating(tln), btl: rating(btl) },
@@ -103,5 +103,25 @@ describe('bulletin titles', () => {
     const t = titleParts('Akamina-Badshot-Battle-Birkenhead');
     expect(t).toEqual({ short: 'Akamina, Badshot and 2 more regions', names: ['Akamina', 'Badshot', 'Battle', 'Birkenhead'] });
     expect(titleParts('Glacier')).toEqual({ short: 'Glacier', names: [] });
+  });
+});
+
+describe('past days, as issued (Kaden, Dec 15 2026: history in the card)', () => {
+  const now = bulletin([day('2026-12-16', 'Wednesday', 'moderate', 'low', 'low'), day('2026-12-17', 'Thursday', 'moderate', 'moderate', 'low')]);
+  const old = (date: string, alp: string) => bulletin([day(date, 'x', alp, 'low', 'low'), day('2026-12-30', 'y', 'high', 'high', 'high')]);
+  it('takes from each archived bulletin the day of the date asked, oldest first', () => {
+    const past = pastDays(now, [
+      { date: '2026-12-15', bulletin: old('2026-12-15', 'considerable') },
+      { date: '2026-12-13', bulletin: old('2026-12-13', 'high') },
+      { date: '2026-12-14', bulletin: null },
+    ]);
+    expect(past.map((d) => [d.date, d.ratings.alp.value])).toEqual([['2026-12-13', 'high'], ['2026-12-15', 'considerable']]);
+  });
+  it('never replaces a day the current bulletin covers, and the cursor finds past days', () => {
+    expect(pastDays(now, [{ date: '2026-12-16', bulletin: old('2026-12-16', 'extreme') }])).toEqual([]);
+    const past = pastDays(now, [{ date: '2026-12-15', bulletin: old('2026-12-15', 'considerable') }]);
+    const d = dayAt(now, new Date('2026-12-15T20:00:00Z'), past);
+    expect(d.kind === 'day' && d.day.ratings.alp.value).toBe('considerable');
+    expect(dayAt(now, new Date('2026-12-15T20:00:00Z')).kind).toBe('none');
   });
 });

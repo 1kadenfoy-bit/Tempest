@@ -76,6 +76,11 @@ export interface Hero {
   unit: string;
   /** A short phrase in a pill under the number, with the data colour of its dot. */
   chip?: { text: string; color: string } | undefined;
+  /**
+   * The mountain at the top right of the card (Avalanche, Kaden, Dec 15 2026):
+   * three separate bands, alpine on top, each in its issued colour with its rating.
+   */
+  mountain?: { text: string; color: string; ink: string }[] | undefined;
 }
 
 /** A labelled fact beside the big number ("Freezing level" over "850 m"). */
@@ -302,11 +307,11 @@ export type Card =
   | {
       /**
        * The danger table as Avalanche Canada lays it out (Kaden, Dec 14–15
-       * 2026): the mountain with its three bands for the day shown, and a row
-       * per band with the bulletin's days as columns. Colours and words as issued.
+       * 2026): a row per band with the bulletin's days as columns. Colours and words as issued.
        */
       kind: 'danger-table'; title: string; meta?: string | undefined;
-      days: { label: string; current: boolean }[];
+      /** Past days (as issued then) come first, dimmed, before the forecast's days. */
+      days: { label: string; current: boolean; past?: boolean | undefined }[];
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
       /** A line under the table: who issued it, when, and until when. */
       note?: string | undefined;

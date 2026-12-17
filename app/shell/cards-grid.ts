@@ -352,49 +352,34 @@ export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): H
   if (c.title || c.meta) card.append(head(c.title, c.meta));
   const body = el('div', 'danger-body');
   const cur = Math.max(0, c.days.findIndex((d) => d.current));
-  // The mountain: three stacked bands of a triangle, alpine on top.
-  const W = 84, Hm = 88;
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', String(W)); svg.setAttribute('height', String(Hm)); svg.setAttribute('viewBox', `0 0 ${W} ${Hm}`);
-  svg.setAttribute('aria-hidden', 'true');
-  const ys = [2, Hm * 0.36, Hm * 0.66, Hm - 2];
-  const xs = (y: number) => { const t = (y - 2) / (Hm - 4); return [W / 2 - t * (W / 2 - 2), W / 2 + t * (W / 2 - 2)] as const; };
-  c.rows.forEach((r, k) => {
-    const cell = r.cells[cur];
-    if (!cell) return;
-    const [a0, b0] = xs(ys[k]!), [a1, b1] = xs(ys[k + 1]!);
-    const poly = document.createElementNS(ns, 'polygon');
-    poly.setAttribute('points', `${a0},${ys[k]} ${b0},${ys[k]} ${b1},${ys[k + 1]} ${a1},${ys[k + 1]}`);
-    poly.setAttribute('fill', cell.color);
-    poly.setAttribute('stroke', 'var(--sheet)');
-    poly.setAttribute('stroke-width', '1.5');
-    const text = document.createElementNS(ns, 'text');
-    text.setAttribute('x', String(W / 2));
-    text.setAttribute('y', String(k ? (ys[k]! + ys[k + 1]!) / 2 + 5 : (ys[k]! + ys[k + 1]!) / 2 + 9));
-    text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('font-size', '13');
-    text.setAttribute('font-weight', '700');
-    text.setAttribute('fill', cell.ink);
-    text.textContent = cell.text;
-    svg.append(poly, text);
-  });
   const table = el('div', 'danger-table');
-  table.style.gridTemplateColumns = `auto ${c.days.map((_, k) => (k === cur ? '2fr' : '1fr')).join(' ')}`;
+  const pastCount = c.days.filter((d) => d.past).length;
+  // With past days the columns stay even (six fit); without, the current day is wider and names its rating.
+  const wide = pastCount === 0;
+  table.style.gridTemplateColumns = `auto ${c.days.map((_, k) => (wide && k === cur ? '2fr' : '1fr')).join(' ')}`;
   table.append(el('span'));
-  c.days.forEach((d) => table.append(el('span', `danger-day${d.current ? ' current' : ''}`, d.label)));
+  c.days.forEach((d, k) => table.append(el('span', `danger-day${d.current ? ' current' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`, d.label)));
   for (const r of c.rows) {
     table.append(el('span', 'danger-band', r.band));
     r.cells.forEach((x, k) => {
-      const cell = el('span', `danger-cell${k === cur ? ' current' : ''}`);
+      const cell = el('span', `danger-cell${k === cur ? ' current' : ''}${c.days[k]?.past ? ' past' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`);
       cell.style.background = x.color;
       cell.style.color = x.ink;
       cell.append(el('b', '', x.text));
-      if (k === cur && x.name) cell.append(el('span', 'danger-name', x.name));
+      if (wide && k === cur && x.name) cell.append(el('span', 'danger-name', x.name));
       table.append(cell);
     });
   }
-  body.append(svg, table);
+  if (pastCount) {
+    // Under the columns: which are past bulletins as issued, which the forecast.
+    table.append(el('span'));
+    const past = el('span', 'danger-span', 'PAST, AS ISSUED');
+    past.style.gridColumn = `span ${pastCount}`;
+    const next = el('span', 'danger-span first-forecast', 'FORECAST');
+    next.style.gridColumn = `span ${c.days.length - pastCount}`;
+    table.append(past, next);
+  }
+  body.append(table);
   card.append(body);
   if (c.note) card.append(el('span', 'danger-note', c.note));
   return card;

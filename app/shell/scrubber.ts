@@ -106,6 +106,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       $('hero-chip-text').textContent = hero.chip.text;
       ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
     }
+    $('hero-mountain').replaceChildren(...(hero?.mountain ? [mountainSvg(hero.mountain)] : []));
     $('hero').dataset.empty = String(!hero);
     // A word in place of a number ("Nothing seen") is set smaller, so it fits beside the facts.
     $('hero').dataset.word = String(Boolean(hero && !/\d/.test(hero.value)));
@@ -420,4 +421,34 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     get lookback() { return lookback(); },
     dragTime,
   };
+}
+
+/**
+ * The mountain (Avalanche, Kaden, Dec 15 2026, Round 9): three separate bands
+ * with small gaps, alpine on top, each in its issued colour with its rating.
+ */
+function mountainSvg(bands: { text: string; color: string; ink: string }[]): SVGSVGElement {
+  const W = 92, H = 82, gap = 3;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const ys = [0, H * 0.36, H * 0.68, H];
+  const xs = (y: number) => [W / 2 - (y / H) * (W / 2), W / 2 + (y / H) * (W / 2)] as const;
+  bands.slice(0, 3).forEach((b, k) => {
+    const y0 = ys[k]! + (k ? gap / 2 : 0), y1 = ys[k + 1]! - (k < 2 ? gap / 2 : 0);
+    const [a0, b0] = xs(y0), [a1, b1] = xs(y1);
+    const poly = document.createElementNS(ns, 'polygon');
+    poly.setAttribute('points', k ? `${a0},${y0} ${b0},${y0} ${b1},${y1} ${a1},${y1}` : `${W / 2},0 ${b1},${y1} ${a1},${y1}`);
+    poly.setAttribute('fill', b.color);
+    const text = document.createElementNS(ns, 'text');
+    text.setAttribute('x', String(W / 2));
+    text.setAttribute('y', String((y0 + y1) / 2 + (k ? 0 : 6) + 4.5));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('font-size', '13');
+    text.setAttribute('font-weight', '700');
+    text.setAttribute('fill', b.ink);
+    text.textContent = b.text;
+    svg.append(poly, text);
+  });
+  return svg;
 }

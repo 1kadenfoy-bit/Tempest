@@ -15,7 +15,7 @@
 import './avalanche.css';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
-  DANGER_COLOURS, avalancheData, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAvalancheData,
+  DANGER_COLOURS, avalancheData, historyOf, localDate, pastDays, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAvalancheData,
   type BandChoice, type FieldReport,
 } from '../../core/avalanche/danger';
 import { formatRelative, formatWhen } from '../../core/units/format';
@@ -117,11 +117,12 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
           return;
         }
         const [a, p] = await Promise.all([fetchKept(areasUrl(), 'avalanche-areas'), fetchKept(productsUrl(), 'avalanche-products')]);
-        setAvalancheData({ regions: parseAreas(a.json), bulletins: parseProducts(p.json), fetchedAt: new Date(Math.min(a.fetchedAt.getTime(), p.fetchedAt.getTime())), source: forecastSource.publisher });
+        setAvalancheData({ regions: parseAreas(a.json), bulletins: parseProducts(p.json), fetchedAt: new Date(Math.min(a.fetchedAt.getTime(), p.fetchedAt.getTime())), source: forecastSource.publisher, history: avalancheData()?.history });
         showingKept = a.kept || p.kept;
         lastFailure = showingKept ? 'no answer' : null;
         fetchedAt = Date.now();
         drawRegions();
+        void loadHistory();
       } catch (err) {
         console.warn('no avalanche forecasts', err);
         lastFailure = failureReason(err);
@@ -135,6 +136,48 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
       }
     })();
     return loading;
+  }
+
+  /**
+   * The past three days, as issued (Kaden, Dec 15 2026: history in the card,
+   * drag the time back to see older bulletins). Avalanche Canada's archive
+   * answers with the products that were valid at a time; each day is asked at
+   * local noon and the day of that date is kept from each region's bulletin.
+   * Kept on the phone like the current products; asked once per day.
+   */
+  let historyFor = '';
+  async function loadHistory(): Promise<void> {
+    const d = avalancheData();
+    if (!d || !online()) return;
+    const zone = [...d.bulletins.values()][0]?.timeZone ?? 'America/Vancouver';
+    const today = localDate(new Date(), zone);
+    if (historyFor === today) return;
+    historyFor = today;
+    const days = [1, 2, 3].map((k) => {
+      // Local noon k days ago (close enough across a time-zone change: the date is what is matched).
+      const noon = new Date(Date.now() - k * 86_400_000);
+      const date = localDate(noon, zone);
+      return { date, at: new Date(`${date}T20:00:00Z`) };
+    });
+    const answers = await Promise.all(days.map(async (x) => {
+      try {
+        const got = await fetchKept(productsUrl('en', x.at), `avalanche-products-${x.date}`);
+        return { date: x.date, products: parseProducts(got.json) };
+      } catch (err) {
+        console.warn('no archived avalanche bulletins for', x.date, err);
+        return { date: x.date, products: new Map() };
+      }
+    }));
+    const held = avalancheData();
+    if (!held) return;
+    const history = new Map<string, ReturnType<typeof pastDays>>();
+    for (const [id, b] of held.bulletins) {
+      const past = pastDays(b, answers.map((a) => ({ date: a.date, bulletin: a.products.get(id) })));
+      if (past.length) history.set(id, past);
+    }
+    setAvalancheData({ ...held, history });
+    opts.onData();
+    paint();
   }
 
   async function loadReports(): Promise<void> {
@@ -214,7 +257,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     const band = bandOf(opts.settings());
     for (const id of regionIds) {
       const b = d.bulletins.get(id);
-      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band), edge: mapValue(b, cursor, 'highest') });
+      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band, historyOf(id)), edge: mapValue(b, cursor, 'highest', historyOf(id)) });
     }
     document.body.dataset.avalancheMap = 'ready';
   }
