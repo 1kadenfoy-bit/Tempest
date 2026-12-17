@@ -81,7 +81,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `shell.spec.ts` | interface | 1.6 | The screen matches the v8 template (pixel pictures); the one cursor |
 | `signal.spec.ts` | data | 0.4 | The signal drops mid-load and comes back |
 | `stations.spec.ts` | weather | 1.1 | Weather stations: markers, panels, units, offline |
-| `summary.spec.ts` | interface | 0.7 | Press-and-hold summary window and its shared time line |
+| `summary.spec.ts` | interface | 0.7 | The Summary layer: three big numbers, each layer's section |
 | `temperature.spec.ts` | weather | 0.1 | Temperature: menu, fill, readout, summary, week values |
 | `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal |
 | `wind.spec.ts` | weather | 1.7 | Wind: fill, streaks, readout, chart, cards; a missing piece is asked again |
@@ -163,8 +163,8 @@ refresh the pictures in `docs/reports/` on purpose: `REPORTS=1 npx playwright te
 
 **`e2e/requests.spec.ts`: does the app ask the servers more than it needs
 to?** A normal session on recorded weather: open, every layer, the pin
-dropped in three places and back, the time dragged and Now, the forecast
-summary (press-and-hold), Temperature at that last pin, then an hour left
+dropped in three places and back, the time dragged and Now, the Summary
+layer, Temperature at that last pin, then an hour left
 open and untouched (the page's clock fast-forwarded), then on to just after
 HRDPS's next run could exist (worked out from the runs the set holds, so it
 fits any recorded day; Nov 28). The test answers the point forecast at your

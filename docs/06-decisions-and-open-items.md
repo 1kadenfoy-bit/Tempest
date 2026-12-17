@@ -14,7 +14,7 @@ Started Nov 15, 2026; kept up to date since. Newer decisions replace older ones.
 | Product | Personal, shareable with friends, never sold. No tracking, background work or push alerts |
 | Offline | Only for hand-saved areas, with chosen layers and a time window |
 | Top bar | Sits just below the phone's status bar |
-| Full forecast | Opens from a button in the details and from press-and-hold. Not double-tap. Parked until more layers exist |
+| Full forecast | The Summary layer, last in the layer menu (Kaden, Dec 15 2026). Press-and-hold and the summary window are gone |
 | Model choice | Remembered per layer |
 | Open menus | Dim the map 35% |
 | Colour scales | Continuous, saturating at the top stop as drawn. Avalanche stays stepped, as issued |

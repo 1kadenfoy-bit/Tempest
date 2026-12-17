@@ -107,7 +107,7 @@ All from `10-Components`: layer tile (64 px tall, 12 radius, a swatch of the lay
 | Model choice | Remembered per layer. The model menu says "For this layer". |
 | Fitting sources only | The model menu lists only sources that carry what the layer needs. |
 | Model notes | Cautions and model facts live one tap away, behind the i. They never sit in the layer details. |
-| Gestures | Tap moves the pin. Press-and-hold opens the full forecast (when built). Double-tap stays as map zoom. |
+| Gestures | Tap moves the pin. Press-and-hold does nothing (Dec 16, 2026: the summary is the Summary layer). Double-tap stays as map zoom. |
 | Dim | Open panels dim the map 35%. |
 | Colour saturation | Scales saturate at their top stop: precipitation at 6 mm/h, temperature at −20 and +25 °C, wind at 60 km/h. Readouts always show the real value. |
 | Units | Formatted in one place. Metric by default: °C, mm, cm, km/h, m. A units setting lives in app settings. |
@@ -319,7 +319,7 @@ Built since in that plain way (Nov 28): the alerts (now in the Notification Cent
 | App settings | Grow panel from the gear in the map panel: units, theme, "saved data only" switch, credits generated from source metadata. |
 | Saved areas list | Rows in a grow panel: name, size, model run and age, expired flag, refresh and delete. |
 | Compare two models | Parked. The button exists in the model menu; leave it out until designed. |
-| Full forecast window | Parked until more layers exist. Entry points are settled: a button at the foot of the details, and press-and-hold on the map. |
+| Full forecast window | Replaced by the Summary layer (Kaden, Dec 15 2026, Rounds 7–9; Interface rule 51). |
 | Light theme screens | Tokens exist. No light screens in v8. |
 | Cloud, Radar and all later layers | Wait for a design. Each follows the layer template. |
 | Routes, trails, slope shading | Later. Not in the first build. |
