@@ -7,7 +7,7 @@
 //
 // The sections are other layers' own slots, so this lives with the app's parts
 // (which hold every layer), not in layers/: a layer never imports another.
-import type { Card, DetailContext, Hero, LayerSlots, PinData, Readout } from '../../layers/contract';
+import type { Card, DetailContext, Hero, LayerSlots, MethodPart, PinData, Readout } from '../../layers/contract';
 import { summaryPin, summaryShownLayers, summaryStatus } from './wiring';
 
 export const SUMMARY_ID = 'summary';
@@ -17,6 +17,27 @@ const TRIO = ['temperature', 'precipitation', 'wind'] as const;
 /** Card down: wind. Card up adds the rest, in the board's order. */
 const PEEK = 'wind';
 const SECTIONS = ['precipitation', 'sun', 'avalanche', 'air-quality'] as const;
+
+const R = String.raw;
+
+/** "How it's calculated" for the Summary: nothing of its own beyond the 24-hour total; each section is its layer's. */
+const SUMMARY_METHOD: readonly MethodPart[] = [
+  {
+    title: 'Precipitation, next 24 hours',
+    equations: [R`P_{24} = \sum_{t = t_{0}}^{t_{0} + 23\,\text{h}} p_{t}`],
+    terms: [
+      { symbol: 'p_{t}', meaning: 'Each hour’s rain and melted snow at the pin, from the Precipitation layer' },
+      { symbol: 't_{0}', meaning: 'The time shown on the time bar' },
+    ],
+    note: 'Where snow falls, the big number is the snow in centimetres (the Precipitation layer’s snow ratio); otherwise the rain in millimetres. The freezing level under it is the Temperature layer’s, at the time shown.',
+  },
+  {
+    title: 'Everything else',
+    equations: [R`x_{\text{Summary}} = x_{\text{layer}}`],
+    terms: [{ symbol: 'x', meaning: 'Each big number and section: the same value, method and chart as its own layer' }],
+    note: 'Open a layer’s own How it’s calculated for its equations.',
+  },
+];
 
 export interface SummaryDeps {
   layers(): readonly LayerSlots[];
@@ -111,6 +132,11 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     inView: () => null,
     footer: () => [],
     settings: [],
+    method: SUMMARY_METHOD,
+    // Every section is its layer's own numbers, so its sources are theirs.
+    get methodSources() {
+      return [...new Set([...TRIO, ...SECTIONS].flatMap((id) => byId(id)?.methodSources ?? []))];
+    },
     settingsNote: 'The Summary shows temperature, precipitation and wind at the pin, then wind, precipitation, sun, avalanche and air quality, each from its own layer. Their settings are the layers’ own.',
   };
 }

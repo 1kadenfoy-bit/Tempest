@@ -8,6 +8,7 @@ import type { Bars, Bin, Card, DetailContext, Fact, ImageLegend, LayerSlots, Pin
 import { PRECIP_TYPES, precipColour, precipGradient } from '../../core/precip/colours';
 import { formatCmNumber, formatRateNumber } from '../../core/units/format';
 import type { PrecipType } from '../../core/precip/type';
+import { method, sources } from './method';
 
 export type RadarShown = 'type' | 'rain' | 'snow';
 export const DEFAULT_SHOWN: RadarShown = 'type';
@@ -194,6 +195,8 @@ export function radarLayer(shownNow: () => RadarShown): LayerSlots {
   return {
     id: 'radar',
     title: 'Radar',
+    method,
+    methodSources: sources,
     swatches,
     pinNeeds: [],
     saveNeeds: [],

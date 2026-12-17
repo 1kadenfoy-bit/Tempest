@@ -15,6 +15,7 @@ import { airColor, airGradient } from './fill';
 import type { RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
+import { method, sources } from './method';
 
 export { airRenderStyle, airDrawField } from './fill';
 
@@ -304,6 +305,8 @@ function along(route: RouteInUse): AlongChart | null {
 }
 
 export const airQuality: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   ownData: true,
   title,

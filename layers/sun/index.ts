@@ -18,6 +18,7 @@ import type { RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, stretches } from '../../core/routes/along';
 import { breakdown } from '../../core/sun/correction';
 import type { AlongChart } from '../contract';
+import { method, sources } from './method';
 
 export { uvRenderStyle, uvDrawField } from './fill';
 
@@ -364,6 +365,8 @@ function along(route: RouteInUse, settings: Record<string, string | boolean>): A
 }
 
 export const sun: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   ownData: true,
   title,

@@ -103,7 +103,7 @@ function renderDetailsUntimed() {
     how.setAttribute('aria-haspopup', 'dialog');
     how.innerHTML = `${icons.info}<span>How it’s calculated</span>`;
     const layer = S.active;
-    how.addEventListener('click', () => openMethod(how, layer));
+    how.addEventListener('click', () => void openMethod(how, layer));
     actions.append(how);
   }
   const btn = document.createElement('button');

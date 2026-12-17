@@ -777,6 +777,14 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .method-terms { display: grid; grid-template-columns: minmax(44px, max-content) 1fr; column-gap: 12px; row-gap: 4px; margin: 0; }
 .method-terms dt { font: 500 14px var(--font-display); line-height: 18px; white-space: nowrap; }
 .method-terms dd { margin: 0; font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
+/* Typeset equations (KaTeX): a long one scrolls sideways inside its panel. */
+.method-eq:has(.katex) { padding-left: 0; text-indent: 0; overflow-x: auto; overflow-y: hidden; }
+.method-eq .katex-display { margin: 2px 0; text-align: left; }
+.method-eq .katex-display > .katex { text-align: left; }
+.method-eq .katex { font-size: 1.05em; }
+.method-terms dt .katex { font-size: 1em; }
+.method-sources ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.method-sources li { font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
 
 /* ---- The card (Kaden's Round 5 board, Dec 15 2026) ----
    Card down is exactly the top of card up: time, place with the bar size,

@@ -12,7 +12,7 @@ import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../co
 import { timeBins } from '../../core/time/bins';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView } from './details';
-import { method } from './method';
+import { method, sources } from './method';
 import { stepAt, tempAt, type RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
@@ -339,4 +339,5 @@ export const temperature: LayerSlots = {
   settings,
   settingsNote,
   method,
+  methodSources: sources,
 };

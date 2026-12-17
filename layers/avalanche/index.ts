@@ -14,6 +14,7 @@ import { ALONG_BIN_M, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { formatDateTime, formatElevation, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import type { Card, DetailContext, Fact, Hero, LayerSlots, PinData, Readout, Setting, WindowSummary } from '../contract';
+import { method, sources } from './method';
 
 export const id = 'avalanche';
 export const title = 'Avalanche';
@@ -317,6 +318,8 @@ function along(route: RouteInUse): AlongChart | null {
 }
 
 export const avalanche: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   ownData: true,
   title,

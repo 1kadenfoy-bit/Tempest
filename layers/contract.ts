@@ -242,12 +242,11 @@ export interface LayerSlots extends DetailSlots {
    * without it has no button.
    */
   method?: readonly MethodPart[] | undefined;
+  /** Where each method comes from (Kaden, Dec 15 2026, Round 9: every page cites its sources). */
+  methodSources?: readonly string[] | undefined;
 }
 
-/**
- * One part of "How it's calculated". Equations are plain text; `_{…}` and
- * `^{…}` mark subscripts and superscripts.
- */
+/** One part of "How it's calculated". Equations and symbols are LaTeX (typeset on the phone with KaTeX). */
 export interface MethodPart {
   /** What is calculated ("Temperature on the map and at the pin"). */
   title: string;

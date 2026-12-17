@@ -13,6 +13,7 @@ import { WIND_RANGE, windGradient, windRamp } from './fill';
 import { stepAt, windAt, type RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
+import { method, sources } from './method';
 
 export { windRenderStyle } from './fill';
 
@@ -254,6 +255,8 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
 }
 
 export const wind: LayerSlots = {
+  method,
+  methodSources: sources,
   id: 'wind',
   title: 'Wind',
   profile: true,

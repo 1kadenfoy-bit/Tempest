@@ -16,6 +16,7 @@ import { precipColour, precipGradient, precipRamp, PRECIP_TYPES } from '../../co
 import { fallAt, stepsAround, type RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
+import { method, sources } from './method';
 
 export { precipDrawField, precipRenderStyle } from './fill';
 
@@ -245,6 +246,8 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
 }
 
 export const precipitation: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   title,
   swatches: PRECIP_TYPES.map(gradient),

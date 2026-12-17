@@ -10,6 +10,7 @@
 // the base map (OpenStreetMap through Protomaps) and heights from the map's
 // terrain (Mapterhorn); both are credited already.
 import type { Card, LayerSlots, Readout, WindowSummary } from '../contract';
+import { method, sources } from './method';
 
 export const id = 'routes';
 export const title = 'Routes';
@@ -55,4 +56,6 @@ export const routes: LayerSlots = {
   footer: () => [],
   settings: [],
   settingsNote,
+  method,
+  methodSources: sources,
 };
