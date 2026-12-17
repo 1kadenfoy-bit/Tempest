@@ -3,7 +3,7 @@
 // - the 0 °C line: where the terrain-corrected temperature crosses 0 °C,
 //   labelled with the freezing level's height ("0 °C · 1,150 m");
 // - the snow line: where the wet-bulb temperature at the terrain falls to
-//   0.5 °C, labelled "Snow line · 1,000 m" (needs humidity at the nodes).
+//   1.0 °C, labelled "Snow line · 1,000 m" (needs humidity at the nodes).
 // Also returns the temperatures sampled over the screen, for In view.
 import { cellOf, freezingLevel, interpolateProfile, isothermSegments, joinSegments, newProfile, sampleProfile, smoothLine, type NodeGrid } from '../../core/temperature/toposcale';
 import { SNOW_WET_BULB, snowLine, wetBulb } from '../../core/temperature/wet-bulb';

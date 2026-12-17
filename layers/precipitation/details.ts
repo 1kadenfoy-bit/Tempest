@@ -1,6 +1,6 @@
 // Precipitation details (v8 15-PrecipUp, 16-PrecipScroll) and settings (17).
 // Amounts and type come from the pin's model cell; the snow line and the
-// freezing level from the same hour's profile (wet-bulb 0.5 °C and 0 °C).
+// freezing level from the same hour's profile (wet-bulb 1.0 °C and 0 °C).
 import { rampColor } from '../../core/color/ramp';
 import { ratioFor, shareAtHeight, totalAtHeight, type SnowRatio } from '../../core/precip/by-elevation';
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';

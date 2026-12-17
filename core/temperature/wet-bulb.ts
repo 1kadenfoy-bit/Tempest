@@ -4,15 +4,19 @@
 // - Wet-bulb: Stull (2011), from air temperature and relative humidity; good
 //   to about 0.3 °C for ordinary humidity.
 // - Snow line: the lowest height where the wet-bulb temperature falls through
-//   0.5 °C going up. The architecture notes (docs/03) cite a 0.5 °C wet-bulb
-//   threshold as 93.1% accurate for rain against snow.
+//   1.0 °C going up (Kaden, Dec 15 2026, Round 9; it was 0.5 °C). Sims & Liu
+//   (2015, J. Hydrometeorology) found the wet-bulb 50 % rain–snow point at
+//   about 1 °C over land in North America, and Jennings et al. (2018, Nature
+//   Communications) found Northern Hemisphere rain–snow air-temperature
+//   thresholds near 1 °C, higher in dry air, which a wet-bulb threshold
+//   already takes in.
 // - Kuchera: the snow ratio from the warmest temperature in the column above
 //   the ground (12:1 at −2 °C; 2 less per degree warmer, 1 more per degree
 //   colder). Kuchera used the column to 500 hPa; the app's profile ends at
 //   600 hPa, which rarely holds the warmest layer.
 import { sampleProfile, type Profile } from './toposcale';
 
-export const SNOW_WET_BULB = 0.5;
+export const SNOW_WET_BULB = 1.0;
 
 export function wetBulb(t: number, rh: number): number {
   const r = Math.min(100, Math.max(1, rh));
@@ -28,7 +32,7 @@ export function wetBulbAt(p: MoistProfile, z: number): number {
   return wetBulb(sampleProfile(p.gh, p.temp, z), sampleProfile(p.gh, p.rh, z));
 }
 
-/** Height (m) where the wet-bulb temperature drops through 0.5 °C going up, or null. */
+/** Height (m) where the wet-bulb temperature drops through SNOW_WET_BULB (1.0 °C) going up, or null. */
 export function snowLine(p: MoistProfile): number | null {
   let prev = wetBulb(p.temp[0]!, p.rh[0]!) - SNOW_WET_BULB;
   if (prev < 0) return null; // snow to sea level

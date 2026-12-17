@@ -13,14 +13,23 @@ export const PACE_LABEL: Record<Pace, string> = { relaxed: 'Relaxed', moderate: 
 
 /** How each activity's time is worked out, for the card's note. */
 export const METHOD: Record<Activity, string> = {
-  hike: '4 km/h plus 1 hour for every 600 m of climb',
+  hike: 'Tobler’s hiking function (6 km/h × e^(−3.5 × |slope + 0.05|), about 5 km/h on the flat)',
   ski: 'the Munter method (4 units/h up, 10 down; 1 unit = 1 km or 100 m of climb)',
 };
 
-/** Hours for one leg at the standard pace. Hiking: 4 km/h plus 1 h per 600 m up. Ski touring: Munter. */
+/** Tobler's hiking function: walking speed on a trail in km/h for a slope (rise over run, uphill positive). Tobler 1993. */
+export const toblerKmh = (slope: number): number => 6 * Math.exp(-3.5 * Math.abs(slope + 0.05));
+
+/**
+ * Hours for one leg at the standard pace. Hiking: Tobler's hiking function on
+ * the leg's slope (Kaden, Dec 15 2026, Round 9: it replaced 4 km/h plus 1 h
+ * per 600 m up, which ignores that steep descents are slow too). Ski touring:
+ * Munter.
+ */
 export function legHours(activity: Activity, km: number, up: number, down: number): number {
   if (activity === 'ski') return up > 0 ? (km + up / 100) / 4 : (km + down / 100) / 10;
-  return km / 4 + up / 600;
+  if (km <= 0) return 0;
+  return km / toblerKmh((up - down) / (km * 1000));
 }
 
 export interface Sample {
