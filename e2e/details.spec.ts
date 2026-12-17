@@ -46,8 +46,11 @@ test('temperature details: the standard cards in order, and settings remembered'
   await page.click('#method-open');
   const how = page.getByRole('dialog', { name: 'How it’s calculated' });
   await expect(how.locator('.method-part .group-title').first()).toHaveText('TEMPERATURE ON THE MAP AND AT THE PIN');
-  await expect(how.locator('.method-eq').first()).toContainText('T = T');
-  await expect(how.locator('.method-terms dt').first()).toHaveText('T');
+  // Kaden, Dec 15 2026 (Round 9): the equations are typeset (KaTeX), and every page lists its sources.
+  await expect(how.locator('.method-eq').first().locator('.katex')).toHaveCount(1);
+  await expect(how.locator('.method-eq').first().locator('.katex-html')).toContainText(/T=T/);
+  await expect(how.locator('.method-terms dt').first().locator('.katex-html')).toHaveText('T');
+  await expect(how.locator('.method-sources li').first()).toBeVisible();
   await expect(how).toContainText('Feels-like: wind chill'.toUpperCase());
   await page.screenshot({ path: 'test-results/screens/temperature-method.png' });
   await how.getByRole('button', { name: 'Close' }).click();
@@ -75,7 +78,8 @@ test('precipitation details: totals by elevation, snow ratio and type shown', as
   // with its type chip (card down) and three rows of bars by height, each with its total.
   await expect(page.locator('#hero-chip')).toContainText(/^(Dry|Rain|Snow|Mixed)$/);
   await expect(d.locator('.card-title').first()).toHaveText('BY HEIGHT × TIME');
-  await expect(d.locator('.hb-name')).toHaveText([/^Alpine · /, /^Mid · /, /^Base · /]);
+  // Kaden, Dec 15 2026 (Round 7): the top row reads "Peak", not "Alpine".
+  await expect(d.locator('.hb-name')).toHaveText([/^Peak · /, /^Mid · /, /^Base · /]);
   await expect(d.locator('.details-footer')).toContainText('Snow ratio Kuchera');
   await page.screenshot({ path: 'test-results/screens/m5-precipitation-up.png' });
 

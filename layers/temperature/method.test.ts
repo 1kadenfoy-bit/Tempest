@@ -12,7 +12,8 @@ describe('temperature method', () => {
       expect(part.equations.length, part.title).toBeGreaterThan(0);
       const eq = part.equations.join(' ');
       for (const term of part.terms) {
-        for (const s of term.symbol.split(/,\s*|\s*…\s*/)) expect(eq, `${part.title}: ${s}`).toContain(s);
+        // Kaden, Dec 15 2026 (Round 9): equations are LaTeX now, so a range of symbols may read \ldots.
+        for (const s of term.symbol.split(/,\s*|\s*…\s*|\s*\\ldots\s*/)) expect(eq, `${part.title}: ${s}`).toContain(s);
       }
     }
   });

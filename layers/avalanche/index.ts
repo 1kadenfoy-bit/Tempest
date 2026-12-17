@@ -4,12 +4,17 @@
 // issuer's: nothing here re-scores, recolours or summarises them. There is no
 // v8 design for this layer; it is built from the template's existing parts.
 import {
-  BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, localDate, ratingLabel, shownAt, titleParts,
+  BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyOf, localDate, ratingLabel, shownAt, titleParts,
   type Band, type BandChoice, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
 import { bandAtHeight, bandHeightsAt } from '../../core/avalanche/slopes';
+import { ATES_COLOURS, ATES_CLASSES, ATES_ORDER, atesRatingAt, type AtesRating } from '../../core/avalanche/ates';
+import type { RouteInUse } from '../../core/routes/weather';
+import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import type { AlongChart } from '../contract';
 import { formatDateTime, formatElevation, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import type { Card, DetailContext, Fact, Hero, LayerSlots, PinData, Readout, Setting, WindowSummary } from '../contract';
+import { method, sources } from './method';
 
 export const id = 'avalanche';
 export const title = 'Avalanche';
@@ -70,7 +75,7 @@ export function readout(t: Date | null, s: Record<string, string | boolean>): Re
   const here = at();
   if (!here) return { value: 'No avalanche forecast here' };
   if (!here.bulletin || !t) return { value: 'No forecast', note: 'for this region' };
-  const shown = shownAt(here.bulletin, t, bandChoice(s));
+  const shown = shownAt(here.bulletin, t, bandChoice(s), historyOf(here.bulletin.areaId));
   if (!shown) return { value: 'No forecast', note: 'for this day' };
   // A band named only when the rating belongs to one (a seasonal bulletin covers all three).
   return { value: ratingLabel(shown.rating), note: shown.band ? BAND_NAMES[shown.band] : undefined };
@@ -94,7 +99,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
     let key = '';
     const flush = (until: number) => {
       if (!key) return;
-      const d = dayAt(b, new Date(from));
+      const d = dayAt(b, new Date(from), historyOf(b.areaId));
       if (d.kind === 'none') return;
       for (const [k, band] of BANDS.entries()) {
         const r: Rating = d.kind === 'day' ? d.day.ratings[band] : d.rating;
@@ -139,7 +144,7 @@ export function summary(cursor: Date, s: Record<string, string | boolean>): Wind
   if (!here) return { kind: 'whole', lines: ['No avalanche forecast at the pin'], label: 'Avalanche Canada' };
   const b = here.bulletin;
   if (!b) return { kind: 'whole', lines: ['No forecast for this region'], label: 'Avalanche Canada' };
-  const shown = shownAt(b, cursor, bandChoice(s));
+  const shown = shownAt(b, cursor, bandChoice(s), historyOf(b.areaId));
   return {
     kind: 'whole',
     lines: [shown ? ratingLabel(shown.rating) : 'No forecast for this day', `Issued ${formatDateTime(b.issued, b.timeZone)}`],
@@ -150,19 +155,29 @@ export function summary(cursor: Date, s: Record<string, string | boolean>): Wind
 /** The rating's name as issued, without the number it starts with ("1 - Low" is shown as 1 and Low). */
 const plainName = (r: Rating) => r.display.replace(/^\d\s*[-–]\s*/, '');
 
-/** The danger table: a row per band, the bulletin's days as columns, the cursor's day outlined. Colours and words as issued. */
+/**
+ * The danger table: a row per band, the past three days as issued then
+ * (dimmed), then the bulletin's days, the cursor's day outlined (Kaden, Dec 15
+ * 2026, Round 9). Colours and words as issued.
+ */
 function dangerTable(b: NonNullable<ReturnType<typeof bulletinAt>>['bulletin'], current: string | null): Card | null {
   if (!b || !b.days.length) return null;
   const cell = (r: Rating) => {
     const n = LEVELS[r.value];
     return { text: n === undefined ? '–' : String(n), name: plainName(r), color: DANGER_COLOURS[r.value], ink: inkOn(r.value) };
   };
+  const past = historyOf(b.areaId);
+  const all = [...past.map((x) => ({ day: x, past: true })), ...b.days.map((x) => ({ day: x, past: false }))];
+  const firstForecast = past.length;
   return {
     kind: 'danger-table', title: 'DANGER BY ELEVATION', meta: 'as issued',
-    days: b.days.map((x, k) => ({ label: x.label.slice(0, 3), current: current === null ? k === 0 : x.label === current })),
-    rows: BANDS.map((k) => ({ band: BAND_NAMES[k], cells: b.days.map((x) => cell(x.ratings[k])) })),
+    days: all.map((x, k) => ({ label: weekdayOf(x.day.date), current: current === null ? k === firstForecast : x.day.date === current, past: x.past })),
+    rows: BANDS.map((k) => ({ band: BAND_NAMES[k], cells: all.map((x) => cell(x.day.ratings[k])) })),
   };
 }
+
+/** "Wed" for "2026-12-16" (the calendar date's own weekday). */
+const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
 
 /** The band the pin stands in, from its ground height and the approximate band heights; null until the height is known. */
 function pinBand(pin: PinData): Band | null {
@@ -175,12 +190,12 @@ function pinBand(pin: PinData): Band | null {
 function atPin(pin: PinData, t: Date | null, s: Record<string, string | boolean>): { rating: Rating; band: Band | null } | null {
   const here = at();
   if (!here?.bulletin || !t) return null;
-  const d = dayAt(here.bulletin, t);
+  const d = dayAt(here.bulletin, t, historyOf(here.bulletin.areaId));
   if (d.kind === 'none') return null;
   const band = pinBand(pin);
   if (d.kind === 'seasonal') return { rating: d.rating, band };
   if (band) return { rating: d.day.ratings[band], band };
-  return shownAt(here.bulletin, t, bandChoice(s));
+  return shownAt(here.bulletin, t, bandChoice(s), historyOf(here.bulletin.areaId));
 }
 
 /** The card's big number: the rating for the cursor's day at the pin's band, its name in the chip. */
@@ -188,7 +203,11 @@ export function hero(pin: PinData, t: Date | null, s: Record<string, string | bo
   const shown = atPin(pin, t, s);
   if (!shown) return null;
   const n = LEVELS[shown.rating.value];
-  return { value: n === undefined ? plainName(shown.rating) : String(n), unit: '', chip: { text: plainName(shown.rating), color: DANGER_COLOURS[shown.rating.value] } };
+  const b = at()?.bulletin;
+  const d = b && t ? dayAt(b, t, historyOf(b.areaId)) : null;
+  const of = (r: Rating) => ({ text: LEVELS[r.value] === undefined ? '–' : String(LEVELS[r.value]), color: DANGER_COLOURS[r.value], ink: inkOn(r.value) });
+  const mountain = d?.kind === 'day' ? BANDS.map((k) => of(d.day.ratings[k])) : d?.kind === 'seasonal' ? BANDS.map(() => of(d.rating)) : undefined;
+  return { value: n === undefined ? plainName(shown.rating) : String(n), unit: '', chip: { text: plainName(shown.rating), color: DANGER_COLOURS[shown.rating.value] }, mountain };
 }
 
 /** Beside the big number: the band the pin is in, and the problems as issued. */
@@ -206,10 +225,11 @@ export function facts(pin: PinData): Fact[] {
 export function peek(ctx: DetailContext): Card | null {
   const b = at()?.bulletin;
   if (!b) return null;
-  const d = dayAt(b, ctx.cursor);
-  const table = dangerTable(b, d.kind === 'day' ? d.day.label : null);
+  const d = dayAt(b, ctx.cursor, historyOf(b.areaId));
+  const table = dangerTable(b, d.kind === 'day' ? d.day.date : null);
   if (!table || table.kind !== 'danger-table') return null;
-  return { ...table, title: '', meta: undefined, note: `${b.owner} · issued ${formatDateTime(b.issued, b.timeZone)} · valid to ${formatDateTime(b.validUntil, b.timeZone)}` };
+  const older = historyOf(b.areaId).length ? ' · drag the time back for older bulletins' : '';
+  return { ...table, title: '', meta: undefined, note: `${b.owner} · issued ${formatDateTime(b.issued, b.timeZone)} · valid to ${formatDateTime(b.validUntil, b.timeZone)}${older}` };
 }
 
 /**
@@ -226,13 +246,14 @@ export function details(ctx: DetailContext): Card[] {
   if (!here) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast at the pin', note: 'Avalanche Canada and its partners forecast the mountain regions outlined on the map.' }];
   const b = here.bulletin;
   if (!b) return [{ kind: 'status', icon: 'info', text: 'No forecast for this region' }];
-  const d = dayAt(b, ctx.cursor);
+  const d = dayAt(b, ctx.cursor, historyOf(b.areaId));
   const cards: Card[] = [];
   const { short } = titleParts(b.title);
   if (d.kind === 'none') {
     cards.push({ kind: 'status', icon: 'info', text: `No rating for ${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))}`, note: `${b.owner}’s bulletin for ${short} covers ${b.days.map((x) => x.label).join(', ')}.` });
   }
   if (d.kind === 'seasonal') cards.push({ kind: 'status', icon: 'info', text: `${d.rating.display}: this rating applies while the bulletin is valid` });
+  if (d.kind === 'day' && d.index < 0) cards.push({ kind: 'status', icon: 'info', text: `${formatIssuedWeekday(d.day.date)}: ratings as issued that day`, note: 'The problems and advice below are from the current bulletin.' });
   if (b.validUntil < ctx.now) cards.push({ kind: 'status', icon: 'info', text: `Expired ${formatDateTime(b.validUntil, b.timeZone)}`, note: 'The newest bulletin Avalanche Canada has published for this region.' });
   if (b.highlights.trim()) cards.push({ kind: 'issued', title: 'HIGHLIGHTS', meta: short, html: b.highlights });
   b.problems.forEach((p, k) => cards.push({ kind: 'avy-problem', number: k + 1, name: p.name, elevations: p.elevations, aspects: p.aspects, likelihood: p.likelihood, size: p.size, html: p.html }));
@@ -259,7 +280,46 @@ export function settingsNote(): string {
   return 'Ratings, words and colours are Avalanche Canada’s, as issued. "By height" paints each slope in the colour of its band (below treeline, treeline, alpine) from zoom 8 and outlines each region in the colour of its highest band; zoomed out, regions are filled whole. Avalanche Canada gives the bands no set heights, so the heights used (for the map and for the pin’s band) are approximate, from the typical treeline in each part of BC. "Highest" colours each region by the highest of its three bands, as Avalanche Canada’s own map does. Online only. Terrain complexity shows Avalanche Canada’s ATES areas as published: simple (green), challenging (blue) and complex (black) terrain, access routes and points of interest, from zoom 10; an area seen once is kept on the phone. Ratings describe the terrain, not the day’s danger.';
 }
 
+/**
+ * Along the route (Kaden, Dec 15 2026, Round 9): for each stretch, the rating
+ * as issued for the band it lies in (from its height and the approximate band
+ * heights) on the day the walker is there, and the ATES rating of the terrain
+ * where Avalanche Canada publishes one. Nothing re-scored.
+ */
+function along(route: RouteInUse): AlongChart | null {
+  const bars: AlongChart['bars'] = [];
+  const spans: NonNullable<AlongChart['spans']> = [];
+  const cells: NonNullable<AlongChart['row']>['cells'] = [];
+  for (const x of stretches(route)) {
+    const mid = x.points[Math.floor(x.points.length / 2)]!;
+    const here = bulletinAt(mid.lng, mid.lat);
+    const band = bandAtHeight(bandHeightsAt(mid.lat, mid.lng), mid.e);
+    const d = here?.bulletin ? dayAt(here.bulletin, mid.t, historyOf(here.bulletin.areaId)) : null;
+    const r: Rating | null = d?.kind === 'day' ? d.day.ratings[band] : d?.kind === 'seasonal' ? d.rating : null;
+    const n = r ? LEVELS[r.value] : undefined;
+    if (r) bars.push({ from: x.from, to: x.to, lo: 0, hi: n ?? 0.5, label: '', inside: n === undefined ? '–' : String(n), ink: inkOn(r.value), colorLo: DANGER_COLOURS[r.value], colorHi: DANGER_COLOURS[r.value] });
+    const last = spans.at(-1);
+    if (last && last.label === BAND_NAMES[band]) last.to = x.to; else spans.push({ from: x.from, to: x.to, label: BAND_NAMES[band] });
+    let ates: AtesRating | null = null;
+    for (const p of x.points) {
+      const a = atesRatingAt(p.lng, p.lat);
+      if (a && (!ates || ATES_ORDER.indexOf(a) > ATES_ORDER.indexOf(ates))) ates = a;
+    }
+    if (ates) cells.push({ from: x.from, to: x.to, color: ATES_COLOURS[ates], name: ATES_CLASSES[ates].name });
+  }
+  if (!bars.length) return null;
+  const levels = bars.map((b) => b.hi).filter((v) => v >= 1);
+  return {
+    value: levels.length ? `danger ${Math.min(...levels)} to ${Math.max(...levels)}` : 'no rating',
+    bars, min: 0, max: 5.4, spans,
+    row: { label: 'Terrain (ATES), as published', cells },
+    caption: `Each bar: ${ALONG_BIN_M} m of the route, the rating as issued for its band on the day you are there`,
+  };
+}
+
 export const avalanche: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   ownData: true,
   title,
@@ -273,6 +333,7 @@ export const avalanche: LayerSlots = {
   hero: (pin, _i, s) => hero(pin, currentCursor(), s),
   facts: (pin) => facts(pin),
   peek,
+  along: (_pin, route) => along(route),
   daily: true,
   summary: (_pin, _start, cursor, _end, s) => summary(cursor, s),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),

@@ -25,7 +25,7 @@ export const TERRAIN: Record<TerrainClass, { label: string; colour: string; kind
   ice:      { label: 'Glacier and ice',           colour: '#9CD3E6', kinds: [], natural: true },
   wetland:  { label: 'Wetland',                   colour: '#3E8F86', kinds: ['wetland'], natural: true },
   sand:     { label: 'Sand and beach',            colour: '#E0CA85', kinds: ['sand', 'beach'], natural: true },
-  urban:    { label: 'Urban',                     colour: '#B38E95', kinds: ['residential', 'kindergarten', 'commercial', 'retail', 'marketplace', 'industrial', 'quarry', 'landfill', 'construction', 'brownfield', 'school', 'university', 'college', 'hospital', 'pedestrian', 'platform', 'railway', 'pier', 'dam', 'aerodrome', 'military', 'naval_base', 'zoo'], natural: false },
+  urban:    { label: 'Urban',                     colour: '#8F8C86', kinds: ['residential', 'kindergarten', 'commercial', 'retail', 'marketplace', 'industrial', 'quarry', 'landfill', 'construction', 'brownfield', 'school', 'university', 'college', 'hospital', 'pedestrian', 'platform', 'railway', 'pier', 'dam', 'aerodrome', 'military', 'naval_base', 'zoo'], natural: false },
 };
 
 /** Woods and scrub from OpenStreetMap, drawn under the BC zones: the zones win where they exist. */

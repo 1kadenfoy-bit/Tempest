@@ -3,12 +3,12 @@
 // the layer's settings panel. Drawn when the sheet is
 // pulled up and kept fresh while it is. Moved out of app/main.ts; it reads the
 // shared state in app/state.ts.
-import { openSummaryFrom } from '../summary/wiring';
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
-import type { DetailContext } from '../../layers/contract';
+import type { Card, DetailContext } from '../../layers/contract';
 import { bandsAt } from '../../core/elevation/bands';
 import { cardRange } from '../../core/time/window';
+import { routeInUse } from '../../core/routes/weather';
 import { formatRunAge, runTooOld } from '../../core/time/run-age';
 import { formatDistance } from '../../core/units/format';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
@@ -29,13 +29,15 @@ export function scheduleDetails() {
   if (detailsFrame || (S.sheet?.get() !== 'up' && !$('sheet').dataset.dragging)) return;
   detailsFrame = requestAnimationFrame(() => { detailsFrame = 0; renderDetails(); });
 }
+/** Cards whose X is the card's time window. */
+const TIME_CHARTS = new Set<Card['kind']>(['height-time', 'height-bars', 'elevation-time', 'layer-section']);
 function renderDetailsUntimed() {
   const box = document.querySelector<HTMLElement>('.details');
   const t = S.cursor.time;
   const p = S.pin?.get();
   if (!box || !t || !p) return;
   const bands = bandsAt(p.lat, p.lng);
-  const { start, end } = cardRange(t, S.scrubber.windowHours);
+  const { start, end } = cardRange(t, S.scrubber.windowHours, S.scrubber.lookback);
   const ctx: DetailContext = { pin: app.pinData(), index: app.seriesIndex(), cursor: t, start, end, now: new Date(), bands, settings: app.settingsFor(S.active), binHours: S.scrubber.binHours };
   const nodes: HTMLElement[] = [];
   for (const c of S.active.details(ctx)) {
@@ -45,8 +47,14 @@ function renderDetailsUntimed() {
       d.open = openExpandables.has(c.title);
       d.addEventListener('toggle', () => { if (d.open) openExpandables.add(c.title); else openExpandables.delete(c.title); });
     }
+    // Charts along time drag time like the main chart (Kaden, Dec 15 2026).
+    if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el);
     nodes.push(el);
   }
+  // Along the route (Kaden, Dec 15 2026, Round 9): the layer's value against distance on the route in use.
+  const route = routeInUse();
+  const along = route && S.active.along ? S.active.along(ctx.pin, route, ctx.settings) : null;
+  if (route && along) nodes.push(renderCard({ kind: 'along-route', chart: along, route }, bands, start, end));
   // The legend (what the map's colours mean) under the layer's parts (Round 5 board, Dec 15 2026).
   // One scale only: a height × time grid that draws the scale under itself takes its place.
   const legendRow = $('legend-row');
@@ -95,7 +103,7 @@ function renderDetailsUntimed() {
     how.setAttribute('aria-haspopup', 'dialog');
     how.innerHTML = `${icons.info}<span>How it’s calculated</span>`;
     const layer = S.active;
-    how.addEventListener('click', () => openMethod(how, layer));
+    how.addEventListener('click', () => void openMethod(how, layer));
     actions.append(how);
   }
   const btn = document.createElement('button');
@@ -105,14 +113,6 @@ function renderDetailsUntimed() {
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('click', () => openLayerSettings(btn));
   actions.append(btn);
-  // The forecast summary window: every chosen layer at the pin (also press-and-hold on the map).
-  const full = document.createElement('button');
-  full.className = 'link-button summary-open';
-  full.id = 'summary-open';
-  full.setAttribute('aria-haspopup', 'dialog');
-  full.innerHTML = `${icons['pin-small']}<span>Forecast summary</span>`;
-  full.addEventListener('click', () => openSummaryFrom(full));
-  actions.append(full);
   foot.append(lines, actions);
   nodes.push(foot);
   box.replaceChildren(...nodes);

@@ -4,8 +4,9 @@
 import type { Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
-import { drawArrow } from './bars';
-import { canvasBox, css, el } from './dom';
+import { drawArrow, drawBars } from './bars';
+import { canvasBox, css, el, fitCanvas } from './dom';
+import { formatCursorTime, formatDistance } from '../../core/units/format';
 
 const H = 3_600_000;
 
@@ -35,13 +36,13 @@ export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
 }
 
 /** Time labels under a chart: the place's midnights and noons (6-hourly for short spans). */
-function axis(start: Date, end: Date, left: number, right: number): HTMLElement {
+export function axis(start: Date, end: Date, left: number, right: number): HTMLElement {
   const a = el('div', 'grid-axis');
   a.style.marginLeft = `${left}px`;
   a.style.marginRight = `${right}px`;
   const span = end.getTime() - start.getTime();
   const hours = span / H;
-  const every = hours <= 24 ? 6 : hours <= 72 ? 12 : 24;
+  const every = hours <= 24 ? 3 : hours <= 72 ? 6 : 12;
   // Ticks on the place's midnight and every few hours after it.
   const d0 = dayStart(start).getTime();
   const t0 = d0 + Math.ceil((start.getTime() - d0) / (every * H)) * every * H;
@@ -105,6 +106,7 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
     if (Math.abs(c.pinRow - mid) > 1) marks.set(mid, 'Mid');
     marks.set(c.pinRow, 'Pin');
     for (const [r, n] of marks) if (r >= 0 && r < rows && (n === 'Pin' || Math.abs(r - c.pinRow) > 1)) label(r, n);
+    const labels: [string, number][] = [];
     // Key levels (the freezing level), through the columns' middles.
     for (const line of c.lines ?? []) {
       const lo = c.heights[0]!, hi = c.heights[rows - 1]!;
@@ -126,13 +128,7 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
       });
       ctx.stroke();
       ctx.restore();
-      if (on || lastX) {
-        ctx.font = '600 10px Inter, system-ui, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.lineWidth = 3; ctx.strokeStyle = sheet; ctx.strokeText(line.label, w - 2, Math.max(8, lastY - 8));
-        ctx.fillStyle = ink; ctx.fillText(line.label, w - 2, Math.max(8, lastY - 8));
-        ctx.textAlign = 'left';
-      }
+      if (on || lastX) labels.push([line.label, Math.max(10, lastY - 10)]);
     }
     // Wind arrows, drawn after the cells so no cell covers them: every second column, at valley, mid and peak.
     if (c.arrows) {
@@ -158,6 +154,14 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
     if (cx > LEFT && cx < w) {
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(Math.round(cx) - 1, 0, 2, h);
+    }
+    for (const [text, y] of labels) {
+      ctx.font = '600 11px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(text).width;
+      const yy = Math.min(h - 10, Math.max(10, y));
+      ctx.fillStyle = sheet;
+      ctx.beginPath(); ctx.roundRect(w - tw - 14, yy - 9, tw + 12, 18, 9); ctx.fill();
+      ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText(text, w - 8, yy + 0.5); ctx.textAlign = 'left';
     }
     if (picked) {
       const [r, k] = picked;
@@ -349,50 +353,206 @@ export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): H
   if (c.title || c.meta) card.append(head(c.title, c.meta));
   const body = el('div', 'danger-body');
   const cur = Math.max(0, c.days.findIndex((d) => d.current));
-  // The mountain: three stacked bands of a triangle, alpine on top.
-  const W = 84, Hm = 88;
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', String(W)); svg.setAttribute('height', String(Hm)); svg.setAttribute('viewBox', `0 0 ${W} ${Hm}`);
-  svg.setAttribute('aria-hidden', 'true');
-  const ys = [2, Hm * 0.36, Hm * 0.66, Hm - 2];
-  const xs = (y: number) => { const t = (y - 2) / (Hm - 4); return [W / 2 - t * (W / 2 - 2), W / 2 + t * (W / 2 - 2)] as const; };
-  c.rows.forEach((r, k) => {
-    const cell = r.cells[cur];
-    if (!cell) return;
-    const [a0, b0] = xs(ys[k]!), [a1, b1] = xs(ys[k + 1]!);
-    const poly = document.createElementNS(ns, 'polygon');
-    poly.setAttribute('points', `${a0},${ys[k]} ${b0},${ys[k]} ${b1},${ys[k + 1]} ${a1},${ys[k + 1]}`);
-    poly.setAttribute('fill', cell.color);
-    poly.setAttribute('stroke', 'var(--sheet)');
-    poly.setAttribute('stroke-width', '1.5');
-    const text = document.createElementNS(ns, 'text');
-    text.setAttribute('x', String(W / 2));
-    text.setAttribute('y', String(k ? (ys[k]! + ys[k + 1]!) / 2 + 5 : (ys[k]! + ys[k + 1]!) / 2 + 9));
-    text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('font-size', '13');
-    text.setAttribute('font-weight', '700');
-    text.setAttribute('fill', cell.ink);
-    text.textContent = cell.text;
-    svg.append(poly, text);
-  });
   const table = el('div', 'danger-table');
-  table.style.gridTemplateColumns = `auto ${c.days.map((_, k) => (k === cur ? '2fr' : '1fr')).join(' ')}`;
+  const pastCount = c.days.filter((d) => d.past).length;
+  // With past days the columns stay even (six fit); without, the current day is wider and names its rating.
+  const wide = pastCount === 0;
+  table.style.gridTemplateColumns = `auto ${c.days.map((_, k) => (wide && k === cur ? '2fr' : '1fr')).join(' ')}`;
   table.append(el('span'));
-  c.days.forEach((d) => table.append(el('span', `danger-day${d.current ? ' current' : ''}`, d.label)));
+  c.days.forEach((d, k) => table.append(el('span', `danger-day${d.current ? ' current' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`, d.label)));
   for (const r of c.rows) {
     table.append(el('span', 'danger-band', r.band));
     r.cells.forEach((x, k) => {
-      const cell = el('span', `danger-cell${k === cur ? ' current' : ''}`);
+      const cell = el('span', `danger-cell${k === cur ? ' current' : ''}${c.days[k]?.past ? ' past' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`);
       cell.style.background = x.color;
       cell.style.color = x.ink;
       cell.append(el('b', '', x.text));
-      if (k === cur && x.name) cell.append(el('span', 'danger-name', x.name));
+      if (wide && k === cur && x.name) cell.append(el('span', 'danger-name', x.name));
       table.append(cell);
     });
   }
-  body.append(svg, table);
+  if (pastCount) {
+    // Under the columns: which are past bulletins as issued, which the forecast.
+    table.append(el('span'));
+    const past = el('span', 'danger-span', 'PAST, AS ISSUED');
+    past.style.gridColumn = `span ${pastCount}`;
+    const next = el('span', 'danger-span first-forecast', 'FORECAST');
+    next.style.gridColumn = `span ${c.days.length - pastCount}`;
+    table.append(past, next);
+  }
+  body.append(table);
   card.append(body);
   if (c.note) card.append(el('span', 'danger-note', c.note));
+  return card;
+}
+
+/**
+ * One layer's part of the Summary (Kaden, Dec 15 2026, Round 8): its name and
+ * value now, then that layer's own bar chart on the card's time line (drag to
+ * move time), or its own card (Avalanche's danger table).
+ */
+export function renderLayerSection(c: Extract<Card, { kind: 'layer-section' }>, start: Date, end: Date, inner: (c: Card) => HTMLElement): HTMLElement {
+  const card = el('section', 'card layer-section');
+  card.dataset.layer = c.layer;
+  const h = el('div', 'card-head');
+  const title = el('span', 'card-title layer-section-title');
+  const dot = el('span', 'layer-section-dot');
+  dot.style.background = c.color;
+  title.append(dot, c.title.toUpperCase());
+  h.append(title, el('span', 'layer-section-value', c.value));
+  card.append(h);
+  if (c.card) card.append(inner(c.card));
+  else if (c.bars) {
+    const bars = c.bars;
+    card.append(canvasBox('card-canvas layer-section-chart', bars.arrows ? 112 : 96, (ctx, w, hh) => drawBars(ctx, w, hh, bars, start, end, c.cursor, new Date())), axis(start, end, 0, 0));
+  } else card.append(el('div', 'layer-section-status', c.status ?? ''));
+  return card;
+}
+
+
+/** Bars in view at once on the "Along the route" chart; the rest scroll sideways. */
+const ALONG_IN_VIEW = 10;
+
+/**
+ * "Along the route" (Kaden, Dec 15 2026, Round 9): the layer's value against
+ * distance, a bar per stretch in the layer's style over the route's height
+ * profile, the key points named under the axis. It scrolls sideways on its
+ * own; time does not move.
+ */
+export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTMLElement {
+  const card = el('div', 'card along-route');
+  const h = el('div', 'card-head');
+  h.append(el('span', 'card-title', 'ALONG THE ROUTE'), el('span', 'along-value', c.chart.value));
+  const r = c.route;
+  const first = r.points[0]!;
+  const sub = `${r.fallback ? 'Pin → nearest peak → valley · no route picked' : r.name} · from ${formatCursorTime(first.t)}`;
+  card.append(h, el('div', 'along-sub', sub));
+  const scroller = el('div', 'along-scroll');
+  const canvas = el('canvas', 'along-canvas');
+  const ch = c.chart;
+  const H = 120, AXIS = 36, ROW = ch.row ? 22 : 0, TOPROOM = (ch.bars.some((b) => b.arrow !== undefined) ? 16 : 0) + (ch.spans ? 14 : 0);
+  const total = r.points.at(-1)!.d || 1;
+  scroller.append(canvas);
+  card.append(scroller);
+  const paint = () => {
+    const view = scroller.clientWidth;
+    if (!view) return;
+    const slotM = ch.bars.length ? ch.bars[0]!.to - ch.bars[0]!.from || 500 : 500;
+    const pxPerM = view / ALONG_IN_VIEW / slotM;
+    const W = Math.max(view, Math.ceil(total * pxPerM));
+    const HH = TOPROOM + H + AXIS + ROW;
+    canvas.style.width = `${W}px`;
+    canvas.style.height = `${HH}px`;
+    const ctx = fitCanvas(canvas, W, HH);
+    if (!ctx) return;
+    const x = (d: number) => d * pxPerM;
+    const ink = css('--ink'), ink2 = css('--ink-2'), ink3 = css('--ink-3'), sheet = css('--sheet');
+    ctx.clearRect(0, 0, W, HH);
+    // The route's height profile, faint, behind the bars.
+    const eLo = Math.min(...r.points.map((p) => p.e)), eHi = Math.max(...r.points.map((p) => p.e));
+    const ey = (e: number) => TOPROOM + H - 2 - ((e - eLo) / Math.max(1, eHi - eLo)) * (H - 24);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, TOPROOM + H);
+    for (const p of r.points) ctx.lineTo(x(p.d), ey(p.e));
+    ctx.lineTo(x(total), TOPROOM + H);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.stroke();
+    ctx.restore();
+    const top = TOPROOM + 16, bottom = TOPROOM + H - 4;
+    const range = ch.max - ch.min || 1;
+    const y = (v: number) => bottom - ((Math.min(Math.max(v, ch.min), ch.max) - ch.min) / range) * (bottom - top);
+    if (ch.guide !== undefined && ch.guide > ch.min && ch.guide < ch.max) {
+      ctx.save();
+      ctx.strokeStyle = ink2; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(0, Math.round(y(ch.guide)) + 0.5); ctx.lineTo(W, Math.round(y(ch.guide)) + 0.5); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.font = '500 9px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const b of ch.bars) {
+      if (!Number.isFinite(b.hi) || !b.colorLo || !b.colorHi) continue;
+      const slot = x(b.to) - x(b.from);
+      const gap = Math.max(3, slot * 0.18);
+      const bx = x(b.from) + gap / 2, bw = slot - gap;
+      let y1 = y(b.hi), y0 = y(Number.isFinite(b.lo) ? b.lo : b.hi);
+      if (y0 - y1 < 7) { const m = (y0 + y1) / 2; y1 = m - 3.5; y0 = m + 3.5; }
+      if (b.whisker !== undefined && Number.isFinite(b.whisker)) {
+        const wy = y(b.whisker), cx = bx + bw / 2;
+        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(cx, y1); ctx.lineTo(cx, wy); ctx.moveTo(cx - 3, wy); ctx.lineTo(cx + 3, wy); ctx.stroke(); ctx.restore();
+      }
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, b.colorLo); g.addColorStop(1, b.colorHi);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.roundRect(bx, y1, bw, y0 - y1, 3); ctx.fill();
+      if (b.avg !== undefined && Number.isFinite(b.avg)) {
+        const my = y(b.avg);
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = sheet; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(bx + 1, my - 1.5, bw - 2, 3, 1.5); ctx.fill(); ctx.stroke();
+      }
+      if (b.inside) {
+        ctx.fillStyle = b.ink ?? ink; ctx.font = '700 10px Inter, system-ui, sans-serif';
+        ctx.fillText(b.inside, bx + bw / 2, y0 - 6);
+        ctx.font = '500 9px Inter, system-ui, sans-serif';
+      } else {
+        ctx.fillStyle = ink2;
+        const labelY = Math.min(y1, b.whisker !== undefined && Number.isFinite(b.whisker) ? y(b.whisker) : y1) - 4;
+        ctx.fillText(b.label, bx + bw / 2, labelY);
+      }
+      if (b.arrow !== undefined && Number.isFinite(b.arrow)) drawArrow(ctx, bx + bw / 2, (ch.spans ? 14 : 0) + 8, b.arrow, ink);
+    }
+    // Bands named across the top (avalanche).
+    if (ch.spans) {
+      ctx.textAlign = 'left'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
+      ch.spans.forEach((s, k) => {
+        // A band's name only where its stretch is wide enough for it.
+        if (ctx.measureText(s.label).width + 8 <= x(s.to) - x(s.from)) ctx.fillText(s.label, x(s.from) + 4, 11);
+        if (k) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x(s.from), 2); ctx.lineTo(x(s.from), TOPROOM + H); ctx.stroke(); ctx.restore(); }
+      });
+    }
+    // The axis: every kilometre, and the key points by name.
+    const ay = TOPROOM + H;
+    ctx.textAlign = 'center'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
+    const stepKm = total > 20_000 ? 5 : total > 8_000 ? 2 : 1;
+    for (let km = 0; km * 1000 <= total; km += stepKm) {
+      ctx.textAlign = km === 0 ? 'left' : 'center';
+      ctx.fillText(formatDistance(km), x(km * 1000) + (km === 0 ? 3 : 0), ay + 12);
+    }
+    ctx.font = '600 10px Inter, system-ui, sans-serif';
+    let lastRight = -Infinity;
+    for (const k of r.keys) {
+      const p = r.points[k.i];
+      if (!p) continue;
+      const px = x(p.d);
+      // Names never overlap: one too close to the last is left to its tick.
+      const tw = ctx.measureText(k.name).width;
+      // Centred on its point, kept inside the chart at both ends.
+      const left = Math.max(3, Math.min(W - tw - 3, px - tw / 2));
+      if (left < lastRight + 6) continue;
+      lastRight = left + tw;
+      ctx.strokeStyle = ink3; ctx.beginPath(); ctx.moveTo(px + 0.5, ay + 16); ctx.lineTo(px + 0.5, ay + 21); ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'left';
+      ctx.fillText(k.name, left, ay + 31);
+    }
+    // A row of coloured cells (avalanche: the published ATES rating), under the axis.
+    if (ch.row) {
+      const ry = ay + AXIS;
+      for (const cell of ch.row.cells) {
+        ctx.fillStyle = cell.color;
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.beginPath(); ctx.roundRect(x(cell.from) + 1, ry, x(cell.to) - x(cell.from) - 2, 14, 3); ctx.fill(); ctx.stroke();
+      }
+    }
+  };
+  new ResizeObserver(paint).observe(scroller);
+  // The chart scrolls on its own: the sheet and the time line stay put.
+  scroller.addEventListener('pointerdown', (e) => e.stopPropagation());
+  if (ch.row) card.append(el('div', 'along-row-label', `${ch.row.label}${ch.row.cells.length ? '' : ': none published on this route'}`));
+  card.append(el('div', 'chart-caption along-caption', `${ch.caption} · swipe sideways for the rest`));
   return card;
 }

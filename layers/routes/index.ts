@@ -10,6 +10,7 @@
 // the base map (OpenStreetMap through Protomaps) and heights from the map's
 // terrain (Mapterhorn); both are credited already.
 import type { Card, LayerSlots, Readout, WindowSummary } from '../contract';
+import { method, sources } from './method';
 
 export const id = 'routes';
 export const title = 'Routes';
@@ -30,8 +31,8 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number): 
 /** One plain line in the pulled-up sheet: where the trails and heights come from, and how times are worked out. */
 export function details(): Card[] {
   return [{
-    kind: 'status', icon: 'info', text: 'Trails from the map, heights from its terrain',
-    note: 'Trails are OpenStreetMap’s, as the base map draws them. Heights come from the map’s terrain, smoothed over about 100 m. Times are estimates from a pace rule, for planning only. Terrain or Satellite, the overlays and day/night sync are in the map panel.',
+    kind: 'status', icon: 'info', text: 'Heights every 20 m · trail line ±5–10 m',
+    note: 'So distance is good to about ±3 %, climb ±10 % and times ±25 %.',
   }];
 }
 
@@ -55,4 +56,6 @@ export const routes: LayerSlots = {
   footer: () => [],
   settings: [],
   settingsNote,
+  method,
+  methodSources: sources,
 };

@@ -116,7 +116,7 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 - **No flicker.** The choice is made only at rest. The model that led keeps the lead while it still holds three quarters of the screen (`KEEP_COVER`; a newcomer needs 90%), unless a sharper class of model or a chain that goes first (Canada's) now holds it.
 - **Old runs.** A run older than a day and one of its model's cycles (`runTooOld`, `core/time/run-age.ts`) counts as missing: the time line skips it and the top bar names it ("ICON-D2 too old").
 - **Runs are asked for as needed:** the screen's chain, the pin's and the model menu's (ECMWF IFS), each once, then on the run timetable as before. Over BC that is HRDPS, RDPS, GDPS and ECMWF IFS, as before.
-- **The pin** has its own time line (`S.pinTimeline`) from the best models at the pin (`chainAt`); it is the map's own when they hold the same runs. The pin's series, the forecast summary and the details card read it.
+- **The pin** has its own time line (`S.pinTimeline`) from the best models at the pin (`chainAt`); it is the map's own when they hold the same runs. The pin's series, the Summary layer and the details card read it.
 - **A model chosen by hand** stands alone (Dec 5): the time line is its run only, the map shows it only inside its area, and a pin outside reads "Outside HRDPS" (`handOutside`, app/data/forecast.ts).
 - **Model borders (Dec 5).** `core/sources/plan.ts` decides which source draws each spot (`autoChooser`: the pin's own chain order, then any chained model that holds the spot; `handChooser`), makes a small mask over the view (one source index per square), plans each model's profile nodes inside its area (`nodePlan`), and traces the border from the coverage outlines (`borderLines`). `app/weather/source-plan.ts` feeds it the runs serving the cursor's time and names the sides; the three grid renderers draw each source in its own pass and keep only the pixels the mask gives it (`render/grid-gl/source-mask.ts`), so the edge is hard. `app/map/source-border.ts` draws the labelled dashed line for every layer.
 - **Saving** saves the area's own region's first two models (`saveChain`), never a world model.
@@ -357,7 +357,7 @@ sync on:
 
 - **Temperature on real terrain.** 1: interpolate the model's pressure-level temperatures to each pixel's true elevation (the TopoSCALE step from the Windy plugin; handles inversions). 2: fixed lapse rate of 6.5 °C per km as fallback. 3: Open-Meteo's elevation adjustment, points only.
 
-- **Rain or snow.** Use the model's snowfall and freezing level first. If classifying, a wet-bulb threshold of 0.5 °C measured 93.1% accurate against 93.7% for machine learning; draw a mixed band from 0 to 4 °C, not a hard line.
+- **Rain or snow.** Use the model's snowfall and freezing level first. If classifying, a wet-bulb threshold of 0.5 °C measured 93.1% accurate against 93.7% for machine learning; draw a mixed band from 0 to 4 °C, not a hard line. The app uses 1.0 °C since Dec 15 2026 (Kaden, Round 9: Sims & Liu 2015 put the wet-bulb 50 % rain–snow point near 1 °C over North American land; Jennings et al. 2018 found Northern Hemisphere thresholds near 1 °C).
 
 - **Snow amount.** Ship model snowfall first; then Kuchera, which sets the ratio from the warmest temperature in the column. Real ratios run about 3:1 to 100:1, so show a range.
 

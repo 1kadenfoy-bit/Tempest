@@ -107,8 +107,11 @@ test('tap a trail: the route card gives its numbers, graph and arrival times, an
   // Pulled up: a card per key point, the start time and the pace.
   await page.click('#sheet-handle');
   const more = page.locator('#layer-card-more');
-  await expect(more.locator('.route-key').first()).toContainText('0 km');
-  const lastEta = () => more.locator('.route-key-eta').last().innerText();
+  // Kaden, Dec 15 2026 (Rounds 8–9): each key point is a row of weather tiles under a Temp/Snow/Wind/Watch
+  // header, named with its height and arrival time (no distance).
+  await expect(more.locator('.route-key-head')).toHaveText('TempSnowWindWatch');
+  await expect(more.locator('.route-key:not(.route-key-head)').first()).toContainText(/\d m · \d/);
+  const lastEta = () => more.locator('.route-key-where').last().innerText();
   const before = await lastEta();
   await more.getByRole('radio', { name: 'Relaxed' }).click();
   await expect(more.getByRole('radio', { name: 'Relaxed' })).toHaveAttribute('aria-checked', 'true');

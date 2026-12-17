@@ -15,8 +15,10 @@ describe('precipitation type', () => {
   });
   it('types by wet-bulb at the ground, with the snow line mid-band', () => {
     expect(typeFromShare(shareFromWetBulb(-1))).toBe('snow');
-    expect(typeFromShare(shareFromWetBulb(0.5))).toBe('mixed');
-    expect(shareFromWetBulb(0.5)).toBeCloseTo(0.5);
+    // Kaden, Dec 15 2026 (Round 9): the snow line moved from wet-bulb 0.5 °C to 1.0 °C (Sims & Liu 2015; Jennings et al. 2018).
+    expect(typeFromShare(shareFromWetBulb(1))).toBe('mixed');
+    expect(shareFromWetBulb(1)).toBeCloseTo(0.5);
+    expect(shareFromWetBulb(0.5)).toBe(1);
     expect(typeFromShare(shareFromWetBulb(2))).toBe('rain');
   });
 });

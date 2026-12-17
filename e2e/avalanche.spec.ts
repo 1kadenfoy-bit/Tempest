@@ -117,9 +117,15 @@ test('avalanche: regions coloured as issued, region forecast, report with photos
   // forecast for that area/region." The danger table is card down's; the rest is card up's.
   const box = (await page.locator('#map').boundingBox())!;
   const at = await page.evaluate(() => { const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap; return m.project([-123.3, 49.75]); });
+  // Kaden, Dec 15 2026 (Round 9 comment): tapping moves the pin and fills the card but leaves the
+  // card where it is (it used to pull the card up).
+  const stateBefore = (await page.locator('#sheet').getAttribute('data-state'))!;
   await page.mouse.click(box.x + at.x, box.y + at.y);
-  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
   await expect(page.getByRole('dialog', { name: /more regions$/ })).toHaveCount(0);
+  await expect(page.locator('#card-peek .card-danger .danger-cell')).toHaveCount(9);
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', stateBefore);
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
   const table = page.locator('#card-peek .card-danger');
   await expect(table.locator('.danger-band')).toHaveText(['Alpine', 'Treeline', 'Below treeline']);
   await expect(table.locator('.danger-cell')).toHaveCount(9);
@@ -176,8 +182,10 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   // The region's forecast fills the card, the danger table first (Kaden, Dec 15 2026: no window over the map).
   const box = (await page.locator('#map').boundingBox())!;
   const at = await page.evaluate(() => { const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap; return m.project([-123.3, 49.75]); });
+  const stateBefore = (await page.locator('#sheet').getAttribute('data-state'))!;
   await page.mouse.click(box.x + at.x, box.y + at.y);
-  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
+  // The card stays where it was (Kaden, Dec 15 2026, Round 9 comment).
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', stateBefore);
   const cells = page.locator('#card-peek .danger-cell');
   await expect(cells).toHaveCount(9);
   // The card redraws as the time line settles: read the colours once they hold.
@@ -191,7 +199,7 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   await expect(cells.nth(0)).toHaveText('3Considerable');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/region-test-ratings.png` });
-  await page.click('#sheet-handle');
+  // The card is still down (Kaden, Dec 15 2026, Round 9: a map tap leaves it where it is), so no handle tap here.
 
   // By height (Kaden, Dec 15 2026): zoomed in, each slope takes its band's colour, the region's edge its highest.
   await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-123.05, 49.4], zoom: 10.5 }));

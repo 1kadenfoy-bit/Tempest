@@ -3,6 +3,7 @@
 // asks for them and never knows which layer it holds. Layers never import
 // each other, and never see a provider: they get values by variable name.
 import type { PointSeries, VariableName } from '../core/vocabulary';
+import type { RouteInUse } from '../core/routes/weather';
 
 /** What the shell knows about the pin when it asks a layer. */
 export interface PinData {
@@ -31,6 +32,9 @@ export interface RadarPoint {
   unit: 'mm/h' | 'cm/h' | null;
   /** The source's own class in plain words ("Light rain"), when it has one. */
   kind: string | null;
+  /** How hard, as the source's rate pixel says (the rain-rate pixel for the type product). */
+  amount?: number | null | undefined;
+  amountUnit?: 'mm/h' | 'cm/h' | null | undefined;
 }
 
 export interface RadarAtPin {
@@ -40,6 +44,8 @@ export interface RadarAtPin {
   time: Date | null;
   /** That frame at the pin: null while asking, 'error' when the source did not answer, 'offline' with no signal, 'outside' where the source's area does not reach the screen (globe task 10). */
   point: RadarPoint | null | 'error' | 'offline' | 'outside';
+  /** Every frame at the pin, oldest first, as far as asked so far (null: not yet). */
+  series?: { time: Date; point: RadarPoint | 'error' | null }[] | undefined;
 }
 
 /** A legend drawn by the image's source, in its own colours (an image layer never recolours). */
@@ -71,10 +77,25 @@ export interface Hero {
   unit: string;
   /** A short phrase in a pill under the number, with the data colour of its dot. */
   chip?: { text: string; color: string } | undefined;
+  /**
+   * The mountain at the top right of the card (Avalanche, Kaden, Dec 15 2026):
+   * three separate bands, alpine on top, each in its issued colour with its rating.
+   */
+  mountain?: { text: string; color: string; ink: string }[] | undefined;
+  /**
+   * Three big numbers side by side in place of one (Summary, Kaden, Dec 15
+   * 2026, Round 8): each with its label over it and a chip under it.
+   */
+  trio?: { label: string; value: string; unit: string; chip?: { text: string; color: string } | undefined }[] | undefined;
 }
 
 /** A labelled fact beside the big number ("Freezing level" over "850 m"). */
-export interface Fact { label: string; value: string }
+export interface Fact {
+  label: string;
+  value: string;
+  /** An arrow after the value pointing where the wind blows, as degrees it comes from (drawn as an icon, not a text arrow). */
+  downwind?: number | undefined;
+}
 
 /**
  * One bar of the card's bar chart: the time it covers, the low and high it
@@ -109,6 +130,35 @@ export interface Bars {
   empty?: string | undefined;
   /** The line under the chart saying what a bar shows ("Each bar: 3 h, low to high · white tick = average"). */
   caption?: string | undefined;
+}
+
+/**
+ * The layer's value along the route in use (Kaden, Dec 15 2026, Round 9): X is
+ * distance, Y the layer's value, bars in the layer's own style. It scrolls
+ * sideways on its own, apart from time.
+ */
+export interface AlongChart {
+  /** The span in words, beside the title ("−4° to 4°"). */
+  value: string;
+  bars: {
+    from: number; to: number; lo: number; hi: number;
+    avg?: number | undefined;
+    /** A whisker above the bar (wind: the gust). */
+    whisker?: number | undefined;
+    /** The direction the wind comes from (an arrow over the bar points downwind). */
+    arrow?: number | undefined;
+    label: string; colorLo: string; colorHi: string;
+    /** Written inside the bar (avalanche: the rating). */
+    inside?: string | undefined; ink?: string | undefined;
+  }[];
+  min: number;
+  max: number;
+  guide?: number | undefined;
+  /** Bands named across the top (avalanche: the elevation bands), by distance. */
+  spans?: { from: number; to: number; label: string }[] | undefined;
+  /** A row of coloured cells under the axis (avalanche: the ATES rating), by distance; none where nothing is published. */
+  row?: { label: string; cells: { from: number; to: number; color: string; name: string }[] } | undefined;
+  caption: string;
 }
 
 export interface LayerSlots extends DetailSlots {
@@ -178,6 +228,13 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /** The layer's chart along the route in use (Round 9); the shell draws it in card up. */
+  along?(pin: PinData, route: RouteInUse, settings: Record<string, string | boolean>): AlongChart | null;
+  /**
+   * The layer shows other layers' values at the pin (Summary): no map colours
+   * of its own and no chart of its own; it reads its own series for the pin.
+   */
+  combines?: boolean | undefined;
   /**
    * "How it's calculated" (Kaden, Dec 13 2026): what the app does with the
    * model's numbers for each thing the layer shows, as equations with their
@@ -185,12 +242,11 @@ export interface LayerSlots extends DetailSlots {
    * without it has no button.
    */
   method?: readonly MethodPart[] | undefined;
+  /** Where each method comes from (Kaden, Dec 15 2026, Round 9: every page cites its sources). */
+  methodSources?: readonly string[] | undefined;
 }
 
-/**
- * One part of "How it's calculated". Equations are plain text; `_{…}` and
- * `^{…}` mark subscripts and superscripts.
- */
+/** One part of "How it's calculated". Equations and symbols are LaTeX (typeset on the phone with KaTeX). */
 export interface MethodPart {
   /** What is calculated ("Temperature on the map and at the pin"). */
   title: string;
@@ -292,14 +348,30 @@ export type Card =
   | {
       /**
        * The danger table as Avalanche Canada lays it out (Kaden, Dec 14–15
-       * 2026): the mountain with its three bands for the day shown, and a row
-       * per band with the bulletin's days as columns. Colours and words as issued.
+       * 2026): a row per band with the bulletin's days as columns. Colours and words as issued.
        */
       kind: 'danger-table'; title: string; meta?: string | undefined;
-      days: { label: string; current: boolean }[];
+      /** Past days (as issued then) come first, dimmed, before the forecast's days. */
+      days: { label: string; current: boolean; past?: boolean | undefined }[];
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
       /** A line under the table: who issued it, when, and until when. */
       note?: string | undefined;
+    }
+  | {
+      kind: 'along-route'; chart: AlongChart; route: RouteInUse;
+    }
+  | {
+      /**
+       * One layer's part of the Summary (Kaden, Dec 15 2026, Round 8): the
+       * layer's name and value now over that layer's own bar chart, or its
+       * own card (Avalanche: the danger table).
+       */
+      kind: 'layer-section'; layer: string; title: string; value: string; color: string;
+      bars?: Bars | null | undefined;
+      card?: Card | null | undefined;
+      cursor: Date;
+      /** Said in place of the chart while the layer's data is on its way. */
+      status?: string | undefined;
     }
   | {
       /**

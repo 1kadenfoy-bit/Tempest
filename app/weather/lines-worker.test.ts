@@ -31,7 +31,7 @@ function levelLineBefore(grid: NodeGrid & { values?: Record<string, number>[] },
   const nx = grid.lons.length;
   const prof = newProfile(nl);
   const rhP = new Float32Array(nl);
-  // Values whose 0 marks each line: temperature (0 °C), or wet-bulb minus 0.5 °C.
+  // Values whose 0 marks each line: temperature (0 °C), or wet-bulb minus SNOW_WET_BULB (1.0 °C).
   const snowField = kinds.includes('wetbulb') && hasRh ? new Float32Array(w * h) : null;
   const temps = new Float32Array(w * h);
   const share = hasRh ? new Float32Array(w * h) : null;

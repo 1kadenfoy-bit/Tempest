@@ -15,7 +15,7 @@
 import './avalanche.css';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
-  DANGER_COLOURS, avalancheData, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAvalancheData,
+  DANGER_COLOURS, avalancheData, historyOf, localDate, pastDays, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAvalancheData,
   type BandChoice, type FieldReport,
 } from '../../core/avalanche/danger';
 import { formatRelative, formatWhen } from '../../core/units/format';
@@ -23,7 +23,7 @@ import { areasUrl, parseAreas, parseProducts, productsUrl, source as forecastSou
 import { parseSubmissions, photoAt, source as minSource, submissionsUrl } from '../../adapters/avalanche-canada/min';
 import { areaContains, boxOfBounds, touches, type Area, type Ring } from '../../core/sources/area';
 import { setCoverageBorder } from '../map/source-border';
-import { failureReason, fetchKept, keptAnswer } from '../data/kept-fetch';
+import { failureReason, fetchKept, fetchKeptBytes, keptAnswer } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import { closePanel, openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -117,11 +117,12 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
           return;
         }
         const [a, p] = await Promise.all([fetchKept(areasUrl(), 'avalanche-areas'), fetchKept(productsUrl(), 'avalanche-products')]);
-        setAvalancheData({ regions: parseAreas(a.json), bulletins: parseProducts(p.json), fetchedAt: new Date(Math.min(a.fetchedAt.getTime(), p.fetchedAt.getTime())), source: forecastSource.publisher });
+        setAvalancheData({ regions: parseAreas(a.json), bulletins: parseProducts(p.json), fetchedAt: new Date(Math.min(a.fetchedAt.getTime(), p.fetchedAt.getTime())), source: forecastSource.publisher, history: avalancheData()?.history });
         showingKept = a.kept || p.kept;
         lastFailure = showingKept ? 'no answer' : null;
         fetchedAt = Date.now();
         drawRegions();
+        void loadHistory(false);
       } catch (err) {
         console.warn('no avalanche forecasts', err);
         lastFailure = failureReason(err);
@@ -135,6 +136,55 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
       }
     })();
     return loading;
+  }
+
+  /**
+   * The past three days, as issued (Kaden, Dec 15 2026: history in the card,
+   * drag the time back to see older bulletins). Avalanche Canada's archive
+   * answers with the products that were valid at a time; each day is asked at
+   * local noon and the day of that date is kept from each region's bulletin.
+   * Kept on the phone and never asked again. With the forecast, only the
+   * days already kept are read; the archive is asked for the rest once the
+   * card is pulled up or the time goes back past today (Data rule 1: three
+   * more requests only when the history is looked at).
+   */
+  let historyFor = '';
+  async function loadHistory(ask: boolean): Promise<void> {
+    const d = avalancheData();
+    if (!d) return;
+    const zone = [...d.bulletins.values()][0]?.timeZone ?? 'America/Vancouver';
+    const today = localDate(new Date(), zone);
+    const asking = ask && online();
+    const key = `${today}|${asking}`;
+    if (historyFor === key || historyFor === `${today}|true`) return;
+    historyFor = key;
+    const days = [1, 2, 3].map((k) => {
+      // Local noon k days ago (close enough across a time-zone change: the date is what is matched).
+      const noon = new Date(Date.now() - k * 86_400_000);
+      const date = localDate(noon, zone);
+      return { date, at: new Date(`${date}T20:00:00Z`) };
+    });
+    const answers = await Promise.all(days.map(async (x) => {
+      try {
+        // A past bulletin never changes: once kept, it is read from the phone and never asked again.
+        const got = await fetchKeptBytes(productsUrl('en', x.at), `avalanche-products-${x.date}`, Infinity, asking);
+        if (!got) throw new Error('not kept');
+        return { date: x.date, products: parseProducts(JSON.parse(new TextDecoder().decode(got.bytes))) };
+      } catch (err) {
+        if (asking) console.warn('no archived avalanche bulletins for', x.date, err);
+        return { date: x.date, products: new Map() };
+      }
+    }));
+    const held = avalancheData();
+    if (!held) return;
+    const history = new Map<string, ReturnType<typeof pastDays>>();
+    for (const [id, b] of held.bulletins) {
+      const past = pastDays(b, answers.map((a) => ({ date: a.date, bulletin: a.products.get(id) })));
+      if (past.length) history.set(id, past);
+    }
+    setAvalancheData({ ...held, history });
+    opts.onData();
+    paint();
   }
 
   async function loadReports(): Promise<void> {
@@ -214,7 +264,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     const band = bandOf(opts.settings());
     for (const id of regionIds) {
       const b = d.bulletins.get(id);
-      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band), edge: mapValue(b, cursor, 'highest') });
+      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band, historyOf(id)), edge: mapValue(b, cursor, 'highest', historyOf(id)) });
     }
     document.body.dataset.avalancheMap = 'ready';
   }
@@ -234,11 +284,11 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     // A neutral casing under each outline keeps every colour (white, black) readable on the map.
     map.addLayer({
       id: 'avy-casing', type: 'line', source: 'avy-regions', layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': colorToken('surface', t), 'line-width': 5, 'line-opacity': 0.75 },
+      paint: { 'line-color': colorToken('surface', t), 'line-width': 1.5, 'line-opacity': 0.9 },
     }, lineBefore);
     map.addLayer({
       id: 'avy-line', type: 'line', source: 'avy-regions', layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': edgeMatch(colorToken('ink-2', t)) as never, 'line-width': 3 },
+      paint: { 'line-color': edgeMatch(colorToken('ink-2', t)) as never, 'line-width': 3, 'line-offset': -2.2 },
     }, lineBefore);
     layersAdded = true;
     ates.addLayers(lineBefore);
@@ -389,5 +439,5 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Ask again now (a tap on the top bar's line after a failure). */
   const retry = () => { reports = null; void loadForecasts(true); void loadReports(); ates.retry(); };
   const needsRetry = () => !avalancheData() || showingKept;
-  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { if (forecastsHere()) void loadForecasts(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { if (forecastsHere()) void loadForecasts(); if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); paint(); }, close: closePanel };
+  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The past days from the archive: the card is up, or the time is before today. */ history: () => { void loadHistory(true); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { if (forecastsHere()) void loadForecasts(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { if (forecastsHere()) void loadForecasts(); if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); paint(); }, close: closePanel };
 }

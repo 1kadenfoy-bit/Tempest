@@ -1,6 +1,6 @@
 // Totals by elevation band (v8 15-PrecipUp, TOTALS BY ELEVATION). The amount
 // is the pin's model cell; whether it fell as rain or snow at a band's height
-// comes from the wet-bulb temperature there (snow at 0.5 °C or below), from
+// comes from the wet-bulb temperature there (snow at a wet-bulb of 0.5 °C or below, the snow line at 1.0 °C), from
 // the same hour's profile (the same rule as the map's colours). Snow depth uses
 // the chosen snow ratio.
 import type { PointSeries } from '../vocabulary';

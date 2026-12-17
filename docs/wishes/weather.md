@@ -26,6 +26,14 @@ the old wording moves to "Changed".
 
 6. (Dec 15) **Precipitation uses the Classic radar colours**, in six hard steps at 0.1, 0.5, 1, 2, 4 and 6+ mm/h: rain green to yellow to red to purple, snow light to deep blue and violet, mixed in pinks (`design/tokens.json`). The radar layer's pictures are ECCC's own and keep their colours.
 
+## Round 9 (Dec 15)
+
+7. (Dec 15) **Precipitation colours are smooth**, blended between the Classic radar colours rather than in steps; the radar picture is drawn again in the same colours, and its legend matches.
+8. (Dec 15) **Rain or snow**: all snow at a wet-bulb temperature of 0.5 °C or below, all rain from 1.5 °C, mixed between; the snow line is at 1.0 °C (Sims & Liu 2015, Jennings et al. 2018). **Hiking times** use Tobler's hiking function on every 20 m stretch. UV adds 10 % per 1,000 m and up to 25 % over snow, as before.
+
 ## Changed
+
+- Rule 6 said the colours came in six hard steps, until Dec 15, 2026 (Kaden, Round 6: a continuous gradient, rule 7).
+- The rain/snow threshold was a wet-bulb temperature of 0.5 °C (all snow at 0 °C, all rain at 1 °C), until Dec 16, 2026 (Kaden approved the Round 9 research proposal, rule 8).
 
 - Precipitation colours were continuous ramps (rain blue, mixed orange, snow purple) until Dec 15, 2026 (rule 6).

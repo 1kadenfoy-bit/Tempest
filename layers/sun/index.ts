@@ -7,13 +7,18 @@
 // from the shell's existing parts.
 import { moonAltitude, moonDay, moonPhase, sunAltitude, sunDay, SUN_HORIZON } from '../../core/sun/astro';
 import { UV_STOPS, uvCategory, uvPosition } from '../../core/sun/uv';
-import { pinBreakdown, sunState, uvIndexAt, uvShown, type SunState } from '../../core/sun/state';
+import { pinBreakdown, snowOn, sunState, uvIndexAt, uvShown, uvValue, type SunState } from '../../core/sun/state';
 import { dayStart } from '../../core/time/window';
 import { formatClock, formatCursorTime, formatTimeRange, formatUvIndex } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
 import type { Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { uvColor, uvGradient } from './fill';
+import type { RouteInUse } from '../../core/routes/weather';
+import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import { breakdown } from '../../core/sun/correction';
+import type { AlongChart } from '../contract';
+import { method, sources } from './method';
 
 export { uvRenderStyle, uvDrawField } from './fill';
 
@@ -328,7 +333,40 @@ export function footer(now = new Date()): string[] {
 
 export const SETTINGS_NOTE = 'The UV index is NOAA’s GFS model (13 km, hourly to 5 days, then every 3 hours), through Open-Meteo: with the forecast clouds, or what a clear sky would give. It is the only model in the app’s set that forecasts UV. The model gives it at its own smoothed ground; Corrected UV adds about 10% per 1,000 m above that ground, from the terrain, and up to 25% when the land around is under snow (above the local snow line from HRDPS’s snow depth, then GFS’s after two days). Colours follow the international UV index scale (Low, Moderate, High, Very high, Extreme). Sunrise, sunset, the moon and its phase, and their directions around the pin (dashed: rise and set; solid with a dot: where it is at the time shown), are worked out on the phone for any place and day, with or without signal. The UV needs a connection.';
 
+/**
+ * Along the route (Round 9): the UV at each point when the walker is there,
+ * the pin's model value corrected for the point's own height above the
+ * model's ground and for the snow around (core/sun/correction.ts), the
+ * highest on each stretch; the dashed box is what a clear sky would give.
+ */
+function along(route: RouteInUse, settings: Record<string, string | boolean>): AlongChart | null {
+  const s = sunState();
+  if (!s.series) return null;
+  const ground = s.adjust?.ground ?? null;
+  const at = (p: RouteInUse['points'][number], clear: boolean) => {
+    const i = uvIndexAt(s.series, p.t);
+    const v = uvValue(s.series, i, clear);
+    if (v === null) return NaN;
+    if (!correctedOn(settings)) return v;
+    return breakdown(v, ground === null ? null : p.e - ground, snowOn(s, p.t)?.share ?? null).total;
+  };
+  const bars = stretches(route).map((x) => {
+    const hi = Math.max(0, ...x.points.map((p) => at(p, false)).filter(Number.isFinite));
+    const ghost = Math.max(0, ...x.points.map((p) => at(p, true)).filter(Number.isFinite));
+    return { from: x.from, to: x.to, lo: 0, hi: hi < 0.05 ? 0 : hi, whisker: ghost >= 0.05 && ghost > hi ? ghost : undefined, label: hi < 0.05 ? '' : formatUvIndex(hi), colorLo: shade(hi), colorHi: shade(hi) };
+  });
+  const top = Math.max(...bars.map((b) => b.hi));
+  const lo = Math.min(...bars.map((b) => b.hi));
+  return {
+    value: top < 0.05 ? 'No UV along the route' : `UV ${formatUvIndex(lo)} to ${formatUvIndex(top)}`,
+    bars, min: 0, max: Math.max(3, ...bars.map((b) => Math.max(b.hi, b.whisker ?? 0))) * 1.08,
+    caption: `Each bar: highest UV on ${ALONG_BIN_M} m of the route when you are there${correctedOn(settings) ? ', corrected for height and snow' : ''} · whisker = clear sky`,
+  };
+}
+
 export const sun: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   ownData: true,
   title,
@@ -340,10 +378,11 @@ export const sun: LayerSlots = {
   readout: (_pin, _i, settings) => readout(settings),
   summary: (_pin, start, _cursor, end, settings) => summary(start, end, settings),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),
+  along: (_pin, route, settings) => along(route, settings),
   bars: (_pin, start, end, binHours, settings) => bars(start, end, binHours, settings),
   hero: (_pin, _i, settings) => hero(settings),
   facts: (_pin, _i, _start, _end, settings) => facts(settings),
-  binOptions: [1, 3],
+  binOptions: [1, 3, 6],
   details,
   inView: (view) => inView(view.nameAt),
   footer: (ctx) => footer(ctx.now),

@@ -86,29 +86,19 @@ const BAND_OF = ['btl', 'tln', 'alp'] as const;
 
 /**
  * The slopes' picture: each pixel in its region's colour for the band its
- * height is in, a thin light line where two bands meet, transparent outside
- * the regions. `heights` rows north to south, the same size as `regionOf`.
+ * height is in, transparent outside the regions. Bands meet edge to edge with
+ * no line between them (Kaden, Dec 15 2026: no white pixel outline); the map
+ * smooths the picture when it draws it. `heights` rows north to south, the
+ * same size as `regionOf`.
  */
-export function slopePicture(heights: Float32Array, regionOf: Uint8Array, width: number, height: number, paint: readonly RegionPaint[], edge: [number, number, number] = [255, 255, 255]): Uint8ClampedArray {
+export function slopePicture(heights: Float32Array, regionOf: Uint8Array, width: number, height: number, paint: readonly RegionPaint[]): Uint8ClampedArray {
   const out = new Uint8ClampedArray(width * height * 4);
-  const band = new Uint8Array(width * height).fill(255);
-  for (let i = 0; i < band.length; i++) {
+  for (let i = 0; i < width * height; i++) {
     const r = regionOf[i]!;
     const p = r === 255 ? undefined : paint[r];
     if (!p?.colours) continue;
-    band[i] = BAND_INDEX[bandAtHeight(p.heights, heights[i]!)];
-  }
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      const b = band[i]!;
-      if (b === 255) continue;
-      const right = x + 1 < width ? band[i + 1]! : b;
-      const below = y + 1 < height ? band[i + width]! : b;
-      const line = (right !== 255 && right !== b) || (below !== 255 && below !== b);
-      const c = line ? edge : paint[regionOf[i]!]!.colours![BAND_OF[b]!];
-      out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255;
-    }
+    const c = p.colours[BAND_OF[BAND_INDEX[bandAtHeight(p.heights, heights[i]!)]]!];
+    out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255;
   }
   return out;
 }

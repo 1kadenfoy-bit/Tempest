@@ -10,10 +10,15 @@
 // slope colours under the graph (they need colours in the design tokens), and
 // the Save offline and Edit buttons (a button appears only when it works).
 import { formatClock, formatDistance, formatDuration, formatElevation } from '../../core/units/format';
-import { grades, METHOD, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
+import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
 import type { LngLat } from '../../core/routes/join';
 import { ACTIVITIES, clampRange, GAIN_SLIDER, isAny, LENGTH_SLIDER, type ActivityFilter, type Range, type Slider } from '../../core/routes/list';
 import { SLOPE_FROM, SLOPE_STOPS, slopeColour, themeNow } from './slope';
+import type { PointWeather } from '../../core/routes/weather';
+import { formatCm, formatDegrees, formatMm, formatSpeed } from '../../core/units/format';
+import { rampColor, tokenRamp } from '../../core/color/ramp';
+import { precipColour } from '../../core/precip/colours';
+import tokens from '../../design/tokens.json';
 import './routes.css';
 
 export interface CardRoute {
@@ -27,6 +32,8 @@ export interface CardRoute {
   hours: number[];
   /** A hike's trails, in order ("Via Garibaldi Lake Trail, Taylor Meadows Trail, Black Tusk Trail"); empty for one trail. */
   via: string;
+  /** Each key point's weather at its height and arrival time; null until the pin's forecast is in. */
+  weather?: (PointWeather | null)[] | null;
 }
 
 /** One trail in the list. */
@@ -99,6 +106,8 @@ export interface CardCalls {
   drawFollow(on: boolean): void;
   /** The route made out and back, one way or a loop (Kaden, Dec 13). */
   shape(to: Shape): void;
+  /** The same trip walked the other way (Kaden, Dec 15 2026). */
+  reverse(): void;
   /** A kind of point switched on or off on the route card. */
   point(kind: PointKind): void;
   drawUndo(): void;
@@ -239,7 +248,7 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   // again, which would take the graph from under a dragging finger (Kaden, Dec 12: drag, not only tap).
   const showAt = (i: number | null) => {
     needle.style.display = dot.style.display = i === null ? 'none' : '';
-    if (i === null) { readout.textContent = 'Drag along the graph to see any spot'; return; }
+    if (i === null) { readout.textContent = ''; return; }
     const s = r.samples[i]!;
     needle.setAttribute('x1', String(sx(s.d)));
     needle.setAttribute('x2', String(sx(s.d)));
@@ -263,16 +272,23 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   graph.addEventListener('pointerup', () => { down = false; });
   graph.addEventListener('pointercancel', () => { down = false; });
 
-  // A card per key point: number, distance and height, name, arrival time.
+  // The key points as a list (Round 8–9 boards, Kaden, Dec 15 2026): name, height and arrival time, then
+  // coloured tiles with the weather there and then: Temp, Snow, Wind, and Watch only when it matters.
   const kps = el('div', 'route-keys');
-  for (const k of r.keys) {
+  const headRow = el('div', 'route-key route-key-head');
+  headRow.append(el('span'), ...['Temp', 'Snow', 'Wind', 'Watch'].map((x) => el('span', 'route-key-col', x)));
+  kps.append(headRow);
+  r.keys.forEach((k, j) => {
     const s = r.samples[k.i]!;
-    const c = el('div', 'route-key');
-    const top = el('div', 'route-key-top');
-    top.append(el('span', 'route-key-n', String(k.n)), el('span', 'route-key-where', `${km(s.d)} · ${formatElevation(s.e)}`));
-    c.append(top, el('div', 'route-key-name', k.name), el('div', 'route-key-eta', formatClock(at(start, r.hours[k.i]!))));
-    kps.append(c);
-  }
+    const row = el('div', 'route-key');
+    const what = el('div', 'route-key-what');
+    what.append(el('span', 'route-key-name', k.name), el('span', 'route-key-where', `${formatElevation(s.e)} · ${formatClock(at(start, r.hours[k.i]!))}`));
+    row.append(what);
+    const w = r.weather?.[j] ?? null;
+    row.append(...weatherTiles(w));
+    kps.append(row);
+  });
+  if (!r.weather) kps.append(el('div', 'route-key-wait', 'The weather at each point comes with the pin’s forecast.'));
 
   // Start time and pace.
   const controls = el('div', 'route-controls');
@@ -297,7 +313,6 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   }
   controls.append(stepBtn('Start earlier', '−', view.canEarlier, () => calls.earlier()), startBox, stepBtn('Start later', '+', view.canLater, () => calls.later()), paces);
 
-  const note = el('p', 'route-note', `Times use ${METHOD[r.activity]}, at your pace. The start time is the app's time.`);
   // What the colours mean: a strip from the first coloured grade to the steepest.
   const legend = el('div', 'route-slope-legend');
   legend.append(el('span', 'route-slope-title', 'Slope'));
@@ -318,7 +333,8 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
     b.setAttribute('aria-pressed', String(view.points.has(k)));
     toggles.append(b);
   }
-  // The trip's shape: out and back, one way, or round a loop (Kaden, Dec 13).
+  // The trip's shape: out and back, one way, or round a loop (Kaden, Dec 13), and the other way round (Dec 15).
+  const trip = el('div', 'route-trip');
   if (view.shapes.length) {
     const shapes = el('div', 'route-paces route-shapes');
     shapes.setAttribute('role', 'radiogroup');
@@ -329,10 +345,14 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
       b.setAttribute('aria-checked', String(r.shape === sh));
       shapes.append(b);
     }
-    more.append(el('div', 'route-more-title', 'Trip'), shapes);
-    if (view.shapeNote) more.append(el('p', 'route-note', view.shapeNote));
+    trip.append(shapes);
   }
-  more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles, note);
+  const rb = button('route-chip route-reverse', 'Reverse direction', () => calls.reverse());
+  rb.innerHTML = `${REVERSE}<span>Reverse direction</span>`;
+  trip.append(rb);
+  more.append(el('div', 'route-more-title', 'Trip'), trip);
+  if (view.shapeNote) more.append(el('p', 'route-note', view.shapeNote));
+  more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles);
 }
 
 /** Each graph's slope gradient gets its own id. */
@@ -355,6 +375,7 @@ const button = (cls: string, text: string, fn: () => void, label?: string) => {
   b.addEventListener('click', fn);
   return b;
 };
+const REVERSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v15M3.5 7.5 7 4l3.5 3.5M17 20V5M13.5 16.5 17 20l3.5-3.5"/></svg>';
 const CHEVRON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
 /** The route's shape in a small box, north up, with its profile faint behind it. */
@@ -564,4 +585,26 @@ function drawDrawing(box: HTMLElement, v: DrawView, calls: CardCalls): void {
   actions.append(undo, done);
   box.append(head, how, line, actions);
   if (v.note) box.append(el('p', 'route-note', v.note));
+}
+
+const TEMP_RAMP = tokenRamp(tokens.data.temperature);
+const WIND_RAMP = tokenRamp(tokens.data.wind);
+const css = (c: [number, number, number, number] | number[]) => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+/** The weather tiles of a key point: each a square in its layer's colour for the value, the reading on it. */
+function weatherTiles(w: PointWeather | null): HTMLElement[] {
+  const tile = (value: string, colour: string | null, cls = '') => {
+    const t = el('span', `route-tile${cls}`, value);
+    if (colour) t.style.background = colour;
+    return t;
+  };
+  if (!w) return [tile('–', null), tile('–', null), tile('–', null), el('span')];
+  const snow = w.snowCm >= 0.5 ? formatCm(w.snowCm) : w.snowCm >= 0.05 ? 'tr' : w.rainMm >= 0.5 ? formatMm(w.rainMm) : '0';
+  const snowColour = w.snowCm >= 0.05 ? precipColour('snow', Math.max(0.3, w.snowCm / 3)) : w.rainMm >= 0.5 ? precipColour('rain', w.rainMm / 3) : null;
+  return [
+    tile(Number.isFinite(w.temp) ? formatDegrees(w.temp, false) : '–', Number.isFinite(w.temp) ? css(rampColor(TEMP_RAMP, w.temp)) : null),
+    tile(snow, snowColour, snowColour ? '' : ' route-tile-none'),
+    tile(Number.isFinite(w.wind) ? formatSpeed(w.wind, false) : '–', Number.isFinite(w.wind) ? css(rampColor(WIND_RAMP, w.wind)) : null),
+    w.watch ? tile(w.watch, 'var(--warning)', ' route-tile-watch') : el('span'),
+  ];
 }

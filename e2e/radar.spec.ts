@@ -59,9 +59,10 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   await pickLayer(page, 'Radar');
   await expect(page.locator('body')).toHaveAttribute('data-radar', 'ready', { timeout: 30_000 });
 
-  // Legend: ECCC's type classes, in ECCC's colours.
-  const legend = page.locator('#legend-row .legend-image');
-  await expect(legend.locator('.legend-name')).toHaveText(['Snow', 'Mixed', 'Rain', 'Freezing', 'Hail']);
+  // Legend: the same rain, mixed and snow colours as Precipitation (Kaden, Dec 15 2026, Round 6
+  // comment: radar and precipitation share smooth colours; was ECCC's own classes).
+  const legend = page.locator('#legend-row .legend');
+  await expect(legend.locator('.legend-name')).toHaveText(['Rain', 'Mixed', 'Snow']);
   // The source button stays (Kaden's interface rule 3, Nov 20); no window to choose for observed frames.
   await expect(page.locator('#model-pill')).toBeVisible();
   await expect(page.locator('#window-button')).toBeHidden();

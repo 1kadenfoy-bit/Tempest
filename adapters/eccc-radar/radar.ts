@@ -1,6 +1,7 @@
 // Adapter: ECCC's North American radar composite on MSC GeoMet (WMS). An
-// "image" source: GeoMet draws the pictures in ECCC's own colours; the app
-// shows them as they come and never recolours them.
+// "image" source: GeoMet draws the pictures in ECCC's own colours; the phone
+// redraws each colour in the app's rain, mixed and snow colours
+// (`colourMeanings`, Kaden Dec 15 2026), changing nothing else.
 //
 // Checked Nov 17, 2026 (docs/05-data-sources.md, "Radar"):
 // - Layers: RADAR_1KM_RRAI (rain rate, mm/h), RADAR_1KM_RSNO (snow rate,
@@ -82,6 +83,26 @@ export const PRODUCTS: Record<RadarShown, RadarProduct> = {
   rain: { layer: 'RADAR_1KM_RRAI', style: 'Radar-Rain_14colors', unit: 'mm/h', legend: { kind: 'ramp', colors: RATE_COLORS, low: 0.1, high: 200, unit: 'mm/h' } },
   snow: { layer: 'RADAR_1KM_RSNO', style: 'Radar-Snow_14colors', unit: 'cm/h', legend: { kind: 'ramp', colors: RATE_COLORS, low: 0.1, high: 20, unit: 'cm/h' } },
 };
+
+/**
+ * What each of ECCC's picture colours means, so the phone can redraw the picture in the app's own
+ * rain, mixed and snow colours (Kaden, Dec 15 2026: radar in the same colours as Precipitation).
+ * Rates: the 15 colours stand for rates spread evenly (on a log scale) from the legend's low to
+ * high end, as ECCC's legend bar shows them. Type: light, moderate and heavy read as 0.5, 2 and
+ * 6 mm/h of water; freezing rain is shown as mixed, hail as heavy rain.
+ */
+export interface ColourMeaning { color: string; type: 'rain' | 'mixed' | 'snow'; rate: number }
+export function colourMeanings(shown: RadarShown): ColourMeaning[] {
+  const legend = PRODUCTS[shown].legend;
+  if (legend.kind === 'ramp') {
+    const n = legend.colors.length;
+    const type = shown === 'snow' ? 'snow' : 'rain';
+    return legend.colors.map((color, k) => ({ color, type, rate: legend.low * (legend.high / legend.low) ** (k / (n - 1)) }));
+  }
+  const steps = [0.5, 2, 6];
+  const kinds: Record<string, ColourMeaning['type']> = { Snow: 'snow', Mixed: 'mixed', Rain: 'rain', Freezing: 'mixed', Hail: 'rain' };
+  return legend.groups.flatMap((g) => g.colors.map((color, k) => ({ color, type: kinds[g.label] ?? 'rain', rate: g.label === 'Hail' ? 6 : steps[k] ?? 6 })));
+}
 
 /** Outside radar range, as a grey veil (ECCC's own style), so gaps never read as dry. */
 export const COVERAGE = { layer: 'RADAR_COVERAGE_RRAI.INV', style: 'Radar-Coverage_Inv-DarkGray' } as const;
@@ -191,6 +212,9 @@ export interface RadarPoint {
   unit: 'mm/h' | 'cm/h' | null;
   /** ECCC's class in plain words ("Light rain"), when the product has one. */
   kind: string | null;
+  /** How hard: the rate pixel at the point, in `amountUnit` (the rain-rate pixel, mm/h, for the type product). */
+  amount: number | null;
+  amountUnit: 'mm/h' | 'cm/h' | null;
 }
 
 async function info(layer: string, lat: number, lon: number, time: Date, fetchFn: typeof fetch): Promise<FeatureInfo | null> {
@@ -208,15 +232,18 @@ export async function radarAt(shown: RadarShown, lat: number, lon: number, time:
   const p = PRODUCTS[shown];
   if (p.unit) {
     const f = await info(p.layer, lat, lon, time, fetchFn);
-    if (!f) return { covered: false, detected: false, rate: null, unit: p.unit, kind: null };
-    return { covered: true, detected: f.value > 0, rate: f.value > 0 ? f.value : 0, unit: p.unit, kind: null };
+    if (!f) return { covered: false, detected: false, rate: null, unit: p.unit, kind: null, amount: null, amountUnit: null };
+    const rate = f.value > 0 ? f.value : 0;
+    return { covered: true, detected: f.value > 0, rate, unit: p.unit, kind: null, amount: rate, amountUnit: p.unit };
   }
   // The type product runs a frame behind the rates; its first frame may have no rate frame.
   const probe = await info(PROBE, lat, lon, time, fetchFn).catch(() => undefined);
-  if (probe === null) return { covered: false, detected: false, rate: null, unit: null, kind: null };
-  if (probe && probe.value <= 0) return { covered: true, detected: false, rate: null, unit: null, kind: null };
+  if (probe === null) return { covered: false, detected: false, rate: null, unit: null, kind: null, amount: null, amountUnit: null };
+  if (probe && probe.value <= 0) return { covered: true, detected: false, rate: null, unit: null, kind: null, amount: 0, amountUnit: 'mm/h' };
+  const amount = probe ? probe.value : null;
+  const amountUnit = probe ? 'mm/h' as const : null;
   const t = await info(p.layer, lat, lon, time, fetchFn);
   const near = t && km(lat, lon, t.lat, t.lon) <= TYPE_NEAR_KM ? t : null;
-  if (!near) return { covered: probe ? true : null, detected: !!probe, rate: null, unit: null, kind: null };
-  return { covered: true, detected: true, rate: null, unit: null, kind: classWords(near.cls) || null };
+  if (!near) return { covered: probe ? true : null, detected: !!probe, rate: null, unit: null, kind: null, amount, amountUnit };
+  return { covered: true, detected: true, rate: null, unit: null, kind: classWords(near.cls) || null, amount, amountUnit };
 }

@@ -12,6 +12,10 @@ import { formatRunAge } from '../../core/time/run-age';
 import type { Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { airColor, airGradient } from './fill';
+import type { RouteInUse } from '../../core/routes/weather';
+import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import type { AlongChart } from '../contract';
+import { method, sources } from './method';
 
 export { airRenderStyle, airDrawField } from './fill';
 
@@ -277,7 +281,32 @@ export function settingsNote(): string {
   return 'Smoke and fine particles are model forecasts on a grid: ECCC’s RAQDPS (10 km, 72 h ahead, with FireWork’s wildfire smoke), or CAMS global (about 40 km, all particles only) from the source button. Colours follow ECCC’s own PM2.5 scale, blended. The Air Quality Health Index and the fires are shown exactly as ECCC and BC Wildfire Service issue them: values, status words and dates are theirs; Tempest only chooses which fires were burning at the cursor’s time from their issued dates. Online only; the latest fires are kept on the phone.';
 }
 
+/**
+ * Along the route (Round 9): the smoke forecast at the pin for the hour the
+ * walker reaches each point (the forecast has no heights at a point, so the
+ * pin's column stands for the whole route), low to high per stretch.
+ */
+function along(route: RouteInUse): AlongChart | null {
+  const ser = airState().series;
+  if (!ser) return null;
+  const hour = (t: Date) => new Date(Math.floor(t.getTime() / 3_600_000) * 3_600_000);
+  const bars = stretches(route).map((x) => {
+    const v = spread(x.points.map((p) => airValue(ser, airIndex(ser, hour(p.t))) ?? NaN));
+    return { from: x.from, to: x.to, lo: Number.isFinite(v.lo) ? v.lo : 0, hi: Number.isFinite(v.hi) ? v.hi : 0, avg: v.avg, label: Number.isFinite(v.avg) ? formatConcentration(v.avg, false) : '', colorLo: shade(Number.isFinite(v.lo) ? v.lo : 0), colorHi: shade(Number.isFinite(v.hi) ? v.hi : 0) };
+  });
+  const ok = bars.filter((b) => Number.isFinite(b.avg));
+  if (!ok.length) return null;
+  const lo = Math.min(...ok.map((b) => b.lo)), hi = Math.max(...ok.map((b) => b.hi));
+  return {
+    value: `${what(airState())} ${formatConcentration(lo, false)} to ${formatConcentration(hi)}`,
+    bars, min: 0, max: Math.max(12, hi * 1.15),
+    caption: `Each bar: ${what(airState())} on ${ALONG_BIN_M} m of the route when you are there, µg/m³ · the pin’s forecast (no heights)`,
+  };
+}
+
 export const airQuality: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   ownData: true,
   title,
@@ -290,6 +319,7 @@ export const airQuality: LayerSlots = {
   readout: () => readout(),
   summary: (_pin, start, _cursor, end) => summary(start, end),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),
+  along: (_pin, route) => along(route),
   bars: (_pin, start, end, binHours) => bars(start, end, binHours),
   hero: () => hero(),
   facts: () => facts(new Date()),

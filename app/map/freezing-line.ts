@@ -3,7 +3,7 @@
 // - the 0 °C line: where the terrain-corrected temperature crosses 0 °C,
 //   labelled with the freezing level's height ("0 °C · 1,150 m");
 // - the snow line: where the wet-bulb temperature at the terrain falls to
-//   0.5 °C, labelled "Snow line · 1,000 m" (needs humidity at the nodes).
+//   1.0 °C, labelled "Snow line · 1,000 m" (needs humidity at the nodes).
 // Also returns the temperatures sampled over the screen, for In view.
 import { cellOf, freezingLevel, interpolateProfile, isothermSegments, joinSegments, newProfile, sampleProfile, smoothLine, type NodeGrid } from '../../core/temperature/toposcale';
 import { SNOW_WET_BULB, snowLine, wetBulb } from '../../core/temperature/wet-bulb';
@@ -102,7 +102,7 @@ export function linesFrom(pack: LinePack, hts: LineHeights, kinds: readonly Line
   const nx = grid.lons.length;
   const prof = newProfile(nl);
   const rhP = new Float32Array(nl);
-  // Values whose 0 marks each line: temperature (0 °C), or wet-bulb minus 0.5 °C.
+  // Values whose 0 marks each line: temperature (0 °C), or wet-bulb minus the snow line's 1.0 °C.
   const snowField = kinds.includes('wetbulb') && hasRh ? new Float32Array(w * h) : null;
   const temps = new Float32Array(w * h);
   const share = hasRh ? new Float32Array(w * h) : null;
@@ -187,7 +187,7 @@ export interface GroundPiece {
  * the model's own 2 m temperature and humidity on its own ground rather than
  * from node profiles over the terrain. The 0 °C line is where the 2 m
  * temperature crosses 0 °C; the snow line where the 2 m wet-bulb falls to
- * 0.5 °C (the same rule, so the line and the rain/snow colours agree). The
+ * 1.0 °C (the same rule, so the line and the rain/snow colours agree). The
  * labels carry no height: zoomed out there is no level height to give.
  * `screen`: west, south, east, north on screen, for In view's temperatures.
  */

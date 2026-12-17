@@ -1,11 +1,12 @@
 // Precipitation details (v8 15-PrecipUp, 16-PrecipScroll) and settings (17).
 // Amounts and type come from the pin's model cell; the snow line and the
-// freezing level from the same hour's profile (wet-bulb 0.5 °C and 0 °C).
+// freezing level from the same hour's profile (wet-bulb 1.0 °C and 0 °C).
 import { rampColor } from '../../core/color/ramp';
 import { ratioFor, shareAtHeight, totalAtHeight, type SnowRatio } from '../../core/precip/by-elevation';
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';
 import { timeBins } from '../../core/time/bins';
 import { formatCmNumber, formatElevation, formatElevationNumber, formatMmNumber, formatRate, formatTempOneDecimal, unitLabel } from '../../core/units/format';
+import { SNOW_WET_BULB } from '../../core/temperature/wet-bulb';
 import type { BandsInfo, Card, DetailContext, Setting, ViewSample } from '../contract';
 import { precipRamp } from './fill';
 import { withObserved } from './observed';
@@ -19,7 +20,7 @@ export const settings = (): Setting[] => [
   { key: 'ratio', title: 'SNOW RATIO', kind: 'segmented', options: [{ value: '7:1', label: '7:1' }, { value: 'kuchera', label: 'Kuchera' }, { value: '10:1', label: '10:1' }], default: 'kuchera' },
   // HRDPS's files carry no snow line of its own, so there is no "Model" choice.
 ];
-export const settingsNote = (): string => `Nothing is drawn under ${formatRate(PRECIP_CUTOFF)}. The snow line is where the wet-bulb temperature falls to ${formatTempOneDecimal(0.5)}.`;
+export const settingsNote = (): string => `Nothing is drawn under ${formatRate(PRECIP_CUTOFF)}. The snow line is where the wet-bulb temperature falls to ${formatTempOneDecimal(SNOW_WET_BULB)}.`;
 
 const ratioSetting = (ctx: DetailContext) => (ctx.settings.ratio as SnowRatio | undefined) ?? 'kuchera';
 
@@ -83,7 +84,7 @@ function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
     const parts = [];
     if (tot.rainMm >= 0.5) parts.push(`${formatMmNumber(tot.rainMm)} ${unitLabel('rain')}`);
     if (tot.snowCm >= 0.5) parts.push(`${formatCmNumber(tot.snowCm)} ${unitLabel('snow')}`);
-    return { label: band, sub: formatElevation(z), pin: band === youBand, total: parts.join(' · ') || `0 ${unitLabel('rain')}`, bars };
+    return { label: band === 'Alpine' ? 'Peak' : band, sub: formatElevation(z), pin: band === youBand, total: parts.join(' · ') || `0 ${unitLabel('rain')}`, bars };
   });
   return { kind: 'height-bars', title: 'BY HEIGHT × TIME', meta: 'total from now', times: bins.map((b) => b.start), binHours, cursor: ctx.cursor, rows };
 }

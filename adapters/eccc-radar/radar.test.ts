@@ -108,7 +108,8 @@ describe('ECCC radar adapter', () => {
 
   it('names the type only when ECCC’s answer is at the pin (it answers with the nearest rain, up to 20 km away)', async () => {
     const near = await radarAt('type', 49.38, -123.28, t, answer({ RADAR_1KM_RRAI: 'fi-rrai-rain-2026-11-17.json', Radar_1km_SfcPrecipType: 'fi-type-near-2026-11-17.json' }));
-    expect(near).toEqual({ covered: true, detected: true, rate: null, unit: null, kind: 'Light rain' });
+    // The rain-rate pixel says how hard, for the radar's bars (Kaden, Dec 15 2026: one bar per frame).
+    expect(near).toEqual({ covered: true, detected: true, rate: null, unit: null, kind: 'Light rain', amount: expect.closeTo(0.929, 3), amountUnit: 'mm/h' });
     // Nothing at the pin's own pixel: the far answer is not used.
     const none = await radarAt('type', 49.38, -123.02, t, answer({ RADAR_1KM_RRAI: 'fi-rrai-none-2026-11-17.json', Radar_1km_SfcPrecipType: 'fi-type-far-2026-11-17.json' }));
     expect(none).toMatchObject({ covered: true, detected: false, kind: null });

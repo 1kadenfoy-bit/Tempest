@@ -1,16 +1,24 @@
-// The station panel: what one weather station measured, as measured. No v8
-// design exists for it; it is built from the existing grow panel, fact tiles
-// and the detail cards' canvas style (neutral ink, tokens only). Values are
-// joined point to point, never smoothed; gaps stay gaps.
+// The station panel: what one weather station measured, as measured. Built
+// from the grow panel and fact tiles; its charts are the layers' own bar
+// charts (Kaden, Dec 15 2026, Round 9 board "Weather station"). Values are
+// the station's readings, never smoothed; an empty stretch has no bar.
 import type { Station, StationObservation } from '../../core/stations/stations';
 import { distanceKm, isStale, timeline } from '../../core/stations/stations';
 import { compass } from '../../core/wind/wind';
 import {
-  formatAgo, formatAxisTime, formatCm, formatCursorTime, formatDegrees, formatDistance, formatElevation, formatMm, formatSpeed,
-  formatTemp, speedValue, tempValue, unitLabel,
+  formatAgo, formatCm, formatCursorTime, formatDegrees, formatDistance, formatElevation, formatMm, formatSpeed,
+  formatMmNumber, formatTemp, unitLabel,
 } from '../../core/units/format';
-import { dayStart } from '../../core/time/window';
-import { canvasBox, css, el } from '../shell/dom';
+import { timeBins } from '../../core/time/bins';
+import { rampColor } from '../../core/color/ramp';
+import { precipColour } from '../../core/precip/colours';
+import { PRECIP_CUTOFF } from '../../core/precip/type';
+import type { Bars, Bin } from '../../layers/contract';
+import { temperatureRamp } from '../../layers/temperature/fill';
+import { windRamp } from '../../layers/wind/fill';
+import { canvasBox, el } from '../shell/dom';
+import { drawBars } from '../shell/bars';
+import { axis } from '../shell/cards-grid';
 
 const H = 3_600_000;
 export const CHART_HOURS = 48;
@@ -101,14 +109,18 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   return {
     body,
     setSeries(obs) {
-      const line = timeline(obs).filter((o) => o.time.getTime() >= p.now.getTime() - CHART_HOURS * H);
+      // The 48 hours up to the station's newest reading (the time and age of that reading are shown above).
+      const all = timeline(obs);
+      const newest = all.length ? Math.max(...all.map((o) => o.time.getTime())) : p.now.getTime();
+      const end = new Date(Math.ceil(newest / H) * H);
+      const line = all.filter((o) => o.time.getTime() > end.getTime() - CHART_HOURS * H);
       const last = [...line].reverse().find((o) => o.airTemp !== null || o.windSpeed !== null || o.precip1h !== null || o.snowDepth !== null);
       if (last && (!p.latest || last.time.getTime() > p.latest.time.getTime())) renderLatest(last);
-      if (!line.some((o) => o.airTemp !== null || o.windSpeed !== null || o.gust !== null)) {
-        status.textContent = `No temperature or wind readings in the past ${CHART_HOURS} hours.`;
+      if (!line.some((o) => o.airTemp !== null || o.windSpeed !== null || o.gust !== null || o.precip1h !== null)) {
+        status.textContent = `No temperature, wind or precipitation readings in the past ${CHART_HOURS} hours.`;
       } else {
         status.remove();
-        chartGroup.append(stationChart(line, new Date(p.now.getTime() - CHART_HOURS * H), p.now));
+        chartGroup.append(stationCharts(line, new Date(end.getTime() - CHART_HOURS * H), end));
       }
       body.dataset.series = 'ready';
     },
@@ -119,107 +131,73 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   };
 }
 
+/** Each of the three charts' height, the same for all three (Kaden, Dec 15 2026, Round 7). */
+const CHART_PX = 84;
+const BIN_HOURS = 3;
+
+const rgb = ([r, g, b]: readonly number[]) => `rgb(${r},${g},${b})`;
+
 /**
- * Temperature as a line (top), wind as bars with the gust as a tick above
- * each (middle), and the hour's precipitation as bars (bottom, only when the
- * station measures it). Hourly readings, drawn where they are; a missing hour
- * breaks the line.
+ * The past 48 hours in the layers' own chart style (Kaden, Dec 15 2026,
+ * Rounds 6–9): air as the Temperature layer's bars (low to high, tick =
+ * average), wind as the Wind layer's (lull to gust, arrows where it blows),
+ * the water that fell as the Precipitation layer's. One bar per 3 hours, from
+ * the station's own hourly readings; an empty stretch has no bar.
  */
-export function stationChart(obs: StationObservation[], start: Date, end: Date): HTMLCanvasElement {
-  const hasPrecip = obs.some((o) => o.precip1h !== null);
-  const hasTemp = obs.some((o) => o.airTemp !== null);
-  const hasWind = obs.some((o) => o.windSpeed !== null || o.gust !== null);
-  const strips = [hasTemp ? 90 : 0, hasWind ? 60 : 0, hasPrecip ? 36 : 0];
-  const gap = 10, axis = 18, left = 40;
-  const height = strips.reduce((a, b) => a + b, 0) + gap * (strips.filter(Boolean).length - 1) + axis;
-  return canvasBox('card-canvas station-chart', height, (ctx, w, h) => {
-    const ink = css('--ink'), ink2 = css('--ink-2'), card = css('--card');
-    const right = w - 4;
-    const span = end.getTime() - start.getTime();
-    const x = (t: Date) => left + ((t.getTime() - start.getTime()) / span) * (right - left);
-    const barW = Math.max(1.5, ((right - left) / (span / H)) * 0.6);
-    ctx.font = '400 11px Inter, system-ui, sans-serif';
-    let y0 = 0;
-    const strip = (hgt: number, drawIn: (top: number, bottom: number) => void) => {
-      if (!hgt) return;
-      ctx.fillStyle = card;
-      ctx.beginPath(); ctx.roundRect(left, y0, right - left, hgt, 8); ctx.fill();
-      drawIn(y0 + 6, y0 + hgt - 6);
-      y0 += hgt + gap;
-    };
-    const yLabel = (text: string, y: number) => {
-      ctx.fillStyle = ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(text, left - 6, y);
-    };
+export function stationCharts(obs: StationObservation[], start: Date, end: Date): HTMLElement {
+  const times = obs.map((o) => o.time);
+  const bins = timeBins(times, start, end, BIN_HOURS);
+  const box = el('div', 'station-charts');
+  const chart = (key: string, title: string, note: string, b: Bars) => {
+    const g = el('div', 'station-chart-block');
+    g.dataset.chart = key;
+    const head = el('div', 'station-chart-head');
+    head.append(el('span', 'card-title', title), el('span', 'station-chart-note', note));
+    // Every bar is measured, so none is drawn as past or bold: the time line sits before the window.
+    g.append(head, canvasBox('card-canvas station-chart', CHART_PX, (ctx, w, h) => drawBars(ctx, w, h, b, start, end, start, start)));
+    box.append(g);
+  };
 
-    strip(strips[0]!, (top, bottom) => {
-      // The range in °C (whole degrees), drawn in the shown unit.
-      const vals = obs.flatMap((o) => (o.airTemp === null ? [] : [o.airTemp]));
-      let loC = Math.floor(Math.min(...vals)), hiC = Math.ceil(Math.max(...vals));
-      if (hiC - loC < 4) { const m = (hiC + loC) / 2; loC = Math.floor(m - 2); hiC = Math.ceil(m + 2); }
-      const lo = tempValue(loC), hi = tempValue(hiC);
-      const y = (v: number) => bottom - ((v - lo) / (hi - lo)) * (bottom - top);
-      // Freezing, dashed, when it is in range.
-      const zero = tempValue(0);
-      if (zero > lo && zero < hi) {
-        ctx.strokeStyle = ink2; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(left, Math.round(y(zero)) + 0.5); ctx.lineTo(right, Math.round(y(zero)) + 0.5); ctx.stroke();
-        ctx.setLineDash([]); ctx.globalAlpha = 1;
-      }
-      ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
-      ctx.beginPath();
-      let prev: StationObservation | null = null;
-      for (const o of obs) {
-        if (o.airTemp === null) { prev = null; continue; }
-        const px = x(o.time), py = y(tempValue(o.airTemp));
-        // A gap of more than an hour and a half breaks the line.
-        if (prev && o.time.getTime() - prev.time.getTime() <= 1.5 * H) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-        prev = o;
-      }
-      ctx.stroke();
-      ctx.fillStyle = ink;
-      for (const o of obs) if (o.airTemp !== null) { ctx.beginPath(); ctx.arc(x(o.time), y(tempValue(o.airTemp)), 1.6, 0, Math.PI * 2); ctx.fill(); }
-      yLabel(formatDegrees(loC, false), bottom);
-      yLabel(formatDegrees(hiC, false), top);
-    });
-
-    strip(strips[1]!, (top, bottom) => {
-      const vals = obs.flatMap((o) => [o.windSpeed, o.gust].filter((v): v is number => v !== null).map((v) => speedValue(v)));
-      const hi = Math.max(10, Math.ceil(Math.max(...vals) / 10) * 10);
-      const y = (v: number) => bottom - (v / hi) * (bottom - top);
-      for (const o of obs) {
-        const px = x(o.time);
-        if (o.windSpeed !== null) {
-          ctx.fillStyle = ink2; ctx.globalAlpha = 0.7;
-          const v = speedValue(o.windSpeed);
-          ctx.fillRect(px - barW / 2, y(v), barW, bottom - y(v));
-          ctx.globalAlpha = 1;
-        }
-        if (o.gust !== null) {
-          ctx.fillStyle = ink;
-          ctx.fillRect(px - barW / 2 - 0.5, y(speedValue(o.gust)) - 1, barW + 1, 2);
-        }
-      }
-      yLabel(`${hi}`, top);
-      yLabel(unitLabel('speed'), bottom);
-    });
-
-    strip(strips[2]!, (top, bottom) => {
-      const vals = obs.flatMap((o) => (o.precip1h === null ? [] : [o.precip1h]));
-      const hiMm = Math.max(2, Math.ceil(Math.max(...vals)));
-      const y = (mm: number) => bottom - (mm / hiMm) * (bottom - top);
-      ctx.fillStyle = ink2;
-      for (const o of obs) if (o.precip1h !== null && o.precip1h > 0) ctx.fillRect(x(o.time) - barW / 2, y(o.precip1h), barW, bottom - y(o.precip1h));
-      yLabel(formatMm(hiMm), top + 2);
-    });
-
-    // Time axis: midnights and noons, as the detail charts.
-    ctx.fillStyle = ink2; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    let t = dayStart(start).getTime();
-    while (t < start.getTime()) t += 12 * H;
-    for (; t <= end.getTime(); t += 12 * H) {
-      const px = x(new Date(t));
-      if (px < left + 14 || px > right - 14) continue;
-      ctx.fillText(formatAxisTime(new Date(t)), px, h - 1);
-    }
+  const temp: Bin[] = bins.flatMap((b) => {
+    const t = b.idx.map((i) => obs[i]!.airTemp).filter((v): v is number => v !== null);
+    if (!t.length) return [];
+    const lo = Math.min(...t), hi = Math.max(...t), avg = t.reduce((a, x) => a + x, 0) / t.length;
+    return [{ start: b.start, end: b.end, lo, hi, avg, label: formatDegrees(avg, false), colorLo: rgb(rampColor(temperatureRamp(), lo)), colorHi: rgb(rampColor(temperatureRamp(), hi)) }];
   });
+  if (temp.length) {
+    let lo = Math.min(...temp.map((b) => b.lo)), hi = Math.max(...temp.map((b) => b.hi));
+    if (hi - lo < 6) { const m = (hi + lo) / 2; hi = m + 3; lo = m - 3; }
+    chart('air', 'AIR', 'low to high · tick = average', { bins: temp, min: lo - 1, max: hi + 1, guide: 0 });
+  }
+
+  const arrows: number[] = [];
+  const wind: Bin[] = bins.flatMap((b) => {
+    const k = b.idx.filter((i) => obs[i]!.windSpeed !== null || obs[i]!.gust !== null);
+    if (!k.length) return [];
+    const sp = k.map((i) => obs[i]!.windSpeed).filter((v): v is number => v !== null);
+    const top = k.map((i) => obs[i]!.gust ?? obs[i]!.windSpeed).filter((v): v is number => v !== null);
+    const lo = sp.length ? Math.min(...sp) : Math.min(...top), hi = Math.max(...top, lo);
+    const avg = sp.length ? sp.reduce((a, x) => a + x, 0) / sp.length : NaN;
+    let u = 0, v = 0;
+    for (const i of k) {
+      const o = obs[i]!;
+      if (o.windDir === null || o.windSpeed === null) continue;
+      const r = (o.windDir * Math.PI) / 180; u += Math.sin(r) * o.windSpeed; v += Math.cos(r) * o.windSpeed;
+    }
+    arrows.push(!(avg >= 3) || (u === 0 && v === 0) ? NaN : ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360);
+    return [{ start: b.start, end: b.end, lo, hi, avg: Number.isFinite(avg) ? avg : undefined, label: Number.isFinite(avg) ? formatSpeed(avg, false) : '', colorLo: rgb(rampColor(windRamp(), lo)), colorHi: rgb(rampColor(windRamp(), hi)) }];
+  });
+  if (wind.length) chart('wind', 'WIND', `${unitLabel('speed')} · lull to gust · arrows = where it blows`, { bins: wind, min: 0, max: Math.max(20, ...wind.map((b) => b.hi)) * 1.05, arrows });
+
+  const precip: Bin[] = bins.flatMap((b) => {
+    const mm = b.idx.map((i) => obs[i]!.precip1h).filter((v): v is number => v !== null);
+    if (!mm.length) return [];
+    const water = mm.reduce((a, x) => a + x, 0);
+    const c = precipColour('rain', water / BIN_HOURS);
+    return [{ start: b.start, end: b.end, lo: 0, hi: water < PRECIP_CUTOFF ? 0 : water, label: water < PRECIP_CUTOFF ? '' : formatMmNumber(water), colorLo: c, colorHi: c }];
+  });
+  if (precip.length) chart('precip', 'PRECIPITATION', `${unitLabel('rain')} of water in ${BIN_HOURS} h`, { bins: precip, min: 0, max: Math.max(BIN_HOURS, ...precip.map((b) => b.hi)) * 1.05, empty: `Nothing measured in ${CHART_HOURS} h` });
+
+  box.append(axis(start, end, 0, 0));
+  return box;
 }

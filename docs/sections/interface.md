@@ -4,7 +4,7 @@ Everything around the map that Kaden touches:
 - the top bar, the pin's readout, the sheet and its time scrubber and chart;
 - panels and menus;
 - the detail cards;
-- app settings, the forecast summary window, the theme (light and dark), and
+- app settings, the Summary layer, the theme (light and dark), and
   the credits screen.
 
 Read `docs/working.md` first. It covers the round with Kaden, recorded
@@ -22,7 +22,7 @@ The exact list is `interface` in `docs/sections/sections.json`.
 | Panels (grow panel), the map panel's look, pin and readout, icons, insets | `app/shell/panel.ts`, `map-panel.ts`, `pin.ts`, `icons.ts`, `insets.ts`, `viewport.ts`, `prefs.ts` |
 | Styles | `app/shell/shell.css`, `app/main.css`, `app/fonts/` |
 | App settings, theme, credits | `app/settings/`, `app/theme/`, `app/sources/` |
-| Forecast summary window | `app/summary/` |
+| The Summary layer (its card, and the pin's series every layer shares) | `app/summary/` |
 | Page markup and app icons | `index.html`, `public/icon*` |
 | Browser tests and the shell's reference pictures | `e2e/shell.spec.ts` (and `e2e/shell.spec.ts-snapshots/`), `settings.spec.ts`, `summary.spec.ts`, `details.spec.ts` |
 
@@ -59,13 +59,6 @@ Canada. `data-alerts`, `data-stations`, `data-radar`, `data-air-aqhi` read `outs
 
 ## Ideas waiting
 
-- **The forecast summary window's open questions:**
-  1. Title: "Forecast summary" or "Full forecast"?
-  2. With radar on the map, should opening the window move the time back to
-     the forecast?
-  3. A Play button and model hand-over marks in the window?
-  4. Is "Forecast summary for this point" the right wording for the details
-     button?
 - Any redesign Kaden hands over. The design reference is `design/v8/png` and
   `docs/02-design-spec.md`.
 - Screens with no v8 design use the plainest version built from existing parts

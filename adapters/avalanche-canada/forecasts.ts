@@ -47,7 +47,8 @@ export const source = {
 } as const;
 
 export const areasUrl = (lang = 'en') => `${source.baseUrl}/forecasts/${lang}/areas`;
-export const productsUrl = (lang = 'en') => `${source.baseUrl}/forecasts/${lang}/products`;
+/** The products valid now, or (with a time) the archived products that were valid then, as issued. */
+export const productsUrl = (lang = 'en', at?: Date) => `${source.baseUrl}/forecasts/${lang}/products${at ? `?date=${at.toISOString().replace(/\.\d{3}Z$/, 'Z')}` : ''}`;
 
 const display = (v: unknown) => str(obj(v).display).trim();
 

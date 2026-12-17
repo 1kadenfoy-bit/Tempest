@@ -103,7 +103,7 @@ export interface AppCalls {
   renderReadout(): void;
   scheduleDetails(): void;
   renderDetails(): void;
-  /** Redraw the forecast summary window, when it is open. */
+  /** Redraw the Summary layer's card, while it is shown. */
   refreshSummary(): void;
   rebuildTimeline(): void;
   updateFills(moving?: boolean): Promise<void>;
@@ -116,8 +116,10 @@ export interface AppCalls {
   /** Radar: the cursor steps through the frames ECCC holds. */
   setFrameSteps(): void;
   rememberPin(p: { lng: number; lat: number; name: string | null }): void;
-  /** True when the summary window is open and shows this layer. */
+  /** True when the Summary (or the route card's weather) needs this layer's data. */
   summaryWants(l: LayerSlots): boolean;
+  /** Draw the route card again (its key points' weather came in). */
+  routesRedraw?(): void;
 }
 
 /** Filled in by app/main.ts before anything reads it. */

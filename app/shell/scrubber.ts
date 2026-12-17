@@ -3,7 +3,7 @@
 // fixed needle and now line, the axis labels and the week strip. The layer
 // supplies only its chart drawing and its window summary.
 import { TimeCursor } from '../../core/time/cursor';
-import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, cardRange, dayStart, weekRange } from '../../core/time/window';
+import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, OBSERVED_LOOKBACK, cardRange, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
 import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
 import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
@@ -106,6 +106,36 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       $('hero-chip-text').textContent = hero.chip.text;
       ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
     }
+    const trio = hero?.trio ?? null;
+    $('hero').parentElement!.dataset.trio = String(Boolean(trio));
+    $('hero-trio').replaceChildren(...(trio ?? []).map((x) => {
+      const cell = document.createElement('div');
+      cell.className = 'trio-cell';
+      const label = document.createElement('span');
+      label.className = 'trio-label';
+      label.textContent = x.label;
+      const num = document.createElement('span');
+      num.className = 'trio-number';
+      const v = document.createElement('span');
+      v.className = 'trio-value';
+      v.textContent = x.value;
+      const u = document.createElement('span');
+      u.className = 'trio-unit';
+      u.textContent = x.unit;
+      num.append(v, u);
+      cell.append(label, num);
+      if (x.chip) {
+        const chip = document.createElement('span');
+        chip.className = 'hero-chip';
+        const dot = document.createElement('span');
+        dot.className = 'hero-chip-dot';
+        dot.style.background = x.chip.color;
+        chip.append(dot, x.chip.text);
+        cell.append(chip);
+      }
+      return cell;
+    }));
+    $('hero-mountain').replaceChildren(...(hero?.mountain ? [mountainSvg(hero.mountain)] : []));
     $('hero').dataset.empty = String(!hero);
     // A word in place of a number ("Nothing seen") is set smaller, so it fits beside the facts.
     $('hero').dataset.word = String(Boolean(hero && !/\d/.test(hero.value)));
@@ -123,7 +153,9 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Said even before there is a time line (no run reached yet: "No signal…"; Nov 28).
     $('chart-status').textContent = status;
     if (!t) return;
-    const { start, end } = cardRange(t, chartHours());
+    const look = lookback();
+    chart.style.setProperty('--needle-at', `${look * 100}%`);
+    const { start, end } = cardRange(t, chartHours(), look);
     if (spanHours() !== lastSpan) { lastSpan = spanHours(); onWindowChange?.(lastSpan); }
 
     // The facts beside the big number, or the window's summary for a layer without them.
@@ -137,6 +169,14 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       const v = document.createElement('span');
       v.className = 'hero-fact-value';
       v.textContent = f.value;
+      // Where the wind blows, as a drawn arrow (a text arrow shows as an emoji on the phone; Kaden, Dec 15 2026).
+      if (f.downwind !== undefined) {
+        const a = document.createElement('span');
+        a.className = 'hero-fact-arrow';
+        a.innerHTML = icons['arrow-up'];
+        a.style.transform = `rotate(${f.downwind + 180}deg)`;
+        v.append(' ', a);
+      }
       d.append(l, v);
       return d;
     }));
@@ -208,7 +248,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Axis: midnights and noons inside the window (every 6 h for short windows).
     const axis = $('chart-axis');
     axis.innerHTML = '';
-    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : chartHours() <= 24 ? 6 : chartHours() <= 72 ? 12 : 24;
+    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : chartHours() <= 24 ? 3 : chartHours() <= 72 ? 6 : 12;
     // Ticks line up with the place's midnight and noon, not UTC.
     let first = dayStart(start).getTime();
     while (first < start.getTime()) first += every * H;
@@ -299,6 +339,36 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   cursor.subscribe(schedule);
   addEventListener('resize', schedule);
 
+  /** Where the now line sits in the chart: observed layers look back, forecasts mostly ahead. */
+  function lookback(): number { return layer?.frames ? OBSERVED_LOOKBACK : CARD_LOOKBACK; }
+
+  /**
+   * Any time chart under the main one drags time the same way (Kaden, Dec 15 2026): a sideways
+   * drag moves the cursor; a tap still reaches the chart (a grid cell's value), and up and down
+   * still scroll the card.
+   */
+  function dragTime(el: HTMLElement) {
+    let x0 = 0, i0 = 0, down = false, moved = false;
+    el.style.touchAction = 'pan-y';
+    el.addEventListener('pointerdown', (e) => { down = true; moved = false; x0 = e.clientX; i0 = cursor.index; });
+    el.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dx = e.clientX - x0;
+      if (!moved) {
+        if (Math.abs(dx) < 6) return;
+        moved = true;
+        el.setPointerCapture(e.pointerId);
+        stopPlay();
+      }
+      cursor.setIndex(i0 - dx * (chartHours() / el.clientWidth / stepHours()));
+    });
+    const end = () => { down = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    // A drag is not a tap: the chart's own tap (a cell's value) waits for a still finger.
+    el.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);
+  }
+
   // Drag the chart: the data moves under the fixed needle.
   let dragX = 0;
   let dragIndex = 0;
@@ -376,5 +446,38 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     /** A span set from elsewhere (the forecast summary window): the nearest bar size. */
     setWindowHours(h: number) { const b = binForSpan(h, barCount()); if (b !== binHours()) setBin(b); },
     get binHours() { return binHours(); },
+    /** Where the now line sits (0 left, 1 right), so the card's other charts use the same window. */
+    get lookback() { return lookback(); },
+    dragTime,
   };
+}
+
+/**
+ * The mountain (Avalanche, Kaden, Dec 15 2026, Round 9): three separate bands
+ * with small gaps, alpine on top, each in its issued colour with its rating.
+ */
+function mountainSvg(bands: { text: string; color: string; ink: string }[]): SVGSVGElement {
+  const W = 92, H = 82, gap = 3;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const ys = [0, H * 0.36, H * 0.68, H];
+  const xs = (y: number) => [W / 2 - (y / H) * (W / 2), W / 2 + (y / H) * (W / 2)] as const;
+  bands.slice(0, 3).forEach((b, k) => {
+    const y0 = ys[k]! + (k ? gap / 2 : 0), y1 = ys[k + 1]! - (k < 2 ? gap / 2 : 0);
+    const [a0, b0] = xs(y0), [a1, b1] = xs(y1);
+    const poly = document.createElementNS(ns, 'polygon');
+    poly.setAttribute('points', k ? `${a0},${y0} ${b0},${y0} ${b1},${y1} ${a1},${y1}` : `${W / 2},0 ${b1},${y1} ${a1},${y1}`);
+    poly.setAttribute('fill', b.color);
+    const text = document.createElementNS(ns, 'text');
+    text.setAttribute('x', String(W / 2));
+    text.setAttribute('y', String((y0 + y1) / 2 + (k ? 0 : 6) + 4.5));
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('font-size', '13');
+    text.setAttribute('font-weight', '700');
+    text.setAttribute('fill', b.ink);
+    text.textContent = b.text;
+    svg.append(poly, text);
+  });
+  return svg;
 }

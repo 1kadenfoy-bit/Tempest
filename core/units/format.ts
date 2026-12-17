@@ -288,10 +288,13 @@ export function formatCm(cm: number, u: UnitSystem = current): string {
   return `${formatCmNumber(cm, u)} ${unitLabel('snow', u)}`;
 }
 
-/** Chart axis label: "Fri" at midnight, "12 PM" at noon, else "3 PM". */
+/** Chart axis label: "Fri 18" at midnight (day and date, Kaden Dec 15 2026), "12 PM" at noon, else "3 PM". */
 export function formatAxisTime(d: Date, timeZone: string = zoneNow()): string {
   const { weekday, hour, period } = parts(d, timeZone);
-  if (hour === '12' && period === 'AM') return weekday;
+  if (hour === '12' && period === 'AM') {
+    const day = dtf('en-US', timeZone, { day: 'numeric' }).format(d);
+    return `${weekday} ${day}`;
+  }
   return `${hour} ${period}`;
 }
 

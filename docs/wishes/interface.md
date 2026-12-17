@@ -100,8 +100,25 @@ From Kaden's Round 5 mockups (Design canvas, Dec 15 2026), built into the app th
 47. (Dec 15) **Sun** pulled up shows the sun and moon across the sky (height over the day). **Avalanche** shows the danger table with the days as columns and the bands as rows, in Avalanche Canada's own colours and names, in card down. (Dec 15, second pass) A tap on a region moves the pin there and fills the card with that region's forecast (no window over the map): highlights, each problem's four questions (what elevation, which slopes, chances, expected size) with its comment, terrain and travel advice, confidence, the summaries and the full bulletin link. The map paints each slope in its band's colour (below treeline, treeline, alpine) from zoom 8 and outlines each region in the colour of its highest band; the band heights are approximate and the card says so.
 48. (Dec 15) **The forecast summary** shows one row per layer, for the pin only: the layer's value in a box on the left, its bars to the right on one shared time line.
 
+## Round 9 (Dec 15–17)
+
+From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), built into the app Dec 16–17. Round 9 is the version he asked to build from.
+
+49. (Dec 15) **Chart time axes** have a label every 6 hours, and the day with its date at midnight ("Wed 16"). Temperature bars that meet share their boundary hour, so neighbouring bars overlap rather than float apart. The freezing line's label sits on top of everything in the height grid.
+50. (Dec 15) **The layer menu**: every tile in its own layer's colours (Routes too), a distinct colour per layer, a simple Sun icon, and a **Summary** tile last. Press-and-hold on the map does nothing now; the summary window is gone.
+51. (Dec 15) **The Summary layer**: three big numbers at the top (Temperature, Precipitation with the freezing level under it, Wind), then a section per layer drawn by that layer itself (its value and its own bars; Avalanche its danger table). No chart and no map colours of its own: the grey base map with the pin.
+52. (Dec 15) **Radar** has its own bars, one per radar frame from ECCC's rate at the pin, no bar-size picker; the now line sits near the right with past frames to its left (radar has no forecast). No "no elevation chart" note.
+53. (Dec 15) **Wind**'s direction is drawn as an arrow icon, never a text arrow.
+54. (Dec 15) **Avalanche**: moving the pin or tapping the map never pulls the card up. The danger table shows the past three days as issued (from Avalanche Canada's archive, dimmed) before the forecast days. The mountain at the top right is three separate bands with gaps, the rating inside each. Where two forecast regions meet, each region's colour sits on its own side of the line; band edges are smooth.
+55. (Dec 15) **Routes**: hikes start and end at logical places (car parks, trailheads, lodges, ski areas, campsites, roads). "Reverse direction" sits beside One way / Out and back / Loop. The picked route's card lists its key points as tiles (Temp, Snow, Wind, and Watch only when it matters) with the arrival time; no hint texts. The info line gives resolution and accuracy (heights every 20 m, trail ±5–10 m: distance ±3 %, climb ±10 %, time ±25 %). Towns on the map are warm grey, not purple.
+56. (Dec 15) **Along the route**: every weather layer's card has a bar chart of its value against distance along the route in use, in the layer's chart style, that scrolls sideways on its own (not tied to time). Avalanche shows the danger for the band each stretch lies in, and the ATES rating under it where one is published. With no route picked, the route is the pin up to the nearest peak and down to the valley floor; a picked route replaces it.
+57. (Dec 15) **How it's calculated** on every layer (and Routes and Summary): equations typeset as maths, each symbol named, and the sources cited at the end.
+58. (Dec 15) **The station panel**'s charts look like the layers' own: air as Temperature's bars, wind as Wind's lull-to-gust bars with arrows, precipitation as water per 3 h; all three the same height.
+
 ## Changed
 
+- Rule 46 named the precipitation rows Alpine, Mid, Base until Dec 15, 2026 (Kaden, Round 7: the top row reads Peak).
+- Rule 48 was: "(Dec 15) **The forecast summary** shows one row per layer, for the pin only: the layer's value in a box on the left, its bars to the right on one shared time line." until Dec 16, 2026 (Kaden, Rounds 7–9: Summary is a layer, rule 51).
 - Rule 33 was: "(Dec 3) There is a condition layer called **Map**: it shows just the map data (terrain or satellite, in its own colours), with no weather. It takes the place of an on/off switch for the condition layer." until Dec 12, 2026 (Kaden: the Routes layer is all that's needed, the Map layer is redundant).
 - Rule 4 (Dec 3 wording): "a model chosen by hand starts the chain there where it holds the screen; where it does not, Auto stands in and the top bar says 'HRDPS does not cover this view'", and the model menu listed only the screen's models (ECMWF IFS for precipitation only), until Dec 5 (rules 36 to 40).
 

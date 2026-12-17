@@ -4,7 +4,11 @@
 // never sees the provider: the shell hands it the image's legend and, at the
 // pin, what the cursor's frame shows there.
 import { formatClock, formatCursorTime, formatMinutesAgo, formatRate, formatRateRange, formatSnowRate, formatSnowRateRange } from '../../core/units/format';
-import type { Card, DetailContext, Fact, ImageLegend, LayerSlots, PinData, RadarPoint, Readout, Setting, WindowSummary } from '../contract';
+import type { Bars, Bin, Card, DetailContext, Fact, ImageLegend, LayerSlots, PinData, RadarPoint, Readout, Setting, WindowSummary } from '../contract';
+import { PRECIP_TYPES, precipColour, precipGradient } from '../../core/precip/colours';
+import { formatCmNumber, formatRateNumber } from '../../core/units/format';
+import type { PrecipType } from '../../core/precip/type';
+import { method, sources } from './method';
 
 export type RadarShown = 'type' | 'rain' | 'snow';
 export const DEFAULT_SHOWN: RadarShown = 'type';
@@ -120,8 +124,64 @@ export function radarDetails(ctx: DetailContext): Card[] {
     kind: 'status', icon: 'info', text: 'Radar can miss mountain weather',
     note: 'Beams pass over deep valleys and are blocked by ridges, so “nothing seen” is not proof of dry weather, and low snow can be missed. The grey veil shows only where the radars’ range ends.',
   });
-  cards.push({ kind: 'status', icon: 'info', text: 'No elevation chart', note: 'Radar sees one slice of the sky, not each height.' });
   return cards;
+}
+
+/** Rain, mixed or snow from ECCC's class words ("Light snow", "Freezing rain"), or from the product shown. */
+export function typeOf(p: RadarPoint, shown: RadarShown): PrecipType {
+  if (shown === 'snow') return 'snow';
+  if (shown === 'rain') return 'rain';
+  const k = (p.kind ?? '').toLowerCase();
+  if (k.includes('snow')) return 'snow';
+  if (k.includes('mix') || k.includes('freezing') || k.includes('pellet')) return 'mixed';
+  return 'rain';
+}
+
+/**
+ * One bar per radar frame (6 min), the frames chosen by themselves, no bar size picker (Kaden,
+ * Dec 15 2026): the rate ECCC's rate pixel gives at the pin, coloured by type in the same smooth
+ * colours as Precipitation. A frame not asked yet has no bar.
+ */
+export function radarBars(pin: PinData, start: Date, end: Date, shown: RadarShown): Bars | null {
+  const series = pin.radar?.series ?? [];
+  if (!series.length) return null;
+  const step = STEP_MIN * 60_000;
+  const snow = shown === 'snow';
+  const bins: Bin[] = [];
+  for (const { time, point } of series) {
+    if (time.getTime() < start.getTime() || time.getTime() >= end.getTime()) continue;
+    const b = { start: new Date(time.getTime() - step), end: time };
+    const v = point && point !== 'error' && point.covered !== false && point.amount != null ? (point.detected ? point.amount : 0) : NaN;
+    if (!Number.isFinite(v)) { bins.push({ ...b, lo: NaN, hi: NaN, label: '', colorLo: '', colorHi: '' }); continue; }
+    const c = precipColour(typeOf(point as RadarPoint, shown), v);
+    bins.push({ ...b, lo: 0, hi: v, label: v > 0 ? (snow ? formatCmNumber(v) : formatRateNumber(v)) : '', colorLo: c, colorHi: c });
+  }
+  if (!bins.length) return null;
+  return {
+    bins, min: 0, max: Math.max(1, ...bins.map((x) => (Number.isFinite(x.hi) ? x.hi : 0))) * 1.05,
+    empty: 'Nothing seen through this window',
+    caption: `Each bar: one radar frame (${STEP_MIN} min) · ${snow ? 'cm/h' : 'mm/h'} · colour = type`,
+  };
+}
+
+/** The same rain, mixed and snow colours as Precipitation, smooth (Kaden, Dec 15 2026). */
+export function radarLegend(doc: Document, shown: RadarShown): HTMLElement {
+  const el = doc.createElement('div');
+  el.className = 'legend';
+  for (const t of PRECIP_TYPES) {
+    if (shown === 'rain' && t !== 'rain') continue;
+    if (shown === 'snow' && t !== 'snow') continue;
+    const item = doc.createElement('span');
+    item.className = 'legend-item';
+    item.innerHTML = `<span class="legend-name"></span><span class="legend-bar" style="background: ${precipGradient(t)}"></span>`;
+    item.querySelector('.legend-name')!.textContent = t[0]!.toUpperCase() + t.slice(1);
+    el.append(item);
+  }
+  const range = doc.createElement('span');
+  range.className = 'legend-range';
+  range.textContent = shown === 'snow' ? formatSnowRateRange(0.1, 6) : formatRateRange(0.1, 6);
+  el.append(range);
+  return el;
 }
 
 const settings: Setting[] = [
@@ -130,28 +190,28 @@ const settings: Setting[] = [
 ];
 
 /** The layer's slots. `legendFor` is the image's own legend for what is shown (from its source, through the shell). */
-export function radarLayer(legendFor: (shown: RadarShown) => ImageLegend, shownNow: () => RadarShown): LayerSlots {
-  const typeLegend = legendFor('type');
-  const swatches = typeLegend.kind === 'classes'
-    ? typeLegend.groups.slice(0, 3).map((g) => `linear-gradient(90deg, ${stops(g.colors, true)})`)
-    : [];
+export function radarLayer(shownNow: () => RadarShown): LayerSlots {
+  const swatches = PRECIP_TYPES.map(precipGradient);
   return {
     id: 'radar',
     title: 'Radar',
+    method,
+    methodSources: sources,
     swatches,
     pinNeeds: [],
     saveNeeds: [],
     chartLabel: 'Radar frames from the last 3 hours. Drag to move through them.',
-    legend: (doc) => legendElement(doc, legendFor(shownNow())),
+    legend: (doc) => radarLegend(doc, shownNow()),
+    bars: (pin, start, end) => radarBars(pin, start, end, shownNow()),
     readout: (pin) => radarReadout(pin),
     summary: (pin) => radarSummary(pin),
     drawChart: (ctx, w, h, pin, start, end) => drawFrames(ctx, w, h, pin, start, end),
     details: (ctx) => radarDetails(ctx),
     facts: (pin) => radarFacts(pin),
     inView: () => null,
-    footer: () => ['ECCC radar composite · 1 km · every 6 min · shown in ECCC’s colours', 'Online only: its source does not allow saving'],
+    footer: () => ['ECCC radar composite · 1 km · every 6 min · in the same colours as Precipitation', 'Online only: its source does not allow saving'],
     settings,
-    settingsNote: 'Colours and classes are ECCC’s own, shown as issued. Type names rain, snow, mixed, freezing rain and hail; the rates are ECCC’s estimates from the radar echo.',
+    settingsNote: 'Types and rates are ECCC’s, from the radar echo, drawn in the same rain, mixed and snow colours as Precipitation. Type names rain, snow, mixed, freezing rain and hail; freezing rain shows as mixed.',
     frames: { windowHours: 3, loopHours: 1, stepMinutes: STEP_MIN },
   };
 }

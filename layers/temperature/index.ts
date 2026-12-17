@@ -12,7 +12,10 @@ import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../co
 import { timeBins } from '../../core/time/bins';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView } from './details';
-import { method } from './method';
+import { method, sources } from './method';
+import { stepAt, tempAt, type RouteInUse } from '../../core/routes/weather';
+import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import type { AlongChart } from '../contract';
 
 export { temperatureRenderStyle } from './fill';
 
@@ -212,7 +215,8 @@ function bars(pin: PinData, start: Date, end: Date, binHours: number): Bars | nu
   const v = pinValues(pin);
   if (!v) return null;
   const bins = timeBins(v.times, start, end, binHours).map((b) => {
-    const t = b.idx.map((i) => v.temp[i]!).filter(Number.isFinite);
+    const edge = b.idx.length && b.idx[0]! > 0 && v.times[b.idx[0]! - 1]!.getTime() === b.start.getTime() ? [b.idx[0]! - 1] : [];
+    const t = [...edge, ...b.idx].map((i) => v.temp[i]!).filter(Number.isFinite);
     if (!t.length) return { start: b.start, end: b.end, lo: NaN, hi: NaN, label: '', colorLo: '', colorHi: '' };
     const lo = Math.min(...t), hi = Math.max(...t), avg = t.reduce((a, x) => a + x, 0) / t.length;
     return { start: b.start, end: b.end, lo, hi, avg, label: formatDegrees(avg, false), colorLo: color(lo), colorHi: color(hi) };
@@ -281,6 +285,25 @@ function weekDay(pin: PinData, dayStart: Date, dayEnd: Date): string | null {
   return `${formatDegrees(Math.max(...temps), false)} ${formatDegrees(Math.min(...temps), false)}`;
 }
 
+/** Along the route (Round 9): the air at each point's height when the walker gets there, coldest to warmest per stretch. */
+function along(pin: PinData, route: RouteInUse): AlongChart | null {
+  const s = pin.series;
+  if (!s) return null;
+  const bars = stretches(route).map((x) => {
+    const v = spread(x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? NaN : tempAt(s, i, p.e); }));
+    return { from: x.from, to: x.to, lo: v.lo, hi: v.hi, avg: v.avg, label: Number.isFinite(v.avg) ? formatDegrees(v.avg, false) : '', colorLo: Number.isFinite(v.lo) ? color(v.lo) : '', colorHi: Number.isFinite(v.hi) ? color(v.hi) : '' };
+  });
+  const all = bars.filter((b) => Number.isFinite(b.lo));
+  if (!all.length) return null;
+  const lo = Math.min(...all.map((b) => b.lo)), hi = Math.max(...all.map((b) => b.hi));
+  const pad = Math.max(2, (6 - (hi - lo)) / 2);
+  return {
+    value: `${formatDegrees(lo, false)} to ${formatDegrees(hi, false)}`,
+    bars, min: Math.min(lo - pad, -1), max: Math.max(hi + pad, 1), guide: 0,
+    caption: `Each bar: ${ALONG_BIN_M} m of the route, coldest to warmest spot when you are there · white tick = average`,
+  };
+}
+
 export const temperature: LayerSlots = {
   id: 'temperature',
   title: 'Temperature',
@@ -306,6 +329,7 @@ export const temperature: LayerSlots = {
   summary,
   drawChart,
   bars,
+  along: (pin, route) => along(pin, route),
   hero,
   facts,
   weekDay,
@@ -315,4 +339,5 @@ export const temperature: LayerSlots = {
   settings,
   settingsNote,
   method,
+  methodSources: sources,
 };

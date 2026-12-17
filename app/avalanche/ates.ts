@@ -18,7 +18,7 @@
 import type { Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
 import {
   ATES_BOUNDARY_COLOUR, ATES_CLASSES, ATES_COLOURS, ATES_PATH_COLOUR, ATES_ROUTE_COLOUR, ATES_ZONE_OPACITY, POINT_NAMES,
-  areasInView, atesFeatures, atesLabel, indexAreaAt, pointImage, ratingsIn,
+  areasInView, atesFeatures, setAtesAreasHeld, atesLabel, indexAreaAt, pointImage, ratingsIn,
   type AtesArea, type AtesFeatureProps, type AtesIndex, type AtesIndexArea, type AtesPointKind, type AtesRating,
 } from '../../core/avalanche/ates';
 import { formatWhen } from '../../core/units/format';
@@ -193,6 +193,7 @@ export function setupAtes(map: MapLibreMap, opts: AtesOptions) {
       areas.delete(a.id);
       areas.set(a.id, { area, fetchedAt: got.fetchedAt, kept: got.kept });
       while (areas.size > MAX_IN_MEMORY) areas.delete(areas.keys().next().value!);
+      setAtesAreasHeld([...areas.values()].map((x) => x.area));
       failed.delete(a.id);
       drawAreas();
       // The icons follow; the zones do not wait for them.

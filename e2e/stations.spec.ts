@@ -106,7 +106,11 @@ test('weather stations: switch on, markers with measured values, tap one for its
     await expect(panel.locator('.station-source')).toContainText('Environment and Climate Change Canada');
   }
   await expect(panel.locator('.station-panel')).toHaveAttribute('data-series', 'ready', { timeout: 30_000 });
-  await expect(panel.locator('canvas.station-chart')).toBeVisible();
+  // Kaden, Dec 15 2026 (Rounds 7–9): three charts in the layers' style (air, wind, precipitation), all the same height.
+  await expect(panel.locator('canvas.station-chart').first()).toBeVisible();
+  const heights = await panel.locator('canvas.station-chart').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().height)));
+  expect(heights.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(heights).size).toBe(1);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/station.png` });
   // Kaden's weather rule 1 (Dec 3): the panel stands on the bottom edge wherever

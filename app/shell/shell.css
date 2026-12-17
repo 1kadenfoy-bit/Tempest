@@ -447,7 +447,7 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
   background: var(--chip); box-shadow: inset 0 0 0 1.5px var(--stroke-strong);
   isolation: isolate;
 }
-.layer-tile-icon::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--panel); opacity: 0.32; z-index: -1; }
+.layer-tile-icon::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--panel); opacity: 0.12; z-index: -1; }
 .layer-tile-icon svg { filter: var(--shadow-icon); }
 .layer-tile-name { min-width: 0; font: 600 13px var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -777,6 +777,14 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .method-terms { display: grid; grid-template-columns: minmax(44px, max-content) 1fr; column-gap: 12px; row-gap: 4px; margin: 0; }
 .method-terms dt { font: 500 14px var(--font-display); line-height: 18px; white-space: nowrap; }
 .method-terms dd { margin: 0; font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
+/* Typeset equations (KaTeX): a long one scrolls sideways inside its panel. */
+.method-eq:has(.katex) { padding-left: 0; text-indent: 0; overflow-x: auto; overflow-y: hidden; }
+.method-eq .katex-display { margin: 2px 0; text-align: left; }
+.method-eq .katex-display > .katex { text-align: left; }
+.method-eq .katex { font-size: 1.05em; }
+.method-terms dt .katex { font-size: 1em; }
+.method-sources ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.method-sources li { font: var(--type-secondary); color: var(--ink-2); line-height: 18px; }
 
 /* ---- The card (Kaden's Round 5 board, Dec 15 2026) ----
    Card down is exactly the top of card up: time, place with the bar size,
@@ -806,7 +814,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 /* The two facts beside the number: a small label over its value, divided from it by a line. */
 .facts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .hero:not([data-empty='true']) + .facts { padding-left: 14px; border-left: 1px solid var(--stroke); }
-.facts:empty, .facts:not(:empty) + .window-summary { display: none; }
+.facts:empty, .facts:not(:empty) ~ .window-summary { display: none; }
 .hero-fact { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .hero-fact-label { font: 400 11px var(--font-body); line-height: 14px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-fact-value { font: 600 16px var(--font-display); line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -857,6 +865,12 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .danger-cell b { font: 600 13px var(--font-display); }
 .danger-cell.current { opacity: 1; outline: 2px solid var(--ink); outline-offset: -2px; }
 .danger-name { font: 600 10px var(--font-body); overflow: hidden; text-overflow: ellipsis; }
+.danger-cell.past { opacity: 0.72; }
+.danger-cell.current { opacity: 1; }
+.danger-table .first-forecast { margin-left: 6px; }
+.danger-span { font: 500 10px var(--font-body); letter-spacing: 0.4px; color: var(--ink-3); text-align: center; padding-top: 2px; }
+.hero-mountain { flex: 0 0 auto; align-self: flex-start; margin-left: auto; }
+.hero-mountain:empty { display: none; }
 
 /* Avalanche cards (Round 5, Kaden, Dec 15 2026): laid out like Avalanche Canada's forecast page. */
 .danger-note { font: var(--type-caption); color: var(--ink-2); }
@@ -883,3 +897,35 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 /* Card up's parts sit on the sheet as sections, as on the Round 5 board; boxes stay for issued text and notes. */
 .details > .card-sum, .details > .card-grid, .details > .card-height-bars, .details > .card-sky { background: none; padding: 0; }
 .legend-row[hidden] { display: none; }
+
+/* The wind's direction beside "From": a drawn arrow, turned to where the wind blows (Kaden, Dec 15 2026). */
+.hero-fact-arrow { display: inline-flex; vertical-align: -2px; }
+
+/* The Summary's sections (Kaden, Dec 15 2026, Round 8): each layer's name and value over its own chart. */
+.layer-section { display: flex; flex-direction: column; gap: 6px; }
+.layer-section-title { display: inline-flex; align-items: center; gap: 6px; }
+.layer-section-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.layer-section-value { font: 600 13px var(--font-body); color: var(--ink); }
+.layer-section-chart { width: 100%; display: block; }
+.layer-section-status { font: var(--type-caption); color: var(--ink-2); padding: 18px 0; text-align: center; }
+.layer-section .card-danger { background: none; padding: 0; }
+.card-peek .layer-section { background: none; padding: 0; }
+/* Three big numbers in place of one (Summary). */
+.hero-trio { display: none; flex: 1 1 auto; gap: 6px; }
+.window-row[data-trio='true'] .hero-trio { display: flex; }
+.window-row[data-trio='true'] > :not(.hero-trio) { display: none; }
+.trio-cell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.trio-label { font: var(--type-caption); color: var(--ink-2); }
+.trio-number { display: flex; align-items: baseline; gap: 3px; }
+.trio-value { font: 600 40px/40px var(--font-display); letter-spacing: -1px; color: var(--ink); }
+.trio-unit { font: 500 15px var(--font-display); color: var(--ink-2); }
+.trio-cell .hero-chip { align-self: flex-start; height: 24px; padding: 0 6px; gap: 4px; font-size: 11px; text-overflow: ellipsis; }
+.trio-cell .hero-chip-dot { width: 6px; height: 6px; }
+
+/* Along the route (Kaden, Dec 15 2026, Round 9): scrolls sideways on its own. */
+.along-route { display: flex; flex-direction: column; gap: 6px; }
+.along-value { font: 600 13px var(--font-body); color: var(--ink); }
+.along-sub { font: var(--type-caption); color: var(--ink-2); }
+.along-scroll { overflow-x: auto; overflow-y: hidden; touch-action: pan-x; border-radius: 10px; background: var(--card); scrollbar-width: thin; }
+.along-canvas { display: block; }
+.along-row-label { font: var(--type-caption); color: var(--ink-2); }

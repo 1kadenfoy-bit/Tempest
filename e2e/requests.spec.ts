@@ -157,16 +157,12 @@ test('a normal session, then an hour untouched, stays within each server’s bud
   await page.click('#now-button');
   await calm(page, c);
 
-  // Press-and-hold: the summary, with the pin moved where the recording has
-  // no point forecast (the service refuses there).
+  // The Summary layer (Kaden, Dec 15 2026, Round 9: it replaced press-and-hold and
+  // the summary window), with the pin moved where the recording has no point
+  // forecast (the service refuses there).
   c.phase = 'summary';
-  await page.mouse.move(200, 300);
-  await page.mouse.down();
-  await page.waitForTimeout(800);
-  await page.mouse.up();
-  await expect(page.getByRole('dialog', { name: 'Forecast summary' })).toBeVisible();
-  await calm(page, c);
-  await page.keyboard.press('Escape');
+  await page.mouse.click(200, 300);
+  await pickLayer(page, 'Summary');
   await calm(page, c);
   // Temperature at that pin: nothing can come while the service refuses (Nov 27).
   await pickLayer(page, 'Temperature');

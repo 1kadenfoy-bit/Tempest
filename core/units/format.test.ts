@@ -32,7 +32,7 @@ describe('amounts and labels', () => {
   });
   it('labels the chart axis and week days in BC time', () => {
     // 07:00 UTC is midnight in BC (UTC-7).
-    expect(formatAxisTime(new Date('2026-11-14T07:00:00Z'))).toBe('Sat');
+    expect(formatAxisTime(new Date('2026-11-14T07:00:00Z'))).toBe('Sat 14'); // Kaden, Dec 15 2026 (Round 9 comment): the date at each midnight
     expect(formatAxisTime(new Date('2026-11-14T19:00:00Z'))).toBe('12 PM');
     const today = new Date('2026-11-15T20:00:00Z');
     expect(formatDayLabel(new Date('2026-11-15T10:00:00Z'), today)).toBe('Today');

@@ -12,7 +12,11 @@ import { precipDetails, precipFooter, precipInView, settings, settingsNote } fro
 import type { Bars, Fact, Hero, LayerSlots, PinData } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { observedAt, withObserved, type Observed } from './observed';
-import { precipGradient, precipRamp, PRECIP_TYPES } from './fill';
+import { precipColour, precipGradient, precipRamp, PRECIP_TYPES } from '../../core/precip/colours';
+import { fallAt, stepsAround, type RouteInUse } from '../../core/routes/weather';
+import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import type { AlongChart } from '../contract';
+import { method, sources } from './method';
 
 export { precipDrawField, precipRenderStyle } from './fill';
 
@@ -126,7 +130,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   }
 }
 
-const rgb = (t: PrecipType, rate: number) => { const [r, g, b] = rampColor(precipRamp(t), Math.max(PRECIP_CUTOFF, rate)); return `rgb(${r},${g},${b})`; };
+const rgb = precipColour;
 
 /**
  * The card's bars (Round 5): what falls in each bar, as water, coloured by
@@ -207,7 +211,43 @@ export function legend(doc: Document): HTMLElement {
 const gradient = precipGradient;
 
 /** The layer's slots, as the shell asks for them (layers/contract.ts). */
+/**
+ * Along the route (Round 9): what falls at each point's height in the 3 hours
+ * around when the walker is there, the most on each stretch; snow in cm, rain
+ * and mixed in mm, coloured by type.
+ */
+function along(pin: PinData, route: RouteInUse): AlongChart | null {
+  const s = pin.series;
+  if (!s) return null;
+  let snowFrom: number | null = null;
+  const bars = stretches(route).map((x) => {
+    let best = { amount: 0, mm: 0, type: 'rain' as PrecipType, label: '' };
+    for (const p of x.points) {
+      let snowCm = 0, rainMm = 0, mm = 0, share = 0, n = 0;
+      for (const k of stepsAround(s, p.t, 3)) {
+        const f = fallAt(s, k, p.e);
+        if (!Number.isFinite(f.mm)) continue;
+        snowCm += f.snowCm; rainMm += f.rainMm; mm += f.mm; share += f.share; n++;
+      }
+      const type = typeFromShare(n ? share / n : 0);
+      const amount = type === 'snow' ? snowCm : mm;
+      if (type === 'snow' && mm >= PRECIP_CUTOFF && (snowFrom === null || p.e < snowFrom)) snowFrom = p.e;
+      if (amount > best.amount) best = { amount, mm, type, label: type === 'snow' ? formatCmNumber(snowCm) : formatMmNumber(rainMm + (type === 'mixed' ? snowCm / 10 : 0)) };
+    }
+    const c = best.mm >= PRECIP_CUTOFF ? rgb(best.type, best.mm / 3) : '';
+    return { from: x.from, to: x.to, lo: 0, hi: best.mm >= PRECIP_CUTOFF ? best.amount : 0, label: best.mm >= PRECIP_CUTOFF ? best.label : '', colorLo: c, colorHi: c };
+  });
+  const top = Math.max(...bars.map((b) => b.hi));
+  return {
+    value: top <= 0 ? 'Dry along the route' : snowFrom !== null ? `snow above ${formatElevation(Math.round(snowFrom / 50) * 50)}` : 'rain',
+    bars, min: 0, max: Math.max(2, top * 1.15),
+    caption: `Each bar: the most that falls on ${ALONG_BIN_M} m of the route in the 3 h around when you are there · snow cm, rain mm · colour = type`,
+  };
+}
+
 export const precipitation: LayerSlots = {
+  method,
+  methodSources: sources,
   id,
   title,
   swatches: PRECIP_TYPES.map(gradient),
@@ -230,6 +270,7 @@ export const precipitation: LayerSlots = {
     beforeNote: pin.observed?.some((o) => o.end > start && o.end.getTime() - o.hours * 3_600_000 < cursor.getTime()) ? 'observed' : undefined,
   }),
   drawChart: (ctx, w, h, pin, start, end) => drawChart(ctx, w, h, pin.series, start, end, Math.max(0, pin.elevation ?? 0), pin.observed),
+  along: (pin, route) => along(pin, route),
   bars: (pin, start, end, binHours, set) => bars(pin, start, end, binHours, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
   hero: (pin, i, set) => hero(pin, i, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
   facts: (pin, i, _start, _end, set) => facts(pin, i, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),

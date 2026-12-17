@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { joinTrail, joinTrails, lineLength, metres, simplifyLine, wayAlong, wayBack, type LngLat } from './join';
-import { grades, hoursAlong, keyPoints, legHours, resample, routeSamples, shapeOf, slopeAt, smooth, streamCrossings, totals, type Sample } from './route';
+import { grades, hoursAlong, keyPoints, legHours, toblerKmh, resample, routeSamples, shapeOf, slopeAt, smooth, streamCrossings, totals, type Sample } from './route';
 
 /** A point `east` and `north` metres from a base point near Whistler. */
 const at = (east: number, north: number): LngLat => [-123 + east / (111_320 * Math.cos((50 * Math.PI) / 180)), 50 + north / 111_320];
@@ -184,8 +184,14 @@ describe('slope along the route', () => {
 });
 
 describe('pace', () => {
-  it('hikes 4 km/h plus 1 hour per 600 m up', () => {
-    expect(legHours('hike', 8, 600, 0)).toBeCloseTo(3);
+  // Kaden, Dec 15 2026 (Round 9): hiking times use Tobler's hiking function, in place of 4 km/h plus 1 h per 600 m up.
+  it('hikes at Tobler’s speed: about 5 km/h on the flat, fastest on a gentle descent, slow on steep ground either way', () => {
+    expect(toblerKmh(0)).toBeCloseTo(5.04, 2);
+    expect(toblerKmh(-0.05)).toBeCloseTo(6);
+    expect(legHours('hike', 1, 0, 0)).toBeCloseTo(1 / 5.036, 3);
+    // 1 km rising 150 m (15 %): 6·e^(−0.7) ≈ 2.98 km/h.
+    expect(legHours('hike', 1, 150, 0)).toBeCloseTo(1 / (6 * Math.exp(-0.7)), 4);
+    expect(legHours('hike', 1, 0, 300)).toBeGreaterThan(legHours('hike', 1, 0, 50));
   });
 
   it('ski tours by Munter: 4 units an hour up, 10 down', () => {
@@ -196,7 +202,7 @@ describe('pace', () => {
   it('adds up the time along the route, slower when relaxed', () => {
     const s: Sample[] = [0, 1, 2].map((k) => ({ lng: 0, lat: 0, d: k * 2000, e: 1000 + k * 300, s: 0 }));
     const moderate = hoursAlong(s, 'hike', 'moderate');
-    expect(moderate[2]).toBeCloseTo(4 / 4 + 600 / 600);
+    expect(moderate[2]).toBeCloseTo(legHours('hike', 2, 300, 0) * 2);
     expect(hoursAlong(s, 'hike', 'relaxed')[2]).toBeCloseTo(moderate[2]! * 1.25);
     expect(hoursAlong(s, 'hike', 'fast')[2]).toBeCloseTo(moderate[2]! * 0.8);
   });

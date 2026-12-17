@@ -18,6 +18,7 @@ import { precipitation } from '../layers/precipitation';
 import { temperature } from '../layers/temperature';
 import { wind } from '../layers/wind';
 import { avalanche, setAvalancheCursor } from '../layers/avalanche';
+import { dayStart } from '../core/time/window';
 import { setAvalanchePin } from '../core/avalanche/danger';
 import { airQuality } from '../layers/air-quality';
 import { sun } from '../layers/sun';
@@ -61,7 +62,13 @@ import { setupSun } from './sun/sun';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
 import { features } from './shell/feature-switches';
-import { consumeLongPressClick, loadSummarySeries, refreshSummary, setupSummary, summaryWants } from './summary/wiring';
+import { loadSummarySeries, refreshSummary, summaryPin, summaryWants } from './summary/wiring';
+import { sunAltitude } from '../core/sun/astro';
+import { bandAtHeight, bandHeightsAt } from '../core/avalanche/slopes';
+import { bulletinAt, dayAt, historyOf, LEVELS } from '../core/avalanche/danger';
+import { stepAt } from '../core/routes/weather';
+import { updateFallbackRoute } from './routes/default-route';
+import { setSummaryCursor, summaryLayer } from './summary/layer';
 
 // The ?perf test mode (Performance section): loaded only with ?perf in the address.
 if (new URLSearchParams(location.search).has('perf')) void import('./perf').then((m) => m.startPerf(S));
@@ -112,7 +119,9 @@ await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
 // Routes first: the map in its own colours with its trails, no weather. It took the
 // Map layer's place on Dec 12, 2026 (Kaden: "map is redundant").
+// Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
 const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality, sun];
+LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names; a phone that last showed the Map layer opens on Routes. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id) ?? (id === MAP_LAYER_ID ? routesLayer : precipitation);
 /** The map's look for a layer: its own colours under a layer of the map only (Routes), grey under the weather. */
@@ -188,6 +197,12 @@ showLayer();
 function renderReadout() {
   // The avalanche layer needs no model run: until the time line is built, it reads now.
   setAvalancheCursor(S.cursor.time ?? new Date());
+  // The time dragged back before today: the past bulletins, as issued.
+  if (S.active.id === 'avalanche' && S.cursor.time && S.cursor.time.getTime() < dayStart(new Date()).getTime()) S.avy?.history();
+  setSummaryCursor(S.cursor.time ?? null);
+  // The route the "Along the route" charts read when none is picked: pin, nearest peak, valley floor.
+  const pinNow = S.pin?.get();
+  void updateFallbackRoute(pinNow ? { lng: pinNow.lng, lat: pinNow.lat, elevation: pinNow.elevation } : null, S.cursor.time ?? new Date(), () => scheduleDetails());
   S.air.setCursor(S.cursor.time ?? null);
   S.sun.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
@@ -223,8 +238,8 @@ S.avy = setupAvalanche(S.map, {
   settings: () => settingsFor(avalanche),
   onData: () => { renderReadout(); renderRunAge(); S.scrubber.refresh(); refreshSummary(); },
   onLegend: () => { if (S.active.id === 'avalanche') renderLegend(); },
-  // A tapped region's forecast fills the card (Kaden, Dec 15 2026).
-  onRegion: () => { S.sheet?.set('up'); renderDetails(); },
+  // A tapped region's forecast fills the card, which stays where it is (Kaden, Dec 15 2026).
+  onRegion: () => { renderDetails(); },
 });
 // The top bar's buttons and menus, and the avalanche terrain ratings' quick switch.
 setupTopBar();
@@ -293,17 +308,31 @@ const routesPart = setupRoutes({
   // Which points the route card marks, switched on the card itself; remembered with the layer's settings.
   points: () => S.prefs.layerSettings[routesLayer.id] ?? {},
   setPoints: (on) => { S.prefs.layerSettings[routesLayer.id] = { ...(S.prefs.layerSettings[routesLayer.id] ?? {}), ...on }; savePrefs(S.prefs); },
+  // Each key point's weather (Kaden, Dec 15 2026): from the pin's model column, read for the route card.
+  weather: () => {
+    const pin = summaryPin();
+    if (!pin.series) return null;
+    return { series: pin.series, ground: pin.ground?.[pin.series.label.model] ?? Math.max(0, pin.elevation ?? 0) };
+  },
+  watch: (lng, lat, z, t) => {
+    const here = bulletinAt(lng, lat);
+    const day = here?.bulletin ? dayAt(here.bulletin, t, historyOf(here.bulletin.areaId)) : null;
+    const band = bandAtHeight(bandHeightsAt(lat, lng), z);
+    const danger = day?.kind === 'day' ? LEVELS[day.day.ratings[band].value] ?? null : day?.kind === 'seasonal' ? LEVELS[day.rating.value] ?? null : null;
+    const s = summaryPin().series;
+    const i = s ? stepAt(s, t) : -1;
+    const depth = s && i >= 0 ? s.values.snow_depth?.[i] : undefined;
+    // Civil darkness: the sun 6° below the horizon.
+    return { dark: sunAltitude(t, lat, lng) < -6, danger, snowLying: depth !== undefined && depth >= 0.05 };
+  },
 });
+app.routesRedraw = () => routesPart.redraw();
 onTimeZoneChange(() => routesPart.redraw());
 
-// The forecast summary window and press-and-hold (app/summary).
-setupSummary();
 // The locate button, the place line and the map panel (app/map).
 setupMapControls();
 
 S.map.on('click', (e) => {
-  // The lift that ends a press-and-hold is not a tap (the summary window is opening).
-  if (consumeLongPressClick()) return;
   // While an area is chosen for saving, a finger on the map traces it: no pin moves.
   if (document.body.dataset.saving === 'true') return;
   // A tap on a weather station opens it; the pin stays.
@@ -333,7 +362,7 @@ setupSearch($('search-button') as HTMLButtonElement, {
 });
 
 // Sheet: the details are drawn when it is pulled up, and kept fresh while it is.
-S.sheet = setupSheet($('sheet'), $('sheet-handle'), (st) => { if (st === 'up') renderDetails(); });
+S.sheet = setupSheet($('sheet'), $('sheet-handle'), (st) => { if (st === 'up') { renderDetails(); if (S.active?.combines) void loadSummarySeries(); if (S.active?.id === 'avalanche') S.avy.history(); } });
 $('sheet').addEventListener('sheet-drag-start', () => renderDetails());
 
 /** Change one of a layer's settings (remembered between sessions) and redraw what depends on it. */
@@ -380,6 +409,7 @@ function setActive(l: LayerSlots) {
   void loadPinGround();
   S.scrubber.setStatus('');
   void loadRadarFrames();
+  if (l.combines || l.ownCard) void loadSummarySeries();
 }
 
 /** Units changed in app settings: every number on screen is formatted again. */

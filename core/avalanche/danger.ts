@@ -170,6 +170,21 @@ export function seasonal(b: Bulletin): Rating | null {
   return all.every((r) => r.value === first.value) ? first : null;
 }
 
+/**
+ * Past days for a region, each taken as issued from the bulletin that was
+ * valid on that day (the archive's answer for that date). Kept only for days
+ * before the current bulletin's first day, oldest first, at most `keep`.
+ */
+export function pastDays(current: Bulletin, archived: { date: string; bulletin: Bulletin | null | undefined }[], keep = 3): BulletinDay[] {
+  const first = current.days[0]?.date ?? '9999';
+  const byDate = new Map<string, BulletinDay>();
+  for (const { date, bulletin } of archived) {
+    const day = bulletin?.days.find((d) => d.date === date);
+    if (day && day.date < first && !byDate.has(day.date)) byDate.set(day.date, day);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-keep);
+}
+
 /** What a bulletin says for the time t. */
 export type DayAt =
   | { kind: 'day'; day: BulletinDay; index: number }
@@ -183,10 +198,13 @@ export type DayAt =
  * bulletin applies from its issue time to its expiry, as Avalanche Canada's
  * own map shows it. Anything else is "No forecast": there is no fourth day.
  */
-export function dayAt(b: Bulletin, t: Date): DayAt {
+export function dayAt(b: Bulletin, t: Date, past: readonly BulletinDay[] = []): DayAt {
   const date = localDate(t, b.timeZone);
   const index = b.days.findIndex((d) => d.date === date);
   if (index >= 0) return { kind: 'day', day: b.days[index]!, index };
+  // A past day, as it was issued then (Kaden, Dec 15 2026: history in the card).
+  const old = past.find((d) => d.date === date);
+  if (old) return { kind: 'day', day: old, index: -1 };
   const s = seasonal(b);
   if (s && t >= b.issued && t <= b.validUntil) return { kind: 'seasonal', rating: s };
   return { kind: 'none' };
@@ -208,17 +226,17 @@ export function ratingFor(r: Record<Band, Rating>, choice: BandChoice): { rating
 }
 
 /** What the map and readout show for a bulletin at t: a rating, or no forecast. */
-export function shownAt(b: Bulletin, t: Date, choice: BandChoice): { rating: Rating; band: Band | null } | null {
-  const d = dayAt(b, t);
+export function shownAt(b: Bulletin, t: Date, choice: BandChoice, past: readonly BulletinDay[] = []): { rating: Rating; band: Band | null } | null {
+  const d = dayAt(b, t, past);
   if (d.kind === 'none') return null;
   if (d.kind === 'seasonal') return { rating: d.rating, band: null };
   return ratingFor(d.day.ratings, choice);
 }
 
 /** The value the map's colour lookup reads for a region ("none" past the issued days). */
-export function mapValue(b: Bulletin | undefined, t: Date, choice: BandChoice): DangerValue | 'none' {
+export function mapValue(b: Bulletin | undefined, t: Date, choice: BandChoice, past: readonly BulletinDay[] = []): DangerValue | 'none' {
   if (!b) return 'none';
-  return shownAt(b, t, choice)?.rating.value ?? 'none';
+  return shownAt(b, t, choice, past)?.rating.value ?? 'none';
 }
 
 // ---- Point in region ---------------------------------------------------------
@@ -250,6 +268,8 @@ export interface AvalancheData {
   fetchedAt: Date;
   /** Where they come from, for the footer ("Avalanche Canada"). */
   source: string;
+  /** Past days by region (area id), as issued on each day; empty until the archive has answered. */
+  history?: Map<string, BulletinDay[]> | undefined;
 }
 
 let held: AvalancheData | null = null;
@@ -266,6 +286,11 @@ export function avalancheOutside(): boolean { return outside; }
 let pinAt: { lon: number; lat: number } | null = null;
 export function setAvalanchePin(lon: number, lat: number): void { pinAt = { lon, lat }; }
 export function avalanchePin(): { lon: number; lat: number } | null { return pinAt; }
+
+/** A region's past days, as issued (none until the archive has answered). */
+export function historyOf(areaId: string, d: AvalancheData | null = held): BulletinDay[] {
+  return d?.history?.get(areaId) ?? [];
+}
 
 /** The region and bulletin at a point, from what the app holds. */
 export function bulletinAt(lon: number, lat: number, d: AvalancheData | null = held): { region: ForecastRegion; bulletin: Bulletin | null } | null {
