@@ -192,7 +192,7 @@ session before the fix did not end on Temperature):
 | Open-Meteo map files (pieces and sizes) | 7,810 to 8,191 | 5,425 to 5,808 | 1,927 to 2,168 | 0 | 2,800 |
 | Open-Meteo map files (each model's newest run) | 35 | 30 | 5 | 0 | 6 |
 | ECCC (radar, smoke, observed rain, AQHI, alerts) | 211 | 0 | 201 | 0 | 260 |
-| Avalanche Canada | 3 | 0 | 3 | 0 | 5 |
+| Avalanche Canada | 3 | 0 | 3 | 0 | 5 (8 from Dec 18, Kaden: conditions reports, fatal incidents, warned areas) |
 | BC (fires) | 2 | 0 | 2 | 0 | 4 |
 
 **The same request asked twice.** Before: answered requests asked again

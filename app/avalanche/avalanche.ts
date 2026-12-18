@@ -244,16 +244,16 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /**
    * Special Public Avalanche Warnings (Dec 18, 2026): the warned areas, drawn
    * with Avalanche Canada's red outline, and the warning's expiry. Asked with
-   * the bulletins (two small answers), kept for use without signal.
+   * the bulletins (one small answer; the warning too while one is in effect),
+   * kept for use without signal.
    */
   async function loadWarnings(): Promise<void> {
     try {
-      const [a, p] = await Promise.all([
-        online() ? fetchKept(spawAreasUrl(), 'avalanche-spaw-areas') : keptAnswer('avalanche-spaw-areas'),
-        online() ? fetchKept(spawProductsUrl(), 'avalanche-spaw-products') : keptAnswer('avalanche-spaw-products'),
-      ]);
+      const a = online() ? await fetchKept(spawAreasUrl(), 'avalanche-spaw-areas') : await keptAnswer('avalanche-spaw-areas');
       if (!a) return;
       const areas: ForecastRegion[] = parseSpawAreas(a.json).map((x) => ({ id: x.id, geometry: x.geometry, bbox: bboxOf(x.geometry) }));
+      // The warning itself (for its expiry) is asked only while an area is warned: most days none is.
+      const p = !areas.length ? null : online() ? await fetchKept(spawProductsUrl(), 'avalanche-spaw-products') : await keptAnswer('avalanche-spaw-products');
       warned = { areas, expiry: p ? spawExpiry(p.json) : null };
       publish();
       const src = map.getSource('avy-spaw') as maplibregl.GeoJSONSource | undefined;
