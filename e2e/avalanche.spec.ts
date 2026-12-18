@@ -166,8 +166,23 @@ test('avalanche: regions coloured as issued, region forecast, report with photos
   await page.screenshot({ path: `${SHOTS}/photo.png` });
   await expect(photo.locator('img')).toHaveAttribute('src', /c_limit,w_\d+,q_auto/);
   expect(await photo.locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  // Kaden, Dec 18 2026: "when I click photos I want to be able to swipe between photos".
+  const view = (await page.locator('.avy-photo-view').boundingBox())!;
+  const swipe = async (from: number, to: number) => {
+    await page.mouse.move(view.x + view.width * from, view.y + view.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(view.x + view.width * to, view.y + view.height / 2, { steps: 5 });
+    await page.mouse.up();
+  };
+  await swipe(0.8, 0.2);
+  await expect(page.getByRole('dialog', { name: 'Photo 2 of 8' })).toBeVisible();
+  await expect(page.locator('.avy-photo-caption')).toContainText('2 / 8');
+  await swipe(0.2, 0.8);
+  await expect(page.getByRole('dialog', { name: 'Photo 1 of 8' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('dialog', { name: 'Photo 2 of 8' })).toBeVisible();
   await page.getByRole('button', { name: 'Close photo' }).click();
-  await expect(photo).toBeHidden();
+  await expect(page.locator('.avy-photo-view')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

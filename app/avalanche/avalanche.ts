@@ -358,12 +358,12 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
 
   // ---- A field report -------------------------------------------------------
 
-  function openPhoto(r: FieldReport, i: number) {
-    const img = r.images[i];
-    if (!img) return;
+  /** A report's photo, full screen; swipe sideways (or the arrow keys) for the next or previous one (Kaden, Dec 18 2026). */
+  function openPhoto(r: FieldReport, first: number) {
+    if (!r.images[first]) return;
+    let i = first;
     const box = el('div', 'avy-photo-view');
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', `Photo ${i + 1} of ${r.images.length}`);
     const close = el('button', 'avy-photo-close');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close photo');
@@ -371,15 +371,49 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     const pic = el('img', 'avy-photo-large');
     pic.crossOrigin = 'anonymous';
     pic.decoding = 'async';
-    // Sized for the phone's screen, not the 2000 px original.
-    pic.src = photoAt(img.url, Math.min(1600, Math.round(window.innerWidth * (window.devicePixelRatio || 1))));
-    pic.alt = `Photo ${i + 1} from “${r.title}”`;
-    const cap = el('span', 'avy-photo-caption', `${i + 1} / ${r.images.length} · ${r.author ?? 'MIN user'}`);
+    pic.draggable = false;
+    const cap = el('span', 'avy-photo-caption');
+    const show = (k: number) => {
+      const img = r.images[k];
+      if (!img) return;
+      i = k;
+      box.setAttribute('aria-label', `Photo ${i + 1} of ${r.images.length}`);
+      // Sized for the phone's screen, not the 2000 px original.
+      pic.src = photoAt(img.url, Math.min(1600, Math.round(window.innerWidth * (window.devicePixelRatio || 1))));
+      pic.alt = `Photo ${i + 1} from “${r.title}”`;
+      cap.textContent = `${i + 1} / ${r.images.length} · ${r.author ?? 'MIN user'}`;
+    };
+    show(first);
     box.append(pic, cap, close);
     const done = () => { box.remove(); document.removeEventListener('keydown', key, true); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); done(); }
+      if (e.key === 'ArrowRight') { e.stopPropagation(); show(Math.min(r.images.length - 1, i + 1)); }
+      if (e.key === 'ArrowLeft') { e.stopPropagation(); show(Math.max(0, i - 1)); }
+    };
     close.addEventListener('click', done);
-    box.addEventListener('click', (e) => { if (e.target === box) done(); });
+    // A sideways swipe: the photo follows the finger, then the next (or previous) one comes in.
+    let x0: number | null = null, moved = false;
+    box.style.touchAction = 'pan-y';
+    box.addEventListener('pointerdown', (e) => { if (e.target === close || close.contains(e.target as Node)) return; x0 = e.clientX; moved = false; });
+    box.addEventListener('pointermove', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      if (Math.abs(dx) > 8) moved = true;
+      pic.style.transform = `translateX(${dx}px)`;
+    });
+    const end = (e: PointerEvent) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      x0 = null;
+      pic.style.transform = '';
+      if (dx < -40) show(Math.min(r.images.length - 1, i + 1));
+      else if (dx > 40) show(Math.max(0, i - 1));
+    };
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', () => { x0 = null; pic.style.transform = ''; });
+    // A tap on the dark around the photo closes it; the end of a swipe does not.
+    box.addEventListener('click', (e) => { if (e.target === box && !moved) done(); moved = false; });
     document.addEventListener('keydown', key, true);
     document.body.append(box);
     close.focus();
