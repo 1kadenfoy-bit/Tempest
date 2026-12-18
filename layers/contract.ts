@@ -398,6 +398,10 @@ export type Card =
       size: { min: string; max: string } | null;
       /** The comment, as the issuer's HTML. */
       html: string;
+      /** The issuer's likelihood scale, most likely first; Avalanche Canada's when not given. */
+      likelihoodScale?: { value: string; word: string }[];
+      /** The issuer's size scale, largest first; Avalanche Canada's when not given. */
+      sizeScale?: { n: number; word: string }[];
     }
   | {
       /** The issuer's own words: HTML, or a list of lines, shown as issued. */

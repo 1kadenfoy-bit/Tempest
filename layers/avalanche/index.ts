@@ -4,10 +4,10 @@
 // issuer's: nothing here re-scores, recolours or summarises them. There is no
 // v8 design for this layer; it is built from the template's existing parts.
 import {
-  BANDS, BAND_NAMES, DANGER_COLOURS, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, ratingLabel, shownAt, titleParts,
+  BANDS, DANGER_COLOURS, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, ratingLabel, shownAt, titleParts,
   type Band, type BandChoice, type Bulletin, type BulletinDay, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
-import { bandAtHeight, bandHeightsAt } from '../../core/avalanche/slopes';
+import { bandAtHeight, bandHeightsAt, bandHeightsFor } from '../../core/avalanche/slopes';
 import { ATES_COLOURS, ATES_CLASSES, ATES_ORDER, atesRatingAt, type AtesRating } from '../../core/avalanche/ates';
 import type { RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, stretches } from '../../core/routes/along';
@@ -84,7 +84,7 @@ export function readout(t: Date | null, s: Record<string, string | boolean>): Re
   const shown = shownAt(here.bulletin, t, bandChoice(s), pastHere(here.bulletin));
   if (!shown) return { value: 'No forecast', note: 'for this day' };
   // A band named only when the rating belongs to one (a seasonal bulletin covers all three).
-  return { value: ratingLabel(shown.rating), note: shown.band ? BAND_NAMES[shown.band] : undefined };
+  return { value: ratingLabel(shown.rating), note: shown.band ? bandName(here.bulletin, shown.band) : undefined };
 }
 
 /** Day blocks across the window: three rows (alpine on top), each day in its issued colour; days with no forecast left empty. */
@@ -178,7 +178,7 @@ function dangerTable(b: NonNullable<ReturnType<typeof bulletinAt>>['bulletin'], 
   return {
     kind: 'danger-table', title: 'DANGER BY ELEVATION', meta: 'as issued',
     days: all.map((x, k) => ({ label: weekdayOf(x.day.date), current: current === null ? k === firstForecast : x.day.date === current, past: x.past, at: dayTime(x.day.date, b.timeZone) })),
-    rows: BANDS.map((k) => ({ band: BAND_NAMES[k], cells: all.map((x) => cell(x.day.ratings[k])) })),
+    rows: BANDS.map((k) => ({ band: bandName(b, k), cells: all.map((x) => cell(x.day.ratings[k])) })),
   };
 }
 
@@ -195,11 +195,11 @@ function dayTime(date: string, timeZone: string, now = new Date()): Date {
 /** "Wed" for "2026-12-16" (the calendar date's own weekday). */
 const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
 
-/** The band the pin stands in, from its ground height and the approximate band heights; null until the height is known. */
+/** The band the pin stands in, from its ground height and the band heights (the issuer's where published, else approximate); null until the height is known. */
 function pinBand(pin: PinData): Band | null {
   const p = avalanchePin();
   if (!p || pin.elevation === null || !Number.isFinite(pin.elevation)) return null;
-  return bandAtHeight(bandHeightsAt(p.lat, p.lon), pin.elevation);
+  return bandAtHeight(bandHeightsFor(at()?.bulletin, p.lat, p.lon), pin.elevation);
 }
 
 /** The rating at the pin for the cursor's day: at its band when the pin's height is known, else as the map setting picks. */
@@ -233,7 +233,7 @@ export function facts(pin: PinData): Fact[] {
   if (!b) return [];
   const band = pinBand(pin);
   return [
-    { label: 'Your band', value: band ? BAND_NAMES[band] : '–' },
+    { label: 'Your band', value: band ? bandName(b, band) : '–' },
     { label: 'Problems', value: b.problems.length ? b.problems.map((x) => x.name).join(', ') : 'None listed' },
   ];
 }
@@ -257,10 +257,10 @@ export function peek(ctx: DetailContext): Card | null {
  */
 export function details(ctx: DetailContext): Card[] {
   const data = avalancheData();
-  if (!data && avalancheOutside()) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast here', note: 'Avalanche Canada forecasts the mountain regions of Canada.' }];
-  if (!data) return [{ kind: 'status', icon: 'info', text: avalancheFailed() ? 'Avalanche Canada could not be reached' : 'Loading the avalanche forecast…' }];
+  if (!data && avalancheOutside()) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast here', note: 'Avalanche Canada forecasts the mountain regions of Canada, and the US avalanche centres those of the US.' }];
+  if (!data) return [{ kind: 'status', icon: 'info', text: avalancheFailed() ? 'The avalanche forecasts could not be reached' : 'Loading the avalanche forecast…' }];
   const here = at();
-  if (!here) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast at the pin', note: 'Avalanche Canada and its partners forecast the mountain regions outlined on the map.' }];
+  if (!here) return [{ kind: 'status', icon: 'info', text: 'No avalanche forecast at the pin', note: 'Avalanche Canada and its partners, and the US avalanche centres, forecast the mountain regions outlined on the map.' }];
   // A day before the current bulletins: that day's bulletin, as archived, for the whole report (Kaden, Dec 18 2026).
   const then = at(ctx.cursor);
   const archived = then?.date && then.bulletin ? then.bulletin : null;
@@ -273,23 +273,42 @@ export function details(ctx: DetailContext): Card[] {
     cards.push({ kind: 'status', icon: 'info', text: `No rating for ${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))}`, note: `${b.owner}’s bulletin for ${short} covers ${b.days.map((x) => x.label).join(', ')}.` });
   }
   if (d.kind === 'seasonal') cards.push({ kind: 'status', icon: 'info', text: `${d.rating.display}: this rating applies while the bulletin is valid` });
-  if (archived) cards.push({ kind: 'status', icon: 'info', text: `${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))}: the bulletin as issued ${formatDateTime(b.issued, b.timeZone)}`, note: 'From Avalanche Canada’s archive. Drag the time forward for the current bulletin.' });
+  if (archived) cards.push({ kind: 'status', icon: 'info', text: `${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))}: the bulletin as issued ${formatDateTime(b.issued, b.timeZone)}`, note: `${isUs(b) ? `${b.owner}’s forecast for that day, through avalanche.org` : 'From Avalanche Canada’s archive'}. Drag the time forward for the current bulletin.` });
   else if (d.kind === 'day' && d.index < 0) cards.push({ kind: 'status', icon: 'info', text: `${formatIssuedWeekday(d.day.date)}: ratings as issued that day`, note: 'The problems and advice below are from the current bulletin.' });
-  if (!archived && b.validUntil < ctx.now) cards.push({ kind: 'status', icon: 'info', text: `Expired ${formatDateTime(b.validUntil, b.timeZone)}`, note: 'The newest bulletin Avalanche Canada has published for this region.' });
+  if (!archived && b.validUntil < ctx.now) cards.push({ kind: 'status', icon: 'info', text: `Expired ${formatDateTime(b.validUntil, b.timeZone)}`, note: `The newest bulletin ${b.owner} has published for this region.` });
   if (b.highlights.trim()) cards.push({ kind: 'issued', title: 'HIGHLIGHTS', meta: short, html: b.highlights });
-  b.problems.forEach((p, k) => cards.push({ kind: 'avy-problem', number: k + 1, name: p.name, elevations: p.elevations, aspects: p.aspects, slopes: p.slopes, likelihood: p.likelihood, size: p.size, html: p.html }));
+  b.problems.forEach((p, k) => cards.push({ kind: 'avy-problem', number: k + 1, name: p.name, elevations: p.elevations, aspects: p.aspects, slopes: p.slopes, likelihood: p.likelihood, size: p.size, html: p.html, ...(p.likelihoodScale ? { likelihoodScale: p.likelihoodScale } : {}), ...(p.sizeScale ? { sizeScale: p.sizeScale } : {}) }));
+  // A US bulletin read from the centre's list only: its problems come with the full forecast, or are on the centre's page.
+  if (b.detailed === false) {
+    cards.push(archived
+      ? { kind: 'status', icon: 'info', text: 'This day’s avalanche problems are on the centre’s page', note: 'avalanche.org gives past days’ ratings and bottom line here; the full bulletin link below opens the rest.' }
+      : { kind: 'status', icon: 'info', text: 'Loading the avalanche problems…' });
+  }
   if (b.travelAdvice.length) cards.push({ kind: 'issued', title: 'TERRAIN AND TRAVEL ADVICE', items: b.travelAdvice });
   if (b.confidence) cards.push({ kind: 'issued', title: 'CONFIDENCE', meta: b.confidence.display, items: b.confidence.statements });
   for (const x of b.summaries) cards.push({ kind: 'issued', title: x.title.toUpperCase(), html: x.html, folded: true });
   for (const n of b.notifications) cards.push({ kind: 'issued', title: 'NOTICE', html: n });
+  // US field reports (Kaden, Dec 18 2026): avalanche.org's observations service refuses other sites, so the centre's own page is linked.
+  if (b.reportsUrl) {
+    const page = /observation/i.test(b.reportsUrl);
+    cards.push({ kind: 'link', text: page ? `Field reports on ${hostOf(b.reportsUrl)} ↗` : `Field reports: ${hostOf(b.reportsUrl)} ↗`, href: b.reportsUrl, note: page ? `${b.owner}’s observations from the field` : `${b.owner}’s own site, where its observations from the field are posted` });
+  }
   cards.push({ kind: 'link', text: 'Full bulletin ↗', href: b.url, note: `${b.owner}${b.forecaster && b.forecaster !== b.owner ? ` · ${b.forecaster}` : ''} · ${formatDateTime(b.issued, b.timeZone)}` });
   const p = avalanchePin();
-  if (p) {
+  if (p && b.bandHeights) {
+    const h = b.bandHeights;
+    const ft = (m: number) => formatElevation(m);
+    cards.push({ kind: 'status', icon: 'info', text: `Bands on the map, as ${b.owner} publishes them for ${short}: ${BANDS.slice().reverse().map((k) => `${bandName(b, k).toLowerCase()} ${ft(h[k][0])} to ${ft(h[k][1])}`).join(', ')}` });
+  } else if (p) {
     const h = bandHeightsAt(p.lat, p.lon);
     cards.push({ kind: 'status', icon: 'info', text: `Bands on the map: below treeline under ${formatElevation(h.treeline)}, alpine above ${formatElevation(h.alpine)}`, note: 'Approximate. Avalanche Canada gives the bands no fixed heights; these come from the typical treeline in this part of BC.' });
   }
   return cards;
 }
+
+/** A US centre's bulletin (avalanche.org's zones carry the "us-" prefix). */
+const isUs = (b: Bulletin) => b.areaId.startsWith('us-');
+const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 
 export function footer(): string[] {
   const data = avalancheData();
@@ -298,7 +317,7 @@ export function footer(): string[] {
 }
 
 export function settingsNote(): string {
-  return 'Ratings, words and colours are Avalanche Canada’s, as issued. "By height" paints each slope in the colour of its band (below treeline, treeline, alpine) from zoom 8 and outlines each region in the colour of its highest band; zoomed out, regions are filled whole. Avalanche Canada gives the bands no set heights, so the heights used (for the map and for the pin’s band) are approximate, from the typical treeline in each part of BC. "Highest" colours each region by the highest of its three bands, as Avalanche Canada’s own map does. Online only. Terrain complexity shows Avalanche Canada’s ATES areas as published: simple (green), challenging (blue) and complex (black) terrain, access routes and points of interest, from zoom 10; an area seen once is kept on the phone. Ratings describe the terrain, not the day’s danger.';
+  return 'Ratings and words are the issuer’s, as issued: Avalanche Canada’s in Canada, and in the US each avalanche centre’s, through avalanche.org (the National Avalanche Center). Both use the North American danger scale, drawn in Avalanche Canada’s colours. US centres publish heights for their bands (upper, middle, lower elevations), and the map uses those there. "By height" paints each slope in the colour of its band (below treeline, treeline, alpine) from zoom 8 and outlines each region in the colour of its highest band; zoomed out, regions are filled whole. Avalanche Canada gives the bands no set heights, so the heights used (for the map and for the pin’s band) are approximate, from the typical treeline in each part of BC. "Highest" colours each region by the highest of its three bands, as Avalanche Canada’s own map does. Online only. Terrain complexity shows Avalanche Canada’s ATES areas as published: simple (green), challenging (blue) and complex (black) terrain, access routes and points of interest, from zoom 10; an area seen once is kept on the phone. Ratings describe the terrain, not the day’s danger.';
 }
 
 /**
@@ -314,13 +333,14 @@ function along(route: RouteInUse): AlongChart | null {
   for (const x of stretches(route)) {
     const mid = x.points[Math.floor(x.points.length / 2)]!;
     const here = bulletinAt(mid.lng, mid.lat);
-    const band = bandAtHeight(bandHeightsAt(mid.lat, mid.lng), mid.e);
+    const band = bandAtHeight(bandHeightsFor(here?.bulletin, mid.lat, mid.lng), mid.e);
     const d = here?.bulletin ? dayAt(here.bulletin, mid.t, pastHere(here.bulletin)) : null;
     const r: Rating | null = d?.kind === 'day' ? d.day.ratings[band] : d?.kind === 'seasonal' ? d.rating : null;
     const n = r ? LEVELS[r.value] : undefined;
     if (r) bars.push({ from: x.from, to: x.to, lo: 0, hi: n ?? 0.5, label: '', inside: n === undefined ? '–' : String(n), ink: inkOn(r.value), colorLo: DANGER_COLOURS[r.value], colorHi: DANGER_COLOURS[r.value] });
     const last = spans.at(-1);
-    if (last && last.label === BAND_NAMES[band]) last.to = x.to; else spans.push({ from: x.from, to: x.to, label: BAND_NAMES[band] });
+    const name = bandName(here?.bulletin, band);
+    if (last && last.label === name) last.to = x.to; else spans.push({ from: x.from, to: x.to, label: name });
     let ates: AtesRating | null = null;
     for (const p of x.points) {
       const a = atesRatingAt(p.lng, p.lat);

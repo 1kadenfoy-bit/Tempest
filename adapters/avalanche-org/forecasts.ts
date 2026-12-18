@@ -66,6 +66,14 @@ export const productUrl = (center: string, zoneId: string | number) =>
   `${source.baseUrl}/product?type=forecast&center_id=${encodeURIComponent(center)}&zone_id=${encodeURIComponent(String(zoneId))}`;
 export const centerUrl = (center: string) => `${source.baseUrl}/avalanche-center/${encodeURIComponent(center)}`;
 
+/**
+ * Centres' field-report pages, checked by hand (Dec 18, 2026: nwac.us/observations
+ * answers, and lists NWAC's public observations). avalanche.org's observations
+ * service refuses other sites, so the app links to the page. A centre not
+ * listed here is linked at its home page.
+ */
+export const REPORT_PAGES: Record<string, string> = { NWAC: 'https://nwac.us/observations' };
+
 /** What the map layer says about one zone, besides its outline. */
 export interface UsZone {
   regionId: string;
@@ -201,6 +209,18 @@ export function productDays(p: Obj, timeZone: string): BulletinDay[] {
   return days.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * The US centres' likelihood scale, most likely first: the values avalanche.org
+ * sends and the words the centres show (from the NWAC app's types,
+ * github.com/NWACus/avy, types/nationalAvalancheCenter/schemas.ts, read Dec 18, 2026).
+ */
+export const US_LIKELIHOODS: { value: string; word: string }[] = [
+  { value: 'certain', word: 'Certain' }, { value: 'almost certain', word: 'Almost Certain' }, { value: 'very likely', word: 'Very Likely' },
+  { value: 'likely', word: 'Likely' }, { value: 'possible', word: 'Possible' }, { value: 'unlikely', word: 'Unlikely' },
+];
+/** The US centres' size scale, largest first (same source): 1 Small to 4 Historic. */
+export const US_SIZES: { n: number; word: string }[] = [{ n: 4, word: 'Historic' }, { n: 3, word: 'Very Large' }, { n: 2, word: 'Large' }, { n: 1, word: 'Small' }];
+
 const ASPECT: Record<string, string> = { north: 'N', northeast: 'NE', east: 'E', southeast: 'SE', south: 'S', southwest: 'SW', west: 'W', northwest: 'NW' };
 const BAND_OF: Record<string, Band> = { upper: 'alp', middle: 'tln', lower: 'btl' };
 
@@ -222,9 +242,11 @@ export function parseProblem(p: unknown, names: Record<Band, string>): Avalanche
     elevations: BANDS.filter((b) => slopes.some((s) => s.band === b)).map((b) => names[b]),
     aspects: [...new Set(slopes.map((s) => s.aspect))],
     slopes: slopes.map((s) => `${s.aspect}_${s.band}`),
-    likelihood: likelihood ? [likelihood] : [],
+    likelihood: likelihood ? [likelihood.toLowerCase()] : [],
     size: sizes.length ? { min: sizes[0]!, max: sizes[sizes.length - 1]! } : null,
     html: str(x.discussion),
+    likelihoodScale: US_LIKELIHOODS,
+    sizeScale: US_SIZES,
   };
 }
 
@@ -269,15 +291,16 @@ export function parseForecast(p: unknown, zone: UsZone, bands: ZoneBands | undef
     bandNames: names,
     bandHeights: bands?.heights ?? null,
     detailed: full,
+    reportsUrl: REPORT_PAGES[zone.centerId] ?? (zone.centerLink || zone.link),
   };
 }
 
 /**
  * A centre's product list as bulletins: for each zone the newest forecast,
- * and the days of older ones (each its own "current" day, as issued then)
- * as the zone's past days, oldest first.
+ * and the older ones (each as it was issued then, its own bottom line and
+ * ratings) whose first day comes before the newest one's, oldest first.
  */
-export function parseProducts(json: unknown, zones: Map<string, UsZone>, bands: Map<string, ZoneBands>): { bulletins: Map<string, Bulletin>; past: Map<string, BulletinDay[]> } {
+export function parseProducts(json: unknown, zones: Map<string, UsZone>, bands: Map<string, ZoneBands>): { bulletins: Map<string, Bulletin>; past: Map<string, Bulletin[]> } {
   const byZone = new Map<string, Obj[]>();
   for (const p of arr(json)) {
     const x = obj(p);
@@ -289,7 +312,7 @@ export function parseProducts(json: unknown, zones: Map<string, UsZone>, bands: 
     }
   }
   const bulletins = new Map<string, Bulletin>();
-  const past = new Map<string, BulletinDay[]>();
+  const past = new Map<string, Bulletin[]>();
   for (const [id, list] of byZone) {
     const zone = zones.get(id)!;
     list.sort((a, b) => date(b.published_time)!.getTime() - date(a.published_time)!.getTime());
@@ -299,13 +322,14 @@ export function parseProducts(json: unknown, zones: Map<string, UsZone>, bands: 
     if (zone.travelAdvice) latest.travelAdvice = [zone.travelAdvice];
     bulletins.set(id, latest);
     const first = latest.days[0]?.date ?? '9999';
-    const days = new Map<string, BulletinDay>();
-    for (const older of list.slice(1)) {
-      // Each older forecast's own "current" day, as it was issued then.
-      const d = productDays(older, zone.timeZone)[0];
-      if (d && d.date < first && !days.has(d.date)) days.set(d.date, d);
+    const older = new Map<string, Bulletin>();
+    for (const o of list.slice(1)) {
+      // Each older forecast, keyed by its own first day; the newest issue for a day wins.
+      const b = parseForecast(o, zone, bands.get(id));
+      const d = b?.days[0]?.date;
+      if (b && d && d < first && !older.has(d)) older.set(d, b);
     }
-    if (days.size) past.set(id, [...days.values()].sort((a, b) => a.date.localeCompare(b.date)));
+    if (older.size) past.set(id, [...older.values()].sort((a, b) => a.days[0]!.date.localeCompare(b.days[0]!.date)));
   }
   return { bulletins, past };
 }

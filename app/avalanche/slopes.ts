@@ -10,7 +10,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { latOf, lonOf } from '../../core/geo/mercator';
 import { DANGER_COLOURS, dayAt, type Band, type Bulletin, type ForecastRegion } from '../../core/avalanche/danger';
-import { bandHeightsAt, hexRgb, rasterRegions, slopePicture, thin, type Polygons, type RegionPaint } from '../../core/avalanche/slopes';
+import { bandHeightsFor, hexRgb, rasterRegions, slopePicture, thin, type Polygons, type RegionPaint } from '../../core/avalanche/slopes';
 
 const SOURCE = 'avy-slopes';
 export const SLOPES_LAYER = 'avy-slopes';
@@ -78,7 +78,7 @@ export function setupSlopes(map: MapLibreMap) {
   }
 
   /** The day's colours for every region, as one key: the picture is made again only when it changes. */
-  const dayKey = (inp: SlopesInput) => inp.regions.map((r) => JSON.stringify(coloursFor(inp.bulletinOf(r.id), inp.cursor))).join('|');
+  const dayKey = (inp: SlopesInput) => inp.regions.map((r) => { const b = inp.bulletinOf(r.id); return JSON.stringify([coloursFor(b, inp.cursor), b?.bandHeights ?? null]); }).join('|');
 
   async function run() {
     const inp = input;
@@ -100,7 +100,8 @@ export function setupSlopes(map: MapLibreMap) {
       const near = inp.regions.filter((r) => r.bbox[0] <= bbox[2] && r.bbox[2] >= bbox[0] && r.bbox[1] <= bbox[3] && r.bbox[3] >= bbox[1]);
       const regionOf = rasterRegions(near.map(polygons), merc, g.width, g.height);
       const paint: RegionPaint[] = near.map((r) => ({
-        heights: bandHeightsAt((r.bbox[1] + r.bbox[3]) / 2, (r.bbox[0] + r.bbox[2]) / 2),
+        // The issuer's own band heights where it publishes them (US centres), else the approximate ones.
+        heights: bandHeightsFor(inp.bulletinOf(r.id), (r.bbox[1] + r.bbox[3]) / 2, (r.bbox[0] + r.bbox[2]) / 2),
         colours: coloursFor(inp.bulletinOf(r.id), inp.cursor),
       }));
       const rgba = slopePicture(g.data, regionOf, g.width, g.height, paint);

@@ -66,7 +66,9 @@ describe('avalanche.org forecasts adapter', () => {
     expect(b.days[1]!.ratings).toMatchObject({ alp: { value: 'considerable' }, tln: { value: 'considerable' }, btl: { value: 'moderate' } });
     expect(b.problems).toEqual([]);
     expect(b.detailed).toBe(false);
-    const days = past.get('us-3024')!.map((d) => d.date);
+    const days = past.get('us-3024')!.map((x) => x.days[0]!.date);
+    // Each past day keeps its own bottom line, as issued then.
+    expect(past.get('us-3024')![0]!.highlights).not.toBe(b.highlights);
     expect(days.length).toBeGreaterThanOrEqual(3);
     expect(days.every((d) => d < '2026-12-18')).toBe(true);
     expect([...days].sort()).toEqual(days);
@@ -86,6 +88,8 @@ describe('avalanche.org forecasts adapter', () => {
     expect(b.summaries.map((s) => s.title)).toEqual(['Hazard discussion']);
     expect(b.highlights).toContain('intense storm');
     expect(b.travelAdvice[0]).toBeTruthy();
+    expect(b.reportsUrl).toBe('https://nwac.us/observations');
+    expect(storm!.likelihoodScale!.map((x) => x.word)).toContain('Almost Certain');
   });
 
   it('shows a centre that rates on its own site with no days, never a made-up rating', () => {
