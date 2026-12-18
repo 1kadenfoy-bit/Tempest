@@ -268,17 +268,19 @@ async function stubEvening(context: BrowserContext) {
     type: { display: 'Storm Slab' }, comment: '<p>Storm slabs will grow through the day.</p>',
     data: { elevations: [{ value: 'alp', display: 'Alpine' }, { value: 'tln', display: 'Treeline' }], aspects: ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map(aspect), likelihood: { value: 'likely_possible', display: 'likely_possible' }, expectedSize: { min: '1.0', max: '2.5' } },
   }, new Date(pageNow() - 3_600_000).toISOString());
-  // Archived for today: a wind slab on north and northeast alpine slopes only, very likely.
-  const archived = product(today, 'extreme', {
+  // Archived for each past day asked (today among them): a wind slab on north and northeast alpine slopes only, very likely.
+  // Built for the date asked, as the archive answers: the recorded clock is near midnight in BC, so the cursor's
+  // nearest hour can fall on either side of it.
+  const archived = (date: string) => product(date, 'extreme', {
     type: { display: 'Wind Slab' }, comment: '<p>Fresh wind slabs on north-facing alpine slopes.</p>',
     data: { elevations: [{ value: 'alp', display: 'Alpine' }], aspects: [aspect('n'), aspect('ne')], aspectElevations: ['n_alp', 'ne_alp'], likelihood: { value: 'veryLikely', display: 'veryLikely' }, expectedSize: { min: '2.0', max: '3.0' } },
-  }, `${plus(today, -1)}T23:00:00Z`);
+  }, `${plus(date, -1)}T23:00:00Z`);
   await context.route('**/api.avalanche.ca/**', (route) => {
     const u = new URL(route.request().url());
     asked.push(u.pathname + u.search);
     const at = u.searchParams.get('date');
     if (u.pathname === '/forecasts/en/areas') return route.fulfill(json(fixture('areas-2026-11-17.json')));
-    if (u.pathname === '/forecasts/en/products') return route.fulfill(json(!at ? current : at.startsWith(today) ? archived : '[]'));
+    if (u.pathname === '/forecasts/en/products') return route.fulfill(json(!at ? current : archived(ymd(Date.parse(at)))));
     if (u.pathname === '/min/submissions') return route.fulfill(json('[]'));
     return route.fulfill({ status: 404, body: '' });
   });
@@ -312,12 +314,13 @@ test('avalanche: an evening shows today from the archive with its own report; pr
   const on = (title: string) => problem.locator('.avy-q', { hasText: title }).locator('.avy-step.on');
   await expect(on('CHANCES')).toHaveText(['Very Likely']);
   await expect(on('EXPECTED SIZE')).toHaveText(['3 Large2 – 3', '2 Large']);
-  await expect(page.locator('#card-peek .danger-cell')).toHaveCount(12);
+  // Three past days as issued, then the three forecast days.
+  await expect(page.locator('#card-peek .danger-cell')).toHaveCount(18);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/evening-today-archived.png` });
 
   // A tap on tomorrow in the danger table (Kaden, Dec 18 2026: past days, and any day, can be picked): the current bulletin.
-  await page.getByRole('button', { name: /^Show / }).nth(1).click();
+  await page.getByRole('button', { name: /^Show / }).nth(3).click();
   await expect(problem.locator('.avy-problem-title')).toHaveText('Storm Slab');
   await expect(details).not.toContainText('the bulletin as issued');
   // Every aspect at alpine and treeline, none below treeline.
@@ -329,7 +332,7 @@ test('avalanche: an evening shows today from the archive with its own report; pr
   await problem.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/evening-tomorrow-problem.png` });
-  // And back to today, the past day.
+  // And back to the oldest past day.
   await page.getByRole('button', { name: /^Show / }).first().click();
   await expect(problem.locator('.avy-problem-title')).toHaveText('Wind Slab');
 });
