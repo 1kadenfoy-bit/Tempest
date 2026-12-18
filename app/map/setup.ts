@@ -86,6 +86,8 @@ export function startFromLastOrDefault() {
 
 export function locate(fly: boolean) {
   if (!('geolocation' in navigator)) { if (!S.pin.get()) startFromLastOrDefault(); return; }
+  // At start, a place already picked (searched before the map had loaded) stays picked: the phone is not asked.
+  if (!fly && S.pin.get()) return;
   $('locate').dataset.busy = 'true';
   const before = S.pin.get();
   navigator.geolocation.getCurrentPosition(
