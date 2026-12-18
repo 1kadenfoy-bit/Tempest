@@ -356,7 +356,10 @@ setupSearch($('search-button') as HTMLButtonElement, {
   choose: (place) => {
     S.pin.set({ lng: place.lon, lat: place.lat, kind: 'dropped', name: place.name });
     rememberPin({ lng: place.lon, lat: place.lat, name: place.name });
-    S.map.flyTo({ center: [place.lon, place.lat], zoom: place.zoom ?? Math.max(S.map.getZoom(), 12), duration: 900 });
+    const view = { center: [place.lon, place.lat] as [number, number], zoom: place.zoom ?? Math.max(S.map.getZoom(), 12) };
+    // Before the map has loaded, its start-up (the view's padding) would stop a flight part way: it jumps instead.
+    if (S.mapReady) S.map.flyTo({ ...view, duration: 900 });
+    else S.map.jumpTo(view);
   },
   near: () => { const c = S.map.getCenter(); return { lat: c.lat, lon: c.lng }; },
 });
