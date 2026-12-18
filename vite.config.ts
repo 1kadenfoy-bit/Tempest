@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { appManifest } from './tools/vite-plugin-app-manifest.ts';
@@ -11,7 +12,21 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
+// Which build this is, shown at the bottom of Settings: the commit's short
+// id and when the build was made. "unknown" when git is not available.
+function commit(): string {
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(commit()),
+    'import.meta.env.VITE_BUILD_TIME': JSON.stringify(new Date().toISOString()),
+  },
   // GitHub Pages serves the app under /Tempest/; local runs use the root.
   base: process.env.BASE_PATH ?? '/',
   plugins: [appManifest(), contourCacheFix()],

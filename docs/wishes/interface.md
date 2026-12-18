@@ -114,6 +114,8 @@ From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), bu
 56. (Dec 15) **Along the route**: every weather layer's card has a bar chart of its value against distance along the route in use, in the layer's chart style, that scrolls sideways on its own (not tied to time). Avalanche shows the danger for the band each stretch lies in, and the ATES rating under it where one is published. With no route picked, the route is the pin up to the nearest peak and down to the valley floor; a picked route replaces it.
 57. (Dec 15) **How it's calculated** on every layer (and Routes and Summary): equations typeset as maths, each symbol named, and the sources cited at the end.
 58. (Dec 15) **The station panel**'s charts look like the layers' own: air as Temperature's bars, wind as Wind's lull-to-gust bars with arrows, precipitation as water per 3 h; all three the same height.
+59. (Dec 16) **Along the route** bars are as wide as the time chart's bars above them, so more of the route shows at once; Wind's are drawn like its other bars, lull to gust with the average tick, no whisker.
+60. (Dec 16) **Settings** ends with the version: the build's commit and when it was built, so Kaden knows which version he is using.
 
 ## Changed
 
