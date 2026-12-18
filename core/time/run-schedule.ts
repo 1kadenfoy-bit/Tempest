@@ -12,6 +12,7 @@
 // | GDPS           | 00, 12         | 4.8 to 5.9 h |
 // | GDPS profile   | 00, 12         | 4.8 to 5.9 h |
 // | ECMWF IFS      | 00, 06, 12, 18 | 6.0 to 7.0 h |
+// | HRDPS West     | 00, 12         | 6.9 h (one run, Dec 17 12 Z, read Dec 18); Open-Meteo's code expects 6.45 h |
 //
 // `earliestHours` sits below the fastest run seen, so a new run is never
 // shown later than before: from then on the app looks every 10 minutes, as
@@ -30,6 +31,7 @@ export const RUN_SCHEDULE: Record<string, RunSchedule> = {
   cmc_gem_gdps_15km: { everyHours: 12, earliestHours: 4.5 },
   cmc_gem_gdps_15km_upper_level: { everyHours: 12, earliestHours: 4.5 },
   ecmwf_ifs: { everyHours: 6, earliestHours: 5.5 },
+  cmc_gem_hrdps_west: { everyHours: 12, earliestHours: 6 },
 };
 
 const H = 3_600_000;

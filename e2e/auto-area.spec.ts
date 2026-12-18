@@ -56,7 +56,8 @@ test('the Alps: Auto takes the Alps’ models, and names any too old to use', as
   await expect(old).toContainText('too old');
   await page.keyboard.press('Escape');
   // The menu lists Auto, then the models that cover the screen (Auto's chain first), then every other model under Elsewhere (Dec 5).
-  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'ICON-D2', 'ICON-EU', 'ICON', 'GDPS', 'ECMWF IFS', 'GFS'], elsewhere: ['HRDPS', 'HRRR', 'RRFS', 'RDPS'] });
+  // Kaden, Dec 18 2026: HRDPS West added at his request; at 1 km it comes first under Elsewhere.
+  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'ICON-D2', 'ICON-EU', 'ICON', 'GDPS', 'ECMWF IFS', 'GFS'], elsewhere: ['HRDPS West', 'HRDPS', 'HRRR', 'RRFS', 'RDPS'] });
 });
 
 test('Colorado: HRRR leads, and the pin reads it', async ({ page }) => {
@@ -81,7 +82,8 @@ test('zoomed out to the globe: the world model, while the pin keeps its own', as
   await page.waitForFunction(() => document.body.dataset.series === 'ready', null, { timeout: 90_000 });
   expect(await body(page, 'seriesRun')).toMatch(/^hrrr@/);
   // The whole Earth on screen: every model reaches it (after Auto's chain and ECMWF IFS, the finest grid first).
-  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'GDPS', 'ECMWF IFS', 'ICON-D2', 'HRDPS', 'HRRR', 'RRFS', 'ICON-EU', 'RDPS', 'GFS', 'ICON'], elsewhere: [] });
+  // Kaden, Dec 18 2026: HRDPS West added at his request; at 1 km it is the finest grid.
+  expect(await menuRows(page)).toEqual({ covers: ['Auto', 'GDPS', 'ECMWF IFS', 'HRDPS West', 'ICON-D2', 'HRDPS', 'HRRR', 'RRFS', 'ICON-EU', 'RDPS', 'GFS', 'ICON'], elsewhere: [] });
   // Back in close: HRRR again, the moment the map comes to rest.
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: object): void } }).tempestMap.jumpTo({ zoom: 11 }));
   await page.waitForFunction(() => document.body.dataset.viewChain === 'hrrr,rrfs,gfs,gdps', null, { timeout: 30_000 });

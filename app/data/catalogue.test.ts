@@ -195,6 +195,25 @@ describe('Auto by area (globe task 6)', () => {
     expect(modelCoversAt('icon-d2', -122.95, 49.39)).toBe(false);
   });
 
+  it('offers HRDPS West (1 km) by hand only, over most of BC, without height data (Kaden, Dec 18)', () => {
+    const west = modelEntries().find((m) => m.id === 'hrdps-west')!;
+    expect(west.mapModel).toBe('cmc_gem_hrdps_west');
+    expect(west.apiModel).toBe('gem_hrdps_west');
+    expect(west.gridKm).toBe(1);
+    expect(west.variables).not.toContain(TEMPERATURE_PROFILE);
+    for (const [lon, lat] of [[-122.95, 50.12], [-118.2, 51.0], [-123.37, 48.43], [-132.1, 53.25], [-114.07, 51.05]] as const) {
+      expect(areaContains(west.area, lon, lat), `${lon},${lat}`).toBe(true); // Whistler, Revelstoke, Victoria, Haida Gwaii, Calgary
+    }
+    for (const [lon, lat] of [[-133.7, 59.58], [-111.6, 40.6], [-79.4, 43.7]] as const) {
+      expect(areaContains(west.area, lon, lat), `${lon},${lat}`).toBe(false); // Atlin, the Wasatch, Toronto
+    }
+    expect(modelCovers('hrdps-west', northShore)).toBe(true);
+    // Not in Auto, nor saved with an area: Auto keeps HRDPS, then RDPS, then GDPS.
+    expect(autoChain(northShore)).not.toContain('hrdps-west');
+    expect(saveChain(northShore)).toEqual(['hrdps', 'rdps']);
+    expect(worldModel('hrdps-west')).toBe(false);
+  });
+
   it('saves an area’s own region’s first two models, never a world model', () => {
     expect(saveChain(northShore)).toEqual(['hrdps', 'rdps']);
     expect(saveChain(alps)).toEqual(['icon-d2', 'icon-eu']);

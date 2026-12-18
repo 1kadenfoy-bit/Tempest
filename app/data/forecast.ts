@@ -181,7 +181,7 @@ function bestAcross(box: Box): ModelId[] {
   }
   return out;
 }
-/** Every model of the layers' menus (all ten). */
+/** Every model of the layers' menus. */
 export const allModels = (): ModelId[] => Object.keys(REGISTRY) as ModelId[];
 /** The newest run of every model, for the source menu's ages (Dec 5: "check every listed model's latest run when the menu opens"); only those not asked yet. */
 export async function checkAllRuns(): Promise<void> {
