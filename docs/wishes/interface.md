@@ -122,6 +122,7 @@ From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), bu
 59. (Dec 18) **The avalanche layer always shows exactly what Avalanche Canada issued** and never makes anything up: each problem's elevations, slopes (aspect by band), chances and sizes are drawn as Avalanche Canada's own page draws them, in its words (Small, Large, Very Large; Certain to Unlikely).
 60. (Dec 18) **Past days can be picked**: a tap on a day in the danger table moves the time to it, and a past day shows that day's whole bulletin as issued (from Avalanche Canada's archive), with that day's own forecast areas on the map.
 61. (Dec 18) The avalanche map should have **every feature Avalanche Canada's map has** (an effective clone), except that it paints the alpine and treeline bands in their own colours on the slopes. Closure zones wait for a data source (Kaden chose to leave them out for now).
+62. (Dec 18) Like Avalanche Canada's map, the avalanche layer shows **Mountain Conditions Reports** (guides' reports, their own pin and switch), **this season's fatal incidents** (their own pin and switch, Avalanche Canada's description, details and photos, linking to the full report), and **Special Public Avalanche Warnings** (the warned areas outlined in Avalanche Canada's red, and a link card first in the details when the pin is inside one). The Ice Climbing Atlas waits for a data source.
 
 ## Changed
 

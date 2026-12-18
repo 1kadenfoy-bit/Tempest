@@ -4,7 +4,7 @@
 // issuer's: nothing here re-scores, recolours or summarises them. There is no
 // v8 design for this layer; it is built from the template's existing parts.
 import {
-  BANDS, DANGER_COLOURS, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, ratingLabel, shownAt, titleParts,
+  BANDS, DANGER_COLOURS, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, warnedAt, ratingLabel, shownAt, titleParts,
   type Band, type BandChoice, type Bulletin, type BulletinDay, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
 import { bandAtHeight, bandHeightsAt, bandHeightsFor } from '../../core/avalanche/slopes';
@@ -27,6 +27,10 @@ export const SETTINGS: Setting[] = [
     options: [{ value: 'slopes', label: 'By height' }, { value: 'highest', label: 'Highest' }, { value: 'alp', label: 'Alpine' }, { value: 'tln', label: 'Treeline' }, { value: 'btl', label: 'Below' }],
   },
   { key: 'reports', title: 'Field reports (Mountain Information Network)', kind: 'toggle', default: true },
+  // Guides' and avalanche professionals' reports, as on Avalanche Canada's map (Kaden, Dec 18 2026).
+  { key: 'mcr', title: 'Conditions reports (mountain guides)', kind: 'toggle', default: true },
+  // This season's fatal avalanche incidents, as on Avalanche Canada's map (Kaden, Dec 18 2026).
+  { key: 'incidents', title: 'Fatal incidents (this season)', kind: 'toggle', default: true },
   {
     key: 'age', title: 'REPORTS FROM THE LAST', kind: 'segmented', default: '7',
     options: [{ value: '7', label: '7 days' }, { value: '14', label: '14 days' }, { value: '30', label: '30 days' }],
@@ -276,6 +280,12 @@ export function details(ctx: DetailContext): Card[] {
   if (archived) cards.push({ kind: 'status', icon: 'info', text: `${formatIssuedWeekday(localDate(ctx.cursor, b.timeZone))}: the bulletin as issued ${formatDateTime(b.issued, b.timeZone)}`, note: `${isUs(b) ? `${b.owner}’s forecast for that day, through avalanche.org` : 'From Avalanche Canada’s archive'}. Drag the time forward for the current bulletin.` });
   else if (d.kind === 'day' && d.index < 0) cards.push({ kind: 'status', icon: 'info', text: `${formatIssuedWeekday(d.day.date)}: ratings as issued that day`, note: 'The problems and advice below are from the current bulletin.' });
   if (!archived && b.validUntil < ctx.now) cards.push({ kind: 'status', icon: 'info', text: `Expired ${formatDateTime(b.validUntil, b.timeZone)}`, note: `The newest bulletin ${b.owner} has published for this region.` });
+  // A Special Public Avalanche Warning over the pin: said first, with Avalanche Canada's own page for its words (Dec 18, 2026).
+  const pin = avalanchePin();
+  if (pin && warnedAt(pin.lon, pin.lat)) {
+    const until = avalancheData()?.warnings?.expiry;
+    cards.unshift({ kind: 'link', text: 'Read the warning ↗', href: 'https://avalanche.ca/spaw', note: `Special Public Avalanche Warning in effect here${until ? ` until ${formatDateTime(until, b.timeZone)}` : ''} · Avalanche Canada` });
+  }
   if (b.highlights.trim()) cards.push({ kind: 'issued', title: 'HIGHLIGHTS', meta: short, html: b.highlights });
   b.problems.forEach((p, k) => cards.push({ kind: 'avy-problem', number: k + 1, name: p.name, elevations: p.elevations, aspects: p.aspects, slopes: p.slopes, likelihood: p.likelihood, size: p.size, html: p.html, ...(p.likelihoodScale ? { likelihoodScale: p.likelihoodScale } : {}), ...(p.sizeScale ? { sizeScale: p.sizeScale } : {}) }));
   // A US bulletin read from the centre's list only: its problems come with the full forecast, or are on the centre's page.

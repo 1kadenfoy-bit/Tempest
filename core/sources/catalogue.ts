@@ -21,6 +21,7 @@ export type SourceKind =
   | 'stations'
   | 'avalanche'
   | 'avalanche-terrain'
+  | 'avalanche-warnings'
   | 'field-reports'
   | 'alerts'
   | 'air-index'

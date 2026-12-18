@@ -56,6 +56,8 @@ async function stub(context: BrowserContext, rated = false) {
     return r.fulfill({ status: 404, body: '' });
   });
   await context.route('**/res.cloudinary.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO }));
+  // No fatal incidents unless a test gives some.
+  await context.route('**/incidents-api.avalanche.ca/**', (r) => r.fulfill(json('[]')));
   await context.route('**/collections/weather-alerts/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ type: 'FeatureCollection', features: [], numberMatched: 0, numberReturned: 0 }) }));
   return asked;
 }
@@ -335,6 +337,75 @@ test('avalanche: an evening shows today from the archive with its own report; pr
   // And back to the oldest past day.
   await page.getByRole('button', { name: /^Show / }).first().click();
   await expect(problem.locator('.avy-problem-title')).toHaveText('Wind Slab');
+});
+
+// Kaden, Dec 18 2026: "Every feature the Canadian avalanche map has this map should also have." Conditions
+// reports (the guides', as published Dec 18) and Special Public Avalanche Warnings (made-up test area and expiry:
+// none was in effect when this was written).
+test('avalanche: conditions reports, fatal incidents and a warning area, as on Avalanche Canada’s map', async ({ page, context }) => {
+  await stub(context);
+  const json = (body: string) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
+  const square = { type: 'Polygon', coordinates: [[[-123.4, 49.2], [-122.7, 49.2], [-122.7, 49.6], [-123.4, 49.6], [-123.4, 49.2]]] };
+  // Registered after stub(), so these answer first.
+  await context.route('**/api.avalanche.ca/mcr', (r) => r.fulfill(json(fixture('mcr-2026-12-18.json'))));
+  await context.route('**/api.avalanche.ca/spaw/en/areas', (r) => r.fulfill(json(JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: square }] }))));
+  await context.route('**/api.avalanche.ca/spaw/en/products', (r) => r.fulfill(json(JSON.stringify({ expiryDateTime: new Date(pageNow() + 2 * 86_400_000).toISOString() }))));
+  await context.route('**/incidents-api.avalanche.ca/v1/public/en/incidents/current-season', (r) => r.fulfill(json(fixture('incidents-2026-12-18.json'))));
+  await context.route('**/mountainconditions.ca/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO }));
+  await pickAvalanche(page);
+  // The warned area, outlined in Avalanche Canada's red.
+  await expect(page.locator('body')).toHaveAttribute('data-avalanche-warnings', '1');
+  expect(await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.getLayoutProperty('avy-spaw-line', 'visibility'))).toBe('visible');
+  // The reports' age is counted from the page's clock (the recorded weather's day): pick 30 days so the list shows.
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
+  await page.locator('#layer-settings').click();
+  const settings = page.getByRole('dialog', { name: 'Avalanche settings' });
+  await expect(settings.getByRole('switch', { name: /Conditions reports/ })).toBeVisible();
+  await settings.getByRole('button', { name: '30 days' }).click();
+  await page.keyboard.press('Escape');
+  // Every report observed on or after the first of the 30 days (the recorded day is before some were written, and they still count).
+  const expected = (JSON.parse(fixture('mcr-2026-12-18.json')) as { dates: string[] }[]).filter((r) => Date.parse(r.dates[0]!) >= pageNow() - 31 * 86_400_000).length;
+  await expect(page.locator('body')).toHaveAttribute('data-avalanche-conditions', String(expected));
+
+  // The pin is inside the warned area: the card says so first and links to the warning.
+  const details = page.locator('.details');
+  await expect(details.locator('.card-link').first()).toContainText('Special Public Avalanche Warning in effect here until');
+  await expect(details.getByRole('link', { name: 'Read the warning ↗' })).toHaveAttribute('href', 'https://avalanche.ca/spaw');
+  await details.locator('.card-link').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/warning-card.png` });
+
+  // A guide's report: its own pin, the report as written, its author and credentials, and its page.
+  await page.click('#sheet-handle');
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-117.5, 51.3], zoom: 9 }));
+  await page.waitForTimeout(600);
+  await page.locator('.avy-mcr-pin[data-report="mcr-6177"]').click();
+  const report = page.getByRole('dialog', { name: /./ }).filter({ hasText: 'Mountain Conditions Report' });
+  await expect(report).toBeVisible();
+  await expect(report.locator('.avy-times')).toContainText('Alex Geary');
+  await expect(report.locator('.avy-times')).toContainText('ACMG/IFMGA Mountain Guide');
+  await expect(report.getByRole('link', { name: 'Open this report on mountainconditions.ca' })).toHaveAttribute('href', /^https:\/\/mountainconditions\.ca\/reports\//);
+  await expect(report.locator('.avy-thumb')).toHaveCount(3);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/conditions-report.png` });
+  await page.keyboard.press('Escape');
+
+  // This season's fatal incident: its own pin, Avalanche Canada's description and details, and its page.
+  await expect(page.locator('body')).toHaveAttribute('data-avalanche-incidents', '1');
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-117.47, 52.3], zoom: 9 }));
+  await page.waitForTimeout(600);
+  await page.locator('.avy-incident-pin[data-report="incident-600"]').click();
+  const incident = page.getByRole('dialog', { name: /Mt\. Alberta, AB/ });
+  await expect(incident).toBeVisible();
+  await expect(incident.locator('.avy-times')).toContainText('2026-12-06, 12:30');
+  await expect(incident.locator('.avy-times')).toContainText('Mountaineering · 1 fatality');
+  await expect(incident).toContainText('Two alpinists were climbing');
+  await expect(incident.locator('.avy-facts')).toContainText('Wind Slab');
+  await expect(incident.locator('.avy-thumb')).toHaveCount(1);
+  await expect(incident.getByRole('link', { name: 'View the full report on avalanche.ca' })).toHaveAttribute('href', 'https://incidents.avalanche.ca/incident/600');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/fatal-incident.png` });
 });
 
 test('avalanche: light theme and 3D terrain', async ({ page, context }) => {
