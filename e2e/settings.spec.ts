@@ -198,3 +198,13 @@ test('time: UTC on shows every time in UTC, remembered; off goes back to the pla
   await page.keyboard.press('Escape');
   await expect(cursor).not.toContainText('UTC');
 });
+
+test('version: the build\'s commit and build time at the bottom of Settings', async ({ page }) => {
+  await page.goto(HOME);
+  await started(page);
+  const panel = await openSettings(page);
+  const line = panel.locator('#app-version');
+  await expect(line).toHaveText(/^Build [0-9a-f]{7} · built \S.*\d{4}/);
+  await line.scrollIntoViewIfNeeded();
+  if (process.env.REPORTS) await page.screenshot({ path: 'test-results/reports/settings-version.png' });
+});
