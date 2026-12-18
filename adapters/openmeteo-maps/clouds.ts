@@ -32,6 +32,9 @@ export const CLOUD_SUPPORT: Record<ModelId, CloudSupport> = {
   rdps: { pin: CLOUD_VARIABLES, grid: [CLOUD_TOTAL] },
   gdps: { pin: CLOUD_VARIABLES, grid: [CLOUD_TOTAL] },
   ecmwf: { pin: CLOUD_VARIABLES, grid: CLOUD_VARIABLES },
+  // HRDPS West (Dec 18, 2026): the total only, in the point API (low, mid and
+  // high answered null at Whistler) and in its map files (latest.json).
+  'hrdps-west': { pin: [CLOUD_TOTAL], grid: [CLOUD_TOTAL] },
   // The US and European models (Dec 4): their map files hold cloud_cover,
   // cloud_cover_low, _mid and _high (latest.json read Dec 4, 2026); the point
   // API's answers for them were not checked (its daily limit was spent).

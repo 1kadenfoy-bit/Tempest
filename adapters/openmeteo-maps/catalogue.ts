@@ -72,6 +72,8 @@ const shownModel = (id: ModelId, profileLevels: readonly number[], perDay = MODE
 
 const DECLARED: Declared[] = [
   shownModel('hrdps', ALL),
+  // No pressure levels in its files (Dec 18), and in no chain: a choice by hand, like ECMWF IFS.
+  shownModel('hrdps-west', []),
   shownModel('rdps', ALL),
   shownModel('gdps', ALL),
   shownModel('ecmwf', []),
@@ -108,7 +110,7 @@ export function modelArea(mapModel: string, name: string): Area {
 }
 
 const COVERS: Record<string, string> = {
-  hrdps: 'Canada and the northern US', rdps: 'North America', hrrr: 'The lower 48 states', rrfs: 'The lower 48 states', 'icon-d2': 'Germany, Switzerland, Austria and the Alps', 'icon-eu': 'Europe',
+  hrdps: 'Canada and the northern US', 'hrdps-west': 'Most of BC, western Alberta and Washington', rdps: 'North America', hrrr: 'The lower 48 states', rrfs: 'The lower 48 states', 'icon-d2': 'Germany, Switzerland, Austria and the Alps', 'icon-eu': 'Europe',
 };
 
 let built: ModelEntry[] | null = null;
@@ -137,8 +139,8 @@ export function modelEntries(): ModelEntry[] {
 /**
  * The chains, finest first (docs/tasks/globe.md, task 2). Canada's first
  * where they overlap; GDPS is the world model everywhere else and the last
- * fallback after every chain. ECMWF IFS is in no chain: a choice for
- * precipitation only.
+ * fallback after every chain. ECMWF IFS and HRDPS West are in no chain:
+ * choices by hand, without height data.
  */
 export const CHAINS: ModelChain[] = [
   { id: 'canada', name: 'Canada', models: ['hrdps', 'rdps', 'gdps'], priority: 0 },

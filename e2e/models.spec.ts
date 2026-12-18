@@ -20,7 +20,9 @@ test('model menu: only fitting models, info card, switching changes everything t
   const menu = page.getByRole('dialog', { name: 'Model' });
   await expect(menu.locator('.model-row:not([data-group="elsewhere"]) .model-name').first()).toHaveText('Auto');
   await expect(menu.locator('.model-row[data-group="covers"] .model-name').first()).toHaveText('HRDPS');
-  await expect(menu.locator('.model-row .model-name')).toHaveCount(11);
+  // Kaden, Dec 18 2026: HRDPS West added at his request, so Auto and eleven models (ten before).
+  await expect(menu.locator('.model-row .model-name')).toHaveCount(12);
+  await expect(menu.locator('.model-row[data-source="hrdps-west"]')).toHaveAttribute('data-group', 'covers');
   await expect(menu.locator('.group-title')).toHaveText(['COVERS THIS VIEW', 'ELSEWHERE']);
   await expect(menu.locator('.model-row[data-source="icon-d2"]')).toHaveAttribute('data-group', 'elsewhere');
   await expect(menu.locator('.model-row[aria-pressed="true"] .model-name')).toHaveText('Auto');
@@ -66,8 +68,9 @@ test('model menu: only fitting models, info card, switching changes everything t
   await page.click('#layer-button');
   await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
   await page.click('#model-pill');
-  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row .model-name')).toHaveCount(11);
+  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row .model-name')).toHaveCount(12); // eleven models since Dec 18 (Kaden)
   await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="ecmwf"] .model-grid')).toContainText('no terrain detail');
+  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="hrdps-west"] .model-grid')).toContainText('no terrain detail');
   expect(errors).toEqual([]);
 });
 

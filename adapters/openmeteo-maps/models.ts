@@ -15,8 +15,17 @@
 // and European models of the source catalogue (./catalogue.ts), read from the
 // map files' latest.json and Open-Meteo's server code on Dec 3
 // (docs/05-data-sources.md, "Models by region").
+//
+// Added Dec 18, 2026 at Kaden's request: HRDPS West (cmc_gem_hrdps_west in
+// the map files, gem_hrdps_west in the point API), ECCC's 1 km model for
+// western Canada. Read that day from its latest.json and meta.json and from
+// Open-Meteo's server code (Sources/App/Gem/GemDomain.swift): 1 km, 48 h
+// hourly, runs at 00 and 12 UTC ready about 6.5 h later, from ECCC's
+// experimental server. Neither the map files nor the point API carry
+// pressure levels for it (asked for 850 hPa: no values), so like ECMWF IFS it
+// shows temperature and wind as its plain 2 m and 10 m values.
 
-export type ModelId = 'hrdps' | 'rdps' | 'gdps' | 'ecmwf' | 'hrrr' | 'rrfs' | 'gfs' | 'icon-d2' | 'icon-eu' | 'icon';
+export type ModelId = 'hrdps' | 'hrdps-west' | 'rdps' | 'gdps' | 'ecmwf' | 'hrrr' | 'rrfs' | 'gfs' | 'icon-d2' | 'icon-eu' | 'icon';
 
 export interface ModelSpec {
   id: ModelId;
@@ -55,6 +64,22 @@ export const MODELS: Record<ModelId, ModelSpec> = {
     ],
     source: 'Environment and Climate Change Canada, through Open-Meteo. Attribution required.',
     link: 'https://eccc-msc.github.io/open-data/msc-data/nwp_hrdps/readme_hrdps-datamart_en',
+  },
+  'hrdps-west': {
+    id: 'hrdps-west', label: 'HRDPS West', fullName: 'High Resolution Deterministic Prediction System, West (1 km)', group: 'high',
+    mapModel: 'cmc_gem_hrdps_west', apiModel: 'gem_hrdps_west', gridKm: 1, reachHours: 48, runsPerDay: 2, covers: 'Most of BC', profile: false,
+    strengths: [
+      'The sharpest model in the app: 1 km, fine enough to follow single ridges, valleys and inlets.',
+      'At 1 km its own 2 m temperature and 10 m wind already follow the terrain closely.',
+    ],
+    cautions: [
+      'Experimental: ECCC publishes it on its test server, so a run can be late or missing.',
+      'No height data, so temperature and wind show its plain 2 m and 10 m values, and rain or snow uses its own split rather than the wet-bulb rule.',
+      'Two runs a day (00 and 12 UTC), each ready about 6.5 h later. Ends at 48 h.',
+      'Not part of Auto: pick it by hand.',
+    ],
+    source: 'Environment and Climate Change Canada (experimental), through Open-Meteo. Attribution required.',
+    link: 'https://eccc-msc.github.io/open-data/msc-data/nwp_hrdps/readme_hrdps-datamart-alpha_en',
   },
   rdps: {
     id: 'rdps', label: 'RDPS', fullName: 'Regional Deterministic Prediction System', group: 'high',
@@ -157,7 +182,7 @@ export const originators = {
   eccc: {
     id: 'eccc-models',
     name: 'Environment and Climate Change Canada',
-    provides: 'HRDPS, RDPS and GDPS forecast models',
+    provides: 'HRDPS, HRDPS West, RDPS and GDPS forecast models',
     licence: 'Open Government Licence – Canada',
     attribution: 'Contains information from Environment and Climate Change Canada',
     link: 'https://eccc-msc.github.io/open-data/licence/readme_en/',
