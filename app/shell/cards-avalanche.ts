@@ -4,6 +4,7 @@
 // forecaster's comment, and the issuer's own words for highlights, advice and
 // confidence. Words and choices are the issuer's; the scales only mark them.
 import type { Card } from '../../layers/contract';
+import { ASPECTS, LIKELIHOODS, LIKELIHOOD_WORDS, SIZE_WORDS, type Band } from '../../core/avalanche/danger';
 import { issuedHtml } from '../avalanche/html';
 import { el } from './dom';
 
@@ -24,28 +25,32 @@ function tile(title: string, body: Node): HTMLElement {
   return t;
 }
 
-/** What elevation: the mountain's three bands, the issued ones lit. */
+/** What elevation: the mountain's three bands, the issued ones lit, with a gap between bands so two lit bands read as two. */
 function mountain(elevations: string[]): SVGElement {
   const on = new Set(elevations.map(rowOf));
-  const W = 76, Hm = 62;
+  const W = 76, Hm = 62, GAP = 3;
   const svg = svgEl('svg', { width: W, height: Hm, viewBox: `0 0 ${W} ${Hm}`, role: 'img', 'aria-label': elevations.length ? `Elevation: ${elevations.join(', ')}` : 'Elevation: none given' });
   const ys = [2, Hm * 0.36, Hm * 0.66, Hm - 2];
   const xs = (y: number) => { const t = (y - 2) / (Hm - 4); return [W / 2 - t * (W / 2 - 2), W / 2 + t * (W / 2 - 2)] as const; };
   for (let k = 0; k < 3; k++) {
-    const [a0, b0] = xs(ys[k]!), [a1, b1] = xs(ys[k + 1]!);
-    const p = svgEl('polygon', { points: `${a0},${ys[k]} ${b0},${ys[k]} ${b1},${ys[k + 1]} ${a1},${ys[k + 1]}`, 'stroke-width': 1.5 });
+    const top = ys[k]! + (k ? GAP / 2 : 0), bottom = ys[k + 1]! - (k < 2 ? GAP / 2 : 0);
+    const [a0, b0] = xs(top), [a1, b1] = xs(bottom);
+    const p = svgEl('polygon', { points: `${a0},${top} ${b0},${top} ${b1},${bottom} ${a1},${bottom}`, 'stroke-width': 1.5 });
     p.setAttribute('class', on.has(k) ? 'avy-lit' : 'avy-unlit');
     svg.append(p);
   }
   return svg;
 }
 
-const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const RING_BANDS: Band[] = ['alp', 'tln', 'btl'];
 
-/** Which slopes: eight aspects round, the three bands from the middle (alpine) out (below treeline), the issued ones lit. */
-function rose(aspects: string[], elevations: string[]): SVGElement {
-  const dirs = new Set(aspects.map((a) => a.trim().toUpperCase()));
-  const bands = new Set(elevations.map(rowOf));
+/**
+ * Which slopes: eight aspects round, the three bands from the middle (alpine)
+ * out (below treeline); a cell is lit when the issuer names that aspect in
+ * that band ("N_alp"), as Avalanche Canada's rose does.
+ */
+function rose(slopes: string[], aspects: string[]): SVGElement {
+  const lit = new Set(slopes);
   const S = 76, c = S / 2, radii = [9, 19, 28];
   const svg = svgEl('svg', { width: S + 24, height: S + 20, viewBox: `-12 -10 ${S + 24} ${S + 20}`, role: 'img', 'aria-label': `Slopes: ${aspects.length ? aspects.join(', ') : 'none given'}` });
   const at = (r: number, deg: number) => [c + r * Math.sin((deg * Math.PI) / 180), c - r * Math.cos((deg * Math.PI) / 180)] as const;
@@ -56,7 +61,8 @@ function rose(aspects: string[], elevations: string[]): SVGElement {
       const [x0, y0] = at(r1, a0), [x1, y1] = at(r1, a1), [x2, y2] = at(r0, a1), [x3, y3] = at(r0, a0);
       const d = r0 ? `M${x0},${y0} A${r1},${r1} 0 0 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 0 0 ${x3},${y3} Z` : `M${c},${c} L${x0},${y0} A${r1},${r1} 0 0 1 ${x1},${y1} Z`;
       const p = svgEl('path', { d, 'stroke-width': 1 });
-      p.setAttribute('class', dirs.has(name) && bands.has(k) ? 'avy-lit' : 'avy-unlit');
+      p.setAttribute('class', lit.has(`${name}_${RING_BANDS[k]}`) ? 'avy-lit' : 'avy-unlit');
+      p.dataset.slope = `${name}_${RING_BANDS[k]}`;
       svg.append(p);
     }
   });
@@ -81,21 +87,42 @@ function scale(steps: string[], on: (k: number) => boolean, extra?: string): HTM
   return box;
 }
 
-const CHANCES = ['Almost certain', 'Very likely', 'Likely', 'Possible', 'Unlikely'];
-const SIZES = ['5 Biggest', '4 Huge', '3 Very large', '2 Large', '1 Small'];
+/** The likelihood scale in Avalanche Canada's words, most likely first; a range lights both ends and the steps between. */
+const CHANCES = LIKELIHOODS.map((x) => LIKELIHOOD_WORDS[x]);
+function chancesOn(issued: string[]): (k: number) => boolean {
+  const at = issued.map((x) => (LIKELIHOODS as readonly string[]).indexOf(x)).filter((k) => k >= 0);
+  if (!at.length) return () => false;
+  const lo = Math.min(...at), hi = Math.max(...at);
+  return (k) => k >= lo && k <= hi;
+}
+
+/** Sizes 5 to 1 with Avalanche Canada's words beside them (Small, Large, Very Large). */
+const SIZE_STEPS = [5, 4, 3, 2, 1];
+const sizeWord = (n: number) => SIZE_WORDS.find((w) => n >= w.low && n <= w.high)?.word ?? '';
+const SIZES = SIZE_STEPS.map((n) => `${n} ${sizeWord(n)}`);
+/**
+ * The sizes inside the issued range: 1 to 2.5 lights 1 and 2, never 3. A
+ * range with no whole size inside (1.5) lights the sizes either side.
+ */
+function sizesOn(size: { min: string; max: string } | null): (k: number) => boolean {
+  const lo = size ? Number(size.min) : NaN, hi = size ? Number(size.max) : NaN;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return () => false;
+  const a = Math.min(lo, hi), b = Math.max(lo, hi);
+  const whole = SIZE_STEPS.some((n) => n >= a && n <= b);
+  return (k) => { const n = SIZE_STEPS[k]!; return whole ? n >= a && n <= b : n >= Math.floor(a) && n <= Math.ceil(b); };
+}
+const sizeText = (s: { min: string; max: string }) => { const a = String(Number(s.min)), b = String(Number(s.max)); return a === b ? a : `${a} – ${b}`; };
 
 export function renderProblem(c: Extract<Card, { kind: 'avy-problem' }>): HTMLElement {
   const card = el('div', 'card card-avy-problem');
   const h = el('div', 'avy-problem-head');
   h.append(el('span', 'card-title', `PROBLEM ${c.number}`), el('span', 'avy-problem-title', c.name));
   const grid = el('div', 'avy-q-grid');
-  const said = (c.likelihood ?? '').trim().toLowerCase();
-  const lo = c.size ? Number(c.size.min) : NaN, hi = c.size ? Number(c.size.max) : NaN;
   grid.append(
     tile('WHAT ELEVATION?', mountain(c.elevations)),
-    tile('WHICH SLOPES?', rose(c.aspects, c.elevations)),
-    tile('CHANCES OF AVALANCHES?', scale(CHANCES, (k) => CHANCES[k]!.toLowerCase() === said)),
-    tile('EXPECTED SIZE?', scale(SIZES, (k) => { const n = 5 - k; return Number.isFinite(lo) && Number.isFinite(hi) && n >= Math.floor(lo) && n <= Math.ceil(hi); }, c.size ? (c.size.min === c.size.max ? c.size.min : `${c.size.min} – ${c.size.max}`) : undefined)),
+    tile('WHICH SLOPES?', rose(c.slopes, c.aspects)),
+    tile('CHANCES OF AVALANCHES?', scale(CHANCES, chancesOn(c.likelihood))),
+    tile('EXPECTED SIZE?', scale(SIZES, sizesOn(c.size), c.size ? sizeText(c.size) : undefined)),
   );
   card.append(h, grid);
   if (c.html.trim()) card.append(issuedHtml(c.html));

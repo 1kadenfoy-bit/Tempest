@@ -1,6 +1,6 @@
 // Contract tests against real answers saved from api.avalanche.ca on Nov 17, 2026.
 import { describe, expect, it } from 'vitest';
-import { areasUrl, fetchForecasts, parseAreas, parseProducts, productsUrl, source } from './forecasts';
+import { areasUrl, fetchForecasts, parseAreas, parseProduct, parseProducts, productsUrl, source } from './forecasts';
 import { MAX_DAYS, fetchSubmissions, parseSubmission, parseSubmissions, photoAt, reportPage, submissionsUrl } from './min';
 import { bulletinAt, dayAt, regionAt, shownAt } from '../../core/avalanche/danger';
 import areas from './fixtures/areas-2026-11-17.json';
@@ -64,8 +64,11 @@ describe('Avalanche Canada forecasts adapter', () => {
     expect(b.problems).toEqual([{
       name: 'Wind Slab',
       elevations: ['Alpine'],
-      aspects: ['Northeast', 'East', 'Southeast', 'Northwest', 'West', 'Southwest', 's', 'North'],
-      likelihood: 'unlikely',
+      // Compass codes, as the card's contract says (Kaden, Dec 18 2026: the card lit only South because
+      // the display words were kept, "Northeast" … and "s" for South).
+      aspects: ['NE', 'E', 'SE', 'NW', 'W', 'SW', 'S', 'N'],
+      slopes: ['N_alp', 'NE_alp', 'E_alp', 'SE_alp', 'NW_alp', 'W_alp', 'SW_alp', 'S_alp'],
+      likelihood: ['unlikely'],
       size: { min: '1.0', max: '1.5' },
       html: '<p>Isolated small wind slabs are possible in steep alpine lee terrain.</p>',
     }]);
@@ -75,6 +78,38 @@ describe('Avalanche Canada forecasts adapter', () => {
     expect(b.notifications).toHaveLength(1);
     // Banff's days are Mon 16 to Wed 18 in Edmonton time.
     expect(dayAt(b, new Date('2026-11-18T20:00:00Z'))).toMatchObject({ kind: 'day', index: 2 });
+  });
+
+  // Kaden, Dec 18 2026: the card lit only South, and nothing for a range of chances. Shapes as published Dec 17, 2026.
+  it('reads aspects, slopes and chances as Avalanche Canada publishes them', () => {
+    const product = (data: unknown) => ({
+      id: 'p', area: { id: 'a' }, report: { dateIssued: '2026-12-17T23:00:00Z', validUntil: '2026-12-18T23:00:00Z', timezone: 'America/Vancouver', problems: [{ type: { display: 'Storm Slab' }, comment: '', data }] },
+    });
+    const one = (data: unknown) => parseProduct(product(data))!.problems[0]!;
+    const all = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+    const words: Record<string, string> = { n: 'North', ne: 'Northeast', e: 'East', se: 'Southeast', s: 's', sw: 'Southwest', w: 'West', nw: 'Northwest' };
+    // No aspectElevations: every aspect in every band named.
+    const storm = one({
+      elevations: [{ value: 'alp', display: 'Alpine' }, { value: 'tln', display: 'Treeline' }],
+      aspects: all.map((v) => ({ value: v, display: words[v] })),
+      likelihood: { value: 'likely', display: 'likely' }, expectedSize: { min: '1.0', max: '2.5' },
+    });
+    expect(storm.aspects).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
+    expect(storm.slopes).toHaveLength(16);
+    expect(storm.slopes).toContain('NW_tln');
+    expect(storm.slopes.some((x) => x.endsWith('_btl'))).toBe(false);
+    expect(storm.likelihood).toEqual(['likely']);
+    // The issuer's own aspect-by-band list wins; a range of chances keeps both ends.
+    const slab = one({
+      elevations: [{ value: 'alp', display: 'Alpine' }, { value: 'tln', display: 'Treeline' }],
+      aspects: [{ value: 's', display: 's' }, { value: 'n', display: 'North' }],
+      aspectElevations: ['s_alp', 'n_alp', 'n_tln'],
+      likelihood: { value: 'likely_possible', display: 'likely_possible' },
+    });
+    expect(slab.slopes).toEqual(['S_alp', 'N_alp', 'N_tln']);
+    expect(slab.likelihood).toEqual(['likely', 'possible']);
+    // Without values, the words are read; unknown words are dropped.
+    expect(one({ aspects: [{ display: 'Southwest' }, { display: 's' }, { display: 'Up' }], likelihood: { display: 'veryLikely' } })).toMatchObject({ aspects: ['SW', 'S'], likelihood: ['veryLikely'] });
   });
 
   it('skips products without their times', () => {

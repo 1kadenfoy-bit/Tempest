@@ -166,8 +166,23 @@ test('avalanche: regions coloured as issued, region forecast, report with photos
   await page.screenshot({ path: `${SHOTS}/photo.png` });
   await expect(photo.locator('img')).toHaveAttribute('src', /c_limit,w_\d+,q_auto/);
   expect(await photo.locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  // Kaden, Dec 18 2026: "when I click photos I want to be able to swipe between photos".
+  const view = (await page.locator('.avy-photo-view').boundingBox())!;
+  const swipe = async (from: number, to: number) => {
+    await page.mouse.move(view.x + view.width * from, view.y + view.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(view.x + view.width * to, view.y + view.height / 2, { steps: 5 });
+    await page.mouse.up();
+  };
+  await swipe(0.8, 0.2);
+  await expect(page.getByRole('dialog', { name: 'Photo 2 of 8' })).toBeVisible();
+  await expect(page.locator('.avy-photo-caption')).toContainText('2 / 8');
+  await swipe(0.2, 0.8);
+  await expect(page.getByRole('dialog', { name: 'Photo 1 of 8' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('dialog', { name: 'Photo 2 of 8' })).toBeVisible();
   await page.getByRole('button', { name: 'Close photo' }).click();
-  await expect(photo).toBeHidden();
+  await expect(page.locator('.avy-photo-view')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -218,6 +233,108 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   await expect.poll(() => regionValue(page, -123.08, 49.6)).toBe('low');
   await settings.getByRole('switch', { name: /Field reports/ }).click();
   await expect(page.locator('.avy-report-pin')).toHaveCount(0);
+});
+
+/**
+ * An evening in BC (made-up test bulletins on the saved answer's shape): the
+ * current BC bulletin was issued at 4 PM and starts tomorrow; Avalanche
+ * Canada's archive has today's, with other problems. Shapes as published
+ * Dec 17, 2026 (aspectElevations, likelihood ranges, South spelled "s").
+ */
+async function stubEvening(context: BrowserContext) {
+  const asked: string[] = [];
+  const json = (body: string) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
+  const zone = 'America/Vancouver';
+  const ymd = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+  const today = ymd(pageNow());
+  const plus = (date: string, k: number) => new Date(Date.parse(`${date}T12:00:00Z`) + k * 86_400_000).toISOString().slice(0, 10);
+  const aspect = (v: string) => ({ value: v, display: ({ n: 'North', ne: 'Northeast', e: 'East', se: 'Southeast', s: 's', sw: 'Southwest', w: 'West', nw: 'Northwest' } as Record<string, string>)[v] });
+  const r = (v: string) => ({ rating: { value: v, display: v[0]!.toUpperCase() + v.slice(1) } });
+  const product = (first: string, alp: string, problem: Record<string, unknown>, issued: string) => {
+    const list = JSON.parse(fixture('products-2026-11-17.json')) as { area: { id: string }; report: Record<string, unknown> }[];
+    const bc = list.find((p) => p.area.id.startsWith('53bb614c'))!;
+    bc.report.dateIssued = issued;
+    bc.report.validUntil = `${first}T23:00:00Z`;
+    bc.report.timezone = zone;
+    bc.report.dangerRatings = [0, 1, 2].map((k) => ({
+      date: { value: `${plus(first, k)}T20:00:00Z`, display: new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long' }).format(new Date(`${plus(first, k)}T20:00:00Z`)) },
+      ratings: { alp: r(k ? 'considerable' : alp), tln: r('considerable'), btl: r('moderate') },
+    }));
+    bc.report.problems = [problem];
+    return JSON.stringify([bc]);
+  };
+  // Now: from tomorrow, a storm slab on every aspect at alpine and treeline, likely to possible, size 1 to 2.5.
+  const current = product(plus(today, 1), 'high', {
+    type: { display: 'Storm Slab' }, comment: '<p>Storm slabs will grow through the day.</p>',
+    data: { elevations: [{ value: 'alp', display: 'Alpine' }, { value: 'tln', display: 'Treeline' }], aspects: ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].map(aspect), likelihood: { value: 'likely_possible', display: 'likely_possible' }, expectedSize: { min: '1.0', max: '2.5' } },
+  }, new Date(pageNow() - 3_600_000).toISOString());
+  // Archived for each past day asked (today among them): a wind slab on north and northeast alpine slopes only, very likely.
+  // Built for the date asked, as the archive answers: the recorded clock is near midnight in BC, so the cursor's
+  // nearest hour can fall on either side of it.
+  const archived = (date: string) => product(date, 'extreme', {
+    type: { display: 'Wind Slab' }, comment: '<p>Fresh wind slabs on north-facing alpine slopes.</p>',
+    data: { elevations: [{ value: 'alp', display: 'Alpine' }], aspects: [aspect('n'), aspect('ne')], aspectElevations: ['n_alp', 'ne_alp'], likelihood: { value: 'veryLikely', display: 'veryLikely' }, expectedSize: { min: '2.0', max: '3.0' } },
+  }, `${plus(date, -1)}T23:00:00Z`);
+  await context.route('**/api.avalanche.ca/**', (route) => {
+    const u = new URL(route.request().url());
+    asked.push(u.pathname + u.search);
+    const at = u.searchParams.get('date');
+    if (u.pathname === '/forecasts/en/areas') return route.fulfill(json(fixture('areas-2026-11-17.json')));
+    if (u.pathname === '/forecasts/en/products') return route.fulfill(json(!at ? current : archived(ymd(Date.parse(at)))));
+    if (u.pathname === '/min/submissions') return route.fulfill(json('[]'));
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await context.route('**/collections/weather-alerts/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ type: 'FeatureCollection', features: [], numberMatched: 0, numberReturned: 0 }) }));
+  return { asked, today };
+}
+
+// Kaden, Dec 18 2026: "Sometimes when I pick the avalanche layer it won't display any colours on the map"
+// (a BC evening: the new bulletins start tomorrow and today was never read from the archive); "you should
+// be able to select past days and see what the report said that day"; and the card's slopes, chances and
+// sizes must match Avalanche Canada's exactly (it lit only South, nothing for a range of chances, and size 3
+// for 1 to 2.5).
+test('avalanche: an evening shows today from the archive with its own report; problems drawn as issued', async ({ page, context }) => {
+  const { asked, today } = await stubEvening(context);
+  await pickAvalanche(page);
+  // The recorded clock is late evening in BC: today's bulletin comes from the archive without pulling the card up.
+  await expect.poll(() => asked.some((a) => a.startsWith('/forecasts/en/products?date=') && a.includes(today))).toBe(true);
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-122.6, 50.1], zoom: 6.2 }));
+  await expect.poll(() => regionValue(page, -123.08, 49.6), { timeout: 15_000 }).toBe('extreme');
+
+  // Card up: today's whole report as archived, and today's column in the danger table.
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
+  const details = page.locator('.details');
+  await expect(details).toContainText('the bulletin as issued');
+  const problem = details.locator('.card-avy-problem');
+  await expect(problem).toHaveCount(1);
+  await expect(problem.locator('.avy-problem-title')).toHaveText('Wind Slab');
+  const lit = () => problem.locator('path.avy-lit').evaluateAll((els) => els.map((e) => (e as SVGElement).dataset.slope));
+  await expect.poll(lit).toEqual(['N_alp', 'NE_alp']);
+  const on = (title: string) => problem.locator('.avy-q', { hasText: title }).locator('.avy-step.on');
+  await expect(on('CHANCES')).toHaveText(['Very Likely']);
+  await expect(on('EXPECTED SIZE')).toHaveText(['3 Large2 – 3', '2 Large']);
+  // Three past days as issued, then the three forecast days.
+  await expect(page.locator('#card-peek .danger-cell')).toHaveCount(18);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/evening-today-archived.png` });
+
+  // A tap on tomorrow in the danger table (Kaden, Dec 18 2026: past days, and any day, can be picked): the current bulletin.
+  await page.getByRole('button', { name: /^Show / }).nth(3).click();
+  await expect(problem.locator('.avy-problem-title')).toHaveText('Storm Slab');
+  await expect(details).not.toContainText('the bulletin as issued');
+  // Every aspect at alpine and treeline, none below treeline.
+  await expect.poll(async () => (await lit()).length).toBe(16);
+  expect((await lit()).some((x) => x!.endsWith('_btl'))).toBe(false);
+  await expect(on('CHANCES')).toHaveText(['Likely', 'Possible']);
+  // 1 to 2.5 lights sizes 1 and 2, never 3, in Avalanche Canada's words.
+  await expect(on('EXPECTED SIZE')).toHaveText(['2 Large1 – 2.5', '1 Small']);
+  await problem.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/evening-tomorrow-problem.png` });
+  // And back to the oldest past day.
+  await page.getByRole('button', { name: /^Show / }).first().click();
+  await expect(problem.locator('.avy-problem-title')).toHaveText('Wind Slab');
 });
 
 test('avalanche: light theme and 3D terrain', async ({ page, context }) => {

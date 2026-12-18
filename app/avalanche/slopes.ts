@@ -9,7 +9,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { latOf, lonOf } from '../../core/geo/mercator';
-import { DANGER_COLOURS, dayAt, historyOf, type Band, type Bulletin, type ForecastRegion } from '../../core/avalanche/danger';
+import { DANGER_COLOURS, dayAt, type Band, type Bulletin, type ForecastRegion } from '../../core/avalanche/danger';
 import { bandHeightsAt, hexRgb, rasterRegions, slopePicture, thin, type Polygons, type RegionPaint } from '../../core/avalanche/slopes';
 
 const SOURCE = 'avy-slopes';
@@ -32,7 +32,8 @@ const polygons = (r: ForecastRegion): Polygons => (r.geometry.type === 'Polygon'
 /** The bands' colours for a bulletin on the cursor's day, or null where it has none. */
 function coloursFor(b: Bulletin | null | undefined, t: Date): Record<Band, [number, number, number]> | null {
   if (!b) return null;
-  const d = dayAt(b, t, historyOf(b.areaId));
+  // The bulletins are the set for the cursor's day (an archived day's own, before the current ones).
+  const d = dayAt(b, t);
   if (d.kind === 'none') return null;
   const of = (band: Band) => hexRgb(DANGER_COLOURS[d.kind === 'day' ? d.day.ratings[band].value : d.rating.value]);
   return { alp: of('alp'), tln: of('tln'), btl: of('btl') };
