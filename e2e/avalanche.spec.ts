@@ -393,3 +393,74 @@ test('avalanche: a labelled line where the forecasts end, the issued colours unc
   await page.waitForTimeout(800);
   expect({ value: await regionValue(page, -123.08, 49.6), paint: await fillPaint() }).toEqual(before);
 });
+
+// The US avalanche centres (Kaden, Dec 18 2026: "the states has the same system"),
+// through avalanche.org, stubbed from saved real answers of Dec 18, 2026 (NWAC,
+// Stevens Pass), moved by whole days so their current day is the page's today.
+const usFixture = (name: string) => readFileSync(new URL(`../adapters/avalanche-org/fixtures/${name}`, import.meta.url), 'utf8');
+function shifted(body: string): string {
+  const day = 86_400_000;
+  // The NWAC forecast was published 6 PM Pacific the evening before its day: put it 29 h before the page's clock.
+  const by = Math.round((pageNow() - 29 * 3_600_000 - Date.parse('2026-12-18T02:00:00Z')) / day) * day;
+  return body.replace(/(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?(\+00:00|Z)/g, (_m, t: string) => new Date(Date.parse(`${t}Z`) + by).toISOString().replace('.000Z', '+00:00'));
+}
+async function stubUs(context: BrowserContext): Promise<string[]> {
+  const asked: string[] = [];
+  const json = (body: string) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
+  await context.route('**/api.avalanche.org/**', (r) => {
+    const u = new URL(r.request().url());
+    asked.push(u.pathname + u.search);
+    if (u.pathname === '/v2/public/products/map-layer') return r.fulfill(json(usFixture('map-layer-2026-12-18.json')));
+    if (u.pathname === '/v2/public/avalanche-center/NWAC') return r.fulfill(json(usFixture('center-NWAC-2026-12-18.json')));
+    if (u.pathname === '/v2/public/products' && u.searchParams.get('avalanche_center_id') === 'NWAC') return r.fulfill(json(shifted(usFixture('products-NWAC-2026-12-14_2026-12-19.json'))));
+    if (u.pathname === '/v2/public/product' && u.searchParams.get('zone_id') === '3024') return r.fulfill(json(shifted(usFixture('product-NWAC-3024-2026-12-18.json'))));
+    return r.fulfill({ status: 404, body: '' });
+  });
+  return asked;
+}
+
+test('avalanche: a US zone, coloured and laid out as its centre issued it, with its band heights and field reports link', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await stub(context);
+  const asked = await stubUs(context);
+  await pickAvalanche(page);
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-121.3, 47.7], zoom: 7 }));
+  // Stevens Pass: Considerable in every band on its day, as NWAC issued it.
+  await expect.poll(() => regionValue(page, -121.09, 47.745), { timeout: 20_000 }).toBe('considerable');
+  // Only NWAC (the centre on screen) was asked for its bulletins; the zones once for the whole US.
+  expect(asked.filter((a) => a === '/v2/public/products/map-layer')).toHaveLength(1);
+  expect(asked.filter((a) => a.startsWith('/v2/public/products?')).every((a) => a.includes('avalanche_center_id=NWAC'))).toBe(true);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/us-map.png` });
+
+  // Tap the zone: the pin moves there, the full forecast is asked, and the card fills.
+  const box = (await page.locator('#map').boundingBox())!;
+  const at = await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.project([-121.09, 47.745]));
+  await page.mouse.click(box.x + at.x, box.y + at.y);
+  await expect.poll(() => asked.some((a) => a.startsWith('/v2/public/product?') && a.includes('zone_id=3024'))).toBe(true);
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');
+  const table = page.locator('#card-peek .card-danger');
+  // The centre's own names for its bands.
+  await expect(table.locator('.danger-band')).toHaveText(['Upper Elevations', 'Middle Elevations', 'Lower Elevations']);
+  await expect(table.locator('.danger-note')).toContainText('Northwest Avalanche Center');
+  const details = page.locator('.details');
+  const problem = details.locator('.card-avy-problem');
+  await expect(problem.locator('.avy-problem-title')).toHaveText(['Storm Slab', 'Wet Loose']);
+  const wet = problem.nth(1);
+  const lit = () => wet.locator('path.avy-lit').evaluateAll((els) => els.map((e) => (e as SVGElement).dataset.slope));
+  await expect.poll(async () => (await lit()).length).toBe(8);
+  expect((await lit()).every((x) => x!.endsWith('_btl'))).toBe(true);
+  const on = (title: string) => problem.first().locator('.avy-q', { hasText: title }).locator('.avy-step.on');
+  // The US scales, in the centres' own words: "Likely", sizes 1 Small to 4 Historic.
+  await expect(on('CHANCES')).toHaveText(['Likely']);
+  await expect(problem.first().locator('.avy-q', { hasText: 'CHANCES' }).locator('.avy-step')).toHaveText(['Certain', 'Almost Certain', 'Very Likely', 'Likely', 'Possible', 'Unlikely']);
+  await expect(on('EXPECTED SIZE')).toHaveText(['2 Large1 – 2', '1 Small']);
+  await expect(details.getByRole('link', { name: 'Field reports on nwac.us ↗' })).toHaveAttribute('href', 'https://nwac.us/observations');
+  await expect(details.getByRole('link', { name: 'Full bulletin ↗' })).toHaveAttribute('href', 'https://nwac.us/forecasts/avalanche/stevens-pass');
+  await expect(details).toContainText('as Northwest Avalanche Center publishes them for Stevens Pass');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/us-zone.png` });
+  expect(errors).toEqual([]);
+});

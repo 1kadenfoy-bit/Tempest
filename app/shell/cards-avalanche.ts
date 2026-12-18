@@ -16,6 +16,7 @@ const svgEl = (name: string, attrs: Record<string, string | number>) => {
 };
 
 /** The bands as issued ("Below Treeline") to the band's place in the mountain: alpine on top. */
+const RING_BANDS: Band[] = ['alp', 'tln', 'btl'];
 const BAND_ROW: Record<string, number> = { alpine: 0, treeline: 1, 'below treeline': 2 };
 const rowOf = (s: string) => BAND_ROW[s.trim().toLowerCase()];
 
@@ -25,9 +26,13 @@ function tile(title: string, body: Node): HTMLElement {
   return t;
 }
 
-/** What elevation: the mountain's three bands, the issued ones lit, with a gap between bands so two lit bands read as two. */
-function mountain(elevations: string[]): SVGElement {
-  const on = new Set(elevations.map(rowOf));
+/**
+ * What elevation: the mountain's three bands, the issued ones lit, with a gap
+ * between bands so two lit bands read as two. A band is lit when the issuer
+ * names it, or names a slope in it (the US centres name slopes by band only).
+ */
+function mountain(elevations: string[], slopes: string[] = []): SVGElement {
+  const on = new Set<number | undefined>([...elevations.map(rowOf), ...slopes.map((s) => RING_BANDS.indexOf(s.split('_')[1] as Band)).filter((k) => k >= 0)]);
   const W = 76, Hm = 62, GAP = 3;
   const svg = svgEl('svg', { width: W, height: Hm, viewBox: `0 0 ${W} ${Hm}`, role: 'img', 'aria-label': elevations.length ? `Elevation: ${elevations.join(', ')}` : 'Elevation: none given' });
   const ys = [2, Hm * 0.36, Hm * 0.66, Hm - 2];
@@ -41,8 +46,6 @@ function mountain(elevations: string[]): SVGElement {
   }
   return svg;
 }
-
-const RING_BANDS: Band[] = ['alp', 'tln', 'btl'];
 
 /**
  * Which slopes: eight aspects round, the three bands from the middle (alpine)
@@ -88,9 +91,9 @@ function scale(steps: string[], on: (k: number) => boolean, extra?: string): HTM
 }
 
 /** The likelihood scale in Avalanche Canada's words, most likely first; a range lights both ends and the steps between. */
-const CHANCES = LIKELIHOODS.map((x) => LIKELIHOOD_WORDS[x]);
-function chancesOn(issued: string[]): (k: number) => boolean {
-  const at = issued.map((x) => (LIKELIHOODS as readonly string[]).indexOf(x)).filter((k) => k >= 0);
+const CHANCES = LIKELIHOODS.map((x) => ({ value: x as string, word: LIKELIHOOD_WORDS[x] }));
+function chancesOn(issued: string[], steps: { value: string }[]): (k: number) => boolean {
+  const at = issued.map((x) => steps.findIndex((s) => s.value === x)).filter((k) => k >= 0);
   if (!at.length) return () => false;
   const lo = Math.min(...at), hi = Math.max(...at);
   return (k) => k >= lo && k <= hi;
@@ -99,17 +102,17 @@ function chancesOn(issued: string[]): (k: number) => boolean {
 /** Sizes 5 to 1 with Avalanche Canada's words beside them (Small, Large, Very Large). */
 const SIZE_STEPS = [5, 4, 3, 2, 1];
 const sizeWord = (n: number) => SIZE_WORDS.find((w) => n >= w.low && n <= w.high)?.word ?? '';
-const SIZES = SIZE_STEPS.map((n) => `${n} ${sizeWord(n)}`);
+const SIZES = SIZE_STEPS.map((n) => ({ n, word: sizeWord(n) }));
 /**
  * The sizes inside the issued range: 1 to 2.5 lights 1 and 2, never 3. A
  * range with no whole size inside (1.5) lights the sizes either side.
  */
-function sizesOn(size: { min: string; max: string } | null): (k: number) => boolean {
+function sizesOn(size: { min: string; max: string } | null, steps: number[] = SIZE_STEPS): (k: number) => boolean {
   const lo = size ? Number(size.min) : NaN, hi = size ? Number(size.max) : NaN;
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return () => false;
   const a = Math.min(lo, hi), b = Math.max(lo, hi);
-  const whole = SIZE_STEPS.some((n) => n >= a && n <= b);
-  return (k) => { const n = SIZE_STEPS[k]!; return whole ? n >= a && n <= b : n >= Math.floor(a) && n <= Math.ceil(b); };
+  const whole = steps.some((n) => n >= a && n <= b);
+  return (k) => { const n = steps[k]!; return whole ? n >= a && n <= b : n >= Math.floor(a) && n <= Math.ceil(b); };
 }
 const sizeText = (s: { min: string; max: string }) => { const a = String(Number(s.min)), b = String(Number(s.max)); return a === b ? a : `${a} – ${b}`; };
 
@@ -118,11 +121,14 @@ export function renderProblem(c: Extract<Card, { kind: 'avy-problem' }>): HTMLEl
   const h = el('div', 'avy-problem-head');
   h.append(el('span', 'card-title', `PROBLEM ${c.number}`), el('span', 'avy-problem-title', c.name));
   const grid = el('div', 'avy-q-grid');
+  // The issuer's own scales where it has them (the US centres), else Avalanche Canada's.
+  const chances = c.likelihoodScale ?? CHANCES;
+  const sizes = c.sizeScale ?? SIZES;
   grid.append(
-    tile('WHAT ELEVATION?', mountain(c.elevations)),
+    tile('WHAT ELEVATION?', mountain(c.elevations, c.slopes)),
     tile('WHICH SLOPES?', rose(c.slopes, c.aspects)),
-    tile('CHANCES OF AVALANCHES?', scale(CHANCES, chancesOn(c.likelihood))),
-    tile('EXPECTED SIZE?', scale(SIZES, sizesOn(c.size), c.size ? sizeText(c.size) : undefined)),
+    tile('CHANCES OF AVALANCHES?', scale(chances.map((x) => x.word), chancesOn(c.likelihood, chances))),
+    tile('EXPECTED SIZE?', scale(sizes.map((x) => `${x.n} ${x.word}`), sizesOn(c.size, sizes.map((x) => x.n)), c.size ? sizeText(c.size) : undefined)),
   );
   card.append(h, grid);
   if (c.html.trim()) card.append(issuedHtml(c.html));

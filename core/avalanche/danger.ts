@@ -125,6 +125,10 @@ export interface AvalancheProblem {
   size: { min: string; max: string } | null;
   /** The issuer's comment, as HTML. */
   html: string;
+  /** The issuer's likelihood scale, most likely first, where it is not Avalanche Canada's (the US centres). */
+  likelihoodScale?: { value: string; word: string }[];
+  /** The issuer's size scale, largest first, where it is not Avalanche Canada's (the US centres: 1 Small to 4 Historic). */
+  sizeScale?: { n: number; word: string }[];
 }
 
 /** A forecast product, in the app's standard shape. Text fields are the issuer's own (HTML where it sends HTML). */
@@ -146,6 +150,19 @@ export interface Bulletin {
   travelAdvice: string[];
   notifications: string[];
   days: BulletinDay[];
+  /** The issuer's own names for the three bands, where they differ from Avalanche Canada's ("Upper Elevations"). */
+  bandNames?: Record<Band, string>;
+  /** Each band's published height range in metres [bottom, top], where the issuer gives one (US centres). */
+  bandHeights?: Record<Band, [number, number]> | null;
+  /** False while only the summary has been read (no problems or discussions yet; US centres). */
+  detailed?: boolean;
+  /** The issuer's own page of field reports for this region, where it has one. */
+  reportsUrl?: string;
+}
+
+/** A band's name as the bulletin's issuer gives it. */
+export function bandName(b: Bulletin | null | undefined, band: Band): string {
+  return b?.bandNames?.[band] ?? BAND_NAMES[band];
 }
 
 /** A forecast region's outline, joined to its bulletin by area id. */

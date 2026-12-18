@@ -81,7 +81,8 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
 
   // Avalanche.
   await pickLayer(page, 'Avalanche');
-  await expect(page.locator('#run-age')).toHaveText('Avalanche Canada forecasts Canada only');
+  // Kaden, Dec 18 2026: the US avalanche centres were added beside Avalanche Canada, so the line names both countries.
+  await expect(page.locator('#run-age')).toHaveText('Avalanche forecasts cover Canada and the US only');
   await expect(page.locator('.readout-text')).toContainText('No avalanche forecast here');
 
   // Air quality: ECCC's smoke forecast covers Canada and the US; the AQHI is Canada's; the fires are BC's.

@@ -57,6 +57,7 @@ function serverOf(url: string): string {
   if (h === 'openmeteo.s3.amazonaws.com') return u.pathname.endsWith('/latest.json') ? 'Open-Meteo map files (run check)' : 'Open-Meteo map files';
   if (h.endsWith('weather.gc.ca')) return 'ECCC';
   if (h.endsWith('avalanche.ca')) return 'Avalanche Canada';
+  if (h === 'api.avalanche.org') return 'avalanche.org';
   if (h.endsWith('gov.bc.ca')) return 'BC';
   return '';
 }
@@ -74,6 +75,8 @@ const BUDGET: Record<string, number> = {
   'Open-Meteo map files (run check)': 6,
   ECCC: 260,
   'Avalanche Canada': 5,
+  // The US centres (Dec 18): the zones, one centre's bands and bulletins, and the pin's full forecast.
+  'avalanche.org': 6,
   BC: 4,
 };
 

@@ -7,7 +7,7 @@
 
 import { bandsAt } from '../elevation/bands';
 import { mercX, mercY } from '../geo/mercator';
-import type { Band } from './danger';
+import type { Band, Bulletin } from './danger';
 
 /** The treeline band spans this far below and above the region's typical treeline (m). */
 export const TREELINE_HALF = 200;
@@ -18,6 +18,16 @@ export interface BandHeights { treeline: number; alpine: number }
 export function bandHeightsAt(lat: number, lon: number): BandHeights {
   const t = bandsAt(lat, lon).alpineBottom;
   return { treeline: t - TREELINE_HALF, alpine: t + TREELINE_HALF };
+}
+
+/**
+ * The band heights for a bulletin's region: the issuer's own published
+ * heights where it gives them (the US centres: the bottom of its middle and
+ * upper bands), else the approximate ones for the place.
+ */
+export function bandHeightsFor(b: Pick<Bulletin, 'bandHeights'> | null | undefined, lat: number, lon: number): BandHeights {
+  const h = b?.bandHeights;
+  return h ? { treeline: h.tln[0], alpine: h.alp[0] } : bandHeightsAt(lat, lon);
 }
 
 /** The band a height falls in. */
