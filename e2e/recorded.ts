@@ -32,7 +32,7 @@ export interface RecordedMeta { name: string; now: string; spots: { name: string
 export const RECORDED_HOSTS = new Set([
   'api.open-meteo.com', 'openmeteo.s3.amazonaws.com', 'air-quality-api.open-meteo.com',
   'geo.weather.gc.ca', 'api.weather.gc.ca', 'dd.weather.gc.ca',
-  'api.avalanche.ca', 'avcan-services-api.prod.avalanche.ca', 'weather.prod.avalanche.ca',
+  'api.avalanche.ca', 'avcan-services-api.prod.avalanche.ca', 'weather.prod.avalanche.ca', 'api.avalanche.org',
   'openmaps.gov.bc.ca', 'apps.gov.bc.ca',
 ]);
 

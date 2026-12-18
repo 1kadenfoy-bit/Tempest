@@ -88,3 +88,8 @@
 .ates-rating { display: flex; align-items: center; gap: 10px; font: var(--type-body); font-weight: 600; color: var(--ink); }
 .ates-rating .ates-swatch { width: 20px; height: 20px; }
 .ates-zoom { align-self: flex-start; }
+
+/* A fatal incident's details, in two columns as on Avalanche Canada's panel. */
+.avy-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0; }
+.avy-facts dt { font: var(--type-caption); color: var(--ink-2); }
+.avy-facts dd { margin: 2px 0 0; font: var(--type-secondary); color: var(--ink); }

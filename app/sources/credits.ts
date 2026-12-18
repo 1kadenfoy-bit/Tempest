@@ -10,7 +10,11 @@ import { source as ecccAlerts } from '../../adapters/eccc-alerts/alerts';
 import { source as ecccRadar } from '../../adapters/eccc-radar/radar';
 import { source as avalancheCanada } from '../../adapters/avalanche-canada/forecasts';
 import { source as avalancheMin } from '../../adapters/avalanche-canada/min';
+import { source as avalancheMcr } from '../../adapters/avalanche-canada/mcr';
+import { source as avalancheSpaw } from '../../adapters/avalanche-canada/spaw';
+import { source as avalancheIncidents } from '../../adapters/avalanche-canada/incidents';
 import { source as avalancheAtes } from '../../adapters/avalanche-canada/ates';
+import { source as avalancheOrg } from '../../adapters/avalanche-org/forecasts';
 import { source as bcGeonames } from '../../adapters/bc-geonames/geonames';
 import { source as worldGeonames } from '../../adapters/openmeteo-geocoding/geocoding';
 import { source as ecccSwob } from '../../adapters/eccc-swob/swob';
@@ -69,7 +73,11 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(avcanWeather),
     adapter(avalancheCanada),
     adapter(avalancheMin),
+    adapter(avalancheMcr),
+    adapter(avalancheSpaw),
+    adapter(avalancheIncidents),
     adapter(avalancheAtes),
+    adapter(avalancheOrg),
     adapter(ecccRaqdps),
     adapter(ecccAqhi),
     adapter(openMeteoAir),

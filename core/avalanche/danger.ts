@@ -87,15 +87,48 @@ export interface BulletinDay {
   ratings: Record<Band, Rating>;
 }
 
+/** The compass aspects, clockwise from north, as the cards draw them. */
+export const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+
+/**
+ * Avalanche Canada's likelihood scale, most likely first (its values, read
+ * Dec 18, 2026 from its forecast pages' code), with the words its pages show.
+ * A problem may give a range ("likely_possible").
+ */
+export const LIKELIHOODS = ['certain', 'veryLikely', 'likely', 'possible', 'unlikely'] as const;
+export const LIKELIHOOD_WORDS: Record<(typeof LIKELIHOODS)[number], string> = {
+  certain: 'Certain', veryLikely: 'Very Likely', likely: 'Likely', possible: 'Possible', unlikely: 'Unlikely',
+};
+
+/**
+ * Avalanche Canada's words for the size scale, as its forecast pages place
+ * them beside sizes 1 to 5: Small at 1, Large over 2 to 3, Very Large over
+ * 3.5 to 5 (read Dec 18, 2026).
+ */
+export const SIZE_WORDS: { word: string; low: number; high: number }[] = [
+  { word: 'Very Large', low: 3.5, high: 5 }, { word: 'Large', low: 2, high: 3 }, { word: 'Small', low: 1, high: 1 },
+];
+
 export interface AvalancheProblem {
   /** "Wind Slab" (the issuer's words). */
   name: string;
   elevations: string[];
+  /** Compass codes ("N", "NE" …). */
   aspects: string[];
-  likelihood: string | null;
+  /**
+   * Where it applies, aspect by band ("N_alp", "S_tln" …): the issuer's own
+   * list where it gives one, else every aspect in every band it names.
+   */
+  slopes: string[];
+  /** The likelihood as issued: one value, or the two ends of a range (LIKELIHOODS). */
+  likelihood: string[];
   size: { min: string; max: string } | null;
   /** The issuer's comment, as HTML. */
   html: string;
+  /** The issuer's likelihood scale, most likely first, where it is not Avalanche Canada's (the US centres). */
+  likelihoodScale?: { value: string; word: string }[];
+  /** The issuer's size scale, largest first, where it is not Avalanche Canada's (the US centres: 1 Small to 4 Historic). */
+  sizeScale?: { n: number; word: string }[];
 }
 
 /** A forecast product, in the app's standard shape. Text fields are the issuer's own (HTML where it sends HTML). */
@@ -117,6 +150,19 @@ export interface Bulletin {
   travelAdvice: string[];
   notifications: string[];
   days: BulletinDay[];
+  /** The issuer's own names for the three bands, where they differ from Avalanche Canada's ("Upper Elevations"). */
+  bandNames?: Record<Band, string>;
+  /** Each band's published height range in metres [bottom, top], where the issuer gives one (US centres). */
+  bandHeights?: Record<Band, [number, number]> | null;
+  /** False while only the summary has been read (no problems or discussions yet; US centres). */
+  detailed?: boolean;
+  /** The issuer's own page of field reports for this region, where it has one. */
+  reportsUrl?: string;
+}
+
+/** A band's name as the bulletin's issuer gives it. */
+export function bandName(b: Bulletin | null | undefined, band: Band): string {
+  return b?.bandNames?.[band] ?? BAND_NAMES[band];
 }
 
 /** A forecast region's outline, joined to its bulletin by area id. */
@@ -144,6 +190,18 @@ export interface FieldReport {
   instability: string[];
   images: { url: string; width: number; height: number }[];
   link: string;
+  /** Which network it is from: a Mountain Information Network report (the default) or a professional's Mountain Conditions Report. */
+  kind?: 'min' | 'mcr' | 'incident' | undefined;
+  /** An incident's time of day as written, "12:30". */
+  time?: string | undefined;
+  /** An incident's number of fatalities. */
+  fatalities?: number | undefined;
+  /** An incident's details as Avalanche Canada lists them (label and value). */
+  facts?: { label: string; value: string }[] | undefined;
+  /** The report as its author's HTML (Mountain Conditions Reports), shown as written. */
+  html?: string | undefined;
+  /** The author's certifications and associations, as given ("ACMG Ski Guide · ACMG"). */
+  credentials?: string | undefined;
 }
 
 /**
@@ -268,8 +326,27 @@ export interface AvalancheData {
   fetchedAt: Date;
   /** Where they come from, for the footer ("Avalanche Canada"). */
   source: string;
-  /** Past days by region (area id), as issued on each day; empty until the archive has answered. */
-  history?: Map<string, BulletinDay[]> | undefined;
+  /**
+   * Past days from Avalanche Canada's archive, by calendar date ("2026-12-16"):
+   * that day's own forecast areas and the bulletins valid on it, as issued.
+   * Avalanche Canada regroups its small regions into forecast areas day by
+   * day, so a past day keeps its own outlines. Empty until the archive has
+   * answered.
+   */
+  archive?: Map<string, BulletinSet> | undefined;
+  /** Special Public Avalanche Warnings in effect: the warned areas as issued, and when the warning expires where it says. */
+  warnings?: { areas: ForecastRegion[]; expiry: Date | null } | undefined;
+}
+
+/** Whether a point lies in an area under a Special Public Avalanche Warning. */
+export function warnedAt(lon: number, lat: number, d: AvalancheData | null = held): boolean {
+  return !!d?.warnings?.areas.some((a) => regionContains(a, lon, lat));
+}
+
+/** One day's forecast areas and bulletins (by area id). */
+export interface BulletinSet {
+  regions: ForecastRegion[];
+  bulletins: Map<string, Bulletin>;
 }
 
 let held: AvalancheData | null = null;
@@ -287,14 +364,70 @@ let pinAt: { lon: number; lat: number } | null = null;
 export function setAvalanchePin(lon: number, lat: number): void { pinAt = { lon, lat }; }
 export function avalanchePin(): { lon: number; lat: number } | null { return pinAt; }
 
-/** A region's past days, as issued (none until the archive has answered). */
-export function historyOf(areaId: string, d: AvalancheData | null = held): BulletinDay[] {
-  return d?.history?.get(areaId) ?? [];
+/** The time zone the archive's dates are counted in: Avalanche Canada's own (most regions are in BC). */
+export const ARCHIVE_ZONE = 'America/Vancouver';
+
+/**
+ * The first day of the current bulletins: the date most of them start on (in
+ * their own time zones). BC bulletins come out in the afternoon for the next
+ * day, so in the evening this is tomorrow, and today is a past day.
+ */
+export function firstForecastDay(d: AvalancheData | null = held): string | null {
+  if (!d) return null;
+  const count = new Map<string, number>();
+  for (const b of d.bulletins.values()) {
+    const first = b.days[0]?.date;
+    if (first && b.timeZone === ARCHIVE_ZONE) count.set(first, (count.get(first) ?? 0) + 1);
+  }
+  if (!count.size) for (const b of d.bulletins.values()) { const f = b.days[0]?.date; if (f) count.set(f, (count.get(f) ?? 0) + 1); }
+  let best: string | null = null, n = 0;
+  for (const [date, k] of count) if (k > n || (k === n && best !== null && date > best)) { best = date; n = k; }
+  return best;
 }
 
-/** The region and bulletin at a point, from what the app holds. */
-export function bulletinAt(lon: number, lat: number, d: AvalancheData | null = held): { region: ForecastRegion; bulletin: Bulletin | null } | null {
+/** The dates the archive is asked for: the `keep` days before the current bulletins' first day, oldest first. */
+export function archiveDates(first: string, keep = 3): string[] {
+  const t = new Date(`${first}T12:00:00Z`).getTime();
+  return Array.from({ length: keep }, (_, k) => new Date(t - (keep - k) * 86_400_000).toISOString().slice(0, 10));
+}
+
+/**
+ * The bulletins that apply at a time: that day's archived set for a day before
+ * the current bulletins start (when the archive has it), else the current
+ * ones. `date` is the archived day, or null for the current bulletins.
+ */
+export function setAt(t: Date | null | undefined, d: AvalancheData | null = held): (BulletinSet & { date: string | null }) | null {
   if (!d) return null;
-  const region = regionAt(d.regions, lon, lat);
-  return region ? { region, bulletin: d.bulletins.get(region.id) ?? null } : null;
+  if (t && d.archive?.size) {
+    const date = localDate(t, ARCHIVE_ZONE);
+    const first = firstForecastDay(d);
+    const old = first && date < first ? d.archive.get(date) : undefined;
+    if (old) return { ...old, date };
+  }
+  return { regions: d.regions, bulletins: d.bulletins, date: null };
+}
+
+/**
+ * The past days at a point, as issued: for each archived day before the
+ * current bulletin's first day, the day from the bulletin of the forecast
+ * area that held the point on that day (its outline then, not today's).
+ */
+export function historyAt(lon: number, lat: number, current: Bulletin, d: AvalancheData | null = held, keep = 3): BulletinDay[] {
+  if (!d?.archive?.size) return [];
+  const archived = [...d.archive].map(([date, set]) => {
+    const region = regionAt(set.regions, lon, lat);
+    return { date, bulletin: region ? set.bulletins.get(region.id) : undefined };
+  });
+  return pastDays(current, archived, keep);
+}
+
+/**
+ * The region and bulletin at a point, from what the app holds: at a time
+ * before the current bulletins start, from that day's archived set.
+ */
+export function bulletinAt(lon: number, lat: number, d: AvalancheData | null = held, t?: Date | null): { region: ForecastRegion; bulletin: Bulletin | null; date: string | null } | null {
+  const set = setAt(t, d);
+  if (!set) return null;
+  const region = regionAt(set.regions, lon, lat);
+  return region ? { region, bulletin: set.bulletins.get(region.id) ?? null, date: set.date } : null;
 }

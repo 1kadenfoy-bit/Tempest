@@ -170,6 +170,16 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   });
   credits.append(fold, body);
 
-  wrap.append(units, time, theme, saved, credits);
+  // Which build is running: the commit's short id and when it was built
+  // (vite.config.ts), so a test on the phone can be matched to its change.
+  const version = group('VERSION');
+  const commit = (import.meta.env.VITE_BUILD_COMMIT as string | undefined) ?? 'unknown';
+  const built = new Date((import.meta.env.VITE_BUILD_TIME as string | undefined) ?? '');
+  const when = Number.isNaN(built.getTime()) ? 'unknown' : built.toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+  const line = note(`Build ${commit} · built ${when}`);
+  line.id = 'app-version';
+  version.append(line);
+
+  wrap.append(units, time, theme, saved, credits, version);
   return wrap;
 }

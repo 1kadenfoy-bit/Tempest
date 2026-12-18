@@ -4,6 +4,7 @@
 import type { Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
+import { barsFor } from '../../core/time/bins';
 import { drawArrow, drawBars } from './bars';
 import { canvasBox, css, el, fitCanvas } from './dom';
 import { formatCursorTime, formatDistance } from '../../core/units/format';
@@ -359,11 +360,17 @@ export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): H
   const wide = pastCount === 0;
   table.style.gridTemplateColumns = `auto ${c.days.map((_, k) => (wide && k === cur ? '2fr' : '1fr')).join(' ')}`;
   table.append(el('span'));
-  c.days.forEach((d, k) => table.append(el('span', `danger-day${d.current ? ' current' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`, d.label)));
+  // A tap on a day (its name or a cell) moves the time to it: the time bar reads data-at.
+  const pick = (e: HTMLElement, k: number) => { const at = c.days[k]?.at; if (at) { e.dataset.at = at.toISOString(); e.classList.add('danger-pick'); } return e; };
+  c.days.forEach((d, k) => {
+    const head = pick(el('span', `danger-day${d.current ? ' current' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`, d.label), k);
+    if (d.at) { head.setAttribute('role', 'button'); head.setAttribute('aria-label', `Show ${d.label}`); head.tabIndex = 0; }
+    table.append(head);
+  });
   for (const r of c.rows) {
     table.append(el('span', 'danger-band', r.band));
     r.cells.forEach((x, k) => {
-      const cell = el('span', `danger-cell${k === cur ? ' current' : ''}${c.days[k]?.past ? ' past' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`);
+      const cell = pick(el('span', `danger-cell${k === cur ? ' current' : ''}${c.days[k]?.past ? ' past' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`), k);
       cell.style.background = x.color;
       cell.style.color = x.ink;
       cell.append(el('b', '', x.text));
@@ -410,8 +417,6 @@ export function renderLayerSection(c: Extract<Card, { kind: 'layer-section' }>, 
 }
 
 
-/** Bars in view at once on the "Along the route" chart; the rest scroll sideways. */
-const ALONG_IN_VIEW = 10;
 
 /**
  * "Along the route" (Kaden, Dec 15 2026, Round 9): the layer's value against
@@ -438,7 +443,8 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     const view = scroller.clientWidth;
     if (!view) return;
     const slotM = ch.bars.length ? ch.bars[0]!.to - ch.bars[0]!.from || 500 : 500;
-    const pxPerM = view / ALONG_IN_VIEW / slotM;
+    // As many bars in view as the time chart above, the same width (Kaden, Dec 16 2026); the rest scroll sideways.
+    const pxPerM = view / barsFor(view) / slotM;
     const W = Math.max(view, Math.ceil(total * pxPerM));
     const HH = TOPROOM + H + AXIS + ROW;
     canvas.style.width = `${W}px`;

@@ -31,6 +31,10 @@ the old wording moves to "Changed".
 7. (Dec 15) **Precipitation colours are smooth**, blended between the Classic radar colours rather than in steps; the radar picture is drawn again in the same colours, and its legend matches.
 8. (Dec 15) **Rain or snow**: all snow at a wet-bulb temperature of 0.5 °C or below, all rain from 1.5 °C, mixed between; the snow line is at 1.0 °C (Sims & Liu 2015, Jennings et al. 2018). **Hiking times** use Tobler's hiking function on every 20 m stretch. UV adds 10 % per 1,000 m and up to 25 % over snow, as before.
 
+## US avalanche forecasts (Dec 18)
+
+9. (Dec 18) **The avalanche layer also covers the US**, from the US avalanche centres through avalanche.org, with the same information as for Avalanche Canada, always as issued and never made up. Kaden has the centres' permission for personal, non-commercial use. Until a key for the observations service exists, a US zone's card links to the centre's own field reports page instead of showing report pins.
+
 ## Changed
 
 - Rule 6 said the colours came in six hard steps, until Dec 15, 2026 (Kaden, Round 6: a continuous gradient, rule 7).

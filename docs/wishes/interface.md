@@ -114,6 +114,15 @@ From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), bu
 56. (Dec 15) **Along the route**: every weather layer's card has a bar chart of its value against distance along the route in use, in the layer's chart style, that scrolls sideways on its own (not tied to time). Avalanche shows the danger for the band each stretch lies in, and the ATES rating under it where one is published. With no route picked, the route is the pin up to the nearest peak and down to the valley floor; a picked route replaces it.
 57. (Dec 15) **How it's calculated** on every layer (and Routes and Summary): equations typeset as maths, each symbol named, and the sources cited at the end.
 58. (Dec 15) **The station panel**'s charts look like the layers' own: air as Temperature's bars, wind as Wind's lull-to-gust bars with arrows, precipitation as water per 3 h; all three the same height.
+59. (Dec 16) **Along the route** bars are as wide as the time chart's bars above them, so more of the route shows at once; Wind's are drawn like its other bars, lull to gust with the average tick, no whisker.
+60. (Dec 16) **Settings** ends with the version: the build's commit and when it was built, so Kaden knows which version he is using.
+
+## Avalanche accuracy (Dec 18)
+
+59. (Dec 18) **The avalanche layer always shows exactly what Avalanche Canada issued** and never makes anything up: each problem's elevations, slopes (aspect by band), chances and sizes are drawn as Avalanche Canada's own page draws them, in its words (Small, Large, Very Large; Certain to Unlikely).
+60. (Dec 18) **Past days can be picked**: a tap on a day in the danger table moves the time to it, and a past day shows that day's whole bulletin as issued (from Avalanche Canada's archive), with that day's own forecast areas on the map.
+61. (Dec 18) The avalanche map should have **every feature Avalanche Canada's map has** (an effective clone), except that it paints the alpine and treeline bands in their own colours on the slopes. Closure zones wait for a data source (Kaden chose to leave them out for now).
+62. (Dec 18) Like Avalanche Canada's map, the avalanche layer shows **Mountain Conditions Reports** (guides' reports, their own pin and switch), **this season's fatal incidents** (their own pin and switch, Avalanche Canada's description, details and photos, linking to the full report), and **Special Public Avalanche Warnings** (the warned areas outlined in Avalanche Canada's red, and a link card first in the details when the pin is inside one). The Ice Climbing Atlas waits for a data source.
 
 ## Changed
 

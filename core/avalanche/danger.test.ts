@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DANGER_COLOURS, LEVELS, titleParts, dayAt, pastDays, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type Bulletin, type BulletinDay, type ForecastRegion } from './danger';
+import { DANGER_COLOURS, LEVELS, archiveDates, bulletinAt, firstForecastDay, historyAt, setAt, titleParts, dayAt, pastDays, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type AvalancheData, type Bulletin, type BulletinDay, type ForecastRegion } from './danger';
 
 const day = (date: string, label: string, alp: string, tln: string, btl: string): BulletinDay => ({
   date, label, ratings: { alp: rating(alp), tln: rating(tln), btl: rating(btl) },
@@ -123,5 +123,49 @@ describe('past days, as issued (Kaden, Dec 15 2026: history in the card)', () =>
     const d = dayAt(now, new Date('2026-12-15T20:00:00Z'), past);
     expect(d.kind === 'day' && d.day.ratings.alp.value).toBe('considerable');
     expect(dayAt(now, new Date('2026-12-15T20:00:00Z')).kind).toBe('none');
+  });
+});
+
+// Kaden, Dec 18 2026: the map was blank on a BC evening (the new bulletins start tomorrow, and today was
+// never taken from the archive); past days should show that day's whole report and its own forecast areas.
+describe('past days from the archive, with their own forecast areas', () => {
+  const square = (id: string, w: number, e: number): ForecastRegion => ({
+    id, bbox: [w, 49, e, 50], geometry: { type: 'Polygon', coordinates: [[[w, 49], [e, 49], [e, 50], [w, 50], [w, 49]]] },
+  });
+  // Thursday evening: the current bulletins start Friday Dec 18, one area covering both halves.
+  const now = bulletin([day('2026-12-18', 'Friday', 'high', 'considerable', 'moderate'), day('2026-12-19', 'Saturday', 'considerable', 'considerable', 'moderate')], { areaId: 'both' });
+  const quebec = bulletin([day('2026-12-17', 'Thursday', 'low', 'low', 'low')], { areaId: 'qc', timeZone: 'America/New_York' });
+  // Thursday, as archived: two areas, the west one at High.
+  const west = bulletin([day('2026-12-17', 'Thursday', 'high', 'high', 'considerable')], { areaId: 'west', problems: [{ name: 'Storm Slab', elevations: [], aspects: [], slopes: [], likelihood: [], size: null, html: '' }] });
+  const east = bulletin([day('2026-12-17', 'Thursday', 'moderate', 'low', 'low')], { areaId: 'east' });
+  const data: AvalancheData = {
+    regions: [square('both', -124, -122), square('qc', -66, -64)],
+    bulletins: new Map([['both', now], ['qc', quebec]]),
+    fetchedAt: new Date(), source: 'x',
+    archive: new Map([['2026-12-17', { regions: [square('west', -124, -123), square('east', -123, -122)], bulletins: new Map([['west', west], ['east', east]]) }]]),
+  };
+
+  it('counts the first day from the BC bulletins, and asks for the three days before it', () => {
+    expect(firstForecastDay(data)).toBe('2026-12-18');
+    expect(archiveDates('2026-12-18')).toEqual(['2026-12-15', '2026-12-16', '2026-12-17']);
+  });
+
+  it('uses the archived day before the current bulletins start, else the current ones', () => {
+    const thursdayEvening = new Date('2026-12-18T05:00:00Z');
+    expect(setAt(thursdayEvening, data)?.date).toBe('2026-12-17');
+    expect(setAt(new Date('2026-12-18T20:00:00Z'), data)?.date).toBeNull();
+    // A day the archive does not hold: the current bulletins (which say "No forecast").
+    expect(setAt(new Date('2026-12-14T20:00:00Z'), data)?.date).toBeNull();
+    const here = bulletinAt(-123.5, 49.5, data, thursdayEvening);
+    expect(here?.region.id).toBe('west');
+    expect(here?.bulletin?.problems.map((x) => x.name)).toEqual(['Storm Slab']);
+    expect(dayAt(here!.bulletin!, thursdayEvening)).toMatchObject({ kind: 'day', day: { ratings: { alp: { value: 'high' } } } });
+    expect(bulletinAt(-123.5, 49.5, data)?.region.id).toBe('both');
+  });
+
+  it('takes each past day from the area that held the point that day', () => {
+    expect(historyAt(-123.5, 49.5, now, data).map((d) => [d.date, d.ratings.alp.value])).toEqual([['2026-12-17', 'high']]);
+    expect(historyAt(-122.5, 49.5, now, data).map((d) => [d.date, d.ratings.alp.value])).toEqual([['2026-12-17', 'moderate']]);
+    expect(historyAt(-100, 49.5, now, data)).toEqual([]);
   });
 });
