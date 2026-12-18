@@ -87,9 +87,13 @@ export function startFromLastOrDefault() {
 export function locate(fly: boolean) {
   if (!('geolocation' in navigator)) { if (!S.pin.get()) startFromLastOrDefault(); return; }
   $('locate').dataset.busy = 'true';
+  const before = S.pin.get();
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       delete $('locate').dataset.busy;
+      // At start, a place picked (searched, tapped) while the phone was still finding itself stays picked.
+      const now = S.pin.get();
+      if (!fly && now && (!before || now.lng !== before.lng || now.lat !== before.lat)) return;
       const { longitude: lng, latitude: lat } = pos.coords;
       S.pin.set({ lng, lat, kind: 'you', name: null });
       app.rememberPin({ lng, lat, name: null });

@@ -74,7 +74,10 @@ const BUDGET: Record<string, number> = {
   'Open-Meteo map files': 2800,
   'Open-Meteo map files (run check)': 6,
   ECCC: 260,
-  'Avalanche Canada': 5,
+  // Kaden, Dec 18 2026: 5 until then (bulletins, areas, field reports, today's archived day). His rule that the map has
+  // every layer Avalanche Canada's map has adds three small answers: guides' conditions reports, this season's fatal
+  // incidents and the warned areas (the warning itself only while one is in effect).
+  'Avalanche Canada': 8,
   // The US centres (Dec 18): the zones, one centre's bands and bulletins, and the pin's full forecast.
   'avalanche.org': 6,
   BC: 4,

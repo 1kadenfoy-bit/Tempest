@@ -190,6 +190,18 @@ export interface FieldReport {
   instability: string[];
   images: { url: string; width: number; height: number }[];
   link: string;
+  /** Which network it is from: a Mountain Information Network report (the default) or a professional's Mountain Conditions Report. */
+  kind?: 'min' | 'mcr' | 'incident' | undefined;
+  /** An incident's time of day as written, "12:30". */
+  time?: string | undefined;
+  /** An incident's number of fatalities. */
+  fatalities?: number | undefined;
+  /** An incident's details as Avalanche Canada lists them (label and value). */
+  facts?: { label: string; value: string }[] | undefined;
+  /** The report as its author's HTML (Mountain Conditions Reports), shown as written. */
+  html?: string | undefined;
+  /** The author's certifications and associations, as given ("ACMG Ski Guide · ACMG"). */
+  credentials?: string | undefined;
 }
 
 /**
@@ -322,6 +334,13 @@ export interface AvalancheData {
    * answered.
    */
   archive?: Map<string, BulletinSet> | undefined;
+  /** Special Public Avalanche Warnings in effect: the warned areas as issued, and when the warning expires where it says. */
+  warnings?: { areas: ForecastRegion[]; expiry: Date | null } | undefined;
+}
+
+/** Whether a point lies in an area under a Special Public Avalanche Warning. */
+export function warnedAt(lon: number, lat: number, d: AvalancheData | null = held): boolean {
+  return !!d?.warnings?.areas.some((a) => regionContains(a, lon, lat));
 }
 
 /** One day's forecast areas and bulletins (by area id). */
