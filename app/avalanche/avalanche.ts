@@ -240,6 +240,9 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** This season's fatal incidents (Dec 18, 2026), as Avalanche Canada's map shows them; not filtered by the reports' age. */
   let incidents: { at: number; list: FieldReport[] } | null = null;
   let incidentsLoading = false;
+  /** When each list was last asked, answered or not: a list asked in vain waits as long as a fresh one before it is asked again. */
+  const askedAt = { conditions: 0, incidents: 0 };
+  const due = (which: keyof typeof askedAt) => !online() || Date.now() - askedAt[which] >= REPORTS_TTL;
 
   /**
    * Special Public Avalanche Warnings (Dec 18, 2026): the warned areas, drawn
@@ -297,8 +300,9 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
         }
       })());
     }
-    if (mcrOn && !(conditions && Date.now() - conditions.at < REPORTS_TTL) && !conditionsLoading) {
+    if (mcrOn && !(conditions && Date.now() - conditions.at < REPORTS_TTL) && !conditionsLoading && due('conditions')) {
       conditionsLoading = true;
+      if (online()) askedAt.conditions = Date.now();
       jobs.push((async () => {
         try {
           const got = online() ? await fetchKept(mcrUrl(), 'avalanche-mcr') : await keptAnswer('avalanche-mcr');
@@ -310,8 +314,9 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
         }
       })());
     }
-    if (fatalOn && !(incidents && Date.now() - incidents.at < REPORTS_TTL) && !incidentsLoading) {
+    if (fatalOn && !(incidents && Date.now() - incidents.at < REPORTS_TTL) && !incidentsLoading && due('incidents')) {
       incidentsLoading = true;
+      if (online()) askedAt.incidents = Date.now();
       jobs.push((async () => {
         try {
           const got = online() ? await fetchKept(incidentsUrl(), 'avalanche-incidents') : await keptAnswer('avalanche-incidents');
