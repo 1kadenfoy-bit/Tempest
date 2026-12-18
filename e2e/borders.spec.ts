@@ -78,7 +78,8 @@ test('every layer’s source menu lists all its sources, grouped by whether they
     return { d, rows, titles };
   };
   const close = async () => { await page.keyboard.press('Escape'); await expect(page.locator('.panel')).toHaveCount(0); };
-  const ALL = ['HRDPS', 'RDPS', 'GDPS', 'ECMWF IFS', 'HRRR', 'RRFS', 'GFS', 'ICON-D2', 'ICON-EU', 'ICON'];
+  // Kaden, Dec 18 2026: HRDPS West added at his request (eleven models).
+  const ALL = ['HRDPS', 'HRDPS West', 'RDPS', 'GDPS', 'ECMWF IFS', 'HRRR', 'RRFS', 'GFS', 'ICON-D2', 'ICON-EU', 'ICON'];
   for (const layer of ['Precipitation', 'Temperature', 'Wind']) {
     if (layer !== 'Precipitation') {
       await page.click('#layer-button');
@@ -95,6 +96,11 @@ test('every layer’s source menu lists all its sources, grouped by whether they
     const ecmwf = rows.find((r) => r.name === 'ECMWF IFS')!;
     if (layer === 'Precipitation') expect(ecmwf.grid).not.toContain('no terrain detail');
     else expect(ecmwf.grid).toContain('no terrain detail');
+    // So does HRDPS West (no height data either), which covers Squamish.
+    const west = rows.find((r) => r.name === 'HRDPS West')!;
+    expect(west.group).toBe('covers');
+    if (layer === 'Precipitation') expect(west.grid).not.toContain('no terrain detail');
+    else expect(west.grid).toContain('no terrain detail');
     // The menu grows from its button: the picture once it has finished.
     if (layer === 'Temperature') { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/model-menu.png` }); }
     await close();

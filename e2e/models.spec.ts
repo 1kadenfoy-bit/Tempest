@@ -29,7 +29,8 @@ test('model menu: only fitting models, info card, switching changes everything t
   await page.screenshot({ path: 'test-results/screens/m6-model-menu.png' });
 
   // The info card, and Escape closes it.
-  await menu.getByRole('button', { name: 'About HRDPS' }).click();
+  // Exact since Dec 18 (Kaden added HRDPS West, whose button is "About HRDPS West").
+  await menu.getByRole('button', { name: 'About HRDPS', exact: true }).click();
   const info = page.getByRole('dialog', { name: 'HRDPS' });
   await expect(info).toContainText('High Resolution Deterministic Prediction System');
   await expect(info).toContainText('Fernie');
