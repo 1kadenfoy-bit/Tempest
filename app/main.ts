@@ -65,7 +65,7 @@ import { features } from './shell/feature-switches';
 import { loadSummarySeries, refreshSummary, summaryPin, summaryWants } from './summary/wiring';
 import { sunAltitude } from '../core/sun/astro';
 import { bandAtHeight, bandHeightsAt } from '../core/avalanche/slopes';
-import { bulletinAt, dayAt, historyOf, LEVELS } from '../core/avalanche/danger';
+import { bulletinAt, dayAt, historyAt, LEVELS } from '../core/avalanche/danger';
 import { stepAt } from '../core/routes/weather';
 import { updateFallbackRoute } from './routes/default-route';
 import { setSummaryCursor, summaryLayer } from './summary/layer';
@@ -316,7 +316,7 @@ const routesPart = setupRoutes({
   },
   watch: (lng, lat, z, t) => {
     const here = bulletinAt(lng, lat);
-    const day = here?.bulletin ? dayAt(here.bulletin, t, historyOf(here.bulletin.areaId)) : null;
+    const day = here?.bulletin ? dayAt(here.bulletin, t, historyAt(lng, lat, here.bulletin)) : null;
     const band = bandAtHeight(bandHeightsAt(lat, lng), z);
     const danger = day?.kind === 'day' ? LEVELS[day.day.ratings[band].value] ?? null : day?.kind === 'seasonal' ? LEVELS[day.rating.value] ?? null : null;
     const s = summaryPin().series;

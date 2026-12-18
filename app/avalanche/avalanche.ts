@@ -15,8 +15,8 @@
 import './avalanche.css';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
-  DANGER_COLOURS, avalancheData, historyOf, localDate, pastDays, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAvalancheData,
-  type BandChoice, type FieldReport,
+  ARCHIVE_ZONE, DANGER_COLOURS, archiveDates, avalancheData, firstForecastDay, localDate, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAt, setAvalancheData,
+  type BandChoice, type BulletinSet, type FieldReport,
 } from '../../core/avalanche/danger';
 import { formatRelative, formatWhen } from '../../core/units/format';
 import { areasUrl, parseAreas, parseProducts, productsUrl, source as forecastSource } from '../../adapters/avalanche-canada/forecasts';
@@ -117,7 +117,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
           return;
         }
         const [a, p] = await Promise.all([fetchKept(areasUrl(), 'avalanche-areas'), fetchKept(productsUrl(), 'avalanche-products')]);
-        setAvalancheData({ regions: parseAreas(a.json), bulletins: parseProducts(p.json), fetchedAt: new Date(Math.min(a.fetchedAt.getTime(), p.fetchedAt.getTime())), source: forecastSource.publisher, history: avalancheData()?.history });
+        setAvalancheData({ regions: parseAreas(a.json), bulletins: parseProducts(p.json), fetchedAt: new Date(Math.min(a.fetchedAt.getTime(), p.fetchedAt.getTime())), source: forecastSource.publisher, archive: avalancheData()?.archive });
         showingKept = a.kept || p.kept;
         lastFailure = showingKept ? 'no answer' : null;
         fetchedAt = Date.now();
@@ -140,49 +140,51 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
 
   /**
    * The past three days, as issued (Kaden, Dec 15 2026: history in the card,
-   * drag the time back to see older bulletins). Avalanche Canada's archive
-   * answers with the products that were valid at a time; each day is asked at
-   * local noon and the day of that date is kept from each region's bulletin.
-   * Kept on the phone and never asked again. With the forecast, only the
-   * days already kept are read; the archive is asked for the rest once the
-   * card is pulled up or the time goes back past today (Data rule 1: three
-   * more requests only when the history is looked at).
+   * drag the time back to see older bulletins; Dec 18: each day's whole
+   * report and that day's own forecast areas). Avalanche Canada's archive
+   * answers with the products, and the areas, valid at a time; each day is
+   * asked at local noon. The days are the three before the current bulletins'
+   * first day: in the evening, when the new bulletins start tomorrow, today is
+   * one of them. Kept on the phone and never asked again. With the forecast,
+   * only the days already kept are read, and today's (the map needs it at
+   * "now"); the archive is asked for the rest once the card is pulled up or
+   * the time goes back past today (Data rule 1: more requests only when the
+   * history is looked at).
    */
   let historyFor = '';
   async function loadHistory(ask: boolean): Promise<void> {
     const d = avalancheData();
     if (!d) return;
-    const zone = [...d.bulletins.values()][0]?.timeZone ?? 'America/Vancouver';
-    const today = localDate(new Date(), zone);
-    const asking = ask && online();
-    const key = `${today}|${asking}`;
-    if (historyFor === key || historyFor === `${today}|true`) return;
+    const first = firstForecastDay(d);
+    if (!first) return;
+    const today = localDate(new Date(), ARCHIVE_ZONE);
+    const dates = archiveDates(first);
+    const key = `${dates.join(',')}|${ask && online()}`;
+    if (historyFor === key || historyFor === `${dates.join(',')}|true`) return;
     historyFor = key;
-    const days = [1, 2, 3].map((k) => {
-      // Local noon k days ago (close enough across a time-zone change: the date is what is matched).
-      const noon = new Date(Date.now() - k * 86_400_000);
-      const date = localDate(noon, zone);
-      return { date, at: new Date(`${date}T20:00:00Z`) };
-    });
-    const answers = await Promise.all(days.map(async (x) => {
-      try {
+    const answers = await Promise.all(dates.map(async (date) => {
+      // Today is needed for "now" in the evening, so it is asked without waiting for the card.
+      const asking = online() && (ask || date >= today);
+      const at = new Date(`${date}T20:00:00Z`);
+      const read = async (url: string, name: string) => {
         // A past bulletin never changes: once kept, it is read from the phone and never asked again.
-        const got = await fetchKeptBytes(productsUrl('en', x.at), `avalanche-products-${x.date}`, Infinity, asking);
+        const got = await fetchKeptBytes(url, name, Infinity, asking);
         if (!got) throw new Error('not kept');
-        return { date: x.date, products: parseProducts(JSON.parse(new TextDecoder().decode(got.bytes))) };
+        return JSON.parse(new TextDecoder().decode(got.bytes)) as unknown;
+      };
+      try {
+        const [areas, products] = await Promise.all([read(areasUrl('en', at), `avalanche-areas-${date}`), read(productsUrl('en', at), `avalanche-products-${date}`)]);
+        return { date, set: { regions: parseAreas(areas), bulletins: parseProducts(products) } as BulletinSet };
       } catch (err) {
-        if (asking) console.warn('no archived avalanche bulletins for', x.date, err);
-        return { date: x.date, products: new Map() };
+        if (asking) console.warn('no archived avalanche bulletins for', date, err);
+        return { date, set: null };
       }
     }));
     const held = avalancheData();
     if (!held) return;
-    const history = new Map<string, ReturnType<typeof pastDays>>();
-    for (const [id, b] of held.bulletins) {
-      const past = pastDays(b, answers.map((a) => ({ date: a.date, bulletin: a.products.get(id) })));
-      if (past.length) history.set(id, past);
-    }
-    setAvalancheData({ ...held, history });
+    const archive = new Map<string, BulletinSet>();
+    for (const x of answers) if (x.set && x.set.regions.length) archive.set(x.date, x.set);
+    setAvalancheData({ ...held, archive });
     opts.onData();
     paint();
   }
@@ -229,15 +231,20 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     document.body.dataset.avalancheReports = String(list.length);
   }
 
+  /** Which set the map's outlines are from: the current bulletins (''), or an archived day's date. */
+  let drawnSet: string | null = null;
+  /** The outlines of the set that applies at the cursor: a past day keeps its own forecast areas (Dec 18, 2026). */
   function drawRegions() {
     const d = avalancheData();
-    if (!d || !layersAdded) return;
+    const set = setAt(cursor, d);
+    if (!d || !set || !layersAdded) return;
     const src = map.getSource('avy-regions') as maplibregl.GeoJSONSource | undefined;
     src?.setData({
       type: 'FeatureCollection',
-      features: d.regions.map((r) => ({ type: 'Feature' as const, properties: { id: r.id, title: d.bulletins.get(r.id)?.title ?? '' }, geometry: r.geometry })),
+      features: set.regions.map((r) => ({ type: 'Feature' as const, properties: { id: r.id, title: set.bulletins.get(r.id)?.title ?? '' }, geometry: r.geometry })),
     });
-    regionIds = d.regions.map((r) => r.id);
+    regionIds = set.regions.map((r) => r.id);
+    drawnSet = set.date ?? '';
     // The forecast regions' outer edge, for the labelled line where Avalanche Canada's forecasts end (Dec 5).
     regionsArea = {
       name: 'Avalanche Canada forecast regions',
@@ -257,14 +264,17 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     // the zones read clearly; the region outlines keep their danger colour.
     const bySlope = slopesOf(opts.settings());
     if (map.getLayer('avy-fill')) map.setPaintProperty('avy-fill', 'fill-opacity', fillOpacity(atesOn(), bySlope) as never);
-    slopes.set(d && cursor && active && bySlope ? { regions: d.regions, bulletinOf: (id) => d.bulletins.get(id), cursor } : null, atesOn());
-    if (!d || !cursor || !active) return;
+    const set = setAt(cursor, d);
+    // The cursor crossed into (or out of) an archived day: that day's outlines.
+    if (set && (set.date ?? '') !== drawnSet) drawRegions();
+    slopes.set(set && cursor && active && bySlope ? { regions: set.regions, bulletinOf: (id) => set.bulletins.get(id), cursor } : null, atesOn());
+    if (!d || !set || !cursor || !active) return;
     // Where the forecasts end: a neutral dashed line on top, the regions' colours exactly as issued beneath it.
     if (regionsArea) setCoverageBorder(map, regionsArea, 'Avalanche Canada', 'Avalanche Canada ends here');
     const band = bandOf(opts.settings());
     for (const id of regionIds) {
-      const b = d.bulletins.get(id);
-      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band, historyOf(id)), edge: mapValue(b, cursor, 'highest', historyOf(id)) });
+      const b = set.bulletins.get(id);
+      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band), edge: mapValue(b, cursor, 'highest') });
     }
     document.body.dataset.avalancheMap = 'ready';
   }
@@ -336,7 +346,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     if (!active) return;
     // Terrain ratings first: a tap on a zone, line, point or area opens that.
     if (ates.tapped(point, lngLat)) return;
-    if (!bulletinAt(lngLat.lng, lngLat.lat)) return;
+    if (!bulletinAt(lngLat.lng, lngLat.lat, undefined, cursor)) return;
     opts.onRegion();
   }
 

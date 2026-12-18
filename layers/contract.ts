@@ -217,6 +217,12 @@ export interface LayerSlots extends DetailSlots {
    */
   ownData?: boolean | undefined;
   /**
+   * How far back the time bar reaches, in hours, when the layer has a past
+   * of its own longer than the weather's (avalanche: three archived days,
+   * Dec 18 2026). Without it, the weather's past hours.
+   */
+  pastHours?: number | undefined;
+  /**
    * Read at the terrain from the models' pressure-level profiles (temperature,
    * wind): a model without profiles shows its own surface values instead,
    * labelled as such.
@@ -352,7 +358,8 @@ export type Card =
        */
       kind: 'danger-table'; title: string; meta?: string | undefined;
       /** Past days (as issued then) come first, dimmed, before the forecast's days. */
-      days: { label: string; current: boolean; past?: boolean | undefined }[];
+      /** `at`: where a tap on the day moves the time (Kaden, Dec 18 2026: past days can be picked). */
+      days: { label: string; current: boolean; past?: boolean | undefined; at?: Date | undefined }[];
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
       /** A line under the table: who issued it, when, and until when. */
       note?: string | undefined;
@@ -384,7 +391,10 @@ export type Card =
       elevations: string[];
       /** The aspects, as issued ("N", "NE" …). */
       aspects: string[];
-      likelihood: string | null;
+      /** Where it applies, aspect by band ("N_alp"), as issued. */
+      slopes: string[];
+      /** The likelihood as issued: one value or a range's two ends ("likely", "possible"). */
+      likelihood: string[];
       size: { min: string; max: string } | null;
       /** The comment, as the issuer's HTML. */
       html: string;

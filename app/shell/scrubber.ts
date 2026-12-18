@@ -402,6 +402,16 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   week.addEventListener('pointerup', () => { weekDrag = false; });
   week.addEventListener('pointercancel', () => { weekDrag = false; });
 
+  // A tap on a day in card down's table (Avalanche: the danger table) moves the time to that day (Kaden, Dec 18 2026).
+  const pickDay = (e: Event) => {
+    const day = (e.target as HTMLElement).closest<HTMLElement>('[data-at]');
+    if (!day?.dataset.at) return;
+    stopPlay();
+    cursor.setTime(new Date(day.dataset.at));
+  };
+  $('card-peek').addEventListener('click', pickDay);
+  $('card-peek').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pickDay(e); });
+
   // Now and play
   $('now-button').addEventListener('click', () => { stopPlay(); cursor.now(); });
   const playBtn = $('play-button');

@@ -359,11 +359,17 @@ export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): H
   const wide = pastCount === 0;
   table.style.gridTemplateColumns = `auto ${c.days.map((_, k) => (wide && k === cur ? '2fr' : '1fr')).join(' ')}`;
   table.append(el('span'));
-  c.days.forEach((d, k) => table.append(el('span', `danger-day${d.current ? ' current' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`, d.label)));
+  // A tap on a day (its name or a cell) moves the time to it: the time bar reads data-at.
+  const pick = (e: HTMLElement, k: number) => { const at = c.days[k]?.at; if (at) { e.dataset.at = at.toISOString(); e.classList.add('danger-pick'); } return e; };
+  c.days.forEach((d, k) => {
+    const head = pick(el('span', `danger-day${d.current ? ' current' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`, d.label), k);
+    if (d.at) { head.setAttribute('role', 'button'); head.setAttribute('aria-label', `Show ${d.label}`); head.tabIndex = 0; }
+    table.append(head);
+  });
   for (const r of c.rows) {
     table.append(el('span', 'danger-band', r.band));
     r.cells.forEach((x, k) => {
-      const cell = el('span', `danger-cell${k === cur ? ' current' : ''}${c.days[k]?.past ? ' past' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`);
+      const cell = pick(el('span', `danger-cell${k === cur ? ' current' : ''}${c.days[k]?.past ? ' past' : ''}${k === pastCount && pastCount ? ' first-forecast' : ''}`), k);
       cell.style.background = x.color;
       cell.style.color = x.ink;
       cell.append(el('b', '', x.text));
