@@ -260,6 +260,15 @@ Checked Nov 17, 2026 (weather stations overlay; adapters `eccc-swob` and `avcan-
   - **Not verified:** `weather.prod.avalanche.ca` is refused by the cloud session's network, so its answers, CORS headers and rate limits could not be checked from here. The site reads the measurements from it in the visitor's browser. No API terms; the website Terms of Use and Data Sharing Policy apply. The station pages say "Avalanche Canada makes no guarantee regarding the completeness or accuracy of this data."
 - ECCC `climate-hourly` (delayed, quality-controlled) was not needed for this.
 
+Checked Dec 18, 2026 (US avalanche centres; adapter `avalanche-org`, used by `app/avalanche/us.ts`):
+
+- **Permission.** Kaden has an email from the centres saying personal, non-commercial use is fine. No licence or rate limit is published. The app asks politely: the zones and a centre's bulletins at most every 30 minutes and only for centres on screen (at most 8 a pass), a centre's band names once a day, and the full forecast only for the pin's zone.
+- **API.** `https://api.avalanche.org/v2/public`, no key, `Access-Control-Allow-Origin: *`. `/products/map-layer` (every US zone as GeoJSON, 93 zones from 29 centres, 350 kB; feature id is the zone id), `/products?avalanche_center_id=X&date_start=&date_end=` (a centre's products in a window: per forecast `danger[]` with `upper`, `middle`, `lower` levels for `current` and `tomorrow`, and the bottom line), `/product?type=forecast&center_id=X&zone_id=Z` (the full forecast: problems with `location` such as "north upper", `likelihood`, `size`, discussion HTML; hazard and weather discussions), `/avalanche-center/X` (each zone's `elevation_band_names`, such as "Upper Elevations <br> 7500-5500ft").
+- **Which day.** The API dates nothing: centres publish in the morning for that day or in the evening for the next. The day is the local date 12 hours after publishing, which matched every bulletin naming its day on Dec 17.
+- **Scales.** US likelihood: Unlikely, Possible, Likely, Very Likely, Almost Certain, Certain; sizes 1 Small to 4 Historic (the NWAC app's types, github.com/NWACus/avy). The cards show these, not Avalanche Canada's. Danger colours are drawn in Avalanche Canada's version of the same North American scale (avalanche.org's are slightly different shades, e.g. Moderate `#f4e500`, and grey for no rating).
+- **Not rated here.** Some centres (Utah on Dec 18) publish bulletins without band ratings to avalanche.org; their zones show no rating, never a made-up one.
+- **Field reports.** `/obs/v1/public/graphql` answers 401 to the app (it serves the centres' own sites and apps); not used. US cards link to the centre's observations page (nwac.us/observations checked; other centres linked at their home page).
+
 ### Stations and observation networks
 
 | Rank | Network | What it gives | Access |
