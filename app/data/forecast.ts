@@ -274,7 +274,8 @@ function rebuildTimelineUntimed(pinOnly = false) {
   // observed past precipitation is Canadian.
   const firstStep = S.timeline.steps[0];
   pastWas = observedHere();
-  S.pastSteps = firstStep && !S.usingSaved && pastWas ? Array.from({ length: PAST_HOURS }, (_, k) => new Date(firstStep.getTime() - (PAST_HOURS - k) * 3_600_000)) : [];
+  const pastHours = layer.pastHours ?? PAST_HOURS;
+  S.pastSteps = firstStep && !S.usingSaved && pastWas ? Array.from({ length: pastHours }, (_, k) => new Date(firstStep.getTime() - (pastHours - k) * 3_600_000)) : [];
   // For tests: how many hours of past the scrubber reaches (0 outside Canada).
   document.body.dataset.pastSteps = String(S.pastSteps.length);
   // An observed layer (radar): the one cursor steps through its frames instead.

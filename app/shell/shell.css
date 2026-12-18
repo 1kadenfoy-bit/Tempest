@@ -867,6 +867,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .danger-name { font: 600 10px var(--font-body); overflow: hidden; text-overflow: ellipsis; }
 .danger-cell.past { opacity: 0.72; }
 .danger-cell.current { opacity: 1; }
+.danger-pick { cursor: pointer; }
 .danger-table .first-forecast { margin-left: 6px; }
 .danger-span { font: 500 10px var(--font-body); letter-spacing: 0.4px; color: var(--ink-3); text-align: center; padding-top: 2px; }
 .hero-mountain { flex: 0 0 auto; align-self: flex-start; margin-left: auto; }
