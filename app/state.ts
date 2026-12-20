@@ -71,6 +71,8 @@ export interface AppState {
   observed: PinData['observed'];
   /** The model's own ground near the pin, per model (wind reads the terrain against it). */
   pinGround: { key: string; values: Record<string, number> };
+  /** Sunshine and cloud at the pin, for the feels-like's Sky part (app/data/pin-sky.ts). */
+  pinSky: PinData['sky'];
   profiles: ProfileSource;
   /** Pin series by layer, place and runs. */
   store: MemoryStore<PointSeries>;

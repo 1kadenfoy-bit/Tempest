@@ -840,6 +840,28 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .sum-factor { border: 1px dashed var(--stroke-strong); }
 .sum-label { font: var(--type-micro); font-weight: 400; color: var(--ink-2); white-space: nowrap; }
 .sum-op { flex: 0 0 auto; height: 32px; display: flex; align-items: center; font: 500 14px var(--font-body); color: var(--ink-2); }
+.card-sum .card-head { align-items: center; }
+/* The feels-like model picker (Kaden, Dec 20 2026): the model button's look, smaller. */
+.sum-picker {
+  flex: 0 0 auto; min-height: var(--touch-min); padding: 0 10px 0 12px; gap: 4px;
+  border-radius: var(--radius-button-tile-row);
+  background: var(--fill-control); border: 1px solid var(--stroke-strong);
+  display: flex; align-items: center; font: 600 13px var(--font-body); color: var(--ink);
+}
+.sum-picker-chevron { display: flex; color: var(--ink-2); }
+.sum-message { margin: 4px 0 0; padding: 12px; border-radius: 8px; border: 1px dashed var(--stroke-strong); font: var(--type-caption); color: var(--ink-2); line-height: 18px; }
+.sum-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.sum-act { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; border-radius: 8px; background: var(--fill-control); text-align: center; }
+.sum-act-label { font: var(--type-micro); color: var(--ink-2); }
+.sum-act-value { font: 600 17px var(--font-display); color: var(--ink); }
+.sum-act-unit { font: 500 12px var(--font-body); color: var(--ink-2); margin-left: 2px; }
+.sum-act-note { font: var(--type-micro); font-weight: 400; color: var(--ink-2); line-height: 14px; }
+.sum-act-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+.sum-act-caption { font: var(--type-caption); color: var(--ink-2); }
+.sum-info-list { display: flex; flex-direction: column; }
+.sum-info-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--stroke); font: var(--type-caption); }
+.sum-info-label { color: var(--ink); }
+.sum-info-value { color: var(--ink-2); white-space: nowrap; }
 .grid-wrap { position: relative; }
 .grid-tip { position: absolute; transform: translateX(-50%); padding: 4px 8px; border-radius: 10px; background: var(--sheet); border: 1px solid var(--stroke-strong); font: 600 11px var(--font-body); white-space: nowrap; pointer-events: none; }
 .grid-tip[hidden] { display: none; }

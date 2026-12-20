@@ -88,7 +88,7 @@ export function showLayer() {
   const weekDay = S.active.weekDay;
   S.scrubber.setLayer({
     chartLabel: S.active.chartLabel,
-    drawChart: (ctx, w, h, start, end) => S.active.drawChart(ctx, w, h, app.pinData(), start, end),
+    drawChart: (ctx, w, h, start, end) => S.active.drawChart(ctx, w, h, app.pinData(), start, end, app.settingsFor(S.active)),
     summary: (start, c, end) => S.active.summary(app.pinData(), start, c, end, app.settingsFor(S.active)),
     ...(weekDay ? { weekDay: (a: Date, b: Date) => weekDay(app.pinData(), a, b) } : {}),
     frames: S.active.frames,
