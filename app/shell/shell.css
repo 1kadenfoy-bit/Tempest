@@ -13,10 +13,6 @@
   --sheet-collapsed: calc(286px + var(--bottom-inset));
   /* Tucked away: only the grab handle shows. */
   --sheet-tucked: calc(28px + var(--bottom-inset));
-  /* iOS home-screen apps with a translucent status bar can lay the page out
-     shorter than the screen, leaving a band at the bottom. app/shell/viewport.ts
-     measures it; fixed layers reach past it to the real screen edge. */
-  --viewport-gap: 0px;
   /* Shadows and the drag handle's tint: design/tokens.json has none, so they
      are named once here instead of typed into each rule (Dec 11, 2026). */
   --shadow-button: 0 4px 16px rgba(0, 0, 0, 0.35);
@@ -45,7 +41,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Heights come from the full screen (100lvh), not the bottom edge: an
    installed iPhone app has been seen ending fixed layers short of it. */
-#map { position: fixed; left: 0; right: 0; top: 0; height: calc(100lvh + var(--viewport-gap)); }
+#map { position: fixed; left: 0; right: 0; top: 0; height: calc(100lvh); }
 
 /* Empty layer slots: the template's dashed placeholders. */
 .slot {
@@ -130,7 +126,7 @@ body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
 /* Bottom sheet */
 .sheet {
   position: fixed; z-index: 2; left: 0; right: 0;
-  top: var(--sheet-up-top); height: calc(100lvh - var(--sheet-up-top) + var(--viewport-gap));
+  top: var(--sheet-up-top); height: calc(100lvh - var(--sheet-up-top));
   background: var(--sheet);
   border-top: 1px solid var(--stroke);
   border-radius: var(--radius-sheet-top) var(--radius-sheet-top) 0 0;
@@ -142,6 +138,12 @@ body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
   will-change: transform;
 }
 .sheet[data-dragging='true'] { transition: none; }
+/* The card's colour carries on past its bottom edge, so a phone that lays the
+   page out shorter than its screen shows card, not a band of map ground. */
+.sheet::after, .ofl-card::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 120px;
+  background: var(--sheet); pointer-events: none;
+}
 .sheet-handle {
   flex: 0 0 auto; width: 100%; height: 21px; padding-top: 8px;
   display: flex; justify-content: center; align-items: flex-start;
@@ -357,7 +359,7 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
 
 /* Grow panels */
 .scrim {
-  position: fixed; inset: 0; bottom: calc(-1 * var(--viewport-gap)); z-index: 10; background: var(--scrim);
+  position: fixed; inset: 0; z-index: 10; background: var(--scrim);
   touch-action: none;
   opacity: 0; transition: opacity 220ms ease;
 }
@@ -505,7 +507,7 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
 .save-handle[data-c='sw'] { left: -8px; bottom: -8px; }
 .save-handle[data-c='se'] { right: -8px; bottom: -8px; }
 .save-panel {
-  position: absolute; left: var(--screen-edge); right: var(--screen-edge); bottom: calc(var(--bottom-inset) + 16px - var(--viewport-gap));
+  position: absolute; left: var(--screen-edge); right: var(--screen-edge); bottom: calc(var(--bottom-inset) + 16px);
   border-radius: var(--radius-grow-panel); background: var(--panel); border: 1px solid var(--stroke);
   box-shadow: var(--shadow-panel); display: flex; flex-direction: column; pointer-events: auto;
 }
@@ -702,7 +704,7 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
 body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: hidden; }
 .draw-pad { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; touch-action: none; }
 .ofl-card {
-  position: fixed; z-index: 9; left: 0; right: 0; top: var(--sheet-up-top); height: calc(100lvh - var(--sheet-up-top) + var(--viewport-gap));
+  position: fixed; z-index: 9; left: 0; right: 0; top: var(--sheet-up-top); height: calc(100lvh - var(--sheet-up-top));
   background: var(--sheet); border-top: 1px solid var(--stroke); border-radius: var(--radius-sheet-top) var(--radius-sheet-top) 0 0;
   display: flex; flex-direction: column; touch-action: none; will-change: transform;
   transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);

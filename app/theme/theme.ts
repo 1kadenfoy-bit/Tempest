@@ -42,7 +42,9 @@ export function applyTheme(doc: Document, theme: Theme): void {
   doc.documentElement.dataset.theme = theme;
   // Android's status bar takes this colour; the map ground runs up under it.
   meta(doc, 'theme-color').content = solidToken('map-ground', theme);
-  // iOS reads this when the installed app starts: light text on the dark
-  // map, dark text on the light one.
-  meta(doc, 'apple-mobile-web-app-status-bar-style').content = theme === 'light' ? 'default' : 'black-translucent';
+  // iOS reads this when the installed app starts. An opaque bar, not the
+  // translucent one: from iOS 26 a home-screen app laid out under a
+  // translucent bar gets a blur over its top edge and ends a status bar's
+  // height short of the bottom of the screen (Kaden's iPhone, Dec 20 2026).
+  meta(doc, 'apple-mobile-web-app-status-bar-style').content = theme === 'light' ? 'default' : 'black';
 }

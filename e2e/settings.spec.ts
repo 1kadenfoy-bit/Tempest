@@ -74,12 +74,18 @@ test('theme: light from the tokens, remembered; credits from the sources', async
   const dark = await background(page);
   expect(dark).toBe('rgba(17, 21, 26, 0.96)');
 
+  // The installed iPhone app's status bar is opaque in both themes: under a translucent one,
+  // iOS 26 and later blur the top of the app and leave a band at the bottom (Kaden, Dec 20 2026).
+  const statusBar = () => page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')!.content);
+  expect(await statusBar()).toBe('black');
+
   const panel = await openSettings(page);
   await expect(panel.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await background(page)).toBe('rgba(255, 255, 255, 0.96)');
   expect(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content)).toBe('#E6EAE2');
+  expect(await statusBar()).toBe('default');
   // The map's ground follows the theme: the light ground token (#E6EAE2) in grey, since the
   // app opens on a condition layer and the map is grey under it (Kaden's maps rule 24, Dec 3).
   const ground = await page.evaluate(() => String((window as unknown as { tempestMap: { getPaintProperty(l: string, p: string): unknown } }).tempestMap.getPaintProperty('background', 'background-color')));
