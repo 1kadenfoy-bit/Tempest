@@ -1,27 +1,25 @@
 // Screen-edge fixes for the installed iPhone app.
 //
-// 1. With a translucent status bar, iOS can lay a home-screen app out shorter
-//    than the screen, leaving a plain band along the bottom. Measure the gap
-//    and let fixed layers reach past it (--viewport-gap). When iOS gets it
-//    right the gap is 0 and nothing changes.
+// 1. The status bar is opaque (index.html, app/theme/theme.ts), so iOS lays
+//    the page out below it, from the bar to the bottom of the screen. The
+//    translucent bar was dropped on Dec 20, 2026: from iOS 26 it blurred the
+//    top of the app and ended the page short of the screen's bottom.
+//    measureViewportGap() is kept for the phone test page's readout.
 // 2. Pinch-zooming the page (not the map) serves no purpose here and leaves
 //    the interface stuck enlarged, so it is blocked; the map keeps its own
 //    pinch zoom.
+
+/** The screen's height minus the page's, in an installed app (0 in a browser tab). */
 export function measureViewportGap(): number {
   const nav = navigator as Navigator & { standalone?: boolean };
   const standalone = matchMedia('(display-mode: standalone)').matches || nav.standalone === true;
   if (!standalone) return 0;
   const portrait = innerHeight >= innerWidth;
   const screenH = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-  const gap = Math.round(screenH - innerHeight);
-  return gap > 0 && gap <= 80 ? gap : 0;
+  return Math.round(screenH - innerHeight);
 }
 
 export function setupViewport(doc: Document): void {
-  const apply = () => doc.documentElement.style.setProperty('--viewport-gap', `${measureViewportGap()}px`);
-  apply();
-  addEventListener('resize', apply);
-
   // If anything scrolls the page anyway, put it back.
   addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
   doc.addEventListener('focusin', () => requestAnimationFrame(() => { if (scrollX || scrollY) scrollTo(0, 0); }));

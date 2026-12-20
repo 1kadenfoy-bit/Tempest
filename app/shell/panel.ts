@@ -103,7 +103,7 @@ export function openPanel(opts: PanelOptions): void {
   // A button can ask for its window at the top of the screen (the search button's data-panel-anchor).
   if (opts.origin.dataset.panelAnchor === 'top') panel.style.top = 'calc(var(--safe-top) + 8px)';
   // The map layers button asks for the bottom, so the panel opens the same wherever the sheet has put the button.
-  else if (fromBottom || opts.origin.dataset.panelAnchor === 'bottom') panel.style.bottom = 'calc(var(--bottom-inset) + 16px - var(--viewport-gap))';
+  else if (fromBottom || opts.origin.dataset.panelAnchor === 'bottom') panel.style.bottom = 'calc(var(--bottom-inset) + 16px)';
   else {
     panel.style.top = `${r.top}px`;
     // Never taller than the room below its top: it scrolls instead of running off the screen.
