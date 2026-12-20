@@ -46,8 +46,30 @@ describe('temperature details trace to the series', () => {
     const sum = cards.find((c) => c.kind === 'sum');
     if (!sum || sum.kind !== 'sum') throw new Error('no sum');
     const n = (x: string) => Number(x.replace('−', '-').replace('°', '').replace('+', ''));
-    expect(n(sum.base.text)).toBe(Math.round(atPin(12)) || 0);
-    expect(n(sum.base.text) + sum.factors.reduce((a, f) => a + n(f.text), 0)).toBe(n(sum.total.text));
+    // Kaden, Dec 20 2026: the sum's parts became optional (a model outside its range shows a message instead).
+    expect(n(sum.base!.text)).toBe(Math.round(atPin(12)) || 0);
+    expect(n(sum.base!.text) + sum.factors!.reduce((a, f) => a + n(f.text), 0)).toBe(n(sum.total!.text));
+  });
+
+  // Kaden, Dec 20 2026: four feels-like models, each as Air + Wind + Humidity + Sky.
+  it('every feels-like model adds up, and the hero chip follows the picked model', () => {
+    const n = (x: string) => (x === '–' ? 0 : Number(x.replace('−', '-').replace('°', '').replace('+', '')));
+    for (const feels of ['simple', 'utci', 'ireq']) {
+      const c = temperature.details({ ...ctx, settings: { feels } }).find((x) => x.kind === 'sum');
+      if (!c || c.kind !== 'sum') throw new Error('no sum');
+      expect(c.factors!.map((f) => f.label)).toEqual(['Wind', 'Humidity', 'Sky']);
+      expect(n(c.base!.text) + c.factors!.reduce((a, f) => a + n(f.text), 0)).toBe(n(c.total!.text));
+      expect(temperature.hero!(ctx.pin, 12, { feels })!.chip!.text).toBe(`Feels like ${c.total!.text}`);
+    }
+    // IREQ: clothing per activity; HSDA does not reach a cold day and says so.
+    const ireq = temperature.details({ ...ctx, settings: { feels: 'ireq' } }).find((x) => x.kind === 'sum');
+    if (!ireq || ireq.kind !== 'sum') throw new Error('no sum');
+    expect(ireq.activity!.cells.map((x) => x.label)).toEqual(['Standing', 'Walking', 'Active']);
+    expect(ireq.activity!.cells.every((x) => x.unit === 'clo')).toBe(true);
+    const hsda = temperature.details({ ...ctx, settings: { feels: 'hsda' } }).find((x) => x.kind === 'sum');
+    if (!hsda || hsda.kind !== 'sum') throw new Error('no sum');
+    expect(hsda.message).toMatch(/from 10 to 50/);
+    expect(temperature.hero!(ctx.pin, 12, { feels: 'hsda' })!.chip).toBeUndefined();
   });
 
   it('the height × time grid outlines the pin’s row, and its freezing line is where the profile crosses 0 °C', () => {

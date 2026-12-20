@@ -40,7 +40,7 @@ export const method: readonly MethodPart[] = [
     note: 'An hour with fewer than 4 levels shows nothing.',
   },
   {
-    title: 'Feels-like: wind chill',
+    title: 'Feels-like, Simple model: wind chill',
     when: 'When T is 0 °C or below and V is 5 km/h or more',
     equations: [String.raw`W = 13.12 + 0.6215\,T - 11.37\,V^{0.16} + 0.3965\,T\,V^{0.16}`],
     terms: [
@@ -50,7 +50,7 @@ export const method: readonly MethodPart[] = [
     note: 'Environment Canada’s formula. The wind is not corrected to the terrain.',
   },
   {
-    title: 'Feels-like: humidex',
+    title: 'Feels-like, Simple model: humidex',
     when: 'When T is 20 °C or above',
     equations: [String.raw`H = T + 0.5555\,(e - 10)`, String.raw`e = 6.11\,\exp\!\Bigl[5417.753\Bigl(\dfrac{1}{273.16} - \dfrac{1}{273.15 + T_{d}}\Bigr)\Bigr]`],
     terms: [
@@ -59,6 +59,67 @@ export const method: readonly MethodPart[] = [
       { symbol: 'T_{d}', meaning: 'Dew point (°C), below' },
     ],
     note: 'Shown only when H is 25 or more and at least 1 above T. Otherwise feels-like is the air temperature.',
+  },
+  {
+    title: 'Feels-like as Air + Wind + Humidity + Sky',
+    when: 'UTCI, IREQ and HSDA (the Simple model: wind chill is the wind’s part, humidex the humidity’s, the sky 0)',
+    equations: [String.raw`F = T + \Delta_{W} + \Delta_{H} + \Delta_{S}`, String.raw`\Delta_{W} = \tfrac{1}{3}\bigl[F(W) - F(\varnothing)\bigr] + \tfrac{1}{6}\bigl[F(W,H) - F(H)\bigr] + \tfrac{1}{6}\bigl[F(W,S) - F(S)\bigr] + \tfrac{1}{3}\bigl[F(W,H,S) - F(H,S)\bigr]`],
+    terms: [
+      { symbol: 'F', meaning: 'The model’s feels-like; F(W, H) is it with the real wind and humidity, calm air and shade for the rest' },
+      { symbol: 'F(\\varnothing)', meaning: 'Calm, 50% humidity, shade: the air itself for IREQ and HSDA (UTCI’s calm is 0.5 m/s; the difference goes with the wind)' },
+      { symbol: String.raw`\Delta_{W}, \Delta_{H}, \Delta_{S}`, meaning: 'The wind’s, humidity’s and sky’s parts; humidity and sky the same way as the wind' },
+    ],
+    note: 'Each factor’s fair share (the Shapley value), so the parts always add up to the total whatever order they are taken in. Rounded to whole degrees with the leftover given to the largest part.',
+  },
+  {
+    title: 'UTCI',
+    when: 'Feels-like model UTCI, −50 to 50 °C',
+    equations: [String.raw`F = T + f\bigl(T,\ v_{10},\ T_{mrt} - T,\ p_{v}\bigr)`],
+    terms: [
+      { symbol: 'f', meaning: 'Bröde’s published polynomial of 211 terms, standing in for the Fiala body model with UTCI’s own clothing' },
+      { symbol: 'v_{10}', meaning: 'Wind 10 m above the ground (m/s), held to 0.5 to 17' },
+      { symbol: 'T_{mrt}', meaning: 'Mean radiant temperature, below' },
+      { symbol: 'p_{v}', meaning: 'Water vapour pressure (kPa)' },
+    ],
+    note: 'A person walking at 4 km/h, dressed as people in European cities dress for the temperature.',
+  },
+  {
+    title: 'IREQ',
+    when: 'Feels-like model IREQ, 10 °C and colder',
+    equations: [String.raw`I_{cl}\bigl(F,\ 0.4,\ 50\%,\ F\bigr) = I_{cl}\bigl(T,\ v,\ RH,\ T_{mrt}\bigr)`],
+    terms: [
+      { symbol: 'I_{cl}', meaning: 'The clothing (clo) a person needs to be comfortable: ISO 11079’s heat balance with skin at 35.7 − 0.0285 M' },
+      { symbol: 'v', meaning: 'Wind at the body: 0.68 of the 10 m wind (held to 0.4 to 18 m/s)' },
+      { symbol: 'RH', meaning: 'The model’s 2 m relative humidity' },
+    ],
+    note: 'F is the calm, shaded temperature at which a walker (135 W/m², 4 km/h) needs the same clothing as now. The outer layer stops the wind. Standing (80 W/m²), walking and active (260 W/m²) each show their clothing and an outfit that gives it.',
+  },
+  {
+    title: 'HSDA',
+    when: 'Feels-like model HSDA, 10 to 50 °C',
+    equations: [String.raw`T_{cf}\bigl(F,\ 0.45,\ 50\%,\ F\bigr) = T_{cf}\bigl(T,\ v,\ RH,\ T_{mrt}\bigr)`, String.raw`T_{cf} = 36.75 + 0.004\,M + 0.0025\,U R + 0.0011\,H + 0.8\,e^{0.0047\,(E_{req} - E_{max})}`],
+    terms: [
+      { symbol: 'T_{cf}', meaning: 'Where the core temperature levels off (°C), US Army Heat Strain Decision Aid' },
+      { symbol: 'M', meaning: 'Work (W): walking is 135 W/m² over 1.8 m²' },
+      { symbol: 'U R', meaning: 'Sun absorbed through the clothing (W), from T_{mrt}' },
+      { symbol: 'H', meaning: 'Heat gained from the air through the clothing (W), negative when cooler than skin' },
+      { symbol: String.raw`E_{req}, E_{max}`, meaning: 'Sweat the body needs to evaporate, and the most the air and clothing let it (W)' },
+    ],
+    note: 'In shorts and a t-shirt, used to the heat; wind at the body held to 0.45 to 9 m/s. Each activity also shows its sweat (Shapiro 1995) and, from 38 °C, its core temperature.',
+  },
+  {
+    title: 'Sky: mean radiant temperature',
+    when: 'UTCI, IREQ and HSDA',
+    equations: [String.raw`T_{mrt} = \sqrt[4]{\dfrac{0.7\,\bigl(0.5\,D + 0.5\,\alpha G + f_{p} I\bigr) + 0.97\,\bigl(0.5\,L_{\downarrow} + 0.5\,L_{\uparrow}\bigr)}{0.97\,\sigma}}`],
+    terms: [
+      { symbol: 'G', meaning: 'The model’s sunshine on flat ground (W/m²), the hour before the step' },
+      { symbol: 'D, I', meaning: 'Its diffuse part and the sun’s direct beam (Erbs 1982)' },
+      { symbol: String.raw`\alpha`, meaning: 'Ground reflecting 20%' },
+      { symbol: 'f_{p}', meaning: 'Share of a standing person facing the sun: 0.308 cos(h(0.998 − h²/50000)), h the sun’s height' },
+      { symbol: String.raw`L_{\downarrow}`, meaning: 'Warmth from the sky: clear-sky (Prata 1996) filled in by the model’s cloud cover' },
+      { symbol: String.raw`L_{\uparrow}`, meaning: 'Warmth from the ground, taken at air temperature' },
+    ],
+    note: 'Open ground, no shade. Without the model’s sunshine and cloud (saved areas, or no answer), Sky shows a dash and the rest is worked out in the shade.',
   },
   {
     title: 'Dew point',
@@ -104,4 +165,10 @@ export const sources: readonly string[] = [
   'Wind chill: Environment and Climate Change Canada, wind chill index (Osczevski & Bluestein 2005, Bulletin of the AMS)',
   'Humidex: Environment and Climate Change Canada (Masterton & Richardson 1979)',
   'Dew point: Magnus formula with Alduchov & Eskridge 1996 constants, J. Applied Meteorology',
+  'UTCI: Bröde et al. 2012, Int J Biometeorology 56:481–494; polynomial as in pythermalcomfort 4.9.1 and thermofeel 2.3.0',
+  'IREQ: ISO 11079:2007, Ergonomics of the thermal environment, cold stress (Annex A), as ported in pythermalcomfort 4.9.1',
+  'HSDA: Potter et al. 2017, J Thermal Biology 64:78–85; USARIEM technical report T21-05 (Potter, Blanchard, Friedl, Hunt, Xu)',
+  'Sweat: Shapiro, Pandolf & Goldman 1982/1995, sweat rate prediction',
+  'Mean radiant temperature: VDI 3787 Part 2 (2008); Erbs, Klein & Duffie 1982; Prata 1996; Crawford & Duchon 1999',
+  'Clothing warmth of outfits: thermal manikin measurements (Nomoto et al.), as in pythermalcomfort’s JOS-3 tables',
 ];

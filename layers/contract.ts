@@ -20,6 +20,8 @@ export interface PinData {
   ground?: Record<string, number> | undefined;
   /** Radar at the pin (observed frames, online only); only while an image layer with frames is shown. */
   radar?: RadarAtPin | undefined;
+  /** Sunshine (W/m², the hour before each step) and cloud (0 to 1) at the pin, for the feels-like's Sky part; only while a model that uses it is picked. */
+  sky?: { times: Date[]; shortwave: number[]; cloud: number[] } | undefined;
 }
 
 /** What one observed frame (radar) shows at the pin, as its source gives it. */
@@ -175,7 +177,7 @@ export interface LayerSlots extends DetailSlots {
   legend(doc: Document): HTMLElement;
   readout(pin: PinData, i: number, settings: Record<string, string | boolean>): Readout;
   summary(pin: PinData, start: Date, cursor: Date, end: Date, settings: Record<string, string | boolean>): WindowSummary;
-  drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date): void;
+  drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date, settings?: Record<string, string | boolean>): void;
   /** The card's big number at step i (Round 5 card); without it the shell shows the readout. */
   hero?(pin: PinData, i: number, settings: Record<string, string | boolean>): Hero | null;
   /** Issued by the day (Avalanche): the card's time row names the day. */
@@ -308,9 +310,22 @@ export type Card =
        * the value it starts from and each factor's change, so total = base + factors.
        */
       kind: 'sum'; title: string;
-      total: { label: string; text: string; color: string };
-      base: { label: string; text: string; color: string };
-      factors: { label: string; text: string }[];
+      total?: { label: string; text: string; color: string } | undefined;
+      base?: { label: string; text: string; color: string } | undefined;
+      factors?: { label: string; text: string }[] | undefined;
+      /** Said in place of the sum when there is none (the picked model does not reach this temperature). */
+      message?: string | undefined;
+      /**
+       * A button beside the title that picks how the value is worked out (Kaden, Dec 20 2026:
+       * the feels-like model). Picking sets the layer's setting `key`.
+       */
+      picker?: { key: string; title: string; value: string; label: string; options: { value: string; label: string; note: string }[]; note: string } | undefined;
+      /** A row of boxes under the sum (Standing / Walking / Active), with a line under it and a button that explains. */
+      activity?: {
+        cells: { label: string; value: string; unit: string; note: string }[];
+        foot: string;
+        info: { label: string; title: string; caption: string; rows: { label: string; value: string }[]; note: string };
+      } | undefined;
     }
   | {
       /**

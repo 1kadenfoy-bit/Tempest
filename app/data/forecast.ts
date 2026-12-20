@@ -29,6 +29,7 @@ import { savedOnlyActive } from './connection';
 import { newerRunPossible } from '../../core/time/run-schedule';
 import { retryDelay } from '../../core/time/retry';
 import { stopwatch } from '../../core/perf/stopwatch';
+import { loadPinSky } from './pin-sky';
 
 /** Layers read from the pressure-level profile (GDPS's separate profile files, its 3-hourly steps). */
 export const usesProfile = (l: LayerSlots) => !!l.profile;
@@ -695,6 +696,7 @@ export async function loadSeries() {
   }
   void loadObserved();
   void loadPinGround();
+  void loadPinSky();
   const layer = S.active;
   const tlKey = S.pinTimeline.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
   const key = `${layer.id}|${tlKey}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${S.usingSaved}`;

@@ -31,4 +31,14 @@ describe('temperature method', () => {
     expect(notes).toContain(`fewer than ${MIN_LEVELS} levels`);
     expect(notes).toContain(`${PROFILE_LEVELS.length}, from ${PROFILE_LEVELS[0]} to ${PROFILE_LEVELS[PROFILE_LEVELS.length - 1]} hPa`);
   });
+
+  // Kaden, Dec 20 2026: four feels-like models; their shown constants are the code's.
+  it('shows the feels-like models’ constants the code uses', () => {
+    const read = (f: string) => readFileSync(new URL(`../../core/temperature/feels/${f}`, import.meta.url), 'utf8');
+    const text = method.flatMap((p) => [...p.equations, p.note ?? '', ...p.terms.map((t) => t.meaning)]).join(' ');
+    for (const c of ['36.75', '0.004', '0.0025', '0.0011', '0.8', '0.0047']) { expect(text).toContain(c); expect(read('hsda.ts')).toContain(c); }
+    for (const c of ['35.7', '0.0285']) { expect(text).toContain(c); expect(read('ireq.ts')).toContain(c); }
+    for (const c of ['0.308', '0.998', '50000']) { expect(text).toContain(c); expect(read('radiant.ts')).toContain(c); }
+    for (const c of ['0.7', '0.97', '0.5']) expect(read('radiant.ts')).toContain(c);
+  });
 });

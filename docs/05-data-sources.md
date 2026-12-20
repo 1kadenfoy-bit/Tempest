@@ -358,6 +358,10 @@ Checked Nov 18, 2026 (used by the Air quality layer: `adapters/eccc-geomet/raqdp
 - **BC Wildfire licence:** the dataset pages (catalogue.data.gov.bc.ca, open.canada.ca) are blocked from the build machine. A search found Open Canada's listing saying the data is for "reference purposes" and may not reflect the current situation; a third-party copy of the related historical dataset lists the Open Government Licence – British Columbia. **Not confirmed.**
 - **CAMS global via Open-Meteo.** `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=a,b&longitude=x,y&hourly=pm2_5&domains=cams_global&start_date=…&end_date=…` answers µg/m³, hourly, UTC, a list for several places (CORS `*`). Values sit on 0.4° cells centred on multiples of 0.4° (places inside one cell answered the same number; the answer's own coordinates are on a 0.1° grid). Forecast to about 4½ days (Nov 22 12Z from Nov 18); August 2026 still there. Every place counts as a call against the free daily limit shared with the weather. Licence: Open-Meteo CC BY 4.0; CAMS data under the Copernicus licence — the exact attribution wording on open-meteo.com could not be opened from the build machine. Manning Park cell (49.2, −120.8) daily maximum PM2.5 in August 2026: Aug 10 265 µg/m³, Aug 13 247, Aug 20 253, Aug 22 236; under 11 on Aug 25, 28, 29, 30.
 
+### Sunshine and cloud for the feels-like (Dec 20, 2026)
+
+- **`shortwave_radiation` and `cloud_cover` at the pin** (`adapters/openmeteo-maps/sky.ts`, `app/data/pin-sky.ts`), for the feels-like's Sky part (UTCI, IREQ, HSDA). Every model's map files list both (checked Dec 20, 2026 in `latest.json`: HRDPS, HRDPS West, RDPS, GDPS, ECMWF IFS, HRRR, GFS). Asked from the point service, one request per model on the pin's time line, only while a model that uses the sky is picked; where the service does not answer, the map files for the next 48 h (one file per hour, slow). `shortwave_radiation` is the mean over the hour before each step. Not in saved areas yet: offline, Sky shows a dash.
+
 ### Sun and UV (Dec 12, 2026)
 
 Checked Dec 12, 2026 against the point service at North Vancouver and each model's `latest.json` in the map files.

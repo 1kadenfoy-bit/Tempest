@@ -30,6 +30,7 @@ import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
 import { handOutside, loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
+import { loadPinSky } from './data/pin-sky';
 import { MODELS as MODEL_SPECS } from '../adapters/openmeteo-maps/models';
 import { MAP_LAYER_ID } from './map/grey-map';
 import { clearBorder } from './map/source-border';
@@ -107,6 +108,7 @@ Object.assign(S, {
   usingSaved: false,
   observed: undefined,
   pinGround: { key: '', values: {} },
+  pinSky: undefined,
   store: new MemoryStore<PointSeries>(32),
   savedAreas: [],
   savedParts: [],
@@ -189,7 +191,7 @@ function settingsFor(l: LayerSlots): Record<string, string | boolean> {
 }
 
 function pinData(): PinData {
-  return { series: S.series, elevation: S.pin?.get()?.elevation ?? null, observed: S.observed, ground: S.pinGround.values, radar: radarPinData() };
+  return { series: S.series, elevation: S.pin?.get()?.elevation ?? null, observed: S.observed, ground: S.pinGround.values, radar: radarPinData(), sky: S.pinSky };
 }
 
 showLayer();
@@ -382,6 +384,7 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (layer.id === 'avalanche') { syncAtesThumb(); renderLegend(); }
   if (layer.id === airQuality.id) { S.air.changed(); renderLegend(); }
   if (layer === sun) S.sun.changed();
+  if (key === 'feels') void loadPinSky();
 }
 
 /** Show another condition layer (from the layer menu). */
@@ -410,6 +413,7 @@ function setActive(l: LayerSlots) {
   void updateFills();
   void loadSeries();
   void loadPinGround();
+  void loadPinSky();
   S.scrubber.setStatus('');
   void loadRadarFrames();
   if (l.combines || l.ownCard) void loadSummarySeries();

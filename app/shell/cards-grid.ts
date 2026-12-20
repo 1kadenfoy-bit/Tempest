@@ -7,6 +7,7 @@ import { dayStart } from '../../core/time/window';
 import { barsFor } from '../../core/time/bins';
 import { drawArrow, drawBars } from './bars';
 import { canvasBox, css, el, fitCanvas } from './dom';
+import { icons } from './icons';
 import { formatCursorTime, formatDistance } from '../../core/units/format';
 
 const H = 3_600_000;
@@ -18,10 +19,31 @@ function head(title: string, meta?: string) {
   return h;
 }
 
-/** total = base + each factor: the total first, outlined, then the parts. */
+/**
+ * total = base + each factor: the total first, outlined, then the parts. With a
+ * picker, a button beside the title (the feels-like model, Dec 20 2026); with
+ * an activity row, boxes under the sum and a line with a button that explains.
+ * The buttons are wired up by the details (app/shell/sum-picker.ts).
+ */
 export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
   const card = el('div', 'card card-sum');
-  card.append(head(c.title));
+  const h = head(c.title);
+  if (c.picker) {
+    const b = el('button', 'sum-picker');
+    b.dataset.key = c.picker.key;
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-label', `${c.picker.title}: ${c.picker.label}`);
+    b.append(el('span', 'sum-picker-label', c.picker.label));
+    const chev = el('span', 'sum-picker-chevron');
+    chev.innerHTML = icons.chevron;
+    b.append(chev);
+    h.append(b);
+  }
+  card.append(h);
+  if (c.message || !c.total || !c.base) {
+    card.append(el('p', 'sum-message', c.message ?? ''));
+    return card;
+  }
   const row = el('div', 'sum-row');
   const box = (cls: string, text: string, label: string, color?: string) => {
     const cell = el('div', 'sum-cell');
@@ -31,8 +53,25 @@ export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
     return cell;
   };
   row.append(box('sum-total', c.total.text, c.total.label, c.total.color), el('span', 'sum-op', '='), box('sum-base', c.base.text, c.base.label, c.base.color));
-  for (const f of c.factors) row.append(el('span', 'sum-op', '+'), box('sum-factor', f.text, f.label));
+  for (const f of c.factors ?? []) row.append(el('span', 'sum-op', '+'), box('sum-factor', f.text, f.label));
   card.append(row);
+  if (c.activity) {
+    const acts = el('div', 'sum-acts');
+    for (const a of c.activity.cells) {
+      const cell = el('div', 'sum-act');
+      const v = el('span', 'sum-act-value', a.value);
+      v.append(el('span', 'sum-act-unit', a.unit));
+      cell.append(el('span', 'sum-act-label', a.label), v, el('span', 'sum-act-note', a.note));
+      acts.append(cell);
+    }
+    const foot = el('div', 'sum-act-foot');
+    const info = el('button', 'link-button sum-info');
+    info.setAttribute('aria-haspopup', 'dialog');
+    info.innerHTML = icons.info;
+    info.append(el('span', '', c.activity.info.label));
+    foot.append(el('span', 'sum-act-caption', c.activity.foot), info);
+    card.append(acts, foot);
+  }
   return card;
 }
 

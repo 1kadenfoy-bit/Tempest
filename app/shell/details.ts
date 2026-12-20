@@ -13,6 +13,7 @@ import { formatRunAge, runTooOld } from '../../core/time/run-age';
 import { formatDistance } from '../../core/units/format';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { renderCard } from './cards';
+import { wireSum } from './sum-picker';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { openMethod } from './method';
@@ -47,6 +48,8 @@ function renderDetailsUntimed() {
       d.open = openExpandables.has(c.title);
       d.addEventListener('toggle', () => { if (d.open) openExpandables.add(c.title); else openExpandables.delete(c.title); });
     }
+    // The feels-like model picker and what the activity row means (Kaden, Dec 20 2026).
+    if (c.kind === 'sum') wireSum(el, c, S.active);
     // Charts along time drag time like the main chart (Kaden, Dec 15 2026).
     if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el);
     nodes.push(el);

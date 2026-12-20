@@ -3,7 +3,11 @@
 // the template's slots; asks for data by variable name only.
 import tokens from '../../design/tokens.json';
 import { rampColor } from '../../core/color/ramp';
-import { dewPoint, feelsLike } from '../../core/temperature/feels-like';
+import { dewPoint } from '../../core/temperature/feels-like';
+import { feelsValue, type FeelsInput } from '../../core/temperature/feels/models';
+import { meanRadiant } from '../../core/temperature/feels/radiant';
+import { sunElevation } from '../../core/time/sun';
+import { feelsModelOf } from './feels';
 import { freezingLevels, terrainTemperatures } from '../../core/temperature/profile';
 import { isDaylight } from '../../core/time/sun';
 import { formatDegrees, formatElevation, formatSpan, formatTemp, formatTempNumber, formatTimeRange, unitLabel } from '../../core/units/format';
@@ -11,7 +15,7 @@ import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type Variabl
 import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
-import { settings, settingsNote, temperatureDetails, temperatureInView } from './details';
+import { settings, settingsNote, temperatureDetails, temperatureInView, type PinValues as TempPinValues } from './details';
 import { method, sources } from './method';
 import { stepAt, tempAt, type RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
@@ -21,34 +25,57 @@ export { temperatureRenderStyle } from './fill';
 
 const SURFACE: VariableName[] = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m'];
 
-/** Per-step values at the pin: temperature at its ground height, and feels-like. */
-interface PinValues { times: Date[]; temp: number[]; feels: number[]; kind: string[]; freezing: (number | null)[] }
+/** Per-step values at the pin: temperature at its ground height, and feels-like by the picked model. */
+type PinValues = TempPinValues;
 
-const memo = new WeakMap<PointSeries, Map<number, PinValues>>();
-function pinValues(pin: PinData): PinValues | null {
+const memo = new WeakMap<PointSeries, Map<string, PinValues>>();
+const skyIds = new WeakMap<object, number>();
+let skyCount = 0;
+const skyId = (sky: PinData['sky']) => { if (!sky) return 0; let id = skyIds.get(sky); if (!id) { id = ++skyCount; skyIds.set(sky, id); } return id; };
+
+/** The radiant temperature at a step from the pin's sunshine and cloud, or null where they are not known. */
+function radiantAt(pin: PinData, t: number, rh: number, time: Date, lat: number, lon: number): number | null {
+  const sky = pin.sky;
+  if (!sky || !Number.isFinite(t) || !Number.isFinite(rh)) return null;
+  const k = sky.times.findIndex((x) => x.getTime() === time.getTime());
+  if (k < 0) return null;
+  const sw = sky.shortwave[k]!, cloud = sky.cloud[k]!;
+  if (!Number.isFinite(sw) || !Number.isFinite(cloud)) return null;
+  // The sunshine is the hour before the step: the sun's height half an hour earlier.
+  return meanRadiant({ t, rh, shortwave: sw, cloud, sunElevation: sunElevation(new Date(time.getTime() - 1_800_000), lat, lon) });
+}
+
+function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}): PinValues | null {
   const s = pin.series;
   if (!s || pin.elevation === null) return null;
   const z = Math.max(0, pin.elevation);
-  let byZ = memo.get(s);
-  if (!byZ) { byZ = new Map(); memo.set(s, byZ); }
-  const hit = byZ.get(z);
+  const model = feelsModelOf(settings);
+  const key = `${z}|${model}|${model === 'simple' ? 0 : skyId(pin.sky)}`;
+  let byKey = memo.get(s);
+  if (!byKey) { byKey = new Map(); memo.set(s, byKey); }
+  const hit = byKey.get(key);
   if (hit) return hit;
   // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 2 m temperature, with no terrain detail.
   const plain = s.values.geopotential_height_850hPa === undefined;
   const temp = plain ? s.times.map((_, i) => s.values.temperature_2m?.[i] ?? NaN) : terrainTemperatures(s, z);
   const feels: number[] = [];
-  const kind: string[] = [];
+  const inputs: (FeelsInput | null)[] = [];
   temp.forEach((t, i) => {
     const t2 = s.values.temperature_2m?.[i] ?? NaN;
     const rh = s.values.relative_humidity_2m?.[i] ?? NaN;
     const wind = s.values.wind_speed_10m?.[i] ?? NaN;
-    // Dew point from the model's 2 m air; wind at 10 m (ECCC's convention).
-    const f = Number.isFinite(t) && Number.isFinite(wind) ? feelsLike(t, wind, Number.isFinite(t2) && Number.isFinite(rh) ? dewPoint(t2, rh) : -99) : { value: NaN, kind: 'air' as const };
-    feels.push(f.value);
-    kind.push(f.kind);
+    if (!Number.isFinite(t) || !Number.isFinite(wind)) { feels.push(NaN); inputs.push(null); return; }
+    // Dew point from the model's 2 m air; wind at 10 m (ECCC's convention). The humidity is the model's own 2 m value.
+    const x: FeelsInput = {
+      t, wind, rh: Number.isFinite(rh) ? rh : 50,
+      tr: model === 'simple' ? null : radiantAt(pin, t, rh, s.times[i]!, s.lat, s.lon),
+      dew: Number.isFinite(t2) && Number.isFinite(rh) ? dewPoint(t2, rh) : -99,
+    };
+    inputs.push(x);
+    feels.push(feelsValue(model, x));
   });
-  const v = { times: s.times, temp, feels, kind, freezing: freezingLevels(s) };
-  byZ.set(z, v);
+  const v = { times: s.times, temp, feels, inputs, model, freezing: freezingLevels(s) };
+  byKey.set(key, v);
   return v;
 }
 
@@ -85,9 +112,9 @@ function cssVar(ctx: CanvasRenderingContext2D, name: '--ink' | '--ink-2' | '--ca
  * warmer; a 0° guide; lighter bands for daylight. The "Feels" label stays
  * inside the chart.
  */
-function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date): void {
+function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date, settings: Record<string, string | boolean> = {}): void {
   ctx.clearRect(0, 0, w, h);
-  const v = pinValues(pin);
+  const v = pinValues(pin, settings);
   if (!v || !pin.series) return;
   const span = end.getTime() - start.getTime();
   const x = (t: Date) => ((t.getTime() - start.getTime()) / span) * w;
@@ -242,9 +269,9 @@ function facts(pin: PinData, i: number): Fact[] {
   ];
 }
 
-/** The card's big number: the temperature, and a simple feels-like under it. */
-function hero(pin: PinData, i: number): Hero | null {
-  const v = pinValues(pin);
+/** The card's big number: the temperature, and the picked model's feels-like under it (none where the model does not reach). */
+function hero(pin: PinData, i: number, settings: Record<string, string | boolean>): Hero | null {
+  const v = pinValues(pin, settings);
   const t = v?.temp[i];
   if (!v || t === undefined || !Number.isFinite(t)) return null;
   const f = v.feels[i]!;
@@ -313,8 +340,8 @@ export const temperature: LayerSlots = {
   saveNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...SURFACE],
   chartLabel: 'Temperature at the pin across the window, with feels-like. Drag to move through time.',
   legend,
-  readout(pin, i) {
-    const v = pinValues(pin);
+  readout(pin, i, settings) {
+    const v = pinValues(pin, settings);
     if (!v) return { value: '…' };
     const t = v.temp[i];
     if (t === undefined || !Number.isFinite(t)) return { value: '–' };
@@ -333,7 +360,7 @@ export const temperature: LayerSlots = {
   hero,
   facts,
   weekDay,
-  details: (ctx) => temperatureDetails(pinValues(ctx.pin), ctx),
+  details: (ctx) => temperatureDetails(pinValues(ctx.pin, ctx.settings), ctx),
   inView: (view) => temperatureInView(view),
   footer: () => ['Corrected to terrain from pressure levels'],
   settings,
