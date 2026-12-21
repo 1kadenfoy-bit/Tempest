@@ -6,11 +6,15 @@
 // Worked out on the phone from the terrain heights the hillshade uses, for the
 // screen plus a margin, as one picture under the hillshade; again when the map
 // comes to rest outside what it covers or the day changes, never while moving.
+// Where the issuer publishes no band heights (Avalanche Canada), each pixel's
+// heights come from where the trees stop, for the way it faces
+// (core/avalanche/treeline.ts), once that file has loaded.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { latOf, lonOf } from '../../core/geo/mercator';
 import { DANGER_COLOURS, dayAt, type Band, type Bulletin, type ForecastRegion } from '../../core/avalanche/danger';
-import { bandHeightsFor, hexRgb, rasterRegions, slopePicture, thin, type Polygons, type RegionPaint } from '../../core/avalanche/slopes';
+import { bandHeightsFor, hexRgb, rasterRegions, slopePicture, thin, treelinePicture, type Polygons, type RegionPaint } from '../../core/avalanche/slopes';
+import { treeline } from '../../core/avalanche/treeline';
 
 const SOURCE = 'avy-slopes';
 export const SLOPES_LAYER = 'avy-slopes';
@@ -78,7 +82,7 @@ export function setupSlopes(map: MapLibreMap) {
   }
 
   /** The day's colours for every region, as one key: the picture is made again only when it changes. */
-  const dayKey = (inp: SlopesInput) => inp.regions.map((r) => { const b = inp.bulletinOf(r.id); return JSON.stringify([coloursFor(b, inp.cursor), b?.bandHeights ?? null]); }).join('|');
+  const dayKey = (inp: SlopesInput) => (treeline()?.built ?? '') + inp.regions.map((r) => { const b = inp.bulletinOf(r.id); return JSON.stringify([coloursFor(b, inp.cursor), b?.bandHeights ?? null]); }).join('|');
 
   async function run() {
     const inp = input;
@@ -99,12 +103,18 @@ export function setupSlopes(map: MapLibreMap) {
       const merc: [number, number, number, number] = [x0, y0, x0 + ((x1 - x0) * g.width * g.step) / m.width, y0 + ((y1 - y0) * g.height * g.step) / m.height];
       const near = inp.regions.filter((r) => r.bbox[0] <= bbox[2] && r.bbox[2] >= bbox[0] && r.bbox[1] <= bbox[3] && r.bbox[3] >= bbox[1]);
       const regionOf = rasterRegions(near.map(polygons), merc, g.width, g.height);
-      const paint: RegionPaint[] = near.map((r) => ({
-        // The issuer's own band heights where it publishes them (US centres), else the approximate ones.
-        heights: bandHeightsFor(inp.bulletinOf(r.id), (r.bbox[1] + r.bbox[3]) / 2, (r.bbox[0] + r.bbox[2]) / 2),
-        colours: coloursFor(inp.bulletinOf(r.id), inp.cursor),
-      }));
-      const rgba = slopePicture(g.data, regionOf, g.width, g.height, paint);
+      const paint: RegionPaint[] = near.map((r) => {
+        const b = inp.bulletinOf(r.id);
+        return {
+          // The issuer's own band heights where it publishes them (US centres), else where the trees stop (each pixel's own), else the typical treeline.
+          heights: bandHeightsFor(b, (r.bbox[1] + r.bbox[3]) / 2, (r.bbox[0] + r.bbox[2]) / 2),
+          colours: coloursFor(b, inp.cursor),
+          fromTrees: !b?.bandHeights,
+        };
+      });
+      const grid = treeline();
+      const trees = grid && paint.some((p) => p.fromTrees && p.colours) ? treelinePicture(grid, g.data, merc, g.width, g.height) : undefined;
+      const rgba = slopePicture(g.data, regionOf, g.width, g.height, paint, trees);
       const src = map.getSource(SOURCE) as { updateImage?: (o: { image: ImageData; coordinates: number[][] }) => void } | undefined;
       src?.updateImage?.({
         image: new ImageData(rgba as Uint8ClampedArray<ArrayBuffer>, g.width, g.height),

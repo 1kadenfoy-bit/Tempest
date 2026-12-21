@@ -45,10 +45,11 @@ describe('the source catalogue', () => {
   it('declares the areas the task names', () => {
     const area = (id: string) => catalogue().sources.find((s) => s.id === id)!.area.name;
     expect(area('eccc-radar')).toBe('Canada and the United States');
-    for (const id of ['eccc-alerts', 'eccc-swob', 'avcan-weather', 'eccc-aqhi', 'eccc-hrdpa', 'avalanche-canada', 'avalanche-canada-min', 'avalanche-canada-ates']) expect(area(id), id).toBe('Canada');
+    for (const id of ['eccc-alerts', 'eccc-swob', 'avcan-weather', 'eccc-aqhi', 'eccc-hrdpa', 'avalanche-canada', 'avalanche-canada-min', 'avalanche-canada-ates', 'esa-worldcover']) expect(area(id), id).toBe('Canada');
     for (const id of ['bc-wildfire', 'bc-geonames', 'bc-terrain-zones', 'sentinel-2-cloudless']) expect(area(id), id).toBe('British Columbia');
     for (const id of ['openmeteo-maps', 'openmeteo-api', 'openmeteo-air', 'mapterhorn', 'protomaps-hosted']) expect(area(id), id).toBe('The world');
-    expect(OTHER_SOURCES.length).toBe(5); // the hosted map joined in globe task 5 (Maps rule 25)
+    // The hosted map joined in globe task 5 (Maps rule 25); ESA WorldCover's tree cover on Dec 21 2026, for the avalanche bands (Kaden chose "Build, bands fixed").
+    expect(OTHER_SOURCES.length).toBe(6);
   });
 
   it('reads the models’ outlines from the starter library', () => {

@@ -121,6 +121,8 @@
         "adapters/avalanche-org/**",
         "public/ates/**",
         "tools/ates-index.mjs",
+        "public/avalanche/**",
+        "tools/build-treeline.mjs",
         "e2e/avalanche-test-photo.png",
         "docs/reports/safety-*/**",
         "docs/handoffs/safety/**",

@@ -7,7 +7,8 @@ import {
   BANDS, DANGER_COLOURS, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, warnedAt, ratingLabel, shownAt, titleParts,
   type Band, type BandChoice, type Bulletin, type BulletinDay, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
-import { bandAtHeight, bandHeightsAt, bandHeightsFor } from '../../core/avalanche/slopes';
+import { bandAtHeight, bandHeightsFor, bandHeightsSource } from '../../core/avalanche/slopes';
+import { pinFacingAt } from '../../core/avalanche/treeline';
 import { ATES_COLOURS, ATES_CLASSES, ATES_ORDER, atesRatingAt, type AtesRating } from '../../core/avalanche/ates';
 import type { RouteInUse } from '../../core/routes/weather';
 import { ALONG_BIN_M, stretches } from '../../core/routes/along';
@@ -199,11 +200,11 @@ function dayTime(date: string, timeZone: string, now = new Date()): Date {
 /** "Wed" for "2026-12-16" (the calendar date's own weekday). */
 const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
 
-/** The band the pin stands in, from its ground height and the band heights (the issuer's where published, else approximate); null until the height is known. */
+/** The band the pin stands in, from its ground height and the band heights (the issuer's where published, else where the trees stop on a slope facing the pin's way); null until the height is known. */
 function pinBand(pin: PinData): Band | null {
   const p = avalanchePin();
   if (!p || pin.elevation === null || !Number.isFinite(pin.elevation)) return null;
-  return bandAtHeight(bandHeightsFor(at()?.bulletin, p.lat, p.lon), pin.elevation);
+  return bandAtHeight(bandHeightsFor(at()?.bulletin, p.lat, p.lon, pinFacingAt(p.lon, p.lat)), pin.elevation);
 }
 
 /** The rating at the pin for the cursor's day: at its band when the pin's height is known, else as the map setting picks. */
@@ -310,8 +311,15 @@ export function details(ctx: DetailContext): Card[] {
     const ft = (m: number) => formatElevation(m);
     cards.push({ kind: 'status', icon: 'info', text: `Bands on the map, as ${b.owner} publishes them for ${short}: ${BANDS.slice().reverse().map((k) => `${bandName(b, k).toLowerCase()} ${ft(h[k][0])} to ${ft(h[k][1])}`).join(', ')}` });
   } else if (p) {
-    const h = bandHeightsAt(p.lat, p.lon);
-    cards.push({ kind: 'status', icon: 'info', text: `Bands on the map: below treeline under ${formatElevation(h.treeline)}, alpine above ${formatElevation(h.alpine)}`, note: 'Approximate. Avalanche Canada gives the bands no fixed heights; these come from the typical treeline in this part of BC.' });
+    const trees = bandHeightsSource(b, p.lat, p.lon) === 'trees';
+    const h = bandHeightsFor(b, p.lat, p.lon, pinFacingAt(p.lon, p.lat));
+    cards.push({
+      kind: 'status', icon: 'info',
+      text: `Bands ${trees ? 'here' : 'on the map'}: below treeline under ${formatElevation(Math.round(h.treeline / 10) * 10)}, alpine above ${formatElevation(Math.round(h.alpine / 10) * 10)}`,
+      note: trees
+        ? 'Approximate. Avalanche Canada defines the bands by trees, not set heights: these are where the forest thins out and where the trees stop around here, on slopes facing the pin’s way, from satellite tree cover (ESA WorldCover). They stay the same all winter.'
+        : 'Approximate. Avalanche Canada gives the bands no fixed heights; these come from the typical treeline in this part of BC.',
+    });
   }
   return cards;
 }
@@ -327,13 +335,13 @@ export function footer(): string[] {
 }
 
 export function settingsNote(): string {
-  return 'Ratings and words are the issuer’s, as issued: Avalanche Canada’s in Canada, and in the US each avalanche centre’s, through avalanche.org (the National Avalanche Center). Both use the North American danger scale, drawn in Avalanche Canada’s colours. US centres publish heights for their bands (upper, middle, lower elevations), and the map uses those there. "By height" paints each slope in the colour of its band (below treeline, treeline, alpine) from zoom 8 and outlines each region in the colour of its highest band; zoomed out, regions are filled whole. Avalanche Canada gives the bands no set heights, so the heights used (for the map and for the pin’s band) are approximate, from the typical treeline in each part of BC. "Highest" colours each region by the highest of its three bands, as Avalanche Canada’s own map does. Online only. Terrain complexity shows Avalanche Canada’s ATES areas as published: simple (green), challenging (blue) and complex (black) terrain, access routes and points of interest, from zoom 10; an area seen once is kept on the phone. Ratings describe the terrain, not the day’s danger.';
+  return 'Ratings and words are the issuer’s, as issued: Avalanche Canada’s in Canada, and in the US each avalanche centre’s, through avalanche.org (the National Avalanche Center). Both use the North American danger scale, drawn in Avalanche Canada’s colours. US centres publish heights for their bands (upper, middle, lower elevations), and the map uses those there. "By height" paints each slope in the colour of its band (below treeline, treeline, alpine) from zoom 8 and outlines each region in the colour of its highest band; zoomed out, regions are filled whole. Avalanche Canada gives the bands no set heights: it defines them by trees. So in Canada the heights used (for the map and for the pin’s band) are where the forest thins out and where the trees stop, worked out ahead of time from satellite tree cover (ESA WorldCover) and the map’s ground heights, around each place and for each way a slope faces; they are approximate, and stay the same all winter. "Highest" colours each region by the highest of its three bands, as Avalanche Canada’s own map does. Online only. Terrain complexity shows Avalanche Canada’s ATES areas as published: simple (green), challenging (blue) and complex (black) terrain, access routes and points of interest, from zoom 10; an area seen once is kept on the phone. Ratings describe the terrain, not the day’s danger.';
 }
 
 /**
  * Along the route (Kaden, Dec 15 2026, Round 9): for each stretch, the rating
- * as issued for the band it lies in (from its height and the approximate band
- * heights) on the day the walker is there, and the ATES rating of the terrain
+ * as issued for the band it lies in (from its height and the band heights
+ * there) on the day the walker is there, and the ATES rating of the terrain
  * where Avalanche Canada publishes one. Nothing re-scored.
  */
 function along(route: RouteInUse): AlongChart | null {

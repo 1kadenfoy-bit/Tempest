@@ -1,13 +1,17 @@
 // Avalanche danger painted on the slopes (Kaden, Dec 15 2026): inside each
 // forecast region, ground below treeline, at treeline and in the alpine takes
 // the colour of that band's issued rating. Avalanche Canada gives the three
-// bands no fixed heights, so the heights here are approximate, from each part
-// of BC's typical treeline (core/elevation/bands.ts), and the app says so.
-// The colours are the issuer's (DANGER_COLOURS); nothing is re-scored.
+// bands no fixed heights. Since Dec 21 2026 the heights come from where the
+// trees actually stop, for each slope's direction (core/avalanche/treeline.ts);
+// until that file has loaded, and outside it, they fall back to each part of
+// BC's typical treeline (core/elevation/bands.ts). Either way the app says
+// they are approximate. The colours are the issuer's (DANGER_COLOURS);
+// nothing is re-scored.
 
 import { bandsAt } from '../elevation/bands';
-import { mercX, mercY } from '../geo/mercator';
+import { latOf, lonOf, mercX, mercY } from '../geo/mercator';
 import type { Band, Bulletin } from './danger';
+import { aspectWeights, treeline, treelineWith, type TreelineGrid } from './treeline';
 
 /** The treeline band spans this far below and above the region's typical treeline (m). */
 export const TREELINE_HALF = 200;
@@ -23,11 +27,51 @@ export function bandHeightsAt(lat: number, lon: number): BandHeights {
 /**
  * The band heights for a bulletin's region: the issuer's own published
  * heights where it gives them (the US centres: the bottom of its middle and
- * upper bands), else the approximate ones for the place.
+ * upper bands), else where the trees stop at the place, for a slope facing
+ * this way (degrees from north, downhill; null: any way), else the typical
+ * treeline for that part of BC.
  */
-export function bandHeightsFor(b: Pick<Bulletin, 'bandHeights'> | null | undefined, lat: number, lon: number): BandHeights {
+export function bandHeightsFor(b: Pick<Bulletin, 'bandHeights'> | null | undefined, lat: number, lon: number, facing: number | null = null): BandHeights {
   const h = b?.bandHeights;
-  return h ? { treeline: h.tln[0], alpine: h.alp[0] } : bandHeightsAt(lat, lon);
+  if (h) return { treeline: h.tln[0], alpine: h.alp[0] };
+  const g = treeline();
+  return (g && treelineWith(g, lat, lon, aspectWeights(facing))) ?? bandHeightsAt(lat, lon);
+}
+
+/** Where a place's band heights come from: the issuer, the trees on the ground, or the typical treeline. */
+export function bandHeightsSource(b: Pick<Bulletin, 'bandHeights'> | null | undefined, lat: number, lon: number): 'issuer' | 'trees' | 'typical' {
+  if (b?.bandHeights) return 'issuer';
+  const g = treeline();
+  return g && treelineWith(g, lat, lon, null) ? 'trees' : 'typical';
+}
+
+/**
+ * Each pixel's own band heights from the trees, for a Web Mercator box of
+ * ground heights (rows north to south): [treeline, alpine] per pixel, NaN
+ * where the grid has none. The way each pixel faces comes from its
+ * neighbours' heights; flat ground takes all directions together.
+ */
+export function treelinePicture(g: TreelineGrid, heights: Float32Array, merc: readonly [number, number, number, number], width: number, height: number): Float32Array {
+  const out = new Float32Array(width * height * 2).fill(NaN);
+  const [x0, y0, x1, y1] = merc;
+  // Metres per pixel east-west at the equator; north-south is the same in Mercator, both shrink by cos(lat).
+  const pxM = ((x1 - x0) * 40075016) / width, pyM = ((y1 - y0) * 40075016) / height;
+  for (let j = 0; j < height; j++) {
+    const lat = latOf(y0 + ((j + 0.5) / height) * (y1 - y0));
+    const k = Math.cos((lat * Math.PI) / 180);
+    const dx = pxM * k, dy = pyM * k;
+    const jn = Math.max(0, j - 1), js = Math.min(height - 1, j + 1);
+    for (let i = 0; i < width; i++) {
+      const lon = lonOf(x0 + ((i + 0.5) / width) * (x1 - x0));
+      const iw = Math.max(0, i - 1), ie = Math.min(width - 1, i + 1);
+      const ge = (heights[j * width + ie]! - heights[j * width + iw]!) / ((ie - iw) * dx || 1);
+      const gn = (heights[jn * width + i]! - heights[js * width + i]!) / ((js - jn) * dy || 1);
+      const facing = Math.hypot(ge, gn) < 0.0875 ? null : ((Math.atan2(-ge, -gn) * 180) / Math.PI + 360) % 360;
+      const h = treelineWith(g, lat, lon, aspectWeights(facing));
+      if (h) { out[(j * width + i) * 2] = h.treeline; out[(j * width + i) * 2 + 1] = h.alpine; }
+    }
+  }
+  return out;
 }
 
 /** The band a height falls in. */
@@ -82,8 +126,12 @@ export function rasterRegions(regions: readonly Polygons[], merc: readonly [numb
   return out;
 }
 
-/** One region's paint: its band heights and each band's colour as [r, g, b], or null where the day has no rating. */
-export interface RegionPaint { heights: BandHeights; colours: Record<Band, [number, number, number]> | null }
+/**
+ * One region's paint: its band heights and each band's colour as [r, g, b], or
+ * null where the day has no rating. `fromTrees`: each pixel's own heights from
+ * the trees (`treelinePicture`) win over `heights` where it has them.
+ */
+export interface RegionPaint { heights: BandHeights; colours: Record<Band, [number, number, number]> | null; fromTrees?: boolean }
 
 /** "#ED1C24" → [237, 28, 36]. */
 export function hexRgb(hex: string): [number, number, number] {
@@ -101,13 +149,16 @@ const BAND_OF = ['btl', 'tln', 'alp'] as const;
  * smooths the picture when it draws it. `heights` rows north to south, the
  * same size as `regionOf`.
  */
-export function slopePicture(heights: Float32Array, regionOf: Uint8Array, width: number, height: number, paint: readonly RegionPaint[]): Uint8ClampedArray {
+export function slopePicture(heights: Float32Array, regionOf: Uint8Array, width: number, height: number, paint: readonly RegionPaint[], trees?: Float32Array): Uint8ClampedArray {
   const out = new Uint8ClampedArray(width * height * 4);
+  const own: BandHeights = { treeline: 0, alpine: 0 };
   for (let i = 0; i < width * height; i++) {
     const r = regionOf[i]!;
     const p = r === 255 ? undefined : paint[r];
     if (!p?.colours) continue;
-    const c = p.colours[BAND_OF[BAND_INDEX[bandAtHeight(p.heights, heights[i]!)]]!];
+    let h = p.heights;
+    if (p.fromTrees && trees && !Number.isNaN(trees[i * 2]!)) { own.treeline = trees[i * 2]!; own.alpine = trees[i * 2 + 1]!; h = own; }
+    const c = p.colours[BAND_OF[BAND_INDEX[bandAtHeight(h, heights[i]!)]]!];
     out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255;
   }
   return out;
