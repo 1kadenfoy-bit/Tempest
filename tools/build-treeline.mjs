@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds public/avalanche/treeline.json: where the trees actually stop, inside
-// Avalanche Canada's forecast areas, so the avalanche layer can paint below
+// Avalanche Canada's forecast areas and the US avalanche centres' zones, so the avalanche layer can paint below
 // treeline, treeline and alpine where they are on the ground (Kaden, Dec 21
 // 2026: "Build, bands fixed").
 //
@@ -33,7 +33,8 @@
 //   - ground heights: the same Mapterhorn tiles the map's hillshade uses, at
 //     zoom 10 (about 50 m). Decoded in the Playwright browser, which reads WebP.
 //   - forecast areas: api.avalanche.ca/forecasts/en/areas (today's grouping; the
-//     areas together always cover the same ground).
+//     areas together always cover the same ground), and the US zones from
+//     api.avalanche.org/v2/public/products/map-layer.
 //
 // Run by hand when the forecast areas change (once a season at most):
 //   NODE_USE_ENV_PROXY=1 node tools/build-treeline.mjs [--cache=DIR] [--only=w,s,e,n]
@@ -53,7 +54,8 @@ mkdirSync(CACHE, { recursive: true });
 
 // The grid. Cells are counted from 0° north and 180° west so every run lines up.
 const DLAT = 0.05, DLON = 0.0625;
-const BIN = 50, BINS = 70; // 50 m steps up to 3,500 m
+const BIN = 50, BINS = 90; // 50 m steps up to 4,500 m (Colorado's treeline is near 3,500 m)
+const STEP = 20; // the file's heights, in 20 m steps in one byte (up to 5,080 m)
 const ASPECTS = 5; // north, east, south, west, all
 const MIN_STEP = 150; // ground samples a 50 m step needs before it counts (about 0.4 km² at 50 m)
 const FOREST = 0.5, TREES = 0.1;
@@ -89,7 +91,15 @@ async function pool(items, n, fn) {
 }
 
 // ---- Which cells: those touching a forecast area (with one cell to spare) ----
-const areas = JSON.parse(await get('https://api.avalanche.ca/forecasts/en/areas', `${CACHE}/areas.json`));
+const canada = JSON.parse(await get('https://api.avalanche.ca/forecasts/en/areas', `${CACHE}/areas.json`));
+// The US avalanche centres' zones too (Kaden, Dec 21 2026: "the same sort of accuracy with the American side").
+const us = JSON.parse(await get('https://api.avalanche.org/v2/public/products/map-layer', `${CACHE}/us-zones.json`));
+const bboxOf = (g) => {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const poly of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) for (const [x, y] of poly[0]) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+  return b;
+};
+const areas = { features: [...canada.features, ...us.features].filter((f) => f.geometry).map((f) => ({ ...f, bbox: f.bbox ?? bboxOf(f.geometry) })) };
 const cellKey = (r, c) => `${r},${c}`;
 const rowOf = (lat) => Math.floor((90 - lat) / DLAT);
 const colOf = (lon) => Math.floor((lon + 180) / DLON);
@@ -355,7 +365,7 @@ for (const [r, c] of cells) {
   filled.set(cellKey(r, c), vals);
 }
 
-// Light smoothing (the cell and its neighbours, the cell counting double), then 10 m steps in one byte each.
+// Light smoothing (the cell and its neighbours, the cell counting double), then 20 m steps in one byte each.
 const blocks = {};
 let written = 0, unknown = 0;
 for (const [r, c] of cells) {
@@ -368,7 +378,7 @@ for (const [r, c] of cells) {
       const w = dr === 0 && dc === 0 ? 2 : 1;
       sw += w; sv += w * v;
     }
-    vals.push(sw ? Math.min(254, Math.round(sv / sw / 10)) : 255);
+    vals.push(sw ? Math.min(254, Math.round(sv / sw / STEP)) : 255);
   }
   if (vals.includes(255)) unknown++;
   // Blocks of 1° by 1°: 20 rows by 16 columns.
@@ -380,16 +390,17 @@ for (const [r, c] of cells) {
 }
 
 const doc = {
-  about: 'Where the trees stop inside Avalanche Canada\'s forecast areas, for the avalanche bands. Made by tools/build-treeline.mjs.',
+  about: 'Where the trees stop inside Avalanche Canada\'s forecast areas and the US avalanche centres\' zones, for the avalanche bands. Made by tools/build-treeline.mjs.',
   sources: [
     'ESA WorldCover 10 m 2021 v200, CC BY 4.0: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium',
     'Mapterhorn terrain (https://mapterhorn.com/attribution)',
-    'Forecast areas: Avalanche Canada',
+    'Forecast areas: Avalanche Canada; US zones: avalanche.org (National Avalanche Center)',
   ],
   built: new Date().toISOString().slice(0, 10),
   cell: [DLAT, DLON],
+  step: STEP,
   block: [20, 16],
-  // Each cell: 10 bytes, in 10 m steps (255 = unknown): for north, east, south,
+  // Each cell: 10 bytes, in steps of `step` metres (255 = unknown): for north, east, south,
   // west and all aspects, the forest top then the tree limit.
   layout: 'N forest, N trees, E forest, E trees, S forest, S trees, W forest, W trees, all forest, all trees',
   blocks: Object.fromEntries(Object.entries(blocks).map(([k, v]) => [k, Buffer.from(v).toString('base64')])),

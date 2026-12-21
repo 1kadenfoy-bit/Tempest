@@ -12,6 +12,8 @@ import type { BandHeights } from './slopes';
 export interface TreelineFile {
   cell: [number, number];
   block: [number, number];
+  /** Metres per unit of the stored heights. */
+  step: number;
   built: string;
   /** "row,column" of each 1° block → base64 of its cells, 10 bytes each (see the file's layout). */
   blocks: Record<string, string>;
@@ -20,6 +22,7 @@ export interface TreelineFile {
 export interface TreelineGrid {
   dLat: number;
   dLon: number;
+  step: number;
   rows: number;
   cols: number;
   built: string;
@@ -39,10 +42,10 @@ function fromBase64(s: string): Uint8Array {
 export function parseTreeline(doc: TreelineFile): TreelineGrid {
   const blocks = new Map<string, Uint8Array>();
   for (const [k, v] of Object.entries(doc.blocks)) blocks.set(k, fromBase64(v));
-  return { dLat: doc.cell[0], dLon: doc.cell[1], rows: doc.block[0], cols: doc.block[1], built: doc.built, blocks };
+  return { dLat: doc.cell[0], dLon: doc.cell[1], step: doc.step, rows: doc.block[0], cols: doc.block[1], built: doc.built, blocks };
 }
 
-/** A cell's ten values (10 m steps), or null outside the forecast areas. Rows count south from 90° N, columns east from 180° W. */
+/** A cell's ten values (in the file's steps), or null outside the forecast areas. Rows count south from 90° N, columns east from 180° W. */
 function cellValues(g: TreelineGrid, r: number, c: number): Uint8Array | null {
   const br = Math.floor(r / g.rows), bc = Math.floor(c / g.cols);
   const b = g.blocks.get(`${br},${bc}`);
@@ -64,11 +67,11 @@ export function aspectWeights(facing: number | null): [number, number, number, n
 }
 
 /** One cell's forest top and tree limit (m) for a slope facing with these weights. */
-function cellHeights(v: Uint8Array, w: [number, number, number, number] | null): [number, number] {
-  if (!w) return [v[8]! * 10, v[9]! * 10];
+function cellHeights(v: Uint8Array, w: [number, number, number, number] | null, step: number): [number, number] {
+  if (!w) return [v[8]! * step, v[9]! * step];
   let f = 0, t = 0;
   for (let a = 0; a < 4; a++) { f += w[a]! * v[a * 2]!; t += w[a]! * v[a * 2 + 1]!; }
-  return [f * 10, t * 10];
+  return [f * step, t * step];
 }
 
 /**
@@ -90,7 +93,7 @@ export function treelineWith(g: TreelineGrid, lat: number, lon: number, w: [numb
     if (k <= 0) continue;
     const v = cellValues(g, r0 + dr, c0 + dc);
     if (!v) continue;
-    const [f, t] = cellHeights(v, w);
+    const [f, t] = cellHeights(v, w, g.step);
     sw += k; sf += k * f; st += k * t;
   }
   if (sw < 0.25) return null; // mostly outside the areas
