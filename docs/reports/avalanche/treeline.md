@@ -1,0 +1,75 @@
+# Avalanche bands from the trees: checks (Dec 21, 2026)
+
+Kaden asked for the alpine, treeline and below-treeline boundaries to be as accurate as possible, by Avalanche Canada's definitions, only where it forecasts. He chose "Build, bands fixed": the bands come from where the trees stop, and snow burying trees does not move them.
+
+Avalanche Canada's glossary defines the bands by trees, not heights: below treeline is forested; treeline is where sparse forest gives way to open terrain; alpine is open terrain with few or no trees. It publishes no heights.
+
+## How the heights are found
+
+`tools/build-treeline.mjs` reads ESA WorldCover's 2021 tree cover (10 m, read at 40 m) and the map's own ground heights (Mapterhorn, zoom 10), inside Avalanche Canada's forecast areas. For every cell of about 5 by 4.5 km and each way a slope faces (north, east, south, west), from the ground nearby:
+
+- **Treeline starts** at the forest top: the highest 50 m step still half or more forest.
+- **Alpine starts** at the tree limit: the highest step still with a tenth or more trees.
+
+Both are found from the summits down, so avalanche paths and cutblocks low on a mountain do not count. Each needs open ground above it (50 m for the forest top, 100 m for the tree limit), so a ski area's cleared runs or a bare summit knob on a forested mountain do not make an alpine: the first build called the top of Mt Seymour alpine from its ski runs. The app blends the cells smoothly and, on the map, uses each slope's own direction. The result is `public/avalanche/treeline.json` (18,682 cells, 520 kB, kept on the phone with the app).
+
+## The check
+
+BC's forest inventory (VRI) is a separate source: the province maps every forest stand and marks treed and alpine land. For seven test areas, each about 8 by 8 km, the table gives the share of each band the inventory calls **treed**, and in brackets the share it calls **alpine**. If the bands are right, below treeline is mostly forest, treeline is a mix, and alpine has almost no trees. "–" means the band hardly appears in that area.
+
+| Area | Method | Below treeline | Treeline | Alpine |
+| --- | --- | --- | --- | --- |
+| Rogers Pass | Trees (new) | 66% (0%) | 30% (13%) | 2% (60%) |
+| Rogers Pass | Typical (before) | 69% (0%) | 43% (6%) | 2% (60%) |
+| North Shore (Seymour) | Trees (new) | 92% (0%) | – | – |
+| North Shore (Seymour) | Typical (before) | 94% (0%) | 67% (3%) | – |
+| Whistler | Trees (new) | 86% (7%) | 17% (78%) | 0% (99%) |
+| Whistler | Typical (before) | 91% (1%) | 62% (31%) | 1% (99%) |
+| Kootenay Pass | Trees (new) | 86% (0%) | 50% (14%) | – |
+| Kootenay Pass | Typical (before) | 90% (0%) | 81% (1%) | – |
+| Coquihalla | Trees (new) | 84% (0%) | 30% (0%) | – |
+| Coquihalla | Typical (before) | 87% (0%) | 63% (0%) | – |
+| Duffey (Joffre) | Trees (new) | 79% (13%) | 20% (73%) | 0% (98%) |
+| Duffey (Joffre) | Typical (before) | 87% (4%) | 49% (45%) | 3% (93%) |
+| Shames | Trees (new) | 63% (33%) | 5% (95%) | 0% (100%) |
+| Shames | Typical (before) | 52% (44%) | 3% (97%) | – |
+
+What it shows:
+
+- **The old treeline band sat too low** almost everywhere: at Kootenay Pass it was 81% forest, at the Coquihalla 63%, at Whistler 62%. It was mostly painted on forest.
+- **The new treeline band is a real mix** (30–50% forest) in the interior ranges and the Coquihalla, and the alpine is treeless (0–2% forest) wherever there is real alpine.
+- **On the Coast (Whistler, Duffey, Shames)** the inventory calls much of the new treeline band alpine. The inventory draws large shapes here, and its "alpine" includes the parkland where the last trees grow, so this is expected. The satellite pictures below show the band sitting where the forest breaks up.
+- **On the North Shore** the forest reaches the summits of Seymour (about 1,450 m), so there is almost no treeline or alpine. The old rule painted treeline above 1,200 m.
+
+## Pictures
+
+In the app, Whistler Mountain at zoom 11.3 on the test ratings (below treeline 1 Low, treeline 2 Moderate, alpine 3 Considerable). The pin on Mt Seymour at 1,316 m reads below treeline:
+
+![Whistler in the app](treeline/app-whistler.png)
+
+
+Summer satellite pictures (Sentinel-2 cloudless, EOX) with the new bands: below treeline tinted green, treeline yellow, alpine white, and white lines where they meet.
+
+Rogers Pass:
+
+![Rogers Pass](treeline/rogers.jpg)
+
+Duffey (Joffre Lakes):
+
+![Duffey](treeline/duffey.jpg)
+
+Whistler:
+
+![Whistler](treeline/whistler.jpg)
+
+Shames:
+
+![Shames](treeline/shames.jpg)
+
+Winter pictures were not made: the service that finds clear winter Sentinel-2 scenes is blocked from the cloud session.
+
+## Limits
+
+- The tree map is from 2021. Newer burns and cutblocks near the tops can pull a forest top down.
+- A cell is about 5 km across. Within it, the heights change only with the direction a slope faces.
+- The pin, the route chart and the table use the same heights as the map. The pin uses the direction of its own slope.

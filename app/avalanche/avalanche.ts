@@ -36,6 +36,7 @@ import { colorToken, type Theme } from '../theme/tokens';
 import { maplibregl } from '../map/maplibre';
 import { anchorAt } from './dom';
 import { el } from '../shell/dom';
+import { parseTreeline, setTreeline, treeline, type TreelineFile } from '../../core/avalanche/treeline';
 import { setupAtes } from './ates';
 import { isUsRegion, setupUs } from './us';
 import { SLOPES_FROM_ZOOM, setupSlopes } from './slopes';
@@ -470,10 +471,33 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     setAvalancheOutside(!here);
     return here;
   }
+  /**
+   * Where the trees stop in Avalanche Canada's areas (public/avalanche/treeline.json,
+   * kept with the app for use without signal): the bands' heights once loaded.
+   */
+  let treelineLoading = false;
+  async function loadTreeline(): Promise<void> {
+    if (treeline() || treelineLoading) return;
+    treelineLoading = true;
+    try {
+      const res = await fetch(new URL('avalanche/treeline.json', document.baseURI));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setTreeline(parseTreeline((await res.json()) as TreelineFile));
+      document.body.dataset.treeline = 'ready';
+      opts.onData();
+      paint();
+    } catch (err) {
+      // The typical treeline for each part of BC stands in; asked again next time.
+      console.warn('no treeline file', err);
+    } finally {
+      treelineLoading = false;
+    }
+  }
+
   /** Each source asked where its area is on screen. */
   function loadAll(): void {
     if (!forecastsHere()) return;
-    if (canadaHere()) void loadForecasts();
+    if (canadaHere()) { void loadForecasts(); void loadTreeline(); }
     void us.load(boxOfBounds(map.getBounds()), avalanchePin(), online());
   }
 

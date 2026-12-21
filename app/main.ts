@@ -20,6 +20,8 @@ import { wind } from '../layers/wind';
 import { avalanche, setAvalancheCursor } from '../layers/avalanche';
 import { dayStart } from '../core/time/window';
 import { setAvalanchePin } from '../core/avalanche/danger';
+import { setPinFacing } from '../core/avalanche/treeline';
+import { facingAt } from './avalanche/facing';
 import { airQuality } from '../layers/air-quality';
 import { sun } from '../layers/sun';
 import { routes as routesLayer } from '../layers/routes';
@@ -291,6 +293,8 @@ const renderPlace = (p: PinState) => {
     pastMoved();
     S.air.pinMoved();
     S.sun.pinMoved();
+    // The avalanche band at the pin depends on which way its slope faces.
+    void facingAt(p.lng, p.lat).then((f) => { setPinFacing(p.lng, p.lat, f); renderReadout(); scheduleDetails(); });
     scheduleRadarPin();
     clearTimeout(seriesTimer);
     seriesTimer = window.setTimeout(() => void loadSeries(), 250);
