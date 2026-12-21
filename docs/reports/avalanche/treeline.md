@@ -66,6 +66,20 @@ Shames:
 
 ![Shames](treeline/shames.jpg)
 
+## The US zones (added Dec 21)
+
+Kaden asked for the same accuracy on the American side. The file now covers all 92 US zones too. Where a centre publishes heights for its bands (NWAC and a few others), the centre's heights are used, as issued. Where it publishes none (Colorado's CAIC, Utah's UAC and most others), the bands come from the trees. Before this, those zones fell back to BC's typical treelines: 2,200 m in Colorado, where the trees reach about 3,500 m, so nearly every slope there was painted alpine. The US has no inventory like BC's that is open to read, so the US check is the pictures.
+
+Berthoud Pass, Colorado (forest top about 3,500 m):
+
+![Berthoud Pass](treeline/berthoud.jpg)
+
+Little Cottonwood Canyon, Utah:
+
+![Little Cottonwood](treeline/cottonwood.jpg)
+
+Alaska is the least sure: thick alder and willow above the conifers reads as open ground, so some Alaskan forest tops come out low.
+
 Winter pictures were not made: the service that finds clear winter Sentinel-2 scenes is blocked from the cloud session.
 
 ## Limits

@@ -472,7 +472,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     return here;
   }
   /**
-   * Where the trees stop in Avalanche Canada's areas (public/avalanche/treeline.json,
+   * Where the trees stop in Avalanche Canada's areas and the US zones (public/avalanche/treeline.json,
    * kept with the app for use without signal): the bands' heights once loaded.
    */
   let treelineLoading = false;
@@ -497,7 +497,8 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Each source asked where its area is on screen. */
   function loadAll(): void {
     if (!forecastsHere()) return;
-    if (canadaHere()) { void loadForecasts(); void loadTreeline(); }
+    void loadTreeline();
+    if (canadaHere()) void loadForecasts();
     void us.load(boxOfBounds(map.getBounds()), avalanchePin(), online());
   }
 

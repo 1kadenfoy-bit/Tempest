@@ -5,7 +5,7 @@
 // `source` here (a unit test checks that every adapter folder is listed).
 import { MIN_COVER, pick, pickModels, type Catalogue, type ModelChain, type SourceEntry } from '../../core/sources/catalogue';
 import { WORLD, areaContains, coverage, type Box } from '../../core/sources/area';
-import { BC, CANADA } from '../../core/sources/areas';
+import { BC, CANADA_AND_US } from '../../core/sources/areas';
 import { CHAINS, modelEntries } from '../../adapters/openmeteo-maps/catalogue';
 import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { source as openMeteoMaps } from '../../adapters/openmeteo-maps/run-metadata';
@@ -71,8 +71,8 @@ export const OTHER_SOURCES: readonly SourceEntry[] = [
     link: 'https://catalogue.data.gov.bc.ca/dataset/bec-map',
   },
   {
-    // Where the trees stop in Avalanche Canada's forecast areas, for the avalanche bands (public/avalanche/treeline.json, tools/build-treeline.mjs).
-    id: 'esa-worldcover', name: 'ESA WorldCover tree cover (avalanche bands)', kind: 'terrain-zones', variables: ['tree cover'], area: CANADA,
+    // Where the trees stop in Avalanche Canada's forecast areas and the US avalanche zones, for the avalanche bands (public/avalanche/treeline.json, tools/build-treeline.mjs).
+    id: 'esa-worldcover', name: 'ESA WorldCover tree cover (avalanche bands)', kind: 'terrain-zones', variables: ['tree cover'], area: CANADA_AND_US,
     time: { kind: 'fixed' }, gridKm: 5, offline: true,
     licence: 'CC BY 4.0', attribution: '© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium',
     link: 'https://esa-worldcover.org',

@@ -10,7 +10,7 @@ function gridOf(values: number[], fill: (r: number, c: number) => number[] = () 
   for (let r = 0; r < 20; r++) for (let c = 0; c < 16; c++) b.set(fill(r, c), (r * 16 + c) * 10);
   // Rows from 90° N in 0.05° cells (20 a block), columns from 180° W in 0.0625° cells (16 a block).
   // 51°–52° N is block row 38; 118°–117° W is block column 62.
-  return { cell: [0.05, 0.0625], block: [20, 16], built: '2026-12-21', blocks: { '38,62': btoa(String.fromCharCode(...b)) } };
+  return { cell: [0.05, 0.0625], block: [20, 16], step: 10, built: '2026-12-21', blocks: { '38,62': btoa(String.fromCharCode(...b)) } };
 }
 // N, E, S, W, all: forest top then tree limit.
 const ROGERS = [183, 204, 186, 206, 195, 219, 196, 219, 190, 214];
