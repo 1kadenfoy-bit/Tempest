@@ -133,7 +133,8 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 | AQHI (Canada) | the pin is in Canada | details: "No Air Quality Health Index here" |
 | BC Wildfire fires (BC) | the screen touches BC | details: "BC Wildfire Service's fires cover British Columbia only" |
 | ECCC alerts (Canada) | the pin is in Canada | the bell says "not covered at the pin" (`data-alerts="outside"`), never "none in force" |
-| Weather stations: ECCC's and Avalanche Canada's (Canada) | the screen touches Canada; ECCC's by whole-degree cells its area touches | no markers (`data-stations="outside"`) |
+| Weather stations: ECCC's and Avalanche Canada's (Canada) | the screen touches Canada; ECCC's by whole-degree cells its area touches | no Canadian markers |
+| Weather stations: the other networks (`app/stations/networks.ts`) | the screen touches the network's area; the station helper's index says which 5° cells hold stations | no markers |
 | Observed past rain, ECCC HRDPA (Canada) | the pin is in Canada | **the scrubber's past:** the 48 hours before the model's first hour exist only where observed rain does, so outside Canada the scrubber starts at the model's first hour (`observedHere`, `pastMoved` in `app/data/forecast.ts`; `data-past-steps`) |
 | Satellite picture (BC) | its tiles are asked only inside its manifest's box (`satelliteBounds`) | none is drawn; the Routes layer's line says "no picture here yet". A world picture from EOX is a later source |
 
@@ -152,6 +153,7 @@ Safety data inside the areas is unchanged: as issued, with source, issue time an
 
 Checked Dec 3, 2026, for an American or European source:
 
+- **The station helper is not a backend.** It is a scheduled GitHub job that copies public readings into files (Kaden, Dec 21, 2026); the app works without it, showing the networks it reads itself.
 - **Stations** (`core/stations/`): nothing Canadian built in. Any network fits: its own id, provider name, attribution and link per station; metric values; missing values as none, never zero. Stale after 2 hours, which suits hourly networks.
 - **Avalanche bulletins** (`core/avalanche/`):
   - **American centres** (avalanche.org) fit as they are: the same North American danger scale, colours and three elevation bands. Only the band words differ ("Near Treeline" where Avalanche Canada says "Treeline"), so a bulletin should carry the issuer's own band names when the first American source is added.

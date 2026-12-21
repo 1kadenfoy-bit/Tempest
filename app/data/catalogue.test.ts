@@ -129,11 +129,15 @@ describe('the picker on the real catalogue', () => {
 
   it('gives every station network, avalanche service and alert source with data for the place', () => {
     const at = (kind: Parameters<typeof pick>[1]['kind'], lon: number, lat: number) => ids(pick(catalogue(), { kind, where: { lon, lat } }));
-    expect(at('stations', -122.95, 50.12)).toEqual(['eccc-swob', 'avcan-weather']);
+    // Kaden, Dec 21, 2026 ("make the weather station data source bigger", "implement them all"): more networks in BC, and the US, the Alps and the world's airports.
+    expect(at('stations', -122.95, 50.12)).toEqual(['eccc-swob', 'avcan-weather', 'bc-snow', 'bc-hydro', 'bc-highways', 'bc-other', 'airports']);
+    expect(at('stations', -115.57, 51.18)).toEqual(['eccc-swob', 'avcan-weather', 'alberta', 'airports']);
+    expect(at('stations', 7.75, 46.0)).toEqual(['slf', 'airports']);
+    expect(at('stations', 11.4, 47.26)).toEqual(['airports', 'geosphere-tawes']);
     expect(at('avalanche', -122.95, 50.12)).toEqual(['avalanche-canada']);
     expect(at('alerts', -122.95, 50.12)).toEqual(['eccc-alerts']);
     expect(at('radar', -111.6, 40.6)).toEqual(['eccc-radar']);
-    expect(at('stations', -111.6, 40.6)).toEqual([]);
+    expect(at('stations', -111.6, 40.6)).toEqual(['airports', 'nws-stations', 'usda-snotel']); // was none until Dec 21 (Kaden, as above)
     expect(at('fires', -115.57, 51.18)).toEqual([]); // Banff: BC Wildfire stops at the border
     expect(at('air-model', -122.95, 50.12)).toEqual(['eccc-raqdps', 'openmeteo-air']);
     expect(at('air-model', 7.75, 46.0)).toEqual(['openmeteo-air']);

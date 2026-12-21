@@ -47,6 +47,53 @@ async function stub(context: BrowserContext) {
   return asked;
 }
 
+/**
+ * The other networks (Dec 21, 2026), from answers saved that day and moved to
+ * the present: the station helper's files, and the US and Austrian servers.
+ */
+async function stubOthers(context: BrowserContext) {
+  const asked: string[] = [];
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  const cell = (key: string) => {
+    const c = read(`station-relay/fixtures/cell-${key.replace(/^-/, '')}-2026-12-21.json`) as { stations: { rows: number[][] }[] };
+    const newest = Math.max(...c.stations.flatMap((s) => s.rows.map((r) => r[0]!)));
+    const shift = thisHour() / 60_000 - newest;
+    return { ...c, stations: c.stations.map((s) => ({ ...s, rows: s.rows.map(([t, ...v]) => [t! + shift, ...v]) })) };
+  };
+  await context.route('**/raw.githubusercontent.com/**', (r) => {
+    const path = new URL(r.request().url()).pathname.split('/station-data/')[1]!;
+    asked.push(path);
+    if (path === 'index.json') return r.fulfill(json({ cells: ['-125_45', '5_45'], us: { cells: ['-125_45'] } }));
+    if (path.startsWith('us/')) return r.fulfill(json(read('station-relay/fixtures/us-125_45-2026-12-21.json')));
+    return r.fulfill(json(cell(path.slice('cells/'.length, -'.json'.length))));
+  });
+  await context.route('**/api.weather.gov/**', (r) => {
+    const url = r.request().url();
+    asked.push(url);
+    const f = read('nws-stations/fixtures/latest-ALP55-2026-12-21.json') as { properties: Record<string, unknown> };
+    const at = (h: number) => ({ ...f, properties: { ...f.properties, timestamp: new Date(thisHour() - h * H).toISOString() } });
+    return r.fulfill(json(url.includes('/latest') ? at(0) : { features: Array.from({ length: 48 }, (_, i) => at(i)) }));
+  });
+  await context.route('**/wcc.sc.egov.usda.gov/**', (r) => {
+    asked.push(r.request().url());
+    // The stations' clocks stand 8 hours behind UTC.
+    const local = new Date(thisHour() - 8 * H).toISOString().slice(0, 16).replace('T', ' ');
+    const data = [{ stationElement: { elementCode: 'TOBS', ordinal: 1, storedUnitCode: 'degF' }, values: [{ date: local, value: 23 }] }, { stationElement: { elementCode: 'SNWD', ordinal: 1, storedUnitCode: 'in' }, values: [{ date: local, value: 40 }] }];
+    return r.fulfill(json(new URL(r.request().url()).searchParams.get('stationTriplets')!.split(',').map((stationTriplet) => ({ stationTriplet, data }))));
+  });
+  return asked;
+}
+
+const jump = (page: Page, center: [number, number], zoom: number) =>
+  page.evaluate((o) => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo(o), { center, zoom });
+
+/** No two of the added networks' markers stand on each other. */
+async function apart(page: Page, sources: string[]) {
+  const at = await page.locator('.station-marker').evaluateAll((ms) => ms.map((m) => { const b = m.querySelector('.station-dot')!.getBoundingClientRect(); return { id: (m as HTMLElement).dataset.station!, x: b.x + b.width / 2, y: b.y + b.height / 2 }; }));
+  const added = at.filter((m) => sources.some((s) => m.id.startsWith(`${s}:`)));
+  for (const a of added) for (const b of at) if (a.id !== b.id) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} and ${b.id}`).toBeGreaterThan(36);
+}
+
 async function started(page: Page) {
   await page.goto('/?insets=47,34');
   await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 45_000 });
@@ -156,4 +203,54 @@ test('weather stations offline: the switch says it needs a connection', async ({
   await expect(panel.getByRole('button', { name: 'Weather stations' })).toBeDisabled();
   await expect(panel.locator('.toggle-note')).toHaveText('Needs a connection');
   await context.setOffline(false);
+});
+
+// Kaden, Dec 21, 2026: "make the weather station data source bigger", then "implement them all".
+test('more station networks: the US, the Alps and BC\u2019s snow stations, spread out, each with its panel', async ({ page, context }) => {
+  test.skip(LIVE, 'stubbed only');
+  test.setTimeout(150_000);
+  await stub(context);
+  const asked = await stubOthers(context);
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'temperature' })));
+  await started(page);
+
+  // BC: a high snow station, between ECCC's and Avalanche Canada's.
+  await jump(page, [-121.1, 49.7], 9.5);
+  const snow = page.locator('[data-station="bc-snow:BC-ENV-ASW_1C45P"]');
+  await expect(snow).toHaveAttribute('aria-label', 'Weather station July Mountain, 1,860 m, air \u221210\u00b0', { timeout: 30_000 });
+
+  // Snoqualmie Pass: SNOTEL and the National Weather Service. The US lists come once; each marker is one request, 20 at most.
+  await jump(page, [-121.43, 47.4], 10);
+  await expect(page.locator('[data-station^="usda-snotel:"]').first()).toBeVisible({ timeout: 30_000 });
+  const summit = page.locator('[data-station="nws-stations:ALP55"]');
+  await expect(summit).toBeVisible({ timeout: 30_000 });
+  await apart(page, ['usda-snotel', 'nws-stations']);
+  expect(asked.filter((u) => u.includes('/observations/latest')).length).toBeLessThanOrEqual(20);
+  expect(asked.filter((u) => u.startsWith('us/'))).toEqual(['us/-125_45.json']);
+  await summit.click();
+  const panel = page.getByRole('dialog').filter({ has: page.locator('.station-panel') });
+  await expect(panel.locator('.panel-title')).toHaveText('Alpental Summit');
+  await expect(panel.locator('.station-panel')).toHaveAttribute('data-series', 'ready', { timeout: 30_000 });
+  await expect(panel.locator('.station-source')).toContainText('National Weather Service');
+  await page.screenshot({ path: `${SHOTS}/us-panel.png` });
+  await page.keyboard.press('Escape');
+
+  // Zermatt: Swiss avalanche stations, from the helper alone.
+  await jump(page, [7.75, 46.05], 9.5);
+  const swiss = page.locator('[data-station="slf:ZER1"]');
+  await expect(swiss).toBeVisible({ timeout: 30_000 });
+  await apart(page, ['slf']);
+  await swiss.click();
+  await expect(panel.locator('.station-source')).toContainText('SLF');
+  await expect(panel.locator('canvas.station-chart').first()).toBeVisible();
+});
+
+test('more station networks: when the helper cannot be reached, Canada\u2019s stations show as before', async ({ page, context }) => {
+  test.skip(LIVE, 'stubbed only');
+  await stub(context);
+  await context.route('**/raw.githubusercontent.com/**', (r) => r.fulfill({ status: 500, body: '' }));
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true })));
+  await started(page);
+  await expect(page.locator('[data-station="avcan-weather:11"]')).toBeVisible({ timeout: 30_000 });
+  expect(await page.locator('.station-marker').count()).toBeGreaterThan(5);
 });

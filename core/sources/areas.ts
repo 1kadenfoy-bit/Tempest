@@ -45,6 +45,9 @@ export const BC: Area = {
   ])],
 };
 
+/** Alberta: BC's border, 60° N, 110° W and the 49th parallel. */
+export const ALBERTA: Area = { name: 'Alberta', rings: [close([...BC_ALBERTA, [-110.0, 60.0], [-110.0, 49.0]])] };
+
 export const CANADA: Area = {
   name: 'Canada',
   rings: [close([
@@ -98,3 +101,22 @@ const HAWAII: Area = { name: 'Hawaii', rings: [close([[-160.6, 18.7], [-154.6, 1
 export const US: Area = union('The United States', CONUS, ALASKA, HAWAII);
 
 export const CANADA_AND_US: Area = union('Canada and the United States', CANADA, US);
+
+/** Switzerland, within about 15 km. */
+export const SWITZERLAND: Area = {
+  name: 'Switzerland',
+  rings: [close([
+    [5.9, 46.1], [6.1, 46.55], [6.9, 47.45], [7.6, 47.65], [8.55, 47.85], [9.6, 47.6], [9.7, 47.05], [10.5, 46.98],
+    [10.55, 46.5], [10.1, 46.2], [9.4, 46.25], [9.05, 45.8], [8.4, 46.05], [7.9, 45.88], [7.0, 45.82],
+  ])],
+};
+
+/** Austria, within about 15 km. */
+export const AUSTRIA: Area = {
+  name: 'Austria',
+  rings: [close([
+    [9.5, 47.2], [9.65, 47.65], [10.4, 47.65], [11.0, 47.45], [12.2, 47.8], [12.95, 47.85], [12.7, 48.15], [13.75, 48.65],
+    [14.7, 48.7], [15.0, 49.08], [16.95, 48.8], [17.2, 48.0], [16.5, 47.35], [16.1, 46.8], [14.6, 46.35], [12.7, 46.6],
+    [12.1, 46.95], [11.0, 46.7], [10.4, 46.8],
+  ])],
+};

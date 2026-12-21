@@ -34,6 +34,8 @@ export const RECORDED_HOSTS = new Set([
   'geo.weather.gc.ca', 'api.weather.gc.ca', 'dd.weather.gc.ca',
   'api.avalanche.ca', 'avcan-services-api.prod.avalanche.ca', 'weather.prod.avalanche.ca', 'api.avalanche.org',
   'openmaps.gov.bc.ca', 'apps.gov.bc.ca',
+  // Station networks (Dec 21): no set holds them, so tests stub what they need and none asks them live.
+  'raw.githubusercontent.com', 'api.weather.gov', 'wcc.sc.egov.usda.gov', 'dataset.api.hub.geosphere.at',
 ]);
 
 /** The set being recorded (RECORD=<set>), or null when only replaying. */

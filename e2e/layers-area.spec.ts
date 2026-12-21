@@ -65,8 +65,10 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
   // What was asked while the app opened over BC does not count: only what is asked once the screen rests here.
   asked.length = 0;
 
-  // Weather stations (an overlay) and alerts: nothing asked, and they say so.
-  await page.waitForFunction(() => document.body.dataset.stations === 'outside', null, { timeout: 30_000 });
+  // Weather stations (an overlay): none of Canada's is asked. Until Dec 21, 2026 none existed here ("outside"); Kaden then
+  // added the world's ("implement them all"), so the overlay is on, and here empty: this set holds no station network.
+  await page.waitForFunction(() => document.body.dataset.stations === '0', null, { timeout: 30_000 });
+  // Alerts: nothing asked, and they say so.
   await page.waitForFunction(() => document.body.dataset.alerts === 'outside', null, { timeout: 30_000 });
   await expect(page.locator('#alert-badge')).toHaveAttribute('aria-label', 'Weather alerts: not covered at the pin');
 
