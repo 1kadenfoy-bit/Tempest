@@ -1,10 +1,10 @@
 // Screen-edge fixes for the installed iPhone app.
 //
-// 1. The status bar is opaque (index.html, app/theme/theme.ts), so iOS lays
-//    the page out below it, from the bar to the bottom of the screen. The
-//    translucent bar was dropped on Dec 20, 2026: from iOS 26 it blurred the
-//    top of the app and ended the page short of the screen's bottom.
-//    measureViewportGap() is kept for the phone test page's readout.
+// 1. On the dark theme the status bar is translucent (index.html,
+//    app/theme/theme.ts). From iOS 26 the page can then end a status bar's
+//    height short of the screen's bottom; the cards carry their colour past
+//    their bottom edge (shell.css) rather than the layout being stretched by
+//    a measured gap. measureViewportGap() is kept for the phone test page.
 // 2. Pinch-zooming the page (not the map) serves no purpose here and leaves
 //    the interface stuck enlarged, so it is blocked; the map keeps its own
 //    pinch zoom.
