@@ -74,10 +74,10 @@ test('theme: light from the tokens, remembered; credits from the sources', async
   const dark = await background(page);
   expect(dark).toBe('rgba(17, 21, 26, 0.96)');
 
-  // The installed iPhone app's status bar is opaque in both themes: under a translucent one,
-  // iOS 26 and later blur the top of the app and leave a band at the bottom (Kaden, Dec 20 2026).
+  // The installed iPhone app's status bar: see-through on dark so the map runs behind the clock,
+  // even with iOS 26's blur over it (Kaden, Dec 21 2026); the light theme keeps iOS's default.
   const statusBar = () => page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]')!.content);
-  expect(await statusBar()).toBe('black');
+  expect(await statusBar()).toBe('black-translucent');
 
   const panel = await openSettings(page);
   await expect(panel.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
