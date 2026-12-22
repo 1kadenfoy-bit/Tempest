@@ -84,20 +84,25 @@ const placesBox = (places: readonly { lat: number; lon: number }[]): [number, nu
   const lons = places.map((p) => p.lon), lats = places.map((p) => p.lat);
   return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
 };
-/** The most model cells read from a map file for one view: 6 square degrees of HRDPS. */
+/** The most model cells read from a map file for one wide view: about 6 square degrees of HRDPS. */
 const FILE_CELLS = 12_000;
+/** A refusal longer than this is an outage (the hourly or daily limit), worth the map files' slowness. */
+const LONG_OUT = 5 * 60_000;
 /**
  * Whether the map files are read for these nodes when the point service does
  * not answer. Wide views would read most of a fine model's grid each hour: too
- * slow without the API; a coarse model (GDPS, 15 km) has far fewer cells over
- * the same view. A box across the 180° line is not one piece of the file
- * (rare: the point API answers it).
+ * slow without the API. With the service out for long (`longOut`), a coarse
+ * model (GDPS, 15 km) is read for them too, having far fewer cells; not during
+ * a brief refusal, when those reads would hold up the map's own pieces. A box
+ * across the 180° line is not one piece of the file (rare: the point API
+ * answers it).
  */
-function filesServe(model: string, places: readonly { lat: number; lon: number }[]): boolean {
+function filesServe(model: string, places: readonly { lat: number; lon: number }[], longOut: boolean): boolean {
   if (!places.length) return false;
   const b = placesBox(places);
   if (b[0] < -180 || b[2] > 180) return false;
-  return coveringRanges(model, b, 0.03).reduce((n, r) => n * (r.end - r.start), 1) <= FILE_CELLS;
+  if ((b[2] - b[0]) * (b[3] - b[1]) <= 6) return true;
+  return longOut && coveringRanges(model, b, 0.03).reduce((n, r) => n * (r.end - r.start), 1) <= FILE_CELLS;
 }
 
 export class ProfileSource {
@@ -154,7 +159,7 @@ export class ProfileSource {
   }
 
   /** The point API is out for more than a few minutes (its hourly or daily limit): the map files are worth their slowness. */
-  get apiLongDown(): boolean { return this.apiDownUntil - clockNow() > 5 * 60_000; }
+  get apiLongDown(): boolean { return this.apiDownUntil - clockNow() > LONG_OUT; }
 
   /** When the point API may be asked again (0: now). The map asks again then. */
   get apiRetryAt(): number { return this.apiDownUntil > clockNow() ? this.apiDownUntil : 0; }
@@ -283,6 +288,7 @@ export class ProfileSource {
       const part = await this.savedBoxFor(run, t, (a) => places.some((p) => areaContains(a, p.lon, p.lat)), extra);
       return part ? fromBox([part]) : null;
     }
+    let heldLong = false;
     // 3. The point API: every hour for the missing nodes in one request
     // Asked once more after a per-minute refusal, when the next minute starts.
     for (let tries = 0; tries < 2 && clockNow() > this.apiDownUntil; tries += 1) {
@@ -304,7 +310,7 @@ export class ProfileSource {
       });
       try {
         // The map files can stand in for a held-back request only where they are read (fileBox): a wide view waits its turn.
-        const mine = this.askPlaces(run, lacking, ask, filesServe(run.model, places) ? MAP_MAX_WAIT : 90_000);
+        const mine = this.askPlaces(run, lacking, ask, filesServe(run.model, places, false) ? MAP_MAX_WAIT : 90_000);
         const own = mine.then(() => undefined, () => undefined);
         for (const p of ask) for (const v of lacking) this.asking.set(slot(p, v), own);
         void own.then(() => { for (const p of ask) for (const v of lacking) if (this.asking.get(slot(p, v)) === own) this.asking.delete(slot(p, v)); });
@@ -315,7 +321,7 @@ export class ProfileSource {
       } catch (err) {
         // Held back by the phone's own count (nothing was sent): this view reads the map files now,
         // and the service is not marked down, so the pin and the next view still ask it (fix 6, Dec 10).
-        if (err instanceof HeldBackError) break;
+        if (err instanceof HeldBackError) { heldLong = err.until.getTime() - clockNow() > LONG_OUT; break; }
         this.apiFailed(err);
         const wait = this.minuteWait(err);
         if (wait === null) break;
@@ -323,7 +329,7 @@ export class ProfileSource {
       }
     }
     // 4. The map files, this hour only
-    const box = await stopwatch.wait('Forecast points: from the map files instead', this.fileBox(run, t, places, vars).catch(() => null));
+    const box = await stopwatch.wait('Forecast points: from the map files instead', this.fileBox(run, t, places, vars, this.apiLongDown || heldLong).catch(() => null));
     const fromFiles = box && fromBox(box);
     if (fromFiles) return fromFiles;
     // 5. A saved area that covers part of the view
@@ -429,8 +435,8 @@ export class ProfileSource {
     ]);
   }
 
-  private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[]): Promise<StepBoxes | null> {
-    if (!filesServe(run.model, places)) return null;
+  private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[], longOut: boolean): Promise<StepBoxes | null> {
+    if (!filesServe(run.model, places, longOut)) return null;
     const bbox = placesBox(places);
     const key = `${run.model}|${run.referenceTime.toISOString()}|${t.toISOString()}|${bbox.join(',')}|${vars.join(',')}`;
     const hit = this.boxes.get(key);

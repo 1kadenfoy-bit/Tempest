@@ -57,6 +57,15 @@ describe('the map files when the point service’s daily limit is spent', () => 
     expect(await source.nodeGrid(hrdps, { lats: [48, 50, 52], lons: [-125, -121, -117] }, upper.validTimes[4]!, levels('temperature') as never)).toBeNull();
   });
 
+  it('leaves a wide view to the service while it refuses only briefly', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))));
+    const { ProfileSource } = await import('./profile-source');
+    const source = new ProfileSource(() => [], () => false, () => surface);
+    expect(await source.nodeGrid(upper, { lats: [38, 42, 46], lons: [72, 76, 80] }, upper.validTimes[4]!, levels('temperature') as never)).toBeNull();
+    expect(source.apiLongDown).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('reads a wind stored as its two parts as speed and direction', async () => {
     const { ProfileSource } = await import('./profile-source');
     const gfs = run('ncep_gfs025', 3, levels('temperature', 'geopotential_height', 'wind_u_component', 'wind_v_component'));
