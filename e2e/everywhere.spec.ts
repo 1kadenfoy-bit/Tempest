@@ -42,10 +42,14 @@ function nodeCalls(page: Page): string[] {
 
 test('zoomed out: temperature is the model’s own 2 m temperature, from the map files, with its 0 °C line', async ({ page }) => {
   test.setTimeout(240_000);
+  const calls = nodeCalls(page);
   await open(page, { layer: 'temperature', features: { freezingLine: true } });
   // Close in (zoom 11): the terrain-corrected fill, as before.
   expect((await shown(page, 'temperature-ground')).showing).toBe(false);
-  const calls = nodeCalls(page);
+  // The close view's own asks end first, so only the zoomed-out map's are counted. Since Dec 22 2026 (Kaden: the lines hold
+  // still while zooming) the lines read their own places, which this recorded set lacks: the app tries those three times, about 2 s apart.
+  await expect(async () => { const before = calls.length; await page.waitForTimeout(3_500); expect(calls.length).toBe(before); }).toPass({ timeout: 30_000 });
+  calls.length = 0;
   await jump(page, { center: [-100, 50], zoom: 3, pitch: 0, bearing: 0 });
   await expect.poll(async () => (await shown(page, 'temperature-ground')).showing, { timeout: 90_000 }).toBe(true);
   await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready');
