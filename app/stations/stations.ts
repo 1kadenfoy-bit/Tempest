@@ -9,6 +9,10 @@
 // and always; the others (app/stations/networks.ts) fill the room between
 // them, highest first, so markers never cover each other (Dec 21).
 //
+// Zoomed out (Kaden, Dec 22, in Ontario: "there are none within a large
+// radius"): every network's stations are thinned to fit, ECCC's too, and
+// Avalanche Canada's, asked one by one, wait for a closer look.
+//
 // A moved map keeps the markers it has while it asks (Kaden, Dec 21: they
 // "flash in and out when zooming and panning"): new ones join as they come, and
 // those that no longer belong go once every source has answered. Markers just
@@ -16,7 +20,7 @@
 //
 // Online only. Asked politely: only while the switch is on and the map has
 // settled (600 ms after it stops), only the stations in view, ECCC by whole
-// degree cells kept five minutes, Avalanche Canada's list once a day and each
+// degree cells (5° zoomed out) kept five minutes, Avalanche Canada's list once a day and each
 // station's readings kept ten minutes. Without signal (or with "Saved data
 // only") the markers go and nothing is asked.
 //
@@ -41,8 +45,11 @@ const AVCAN_LIST_TTL = 24 * H;
 const AVCAN_TTL = 10 * 60_000;
 const SERIES_TTL = 5 * 60_000;
 /** Below this zoom the view holds too many stations to ask for politely. */
-export const MIN_ZOOM = 7;
-/** At most this many cells (1°) in one view. */
+export const MIN_ZOOM = 5;
+/** Below this zoom, or when the view needs more cells than MAX_CELLS, ECCC is asked by larger cells, and only for the past few hours. */
+const WIDE_ZOOM = 7;
+const WIDE_CELL = 5;
+/** At most this many cells in one view. */
 const MAX_CELLS = 12;
 /** Avalanche Canada answers one station at a time: at most this many asked per view. */
 const MAX_AVCAN = 20;
@@ -94,11 +101,11 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   }
 
-  function ecccCell(cell: Box, now: Date): Promise<StationLatest[]> {
+  function ecccCell(cell: Box, now: Date, wide: boolean): Promise<StationLatest[]> {
     const key = cell.join(',');
     const had = ecccCells.get(key);
     if (had && now.getTime() - had.at < ECCC_TTL) return had.list;
-    const list = eccc.fetchLatest(cell, now, fetchFn);
+    const list = eccc.fetchLatest(cell, now, fetchFn, wide ? eccc.WIDE_WINDOW_H : eccc.LATEST_WINDOW_H);
     ecccCells.set(key, { at: now.getTime(), list });
     list.catch(() => ecccCells.delete(key));
     return list;
@@ -130,18 +137,24 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const box = viewBox();
     const screen = boxOfBounds(map.getBounds());
     const ecccHere = touches(eccc.source.area, screen);
-    const avcanHere = touches(avcan.source.area, screen);
+    const near = cellsFor(box);
+    const wide = map.getZoom() < WIDE_ZOOM || near.length > MAX_CELLS;
+    const avcanHere = !wide && touches(avcan.source.area, screen);
     const others = networks.filter((n) => touches(n.area, screen));
     if (!ecccHere && !avcanHere && !others.length) { clear(); status('outside'); return; }
     // Only the cells the source's area touches are asked for.
-    const cells = cellsFor(box).filter((c) => touches(eccc.source.area, c));
+    const cells = (wide ? cellsFor(box, WIDE_CELL) : near).filter((c) => touches(eccc.source.area, c));
     if (cells.length > MAX_CELLS) { clear(); status('zoomed-out'); return; }
     status('loading');
     const now = new Date();
-    const fromEccc = (await Promise.allSettled(cells.map((c) => ecccCell(c, now))))
+    const answered = (await Promise.allSettled(cells.map((c) => ecccCell(c, now, wide))))
       .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
       .filter((s) => inBox(s.station, box));
     if (mine !== generation) return;
+    const isShown = (s: Station) => shown.has(s.id);
+    const project = (s: { lat: number; lon: number }) => map.project([s.lon, s.lat]);
+    const fits = wide ? new Set(spread(answered.map((s) => s.station), [], project, GAP_PX, MAX_ADDED, isShown).map((s) => s.id)) : null;
+    const fromEccc = fits ? answered.filter((s) => fits.has(s.station.id)) : answered;
     const alone = !avcanHere && !others.length;
     render(fromEccc, alone);
     if (alone) status(String(inView()));
@@ -160,10 +173,8 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
       } catch { /* ECCC's stations alone */ }
     }
 
-    const isShown = (s: Station) => shown.has(s.id);
     let all = base;
     // The other networks, each as it answers, in the room between. The list's order decides who wins a place, not who answers first.
-    const project = (s: { lat: number; lon: number }) => map.project([s.lon, s.lat]);
     const free = (list: readonly Station[], taken: readonly StationLatest[], km: number) =>
       list.filter((s) => inBox(s, box) && !taken.some((t) => samePlace(t.station, s, km)));
     const choose = (list: readonly Station[], max: number) => spread(free(list, base, SAME_PLACE_KM), base.map((b) => b.station), project, GAP_PX, max, isShown);

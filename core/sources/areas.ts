@@ -120,3 +120,28 @@ export const AUSTRIA: Area = {
     [12.1, 46.95], [11.0, 46.7], [10.4, 46.8],
   ])],
 };
+
+/** Ontario: Manitoba's border, Hudson and James Bays' shore, the Ottawa River, then the lakes and the 49th parallel back west. */
+export const ONTARIO: Area = {
+  name: 'Ontario',
+  rings: [close([
+    [-95.15, 49.0], [-95.15, 52.84], [-89.0, 57.1], [-82.0, 55.5], [-81.0, 53.0], [-79.52, 51.5], [-79.52, 47.5],
+    [-78.5, 46.3], [-76.5, 45.9], [-75.5, 45.65], [-74.3, 45.7], ...CANADA_US.slice(5, 32).reverse(),
+  ])],
+};
+
+/** Manitoba: between Saskatchewan's border and Ontario's, from the 49th parallel to 60° N. */
+export const MANITOBA: Area = {
+  name: 'Manitoba',
+  rings: [close([[-101.4, 49.0], [-102.0, 60.0], [-94.0, 60.0], [-91.5, 57.5], [-89.0, 57.1], [-95.15, 52.84], [-95.15, 49.0]])],
+};
+
+/** New Brunswick, Nova Scotia, PEI, and Newfoundland and Labrador, with the water between them. */
+export const ATLANTIC: Area = {
+  name: 'Atlantic Canada',
+  rings: [close([
+    [-69.1, 47.4], [-67.8, 47.1], [-67.8, 45.7], [-67.4, 45.15], [-66.95, 44.8], [-66.2, 43.2], [-63.0, 43.3], [-59.5, 43.8],
+    [-57.5, 45.7], [-53.0, 46.4], [-52.3, 47.5], [-53.0, 49.5], [-55.0, 51.5], [-55.3, 53.5], [-59.0, 55.5], [-61.5, 57.5],
+    [-64.6, 60.4], [-67.5, 55.0], [-67.0, 52.0], [-57.1, 51.4], [-59.5, 48.5], [-64.0, 48.2],
+  ])],
+};

@@ -37,6 +37,20 @@ const PARTNERS = {
   'bc-crd': 'bc-other',
   'ab-firewx': 'alberta',
   ab_agriculture: 'alberta',
+  // Kaden, Dec 22, 2026: "there are many I am still missing", from Ontario.
+  'on-mto': 'on-highways',
+  'on-trca': 'on-conservation',
+  on_water: 'on-conservation',
+  mb_agriculture: 'manitoba',
+  'mb-firewx': 'manitoba',
+  'nb-rwin': 'atlantic',
+  'ns-rwin': 'atlantic',
+  'pe-rwin': 'atlantic',
+  'nb-firewx': 'atlantic',
+  'nl-water': 'atlantic',
+  'bc-mvrd': 'bc-other',
+  'bc-env-aq': 'bc-other',
+  'bc-forestry': 'bc-fire',
 };
 /** Newest hourly reports read per station and run: a first run or a gap fills over the next hours, without asking for a whole day. */
 const MAX_FILES = 3;
@@ -48,7 +62,7 @@ const MAX_FILES = 3;
  * waits for the next.
  */
 const PARTNERS_EVERY = 70 * 60_000;
-const DEADLINE = NOW + 12 * 60_000;
+const DEADLINE = NOW + 20 * 60_000;
 let datamartDown = null;
 
 async function get(url, as = 'text') {
@@ -100,7 +114,7 @@ async function partner(folder, src) {
   let failed = 0, asked = 0, late = 0;
   for (const [d, html] of pages) {
     if (html === null) continue;
-    await each(lib.listing(html), 6, async (name) => {
+    await each(lib.listing(html), 8, async (name) => {
       const path = `${folder}/${name}`;
       if (Date.now() > DEADLINE) { late++; return; }
       try {
