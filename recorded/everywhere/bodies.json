@@ -1,11 +1,11 @@
 {
-  "release": "recorded-everywhere-20261204-2105",
+  "release": "recorded-everywhere-20261222-2337",
   "repo": "1kadenfoy-bit/Tempest",
   "files": [
     {
       "file": "bodies.bin",
-      "bytes": 15058349,
-      "sha256": "92eaf82a31050619273d253f30847955d1d43fe7e3ee9e49cb85f4482e127ad5"
+      "bytes": 9895018,
+      "sha256": "32c365f6ff18103e654475249f6fb2fad0fa63e9693aa2b2e9616e22ef866174"
     }
   ]
 }
