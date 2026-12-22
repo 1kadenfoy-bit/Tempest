@@ -9,6 +9,8 @@ the old wording moves to "Changed".
 
 1. (Dec 3) Every **weather station's panel** acts the same, wherever its marker is on the map: it stands on the bottom edge, takes the screen's full height when it needs it, and scrolls so its last line can always be seen. It still grows out of the marker that was tapped.
 13. (Dec 21) **Weather stations** come from as many networks as possible, in Canada and worldwide, including those that need the helper job on GitHub.
+14. (Dec 21) **Station markers do not flash** when the map is moved or zoomed: those on screen stay while new ones load.
+15. (Dec 21) **The pin's value comes once.** A tapped spot never shows a value, then the loading wheel, then the same value.
 
 ## Weather everywhere (the globe)
 

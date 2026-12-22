@@ -18,4 +18,11 @@ describe('the API’s free limits', () => {
     // 490 used; 90 more needs the oldest 200 gone: 10 s from now.
     expect(waitFor(90, log, now)).toBe(10_000);
   });
+  it('lets the pin into the margin the map leaves, and no further', () => {
+    const now = 1_000_000;
+    const log: [number, number][] = [[now - 50_000, 100], [now - 10_000, 400]];
+    expect(waitFor(8, log, now)).toBe(10_000);
+    expect(waitFor(8, log, now, true)).toBe(0);
+    expect(waitFor(90, log, now, true)).toBe(10_000);
+  });
 });

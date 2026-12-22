@@ -30,6 +30,7 @@ import { newerRunPossible } from '../../core/time/run-schedule';
 import { retryDelay } from '../../core/time/retry';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { loadPinSky } from './pin-sky';
+import { distanceKm } from '../../core/stations/stations';
 
 /** Layers read from the pressure-level profile (GDPS's separate profile files, its 3-hourly steps). */
 export const usesProfile = (l: LayerSlots) => !!l.profile;
@@ -674,6 +675,21 @@ export function stitch(parts: (PointSeries | null)[]): PointSeries | null {
   return { ...firstPart, times, values, segments };
 }
 
+/** The layer, models and runs the series on screen was read for: another place's may stand in only for the same ones. */
+let seriesUnder = '';
+/** Whether a series was read within one model cell of a place. */
+const besides = (s: PointSeries, lat: number, lng: number): boolean => distanceKm(s, { lat, lon: lng }) < (s.label.gridKm || 0);
+/**
+ * The pin went somewhere else. Its last place's forecast stays only within one
+ * model cell, read at the new spot's own height, until the new spot's own
+ * comes: farther away it is not this place's weather, so the wheel shows
+ * (Kaden, Dec 21: the old value showed at the new spot, then the wheel, then a value).
+ */
+export function leaveSeries(lat: number, lng: number): void {
+  ++seriesSeq;
+  if (S.series && !besides(S.series, lat, lng)) S.series = null;
+}
+
 export async function loadSeries() {
   // Radar has no forecast at the pin, air quality reads its own, and the Map layer has no weather: drop any series still on its way.
   // The Summary reads its own series for every layer it shows (app/summary/wiring.ts).
@@ -700,16 +716,21 @@ export async function loadSeries() {
   const layer = S.active;
   const tlKey = S.pinTimeline.segments.map((x) => `${x.model}@${x.run.toISOString()}`).join(',');
   const key = `${layer.id}|${tlKey}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${S.usingSaved}`;
+  const under = `${layer.id}|${tlKey}|${S.usingSaved}`;
   const cached = S.store.get(key);
   const mine = ++seriesSeq;
   if (cached) {
     S.series = cached;
+    seriesUnder = under;
     document.body.dataset.seriesComplete = 'true';
   } else {
     document.body.dataset.seriesComplete = 'false';
     // Asking again for missing stretches: keep showing what is there meanwhile.
-    if (!(seriesRetry.key === key && S.series)) {
-      S.series = null;
+    const again = seriesRetry.key === key && !!S.series;
+    // The place next door's, for the moment the request takes; gone if it fails.
+    let standIn = !again && !!S.series && seriesUnder === under && besides(S.series, p.lat, p.lng);
+    if (!again) {
+      if (!standIn) S.series = null;
       S.scrubber.setStatus('Loading the pin’s forecast…');
       app.renderReadout();
     }
@@ -720,7 +741,9 @@ export async function loadSeries() {
       const update = (part: PointSeries) => {
         if (mine !== seriesSeq) return;
         parts[0] = part;
+        standIn = false;
         S.series = stitch(parts);
+        seriesUnder = under;
         app.renderReadout();
         S.scrubber.refresh();
       };
@@ -729,6 +752,7 @@ export async function loadSeries() {
     } catch (err) {
       if (mine !== seriesSeq) return;
       console.error(err);
+      if (standIn) { S.series = null; app.renderReadout(); S.scrubber.refresh(); }
       if (S.usingSaved) { S.scrubber.setStatus('The pin is outside the saved area'); return; }
       // The model does not reach the pin (the service said so): never asked again, never "busy".
       if (err instanceof OutsideModelError) { S.scrubber.setStatus(`The pin is outside ${REGISTRY[segs[0]!.model as ModelId]?.label ?? segs[0]!.model}’s area`); app.renderReadout(); return; }
@@ -741,6 +765,7 @@ export async function loadSeries() {
     }
     if (mine !== seriesSeq) return;
     S.series = stitch(parts);
+    seriesUnder = under;
     S.scrubber.setStatus('');
     app.renderReadout();
     S.scrubber.refresh();

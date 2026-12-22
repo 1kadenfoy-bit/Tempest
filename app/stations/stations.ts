@@ -9,6 +9,11 @@
 // and always; the others (app/stations/networks.ts) fill the room between
 // them, highest first, so markers never cover each other (Dec 21).
 //
+// A moved map keeps the markers it has while it asks (Kaden, Dec 21: they
+// "flash in and out when zooming and panning"): new ones join as they come, and
+// those that no longer belong go once every source has answered. Markers just
+// off the screen stay too, so a map moved back finds them there.
+//
 // Online only. Asked politely: only while the switch is on and the map has
 // settled (600 ms after it stops), only the stations in view, ECCC by whole
 // degree cells kept five minutes, Avalanche Canada's list once a day and each
@@ -48,6 +53,8 @@ const SAME_AIRPORT_KM = 2;
 /** The other networks' markers stand at least this far apart on screen, and there are at most this many in all. */
 const GAP_PX = 40;
 const MAX_ADDED = 60;
+/** Markers this many screens off the edge stay on the map. */
+const NEAR_SCREENS = 1;
 /** Avalanche Canada's own words, shown with its data (avalanche.ca, station pages). */
 const AVCAN_NOTICE = 'Avalanche Canada makes no guarantee regarding the completeness or accuracy of this data.';
 
@@ -135,8 +142,9 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
       .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
       .filter((s) => inBox(s.station, box));
     if (mine !== generation) return;
-    render(fromEccc);
-    status(String(shown.size));
+    const alone = !avcanHere && !others.length;
+    render(fromEccc, alone);
+    if (alone) status(String(inView()));
 
     // Avalanche Canada's mountain stations, added when they answer.
     let base = fromEccc;
@@ -148,32 +156,35 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
         const withObs = await Promise.all(list.map(async (station) => ({ station, latest: await avcanNewest(station.id, now).catch(() => null) })));
         if (mine !== generation) return;
         base = [...fromEccc, ...withObs];
-        render(base);
-        status(String(shown.size));
+        render(base, false);
       } catch { /* ECCC's stations alone */ }
     }
 
+    const isShown = (s: Station) => shown.has(s.id);
+    let all = base;
     // The other networks, each as it answers, in the room between. The list's order decides who wins a place, not who answers first.
     const project = (s: { lat: number; lon: number }) => map.project([s.lon, s.lat]);
     const free = (list: readonly Station[], taken: readonly StationLatest[], km: number) =>
       list.filter((s) => inBox(s, box) && !taken.some((t) => samePlace(t.station, s, km)));
-    const choose = (list: readonly Station[], max: number) => spread(free(list, base, SAME_PLACE_KM), base.map((b) => b.station), project, GAP_PX, max);
+    const choose = (list: readonly Station[], max: number) => spread(free(list, base, SAME_PLACE_KM), base.map((b) => b.station), project, GAP_PX, max, isShown);
     const answers: StationLatest[][] = networks.map(() => []);
     await Promise.allSettled(others.map(async (n) => {
       answers[networks.indexOf(n)] = (await n.latest(box, now, choose)).filter((s) => s.latest);
       if (mine !== generation) return;
-      const all = [...base];
+      all = [...base];
       let room = MAX_ADDED;
       networks.forEach((net, i) => {
         const byId = new Map(answers[i]!.map((s) => [s.station.id, s]));
         const km = net.airports ? SAME_AIRPORT_KM : SAME_PLACE_KM;
-        const picked = spread(free(answers[i]!.map((s) => s.station), all, km), all.map((s) => s.station), project, GAP_PX, room);
+        const picked = spread(free(answers[i]!.map((s) => s.station), all, km), all.map((s) => s.station), project, GAP_PX, room, isShown);
         room -= picked.length;
         all.push(...picked.map((s) => byId.get(s.id)!));
       });
-      render(all);
-      status(String(shown.size));
+      render(all, false);
     }));
+    if (mine !== generation) return;
+    render(all, true);
+    status(String(inView()));
   }
 
   function schedule(ms = DEBOUNCE_MS) {
@@ -210,9 +221,23 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     if (svg && dot.dataset.arrow) svg.style.transform = `rotate(${Math.round(Number(dot.dataset.arrow) - map.getBearing())}deg)`;
   }
 
-  function render(list: StationLatest[]) {
+  /** How many stand on the screen itself (for tests). */
+  function inView(): number {
+    const box = viewBox();
+    return [...shown.values()].filter((s) => inBox(s.data.station, box)).length;
+  }
+
+  /** Off the screen, but near enough to keep. */
+  function justOff(s: Station): boolean {
+    const [w, so, e, n] = viewBox();
+    const dx = (e - w) * NEAR_SCREENS, dy = (n - so) * NEAR_SCREENS;
+    return !inBox(s, [w, so, e, n]) && inBox(s, [w - dx, so - dy, e + dx, n + dy]);
+  }
+
+  /** Draws these stations; `whole`: every source has answered, so markers that no longer belong go. */
+  function render(list: StationLatest[], whole: boolean) {
     const keep = new Set(list.map((s) => s.station.id));
-    for (const [id, s] of shown) if (!keep.has(id)) { s.marker.remove(); shown.delete(id); }
+    if (whole) for (const [id, s] of shown) if (!keep.has(id) && !justOff(s.data.station)) { s.marker.remove(); shown.delete(id); }
     for (const data of list) {
       let s = shown.get(data.station.id);
       if (!s) {

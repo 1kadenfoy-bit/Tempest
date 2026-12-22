@@ -102,5 +102,7 @@ describe('many networks on one map', () => {
     const list = [s('valley', 1, 400), s('peak', 1.2, 2300), s('unknown', 3, null), s('ridge', 2, 1900), s('taken', 5.1, 2900)];
     expect(spread(list, [{ lat: 50, lon: 5 }], px, 40, 9).map((x) => x.id)).toEqual(['peak', 'ridge', 'unknown']);
     expect(spread(list, [], px, 40, 2).map((x) => x.id)).toEqual(['taken', 'peak']);
+    // Those on screen already come first, so a moved map keeps them.
+    expect(spread(list, [], px, 40, 1, (x) => x.id === 'ridge').map((x) => x.id)).toEqual(['ridge']);
   });
 });

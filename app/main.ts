@@ -31,7 +31,7 @@ import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/fo
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
-import { handOutside, loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
+import { handOutside, leaveSeries, loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
 import { loadPinSky } from './data/pin-sky';
 import { MODELS as MODEL_SPECS } from '../adapters/openmeteo-maps/models';
 import { MAP_LAYER_ID } from './map/grey-map';
@@ -269,6 +269,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
 // Pin
 let lastPlace = '';
 let seriesTimer = 0;
+/** When the pin last went somewhere new (performance.now). */
+let lastMoved = -Infinity;
 // The clock follows the place (Interface rule 35): the pin's zone sets how every time is shown.
 // A new zone changes the words of the time bar, the cards and the summary, so they are drawn again.
 onTimeZoneChange(() => { renderReadout(); S.scrubber.refresh(); scheduleDetails(); refreshSummary(); });
@@ -281,12 +283,13 @@ const renderPlace = (p: PinState) => {
   $('place-text').textContent = text;
   $('place-line').setAttribute('aria-label', `Centre the map on ${label}`);
   document.body.dataset.pin = p.elevation === null ? 'pending' : 'ready';
+  const where = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+  if (where !== lastPlace) leaveSeries(p.lat, p.lng);
   // Temperature is read at the pin's ground height: refresh once it is known.
   renderReadout();
   S.scrubber.refresh();
   refreshSummary();
-  // A new place: fetch its series once the pin settles.
-  const where = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+  // A new place: fetch its series, at once for a single tap, once the pin settles for several in a row.
   if (where !== lastPlace) {
     lastPlace = where;
     alertsAt(p.lat, p.lng);
@@ -297,7 +300,8 @@ const renderPlace = (p: PinState) => {
     void facingAt(p.lng, p.lat).then((f) => { setPinFacing(p.lng, p.lat, f); renderReadout(); scheduleDetails(); });
     scheduleRadarPin();
     clearTimeout(seriesTimer);
-    seriesTimer = window.setTimeout(() => void loadSeries(), 250);
+    seriesTimer = window.setTimeout(() => void loadSeries(), performance.now() - lastMoved < 1_000 ? 250 : 0);
+    lastMoved = performance.now();
   }
 };
 S.pin = createPin(S.map, renderPlace);
