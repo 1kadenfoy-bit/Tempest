@@ -851,7 +851,7 @@ async function updateFillsUntimed(moving = false) {
     }));
     const next = S.cursor.allSteps[S.cursor.allSteps.findIndex((s) => s.getTime() === when.getTime()) + 1];
     if (next) void fetchStep(next).catch(() => undefined);
-    if (!moving && !S.usingSaved && zoom >= AHEAD_FROM) readAhead(later, fetchStep);
+    if (!moving && !S.usingSaved && zoom >= AHEAD_FROM) readAhead(later, fetchStep, () => S.map.areTilesLoaded() && document.body.dataset.series !== '');
   } catch (err) {
     if (mine !== fillSeq) return;
     console.error(err);

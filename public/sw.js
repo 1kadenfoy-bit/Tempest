@@ -105,7 +105,7 @@ self.addEventListener('fetch', (event) => {
       }
       const res = await fetch(req);
       // A saved area asks with 'force-cache' and keeps its own copy.
-      if (res.ok && req.cache === 'default') event.waitUntil(keepSeen(req.url, res.clone()).catch(() => undefined));
+      if (res.ok && req.cache !== 'force-cache') event.waitUntil(keepSeen(req.url, res.clone()).catch(() => undefined));
       return res;
     })());
     return;

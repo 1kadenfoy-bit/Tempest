@@ -40,6 +40,17 @@ describe('reading the next hours ahead', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('lets the map finish loading first', async () => {
+    let busy = true;
+    const read = vi.fn(() => Promise.resolve());
+    mod.readAhead([at(1)], read, () => !busy);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(read).not.toHaveBeenCalled();
+    busy = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('stops when the map draws something else, a read fails, or the screen goes off', async () => {
     const read = vi.fn(() => new Promise((res) => setTimeout(res, 100)));
     mod.readAhead([at(1), at(2)], read);

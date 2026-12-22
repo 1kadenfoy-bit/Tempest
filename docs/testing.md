@@ -66,6 +66,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `effects.spec.ts` | effects | 0.1 | The effects lab: wind particles draw, follow and pause |
 | `everywhere.spec.ts` | weather | 0.8 | Zoomed out: the model's own 2 m temperature; drawing across the 180° line |
 | `globe.spec.ts` | weather, effects | 4.4 | Colours sit in the same place on the globe as on the flat map; streaks and clouds on the ball |
+| `kept-pieces.spec.ts` | data | 1.3 | The next hours are there before the slider reaches them; reopening the app downloads no weather or terrain twice; a changed file is read afresh |
 | `layers-area.spec.ts` | weather | 0.5 | Outside BC and Canada no Canadian source is asked; crossing the border |
 | `models.spec.ts` | data | 0.3 | The model menu and falling back from a missing model |
 | `new-run.spec.ts` | data | 0.6 | A new run arriving while the app is open never mixes two runs |

@@ -12,6 +12,8 @@
 export const HOURS_AHEAD = 12;
 /** How long the map rests first. */
 const REST = 1500;
+/** How often it looks whether the map is still loading. */
+const LOOK = 250;
 /** A map drawn again longer than this after the last touch was not drawn for the person. */
 const TOUCHED_WITHIN = 60_000;
 
@@ -32,14 +34,19 @@ export function stopReadingAhead(): void {
   turn += 1;
 }
 
-/** Read these steps with `read`, one after another, once the map has rested. A step that fails ends it. */
-export function readAhead(steps: readonly Date[], read: (step: Date) => Promise<unknown>): void {
+/**
+ * Read these steps with `read`, one after another, once the map has rested. What
+ * the person is waiting for goes first: nothing more is asked while `idle` says
+ * no. A step that fails ends it.
+ */
+export function readAhead(steps: readonly Date[], read: (step: Date) => Promise<unknown>, idle: () => boolean = () => true): void {
   stopReadingAhead();
   const mine = turn;
   const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   if (!steps.length || saving || performance.now() - touched > TOUCHED_WITHIN) return;
   timer = window.setTimeout(() => void (async () => {
     for (const step of steps) {
+      while (mine === turn && !document.hidden && !idle()) await new Promise((res) => setTimeout(res, LOOK));
       if (mine !== turn || document.hidden) return;
       try { await read(step); } catch { return; }
     }

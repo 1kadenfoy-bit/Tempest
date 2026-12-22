@@ -82,3 +82,38 @@ test('a weather file that changed on the server is read afresh', async ({ contex
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: object): void } }).tempestMap.jumpTo({ center: [-120.8, 49.07], zoom: 11 }));
   await expect.poll(heads, { message: 'a refused file’s size and tag asked for again', timeout: 30_000 }).toBeGreaterThan(known);
 });
+
+test.describe('terrain', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('terrain already seen is not downloaded again', async ({ context }) => {
+    test.setTimeout(150_000);
+    const asked: string[] = [];
+    context.on('request', (r) => { if (r.serviceWorker() && r.url().includes('tiles.mapterhorn.com')) asked.push(r.url()); });
+    const page = await context.newPage();
+    // Flat ground for every tile, so the test does not depend on the terrain server.
+    const flat = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 512;
+      const g = c.getContext('2d')!;
+      g.fillStyle = 'rgb(130, 0, 0)';
+      g.fillRect(0, 0, 512, 512);
+      return c.toDataURL('image/webp', 1).split(',')[1]!;
+    });
+    await context.route('https://tiles.mapterhorn.com/**', (route) => route.fulfill({ contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' }, body: Buffer.from(flat, 'base64') }));
+    await page.goto('/?insets=47,34');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // The worker answers from the next opening on.
+    await page.reload();
+    const seen = () => page.evaluate(async () => (await (await caches.open('tempest-seen-v1')).keys()).map((k) => k.url));
+    await expect.poll(async () => (await seen()).filter((u) => u.includes('mapterhorn')).length, { timeout: 60_000 }).toBeGreaterThan(3);
+    await calm(page, asked);
+    const kept = new Set(await seen());
+    // Only terrain and the map's letters and icons: never the hosted map's own pieces.
+    expect([...kept].filter((u) => !/tiles\.mapterhorn\.com|protomaps\.github\.io/.test(u))).toEqual([]);
+    asked.length = 0;
+    await page.reload();
+    await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: 60_000 });
+    await calm(page, asked);
+    expect(asked.filter((u) => kept.has(u)), 'asked for again').toEqual([]);
+  });
+});
