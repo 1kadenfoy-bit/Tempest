@@ -61,8 +61,10 @@ jobs:
           node tools/stations/relay.mjs ../data || code=$?
           if [ "$code" = 3 ]; then echo "missed=true" >> "$GITHUB_OUTPUT"; elif [ "$code" != 0 ]; then exit "$code"; fi
       # Once a day (it keeps count itself): where the cameras outside BC are. A
-      # source it cannot reach is asked again by the next run.
+      # source it cannot reach is asked again by the next run, and a failure here
+      # keeps the stations' readings coming.
       - name: List the cameras
+        continue-on-error: true
         run: node tools/cameras/relay.mjs ../data
       # Only main publishes: a run started by hand on another branch is a trial.
       - name: Replace the branch
