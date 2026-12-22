@@ -68,6 +68,14 @@ describe('terrain correction (TopoSCALE)', () => {
     expect(segs[0]).toBeLessThan(1.5);
   });
 
+  it('draws no line beside a place with no value, and still draws the rest', () => {
+    // Four columns, the crossing between the 2nd and 3rd; the top row's last value and the bottom row's 2nd are missing.
+    const row = [2, 1, -1, -2];
+    const segs = isothermSegments([2, 1, -1, NaN, ...row, ...row, 2, NaN, -1, -2], 4, 4);
+    expect(segs.length).toBe(8); // the two squares with all four corners
+    expect(segs.every(Number.isFinite)).toBe(true);
+  });
+
   it('joins segments into one line', () => {
     // A 3 × 2 field with the crossing running down the middle column pair.
     const segs = isothermSegments([2, 1, -1, 2, 1, -1, 2, 1, -1], 3, 3);
