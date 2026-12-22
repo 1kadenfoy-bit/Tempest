@@ -129,7 +129,8 @@ const SOURCES = {
   feratel: { least: 600, check: 24 * HOUR, blank: 44732, ask: async () => lib.feratel(await alps()) },
   dolomites: { least: 60, check: 24 * HOUR, blank: 44732, ask: async () => lib.dolomites(await alps()) },
   slovenia: { least: 3, check: 24 * HOUR, ask: async () => lib.slovenia() },
-  kyrgyzstan: { least: 10, check: 6 * HOUR, ask: async () => lib.kyrgyzstan(await get('https://kg.camera/en', 'text')) },
+  // Its page says itself which cameras are running.
+  kyrgyzstan: { least: 10, ask: async () => lib.kyrgyzstan(await get('https://kg.camera/en', 'text')) },
   'jp-volcanoes': { least: 50, ask: async () => lib.japanVolcanoes(await pagesAt(lib.VOLCANO_PAGES)) },
   'jp-highways': { least: 1500, ask: japanRoads },
   mexico: { least: 4, check: 24 * HOUR, ask: async () => lib.mexico() },

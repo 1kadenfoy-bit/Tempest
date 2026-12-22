@@ -487,7 +487,7 @@ Added the same evening (Kaden: "I want all of Canadas cameras … Also ideally I
 | Nova Scotia highways | 51 | Crown copyright. Its page names no places: they come from the road weather stations of the same names, and nine stand at the village or bridge they are named for. Weavers Mountain is left out |
 | City of Vancouver | 221 | Open Government Licence – Vancouver |
 | feratel, the Alps and beyond | about 900 | CC0 on South Tyrol's Open Data Hub. Its pictures carry a play button, so a tap opens feratel's page of that camera. A camera showing "no current picture" is left out that day |
-| Dolomites and the Brenner motorway | about 110 | CC0 on the same hub (Dolomiti Superski, Autobrennero, IDM); the hub's cameras without a CC0 licence are left out |
+| Dolomites and the Brenner motorway | about 90 | CC0 on the same hub (Dolomiti Superski, Autobrennero, IDM); the hub's cameras without a CC0 licence are left out |
 | Slovenian Environment Agency (ARSO) | 4 to 7 | Reuse with the source named. It has no list: these are the ones its pages show |
 | Kyrgyzstan, kg.camera | 21 | "Only possible with the indication of the copyright holder - LLC "Elkat" and a link to this page" |
 | Japan Meteorological Agency, volcanoes | 74 | Public Data License 1.0, with the credit 出典：気象庁ホームページ. Places from its list of observation points; 19 that it lacks stand at the summit, pass or crater they are named for, and 15 are left out |
