@@ -7,12 +7,13 @@
 //              (EOX's Sentinel-2 picture of the world; app/map/satellite.ts), on the
 //              Routes layer only: under any other layer the map is Terrain, in grey.
 //   Overlays   trails, huts, campsites, peaks, contour lines, small roads,
-//              ski lifts, boundaries
+//              ski resorts (drawn by app/map/ski.ts), boundaries
 //   Sun        the sun-lit relief and night tint (app/map/sun.ts)
 //
 // Until the panel is wired, a link can set them: ?map=ground:satellite,trails:off,sun:on
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { L } from './layer-ids';
+import { IN_RESORT } from './clearing';
 import { S } from '../state';
 import { mapSun } from './sun';
 import { setPeakHeights } from './places';
@@ -138,11 +139,8 @@ export function applyMapSettings(map: MapLibreMap): void {
   const kinds = [...(s.smallRoads ? ['minor_road', 'other'] : []), ...(s.trails && s.trailNames ? ['path'] : [])];
   if (map.getLayer(L.trailNames)) {
     show(L.trailNames, kinds.length > 0);
-    if (kinds.length) map.setFilter(L.trailNames, ['in', 'kind', ...kinds]);
+    if (kinds.length) map.setFilter(L.trailNames, ['all', ['in', 'kind', ...kinds], ['!has', IN_RESORT]]);
   }
-  // Ski
-  show(L.skiLifts, s.skiLifts);
-  show(L.skiLiftNames, s.skiLifts);
   // Boundaries
   show(L.parkBoundaries, s.parkBoundaries);
   show(L.boundariesCountry, s.regionBoundaries);

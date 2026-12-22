@@ -19,12 +19,13 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | Terrain: hillshade, contours, 3D terrain and buildings, the compass; the fix to the contour library's cache, applied as the app is built (Dec 11: it held decoded terrain pictures it had let go) | `app/map/terrain.ts`, `terrain-source.ts`, `three-d.ts`, `elevation.ts`, `tools/vite-plugin-contour-fix.ts` |
 | The look (after Geographical Adventures): lighting, sun and mountain shadows, sky and haze, water, glow, terrain colours, the grey map under every condition layer but Map (Dec 3; it replaced the ground veil) | `app/map/look.ts`, `sun.ts`, `solar.ts` (the astronomy), `night.ts` (the night side of the globe, zoomed out), `shadows.ts`, `shadow-mask.ts`, `shadow-worker.ts` (worked out off the main thread since Dec 11), `atmosphere.ts`, `water.ts`, `bloom.ts` and `glow.ts` (the glow, drawn on the graphics chip since Dec 11), `tuning.ts` (the settled values), `terrain-colours.ts`, `grey-map.ts` |
 | Satellite ground, trails, huts and peaks, what the map panel's switches do | `app/map/satellite.ts`, `places.ts`, `map-settings.ts` |
+| Ski resorts (Dec 22, rule 42): runs, lifts and resorts of the whole world, cut into squares of one degree; the layers, the panels, and the clearing that takes trails and small roads out of a resort. The snow goes under the weather fills, runs and lifts over them, in their own colours on the grey map too. Rebuild the files with `tools/build-ski.mjs`, once or twice a winter | `app/map/ski.ts`, `clearing.ts`, `core/ski/`, `public/ski/`, `tools/build-ski.mjs` |
 | Tracing the area to save | `app/map/draw-shape.ts` |
 | Place search and names (BC's names, then Open-Meteo's worldwide search; the pin's name from the map's labels, `nameNear` in `app/shell/pin.ts`) | `app/search/`, `core/search/`, `adapters/bc-geonames/`, `adapters/openmeteo-geocoding/` |
 | The map pieces: regions, detail areas, cutting tools | `tools/build-basemap.mjs`, `tools/regions.json`, `tools/pmtiles-extract.mjs`, `tools/lib/`, `core/basemap/`, `core/pmtiles/` |
 | The Routes layer (Dec 12), the one layer of the map alone: the list, search and filters (concept D, `core/routes/list.ts`); the pencil, which follows trails between taps; picking a trail and following it at zoom 14.6, where the base map names trails; the route card (concept E); the route on the map. The maths (joining a trail's tile pieces, heights, pace, key points, the way along trails) has no UI | `layers/routes/`, `app/routes/`, `core/routes/` |
 | The list of trails, `public/places/trails.json`: every named path of 300 m or more in the detail pieces, joined, simplified to 8 m, with a campsite flag; the hikes to places over several trails (the shortest way from the nearest trailhead, where trails meet roads or car parks, `core/routes/hikes.ts`); and the named places near the trails, for key points. Built with the base map (`npm run tiles`, about 30 s for Sea to Sky) | `tools/lib/trails.mjs` |
-| Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts`, `e2e/routes.spec.ts` |
+| Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts`, `e2e/routes.spec.ts`, `e2e/ski.spec.ts` |
 
 Not Maps', though they sit in `app/map/`:
 - the freezing line, wind field and radar pictures (Weather on the map);
@@ -66,7 +67,6 @@ Most need a design or decision from Kaden first.
   point, a slope ramp of its own in the design tokens (the graph borrows the
   warm ends of the wind and temperature ramps, `app/routes/slope.ts`), trails outside the detail areas, ski tours and paddling routes
   (not in the map's data).
-- Ski runs on the map.
 - Finer terrain near busy areas: Mapterhorn zoom 15, or lidar.
 - How the map feels: gestures, zoom limits, tilt, labels.
 - How saved areas keep their map pieces, shared with Data.

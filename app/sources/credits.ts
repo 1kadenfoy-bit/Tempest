@@ -110,6 +110,12 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
       provides: 'Hillshade, contours and ground heights',
       licence: terrainSource.licence, attribution: plainText(terrainSource.attribution), link: terrainSource.link,
     },
+    {
+      id: 'openskimap', group: 'Base map and terrain', name: 'OpenSkiMap',
+      provides: 'Ski runs, lifts and resorts',
+      licence: 'OpenStreetMap data: Open Database Licence (ODbL)',
+      attribution: '© OpenStreetMap contributors, gathered by OpenSkiMap.org', link: 'https://openskimap.org',
+    },
     { ...adapter(bcGeonames), group: 'Base map and terrain' },
     { ...adapter(worldGeonames), group: 'Base map and terrain' },
     {

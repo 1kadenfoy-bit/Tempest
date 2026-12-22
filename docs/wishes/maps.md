@@ -42,6 +42,7 @@ the old wording moves to "Changed".
 39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on the Routes layer only, the one layer that shows it. (Dec 22, 2026)
 40. Regional and municipal boundaries are easy to see on every layer: regional ones a heavier long dash and dot, municipal ones a thinner short dash, both neutral, with a soft edge. (Dec 22, 2026)
 41. 3D buildings show from well further out (about zoom 11.5; they began at 14), drawn taller while far away and at their true height close in. (Dec 22, 2026)
+42. Ski resorts (Map panel switch): runs are drawn as wide as they are on the ground, green, blue and black by difficulty, black with a yellow dash for experts; lifts are obvious, red with their towers and name. Inside a resort the trails and small roads step aside and the contour lines fade. A tap on a lift shows its length, climb and top; a tap on a resort's name its lifts, heights and the colour key. Every downhill resort in the world. (Dec 22, 2026: "For ski resort I pick A")
 
 ## Labels and map features
 

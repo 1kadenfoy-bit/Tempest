@@ -47,6 +47,7 @@ import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedO
 import { hydrateIcons } from './shell/icons';
 import { applyInsetOverride } from './shell/insets';
 import { namedPlaceAt } from './map/places';
+import { setupSki } from './map/ski';
 import { createPin, nameNear, pinLabel, type PinState } from './shell/pin';
 import { loadPrefs, savePrefs } from './shell/prefs';
 import { setupScrubber } from './shell/scrubber';
@@ -348,6 +349,9 @@ const routesPart = setupRoutes({
 app.routesRedraw = () => routesPart.dataCame();
 onTimeZoneChange(() => routesPart.redraw());
 
+// Ski resorts: runs, lifts and their panels (app/map/ski.ts).
+const ski = setupSki(S.map);
+
 // The locate button, the place line and the map panel (app/map).
 setupMapControls();
 
@@ -360,6 +364,8 @@ S.map.on('click', (e) => {
   if (S.cameras.hit(e.originalEvent.target)) return;
   // Air quality: a tap on a fire opens it; the pin stays.
   if (S.active.id === airQuality.id && S.air.tapped(e.point)) return;
+  // Ski resorts: a tap on a lift or a resort's name opens it; the pin stays.
+  if (ski.tapped(e.point)) return;
   // Routes: a tap on a trail picks it; the pin stays.
   if (routesPart.tapped(e.point)) return;
   // A tap near a named peak, hut or trail takes that place (and its name) for the pin.
@@ -488,6 +494,8 @@ S.map.on('load', () => {
   S.avy.addLayers(underShading, firstLabel);
   S.air.addLayers(underShading, firstLabel);
   S.sun.addLayers(underShading);
+  // Ski resorts (Map panel): the snow under the weather, the runs and lifts over it.
+  ski.addLayers(precipLayer.id, firstLabel);
   // The picked route: its line under the labels, its numbered points on top (Routes layer).
   routesPart.addLayers(firstLabel, S.settings.theme());
   routesPart.shown(S.active === routesLayer);

@@ -259,6 +259,8 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
 }
 .legend-row { height: 24px; display: flex; align-items: center; }
 .legend { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; font: var(--type-micro); font-weight: 400; color: var(--ink-2); white-space: nowrap; }
+.ski-key { flex-wrap: wrap; justify-content: flex-start; gap: 10px 16px; font: var(--type-secondary); color: var(--ink); }
+.ski-swatch { flex: 0 0 auto; width: 20px; height: 8px; border-radius: 3px; box-shadow: 0 0 0 1px var(--stroke-strong); }
 .legend-item { display: flex; align-items: center; gap: 6px; }
 .legend-bar { width: 46px; height: 6px; border-radius: 3px; }
 .legend-range { margin-left: auto; }
