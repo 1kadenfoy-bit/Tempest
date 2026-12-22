@@ -127,7 +127,8 @@ export function recolourMap(t: Theme, sprite = true): void {
  */
 export function showMapFor(layerId: string): void {
   const changed = setMapLayer(layerId);
-  if (changed && S.mapReady) recolourMap(S.settings.theme(), false);
+  // The satellite ground is the Routes layer's alone: it comes and goes with it.
+  if (changed && S.mapReady) { applyMapSettings(S.map); recolourMap(S.settings.theme(), false); }
 }
 
 /** The locate button, the place line and the map panel. */

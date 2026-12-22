@@ -1,13 +1,12 @@
 // The map panel (grows from the map layers button), laid out as Kaden asked
-// (Nov 20): View (2D | 3D), Ground (Plain | Shaded terrain | Satellite, one at
-// a time, and a day/night sync toggle) and Overlays (toggle tiles, some with a
+// (Nov 20): View (2D | 3D), Ground (Terrain | Satellite, one at a time; on the
+// Routes layer only since Dec 22) and Overlays (toggle tiles, some with a
 // small options row). What each button does to the map is app/map/map-settings.ts
 // (Maps section); this file only shows the buttons and calls mapSettings.set.
 // The weather lines and 3D animations are switches other sections listen to
 // (feature-switches.ts). The choices are remembered in
 // prefs.mapSettings. No v8 design: built from the segmented control and tiles.
 import { mapSettings, type MapSettings } from '../map/map-settings';
-import { satelliteReady } from '../map/satellite';
 import { S } from '../state';
 import { icons } from './icons';
 import { savePrefs } from './prefs';
@@ -30,7 +29,7 @@ export interface MapPanelState {
 
 /** Weather lines and 3D animations: the buttons are here; Weather and Effects listen (app/shell/feature-switches.ts). */
 const LINE_FEATURES: [FeatureId, string, string][] = [['snowLine', 'Rain/snow line', icons.mapRainSnow], ['freezingLine', 'Freezing line', icons.mapFreezing]];
-const ANIM_FEATURES: [FeatureId, string, string][] = [['clouds', 'Clouds', icons.mapCloud], ['wind', 'Wind', icons.mapWind], ['savedDataWall', 'Saved data wall', icons.mapWall], ['water', 'Water', icons.mapWater], ['trees', 'Trees', icons.mapTrees]];
+const ANIM_FEATURES: [FeatureId, string, string][] = [['clouds', 'Clouds', icons.mapCloud]];
 const featureTile = ([id, label, icon]: [FeatureId, string, string]) => {
   const t = tile(label, features.get(id), (on) => features.set(id, on), false, icon);
   t.dataset.feature = id;
@@ -106,12 +105,12 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
   });
   view.append(...viewBtns);
   // Ground: big tiles, one selected at a time: Terrain and Satellite (Kaden, Nov 22; Plain is gone).
-  // 'shaded' is the map settings' name for Terrain. Satellite is always offered; while its picture is
-  // still loading it waits, then switches on by itself.
+  // 'shaded' is the map settings' name for Terrain. Offered on the Routes layer alone (Kaden, Dec 22 2026):
+  // the other layers draw their colours over the grey map.
   const ground = document.createElement('div');
   ground.className = 'ground-grid';
   const choices: { id: MapSettings['ground']; label: string }[] = [{ id: 'shaded', label: 'Terrain' }, { id: 'satellite', label: 'Satellite' }];
-  const current = m.ground === 'satellite' && satelliteReady() ? 'satellite' : 'shaded';
+  const current = m.ground === 'satellite' ? 'satellite' : 'shaded';
   const groundBtns = choices.map((c) => {
     const b = document.createElement('button');
     b.className = 'ground-tile';
@@ -126,15 +125,6 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     return b;
   });
   ground.append(...groundBtns);
-  const satTile = groundBtns[1]!;
-  if (!satelliteReady()) {
-    satTile.disabled = true;
-    satTile.insertAdjacentHTML('beforeend', '<em class="tile-soon">Loading…</em>');
-    const poll = window.setInterval(() => {
-      if (!ground.isConnected) { clearInterval(poll); return; }
-      if (satelliteReady()) { clearInterval(poll); satTile.disabled = false; satTile.querySelector('em')?.remove(); }
-    }, 500);
-  }
 
   // Overlays: toggle tiles. Contour lines and weather stations work as they did; the Maps section's overlays call mapSettings.
   const trailsOn = () => { const s = mapSettings.get(); return s.trails || s.huts || s.camps; };
@@ -168,7 +158,7 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     overlays.append(note);
   }
 
-  // 3D animations (Kaden, Nov 22). Clouds, wind, saved data wall, water and trees are switches the Effects section
+  // 3D animations (Kaden, Nov 22). Clouds is a switch the Effects section
   // listens to; the day/night sync works now: the map's sun and shadows follow the time scrubber, on Terrain and on Satellite.
   const sun = tile('Sync map day/night time', m.sun, (on) => setMap({ sun: on }), false, icons.mapDayNight);
   sun.id = 'sun-switch';
@@ -182,6 +172,6 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
 
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
-  wrap.append(section('VIEW', view), section('GROUND', ground), overlays, section('3D ANIMATIONS', animGrid));
+  wrap.append(section('VIEW', view), ...(S.active.mapOnly ? [section('GROUND', ground)] : []), overlays, section('3D ANIMATIONS', animGrid));
   return wrap;
 }

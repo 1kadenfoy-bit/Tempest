@@ -126,8 +126,6 @@ export function viewSettled(): void {
   const box = viewBox();
   S.viewBox = box;
   pastMoved();
-  // The Map layer's line names the satellite picture, which is BC's: it says so where there is none.
-  if (S.active.mapOnly) app.renderRunAge();
   const next = S.usingSaved ? S.viewChain : autoChain(box, S.viewChain[0]);
   // A model picked by hand stands alone wherever the view goes (Dec 5): only Auto's chain can change the time line.
   const same = next.join(',') === S.viewChain.join(',');

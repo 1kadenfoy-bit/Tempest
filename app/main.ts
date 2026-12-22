@@ -176,10 +176,10 @@ S.sun = setupSun(S.map, {
 S.layers = LAYERS;
 S.active = savedLayer(S.prefs.layer);
 showMapFor(mapLook(S.active));
-/** The Wind animation is on while the Wind layer is shown, and back to the saved choice after (Kaden, Nov 27). */
+/** The Wind animation is on while the Wind layer is shown (Kaden, Nov 27), and only there: it has no button (Dec 22). */
 function holdWindAnimation() { features.hold('wind', S.active.id === 'wind' ? true : null); }
 holdWindAnimation();
-/** The 3D wind streaks shown or not, from the Wind switch and the layer (set once the map has loaded). */
+/** The 3D wind streaks shown or not, from the layer (set once the map has loaded). */
 let syncStreaks = () => {};
 S.profiles = new ProfileSource(() => S.savedParts, () => S.usingSaved);
 setupSaveEngine();
@@ -494,8 +494,7 @@ S.map.on('load', () => {
   if (S.active.ownData) void updateFills();
   S.threeD.apply({ terrain: S.prefs.terrain3d, buildings: buildingsOk() && S.prefs.buildings3d }, false);
   radarBefore(firstLabel);
-  // Clouds and 3D wind streaks (Effects), drawn only while their Map panel switch is on.
-  // On the Wind layer the wind animation is held on (feature-switches.ts).
+  // Clouds (their Map panel switch) and the 3D wind streaks (the Wind layer holds them on), from Effects.
   const effects = setupEffects(map, firstLabel);
   syncStreaks = () => effects.setOn('wind', features.get('wind'));
   effects.setOn('clouds', features.get('clouds'));

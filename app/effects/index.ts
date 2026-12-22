@@ -1,7 +1,7 @@
 // The animated effects, ready to join the app's map (Effects section).
 //
 // app/main.ts calls `setupEffects` once, in the map's `load` handler in
-// app/main.ts, and connects the Clouds and Wind switches of the map panel to
+// app/main.ts, and connects the map panel's Clouds switch and the Wind layer to
 // `setOn`. Both effects start off and cost nothing while off: a hidden layer
 // draws nothing, moves nothing and asks the map for no frames. On, they keep
 // the map redrawing (the clouds drift and change, the streaks move), so the

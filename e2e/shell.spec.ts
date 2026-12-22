@@ -222,8 +222,9 @@ test('map panel grows from its button, switches terrain, and remembers', async (
   await page.screenshot({ path: 'test-results/screens/m1-map-panel.png' });
 
   const vis = () => onMap(page, (m) => m.getLayoutProperty('hillshade', 'visibility'));
-  // Ground: Terrain is the one choice that always works (Satellite shows once its picture is loaded).
-  await expect(panel.getByRole('button', { name: 'Terrain', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Terrain and Satellite are on the Routes layer only, and Saved data wall, Water, Trees and Wind are gone (Kaden, Dec 22 2026: his
+  // word). This test used to expect Terrain here; the Routes test below checks it now.
+  for (const name of ['Terrain', 'Satellite', 'Saved data wall', 'Water', 'Trees', 'Wind']) await expect(panel.getByRole('button', { name, exact: true })).toHaveCount(0);
   expect(await vis()).toBe('visible');
   // An overlay switch: Contour lines off.
   const contours = () => onMap(page, (m) => m.getLayoutProperty('contour-lines', 'visibility'));
@@ -239,11 +240,39 @@ test('map panel grows from its button, switches terrain, and remembers', async (
   await mapReady(page);
   expect(await contours()).toBe('none');
   await page.click('#map-layers');
-  await expect(page.getByRole('button', { name: 'Terrain', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Contour lines' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Contour lines' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toBeHidden();
+});
+
+test('Satellite is a choice on the Routes layer only (Kaden, Dec 22 2026)', async ({ page }) => {
+  // EOX's tile service is answered here, so the tests ask it for nothing.
+  const asked: string[] = [];
+  const onePixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.route('https://tiles.maps.eox.at/**', (route) => { asked.push(route.request().url()); return route.fulfill({ contentType: 'image/png', body: onePixel, headers: { 'access-control-allow-origin': '*' } }); });
+  await page.goto(HOME);
+  await mapReady(page);
+  const shown = () => onMap(page, (m) => m.getLayoutProperty('satellite-ground', 'visibility'));
+  const layer = async (name: string) => {
+    await page.click('#layer-button');
+    await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).click();
+  };
+  await layer('Routes');
+  await page.click('#map-layers');
+  const panel = page.getByRole('dialog', { name: 'Map' });
+  await expect(panel.getByRole('button', { name: 'Terrain', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(asked).toEqual([]);
+  await panel.getByRole('button', { name: 'Satellite', exact: true }).click();
+  expect(await shown()).toBe('visible');
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  // Another layer goes back to the grey map; Routes brings the picture back.
+  await layer('Temperature');
+  await expect.poll(shown).toBe('none');
+  await layer('Routes');
+  await expect.poll(shown).toBe('visible');
 });
 
 test('sheet pulls up under the top bar and back down', async ({ page }) => {
@@ -392,11 +421,8 @@ test.describe('shell pixels (map hidden)', () => {
     // The panel grows open (Kaden's interface rules, Nov 26): wait until its animations end,
     // which takes longer than half a second on GitHub's slower machines.
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-    // The Satellite tile says "Loading…" and is greyed out until the satellite picture is in (a few
-    // seconds later on a busy machine); the picture is of the finished panel, so wait for that, and
-    // for the fonts, before the frames that settle it.
-    await expect(page.locator('.ground-tile[data-ground="satellite"]')).toBeEnabled({ timeout: 60_000 });
-    await expect(page.locator('.ground-tile[data-ground="satellite"] .tile-soon')).toHaveCount(0);
+    // Wait for the fonts before the frames that settle it. (It also waited for the Satellite tile, which
+    // is on the Routes layer only since Dec 22 2026, Kaden's word; its picture no longer has to load first.)
     await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     await expect(page).toHaveScreenshot('shell-map-panel.png', live(page));

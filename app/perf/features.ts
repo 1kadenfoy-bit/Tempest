@@ -2,7 +2,7 @@
 // after the tour): what each feature of the map costs, one at a time (Kaden,
 // Dec 5). At two fixed views, Whistler tilted in 3D and the whole globe, each
 // feature that is on in this phone's setup is switched off, and each extra
-// that is off (clouds, wind streaks, satellite...) is switched on, and for
+// that is off (clouds, wind streaks...) is switched on, and for
 // each the test times:
 //   - one still frame, before and after (the main processor's part, which has
 //     no floor, and the time between frames, which cannot read below one
@@ -102,11 +102,6 @@ const FEATURES: Feature[] = [
   },
   layers('Mountain shadows', (l) => l.id === 'sun-cast', ['Whistler tilted']),
   layers('Night side of the globe', (l) => l.id === 'sun-night-globe', ['Globe']),
-  {
-    name: 'Satellite ground', views: ['Whistler tilted'], canAdd: true,
-    on: () => mapSettings.get().ground === 'satellite',
-    set: (_S, on) => mapSettings.set({ ground: on ? 'satellite' : 'shaded' }),
-  },
   layers('Water (waves, glints, shine)', (l) => ['water_waves', 'water_glint', 'water_shine'].includes(l.id), ['Whistler tilted', 'Globe']),
   layers('Terrain zones and glaciers', (l) => l.source === 'terrain-tiles', ['Whistler tilted']),
   layers('Hillshade', (l) => l.type === 'hillshade', ['Whistler tilted', 'Globe']),

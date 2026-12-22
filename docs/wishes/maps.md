@@ -36,9 +36,12 @@ the old wording moves to "Changed".
 
 ## The Map panel
 
-11. The Map panel has three parts. View: a 2D | 3D switch. Ground: Terrain or Satellite (one at a time), plus a sun and shadows toggle. Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. Satellite appears only when it works. The buttons and what they call are in docs/reports/maps-settings/panel-spec.md. (Nov 22, 2026)
+11. The Map panel has three parts. View: a 2D | 3D switch. Ground, on the Routes layer only: Terrain or Satellite (one at a time). Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. 3D animations: day/night sync, 3D buildings, clouds. (Nov 22, 2026; Dec 22)
 12. Day and night with shadows: the sun lights the terrain and the map darkens at night, following the time scrubber. (Nov 20, 2026; the cast shadows are done, see rule 20)
-13. The rain/snow line and freezing line hold still when zooming, like contour lines (a job for the Weather chat). (Nov 20, 2026)
+13. The rain/snow line and freezing line hold still when zooming, like contour lines (built Dec 22: Weather rule 17). (Nov 20, 2026)
+39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on the Routes layer only, the one layer that shows it. (Dec 22, 2026)
+40. Regional and municipal boundaries are easy to see on every layer: regional ones a heavier long dash and dot, municipal ones a thinner short dash, both neutral, with a soft edge. (Dec 22, 2026)
+41. 3D buildings show from well further out (about zoom 11.5; they began at 14), drawn taller while far away and at their true height close in. (Dec 22, 2026)
 
 ## Labels and map features
 
@@ -60,6 +63,8 @@ the old wording moves to "Changed".
 38. The length and climb filters are two-sided sliders; the two ends cannot pass each other. (Kaden, Dec 13, 2026)
 
 ## Changed
+
+- Rule 11 offered Terrain or Satellite on every layer, until Dec 22, 2026 (Kaden: Satellite is only ever used on Routes).
 
 - Rule 31 said "Still to come: search all hikes, a list of the routes in the map area with filters for length, elevation and activity (hiking, skiing, camping, canoe and kayak), and a pencil to draw your own route (concept D)." until Dec 12, 2026 (built). Skiing and canoe/kayak are not offered: the map's trail data does not say which trails are ski tours or paddling routes. The pencil sits beside the search in the card rather than on the map, where it met the map's buttons.
 

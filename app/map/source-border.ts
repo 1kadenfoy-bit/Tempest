@@ -6,8 +6,8 @@
 // freezing line's parts.
 //
 // Every layer hands its border here: the weather models (app/weather/fills.ts),
-// air quality (app/air/air.ts), radar's coverage, the avalanche forecast
-// regions and the satellite picture's edge. It only draws over the map: safety
+// air quality (app/air/air.ts), radar's coverage and the avalanche forecast
+// regions. It only draws over the map: safety
 // data underneath is never recoloured or changed.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { borderLines, holds, type BorderPiece } from '../../core/sources/plan';
@@ -139,7 +139,7 @@ export function clearBorder(map: MapLibreMap): void {
 
 /**
  * The edge of one source's area on screen, for a layer with a single source
- * (radar's network, the avalanche forecast regions, the satellite picture):
+ * (radar's network, the avalanche forecast regions):
  * the inside labelled with the source, the outside with where it ends. No
  * line when the area holds the whole view or does not reach it.
  */

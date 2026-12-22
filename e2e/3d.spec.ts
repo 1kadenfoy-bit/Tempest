@@ -124,6 +124,10 @@ test('3D buildings: downtown Vancouver, raised by height', async ({ page }) => {
   const n = await onMap(page, (m) => m.queryRenderedFeatures({ layers: ['buildings-3d'] }).length);
   expect(n).toBeGreaterThan(20);
   await page.screenshot({ path: 'test-results/screens/3d-buildings.png' });
+  // Also from much further out (Kaden, Dec 22 2026: "make them visible at a higher height"; they began at zoom 14).
+  await onMap(page, (m) => m.jumpTo({ center: [-123.1195, 49.2835], zoom: 12, pitch: 60 }));
+  await settle(page);
+  expect(await onMap(page, (m) => m.queryRenderedFeatures({ layers: ['buildings-3d'] }).length)).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
 

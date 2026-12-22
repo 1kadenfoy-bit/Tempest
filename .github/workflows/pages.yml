@@ -71,10 +71,10 @@ jobs:
             rm -rf "../wt-$n"
             git worktree add --detach "../wt-$n" "origin/claude/$b"
             if cmp -s package-lock.json "../wt-$n/package-lock.json"; then ln -s "$PWD/node_modules" "../wt-$n/node_modules"; else (cd "../wt-$n" && npm ci --no-audit --no-fund); fi
-            # The base map and the satellite come from the main site, so a preview is small
-            # (seven copies of the satellite would pass the site's 1 GB limit).
-            if (cd "../wt-$n" && BASE_PATH="/$REPO/preview/$n/" VITE_TILES_BASE="/$REPO/tiles/" VITE_SATELLITE_BASE="/$REPO/satellite/" VITE_PREVIEW="$n" npx vite build); then
+            # The base map comes from the main site, so a preview is small.
+            if (cd "../wt-$n" && BASE_PATH="/$REPO/preview/$n/" VITE_TILES_BASE="/$REPO/tiles/" VITE_PREVIEW="$n" npx vite build); then
               mkdir -p "dist/preview/$n" && cp -r "../wt-$n/dist/." "dist/preview/$n/"
+              # Branches from before Dec 22 still carry a 60 MB satellite picture; seven would pass the site's 1 GB limit.
               rm -rf "dist/preview/$n/satellite"
             else
               echo "::warning::the $n preview did not build"

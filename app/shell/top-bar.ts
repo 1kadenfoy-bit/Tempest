@@ -23,7 +23,7 @@ import { icons } from './icons';
 import { renderCard } from './cards';
 import { bandsAt } from '../../core/elevation/bands';
 import { layerMenuBody } from './layer-menu';
-import { mapAgeLine, mapSource, satelliteOnScreen } from './map-source';
+import { mapAgeLine, mapSource } from './map-source';
 import { source as avalancheSource } from '../../adapters/avalanche-canada/forecasts';
 import { modelInfoBody, modelMenuBody, sourceMenuBody } from './model-menu';
 import { closePanel, isOpenFrom, openPanel } from './panel';
@@ -323,7 +323,7 @@ modelBtn().addEventListener('click', () => {
     // The Map layer: Auto, then the source of the ground shown (Interface rules 3 and 4; no v8 design, the radar menu's form).
     const src = mapSource();
     openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
-      { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id), elsewhere: src.id === 'sentinel-2-cloudless' && !satelliteOnScreen() },
+      { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id) },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }

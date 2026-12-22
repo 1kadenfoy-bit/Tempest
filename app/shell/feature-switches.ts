@@ -7,18 +7,18 @@
 //
 // Ids and owners:
 //   snowLine, freezingLine   Weather on the map (lines on the map)
-//   clouds, wind, water, savedDataWall   Effects (3D animations)
-//   trees                    Effects, unless Kaden gives it to Maps
-// Nothing here draws anything. An id nobody listens to simply does nothing yet.
+//   clouds, wind             Effects (3D animations)
+// Nothing here draws anything.
 //
 // A switch can be held on for a while without touching the saved choice
 // (`features.hold`): the Wind animation is on while the Wind layer is shown
 // (Kaden, Nov 27). A tap while held changes only the held value; letting go
-// brings back the saved choice.
+// brings back the saved choice. Wind has no button of its own (Kaden, Dec 22):
+// it is on while held, and never from a choice saved before that.
 import { S } from '../state';
 import { savePrefs } from './prefs';
 
-export const FEATURE_IDS = ['snowLine', 'freezingLine', 'clouds', 'wind', 'water', 'savedDataWall', 'trees'] as const;
+export const FEATURE_IDS = ['snowLine', 'freezingLine', 'clouds', 'wind'] as const;
 export type FeatureId = (typeof FEATURE_IDS)[number];
 
 type Listener = (id: FeatureId, on: boolean) => void;
@@ -28,7 +28,7 @@ const held = new Map<FeatureId, boolean>();
 
 export const features = {
   get(id: FeatureId): boolean {
-    return held.get(id) ?? S.prefs.features?.[id] === true;
+    return held.get(id) ?? (id !== 'wind' && S.prefs.features?.[id] === true);
   },
   /** Every switch and whether it is on, for start-up. */
   all(): Record<FeatureId, boolean> {

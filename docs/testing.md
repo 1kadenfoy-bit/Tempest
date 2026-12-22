@@ -85,6 +85,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `summary.spec.ts` | interface | 0.7 | The Summary layer: three big numbers, each layer's section |
 | `temperature.spec.ts` | weather | 0.1 | Temperature: menu, fill, readout, summary, week values |
 | `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal, and takes over only once the app has finished opening |
+| `weather-lines.spec.ts` | weather | 2 | The freezing and rain/snow lines show on every layer and stay put while zooming |
 | `wind.spec.ts` | weather | 1.7 | Wind: fill, streaks, readout, chart, cards; a missing piece is asked again |
 
 Locally, `npm run check:section -- <area>` runs last time's failures first,
@@ -684,7 +685,8 @@ and `offline` is the map and the weather loading and drawing in software.
 - **Runs after a red run are longer:** the failed tests run first, and then
   again with the rest of their files.
 - **The map panel picture** (`shell pixels › map panel`) now also waits for
-  the Satellite tile to stop saying "Loading…" and for the fonts, as well as
+  the fonts (and, until the tile moved to the Routes layer on Dec 22, for
+  Satellite to stop saying "Loading…"), as well as
   the panel's animations. The Nov 27 failure could not be reproduced (6 of 6 pass
   here, also with the processor 8 times slower and with the satellite picture
   20 s late), so this closes the one slow-machine state found, not a proven

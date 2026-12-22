@@ -12,7 +12,7 @@ the old wording moves to "Changed".
 3. (Nov 21) **Starting look he likes** (the test page's sliders): wind from 280°, 36 km/h, hills bend the wind 0.2, patchiness 0.15, 700 streaks, streak length 0.4 s, line width 2 px, brightness 0.9, movement speed 1×, 50 m above ground.
 
 5. (Nov 27) **The wind animation follows the forecast:** each streak moves in the direction and at the speed the wind layer's forecast gives where it is, for the hour on the scrubber. A calm day has short, slow, faint streaks.
-6. (Nov 27) **On the Wind layer the Wind animation switch turns on by itself,** and goes back to his own setting once he leaves the Wind layer.
+6. (Nov 27, changed Dec 22) **The wind animation shows on the Wind layer by itself,** and only there: it has no button in the map panel.
 8. (Nov 27) **The wind animation is the 3D streaks only.** The flat (2D) flow is gone, with its still arrows and its two wind settings (Flow animation, Arrows when animation is off).
 9. (Nov 27) **The streaks get bigger as the map zooms in:** they move faster (so they trail longer) and are a little wider, so a slow wind can still be seen by zooming in on a spot. Zooming out slows them only so far.
 7. (Nov 27) **The wind's look is fixed** (rule 3's values, plus rules 8 and 9). The temporary Tune button that adjusted it is gone.
@@ -23,5 +23,6 @@ the old wording moves to "Changed".
 
 ## Changed
 
+- Rule 6 was: "On the Wind layer the Wind animation switch turns on by itself, and goes back to his own setting once he leaves the Wind layer." until Dec 22, 2026 (Kaden removed the button).
 - Rule 6 also said: "While the map is flat on the Wind layer the flat flow shows instead, so the two never show at once." until Nov 27, 2026 (the flat flow is gone: rule 8).
 - Rule 7 was: "**The Tune button (temporary) adjusts the look of the wind:** streaks, length, width, brightness, speed, height above ground, how much hills bend it, patchiness and gusts. It goes away once the look is settled." until Nov 27, 2026 (the Tune button was removed).

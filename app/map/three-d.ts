@@ -23,8 +23,14 @@ export interface ThreeDState { terrain: boolean; buildings: boolean }
 const EXAGGERATION = 1;
 /** Tilt given when a switch is turned on, so the change shows at once. */
 export const TILT = 55;
-/** Below this zoom buildings are too small to raise. Stored at zoom 14 (larger buildings) and 15 (all) where detail exists. */
-const BUILDINGS_MINZOOM = 14;
+/**
+ * From this zoom buildings are raised (Kaden, Dec 22 2026: he never saw them, they began at zoom 14). The base map holds
+ * the largest from zoom 11 and more with each zoom, most of them by 14.
+ */
+const BUILDINGS_MINZOOM = 11.5;
+/** Their true height from zoom 15; further out they are drawn taller, up to four times, so a tower is not a speck. */
+const HEIGHT_SCALE: readonly [zoom: number, times: number][] = [[11.5, 4], [13, 2.5], [15, 1]];
+const raised = (metres: unknown) => ['interpolate', ['linear'], ['zoom'], ...HEIGHT_SCALE.flatMap(([z, k]) => [z, ['*', k, metres]])] as never;
 /** Footprints the source gives no height: about two storeys. */
 const DEFAULT_HEIGHT_M = 6;
 const BUILDINGS_LAYER = 'buildings-3d';
@@ -94,8 +100,8 @@ export function setupThreeD(map: MapLibreMap, thumbs: HTMLElement, theme: () => 
         minzoom: BUILDINGS_MINZOOM,
         paint: {
           'fill-extrusion-color': buildingColour(theme()),
-          'fill-extrusion-height': ['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M],
-          'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
+          'fill-extrusion-height': raised(['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M]),
+          'fill-extrusion-base': raised(['coalesce', ['get', 'min_height'], 0]),
           'fill-extrusion-opacity': 0.9,
         },
       }, firstLabel);

@@ -37,6 +37,12 @@ export function trailColours(theme: Theme): { trail: string; track: string } {
   return { trail: g(mix(ground, ink, theme === 'dark' ? 0.8 : 0.7)), track: g(mix(ground, ink, theme === 'dark' ? 0.5 : 0.45)) };
 }
 
+/** Boundary lines: most of the ink, over an edge of the ground's own colour. Grey on the grey map. */
+function boundaryColours(theme: Theme): { line: string; edge: string } {
+  const g = greyMapOn() ? greyOf : (c: string) => c;
+  return { line: g(mix(colorToken('map-ground', theme), colorToken('ink', theme), 0.85)), edge: g(colorToken('map-ground', theme)) };
+}
+
 /** A 48 px map icon in one colour, drawn once on a canvas so it follows the theme's ink. */
 function iconImage(colour: string, draw: (g: CanvasRenderingContext2D) => void): ImageData {
   const size = 48;
@@ -213,6 +219,18 @@ export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, t
     paint: { 'line-color': col.track, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 14, 1.4], 'line-dasharray': [4, 3] },
   });
 
+  // Regional lines (province, then regional district) and municipal ones, clear at a glance (Kaden, Dec 22 2026): each over
+  // a soft edge of the ground's colour, so it reads on any layer. Regional is the heavier, a long dash and a dot; municipal short dashes.
+  for (const [ids, kinds, width, dash, from] of [
+    [L.municipalBoundaries, [8, 99], [9, 0.9, 12, 1.4, 16, 2.2], [3, 2], 9],
+    [L.regionBoundaries, [3, 7], [4, 1, 9, 1.8, 12, 2.4, 16, 3.2], [6, 2, 1, 2], 4],
+  ] as const) {
+    const line = { type: 'line', source: 'protomaps', 'source-layer': 'boundaries', minzoom: from, filter: ['all', ['>=', ['get', 'kind_detail'], kinds[0]], ['<=', ['get', 'kind_detail'], kinds[1]]], layout: { 'line-join': 'round' } } as const;
+    const wide = (add: number) => ['interpolate', ['linear'], ['zoom'], ...width.map((v, i) => (i % 2 ? v + add : v))] as never;
+    add({ ...line, id: ids[0], paint: { 'line-color': boundaryColours(theme).edge, 'line-width': wide(2.4), 'line-opacity': 0.45, 'line-blur': 1 } } as unknown as LayerSpecification);
+    add({ ...line, id: ids[1], paint: { 'line-color': boundaryColours(theme).line, 'line-width': wide(0), 'line-dasharray': [...dash] } } as unknown as LayerSpecification);
+  }
+
   // Follow the unit setting: the labels are switched when the map settles.
   let shown = unitSystem();
   map.on('moveend', () => {
@@ -260,6 +278,10 @@ export function applyPlacesTheme(map: MapLibreMap, theme: Theme): void {
   if (map.getLayer(TRACKS)) map.setPaintProperty(TRACKS, 'line-color', col.track);
   if (map.getLayer(L.skiLifts)) map.setPaintProperty(L.skiLifts, 'line-color', col.trail);
   if (map.getLayer(L.parkBoundaries)) map.setPaintProperty(L.parkBoundaries, 'line-color', col.track);
+  for (const [edge, line] of [L.regionBoundaries, L.municipalBoundaries]) {
+    if (map.getLayer(edge)) map.setPaintProperty(edge, 'line-color', boundaryColours(theme).edge);
+    if (map.getLayer(line)) map.setPaintProperty(line, 'line-color', boundaryColours(theme).line);
+  }
   for (const id of [PEAKS, HUTS, BASE_PEAKS, BASE_HUTS, L.camps, L.skiLiftNames]) {
     if (!map.getLayer(id)) continue;
     for (const [k, v] of Object.entries(textPaint(theme))) map.setPaintProperty(id, k as 'text-color', v as string);
