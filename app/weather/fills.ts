@@ -38,6 +38,7 @@ import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { groundLines, levelLine, type GroundPiece, type LineFeatures, type LineKind, type LineResult } from '../map/freezing-line';
 import { linesFor } from './lines';
+import { steadyLinesFor } from './steady-lines';
 import { features } from '../shell/feature-switches';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -213,7 +214,7 @@ export async function updateTemperature(when: Date, mine: number, cachedOnly = f
   const set = app.settingsFor(temperature);
   const feels = set.map === 'feels';
   // Feels-like on the map needs each node's 10 m wind, 2 m air and humidity (dew point).
-  const extra = [...nodeNeeds(temperature, feels), ...(features.get('snowLine') ? PROFILE_RH_VARIABLES : [])];
+  const extra = nodeNeeds(temperature, feels);
   const [m, grids] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(plan, lattice, extra, cachedOnly)]);
   if (mine !== fillSeq || S.active.id !== 'temperature') return;
   // Mid-drag with nothing in memory: keep the picture; the release fetches.
@@ -569,10 +570,91 @@ const LINE_SOURCES = ['freezing-line', 'snow-line'] as const;
 /** The lines asked for in the map panel. */
 const wantedLines = (): LineKind[] => [...(features.get('freezingLine') ? ['0c' as const] : []), ...(features.get('snowLine') ? ['wetbulb' as const] : [])];
 
-/** Dashed lines from the node profiles over the terrain (0 °C, or the snow line), labelled with its height: one model. */
+/**
+ * The lines' own nodes: 0.32° apart (about 25 km) at every zoom close in, so
+ * the line stays where it is as the map zooms, the way a contour line does
+ * (Kaden, Dec 22 2026). The fills' nodes get closer together with every zoom,
+ * and the level read between them moved by hundreds of metres. Zoomed out,
+ * the spacing doubles until the nodes are few enough to ask for.
+ */
+const LINE_SPACING = 0.32;
+const LINE_NODES = 80;
+function lineLattice(view: Box): { lats: number[]; lons: number[] } {
+  for (let d = LINE_SPACING; ; d *= 2) {
+    // latticeAxis doubles 0.01° up to the spacing asked for: 0.32° is one of its steps, shared with the fills' nodes.
+    const axis = (a: number, b: number) => Array.from({ length: Math.ceil(b / d) - Math.floor(a / d) + 1 }, (_, i) => Math.round((Math.floor(a / d) + i) * d * 1e6) / 1e6);
+    const lats = axis(view[1], view[3]), lons = axis(view[0], view[2]);
+    if (lats.length * lons.length <= LINE_NODES) return { lats, lons };
+  }
+}
+
+const NO_LINES = (): Record<LineKind, LineFeatures> => ({ '0c': { type: 'FeatureCollection', features: [] }, wetbulb: { type: 'FeatureCollection', features: [] } });
+let linesShown = false;
+function putLines(l: Record<LineKind, LineFeatures>): void {
+  linesShown = l['0c'].features.length + l.wetbulb.features.length > 0;
+  (S.map.getSource('freezing-line') as GeoJSONSource | undefined)?.setData(l['0c']);
+  (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(l.wetbulb);
+}
+
+let lineSeq = 0;
+let lineRetry = 0;
+/**
+ * The 0 °C and snow lines, on every layer (Kaden, Dec 22 2026): from the
+ * temperature profiles of the models on screen at the cursor's time, whatever
+ * the layer shows. Worked out when the map comes to rest or the time moves, not
+ * during a drag: until then the lines move with the map.
+ */
+export async function updateLines(): Promise<void> {
+  clearTimeout(lineRetry);
+  const mine = ++lineSeq;
+  const clear = () => { if (linesShown) putLines(NO_LINES()); };
+  const kinds = wantedLines();
+  if (!S.mapReady || !kinds.length) { clear(); return; }
+  if (!S.cursor.time) return;
+  // Runs on their way: asked again when they are in.
+  if (runsPending()) return;
+  const when = mapTime(S.cursor.time);
+  // A past day (avalanche bulletins) is before the forecast: no line, rather than today's.
+  const weather = S.active === precipitation || S.active === temperature || S.active === wind;
+  if (!weather && when.getTime() - S.cursor.time.getTime() > 3 * 3_600_000) { clear(); return; }
+  const view = marginView();
+  if (!view) { clear(); return; }
+  try {
+    // The layer's own model where it is a forecast layer; Temperature's elsewhere.
+    const plan = viewPlan(weather ? S.active : temperature, when, view, !zoomedOut());
+    if (!plan.sources.length) { clear(); return; }
+    const snow = kinds.includes('wetbulb');
+    if (zoomedOut() || plainModel(plan)) {
+      const got = await groundPieces(plan, ['temperature_2m', ...(snow ? ['relative_humidity_2m' as const] : [])], false);
+      if (mine !== lineSeq || !got) return;
+      const b = S.map.getBounds();
+      putLines(groundLines(got.map((g) => toGround(g.own, g.req.shift)), kinds, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).lines);
+      return;
+    }
+    const withProfile = { ...plan, sources: plan.sources.filter((x) => REGISTRY[x.id].profile) };
+    const lattice = lineLattice(view);
+    const [m, grids] = await Promise.all([
+      elevationMosaic(view, S.map.getZoom(), mosaic),
+      planGrids(withProfile, lattice, [...nodeNeeds(temperature, false), ...(snow ? PROFILE_RH_VARIABLES : [])], false),
+    ]);
+    if (mine !== lineSeq) return;
+    const got = withProfile.sources.flatMap((src, k) => (grids[k] ? [{ src, grid: grids[k] }] : []));
+    // The forecast service is busy: asked again when it may be.
+    if (got.length < withProfile.sources.length && S.profiles.apiRetryAt) lineRetry = window.setTimeout(() => void updateLines(), S.profiles.apiRetryAt - clockNow() + 500);
+    if (!got.length) { clear(); return; }
+    const each = await steadyLinesFor(got.map((x) => x.grid), m, kinds);
+    if (!each || mine !== lineSeq) return;
+    putLines(plan.single || each.length === 1 ? each[0]! : joinLines(got.map(({ src }, k) => ({ id: src.id, res: { lines: each[k]!, cells: [], share: null } })), plan.mask).lines);
+  } catch (err) {
+    console.error(err);
+    if (mine === lineSeq) clear();
+  }
+}
+
+/** In view's temperatures from the node profiles over the terrain: one model. */
 export function setLine(grid: NodeData | null) {
   if (!grid || !mosaic) { applyLines(null); return null; }
-  return applyLines(levelLine(grid, mosaic, wantedLines()), freezingRange([grid]));
+  return applyLines(levelLine(grid, mosaic, []), freezingRange([grid]));
 }
 
 /**
@@ -583,7 +665,7 @@ export function setLine(grid: NodeData | null) {
  */
 async function planLines(got: { src: PlanSource; grid: NodeData }[], plan: ViewPlan, m: Mosaic): Promise<LineResult | null | undefined> {
   if (!got.length) return null;
-  const each = await linesFor(got.map((x) => x.grid), m, wantedLines());
+  const each = await linesFor(got.map((x) => x.grid), m, []);
   // A newer fill replaced this one before its turn.
   if (!each) return undefined;
   const results = got.map(({ src }, k) => ({ id: src.id as string, res: each[k]! }));
@@ -634,9 +716,6 @@ export function joinLines(results: { id: string; res: LineResult }[], mask: Sour
 
 /** Put lines on the map, and In view's temperatures (on screen only, not the panning margin). */
 function applyLines(res: LineResult | null, freezing?: [number, number]): LineResult | null {
-  const empty: LineFeatures = { type: 'FeatureCollection', features: [] };
-  (S.map.getSource('freezing-line') as GeoJSONSource | undefined)?.setData(res?.lines['0c'] ?? empty);
-  (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(res?.lines.wetbulb ?? empty);
   if (!res) return null;
   const b = S.map.getBounds();
   const onScreen = (c: { lon: number; lat: number }) => c.lon >= b.getWest() && c.lon <= b.getEast() && c.lat >= b.getSouth() && c.lat <= b.getNorth();
@@ -835,7 +914,7 @@ export function addFreezingLineLayers(beforeId?: string) {
   // The labelled border where the source changes (Dec 5), over the weather, under the map's labels.
   addBorderLayers(S.map, S.settings.theme(), beforeId);
   // A tap on a line button redraws at once (the switches only remember on or off).
-  features.onChange((id) => { if (id === 'freezingLine' || id === 'snowLine') void updateFills(); });
+  features.onChange((id) => { if (id === 'freezingLine' || id === 'snowLine') void updateLines(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -934,9 +1013,7 @@ const placed = (g: GroundRead, data: Float32Array): GroundField => {
 function setGroundLine(pieces: GroundPiece[] | null): LineResult | null {
   if (!pieces) { setLine(null); return null; }
   const b = S.map.getBounds();
-  const res = groundLines(pieces, wantedLines(), [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
-  (S.map.getSource('freezing-line') as GeoJSONSource | undefined)?.setData(res.lines['0c']);
-  (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(res.lines.wetbulb);
+  const res = groundLines(pieces, [], [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
   S.view = { cells: S.active.id === 'temperature' ? res.cells : S.view.cells };
   app.scheduleDetails();
   return res;
@@ -953,7 +1030,7 @@ async function temperatureOut(when: Date, view: Box, mine: number, cachedOnly: b
   showPlan(plan);
   if (!plan.sources.length) { tempGroundLayer.setFields([]); setLine(null); return; }
   const feels = app.settingsFor(temperature).map === 'feels';
-  const vars: SurfaceVariable[] = ['temperature_2m', ...(feels || features.get('snowLine') ? ['relative_humidity_2m' as const] : []), ...(feels ? ['wind_speed_10m' as const] : [])];
+  const vars: SurfaceVariable[] = ['temperature_2m', ...(feels ? ['relative_humidity_2m' as const] : []), ...(feels ? ['wind_speed_10m' as const] : [])];
   const got = await groundPieces(plan, vars, cachedOnly);
   if (mine !== fillSeq || S.active.id !== 'temperature') return;
   if (!got) return; // mid-drag with nothing in memory: keep the picture; the release fetches
@@ -1071,5 +1148,8 @@ async function precipLineOut(plan: ViewPlan, mine: number, cachedOnly: boolean) 
 }
 
 // Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
-export const updateFills = (moving = false): Promise<void> => stopwatch.wait('Weather on the map: one update, start to end', updateFillsUntimed(moving));
+export const updateFills = (moving = false): Promise<void> => {
+  if (!moving) void updateLines();
+  return stopwatch.wait('Weather on the map: one update, start to end', updateFillsUntimed(moving));
+};
 export const packLattice = stopwatch.timed('Temperature: pack for the graphics chip', packLatticeUntimed);

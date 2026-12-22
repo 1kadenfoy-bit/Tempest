@@ -83,6 +83,78 @@ export function lineHeights(m: Pick<Mosaic, 'merc' | 'width' | 'height' | 'data'
   return { merc: m.merc, w, h, z };
 }
 
+/** Grid cells across one profile's block in steadyLines: the profile varies over kilometres, the ground over metres. */
+const BLOCK = 8;
+/** Lines shorter than this many grid cells are left out (a knoll's ring too small to read). */
+const SHORTEST = 14;
+
+/**
+ * The 0 °C and snow lines alone, drawn fine enough to follow the ground like
+ * contour lines (Kaden, Dec 22 2026). The same rules as linesFrom: each spot's
+ * temperature (or wet-bulb) is read from the profile at its real height, and
+ * the line is where it crosses 0 °C (or the snow line's 1.0 °C). The profile is
+ * worked out once per small block instead of once per cell, so the grid can be
+ * several times finer for the same work.
+ */
+export function steadyLines(pack: LinePack, hts: LineHeights, kinds: readonly LineKind[]): Record<LineKind, LineFeatures> {
+  const { w, h } = hts;
+  const [x0, y0, x1, y1] = hts.merc;
+  const lonAt = (px: number) => (x0 + (px / w) * (x1 - x0)) * 360 - 180;
+  const latAt = (py: number) => latOf(y0 + (py / h) * (y1 - y0));
+  const nl = pack.nl;
+  const nx = pack.lons.length;
+  const rh = pack.rh;
+  const gh = new Float32Array(nl), temp = new Float32Array(nl), hum = new Float32Array(nl);
+  /** The profile at a place, blended from the four nodes round it. */
+  const profileAt = (lon: number, lat: number) => {
+    const [iLat, wLat] = cellOf(pack.lats, lat), [iLon, wLon] = cellOf(pack.lons, lon);
+    const n = iLat * nx + iLon;
+    const a = (1 - wLat) * (1 - wLon), b = (1 - wLat) * wLon, c = wLat * (1 - wLon), d = wLat * wLon;
+    const mix = (v: Float32Array, k: number) => a * v[n * nl + k]! + b * v[(n + 1) * nl + k]! + c * v[(n + nx) * nl + k]! + d * v[(n + nx + 1) * nl + k]!;
+    for (let k = 0; k < nl; k++) {
+      gh[k] = mix(pack.gh, k);
+      temp[k] = mix(pack.temp, k);
+      if (rh) hum[k] = mix(rh, k);
+    }
+  };
+  const cold = kinds.includes('0c') ? new Float32Array(w * h) : null;
+  const snow = kinds.includes('wetbulb') && rh ? new Float32Array(w * h) : null;
+  for (let r0 = 0; r0 < h; r0 += BLOCK) {
+    for (let c0 = 0; c0 < w; c0 += BLOCK) {
+      const r1 = Math.min(h, r0 + BLOCK), c1 = Math.min(w, c0 + BLOCK);
+      profileAt(lonAt((c0 + c1) / 2), latAt((r0 + r1) / 2));
+      for (let r = r0; r < r1; r++) {
+        for (let c = c0; c < c1; c++) {
+          const i = r * w + c, z = hts.z[i]!;
+          const t = sampleProfile(gh, temp, z);
+          if (cold) cold[i] = t;
+          // The wet-bulb is never above the air's own temperature: colder than the snow line is snow without working it out.
+          if (snow) snow[i] = (t < SNOW_WET_BULB ? t : wetBulb(t, sampleProfile(gh, hum, z))) - SNOW_WET_BULB;
+        }
+      }
+    }
+  }
+  const [west, east] = [pack.lons[0]!, pack.lons[nx - 1]!], [south, north] = [pack.lats[0]!, pack.lats[pack.lats.length - 1]!];
+  const contour = (kind: LineKind, field: Float32Array | null): LineFeatures => {
+    const features: LineFeatures['features'] = [];
+    for (const raw of field ? joinSegments(isothermSegments(field, w, h, 0)) : []) {
+      if (raw.length / 2 < SHORTEST) continue;
+      const line = smoothLine(raw, 0.6);
+      const coords: [number, number][] = [];
+      for (let i = 0; i < line.length; i += 2) coords.push([lonAt(line[i]!), latAt(line[i + 1]!)]);
+      const mid = coords[Math.floor(coords.length / 2)]!;
+      if (mid[0] < west || mid[0] > east || mid[1] < south || mid[1] > north) continue;
+      // The level's height where the label sits.
+      profileAt(mid[0], mid[1]);
+      const height = kind === 'wetbulb' ? snowLine({ gh, temp, rh: hum }) : freezingLevel({ gh, temp });
+      const name = kind === 'wetbulb' ? 'Snow line' : formatTemp(0);
+      features.push({ type: 'Feature', properties: { label: height === null ? name : `${name} · ${formatElevation(Math.round(height / 10) * 10)}` }, geometry: { type: 'LineString', coordinates: coords } });
+    }
+    return { type: 'FeatureCollection', features };
+  };
+  return { '0c': contour('0c', cold), wetbulb: contour('wetbulb', snow) };
+}
+
 /** levelLine from its inputs packed (packLineGrid, lineHeights): the same steps in the same order, in a worker or here. */
 export function linesFrom(pack: LinePack, hts: LineHeights, kinds: readonly LineKind[]): LineResult {
   const { w, h } = hts;
