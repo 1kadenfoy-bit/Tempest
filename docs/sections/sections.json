@@ -239,6 +239,8 @@
       "tools/check-section.mjs",
       "tools/diff-report.mjs",
       "tools/vite-plugin-app-manifest.ts",
+      "tools/vite-plugin-content-policy*",
+      "adapters/read-json.test.ts",
       "CLAUDE.md",
       "README.md",
       "docs/plans/**",

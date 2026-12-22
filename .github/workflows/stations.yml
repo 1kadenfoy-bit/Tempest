@@ -42,7 +42,10 @@ jobs:
     outputs:
       missed: ${{ steps.read.outputs.missed }}
     steps: &steps
+      # The key to the repository stays out of the folder the readings are handled in: only the step that publishes gets it.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22

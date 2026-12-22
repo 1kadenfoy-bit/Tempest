@@ -64,13 +64,30 @@ export const tripPlannerUrl = 'https://avalanche.ca/planning/trip-planner';
 const u16 = (b: Uint8Array, o: number) => b[o]! | (b[o + 1]! << 8);
 const u32 = (b: Uint8Array, o: number) => (b[o]! | (b[o + 1]! << 8) | (b[o + 2]! << 16) | (b[o + 3]! << 24)) >>> 0;
 
-async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** The most an area's files may unpack to, all together. The areas read so far hold well under 1 MB; a small broken or hostile file could otherwise fill the phone's memory. */
+const MAX_UNPACKED = 50_000_000;
+
+/** Unpacks one entry, giving up once it holds more than `room` bytes. */
+async function inflateRaw(data: Uint8Array, room: number): Promise<Uint8Array> {
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > room) { await reader.cancel(); throw new Error('Zip unpacks to too much'); }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
 }
 
 /** The files in a zip, by path. Stored and deflated entries only (all a KMZ uses). */
-export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+export async function unzip(bytes: Uint8Array, maxUnpacked = MAX_UNPACKED): Promise<Map<string, Uint8Array>> {
+  let room = maxUnpacked;
   // End of central directory: the last "PK\5\6" within the final 64 kB + 22 bytes.
   let eocd = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65_557); i--) {
@@ -93,9 +110,11 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
     if (u32(bytes, local) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
     const start = local + 30 + u16(bytes, local + 26) + u16(bytes, local + 28);
     const data = bytes.subarray(start, start + size);
-    if (method === 0) out.set(name, data.slice());
-    else if (method === 8) out.set(name, await inflateRaw(data));
-    else throw new Error(`Zip method ${method} not supported (${name})`);
+    if (method !== 0 && method !== 8) throw new Error(`Zip method ${method} not supported (${name})`);
+    if (method === 0 && data.length > room) throw new Error('Zip unpacks to too much');
+    const file = method === 0 ? data.slice() : await inflateRaw(data, room);
+    room -= file.length;
+    out.set(name, file);
   }
   return out;
 }

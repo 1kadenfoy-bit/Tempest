@@ -33,7 +33,7 @@
 //   named in every bulletin that names one ("today", "Friday").
 
 import { BANDS, localDate, rating, type AvalancheProblem, type Band, type Bulletin, type BulletinDay, type ForecastRegion, type Rating } from '../../core/avalanche/danger';
-import { arr, date, obj, str, type Obj } from '../read-json';
+import { arr, date, obj, str, webLink, type Obj } from '../read-json';
 import { US } from '../../core/sources/areas';
 
 export const source = {
@@ -127,9 +127,9 @@ export function parseMapLayer(json: unknown): { regions: ForecastRegion[]; zones
       name: str(p.name),
       centerId,
       center: str(p.center),
-      centerLink: str(p.center_link),
+      centerLink: webLink(p.center_link),
       timeZone: str(p.timezone) || 'America/Los_Angeles',
-      link: str(p.link) || str(p.center_link) || 'https://avalanche.org',
+      link: webLink(p.link) || webLink(p.center_link) || 'https://avalanche.org',
       offSeason,
       travelAdvice: str(p.travel_advice).trim(),
       danger: offSeason ? rating('offseason') : levelRating(level),
@@ -280,7 +280,7 @@ export function parseForecast(p: unknown, zone: UsZone, bands: ZoneBands | undef
     issued,
     validUntil,
     timeZone: zone.timeZone,
-    url: str(fz?.url) || zone.link,
+    url: webLink(fz?.url) || zone.link,
     highlights: str(x.bottom_line),
     confidence: null,
     summaries,

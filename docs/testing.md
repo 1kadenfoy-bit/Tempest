@@ -62,6 +62,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `borders.spec.ts` | weather | 1.1 | Where a model ends: grey beyond a hand-picked model, the US border, source menus |
 | `borders-zoom-precipitation.spec.ts`, `-temperature`, `-wind` | weather | 4.2, 3.1, 5.3 | Each layer on Auto zoomed from 10 to 3 and back: always a fill, a labelled border (shared steps in `borders-zoom.ts`) |
 | `clouds.spec.ts` | weather | 1.6 | The Clouds card at the pin; an overcast covers the map (flat, tilted, globe) and See-through shows the ground again (made-up air: no recorded set holds humidity by height) |
+| `content-policy.spec.ts` | shared | 1 | The browser runs only the app's own files (`tools/vite-plugin-content-policy.ts`), and no layer runs into that rule |
 | `consistency.spec.ts` | data | 3.7 | The numbers on screen never change with zoom, taps, time zone or units |
 | `details.spec.ts` | interface | 0.4 | The details cards for temperature and precipitation |
 | `effects.spec.ts` | effects | 0.1 | The effects lab: wind particles draw, follow and pause |

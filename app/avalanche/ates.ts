@@ -23,7 +23,7 @@ import {
 } from '../../core/avalanche/ates';
 import { formatWhen } from '../../core/units/format';
 import { areaUrl, parseAtesKmz, source, tripPlannerUrl } from '../../adapters/avalanche-canada/ates';
-import { failureReason, fetchKeptBytes } from '../data/kept-fetch';
+import { dropKept, failureReason, fetchKeptBytes } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import { openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -180,7 +180,12 @@ export function setupAtes(map: MapLibreMap, opts: AtesOptions) {
       // One area never holds up the others: past a minute it counts as failed (Try again asks again).
       const read = (async () => {
         const got = await fetchKeptBytes(areaUrl(a.id), `ates-area-${a.id}`, FRESH_MS, !savedOnlyActive());
-        return got ? { got, file: await parseAtesKmz(a.id, got.bytes) } : null;
+        if (!got) return null;
+        try { return { got, file: await parseAtesKmz(a.id, got.bytes) }; } catch (err) {
+          // A broken file is not kept: it would be read again for a month (FRESH_MS).
+          await dropKept(`ates-area-${a.id}`);
+          throw err;
+        }
       })();
       const done = await Promise.race([read, new Promise<never>((_, no) => setTimeout(() => no(new Error('timed out')), 60_000))]);
       if (!done) { failed.set(a.id, 'not kept on this phone'); return; }

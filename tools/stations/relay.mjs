@@ -221,7 +221,9 @@ if (!us || NOW - Date.parse(us.at) > 7 * DAY) {
       const d = await must(url, 'json');
       if (!d.features?.length) break;
       nws.push(...lib.parseNws(d.features));
-      url = d.pagination?.next;
+      const next = d.pagination?.next;
+      // The answer names the next page: followed only on the same server.
+      url = next && new URL(next).origin === 'https://api.weather.gov' ? next : null;
     }
     const snotel = lib.parseSnotel(await must('https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations?stationTriplets=*:*:SNTL&activeOnly=true', 'json'));
     if (nws.length < 5000 || snotel.length < 500) throw new Error(`US lists too short: ${nws.length}, ${snotel.length}`);
