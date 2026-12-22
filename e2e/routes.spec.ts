@@ -302,6 +302,96 @@ test('the pencil: draw a route along the trails, undo, and finish it', async ({ 
   await expect(page.getByRole('searchbox', { name: 'Search all hikes' })).toBeVisible();
 });
 
+// The route card's pencil (Kaden, Dec 22 2026): a picked route can still be changed. Its points can be dragged,
+// added on the line and taken away; stopping leaves the route as it was.
+test('the pencil on a picked route: shorten it, move a point, undo, and keep or drop the changes', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/?insets=47,34');
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await pickLayer(page, 'Routes');
+  const card = page.locator('#layer-card');
+  await page.getByRole('searchbox', { name: 'Search all hikes' }).fill('garibaldi lake trail');
+  await card.locator('.route-item').first().click();
+  const made = () => page.waitForFunction(() => !!document.body.dataset.route, null, { timeout: 90_000 });
+  await made();
+  const said = () => page.evaluate(() => document.body.dataset.route!);
+  const metres = async () => Number((await said()).split('|')[1]);
+  const before = await said(), whole = await metres();
+  const km = async () => parseFloat(await card.locator('.route-stat', { hasText: 'Distance' }).locator('.route-stat-value').innerText());
+  const kmBefore = await km();
+
+  type Dot = { n: number; x: number; y: number };
+  const dots = () => page.evaluate(() => {
+    const m = (window as unknown as Win).tempestMap;
+    const seen = new Map<number, { n: number; x: number; y: number }>();
+    for (const f of m.queryRenderedFeatures({ layers: ['route-point-dots'] })) {
+      const p = m.project(f.geometry.coordinates as [number, number]);
+      seen.set(Number(f.properties.n), { n: Number(f.properties.n), x: p.x, y: p.y });
+    }
+    return [...seen.values()].sort((a, b) => a.n - b.n);
+  });
+  // Polled until they stay put (the map may already be at rest, and then no idle follows).
+  const settled = async (least: number) => {
+    let last = '';
+    await expect.poll(async () => { const d = await dots(); const now = JSON.stringify(d); const same = now === last && d.length >= least; last = now; return same; }, { timeout: 30_000, intervals: [400] }).toBe(true);
+    return dots();
+  };
+  const drag = async (from: Dot, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  await card.getByRole('button', { name: 'Edit the route' }).click();
+  await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake Trail');
+  await expect(card.locator('.route-meta')).toHaveText('Editing · Out and back');
+  await expect(card.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  await expect(card.getByRole('button', { name: 'Remove the point' })).toBeDisabled();
+  // Out and back: the numbers are the whole trip's, as on the route card.
+  expect(Math.abs(await km() - kmBefore)).toBeLessThan(0.5);
+  const all = await settled(5);
+  await page.screenshot({ path: `${reportDir('routes')}/edit.png` });
+
+  // The last point picked and taken away: the route ends a stretch earlier.
+  const last = all[all.length - 1]!;
+  await page.mouse.click(last.x, last.y);
+  await expect(card.locator('.route-hint')).toHaveText(`Point ${all.length} of ${all.length}: tap where it should go.`);
+  await card.getByRole('button', { name: 'Remove the point' }).click();
+  await expect.poll(km).toBeLessThan(kmBefore * 0.95);
+  await expect.poll(async () => (await dots()).length).toBe(all.length - 1);
+  await card.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await dots()).length).toBe(all.length);
+  expect(Math.abs(await km() - kmBefore)).toBeLessThan(0.5);
+
+  // A point dragged takes the route with it, and the map stays where it is.
+  await card.getByRole('radio', { name: 'Straight lines' }).click();
+  const second = all[2]!;
+  await drag(second, { x: second.x + 60, y: second.y - 50 });
+  await expect.poll(async () => { const d = (await dots())[2]!; return Math.hypot(d.x - second.x - 60, d.y - second.y + 50); }).toBeLessThan(3);
+  const still = (await dots())[0]!;
+  expect(Math.hypot(still.x - all[0]!.x, still.y - all[0]!.y)).toBeLessThan(2);
+  await page.screenshot({ path: `${reportDir('routes')}/edit-moved.png` });
+
+  // Stopping leaves the route as it was.
+  await card.getByRole('button', { name: 'Stop editing' }).click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · Out and back');
+  expect(await said()).toBe(before);
+
+  // The end dragged back onto the trail shortens the route to there, and Done keeps it.
+  await card.getByRole('button', { name: 'Edit the route' }).click();
+  const again = await settled(all.length);
+  await drag(again[again.length - 1]!, again[again.length - 3]!);
+  await expect.poll(async () => (await dots()).length).toBeLessThan(again.length);
+  await card.getByRole('button', { name: 'Done' }).click();
+  await made();
+  await expect(card.locator('.route-meta')).toHaveText('Hike · Out and back · Edited');
+  await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake Trail');
+  expect(await metres()).toBeLessThan(whole * 0.8);
+  expect(await metres()).toBeGreaterThan(whole * 0.4);
+  await page.screenshot({ path: `${reportDir('routes')}/edited.png` });
+});
+
 // Kaden, Dec 22 2026: with no route picked, the charts run peak ← pin → base.
 test.describe('no route picked', () => {
   // Mt Seymour area, where the recorded weather holds the pin's forecast.

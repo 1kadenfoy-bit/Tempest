@@ -4,12 +4,13 @@
 // from the map's terrain, and the route card (concept E) and the line on the map
 // show it. The start time is the app's one time cursor: the card's − and + step
 // it, as the time bar would.
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
 import type { TimeCursor } from '../../core/time/cursor';
 import { mercX, mercY } from '../../core/geo/mercator';
+import { addedAtEnd, cutTo, insertedAt, isClosed, lineOf, moved, removed, spotOn, stopsAlong, type Join, type Stops } from '../../core/routes/edit';
 import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
 import { ANY, isAny, listTrails, parsePlaces, parseStarts, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
-import { hoursAlong, keyPoints, POINT_KINDS, POINTS_ON, routeSamples, shapeOf, streamCrossings, totals, type Pace, type Place, type PointKind, type Shape } from '../../core/routes/route';
+import { hoursAlong, keyPoints, POINT_KINDS, POINTS_ON, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Pace, type Place, type PointKind, type Shape } from '../../core/routes/route';
 import { formatDistance, formatDuration, formatElevation } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import type { Theme } from '../theme/tokens';
@@ -65,9 +66,20 @@ function viaText(via: readonly string[]): string {
  */
 const MEASURED = 12;
 const LIST_ZOOM = 11;
-const FIT = { top: 130, bottom: 32, left: 40, right: 40 };
+/** Room round a route on the map. On the right, clear of the map's buttons, so no point to drag sits under them (Dec 22 2026). */
+const FIT = { top: 130, bottom: 32, left: 40, right: 90 };
 /** A trail's end this close to a logical start is one. */
 const START_M = 250;
+/** What a drawn route is called. */
+const OWN_NAME = 'Your route';
+/** A finger this close to a route's point takes hold of it, in screen pixels: half the smallest touch target. */
+const GRAB_PX = 22;
+/** A tap this close to the route's line is on it, in screen pixels. */
+const ON_LINE_PX = 16;
+/** A finger that moved less than this was a tap (the map's own limit for a click). */
+const DRAG_PX = 3;
+/** An end put this close to the route's own line is on it: a listed trail's line is simplified to 8 m. */
+const ON_ROUTE_M = 15;
 
 export interface Routes {
   /** A tap on the map while the layer shows: true when the layer used it (the pin stays). */
@@ -96,8 +108,9 @@ export function setupRoutes(opts: {
   const line = routeMap(map);
   let mode: 'browse' | 'busy' | 'failed' | 'route' | 'draw' = 'browse';
   /** What a route was made from, so its shape can be changed (Kaden, Dec 13): the way out, as picked or drawn. */
-  interface Base { name: string; line: LngLat[]; places: Place[]; asDrawn: boolean; via: string; fromStart: boolean }
-  let route: (CardRoute & { line: LngLat[]; places: Place[]; turn: number; base: Base }) | null = null;
+  interface Base { name: string; line: LngLat[]; places: Place[]; asDrawn: boolean; via: string; fromStart: boolean; /** The points it was drawn or edited with. */ stops?: Stops; edited?: boolean }
+  type Route = CardRoute & { line: LngLat[]; places: Place[]; turn: number; base: Base };
+  let route: Route | null = null;
   /** Why the shape asked for could not be made, shown on the card until the next route. */
   let shapeNote = '';
   let busyName = '';
@@ -123,8 +136,10 @@ export function setupRoutes(opts: {
   const queue: TrailEntry[] = [];
   let measuring = false;
 
-  // Drawing.
-  const draw = { follow: true, points: [] as LngLat[], legs: [] as LngLat[][], note: '', stats: null as Measured & { m: number; down: number } | null, reading: false };
+  // Drawing, and editing a route already made (Kaden, Dec 22 2026): the same points and card, but its points can
+  // also be dragged, picked and taken away. `edit` is the route being changed, with its line as it was.
+  const none = (): Stops => ({ points: [], legs: [] });
+  const draw = { follow: true, stops: none(), past: [] as Stops[], picked: null as number | null, edit: null as { route: Route; line: LngLat[] } | null, note: '', stats: null as Measured & { m: number; down: number } | null, reading: false };
   let drawSeq = 0;
 
 
@@ -236,28 +251,38 @@ export function setupRoutes(opts: {
     return { kind: 'browse', ...browse, items: list, count, empty };
   };
 
+  /** The shape an edited route will have: the one it had, unless its ends now meet or a loop was opened. */
+  function editedShape(was: Shape, all: readonly LngLat[]): Shape {
+    if (shapeOf(all) === 'loop' && lineLength(all) > 2 * LOOP_M) return 'loop';
+    return was === 'loop' ? 'one-way' : was;
+  }
+
   const drawView = (): CardView => {
-    const all = draw.legs.flat();
-    const text = draw.points.length ? 'Tap the next point' : 'Tap the map to start your route';
+    const all = lineOf(draw.stops);
+    const n = draw.stops.points.length;
+    const shape = draw.edit ? editedShape(draw.edit.route.shape, all) : null;
+    const text = n ? 'Tap the next point' : 'Tap the map to start your route';
     const st = draw.stats;
     const wait = '…';
-    const stats = draw.points.length < 2 ? null : {
-      distance: formatDistance(lineLength(all) / 1000),
+    const stats = n < 2 ? null : {
+      distance: formatDistance((lineLength(all) * (shape === 'out-and-back' ? 2 : 1)) / 1000),
       up: st && !draw.reading ? formatElevation(st.up) : wait,
       down: st && !draw.reading ? formatElevation(st.down) : wait,
       time: st && !draw.reading ? formatDuration(st.hours) : wait,
     };
-    return { kind: 'draw', follow: draw.follow, points: draw.points.length, line: text, stats, note: draw.note };
+    const edit = draw.edit && shape ? { name: draw.edit.route.name, shape, picked: draw.picked === null ? null : draw.picked + 1, of: n - (isClosed(draw.stops) ? 1 : 0) } : null;
+    return { kind: 'draw', follow: draw.follow, points: n, canUndo: draw.past.length > 0, line: text, stats, note: draw.note, edit };
   };
 
   /** The drawn route's climb, descent and time, read again after each change (shown live while drawing). */
   async function measureDrawing() {
     const mine = ++drawSeq;
-    const all = draw.legs.flat();
-    if (draw.points.length < 2 || all.length < 2) { draw.stats = null; draw.reading = false; return; }
+    const all = lineOf(draw.stops);
+    if (draw.stops.points.length < 2 || all.length < 2) { draw.stats = null; draw.reading = false; return; }
     draw.reading = true;
+    const shape = draw.edit ? editedShape(draw.edit.route.shape, all) : undefined;
     try {
-      const { samples } = routeSamples(all, await heightsFor(all), 20, true);
+      const { samples } = routeSamples(all, await heightsFor(all), 20, true, true, shape);
       if (mine !== drawSeq) return;
       const t = totals(samples);
       const hrs = hoursAlong(samples, 'hike', pace);
@@ -307,9 +332,11 @@ export function setupRoutes(opts: {
     return listView();
   };
 
-  const showDrawing = () => {
-    const all = draw.legs.flat();
-    line.show(all.length > 1 ? all : null, draw.points.map(([lng, lat]) => ({ lng, lat, n: '' })));
+  const showDrawing = (stops = draw.stops) => {
+    const all = lineOf(stops);
+    // A loop's first point is also its last: one mark. An edited route's points are numbered, as the card names the picked one.
+    const marks = isClosed(stops) ? stops.points.slice(0, -1) : stops.points;
+    line.show(all.length > 1 ? all : null, marks.map(([lng, lat], i) => ({ lng, lat, n: draw.edit ? String(i + 1) : '', picked: i === draw.picked })));
   };
 
   const back = () => { ++seq; route = null; setRouteInUse(null); mode = 'browse'; scrubAt = null; line.show(null, []); document.body.dataset.route = ''; redraw(); };
@@ -369,16 +396,11 @@ export function setupRoutes(opts: {
       pick: (id) => { const t = trails?.[id]; if (t) void pickEntry(t); },
       draw: () => startDrawing(),
       drawFollow: (on) => { draw.follow = on; redraw(); },
-      drawUndo: () => { draw.points.pop(); draw.legs.pop(); draw.note = ''; showDrawing(); void measureDrawing(); redraw(); },
-      drawDone: () => {
-        const all = draw.legs.flat();
-        const mine = ++seq;
-        mode = 'busy';
-        busyName = 'Your route';
-        redraw();
-        void show('Your route', all, placesIn(map), true, mine);
-      },
-      drawCancel: () => { ++drawSeq; draw.points = []; draw.legs = []; draw.note = ''; draw.stats = null; back(); },
+      drawUndo: () => { const before = draw.past.pop(); if (before) { draw.note = ''; useStops(before); } },
+      drawRemove: () => { if (draw.picked !== null) changeStops(removed(draw.stops, draw.picked, joinPoints)); },
+      drawDone: () => finishDrawing(),
+      drawCancel: () => { if (draw.edit) stopEditing(); else { ++drawSeq; back(); } },
+      edit: () => startEditing(),
     });
     if (card.offsetHeight !== h) opts.onCardSize();
   }
@@ -393,6 +415,8 @@ export function setupRoutes(opts: {
     }
     return marks;
   };
+
+  const nameOnPage = (r: Route) => { document.body.dataset.route = `${r.name}|${Math.round(lineLength(r.line))}`; };
 
   /** A line becomes the route card and the route on the map. */
   async function show(name: string, trail: LngLat[], places: Place[], asDrawn: boolean, mine: number, via = '', fromStart = false, force?: Shape, base?: Base) {
@@ -410,11 +434,11 @@ export function setupRoutes(opts: {
       const all = [...places, ...filePlaces, ...streamCrossings(trail, streamsIn(map))];
       const keys = keyPoints(samples, shape, turn, all, shownPoints());
       const b = base ?? { name, line: trail, places, asDrawn, via, fromStart };
-      route = { name, activity: 'hike', shape, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail, places: all, turn, via, base: b };
+      route = { name, activity: 'hike', shape, edited: base?.edited ?? false, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail, places: all, turn, via, base: b };
       if (!base) shapeNote = '';
       mode = 'route';
       line.show(trail, mapPoints(route));
-      document.body.dataset.route = `${name}|${Math.round(lineLength(trail))}`;
+      nameOnPage(route);
       redraw();
       const [w, s, e, n] = boxOf(trail);
       map.fitBounds([[w, s], [e, n]], { padding: FIT, maxZoom: 15, duration: 600 });
@@ -437,6 +461,7 @@ export function setupRoutes(opts: {
     const outEnd = r.shape === 'out-and-back' ? r.turn : r.samples.length - 1;
     const walked: LngLat[] = r.samples.slice(0, outEnd + 1).map((x) => [x.lng, x.lat] as LngLat).reverse();
     const b: Base = { ...r.base, line: walked, fromStart: true, asDrawn: false };
+    delete b.stops;
     void show(r.name, walked, r.base.places, false, ++seq, r.via, true, r.shape, b);
   }
 
@@ -518,55 +543,203 @@ export function setupRoutes(opts: {
   }
 
   /**
-   * A tap while drawing: the next point. With "follow trails", the point is put
-   * on the closest trail (Kaden, Dec 12: no short pieces off the trail), and the
-   * shortest way along the trails joins it to the last point.
+   * Where a tap puts a point. With "follow trails" that is on the closest trail
+   * (Kaden, Dec 12: no short pieces off the trail); `near` is the point it will
+   * be joined to.
    */
-  function addPoint(tap: LngLat) {
-    const prev = draw.points[draw.points.length - 1];
-    draw.note = '';
-    let p = tap;
-    let leg: LngLat[] = [p];
-    if (draw.follow) {
-      // The map's own lines first (exact); the listed trails (simplified, but whole) only where the map has none near or
-      // no way over them, so the two never make small detours between each other.
-      const lines = followable(prev ?? tap, tap);
-      const snapM = snapMetres(tap);
-      const onMap = closestOn(lines.map, tap);
-      const near = onMap && onMap.m <= snapM ? onMap : closestOn(lines.listed, tap);
-      if (near && near.m <= snapM) p = near.at;
-      else draw.note = 'That point is off the trails, so it joins with a straight line.';
-      leg = [p];
-      if (prev) {
-        const way = p !== tap ? wayAlong(lines.map, prev, p, 5) ?? wayAlong([...lines.map, ...lines.listed], prev, p, 5) : null;
-        if (way) leg = way;
-        else {
-          leg = [prev, p];
-          if (p !== tap) draw.note = 'No trail the map has loaded joins those two points, so that stretch is a straight line. Zoom out a little and try again.';
-        }
-      }
-    } else if (prev) leg = [prev, p];
-    draw.points.push(p);
-    draw.legs.push(prev ? leg.slice(1) : leg);
+  function snapped(tap: LngLat, near: LngLat): LngLat {
+    if (!draw.follow) return tap;
+    // The map's own lines first (exact); the listed trails (simplified, but whole) only where the map has none near or
+    // no way over them, so the two never make small detours between each other.
+    const lines = followable(near, tap);
+    const snapM = snapMetres(tap);
+    const onMap = closestOn(lines.map, tap);
+    const spot = onMap && onMap.m <= snapM ? onMap : closestOn(draw.edit ? [draw.edit.line, ...lines.listed] : lines.listed, tap);
+    if (spot && spot.m <= snapM) return spot.at;
+    draw.note = 'That point is off the trails, so it joins with a straight line.';
+    return tap;
+  }
+
+  /** The line between two points: the shortest way along the trails with "follow trails", or straight. */
+  const joinPoints: Join = (a, b) => {
+    if (!draw.follow) return [a, b];
+    const lines = followable(a, b);
+    const onMap = wayAlong(lines.map, a, b, 5);
+    if (onMap && !draw.edit) return onMap;
+    // While editing, the route as it was is a way too: the map may not have loaded all of it, and would lead round by other trails.
+    const over = wayAlong([...(draw.edit ? [draw.edit.line] : []), ...lines.map, ...lines.listed], a, b, 5);
+    const way = onMap && over ? (lineLength(over) * 1.3 < lineLength(onMap) ? over : onMap) : onMap ?? over;
+    if (way) return way;
+    draw.note ||= 'No trail the map has loaded joins those two points, so that stretch is a straight line. Zoom out a little and try again.';
+    return [a, b];
+  };
+
+  function useStops(stops: Stops, picked: number | null = null) {
+    draw.stops = stops;
+    draw.picked = picked;
     showDrawing();
     void measureDrawing();
     redraw();
   }
+  /** One step of drawing or editing, kept for Undo. */
+  function changeStops(stops: Stops, picked: number | null = null) {
+    draw.past.push(draw.stops);
+    useStops(stops, picked);
+  }
 
-  function startDrawing() {
+  /** A tap while drawing: the next point. */
+  function addPoint(tap: LngLat) {
+    draw.note = '';
+    const { points } = draw.stops;
+    changeStops(addedAtEnd(draw.stops, snapped(tap, points[points.length - 1] ?? tap), joinPoints));
+  }
+
+  const pixelsTo = (c: LngLat, p: { x: number; y: number }) => { const q = map.project(c); return Math.hypot(q.x - p.x, q.y - p.y); };
+  /** The route's point under a finger, or null. */
+  function pointAt(p: { x: number; y: number }, except = -1): number | null {
+    let best: number | null = null, bd = GRAB_PX;
+    draw.stops.points.forEach((c, i) => { const d = pixelsTo(c, p); if (i !== except && d < bd) { bd = d; best = i; } });
+    return best;
+  }
+
+  /** A point of the edited route put somewhere else. */
+  function movePoint(i: number, tap: LngLat) {
+    draw.note = '';
+    const s = draw.stops, end = s.points.length - 1;
+    if (!isClosed(s) && (i === 0 || i === end)) {
+      // One end put on the other makes a loop.
+      const other = i === 0 ? end : 0;
+      if (end > 1 && pointAt(map.project(tap), i) === other) { changeStops(moved(s, i, s.points[other]!, joinPoints)); return; }
+      const p = snapped(tap, s.points[i === 0 ? Math.min(1, end) : end - 1] ?? tap);
+      // An end put back on the route shortens it to there.
+      const spot = draw.follow ? spotOn(s, p, i === end) : null;
+      if (spot && spot.m <= ON_ROUTE_M) {
+        const cut = cutTo(s, spot, i === 0 ? 'start' : 'end');
+        if (lineLength(lineOf(cut)) > ON_ROUTE_M) changeStops(cut); else useStops(s);
+        return;
+      }
+      changeStops(moved(s, i, p, joinPoints));
+      return;
+    }
+    changeStops(moved(s, i, snapped(tap, s.points[Math.max(0, i - 1)]!), joinPoints));
+  }
+
+  /** A tap while editing: picks a point, puts the picked one there, adds one on the line, or takes the route further. */
+  function tapEditing(point: { x: number; y: number }, tap: LngLat) {
+    const s = draw.stops;
+    const hit = pointAt(point);
+    if (hit !== null) { draw.note = ''; draw.picked = draw.picked === hit ? null : hit; showDrawing(); redraw(); return; }
+    if (draw.picked !== null) { movePoint(draw.picked, tap); return; }
+    const spot = spotOn(s, tap);
+    if (spot && pixelsTo(spot.at, point) <= ON_LINE_PX) { draw.note = ''; changeStops(insertedAt(s, spot), spot.leg); return; }
+    if (!spot || !isClosed(s)) { addPoint(tap); return; }
+    // A loop has no end to go on from: its closest stretch goes by the new point.
+    draw.note = '';
+    changeStops(moved(insertedAt(s, spot), spot.leg, snapped(tap, spot.at), joinPoints));
+  }
+
+  function startDrawing(edit: typeof draw.edit = null, stops = none()) {
     ++seq;
     route = null;
     scrubAt = null;
-    draw.points = [];
-    draw.legs = [];
+    draw.edit = edit;
+    // A picked route runs on trails: editing starts by following them, whatever the last drawing did.
+    if (edit) draw.follow = true;
+    draw.past = [];
     draw.note = '';
     draw.stats = null;
-    ++drawSeq;
     mode = 'draw';
-    line.show(null, []);
     document.body.dataset.route = '';
+    useStops(stops);
+  }
+
+  /** The route card's pencil: the way out (or the whole of a loop) with points to change it by. */
+  function startEditing() {
+    if (!route) return;
+    const r = route;
+    // The line as it is walked: a trail starts at its lower end, whichever way its line runs.
+    const first: LngLat = [r.samples[0]!.lng, r.samples[0]!.lat];
+    let out = metres(first, r.line[0]!) <= metres(first, r.line[r.line.length - 1]!) ? r.line : [...r.line].reverse();
+    const a = out[0]!, b = out[out.length - 1]!;
+    if (r.shape === 'loop' && (a[0] !== b[0] || a[1] !== b[1])) out = [...out, a];
+    // A route drawn or edited before keeps the points it was made with.
+    const made = r.base.stops && r.line === r.base.line ? r.base.stops : null;
+    startDrawing({ route: r, line: out }, made ?? stopsAlong(out));
+  }
+
+  /** Editing stopped: the route as it was. */
+  function stopEditing() {
+    if (!draw.edit) return;
+    ++seq;
+    ++drawSeq;
+    route = draw.edit.route;
+    mode = 'route';
+    line.show(route.line, mapPoints(route));
+    nameOnPage(route);
     redraw();
   }
+
+  /** Done: the points become the route on the card. */
+  function finishDrawing() {
+    const { edit, stops } = draw;
+    if (edit && !draw.past.length) { stopEditing(); return; }
+    const all = lineOf(stops);
+    const was = edit?.route.base;
+    const name = edit?.route.name ?? OWN_NAME;
+    const base: Base = { name, line: all, places: [...(was?.places ?? []), ...placesIn(map)], asDrawn: !edit, via: '', fromStart: edit !== null, stops, edited: edit !== null && name !== OWN_NAME };
+    const mine = ++seq;
+    mode = 'busy';
+    busyName = name;
+    shapeNote = '';
+    redraw();
+    void show(name, all, base.places, base.asDrawn, mine, '', base.fromStart, edit ? editedShape(edit.route.shape, all) : undefined, base).then(() => {
+      // No heights: the points are still there to try again with.
+      if (mine !== seq || mode !== 'failed') return;
+      mode = 'draw';
+      draw.note = failedText;
+      redraw();
+    });
+  }
+
+  // A point of the edited route dragged: the map stays still under it, the stretches beside it are straight
+  // until it is let go, and then they are made again.
+  let held: { i: number; from: { x: number; y: number }; to: LngLat; dragged: boolean } | null = null;
+  let droppedAt = -Infinity;
+  const straight: Join = (a, b) => [a, b];
+  const grab = (e: MapMouseEvent | MapTouchEvent) => {
+    if (!opts.active() || mode !== 'draw' || !draw.edit) return;
+    // A second finger: the map is being zoomed, not a point moved.
+    if ('points' in e && e.points.length > 1) { letGo(false); return; }
+    const i = pointAt(e.point);
+    if (i === null) return;
+    e.preventDefault();
+    held = { i, from: e.point, to: [e.lngLat.lng, e.lngLat.lat], dragged: false };
+  };
+  const drag = (e: MapMouseEvent | MapTouchEvent) => {
+    if (!held) return;
+    if (!held.dragged && Math.hypot(e.point.x - held.from.x, e.point.y - held.from.y) <= DRAG_PX) return;
+    held.dragged = true;
+    held.to = [e.lngLat.lng, e.lngLat.lat];
+    draw.picked = held.i;
+    showDrawing(moved(draw.stops, held.i, held.to, straight));
+  };
+  function letGo(keep: boolean) {
+    const h = held;
+    held = null;
+    if (!h?.dragged) return;
+    draw.picked = null;
+    if (!opts.active() || mode !== 'draw' || !draw.edit) return;
+    droppedAt = performance.now();
+    if (keep) movePoint(h.i, h.to); else showDrawing();
+  }
+  map.on('mousedown', grab);
+  map.on('touchstart', grab);
+  map.on('mousemove', drag);
+  map.on('touchmove', drag);
+  map.on('touchcancel', () => letGo(false));
+  // On the window: a mouse can be let go outside the map.
+  window.addEventListener('mouseup', () => letGo(true));
+  window.addEventListener('touchend', () => letGo(true));
 
   cursor.subscribe(() => { if (mode === 'route') redraw(); });
   map.on('moveend', () => { if (mode === 'browse') redraw(); });
@@ -575,7 +748,12 @@ export function setupRoutes(opts: {
     tapped(point) {
       if (!opts.active()) return false;
       const g = map.unproject([point.x, point.y]);
-      if (mode === 'draw') { addPoint([g.lng, g.lat]); return true; }
+      if (mode === 'draw') {
+        // A short drag also ends in a tap: it has moved its point already.
+        if (performance.now() - droppedAt < 400) return true;
+        if (draw.edit) tapEditing(point, [g.lng, g.lat]); else addPoint([g.lng, g.lat]);
+        return true;
+      }
       if (!trailUnder(map, point)) return false;
       void pick([g.lng, g.lat]);
       return true;

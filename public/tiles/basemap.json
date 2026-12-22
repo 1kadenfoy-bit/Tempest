@@ -1,6 +1,6 @@
 {
  "version": 1,
- "source": "https://build.protomaps.com/20261217.pmtiles",
+ "source": "https://build.protomaps.com/20261222.pmtiles",
  "attribution": "<a href=\"https://protomaps.com\">Protomaps</a> © <a href=\"https://openstreetmap.org/copyright\">OpenStreetMap</a>",
  "bbox": [
   -139.1,
@@ -435,7 +435,7 @@
    "minzoom": 0,
    "maxzoom": 8,
    "tile": null,
-   "bytes": 16490644
+   "bytes": 16492388
   },
   {
    "file": "bc-6-7-18.pmtiles",
@@ -446,7 +446,7 @@
     7,
     18
    ],
-   "bytes": 7056100
+   "bytes": 7056109
   },
   {
    "file": "bc-6-7-19.pmtiles",
@@ -523,7 +523,7 @@
     8,
     20
    ],
-   "bytes": 29549955
+   "bytes": 29550058
   },
   {
    "file": "bc-6-8-21.pmtiles",
@@ -567,7 +567,7 @@
     9,
     19
    ],
-   "bytes": 47066892
+   "bytes": 47066893
   },
   {
    "file": "bc-6-9-20.pmtiles",
@@ -578,7 +578,7 @@
     9,
     20
    ],
-   "bytes": 58457682
+   "bytes": 58457748
   },
   {
    "file": "bc-6-9-21.pmtiles",
@@ -589,7 +589,7 @@
     9,
     21
    ],
-   "bytes": 62550127
+   "bytes": 62553578
   },
   {
    "file": "bc-6-9-22.pmtiles",
@@ -622,7 +622,7 @@
     10,
     19
    ],
-   "bytes": 47042043
+   "bytes": 47039489
   },
   {
    "file": "bc-6-10-20.pmtiles",
@@ -633,7 +633,7 @@
     10,
     20
    ],
-   "bytes": 49300319
+   "bytes": 49302742
   },
   {
    "file": "bc-6-10-21.pmtiles",
@@ -644,7 +644,7 @@
     10,
     21
    ],
-   "bytes": 78628870
+   "bytes": 78641268
   },
   {
    "file": "bc-6-10-22.pmtiles",
@@ -655,7 +655,7 @@
     10,
     22
    ],
-   "bytes": 18379278
+   "bytes": 18382932
   },
   {
    "file": "bc-6-11-18.pmtiles",
@@ -688,7 +688,7 @@
     11,
     20
    ],
-   "bytes": 23976499
+   "bytes": 23978198
   },
   {
    "file": "bc-6-11-21.pmtiles",
@@ -699,7 +699,7 @@
     11,
     21
    ],
-   "bytes": 60496565
+   "bytes": 60513453
   },
   {
    "file": "bc-6-11-22.pmtiles",
@@ -710,7 +710,7 @@
     11,
     22
    ],
-   "bytes": 14063420
+   "bytes": 14113720
   },
   {
    "file": "detail-north-shore.pmtiles",
@@ -724,7 +724,7 @@
     49.5
    ],
    "name": "North Shore: Horseshoe Bay to Deep Cove, up to Cypress, Grouse and Seymour",
-   "bytes": 4229465
+   "bytes": 4229827
   },
   {
    "file": "detail-sea-to-sky.pmtiles",
@@ -738,7 +738,7 @@
     50.35
    ],
    "name": "North Shore and Sea to Sky",
-   "bytes": 9741408
+   "bytes": 9742077
   },
   {
    "file": "detail-kootenay-pass.pmtiles",
@@ -752,7 +752,7 @@
     49.7
    ],
    "name": "Kootenay Pass to Whitewater",
-   "bytes": 1890968
+   "bytes": 1891874
   }
  ]
 }
