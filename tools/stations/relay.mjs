@@ -38,13 +38,23 @@ const PARTNERS = {
   'ab-firewx': 'alberta',
   ab_agriculture: 'alberta',
 };
-/** Newest hourly reports read per station and run: fills a first run or a gap without asking for a whole day. */
-const MAX_FILES = 6;
+/** Newest hourly reports read per station and run: a first run or a gap fills over the next hours, without asking for a whole day. */
+const MAX_FILES = 3;
+/**
+ * The Datamart answers GitHub's machines slowly (about 5 files a second, Dec
+ * 22, 2026) and its partners report once an hour, 20 to 50 minutes late: it is
+ * asked once an hour, by the run in the half hour's second half, or when the
+ * last time is over 70 minutes ago. What a run has not read by the deadline
+ * waits for the next.
+ */
+const PARTNERS_EVERY = 70 * 60_000;
+const DEADLINE = NOW + 12 * 60_000;
+let datamartDown = null;
 
 async function get(url, as = 'text') {
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(url, { headers: { 'user-agent': AGENT }, signal: AbortSignal.timeout(60_000) });
+      const res = await fetch(url, { headers: { 'user-agent': AGENT }, signal: AbortSignal.timeout(30_000) });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return as === 'json' ? await res.json() : as === 'gz' ? gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8') : await res.text();
@@ -76,14 +86,17 @@ const newestHeld = new Map(held.map((e) => [`${e.station.src}:${e.station.path ?
 async function partner(folder, src) {
   const day = (t) => new Date(t).toISOString().slice(0, 10).replaceAll('-', '');
   const root = (d) => `https://dd.weather.gc.ca/${d}/WXO-DD/observations/swob-ml/partners/${folder}/${d}/`;
-  const days = new Date(NOW).getUTCHours() < 4 ? [day(NOW - DAY), day(NOW)] : [day(NOW)];
+  const days = new Date(NOW).getUTCHours() < 2 ? [day(NOW - DAY), day(NOW)] : [day(NOW)];
   const out = [];
-  let failed = 0, asked = 0;
+  let failed = 0, asked = 0, late = 0;
+  if (datamartDown) throw datamartDown;
   for (const d of days) {
-    const html = await get(root(d));
+    // One folder that cannot be reached speaks for the rest: no waiting out each.
+    const html = await get(root(d)).catch((e) => { throw (datamartDown = e); });
     if (html === null) continue;
     await each(lib.listing(html), 6, async (name) => {
       const path = `${folder}/${name}`;
+      if (Date.now() > DEADLINE) { late++; return; }
       try {
         asked++;
         const files = lib.listing((await get(`${root(d)}${name}/`)) ?? '');
@@ -95,6 +108,8 @@ async function partner(folder, src) {
       } catch { failed++; }
     });
   }
+  if (late) console.log(folder, `${late} stations left for the next run`);
+  if (!asked && late) throw new Error(`${folder}: no time left`);
   if (!asked) throw new Error(`${folder}: no stations listed`);
   if (failed > asked / 2) throw new Error(`${folder}: ${failed} of ${asked} stations failed`);
   return out;
@@ -131,11 +146,17 @@ const runAll = (names) => Promise.all([
   (async () => { for (const folder of names.filter((n) => n in PARTNERS)) await run(folder); })(),
   ...names.filter((n) => !(n in PARTNERS)).map(run),
 ]);
-await runAll(Object.keys(jobs));
+const due = (n) => {
+  const last = before.sources?.[n];
+  return !(n in PARTNERS) || !last?.ok || new Date(NOW).getUTCMinutes() >= 30 || NOW - Date.parse(last.at) > PARTNERS_EVERY;
+};
+for (const n of Object.keys(jobs)) if (!due(n)) sources[n] = before.sources[n];
+await runAll(Object.keys(jobs).filter(due));
 // Some of GitHub's machines cannot reach some servers for a while (the first run, Dec 22, 2026: all but the airports
 // timed out; minutes later another machine reached every one). One more try after a pause.
 const missed = () => Object.keys(jobs).filter((n) => !sources[n].ok);
-if (missed().length) {
+if (missed().length && Date.now() < DEADLINE) {
+  datamartDown = null;
   await new Promise((r) => setTimeout(r, 60_000));
   await runAll(missed());
 }
