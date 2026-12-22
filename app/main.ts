@@ -336,7 +336,7 @@ const routesPart = setupRoutes({
     return { dark: sunAltitude(t, lat, lng) < -6, danger, snowLying: depth !== undefined && depth >= 0.05 };
   },
 });
-app.routesRedraw = () => routesPart.redraw();
+app.routesRedraw = () => routesPart.dataCame();
 onTimeZoneChange(() => routesPart.redraw());
 
 // The locate button, the place line and the map panel (app/map).
