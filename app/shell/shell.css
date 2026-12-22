@@ -100,6 +100,9 @@ body[data-weather='recorded'] .run-age::after { content: ' · recorded'; }
   box-shadow: var(--shadow-button);
   display: flex; align-items: center; justify-content: center;
 }
+/* Beside the map button, not above it: with the compass showing in 3D the column has no room for a fifth. */
+#clouds-through { position: absolute; right: calc(100% + 12px); bottom: 0; }
+#clouds-through[aria-pressed='true'] { background: var(--ink); color: var(--surface); }
 .thumb[data-busy='true'] svg { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 body[data-sheet='up'] .thumbs { opacity: 0; pointer-events: none; }
