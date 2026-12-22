@@ -49,7 +49,7 @@ async function get(url, as = 'text') {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return as === 'json' ? await res.json() : as === 'gz' ? gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8') : await res.text();
     } catch (e) {
-      if (attempt >= 3) throw new Error(`${url}: ${e.message}`, { cause: e });
+      if (attempt >= 3) throw new Error(`${url}: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`, { cause: e });
       await new Promise((r) => setTimeout(r, attempt * 2000));
     }
   }
@@ -127,11 +127,18 @@ const run = async (name) => {
   }
   console.log(name, JSON.stringify(sources[name]), `${Math.round((Date.now() - t) / 1000)} s`);
 };
-await Promise.all([
-  (async () => { for (const folder of Object.keys(PARTNERS)) await run(folder); })(),
-  run('slf'),
-  run('airports'),
+const runAll = (names) => Promise.all([
+  (async () => { for (const folder of names.filter((n) => n in PARTNERS)) await run(folder); })(),
+  ...names.filter((n) => !(n in PARTNERS)).map(run),
 ]);
+await runAll(Object.keys(jobs));
+// Some of GitHub's machines cannot reach some servers for a while (the first run, Dec 22, 2026: all but the airports
+// timed out; minutes later another machine reached every one). One more try after a pause.
+const missed = () => Object.keys(jobs).filter((n) => !sources[n].ok);
+if (missed().length) {
+  await new Promise((r) => setTimeout(r, 60_000));
+  await runAll(missed());
+}
 
 const entries = lib.join(held, fresh, NOW);
 const cells = lib.toCells(entries);
@@ -167,4 +174,5 @@ if (!us || NOW - Date.parse(us.at) > 7 * DAY) {
 
 writeFileSync(pathJoin(OUT, 'index.json'), JSON.stringify({ made: new Date(NOW).toISOString(), stations: entries.length, cells: [...cells.keys()].sort(), us, sources }, null, 1));
 console.log(`${entries.length} stations in ${cells.size} cells`);
-if (!Object.values(sources).some((s) => s.ok)) { console.error('every source failed'); process.exit(1); }
+// Tells the workflow to try again on another machine (.github/workflows/stations.yml).
+if (missed().length || !us) { console.error(`not reached: ${missed().join(', ')}${us ? '' : ' US lists'}`); process.exitCode = 3; }
