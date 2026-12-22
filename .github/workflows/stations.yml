@@ -68,6 +68,14 @@ jobs:
       # keeps the stations' readings coming.
       - name: List the cameras
         continue-on-error: true
+        # Free keys of the provinces' road services; a province whose key is not set is passed over.
+        env:
+          KEY_511_ON: ${{ secrets.KEY_511_ON }}
+          KEY_511_AB: ${{ secrets.KEY_511_AB }}
+          KEY_511_MB: ${{ secrets.KEY_511_MB }}
+          KEY_511_NB: ${{ secrets.KEY_511_NB }}
+          KEY_511_NL: ${{ secrets.KEY_511_NL }}
+          KEY_511_YT: ${{ secrets.KEY_511_YT }}
         run: node tools/cameras/relay.mjs ../data
       # Only main publishes: a run started by hand on another branch is a trial.
       - name: Replace the branch

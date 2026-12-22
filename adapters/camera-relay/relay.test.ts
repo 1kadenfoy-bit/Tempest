@@ -18,6 +18,14 @@ describe('copied cameras', () => {
     expect(v!.views.map((x) => x.link)).toEqual(Array(2).fill('https://wsdot.com/travel/real-time/map/'));
   });
 
+  it('asks Japan’s cameras for the newest picture by its time there, then the ones before it', () => {
+    const [p] = parseCell({ places: [['30601', 'jp-volcanoes', 'Asamayama from Onioshi', 36.4417, 138.5367, 1345, '', '', [['https://www.data.jma.go.jp/vois/data/obs/camera/306_820078B4/TIME.jpg', '', '']]]] });
+    const url = p!.views[0]!.imageUrl;
+    expect(typeof url === 'function' && url(new Date('2026-12-22T23:14:36Z')).slice(0, 2)).toEqual([
+      'https://www.data.jma.go.jp/vois/data/obs/camera/306_820078B4/20261223081200.jpg', 'https://www.data.jma.go.jp/vois/data/obs/camera/306_820078B4/20261223081000.jpg',
+    ]);
+  });
+
   it('leaves out unknown sources, unsafe addresses and broken rows', () => {
     const bad = [...BRUNNEN.slice(0, 7), 'javascript:alert(1)', [['http://plain.example/a.jpg', '', '']]];
     expect(parseCell({ places: [['1', 'who', 'A', 1, 1, null, '', '', [['https://a.example/1.jpg', '', '']]], bad, null, 'x'] })).toEqual([]);

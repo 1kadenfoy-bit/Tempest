@@ -59,6 +59,7 @@ the old wording moves to "Changed".
 
 21. (Dec 22) **Clouds is a layer of its own, and a forecast:** it shows where the clouds are, what kind, how thick and how big, for the hour on the scrubber, in 2D and 3D. Its card has a bar chart like the other layers' (the share of the sky covered, split into low, middle and high, with the hours the pin is in cloud), the cloud heights through time, a side view through the pin and the list of clouds. The map panel's Clouds switch draws the same clouds over any layer.
 22. (Dec 22) **However cloudy it is, the ground can still be seen.** A See-through button beside the map fades the clouds to a faint veil with their edges drawn; another tap brings them back. It is remembered. Solid clouds always let a little of the ground through.
+23. (Dec 22) **Cameras in all of Canada, and in Kyrgyzstan, Japan and the whole Alps too.** Wherever a source gives its pictures openly; where a province asks for a free key, Kaden signs up for it.
 
 ## Changed
 

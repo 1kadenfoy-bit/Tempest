@@ -3,8 +3,12 @@
 // small files the app reads (Kaden, Dec 22, 2026: cameras "should cover the
 // same area as weather stations"). The lists are up to 12 MB each and some
 // servers let no web page read them. It copies no picture: the app shows each
-// one from its source's own address. No server, no key. Runs with the station
-// helper (.github/workflows/stations.yml), on the same branch "station-data".
+// one from its source's own address. No server. Runs with the station helper
+// (.github/workflows/stations.yml), on the same branch "station-data".
+//
+// Six provinces' road services give their list only with a free key of the
+// owner's. The keys are the repository's secrets, handed over as KEY_511_ON and
+// so on; a province without its key is passed over. No key is ever written out.
 //
 //   node tools/cameras/relay.mjs <folder> [source …]
 //
@@ -25,17 +29,30 @@ const NOW = Date.now();
 const EVERY = 20 * 3_600_000;
 const HEADERS = { 'user-agent': 'tempest-camera-relay' };
 
-async function get(url) {
+async function get(url, as = 'json') {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(60_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
+      return await res[as]();
     } catch (e) {
       if (attempt >= 3) throw new Error(`${url.split('?')[0]}: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`, { cause: e });
       await new Promise((r) => setTimeout(r, attempt * 2000));
     }
   }
+}
+
+/** Several pages, a few at a time: address to text. One that fails is missing; when most do, the source has failed. */
+async function pagesAt(urls) {
+  const queue = [...urls], pages = new Map();
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (queue.length) {
+      const url = queue.shift();
+      try { pages.set(url, await get(url, 'text')); } catch { /* missing */ }
+    }
+  }));
+  if (pages.size < urls.length / 2) throw new Error(`only ${pages.size} of ${urls.length} pages answered`);
+  return pages;
 }
 
 /** Every row of an ArcGIS layer, a page at a time. */
@@ -53,10 +70,29 @@ async function layer(url) {
 
 const AGOL = 'https://services.arcgis.com', AGOL1 = 'https://services1.arcgis.com', AGOL2 = 'https://services2.arcgis.com';
 const HOUR = 3_600_000;
+
+/** A province's road service, with its key. */
+const service511 = (host, key, least) => ({ least, key, ask: async () => lib.roads511(await get(`https://${host}/api/v2/get/cameras?key=${encodeURIComponent(process.env[key])}&format=json`)) });
+
+let openDataHub;
+/** South Tyrol's Open Data Hub, asked once for the two sources read from it. */
+const alps = () => (openDataHub ??= get('https://tourism.api.opendatahub.com/v1/WebcamInfo?pagenumber=1&pagesize=5000&active=true&fields=Id,Source,Active,LicenseInfo,GpsInfo,Detail.de.Title,Detail.en.Title,Detail.it.Title,ImageGallery,ContactInfos.de.Url'));
+
+const MLIT = 'https://www.road-info-prvs.mlit.go.jp/roadinfo/';
+/** Japan's highway cameras: the ministry's map page names the folder of its newest lists, one per region (81 to 90). */
+async function japanRoads() {
+  const folder = /backup\/\d+\/\w+\//.exec(await get(`${MLIT}pc/pcTop_00_0.html`, 'text'))?.[0];
+  if (!folder) throw new Error('its page names no list');
+  const regions = await Promise.all(Array.from({ length: 10 }, (_, i) => get(`${MLIT}${folder}ImageList/${81 + i}.json`)));
+  return regions.flatMap(lib.japanRoads);
+}
+
 /**
  * Each source: how to ask for its cameras, and the fewest a good answer has.
  * `check`: its list also names cameras that are gone or switched off, so each
  * picture's age is asked for (not the picture), and older ones are left out.
+ * `blank`: the size of the picture that says there is none just now.
+ * `key`: the name of the key it needs.
  */
 const SOURCES = {
   'ca-highways': { least: 2000, ask: async () => (await Promise.all(Array.from({ length: 12 }, (_, i) => get(`https://cwwp2.dot.ca.gov/data/d${i + 1}/cctv/cctvStatusD${String(i + 1).padStart(2, '0')}.json`)))).flatMap(lib.caltrans) },
@@ -76,11 +112,40 @@ const SOURCES = {
   'noaa-buoys': { least: 20, ask: async () => lib.buoys(await get('https://www.ndbc.noaa.gov/buoycams.php')) },
   'us-parks': { least: 10, ask: async () => lib.parks(await layer(`${AGOL1}/fBc8EJBxQRMcHlei/arcgis/rest/services/Air_Quality_Monitoring_Map_WFL1/FeatureServer/9`)) },
   'foto-webcam': { least: 150, ask: async () => lib.fotoWebcam(await get('https://www.foto-webcam.eu/webcam/include/metadata.php')) },
+  'sk-highways': { least: 40, ask: async () => lib.saskatchewan(await layer(`${AGOL}/wjcPoefzjpzCgffS/ArcGIS/rest/services/Saskatchewan_Highway_Hotline/FeatureServer/0`)) },
+  'ns-highways': { least: 30, check: 6 * HOUR, ask: async () => lib.novaScotia() },
+  'on-511': service511('511on.ca', 'KEY_511_ON', 300),
+  'ab-511': service511('511.alberta.ca', 'KEY_511_AB', 100),
+  'mb-511': service511('www.manitoba511.ca', 'KEY_511_MB', 20),
+  'nb-511': service511('511.gnb.ca', 'KEY_511_NB', 20),
+  'nl-511': service511('511nl.ca', 'KEY_511_NL', 10),
+  'yt-511': service511('511yukon.ca', 'KEY_511_YT', 5),
+  vancouver: {
+    least: 300, check: 24 * HOUR, ask: async () => {
+      const rows = await get('https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/web-cam-url-links/exports/json');
+      return lib.vancouver(rows, await pagesAt([...new Set(rows.map((r) => r.url).filter((u) => /^https:\/\/trafficcams\.vancouver\.ca\//.test(u)))]));
+    },
+  },
+  feratel: { least: 600, check: 24 * HOUR, blank: 44732, ask: async () => lib.feratel(await alps()) },
+  dolomites: { least: 60, check: 24 * HOUR, blank: 44732, ask: async () => lib.dolomites(await alps()) },
+  slovenia: { least: 3, check: 24 * HOUR, ask: async () => lib.slovenia() },
+  // Its page says itself which cameras are running.
+  kyrgyzstan: { least: 10, ask: async () => lib.kyrgyzstan(await get('https://kg.camera/en', 'text')) },
+  'jp-volcanoes': { least: 50, ask: async () => lib.japanVolcanoes(await pagesAt(lib.VOLCANO_PAGES)) },
+  'jp-highways': { least: 1500, ask: japanRoads },
   mexico: { least: 4, check: 24 * HOUR, ask: async () => lib.mexico() },
 };
 
+/** Asks for a picture's age and size: some servers answer only a request for the picture itself, which is let go once its headers are in. */
+async function headers(url) {
+  const ask = (method) => fetch(url, { method, headers: HEADERS, signal: AbortSignal.timeout(15_000) });
+  let res = await ask('HEAD');
+  if (res.status === 405) { res = await ask('GET'); await res.body?.cancel(); }
+  return res;
+}
+
 /** The addresses among `places` without a picture newer than `maxAge`. A server that does not answer says nothing about its camera. */
-async function deadAmong(places, maxAge) {
+async function deadAmong(places, maxAge, blank) {
   const queue = places.flatMap((p) => p[8].map((q) => q[0]));
   const dead = new Set();
   let answered = 0;
@@ -89,11 +154,11 @@ async function deadAmong(places, maxAge) {
     while (queue.length) {
       const url = queue.shift();
       try {
-        const res = await fetch(url, { method: 'HEAD', headers: HEADERS, signal: AbortSignal.timeout(15_000) });
+        const res = await headers(url);
         if (res.status >= 500) continue;
         answered++;
         const at = Date.parse(res.headers.get('last-modified') ?? '');
-        if (!res.ok || (at && NOW - at > maxAge)) dead.add(url);
+        if (!res.ok || (at && NOW - at > maxAge) || (blank && Number(res.headers.get('content-length')) === blank)) dead.add(url);
       } catch { /* no answer */ }
     }
   }));
@@ -110,11 +175,12 @@ const sources = {}, lists = new Map();
 await Promise.all(Object.entries(SOURCES).map(async ([id, s]) => {
   const last = before.sources[id];
   lists.set(id, held.get(id) ?? []);
+  if (s.key && !process.env[s.key]) { if (last) sources[id] = last; console.log(id, `no ${s.key}: passed over`); return; }
   if (ONLY.length ? !ONLY.includes(id) : last?.ok && NOW - Date.parse(last.at) < EVERY) { if (last) sources[id] = last; return; }
   const t = Date.now();
   try {
     let got = lib.places(id, await s.ask());
-    if (s.check) got = lib.without(got, await deadAmong(got, s.check));
+    if (s.check) got = lib.without(got, await deadAmong(got, s.check, s.blank));
     const pictures = got.reduce((n, p) => n + p[8].length, 0);
     if (pictures < s.least) throw new Error(`only ${pictures} pictures`);
     lists.set(id, got);
