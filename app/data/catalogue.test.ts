@@ -47,10 +47,11 @@ describe('the source catalogue', () => {
     for (const id of ['eccc-radar', 'esa-worldcover']) expect(area(id), id).toBe('Canada and the United States');
     for (const id of ['eccc-alerts', 'eccc-swob', 'avcan-weather', 'eccc-aqhi', 'eccc-hrdpa', 'avalanche-canada', 'avalanche-canada-min', 'avalanche-canada-ates']) expect(area(id), id).toBe('Canada');
     for (const id of ['bc-wildfire', 'bc-geonames', 'bc-terrain-zones']) expect(area(id), id).toBe('British Columbia');
-    for (const id of ['openmeteo-maps', 'openmeteo-api', 'openmeteo-air', 'mapterhorn', 'protomaps-hosted', 'sentinel-2-cloudless']) expect(area(id), id).toBe('The world');
+    for (const id of ['openmeteo-maps', 'openmeteo-api', 'openmeteo-air', 'mapterhorn', 'protomaps-hosted', 'sentinel-2-cloudless', 'openskimap']) expect(area(id), id).toBe('The world');
     // The satellite picture covers the world since Dec 22 2026 (Kaden: "they only display over bc").
-    // The hosted map joined in globe task 5 (Maps rule 25); ESA WorldCover's tree cover on Dec 21 2026, for the avalanche bands (Kaden chose "Build, bands fixed").
-    expect(OTHER_SOURCES.length).toBe(6);
+    // The hosted map joined in globe task 5 (Maps rule 25); ESA WorldCover's tree cover on Dec 21 2026, for the avalanche bands (Kaden chose "Build, bands fixed");
+    // OpenSkiMap on Dec 22 2026, for the ski resorts (Kaden: "For ski resort I pick A").
+    expect(OTHER_SOURCES.length).toBe(7);
   });
 
   it('reads the models’ outlines from the starter library', () => {
