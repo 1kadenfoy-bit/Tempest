@@ -38,7 +38,7 @@ the old wording moves to "Changed".
 
 11. The Map panel has three parts. View: a 2D | 3D switch. Ground, on the Routes layer only: Terrain or Satellite (one at a time). Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. 3D animations: day/night sync, 3D buildings, clouds. (Nov 22, 2026; Dec 22)
 12. Day and night with shadows: the sun lights the terrain and the map darkens at night, following the time scrubber. (Nov 20, 2026; the cast shadows are done, see rule 20)
-13. The rain/snow line and freezing line hold still when zooming, like contour lines (built Dec 22: Weather rule 17). (Nov 20, 2026)
+13. The rain/snow line and freezing line hold still when zooming, like contour lines (built Dec 22: Weather rule 14). (Nov 20, 2026)
 39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on the Routes layer only, the one layer that shows it. (Dec 22, 2026)
 40. Regional and municipal boundaries are easy to see on every layer: regional ones a heavier long dash and dot, municipal ones a thinner short dash, both neutral, with a soft edge. (Dec 22, 2026)
 41. 3D buildings show from well further out (about zoom 11.5; they began at 14), drawn taller while far away and at their true height close in. (Dec 22, 2026)

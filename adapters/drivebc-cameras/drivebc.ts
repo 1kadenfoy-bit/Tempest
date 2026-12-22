@@ -61,6 +61,8 @@ const plain = (s: string): string => s.replace(/<[^>]*>/g, '').replace(/&amp;/g,
 const placeName = (s: string): string => s.replace(/(\s+-)?\s+([NS]?[EW]|[NS]|(north|south|east|west)bound)$/i, '');
 const https = (s: string): string => (/^https?:\/\//.test(s) ? s.replace(/^http:/, 'https:') : '');
 
+const NOTE = 'Newest pictures, each stamped with when it was taken. A black one with a red bar has no current picture';
+
 /** The camera sites in the list, each with its views in the list's order. Rows without a place or a picture are left out. */
 export function parseCameras(csv: string): CameraSite[] {
   const [head, ...rows] = csvRows(csv);
@@ -74,7 +76,7 @@ export function parseCameras(csv: string): CameraSite[] {
     const key = `${source.id}:${get('cam_group') || id}`;
     let site = sites.get(key);
     if (!site) {
-      site = { id: key, name: placeName(get('camName')) || `Camera ${id}`, sourceId: source.id, lat, lon, elevation: num(get('elevation')), views: [] };
+      site = { id: key, name: placeName(get('camName')) || `Camera ${id}`, sourceId: source.id, lat, lon, elevation: num(get('elevation')), owner: source.publisher, note: NOTE, attribution: source.attribution, views: [] };
       sites.set(key, site);
     }
     site.views.push({

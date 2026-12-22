@@ -23,6 +23,11 @@ async function stub(context: BrowserContext) {
     if (url.includes(`/${SOUTH}.jpg`)) return r.fulfill({ status: 404 });
     return r.fulfill({ status: 200, contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO });
   });
+  // The resorts' pictures, from whichever address each has.
+  await context.route(/player\.brownrice\.com|relay\.ozolio\.com|g1\.ipcamlive\.com|secure\.skircr\.com/, (r) => {
+    asked.push(r.request().url());
+    return r.fulfill({ status: 200, contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO });
+  });
   return asked;
 }
 
@@ -50,21 +55,36 @@ test('cameras: switch on, a marker per place, tap one for its pictures', async (
   await page.keyboard.press('Escape');
   await expect(page.locator('.panel')).toHaveCount(0);
 
-  const whistler = page.getByRole('button', { name: 'Camera Whistler Village Gate' });
-  await expect(whistler).toBeVisible({ timeout: 30_000 });
+  // The highest first where they would touch: the resort's cameras, then the highway's.
+  await expect(page.getByRole('button', { name: 'Camera 7th Heaven' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Camera Duffey Lake Road' })).toBeVisible();
-  // The resort's marker is a link to its own camera page, and the app shows none of its pictures (Kaden, Dec 21, 2026).
-  const resort = page.getByRole('link', { name: 'Whistler Blackcomb live cameras' });
-  await expect(resort).toHaveAttribute('href', /^https:\/\/www\.whistlerblackcomb\.com\//);
-  await expect(resort).toHaveAttribute('target', '_blank');
   // Only the list so far: a picture is asked for when its camera is opened.
   expect(asked).toHaveLength(1);
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${SHOTS}/map.png` });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tempest.prefs.v1')!).cameras)).toBe(true);
 
-  // Its panel; the pin stays where it was.
+  // Closer in, each of the resort's cameras has its own marker, and a tap opens that camera's picture
+  // in the camera panel. Until Dec 22, 2026 the resort had one marker, a link to its website; changed
+  // because Kaden asked that day for "the normal camera window … a preview of the exact camera you clicked".
   const pinBefore = await page.locator('#place-text').textContent();
+  await jump(page, [-122.921, 50.085], 11.2);
+  for (const name of ['Whistler Peak', '7th Heaven', 'Rendezvous Lodge']) await expect(page.getByRole('button', { name: `Camera ${name}` })).toBeVisible();
+  await expect(page.locator('a.camera-marker')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/map-resort.png` });
+  await page.getByRole('button', { name: 'Camera Roundhouse Lodge' }).click();
+  const resort = page.getByRole('dialog', { name: 'Roundhouse Lodge' });
+  await expect(resort.locator('.panel-caption')).toHaveText('Whistler Blackcomb · 1,850 m');
+  await expect(resort.locator('.camera-view[data-picture="ready"]')).toHaveCount(1);
+  expect(asked.slice(1).map((u) => u.split('?')[0])).toEqual(['https://player.brownrice.com/snapshot/whistlerroundhouse']);
+  await expect(resort.locator('.camera-source')).toContainText('Picture from Whistler Blackcomb');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.panel')).toHaveCount(0);
+
+  // A highway camera's panel; the pin stays where it was.
+  await jump(page, [-122.95, 50.115], 13);
+  const whistler = page.getByRole('button', { name: 'Camera Whistler Village Gate' });
   await whistler.click();
   const panel = page.getByRole('dialog', { name: 'Whistler Village Gate' });
   await expect(panel.locator('.panel-caption')).toHaveText('DriveBC · 674 m');

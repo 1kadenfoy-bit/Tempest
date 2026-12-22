@@ -12,7 +12,7 @@ the old wording moves to "Changed".
 14. (Dec 21) **Station markers do not flash** when the map is moved or zoomed: those on screen stay while new ones load.
 15. (Dec 21) **The pin's value comes once.** A tapped spot never shows a value, then the loading wheel, then the same value.
 16. (Dec 21) A **weather station's window** also shows snow depth as a chart, humidity and visibility, and the times under every chart.
-17. (Dec 22) **Weather stations** are everywhere they exist in Canada, Ontario included, and stay on the map when it is zoomed out.
+14. (Dec 22) **Weather stations** are everywhere they exist in Canada, Ontario included, and stay on the map when it is zoomed out.
 
 ## Weather everywhere (the globe)
 
@@ -45,15 +45,17 @@ the old wording moves to "Changed".
 10. (Dec 20) **Four feels-like models**, picked with a button beside FEELS LIKE in the temperature card (the same window as the model menu; also in Layer settings): **Simple** (Environment Canada wind chill and humidex, as before; the default), **UTCI**, **IREQ** (ISO 11079, 10 °C and colder) and **HSDA** (the US Army's heat model, 10 to 50 °C). Every model shows **Feels like = Air + Wind + Humidity + Sky** at the pin. Outside a model's range the card says so instead of a number.
 11. (Dec 20) **IREQ and HSDA also show Standing, Walking and Active**: the clothing each needs (clo, with an outfit that gives it, and "What is clo?") in the cold, the sweat each loses (litres an hour) in the heat.
 12. (Dec 20) The feels-like under the big number and the chart's feels line follow the picked model. The map's feels-like colours stay the Simple model.
+13. (Dec 22) **A camera opens in the app.** Tapping a camera marker opens the normal camera window with a picture from the exact camera tapped, never a website. Each resort camera has its own marker.
 
 ## Lines on the map (Dec 22)
 
-17. (Dec 22) **The rain/snow line and the freezing line are like contour lines:** they stay where they are when zooming in and out, and they show on **every** layer while their map panel switch is on. The forecast behind them is read at fixed places about 25 km apart whatever the zoom, so close in a line can sit slightly off the edge of the map's finer colours.
+14. (Dec 22) **The rain/snow line and the freezing line are like contour lines:** they stay where they are when zooming in and out, and they show on **every** layer while their map panel switch is on. The forecast behind them is read at fixed places about 25 km apart whatever the zoom, so close in a line can sit slightly off the edge of the map's finer colours.
 
 ## Changed
 
-- The two lines showed on Temperature and Precipitation only, and moved with the zoom, until Dec 22, 2026 (rule 17).
+- The two lines showed on Temperature and Precipitation only, and moved with the zoom, until Dec 22, 2026 (rule 14).
 
+- A ski resort had one camera marker that opened the resort's page, for a few hours until Dec 22, 2026 (Kaden, rule 13).
 - Rule 6 said the colours came in six hard steps, until Dec 15, 2026 (Kaden, Round 6: a continuous gradient, rule 7).
 - The rain/snow threshold was a wet-bulb temperature of 0.5 °C (all snow at 0 °C, all rain at 1 °C), until Dec 16, 2026 (Kaden approved the Round 9 research proposal, rule 8).
 
