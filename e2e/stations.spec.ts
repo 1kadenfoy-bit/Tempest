@@ -158,6 +158,10 @@ test('weather stations: switch on, markers with measured values, tap one for its
   const heights = await panel.locator('canvas.station-chart').evaluateAll((cs) => cs.map((c) => Math.round(c.getBoundingClientRect().height)));
   expect(heights.length).toBeGreaterThanOrEqual(2);
   expect(new Set(heights).size).toBe(1);
+  // Kaden, Dec 21 2026: a snow depth chart, and the times under every chart.
+  const blocks = panel.locator('.station-chart-block');
+  expect(await blocks.evaluateAll((bs) => bs.every((b) => b.querySelectorAll('.grid-axis span').length >= 4))).toBe(true);
+  if (!LIVE) await expect(panel.locator('[data-chart="snow"] .station-chart-note')).toContainText('cm on the ground');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/station.png` });
   // Kaden's weather rule 1 (Dec 3): the panel stands on the bottom edge wherever

@@ -3,11 +3,11 @@
 // charts (Kaden, Dec 15 2026, Round 9 board "Weather station"). Values are
 // the station's readings, never smoothed; an empty stretch has no bar.
 import type { Station, StationObservation } from '../../core/stations/stations';
-import { distanceKm, isStale, timeline } from '../../core/stations/stations';
+import { distanceKm, hasValues, isStale, timeline } from '../../core/stations/stations';
 import { compass } from '../../core/wind/wind';
 import {
-  formatAgo, formatCm, formatCursorTime, formatDegrees, formatDistance, formatElevation, formatMm, formatSpeed,
-  formatMmNumber, formatTemp, unitLabel,
+  formatAgo, formatCm, formatCmNumber, formatCursorTime, formatDegrees, formatDistance, formatDistanceNumber, formatElevation, formatMm, formatSpeed,
+  formatMmNumber, formatPercent, formatTemp, unitLabel,
 } from '../../core/units/format';
 import { timeBins } from '../../core/time/bins';
 import { rampColor } from '../../core/color/ramp';
@@ -16,7 +16,7 @@ import { PRECIP_CUTOFF } from '../../core/precip/type';
 import type { Bars, Bin } from '../../layers/contract';
 import { temperatureRamp } from '../../layers/temperature/fill';
 import { windRamp } from '../../layers/wind/fill';
-import { canvasBox, el } from '../shell/dom';
+import { canvasBox, css, el } from '../shell/dom';
 import { drawBars } from '../shell/bars';
 import { axis } from '../shell/cards-grid';
 
@@ -47,6 +47,8 @@ export function valueTiles(o: StationObservation): HTMLElement {
   if (o.gust !== null) grid.append(fact('Gust', formatSpeed(o.gust)));
   if (o.precip1h !== null) grid.append(fact('Past hour', formatMm(o.precip1h)));
   if (o.snowDepth !== null) grid.append(fact('Snow depth', formatCm(o.snowDepth)));
+  if (o.humidity !== null) grid.append(fact('Humidity', formatPercent(o.humidity)));
+  if (o.visibility !== null) grid.append(fact('Visibility', formatDistance(o.visibility)));
   return grid;
 }
 
@@ -114,10 +116,10 @@ export function stationPanelBody(p: PanelInput): StationPanel {
       const newest = all.length ? Math.max(...all.map((o) => o.time.getTime())) : p.now.getTime();
       const end = new Date(Math.ceil(newest / H) * H);
       const line = all.filter((o) => o.time.getTime() > end.getTime() - CHART_HOURS * H);
-      const last = [...line].reverse().find((o) => o.airTemp !== null || o.windSpeed !== null || o.precip1h !== null || o.snowDepth !== null);
+      const last = [...line].reverse().find((o) => hasValues(o));
       if (last && (!p.latest || last.time.getTime() > p.latest.time.getTime())) renderLatest(last);
-      if (!line.some((o) => o.airTemp !== null || o.windSpeed !== null || o.gust !== null || o.precip1h !== null)) {
-        status.textContent = `No temperature, wind or precipitation readings in the past ${CHART_HOURS} hours.`;
+      if (!line.some(hasValues)) {
+        status.textContent = `No readings in the past ${CHART_HOURS} hours.`;
       } else {
         status.remove();
         chartGroup.append(stationCharts(line, new Date(end.getTime() - CHART_HOURS * H), end));
@@ -131,7 +133,7 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   };
 }
 
-/** Each of the three charts' height, the same for all three (Kaden, Dec 15 2026, Round 7). */
+/** Each chart's height, the same for all (Kaden, Dec 15 2026, Round 7). */
 const CHART_PX = 84;
 const BIN_HOURS = 3;
 
@@ -142,7 +144,10 @@ const rgb = ([r, g, b]: readonly number[]) => `rgb(${r},${g},${b})`;
  * Rounds 6–9): air as the Temperature layer's bars (low to high, tick =
  * average), wind as the Wind layer's (lull to gust, arrows where it blows),
  * the water that fell as the Precipitation layer's. One bar per 3 hours, from
- * the station's own hourly readings; an empty stretch has no bar.
+ * the station's own hourly readings; an empty stretch has no bar. Snow depth,
+ * humidity and visibility, and the times under every chart: Kaden, Dec 21
+ * 2026; no design shows them, so they are drawn as the others are, humidity
+ * and visibility in plain ink since no layer has a colour for them.
  */
 export function stationCharts(obs: StationObservation[], start: Date, end: Date): HTMLElement {
   const times = obs.map((o) => o.time);
@@ -154,7 +159,8 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     const head = el('div', 'station-chart-head');
     head.append(el('span', 'card-title', title), el('span', 'station-chart-note', note));
     // Every bar is measured, so none is drawn as past or bold: the time line sits before the window.
-    g.append(head, canvasBox('card-canvas station-chart', CHART_PX, (ctx, w, h) => drawBars(ctx, w, h, b, start, end, start, start)));
+    const before = new Date(start.getTime() - 1);
+    g.append(head, canvasBox('card-canvas station-chart', CHART_PX, (ctx, w, h) => drawBars(ctx, w, h, b, start, end, before, start)), axis(start, end, 0, 0));
     box.append(g);
   };
 
@@ -198,6 +204,29 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
   });
   if (precip.length) chart('precip', 'PRECIPITATION', `${unitLabel('rain')} of water in ${BIN_HOURS} h`, { bins: precip, min: 0, max: Math.max(BIN_HOURS, ...precip.map((b) => b.hi)) * 1.05, empty: `Nothing measured in ${CHART_HOURS} h` });
 
-  box.append(axis(start, end, 0, 0));
+  const depths = obs.flatMap((o) => (o.snowDepth === null ? [] : [o.snowDepth]));
+  const snow: Bin[] = bins.flatMap((b) => {
+    // Each bar is as high as the snow lay at its last reading.
+    const cm = b.idx.map((i) => obs[i]!.snowDepth).filter((v): v is number => v !== null).pop();
+    return cm === undefined ? [] : [{ start: b.start, end: b.end, lo: 0, hi: Math.max(0, cm), label: cm > 0 ? formatCmNumber(cm) : '', colorLo: precipColour('snow', 1), colorHi: precipColour('snow', 1) }];
+  });
+  if (snow.length) {
+    const change = Math.round(depths[depths.length - 1]! - depths[0]!);
+    const since = depths.length < 2 ? '' : change === 0 ? ' · no change' : ` · ${change > 0 ? '+' : '−'}${formatCm(Math.abs(change))}`;
+    chart('snow', 'SNOW DEPTH', `${unitLabel('snow')} on the ground${since}`, { bins: snow, min: 0, max: Math.max(10, ...snow.map((b) => b.hi)) * 1.05, empty: 'No snow on the ground' });
+  }
+
+  /** Low-to-high bars in plain ink, for what no layer has a colour ramp for. */
+  const plain = (of: (o: StationObservation) => number | null, label: (v: number) => string): Bin[] => bins.flatMap((b) => {
+    const v = b.idx.map((i) => of(obs[i]!)).filter((x): x is number => x !== null);
+    if (!v.length) return [];
+    const avg = v.reduce((a, x) => a + x, 0) / v.length;
+    return [{ start: b.start, end: b.end, lo: Math.min(...v), hi: Math.max(...v), avg, label: label(avg), colorLo: css('--ink-3'), colorHi: css('--ink-3') }];
+  });
+  const humidity = plain((o) => o.humidity, (v) => String(Math.round(v)));
+  if (humidity.length) chart('humidity', 'HUMIDITY', '% · low to high · tick = average', { bins: humidity, min: 0, max: 105 });
+  const sight = plain((o) => o.visibility, (v) => formatDistanceNumber(v));
+  if (sight.length) chart('visibility', 'VISIBILITY', `${unitLabel('distance')} · airports stop counting at ${formatDistanceNumber(10)} to ${formatDistance(24)}`, { bins: sight, min: 0, max: Math.max(10, ...sight.map((b) => b.hi)) * 1.05 });
+
   return box;
 }

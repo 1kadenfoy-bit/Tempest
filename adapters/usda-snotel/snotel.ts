@@ -3,7 +3,8 @@
 //
 // Checked Dec 21, 2026 (AWDB REST API, no key):
 // - Answers any page (Access-Control-Allow-Origin: *).
-// - GET /data?stationTriplets=<a>,<b>&elements=TOBS,SNWD,WSPDV,WSPDX,WDIRV&
+// - GET /data?stationTriplets=<a>,<b>&elements=TOBS,SNWD,WSPDV,WSPDX,WDIRV,
+//   RHUM,RHUMV&
 //   duration=HOURLY&beginDate=<day>&endDate=<day>: several stations in one
 //   answer. Values come in inches, °F and mph (`storedUnitCode`), converted here.
 // - Times are the station's own clock, a fixed number of hours from UTC
@@ -11,6 +12,8 @@
 //   that offset, comes from the station helper (adapters/station-relay).
 // - Precipitation is a running total for the season that jitters from hour to
 //   hour, so no hourly amount is shown.
+// - About 100 stations measure humidity (Dec 22, 2026): the hour's average
+//   (RHUMV) or the reading on the hour (RHUM).
 // - Public domain (US government work); some values are provisional.
 
 import type { Station, StationObservation } from '../../core/stations/stations';
@@ -28,7 +31,7 @@ export const source = {
   attribution: 'SNOTEL data from the USDA Natural Resources Conservation Service',
   link: 'https://www.nrcs.usda.gov/resources/data-and-reports/snow-and-water-interactive-map',
   kind: 'stations',
-  variables: ['air temperature', 'wind', 'gusts', 'snow depth'],
+  variables: ['air temperature', 'wind', 'gusts', 'snow depth', 'humidity'],
   area: US,
   time: { kind: 'observed', stepMinutes: 60 },
   gridKm: null,
@@ -53,15 +56,15 @@ export const networkId = (stationId: string) => stationId.slice(source.id.length
 export function dataUrl(stationIds: readonly string[], from: Date, now: Date): string {
   const day = (t: number) => new Date(t).toISOString().slice(0, 10);
   const p = new URLSearchParams({
-    stationTriplets: stationIds.map(networkId).join(','), elements: 'TOBS,SNWD,WSPDV,WSPDX,WDIRV', duration: 'HOURLY',
+    stationTriplets: stationIds.map(networkId).join(','), elements: 'TOBS,SNWD,WSPDV,WSPDX,WDIRV,RHUM,RHUMV', duration: 'HOURLY',
     beginDate: day(from.getTime() - 86_400_000), endDate: day(now.getTime() + 86_400_000),
   });
   return `${source.baseUrl}/data?${p}`;
 }
 
-type Field = 'airTemp' | 'snowDepth' | 'windSpeed' | 'gust' | 'windDir';
-const FIELDS: Record<string, Field> = { TOBS: 'airTemp', SNWD: 'snowDepth', WSPDV: 'windSpeed', WSPDX: 'gust', WDIRV: 'windDir' };
-const CONVERT: Record<string, (v: number) => number> = { degF: (v) => ((v - 32) * 5) / 9, in: (v) => v * 2.54, mph: (v) => v * 1.609344, degree: (v) => v };
+type Field = 'airTemp' | 'snowDepth' | 'windSpeed' | 'gust' | 'windDir' | 'humidity';
+const FIELDS: Record<string, Field> = { TOBS: 'airTemp', SNWD: 'snowDepth', WSPDV: 'windSpeed', WSPDX: 'gust', WDIRV: 'windDir', RHUM: 'humidity', RHUMV: 'humidity' };
+const CONVERT: Record<string, (v: number) => number> = { degF: (v) => ((v - 32) * 5) / 9, in: (v) => v * 2.54, mph: (v) => v * 1.609344, degree: (v) => v, pct: (v) => v };
 
 /** Every station's readings by station id, oldest first. */
 export function parseData(json: unknown, offsets: ReadonlyMap<string, number>): Map<string, StationObservation[]> {
@@ -79,7 +82,7 @@ export function parseData(json: unknown, offsets: ReadonlyMap<string, number>): 
       for (const v of d.values ?? []) {
         const t = Date.parse(`${String(v.date).replace(' ', 'T')}:00Z`) - offset * 3_600_000;
         if (Number.isNaN(t) || typeof v.value !== 'number') continue;
-        const o = byTime.get(t) ?? { time: new Date(t), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null };
+        const o = byTime.get(t) ?? { time: new Date(t), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, humidity: null, visibility: null };
         o[field] = convert(v.value);
         byTime.set(t, o);
       }

@@ -4,8 +4,9 @@
 // (tools/stations/relay.mjs runs it; adapters/station-relay/relay.ts reads it).
 //
 // A row is [minutes since 1970, air °C, wind km/h, wind from °, gust km/h,
-// precipitation in the past hour mm, snow depth cm]; what a station did not
-// measure is null, never zero.
+// precipitation in the past hour mm, snow depth cm, relative humidity %,
+// visibility km]; what a station did not measure is null, never zero. Rows
+// from before Dec 22, 2026 end at the snow depth.
 
 export const CELL_DEG = 5;
 /** Rows older than this are dropped, and a station with none left goes. */
@@ -22,13 +23,28 @@ const within = (v, lo, hi) => {
   return Number.isFinite(n) && n >= lo && n <= hi ? n : null;
 };
 
+/** Relative humidity from the air temperature and the dew point, for reports that carry only those (Magnus formula). */
+export function humidityFrom(air, dew) {
+  if (air === null || dew === null || dew > air + 0.5) return null;
+  const e = (t) => Math.exp((17.625 * t) / (243.04 + t));
+  return Math.min(100, (100 * e(dew)) / e(air));
+}
+
+/** An airport's visibility in km: statute miles, "10+" and "6+" (10 km or more) being the most it reports. */
+export function visibilityKm(miles) {
+  if (miles === '6+') return 10;
+  const n = within(String(miles ?? '').replace('+', ''), 0, 100);
+  return n === null ? null : n * 1.609344;
+}
+
 /** One row, checked; null when nothing in it was measured. */
-export function row(time, { air, wind, dir, gust, precip, snow }) {
+export function row(time, { air, wind, dir, gust, precip, snow, humidity, visibility }) {
   const min = Math.round(new Date(time).getTime() / 60_000);
   if (!Number.isFinite(min)) return null;
   const r = [
     min, round(within(air, -70, 60)), round(within(wind, 0, 400)), round(within(dir, 0, 360), 0),
     round(within(gust, 0, 450)), round(within(precip, 0, 200)), round(within(snow, 0, 1500), 0),
+    round(within(humidity, 0, 100), 0), round(within(visibility, 0, 200)),
   ];
   return r.slice(1).some((v) => v !== null) ? r : null;
 }
@@ -75,6 +91,8 @@ export function parseSwob(xml, src) {
       gust: num(0, 450, 'max_wnd_spd_10m_pst1hr', 'max_wnd_spd_pst1hr'),
       precip: num(0, 200, 'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr'),
       snow: num(0, 1500, 'snw_dpth', 'avg_snw_dpth_pst5mts'),
+      humidity: num(0, 100, 'rel_hum', 'avg_rel_hum_pst1hr') ?? humidityFrom(num(-70, 60, 'air_temp'), num(-80, 40, 'dwpt_temp')),
+      visibility: num(0, 200, 'vis', 'avg_vis_pst10mts'),
     }),
   };
 }
@@ -108,7 +126,7 @@ export function parseSlf(stations, measurements, src) {
     const e = byId.get(m.station_code);
     if (!e || !/T\d\d:00/.test(m.measure_date ?? '')) continue;
     const kmh = (v) => (typeof v === 'number' ? v * MS_KMH : null);
-    const r = row(m.measure_date, { air: m.TA_30MIN_MEAN, wind: kmh(m.VW_30MIN_MEAN), dir: m.DW_30MIN_MEAN, gust: kmh(m.VW_30MIN_MAX), snow: m.HS });
+    const r = row(m.measure_date, { air: m.TA_30MIN_MEAN, wind: kmh(m.VW_30MIN_MEAN), dir: m.DW_30MIN_MEAN, gust: kmh(m.VW_30MIN_MAX), snow: m.HS, humidity: m.RH_30MIN_MEAN });
     if (r) e.rows.push(r);
   }
   return [...byId.values()].filter((e) => e.rows.length);
@@ -132,7 +150,7 @@ export function parseMetars(csv, names, src) {
   const head = lines.findIndex((l) => l.startsWith('raw_text,'));
   if (head < 0) throw new Error('airport reports: no header line');
   const cols = csvLine(lines[head]);
-  const at = Object.fromEntries(['station_id', 'observation_time', 'latitude', 'longitude', 'temp_c', 'wind_dir_degrees', 'wind_speed_kt', 'wind_gust_kt', 'elevation_m'].map((c) => {
+  const at = Object.fromEntries(['station_id', 'observation_time', 'latitude', 'longitude', 'temp_c', 'dewpoint_c', 'visibility_statute_mi', 'wind_dir_degrees', 'wind_speed_kt', 'wind_gust_kt', 'elevation_m'].map((c) => {
     const i = cols.indexOf(c);
     if (i < 0) throw new Error(`airport reports: no column ${c}`);
     return [c, i];
@@ -146,7 +164,8 @@ export function parseMetars(csv, names, src) {
     if (!id || lat === null || lon === null || readElsewhere(id)) continue;
     // A variable wind ("VRB") has no direction; the file gives it as 0, as it does calm.
     const dir = Number(v[at.wind_dir_degrees]);
-    const r = row(v[at.observation_time], { air: v[at.temp_c], wind: kmh(v[at.wind_speed_kt]), dir: dir > 0 ? dir : null, gust: kmh(v[at.wind_gust_kt]) });
+    const r = row(v[at.observation_time], { air: v[at.temp_c], wind: kmh(v[at.wind_speed_kt]), dir: dir > 0 ? dir : null, gust: kmh(v[at.wind_gust_kt]),
+      humidity: humidityFrom(within(v[at.temp_c], -70, 60), within(v[at.dewpoint_c], -80, 40)), visibility: visibilityKm(v[at.visibility_statute_mi]) });
     if (!r) continue;
     const had = out.get(id);
     if (had && had.rows[0][0] >= r[0]) continue;

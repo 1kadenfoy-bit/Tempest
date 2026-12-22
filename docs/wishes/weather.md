@@ -11,6 +11,7 @@ the old wording moves to "Changed".
 13. (Dec 21) **Weather stations** come from as many networks as possible, in Canada and worldwide, including those that need the helper job on GitHub.
 14. (Dec 21) **Station markers do not flash** when the map is moved or zoomed: those on screen stay while new ones load.
 15. (Dec 21) **The pin's value comes once.** A tapped spot never shows a value, then the loading wheel, then the same value.
+16. (Dec 21) A **weather station's window** also shows snow depth as a chart, humidity and visibility, and the times under every chart.
 
 ## Weather everywhere (the globe)
 

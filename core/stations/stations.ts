@@ -39,6 +39,10 @@ export interface StationObservation {
   precip1h: number | null;
   /** cm on the ground. */
   snowDepth: number | null;
+  /** Relative humidity, %. */
+  humidity: number | null;
+  /** How far one can see, km. Airports report it only up to a limit (10 to 24 km). */
+  visibility: number | null;
 }
 
 /** A station with its newest reading (null when none came back). */
@@ -65,7 +69,7 @@ export function newest(observations: readonly StationObservation[]): StationObse
 }
 
 export function hasValues(o: StationObservation): boolean {
-  return o.airTemp !== null || o.windSpeed !== null || o.windDir !== null || o.gust !== null || o.precip1h !== null || o.snowDepth !== null;
+  return o.airTemp !== null || o.windSpeed !== null || o.windDir !== null || o.gust !== null || o.precip1h !== null || o.snowDepth !== null || o.humidity !== null || o.visibility !== null;
 }
 
 /** Oldest first, one reading per time (the later in the list wins), for charts. */
