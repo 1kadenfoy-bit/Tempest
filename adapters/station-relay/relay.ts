@@ -11,7 +11,10 @@
 // - cells/<west>_<south>.json (5° cells): { notices[], stations[] }, each
 //   station { id, src, name, by, lat, lon, elev, n?, rows[] } with `n` its
 //   notice, and each row [minutes since 1970, air °C, wind km/h, wind from °,
-//   gust km/h, precipitation in the past hour mm, snow depth cm], the past 50 h.
+//   gust km/h, precipitation in the past hour mm, snow depth cm, relative
+//   humidity %, visibility km], the past 50 h. The last two came on Dec 22:
+//   older rows are shorter. Humidity is worked out from the dew point where a
+//   report carries only that (airports, BC snow stations).
 // - us/<west>_<south>.json: the US station lists, for adapters/nws-stations and
 //   adapters/usda-snotel, which ask for the readings themselves.
 //
@@ -46,7 +49,7 @@ export const sources: readonly RelaySource[] = [
   {
     ...shared, id: 'bc-snow', name: 'BC automated snow weather stations', publisher: 'the station helper', area: BC,
     provides: 'Measured temperature, precipitation and snow depth at high, remote sites in BC',
-    variables: ['air temperature', 'precipitation', 'snow depth'],
+    variables: ['air temperature', 'precipitation', 'snow depth', 'humidity'],
     licence: 'Open Government Licence – British Columbia',
     attribution: 'Contains information licensed under the Open Government Licence – British Columbia (automated snow weather stations)',
     link: 'https://catalogue.data.gov.bc.ca/dataset/current-season-automated-snow-weather-station-data',
@@ -60,27 +63,27 @@ export const sources: readonly RelaySource[] = [
   {
     ...shared, id: 'bc-highways', name: 'BC highway weather stations', publisher: 'the station helper', area: BC,
     provides: 'Measured temperature, wind, precipitation and snow depth beside BC’s highways and avalanche paths',
-    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth'],
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth', 'humidity'],
     licence: PARTNER_LICENCE,
     attribution: 'Observational data provided by the Government of British Columbia: Ministry of Transportation and Infrastructure (BC-TRAN)', link: DATAMART,
   },
   {
     ...shared, id: 'bc-other', name: 'Rio Tinto and Capital Regional District stations', publisher: 'the station helper', area: BC,
     provides: 'Measured weather around the Nechako reservoir and Greater Victoria',
-    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth'],
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth', 'humidity'],
     licence: PARTNER_LICENCE, attribution: 'Observational data provided by Rio Tinto Inc. and the Capital Regional District (CRD)', link: DATAMART,
   },
   {
     ...shared, id: 'alberta', name: 'Alberta wildfire and agriculture stations', publisher: 'the station helper', area: ALBERTA,
     provides: 'Measured temperature, wind and precipitation at Alberta’s fire lookouts and farm stations',
-    variables: ['air temperature', 'wind', 'gusts', 'precipitation'],
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity'],
     licence: PARTNER_LICENCE,
     attribution: 'Observational data provided by the Government of Alberta: Forestry and Parks (AB-MFP), Agriculture and Irrigation (AB-MAI)', link: DATAMART,
   },
   {
     ...shared, id: 'slf', name: 'SLF avalanche stations (IMIS)', publisher: 'the station helper', area: SWITZERLAND,
     provides: 'Measured temperature, wind and snow depth high in the Swiss Alps',
-    variables: ['air temperature', 'wind', 'gusts', 'snow depth'],
+    variables: ['air temperature', 'wind', 'gusts', 'snow depth', 'humidity'],
     licence: 'CC BY 4.0', attribution: 'WSL Institute for Snow and Avalanche Research SLF', link: 'https://www.slf.ch',
   },
   airports,
@@ -114,7 +117,7 @@ function observation(r: unknown): StationObservation[] {
   if (!Array.isArray(r) || num(r[0]) === null) return [];
   return [{
     time: new Date(num(r[0])! * 60_000), airTemp: num(r[1]), windSpeed: num(r[2]), windDir: num(r[3]),
-    gust: num(r[4]), precip1h: num(r[5]), snowDepth: num(r[6]),
+    gust: num(r[4]), precip1h: num(r[5]), snowDepth: num(r[6]), humidity: num(r[7]), visibility: num(r[8]),
   }];
 }
 

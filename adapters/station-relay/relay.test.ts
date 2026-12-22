@@ -10,7 +10,8 @@ describe('the station helper’s files', () => {
     const july = list.find((s) => s.station.name === 'July Mountain')!;
     expect(july.station).toMatchObject({ id: 'bc-snow:BC-ENV-ASW_1C45P', provider: 'BC-ENV', sourceId: 'bc-snow', elevation: 1860 });
     expect(july.station.attribution).toMatch(/Ministry of Environment.*All rights reserved$/);
-    expect(july.latest).toEqual({ time: new Date('2026-12-21T21:00:00Z'), airTemp: -10, windSpeed: null, windDir: null, gust: null, precip1h: 0, snowDepth: 115 });
+    // Kaden, Dec 21 2026 ("add humidity, visibility"): a reading carries both; rows from before then have neither.
+    expect(july.latest).toEqual({ time: new Date('2026-12-21T21:00:00Z'), airTemp: -10, windSpeed: null, windDir: null, gust: null, precip1h: 0, snowDepth: 115, humidity: null, visibility: null });
   });
 
   it('reads Swiss avalanche stations, credited to SLF', () => {

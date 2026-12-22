@@ -14,7 +14,7 @@ export const source = {
   attribution: 'Airport reports from the Aviation Weather Center (NOAA / National Weather Service)',
   link: 'https://aviationweather.gov',
   kind: 'stations',
-  variables: ['air temperature', 'wind', 'gusts'],
+  variables: ['air temperature', 'wind', 'gusts', 'humidity', 'visibility'],
   area: WORLD,
   time: { kind: 'observed', stepMinutes: 60 },
   gridKm: null,

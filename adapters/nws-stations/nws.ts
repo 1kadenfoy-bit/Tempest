@@ -30,7 +30,7 @@ export const source = {
   attribution: 'Weather station data from NOAA / National Weather Service',
   link: 'https://www.weather.gov/documentation/services-web-api',
   kind: 'stations',
-  variables: ['air temperature', 'wind', 'gusts', 'precipitation'],
+  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity', 'visibility'],
   area: US,
   time: { kind: 'observed', stepMinutes: 60 },
   gridKm: null,
@@ -57,6 +57,8 @@ function value(v: unknown, unit: string): number | null {
   return typeof q?.value === 'number' && Number.isFinite(q.value) && q.unitCode === `wmoUnit:${unit}` ? q.value : null;
 }
 
+const km = (m: number | null): number | null => (m === null ? null : m / 1000);
+
 export function parseObservation(feature: unknown): StationObservation | null {
   const p = ((feature as { properties?: unknown } | null)?.properties ?? {}) as Obj;
   const time = new Date(String(p.timestamp ?? ''));
@@ -69,6 +71,8 @@ export function parseObservation(feature: unknown): StationObservation | null {
     gust: value(p.windGust, 'km_h-1'),
     precip1h: value(p.precipitationLastHour, 'mm'),
     snowDepth: null,
+    humidity: value(p.relativeHumidity, 'percent'),
+    visibility: km(value(p.visibility, 'm')),
   };
 }
 
