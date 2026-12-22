@@ -42,7 +42,7 @@ import { addTerrain } from './map/terrain';
 import { setupThreeD } from './map/three-d';
 import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolourMap, setupMapControls, showMapFor } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
-import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, windGroundLayer, windLayer } from './weather/fills';
+import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
 import { hydrateIcons } from './shell/icons';
 import { applyInsetOverride } from './shell/insets';
@@ -191,7 +191,7 @@ Object.assign(app, {
   scheduleDetails, renderDetails,
   refreshSummary, loadSummarySeries, summaryWants,
   rebuildTimeline, loadRun, loadSeries, loadPinGround,
-  updateFills,
+  updateFills, warmLayers,
   loadRadarFrames, scheduleRadarPin, setFrameSteps,
 });
 

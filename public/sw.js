@@ -18,6 +18,20 @@ const CACHE = `tempest-app-${VERSION}`;
 const SAVED = 'tempest-saved-v1';
 // Hosts whose files saved areas keep (app/map/terrain-source.ts, app/map/style.ts).
 const SAVED_HOSTS = new Set(['tiles.mapterhorn.com', 'protomaps.github.io']);
+// The same files for places only looked at, so going back there downloads
+// nothing: the newest SEEN_MOST of them (about 70 MB of terrain). They do not
+// change once published. Apart from the saved areas' own copies, which stay until deleted.
+const SEEN = 'tempest-seen-v1';
+const SEEN_MOST = 1500;
+let seenAdded = 0;
+async function keepSeen(url, res) {
+  const cache = await caches.open(SEEN);
+  await cache.put(url, res);
+  // Counting takes a moment, so only now and then; the oldest come first.
+  if (++seenAdded % 50 !== 1) return;
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - SEEN_MOST)).map((k) => cache.delete(k)));
+}
 // Files that are not built (no content hash) but the app reads at start: kept
 // with each version, refreshed when online.
 const INDEXES = ['tiles/basemap.json', 'ates/index.json', 'avalanche/treeline.json', 'places/places.json', 'places/trails.json'];
@@ -85,8 +99,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) {
     if (!SAVED_HOSTS.has(url.host)) return;
     event.respondWith((async () => {
-      const saved = await (await caches.open(SAVED)).match(req.url, { ignoreVary: true });
-      return saved ?? fetch(req);
+      for (const name of [SAVED, SEEN]) {
+        const kept = await (await caches.open(name)).match(req.url, { ignoreVary: true });
+        if (kept) return kept;
+      }
+      const res = await fetch(req);
+      // A saved area asks with 'force-cache' and keeps its own copy.
+      if (res.ok && req.cache === 'default') event.waitUntil(keepSeen(req.url, res.clone()).catch(() => undefined));
+      return res;
     })());
     return;
   }
