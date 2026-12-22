@@ -34,6 +34,7 @@ import { formatElevation } from '../../core/units/format';
 import { boxOfBounds, touches } from '../../core/sources/area';
 import * as eccc from '../../adapters/eccc-swob/swob';
 import * as avcan from '../../adapters/avcan-weather/stations';
+import * as madis from '../../adapters/noaa-madis/madis';
 import { stationNetworks } from './networks';
 import { openPanel } from '../shell/panel';
 import { CHART_HOURS, stationPanelBody } from './station-panel';
@@ -67,6 +68,11 @@ const AVCAN_NOTICE = 'Avalanche Canada makes no guarantee regarding the complete
 
 const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v12M8.5 21h7"/><circle cx="12" cy="7" r="2"/><path d="M7.8 2.8a6 6 0 0 0 0 8.4M16.2 2.8a6 6 0 0 1 0 8.4"/></svg>';
 const ARROW = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1 10 10 6 8 2 10z" fill="currentColor"/></svg>';
+
+/** A house: someone's own station (Kaden, Dec 22: "make their icon unique so I know it's less reliable"). */
+const HOUSE = '<svg class="station-house" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 22 11h-2.5v10.5h-15V11H2z"/></svg>';
+const NOTICES: Readonly<Record<string, string>> = { [avcan.source.id]: AVCAN_NOTICE, [madis.source.id]: madis.DISCLAIMER, [madis.home.id]: madis.DISCLAIMER };
+const isHome = (s: Station) => s.sourceId === madis.home.id;
 
 export interface StationsOptions {
   enabled: boolean;
@@ -177,7 +183,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     // The other networks, each as it answers, in the room between. The list's order decides who wins a place, not who answers first.
     const free = (list: readonly Station[], taken: readonly StationLatest[], km: number) =>
       list.filter((s) => inBox(s, box) && !taken.some((t) => samePlace(t.station, s, km)));
-    const choose = (list: readonly Station[], max: number) => spread(free(list, base, SAME_PLACE_KM), base.map((b) => b.station), project, GAP_PX, max, isShown);
+    const choose = (list: readonly Station[], max: number, taken: readonly Station[] = []) => spread(free(list, base, SAME_PLACE_KM), [...base.map((b) => b.station), ...taken], project, GAP_PX, max, isShown);
     const answers: StationLatest[][] = networks.map(() => []);
     await Promise.allSettled(others.map(async (n) => {
       answers[networks.indexOf(n)] = (await n.latest(box, now, choose)).filter((s) => s.latest);
@@ -215,7 +221,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     s.el.dataset.stale = String(stale);
     s.el.dataset.arrow = String(label?.arrow != null);
     const dot = s.el.querySelector<HTMLElement>('.station-dot')!;
-    dot.innerHTML = label?.arrow != null ? ARROW : '';
+    dot.innerHTML = `${isHome(station) ? HOUSE : ''}${label?.arrow != null ? ARROW : ''}`;
     if (label?.arrow != null) dot.dataset.arrow = String(label.arrow);
     else delete dot.dataset.arrow;
     turnArrow(dot);
@@ -223,12 +229,12 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     value.textContent = label?.text ?? '';
     value.hidden = !label;
     const elev = station.elevation !== null ? `, ${formatElevation(station.elevation)}` : '';
-    s.el.setAttribute('aria-label', `Weather station ${station.name}${elev}${label ? `, ${label.spoken}` : ''}${stale && latest ? ', older reading' : ''}`);
+    s.el.setAttribute('aria-label', `${isHome(station) ? 'Home weather station' : 'Weather station'} ${station.name}${elev}${label ? `, ${label.spoken}` : ''}${stale && latest ? ', older reading' : ''}`);
   }
 
   /** Arrows point over the ground: a turned map turns them with it. */
   function turnArrow(dot: HTMLElement) {
-    const svg = dot.querySelector<SVGElement>('svg');
+    const svg = dot.querySelector<SVGElement>('svg:not(.station-house)');
     if (svg && dot.dataset.arrow) svg.style.transform = `rotate(${Math.round(Number(dot.dataset.arrow) - map.getBearing())}deg)`;
   }
 
@@ -258,6 +264,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
         // Its panel stands on the bottom edge with the screen's full height, wherever the marker is (Kaden, Dec 3).
         el.dataset.panelAnchor = 'bottom';
         el.dataset.station = data.station.id;
+        el.dataset.home = String(isHome(data.station));
         el.innerHTML = '<span class="station-dot"></span><span class="station-value"></span>';
         el.addEventListener('click', (e) => { e.stopPropagation(); open(s!); });
         const marker = new maplibregl.Marker({ element: el, anchor: 'center', opacityWhenCovered: 0 }).setLngLat([data.station.lon, data.station.lat]).addTo(map);
@@ -286,7 +293,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const { station, latest } = s.data;
     const now = new Date();
     const isAvcan = station.sourceId === avcan.source.id;
-    const panel = stationPanelBody({ station, latest, pin: opts.pin(), now, notice: isAvcan ? AVCAN_NOTICE : undefined });
+    const panel = stationPanelBody({ station, latest, pin: opts.pin(), now, notice: NOTICES[station.sourceId], home: isHome(station) });
     openPanel({
       origin: s.el,
       icon: ICON,

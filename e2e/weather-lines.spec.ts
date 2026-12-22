@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, pickLayer, test } from './fixtures';
 import { HOME, YOU, jump, settled } from './readings';
 
-// The freezing line and the rain/snow line (Kaden, Dec 22 2026; Weather rule 14):
+// The freezing line and the rain/snow line (Kaden, Dec 22 2026; Weather rule 20):
 // shown on every layer, and still when the map zooms, like a contour line.
 // The profiles are made here, not recorded: a freezing level near 1,100 m that
 // varies over a few kilometres, as it does between valleys and ridges, so a line

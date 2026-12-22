@@ -1,6 +1,6 @@
 // The camera panel: the newest picture from each camera at a site, as issued,
 // with which way it looks. Built from the grow panel; no v8 design.
-import { freshUrl, looking, type CameraSite, type CameraView } from '../../core/cameras/cameras';
+import { looking, pictureUrls, type CameraSite, type CameraView } from '../../core/cameras/cameras';
 import { distanceKm } from '../../core/stations/stations';
 import { formatDistance } from '../../core/units/format';
 import { el } from '../shell/dom';
@@ -10,6 +10,9 @@ export interface CameraPanelInput {
   pin: { lat: number; lon: number } | null;
   now: Date;
 }
+
+/** Wider than this many times its height, a picture is a panorama. */
+const WIDE = 3;
 
 function outLink(text: string, href: string): HTMLAnchorElement {
   const a = el('a', undefined, text);
@@ -29,9 +32,25 @@ function viewBlock(v: CameraView, name: string, now: Date): HTMLElement {
   const way = looking(v.orientation);
   img.alt = [name, way.toLowerCase()].filter(Boolean).join(', ');
   img.decoding = 'async';
-  img.addEventListener('load', () => { block.dataset.picture = 'ready'; note.remove(); });
-  img.addEventListener('error', () => { block.dataset.picture = 'failed'; img.remove(); note.textContent = 'No picture from this camera just now.'; });
-  img.src = freshUrl(v.imageUrl, now);
+  img.addEventListener('load', () => {
+    block.dataset.picture = 'ready';
+    note.remove();
+    // A panorama keeps its height and slides sideways, from its middle.
+    if (img.naturalWidth > WIDE * img.naturalHeight) {
+      block.dataset.shape = 'wide';
+      frame.tabIndex = 0;
+      frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2;
+    }
+  });
+  const urls = pictureUrls(v.imageUrl, now);
+  img.addEventListener('error', () => {
+    const next = urls.shift();
+    if (next) { img.src = next; return; }
+    block.dataset.picture = 'failed';
+    img.remove();
+    note.textContent = 'No picture from this camera just now.';
+  });
+  img.src = urls.shift() ?? '';
   frame.append(img, note);
   const words = el('figcaption', 'panel-note');
   if (way) words.append(el('strong', undefined, way));
