@@ -48,6 +48,7 @@ the old wording moves to "Changed".
 11. (Dec 20) **IREQ and HSDA also show Standing, Walking and Active**: the clothing each needs (clo, with an outfit that gives it, and "What is clo?") in the cold, the sweat each loses (litres an hour) in the heat.
 12. (Dec 20) The feels-like under the big number and the chart's feels line follow the picked model. The map's feels-like colours stay the Simple model.
 13. (Dec 22) **A camera opens in the app.** Tapping a camera marker opens the normal camera window with a picture from the exact camera tapped, never a website. Each resort camera has its own marker.
+21. (Dec 22) **Cameras cover the same area as the weather stations**: North America and the Alps, every free camera that can be found.
 
 ## Lines on the map (Dec 22)
 

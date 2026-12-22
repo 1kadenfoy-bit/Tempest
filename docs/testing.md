@@ -82,7 +82,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `settings.spec.ts` | interface | 0.6 | Units, theme, credits, save for offline, UTC times |
 | `shell.spec.ts` | interface | 1.6 | The screen matches the v8 template (pixel pictures); the one cursor |
 | `signal.spec.ts` | data | 0.4 | The signal drops mid-load and comes back |
-| `cameras.spec.ts` | weather | 0.5 | Cameras: the switch, markers that never cover each other, a resort camera opening its own picture in the panel, a highway camera's pictures, a missing picture, a panorama, offline |
+| `cameras.spec.ts` | weather | 0.5 | Cameras: the switch, markers that never cover each other, a resort camera opening its own picture in the panel, a highway camera's pictures, a missing picture, cameras in the US and the Alps from the copied lists, a panorama, offline |
 | `stations.spec.ts` | weather | 1.1 | Weather stations: markers, panels, units, offline; the US, Alps and BC snow networks |
 | `summary.spec.ts` | interface | 0.7 | The Summary layer: three big numbers, each layer's section |
 | `temperature.spec.ts` | weather | 0.1 | Temperature: menu, fill, readout, summary, week values |

@@ -257,7 +257,7 @@ Reference: `03-LayerMenu`. Grows from the layer name. Tiles in two columns, grou
 | Core | Cloud, Radar | Not designed yet |
 | Later | Avalanche (stepped, as issued), Air quality (includes fires), Sun, Marine | Not designed yet |
 | Later | Forecast (headline information pulled from the other layers) | Not designed yet |
-| Overlays, later | Stations, Cameras (weather and road; BC's highway and ski resort cameras since Dec 22, no v8 design), Lines from layers (freezing line, snow line) | Not designed yet |
+| Overlays, later | Stations, Cameras (weather and road; BC's highways, ski resorts, the US, Toronto, Calgary, Mexico and the Alps since Dec 22, no v8 design), Lines from layers (freezing line, snow line) | Not designed yet |
 
 ### Model menu and model info
 

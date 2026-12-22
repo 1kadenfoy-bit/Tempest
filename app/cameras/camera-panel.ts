@@ -22,7 +22,7 @@ function outLink(text: string, href: string): HTMLAnchorElement {
   return a;
 }
 
-function viewBlock(v: CameraView, name: string, now: Date): HTMLElement {
+function viewBlock(v: CameraView, name: string, now: Date, linked: boolean): HTMLElement {
   const block = el('figure', 'camera-view');
   block.dataset.view = v.id;
   block.dataset.picture = 'loading';
@@ -51,7 +51,11 @@ function viewBlock(v: CameraView, name: string, now: Date): HTMLElement {
     note.textContent = 'No picture from this camera just now.';
   });
   img.src = urls.shift() ?? '';
-  frame.append(img, note);
+  if (linked) {
+    const a = outLink('', v.link);
+    a.append(img);
+    frame.append(a, note);
+  } else frame.append(img, note);
   const words = el('figcaption', 'panel-note');
   if (way) words.append(el('strong', undefined, way));
   if (v.caption) words.append(document.createTextNode(`${way ? ' · ' : ''}${v.caption}`));
@@ -65,7 +69,7 @@ export function cameraPanelBody(p: CameraPanelInput): HTMLElement {
   const body = el('div', 'panel-groups camera-panel');
   const away = p.pin ? ` · ${formatDistance(distanceKm(p.pin, p.site))} from the pin` : '';
   body.append(el('p', 'panel-note', `${p.site.note}${away}`));
-  for (const v of p.site.views) body.append(viewBlock(v, p.site.name, p.now));
+  for (const v of p.site.views) body.append(viewBlock(v, p.site.name, p.now, p.site.pictureOpensSource === true));
   const src = el('p', 'panel-note camera-source');
   src.append(document.createTextNode(`${p.site.attribution}. `), outLink('Open at the source', p.site.views[0]!.link));
   body.append(src);
