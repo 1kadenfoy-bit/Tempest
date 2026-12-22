@@ -15,6 +15,7 @@ import { PMTiles, findTile, zxyToTileId, type RangeResponse, type Source } from 
 import { ancestorOf, baseMaxZoom, filesForTile, type BasemapFile, type BasemapManifest } from '../../core/basemap/manifest';
 import { maplibregl } from './maplibre';
 import { overzoomTile } from './overzoom';
+import { clearPiece } from './clearing';
 import { RangeOrWholeSource } from './range-source';
 import { ensureTerrainProtocol } from './terrain-tiles';
 import { ensureOsmGlaciersProtocol } from './osm-glaciers';
@@ -160,7 +161,9 @@ export async function loadBasemap(baseUrl: string): Promise<Basemap> {
   maplibregl.addProtocol(PROTOCOL, async (params, abort) => {
     const m = /(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
     if (!m) throw new Error(`bad tile url ${params.url}`);
-    return { data: await shared_tile(Number(m[1]), Number(m[2]), Number(m[3]), abort.signal) };
+    const [z, x, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    // Inside ski resorts, while they are shown, trails and small roads are cut out (app/map/clearing.ts).
+    return { data: clearPiece(await shared_tile(z, x, y, abort.signal), z, x, y) };
   });
 
   /** A tile's place in a file, from its index alone. */

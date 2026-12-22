@@ -12,6 +12,7 @@ import { colorToken, type Theme } from '../theme/tokens';
 import { formatElevation, unitSystem, type UnitSystem } from '../../core/units/format';
 import { mix } from './style';
 import { L } from './layer-ids';
+import { IN_RESORT } from './clearing';
 import { applyMapSettings } from './map-settings';
 import { greyMapOn, greyOf } from './grey-map';
 
@@ -158,13 +159,13 @@ export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, t
   if (!map.hasImage(HUT_ICON)) map.addImage(HUT_ICON, hutImage(colorToken('ink', theme)), { pixelRatio: 2 });
   add({
     ...roads, id: TRACKS, minzoom: 12,
-    filter: ['all', ['==', ['get', 'kind'], 'path'], ['==', ['get', 'kind_detail'], 'track']],
+    filter: ['all', ['==', ['get', 'kind'], 'path'], ['==', ['get', 'kind_detail'], 'track'], ['!', ['has', IN_RESORT]]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': col.track, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 16, 1.6], 'line-dasharray': [3, 2] },
   });
   add({
     ...roads, id: TRAILS, minzoom: 12,
-    filter: ['all', ['==', ['get', 'kind'], 'path'], ['in', ['get', 'kind_detail'], ['literal', ['path', 'footway', 'steps', 'bridleway']]]],
+    filter: ['all', ['==', ['get', 'kind'], 'path'], ['in', ['get', 'kind_detail'], ['literal', ['path', 'footway', 'steps', 'bridleway']]], ['!', ['has', IN_RESORT]]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': col.trail, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.9, 16, 2.4], 'line-dasharray': [2, 1.4] },
   });
@@ -196,19 +197,6 @@ export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, t
       'icon-image': TENT_ICON, 'icon-size': 0.6, 'icon-allow-overlap': true, 'text-field': ['step', ['zoom'], '', 14, ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 12,
       'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-optional': true,
     },
-    paint: textPaint(theme),
-  });
-  // Ski lifts (the base map has lifts; ski runs are not in its data).
-  add({
-    ...roads, id: L.skiLifts, minzoom: 10,
-    filter: ['==', ['get', 'kind'], 'aerialway'],
-    layout: { 'line-cap': 'round' },
-    paint: { 'line-color': col.trail, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 16, 2], 'line-dasharray': [1, 2] },
-  });
-  add({
-    id: L.skiLiftNames, type: 'symbol', source: 'protomaps', 'source-layer': 'roads', minzoom: 13,
-    filter: ['all', ['==', ['get', 'kind'], 'aerialway'], ['has', 'name']],
-    layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Italic'], 'text-size': 11 },
     paint: textPaint(theme),
   });
   // Park and reserve outlines: boundaries, so a thin dashed line, not a colour.
@@ -276,13 +264,12 @@ export function applyPlacesTheme(map: MapLibreMap, theme: Theme): void {
   const col = trailColours(theme);
   if (map.getLayer(TRAILS)) map.setPaintProperty(TRAILS, 'line-color', col.trail);
   if (map.getLayer(TRACKS)) map.setPaintProperty(TRACKS, 'line-color', col.track);
-  if (map.getLayer(L.skiLifts)) map.setPaintProperty(L.skiLifts, 'line-color', col.trail);
   if (map.getLayer(L.parkBoundaries)) map.setPaintProperty(L.parkBoundaries, 'line-color', col.track);
   for (const [edge, line] of [L.regionBoundaries, L.municipalBoundaries]) {
     if (map.getLayer(edge)) map.setPaintProperty(edge, 'line-color', boundaryColours(theme).edge);
     if (map.getLayer(line)) map.setPaintProperty(line, 'line-color', boundaryColours(theme).line);
   }
-  for (const id of [PEAKS, HUTS, BASE_PEAKS, BASE_HUTS, L.camps, L.skiLiftNames]) {
+  for (const id of [PEAKS, HUTS, BASE_PEAKS, BASE_HUTS, L.camps]) {
     if (!map.getLayer(id)) continue;
     for (const [k, v] of Object.entries(textPaint(theme))) map.setPaintProperty(id, k as 'text-color', v as string);
   }

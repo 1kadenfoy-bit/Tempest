@@ -8,6 +8,8 @@ import { colorToken, type Theme } from '../theme/tokens';
 
 import { mix } from './style-mix';
 import { waterLayers } from './water';
+import { L } from './layer-ids';
+import { IN_RESORT } from './clearing';
 import { NATURAL, TERRAIN, UNDER_ZONES, kindColourExpression, terrainColour, type TerrainClass } from './terrain-colours';
 import { greyMapOn, greyPaint, greyPixels, greyWater } from './grey-map';
 import { OSM_GLACIERS_MINZOOM, OSM_GLACIERS_PROTOCOL } from './glacier-filter';
@@ -191,6 +193,8 @@ function baseLayers(theme: Theme): LayerSpecification[] {
   // Trails are named from zoom 14, where the base map has their names (it showed them from 15).
   const trailLabels = all.find((l) => l.id === 'roads_labels_minor');
   if (trailLabels) trailLabels.minzoom = 14;
+  // Small roads and paths leave a ski resort's ground to its runs while those are shown (app/map/clearing.ts).
+  for (const l of all) if ('filter' in l && (l.id === L.trailsBase || (L.smallRoads as readonly string[]).includes(l.id))) l.filter = ['all', l.filter, ['!has', IN_RESORT]] as never;
   // Peaks are drawn by app/map/places.ts, with their heights.
   const pois = all.find((l) => l.id === 'pois');
   if (pois && 'filter' in pois && Array.isArray(pois.filter)) pois.filter = [...(pois.filter as unknown[]), ['!=', ['get', 'kind'], 'peak']] as never;

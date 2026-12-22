@@ -86,6 +86,13 @@ export const OTHER_SOURCES: readonly SourceEntry[] = [
     link: 'https://esa-worldcover.org',
   },
   {
+    // Runs, lifts and resorts for the Ski resorts switch (public/ski/, tools/build-ski.mjs).
+    id: 'openskimap', name: 'OpenSkiMap ski resorts', kind: 'basemap', variables: ['ski runs', 'ski lifts'], area: WORLD,
+    time: { kind: 'fixed' }, gridKm: null, offline: true,
+    licence: 'OpenStreetMap data: Open Database Licence (ODbL)', attribution: '© OpenStreetMap contributors, gathered by OpenSkiMap.org',
+    link: 'https://openskimap.org',
+  },
+  {
     id: 'sentinel-2-cloudless', name: 'Sentinel-2 cloudless (EOX)', kind: 'satellite', variables: ['satellite picture'], area: WORLD,
     time: { kind: 'fixed' }, gridKm: 0.01, offline: false,
     licence: 'CC BY-NC-SA 4.0', attribution: 'Sentinel-2 cloudless by EOX; contains modified Copernicus Sentinel data',

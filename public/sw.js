@@ -34,7 +34,7 @@ async function keepSeen(url, res) {
 }
 // Files that are not built (no content hash) but the app reads at start: kept
 // with each version, refreshed when online.
-const INDEXES = ['tiles/basemap.json', 'ates/index.json', 'avalanche/treeline.json', 'places/places.json', 'places/trails.json'];
+const INDEXES = ['tiles/basemap.json', 'ates/index.json', 'avalanche/treeline.json', 'places/places.json', 'places/trails.json', 'ski/index.json'];
 
 self.addEventListener('install', (event) => {
   // Keep the page and every built file (listed by the build), fresh from the
