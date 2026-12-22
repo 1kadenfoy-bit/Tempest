@@ -85,13 +85,13 @@ export function parseSwob(xml, src) {
       notice: (f.get('data_attrib_not') ?? '').split(' | ')[0].trim(),
     },
     row: row(f.get('date_tm') ?? '', {
-      air: num(-70, 60, 'air_temp', 'avg_air_temp_pst1hr'),
-      wind: num(0, 400, 'avg_wnd_spd_10m_pst10mts', 'avg_wnd_spd_pst10mts', 'avg_wnd_spd_10m_pst15mts', 'avg_wnd_spd_10m_pst1hr'),
-      dir: num(0, 360, 'avg_wnd_dir_10m_pst10mts', 'avg_wnd_dir_pst10mts', 'avg_wnd_dir_10m_pst15mts', 'avg_wnd_dir_10m_pst1hr'),
-      gust: num(0, 450, 'max_wnd_spd_10m_pst1hr', 'max_wnd_spd_pst1hr'),
+      air: num(-70, 60, 'air_temp', 'avg_air_temp_pst2mts', 'avg_air_temp_pst1hr'),
+      wind: num(0, 400, 'avg_wnd_spd_10m_pst10mts', 'avg_wnd_spd_pst10mts', 'avg_wnd_spd_10m_pst15mts', 'avg_wnd_spd_10m_pst2mts', 'avg_wnd_spd_pst2mts', 'avg_wnd_spd_10m_pst1hr'),
+      dir: num(0, 360, 'avg_wnd_dir_10m_pst10mts', 'avg_wnd_dir_pst10mts', 'avg_wnd_dir_10m_pst15mts', 'avg_wnd_dir_10m_pst2mts', 'avg_wnd_dir_pst2mts', 'avg_wnd_dir_10m_pst1hr'),
+      gust: num(0, 450, 'max_wnd_spd_10m_pst1hr', 'max_wnd_spd_pst1hr', 'max_wnd_spd_10m_pst10mts'),
       precip: num(0, 200, 'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr'),
       snow: num(0, 1500, 'snw_dpth', 'avg_snw_dpth_pst5mts'),
-      humidity: num(0, 100, 'rel_hum', 'avg_rel_hum_pst1hr') ?? humidityFrom(num(-70, 60, 'air_temp'), num(-80, 40, 'dwpt_temp')),
+      humidity: num(0, 100, 'rel_hum', 'avg_rel_hum_pst2mts', 'avg_rel_hum_pst1hr') ?? humidityFrom(num(-70, 60, 'air_temp'), num(-80, 40, 'dwpt_temp')),
       visibility: num(0, 200, 'vis', 'avg_vis_pst10mts'),
     }),
   };
@@ -108,11 +108,22 @@ export function fileMinute(name) {
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60_000 : null;
 }
 
-/** The on-the-hour files newer than what is held, newest `max`. */
+/**
+ * One file an hour, the one nearest the hour, for the hours after the newest
+ * reading held, newest `max`. Most networks report on the hour; road stations
+ * every 5 to 20 minutes, Ontario's never on the hour itself.
+ */
 export function wantedFiles(names, sinceMinute, max) {
-  return names.map((name) => ({ name, min: fileMinute(name) }))
-    .filter((f) => f.min !== null && f.min % 60 === 0 && f.min > sinceMinute)
-    .sort((a, b) => a.min - b.min).slice(-max).map((f) => f.name);
+  const hour = (min) => Math.round(min / 60);
+  const off = (min) => Math.abs(min - hour(min) * 60);
+  const byHour = new Map();
+  for (const name of names) {
+    const min = fileMinute(name);
+    if (min === null || hour(min) <= hour(sinceMinute)) continue;
+    const had = byHour.get(hour(min));
+    if (!had || off(min) < off(had.min)) byHour.set(hour(min), { name, min });
+  }
+  return [...byHour.values()].sort((a, b) => a.min - b.min).slice(-max).map((f) => f.name);
 }
 
 // ---- SLF (Switzerland, IMIS stations) ----------------------------------------

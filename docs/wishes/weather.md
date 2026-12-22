@@ -12,6 +12,7 @@ the old wording moves to "Changed".
 14. (Dec 21) **Station markers do not flash** when the map is moved or zoomed: those on screen stay while new ones load.
 15. (Dec 21) **The pin's value comes once.** A tapped spot never shows a value, then the loading wheel, then the same value.
 16. (Dec 21) A **weather station's window** also shows snow depth as a chart, humidity and visibility, and the times under every chart.
+17. (Dec 22) **Weather stations** are everywhere they exist in Canada, Ontario included, and stay on the map when it is zoomed out.
 
 ## Weather everywhere (the globe)
 

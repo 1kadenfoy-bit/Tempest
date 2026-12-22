@@ -29,6 +29,17 @@ describe('the station helper', () => {
     expect(lib.listing('<a href="?C=N">N</a><a href="/today/">Parent</a><a href="1a01p/">1</a><a href="a.xml">a</a>')).toEqual(['1a01p', 'a.xml']);
   });
 
+  it('reads an Ontario highway station (Dec 22, 2026): its two-minute wind, and one report an hour, the nearest to it', () => {
+    const r = lib.parseSwob(xml('on-mto-roncr10'), 'on-highways')!;
+    expect(r.station).toMatchObject({ id: 'ON_MTO_CR-10', name: 'CR-10 Ancaster', by: 'ON-MTO', elev: 240 });
+    expect(r.row).toEqual([min('2026-12-22T14:49Z'), 2.8, 6.8, 116, 14, 0, null, 64, 2]);
+    const at = (t: string) => `2026-12-22-${t}-on-mto-roncr10-AUTO-swob.xml`;
+    const names = ['1309', '1329', '1349', '1409', '1429', '1449'].map(at);
+    expect(lib.wantedFiles(names, 0, 6)).toEqual([at('1309'), at('1409'), at('1449')]);
+    // 13:09 stands for 13:00: the next asked for is 14:00's.
+    expect(lib.wantedFiles(names, min('2026-12-22T13:09Z'), 6)).toEqual([at('1409'), at('1449')]);
+  });
+
   it('reads Swiss stations: on the hour, m/s to km/h', () => {
     const at = (t: string) => ({ station_code: 'DAV2', measure_date: t, HS: 85, TA_30MIN_MEAN: -6.59, RH_30MIN_MEAN: 91.6, VW_30MIN_MEAN: 10, VW_30MIN_MAX: 20, DW_30MIN_MEAN: 83.5 });
     const [s] = lib.parseSlf([{ code: 'DAV2', label: 'Bärentälli', lat: 46.7, lon: 9.8, elevation: 2558 }], [at('2026-12-21T09:30:00Z'), at('2026-12-21T10:00:00Z')], 'slf');
