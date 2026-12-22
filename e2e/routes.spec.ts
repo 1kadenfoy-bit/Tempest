@@ -7,7 +7,7 @@
 // tiles), where the base map has trails and their names. Its pieces cross
 // several tiles and a bridge with no name, so the joined trail also checks the
 // joining. Heights come from the map's terrain (Mapterhorn), as for the pin.
-import { expect, pickLayer, reportDir, test, type Page } from './fixtures';
+import { expect, pickLayer, reportDir, test, upTo, type Page } from './fixtures';
 
 test.use({ geolocation: { latitude: 49.955, longitude: -123.08 }, permissions: ['geolocation'] });
 
@@ -300,4 +300,35 @@ test('the pencil: draw a route along the trails, undo, and finish it', async ({ 
   await expect(card.locator('.route-stat', { hasText: 'Distance' })).toBeVisible();
   await card.getByRole('button', { name: 'Close the route' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search all hikes' })).toBeVisible();
+});
+
+// Kaden, Dec 22 2026: with no route picked, the charts run peak ← pin → base.
+test.describe('no route picked', () => {
+  // Mt Seymour area, where the recorded weather holds the pin's forecast.
+  test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 } });
+
+  test('along the route: opens on the pin, the peak one way and the valley the other', async ({ page }) => {
+    await page.goto('/?insets=47,34');
+    await pickLayer(page, 'Temperature');
+    await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: upTo(360_000) });
+    await page.click('#sheet-handle');
+    const card = page.locator('.along-route');
+    await expect(card.locator('.along-sub')).toContainText('Nearest peak ← pin → valley');
+    // The card is drawn again as answers come in, so the scroll may need another go.
+    await expect(() => card.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass();
+    const scroller = card.locator('.along-scroll');
+    const left = () => scroller.evaluate((e) => e.scrollLeft);
+    // This route is just wider than the card: it opens moved along towards the pin, not at the peak's end.
+    await expect.poll(left).toBeGreaterThan(0);
+    await page.screenshot({ path: `${reportDir('along-route')}/pin.png` });
+    // Swiped to the peak, it stays there when the card is drawn again.
+    await scroller.evaluate((e) => { e.scrollLeft = 0; });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${reportDir('along-route')}/peak.png` });
+    await card.evaluate((e) => { e.dataset.old = '1'; });
+    await page.evaluate(() => document.getElementById('sheet')!.dispatchEvent(new Event('sheet-drag-start')));
+    await expect(page.locator('.along-route[data-old]')).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(await left()).toBe(0);
+  });
 });
