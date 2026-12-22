@@ -9,7 +9,6 @@ export interface CameraPanelInput {
   site: CameraSite;
   pin: { lat: number; lon: number } | null;
   now: Date;
-  attribution: string;
 }
 
 function outLink(text: string, href: string): HTMLAnchorElement {
@@ -46,10 +45,10 @@ function viewBlock(v: CameraView, name: string, now: Date): HTMLElement {
 export function cameraPanelBody(p: CameraPanelInput): HTMLElement {
   const body = el('div', 'panel-groups camera-panel');
   const away = p.pin ? ` · ${formatDistance(distanceKm(p.pin, p.site))} from the pin` : '';
-  body.append(el('p', 'panel-note', `Newest pictures, each stamped with when it was taken. A black one with a red bar has no current picture${away}`));
+  body.append(el('p', 'panel-note', `${p.site.note}${away}`));
   for (const v of p.site.views) body.append(viewBlock(v, p.site.name, p.now));
   const src = el('p', 'panel-note camera-source');
-  src.append(document.createTextNode(`${p.attribution}. `), outLink('Open at the source', p.site.views[0]!.link));
+  src.append(document.createTextNode(`${p.site.attribution}. `), outLink('Open at the source', p.site.views[0]!.link));
   body.append(src);
   return body;
 }

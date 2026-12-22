@@ -27,6 +27,12 @@ export interface CameraSite {
   lon: number;
   /** Metres above sea level, when the source gives it. */
   elevation: number | null;
+  /** Whose camera it is, for the panel's caption. */
+  owner: string;
+  /** What its pictures say about their own time. */
+  note: string;
+  /** The source's credit line, as its licence asks. */
+  attribution: string;
   views: CameraView[];
 }
 
