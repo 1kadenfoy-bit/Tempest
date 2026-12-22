@@ -295,7 +295,8 @@ test('weather stations zoomed out: still there, thinned so they do not cover eac
 });
 
 // Kaden, Dec 22, 2026: "Add home stations but make their icon unique so I know it's less reliable. Find stations for all of North America".
-test('home stations wear a house and say so; US airports and industry stations need no asking', async ({ page, context }) => {
+// Kaden, Dec 22, 2026, later: "I don't like the house icon ... like a regular station but a orange yellow".
+test('home stations are orange-yellow and say so; US airports and industry stations need no asking', async ({ page, context }) => {
   test.skip(LIVE, 'stubbed only');
   await stub(context);
   const asked = await stubOthers(context);
@@ -314,10 +315,11 @@ test('home stations wear a house and say so; US airports and industry stations n
   await jump(page, [-79.0, 43.07], 9);
   const mine = page.locator('[data-station="home-stations:AV321"]');
   await expect(mine).toHaveAttribute('aria-label', 'Home weather station Innisfil, 229 m, air 3\u00b0', { timeout: 30_000 });
-  await expect(mine.locator('.station-house')).toBeVisible();
+  const ring = (m: typeof mine) => m.locator('.station-dot').evaluate((e) => getComputedStyle(e).borderTopColor);
+  expect(await ring(mine)).toBe('rgb(245, 184, 61)');
   const airport = page.locator('[data-station="nws-stations:KBUF"]');
   await expect(airport).toBeVisible();
-  await expect(airport.locator('.station-house')).toHaveCount(0);
+  expect(await ring(airport)).not.toBe(await ring(mine));
   await expect(page.locator('[data-station="noaa-madis:NYT01"]')).toBeVisible();
   await expect(page.locator('[data-station="home-stations:EW1"]')).toHaveCount(0);
   expect(asked.filter((u) => u.includes('/observations/latest'))).toEqual([]);

@@ -14,7 +14,7 @@ the old wording moves to "Changed".
 16. (Dec 21) A **weather station's window** also shows snow depth as a chart, humidity and visibility, and the times under every chart.
 17. (Dec 22) **Weather stations** are everywhere they exist in Canada, Ontario included, and stay on the map when it is zoomed out.
 18. (Dec 22) **Weather stations cover all of North America.** Official means any station an industry uses: mines, ski resorts, firefighting, highways, power companies and the like, as well as weather services. Only free sources.
-19. (Dec 22) **People's home stations (and open-source, do-it-yourself ones) are shown too, with their own icon (a house)**, so it is plain they are less reliable. They give way to official stations.
+19. (Dec 22) **People's home stations (and open-source, do-it-yourself ones) are shown too, in orange-yellow: the regular marker, only its colour differs**, so it is plain they are less reliable. They give way to official stations.
 
 ## Weather everywhere (the globe)
 
@@ -55,6 +55,7 @@ the old wording moves to "Changed".
 
 ## Changed
 
+- Home stations wore a house for a few hours, until Dec 22, 2026 (Kaden: "I don't like the house icon", rule 19).
 - The two lines showed on Temperature and Precipitation only, and moved with the zoom, until Dec 22, 2026 (rule 20).
 
 - A ski resort had one camera marker that opened the resort's page, for a few hours until Dec 22, 2026 (Kaden, rule 13).
