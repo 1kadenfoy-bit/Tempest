@@ -297,7 +297,8 @@ async function saveAreaInner(opts: SaveOptions, written: string[], id: string): 
   let terrainBytes = 0, otherBytes = 0;
   const keep = async (url: string, kind: 'terrain' | 'other') => {
     try {
-      const res = await fetch(url, { mode: 'cors' });
+      // 'force-cache': these files never change, and the service worker then does not keep a second copy (public/sw.js).
+      const res = await fetch(url, { mode: 'cors', cache: 'force-cache' });
       if (res.ok) {
         const size = (await res.clone().arrayBuffer()).byteLength;
         await cache.put(url, res);
