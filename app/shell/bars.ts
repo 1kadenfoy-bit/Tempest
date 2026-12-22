@@ -4,7 +4,7 @@
 // tick for the average, and the bar's number written over it. The bar the
 // cursor is in is bold; bars in the past fade.
 import type { Bars } from '../../layers/contract';
-import { css } from './dom';
+import { css, el } from './dom';
 
 /** The room over the bars for their numbers, and for wind arrows when shown. */
 const NUMBERS = 14;
@@ -14,7 +14,7 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
   const span = end.getTime() - start.getTime();
   const x = (t: Date) => ((t.getTime() - start.getTime()) / span) * w;
   const top = NUMBERS + (b.arrows ? ARROWS : 0) + 2;
-  const bottom = h - 4;
+  const bottom = h - (b.stripColor ? 13 : 4);
   const range = b.max - b.min || 1;
   const y = (v: number) => bottom - ((Math.min(Math.max(v, b.min), b.max) - b.min) / range) * (bottom - top);
   const ink = css('--ink') || '#F2F4F6';
@@ -80,13 +80,35 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
       // A bar is never thinner than 6 px, so a steady value still shows.
       if (y0 - y1 < 6) { const m = (y0 + y1) / 2; y0 = m + 3; y1 = m - 3; }
       barTop = y1;
-      const g = ctx.createLinearGradient(0, y0, 0, y1);
-      g.addColorStop(0, bin.colorLo);
-      g.addColorStop(1, bin.colorHi);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.roundRect(bx, y1, bw, y0 - y1, Math.min(3, bw / 3));
-      ctx.fill();
+      if (bin.parts) {
+        // Stacked parts share the bar's rounded outline.
+        const sum = bin.parts.reduce((s, p) => s + p.size, 0) || 1;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(bx, y1, bw, y0 - y1, Math.min(3, bw / 3));
+        ctx.clip();
+        let at = y0;
+        for (const p of bin.parts) {
+          const ph = ((y0 - y1) * p.size) / sum;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(bx, at - ph, bw, ph + 0.5);
+          at -= ph;
+        }
+        // A thin outline, so white parts show on a light sheet.
+        ctx.globalAlpha *= 0.3;
+        ctx.strokeStyle = css('--ink');
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        const g = ctx.createLinearGradient(0, y0, 0, y1);
+        g.addColorStop(0, bin.colorLo);
+        g.addColorStop(1, bin.colorHi);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(bx, y1, bw, y0 - y1, Math.min(3, bw / 3));
+        ctx.fill();
+      }
       if (bin.avg !== undefined && Number.isFinite(bin.avg)) {
         const ay = Math.min(y0 - 2, Math.max(y1 + 2, y(bin.avg)));
         ctx.fillStyle = sheet;
@@ -103,10 +125,30 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
       const ly = Math.max(NUMBERS - 1 + (b.arrows ? ARROWS : 0), (empty ? bottom : barTop) - 2);
       ctx.fillText(bin.label, bx + bw / 2, ly);
     }
+    if (b.stripColor && bin.strip) {
+      ctx.save();
+      ctx.globalAlpha *= 0.35 + 0.65 * Math.min(1, bin.strip);
+      ctx.fillStyle = b.stripColor;
+      ctx.fillRect(x0, h - 9, slot + 0.3, 5);
+      ctx.restore();
+    }
     const a = b.arrows?.[k];
     if (a !== undefined && Number.isFinite(a)) drawArrow(ctx, bx + bw / 2, 8, a, ink2);
     ctx.globalAlpha = 1;
   });
+}
+
+/** What the colours of stacked bars, and of the strip under them, mean. */
+export function barsKey(key: NonNullable<Bars['key']>): HTMLElement {
+  const row = el('span', 'bars-key');
+  for (const k of key) {
+    const item = el('span', 'bars-key-item');
+    const dot = el('i', k.strip ? 'bars-key-strip' : '');
+    dot.style.background = k.color;
+    item.append(dot, k.text);
+    row.append(item);
+  }
+  return row;
 }
 
 /** A small arrow pointing where the wind blows (it comes from `from` degrees). */

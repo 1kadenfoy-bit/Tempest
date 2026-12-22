@@ -2,6 +2,7 @@
 // card data. One renderer for every layer, so cards look alike and keep the
 // fixed order. The two shared visuals (elevation over time; value against
 // elevation) are drawn on canvas here.
+import { renderCloudHeights, renderCloudList, renderCloudSide } from './cards-clouds';
 import type { BandsInfo, Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
@@ -287,6 +288,12 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
       return renderDangerTable(c);
     case 'along-route':
       return renderAlongRoute(c);
+    case 'cloud-heights':
+      return renderCloudHeights(c);
+    case 'cloud-side':
+      return renderCloudSide(c);
+    case 'cloud-list':
+      return renderCloudList(c);
     case 'layer-section':
       return renderLayerSection(c, start, end, (x) => renderCard(x, bands, start, end));
     case 'avy-problem':

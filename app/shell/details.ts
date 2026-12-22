@@ -31,7 +31,7 @@ export function scheduleDetails() {
   detailsFrame = requestAnimationFrame(() => { detailsFrame = 0; renderDetails(); });
 }
 /** Cards whose X is the card's time window. */
-const TIME_CHARTS = new Set<Card['kind']>(['height-time', 'height-bars', 'elevation-time', 'layer-section']);
+const TIME_CHARTS = new Set<Card['kind']>(['cloud-heights', 'height-time', 'height-bars', 'elevation-time', 'layer-section']);
 function renderDetailsUntimed() {
   const box = document.querySelector<HTMLElement>('.details');
   const t = S.cursor.time;

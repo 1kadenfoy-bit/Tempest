@@ -31,16 +31,16 @@ import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/fo
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
-import { handOutside, leaveSeries, loadPinGround, loadRun, loadSeries, pastMoved, rebuildTimeline, seriesRetry, viewSettled } from './data/forecast';
+import { handOutside, leaveSeries, loadPinGround, loadRun, loadSeries, mapTime, pastMoved, rebuildTimeline, runFor, seriesRetry, viewSettled } from './data/forecast';
 import { loadPinSky } from './data/pin-sky';
-import { MODELS as MODEL_SPECS } from '../adapters/openmeteo-maps/models';
+import { MODELS as MODEL_SPECS, type ModelId } from '../adapters/openmeteo-maps/models';
 import { MAP_LAYER_ID } from './map/grey-map';
 import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
 import { setupThreeD } from './map/three-d';
-import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolourMap, setupMapControls, showMapFor } from './map/setup';
+import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolourMap, setupMapControls, catchUpLook, showMapFor } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
@@ -53,7 +53,7 @@ import { loadPrefs, savePrefs } from './shell/prefs';
 import { setupScrubber } from './shell/scrubber';
 import { setupSheet } from './shell/sheet';
 import { setupViewport } from './shell/viewport';
-import { renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb } from './shell/top-bar';
+import { renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb } from './shell/top-bar';
 import { renderDetails, scheduleDetails } from './shell/details';
 import type { Theme } from './theme/tokens';
 import { startAppSettings } from './settings/app-settings';
@@ -64,6 +64,8 @@ import { setupCameras } from './cameras/cameras';
 import { setupAvalanche } from './avalanche/avalanche';
 import { setupAir } from './air/air';
 import { setupSun } from './sun/sun';
+import { setupClouds } from './clouds/clouds';
+import { clouds } from '../layers/clouds';
 import { keepAppCopy } from './offline/app-copy';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
@@ -127,12 +129,12 @@ await registerSavedAreas();
 // Routes first: the map in its own colours with its trails, no weather. It took the
 // Map layer's place on Dec 12, 2026 (Kaden: "map is redundant").
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
-const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, avalanche, airQuality, sun];
+const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, clouds, avalanche, airQuality, sun];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names; a phone that last showed the Map layer opens on Routes. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id) ?? (id === MAP_LAYER_ID ? routesLayer : precipitation);
-/** The map's look for a layer: its own colours under a layer of the map only (Routes), grey under the weather. */
-const mapLook = (l: LayerSlots) => (l.mapOnly ? MAP_LAYER_ID : l.id);
+/** The map's look for a layer: its own colours under a layer of the map only (Routes) or one drawn over them (Clouds), grey under the weather. */
+const mapLook = (l: LayerSlots) => (l.mapOnly || l.mapColours ? MAP_LAYER_ID : l.id);
 // The map is built grey under any condition layer but Routes (app/map/grey-map.ts).
 showMapFor(mapLook(savedLayer(S.prefs.layer)));
 S.map = createMap();
@@ -171,6 +173,17 @@ S.sun = setupSun(S.map, {
   settings: () => settingsFor(sun),
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   onData: () => { if (S.active === sun) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } refreshSummary(); },
+});
+
+// The forecast's clouds: their own layer, and the map panel's switch over any other (Kaden, Dec 22 2026). Online only.
+S.clouds = setupClouds(S.map, {
+  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: p.elevation } : null; },
+  timeline: () => S.timeline,
+  pinTimeline: () => S.pinTimeline,
+  run: (m) => runFor(m as ModelId, true),
+  mapTime,
+  theme: () => S.settings.theme(),
+  onData: () => { if (S.active === clouds) { renderReadout(); S.scrubber.refresh(); } },
 });
 
 // The app still opens on precipitation.
@@ -219,6 +232,7 @@ function renderReadout() {
   void updateFallbackRoute(pinNow ? { lng: pinNow.lng, lat: pinNow.lat, elevation: pinNow.elevation } : null, S.cursor.time ?? new Date(), () => scheduleDetails());
   S.air.setCursor(S.cursor.time ?? null);
   S.sun.setCursor(S.cursor.time ?? null);
+  S.clouds.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
   // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
@@ -306,6 +320,7 @@ const renderPlace = (p: PinState) => {
     pastMoved();
     S.air.pinMoved();
     S.sun.pinMoved();
+    S.clouds.pinMoved();
     // The avalanche band at the pin depends on which way its slope faces.
     void facingAt(p.lng, p.lat).then((f) => { setPinFacing(p.lng, p.lat, f); renderReadout(); scheduleDetails(); });
     scheduleRadarPin();
@@ -409,6 +424,7 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (layer.id === 'avalanche') { syncAtesThumb(); renderLegend(); }
   if (layer.id === airQuality.id) { S.air.changed(); renderLegend(); }
   if (layer === sun) S.sun.changed();
+  if (layer === clouds) syncCloudsThumb();
   if (key === 'feels') void loadPinSky();
 }
 
@@ -467,6 +483,7 @@ function recolourForTheme(t: Theme) {
     recolourSavedOutlines(t);
     S.avy.recolour(t);
     S.air.recolour(t);
+    S.clouds.recolour(t);
     routesPart.recolour(t);
   }
   // Canvases read the CSS variables when drawn.
@@ -502,14 +519,16 @@ S.map.on('load', () => {
   if (S.active.ownData) void updateFills();
   S.threeD.apply({ terrain: S.prefs.terrain3d, buildings: buildingsOk() && S.prefs.buildings3d }, false);
   radarBefore(firstLabel);
-  // Clouds (their Map panel switch) and the 3D wind streaks (the Wind layer holds them on), from Effects.
+  // The forecast's clouds, under the labels; then the 3D wind streaks (the Wind layer holds them on), from Effects.
+  S.clouds.addLayers(firstLabel);
+  syncCloudsThumb();
   const effects = setupEffects(map, firstLabel);
   syncStreaks = () => effects.setOn('wind', features.get('wind'));
-  effects.setOn('clouds', features.get('clouds'));
   syncStreaks();
-  features.onChange((id, on) => { if (id === 'clouds') effects.setOn(id, on); if (id === 'wind') syncStreaks(); });
+  features.onChange((id) => { if (id === 'clouds') { syncCloudsThumb(); void updateFills(); } if (id === 'wind') syncStreaks(); });
   onForecastWind((w) => effects.setForecastWind(w));
   S.mapReady = true;
+  catchUpLook();
   void loadRadarFrames();
   drawSavedOutlines();
   fitPadding();

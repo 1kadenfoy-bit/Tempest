@@ -59,7 +59,7 @@ async function open(page: Page, layer: string) {
 
 test('the freezing and rain/snow lines show on every layer', async ({ page }) => {
   await open(page, 'temperature');
-  for (const name of ['Routes', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Sun', 'Summary']) {
+  for (const name of ['Routes', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']) {
     await pickLayer(page, name);
     await expect.poll(async () => (await line(page, 'freezing-line')).length, { message: `${name}: freezing line`, timeout: 60_000 }).toBeGreaterThan(0);
     await expect.poll(async () => (await line(page, 'snow-line')).length, { message: `${name}: rain/snow line`, timeout: 60_000 }).toBeGreaterThan(0);

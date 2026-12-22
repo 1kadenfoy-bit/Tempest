@@ -61,11 +61,12 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `avalanche.spec.ts` | weather | 1.5 | Avalanche regions and danger as issued, reports, light theme, saved-only mode, where forecasts end |
 | `borders.spec.ts` | weather | 1.1 | Where a model ends: grey beyond a hand-picked model, the US border, source menus |
 | `borders-zoom-precipitation.spec.ts`, `-temperature`, `-wind` | weather | 4.2, 3.1, 5.3 | Each layer on Auto zoomed from 10 to 3 and back: always a fill, a labelled border (shared steps in `borders-zoom.ts`) |
+| `clouds.spec.ts` | weather | 1.6 | The Clouds card at the pin; an overcast covers the map (flat, tilted, globe) and See-through shows the ground again (made-up air: no recorded set holds humidity by height) |
 | `consistency.spec.ts` | data | 3.7 | The numbers on screen never change with zoom, taps, time zone or units |
 | `details.spec.ts` | interface | 0.4 | The details cards for temperature and precipitation |
 | `effects.spec.ts` | effects | 0.1 | The effects lab: wind particles draw, follow and pause |
 | `everywhere.spec.ts` | weather | 0.8 | Zoomed out: the model's own 2 m temperature; drawing across the 180° line |
-| `globe.spec.ts` | weather, effects | 4.4 | Colours sit in the same place on the globe as on the flat map; streaks and clouds on the ball |
+| `globe.spec.ts` | weather, effects | 4.4 | Colours sit in the same place on the globe as on the flat map; streaks on the ball |
 | `kept-pieces.spec.ts` | data | 1.3 | The next hours are there before the slider reaches them; reopening the app downloads no weather or terrain twice; a changed file is read afresh |
 | `layers-area.spec.ts` | weather | 0.5 | Outside BC and Canada no Canadian source is asked; crossing the border |
 | `models.spec.ts` | data | 0.3 | The model menu and falling back from a missing model |
