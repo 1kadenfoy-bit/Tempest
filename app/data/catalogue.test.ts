@@ -136,6 +136,7 @@ describe('the picker on the real catalogue', () => {
     expect(at('stations', -122.95, 50.12)).toEqual(['eccc-swob', 'avcan-weather', 'bc-snow', 'bc-hydro', 'bc-highways', 'bc-other', 'bc-fire', 'airports', 'noaa-madis', 'home-stations']);
     expect(at('stations', -79.4, 43.7)).toEqual(['eccc-swob', 'avcan-weather', 'on-highways', 'on-conservation', 'airports', 'noaa-madis', 'home-stations']);
     expect(at('stations', -97.1, 49.9)).toEqual(['eccc-swob', 'avcan-weather', 'manitoba', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -71.2, 46.8)).toEqual(['eccc-swob', 'avcan-weather', 'quebec', 'airports', 'noaa-madis', 'home-stations']);
     expect(at('stations', -63.6, 44.6)).toEqual(['eccc-swob', 'avcan-weather', 'atlantic', 'airports', 'noaa-madis', 'home-stations']);
     expect(at('stations', -115.57, 51.18)).toEqual(['eccc-swob', 'avcan-weather', 'alberta', 'airports', 'noaa-madis', 'home-stations']);
     expect(at('stations', 7.75, 46.0)).toEqual(['slf', 'airports']);

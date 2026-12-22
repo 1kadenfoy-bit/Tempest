@@ -64,6 +64,17 @@ describe('the station helper', () => {
     expect(got[1]!.rows[0]!.slice(7)).toEqual([null, 4]);
   });
 
+  it('reads Quebec’s climate stations (Dec 22, 2026), whose clock is Eastern time without saying so', () => {
+    const csv = readFileSync(new URL('./fixtures/rscq-2026-12-22.csv', import.meta.url), 'utf8');
+    const now = Date.parse('2026-12-22T16:24Z');
+    const [forest, windy] = lib.parseRscq(csv, 'quebec', now);
+    expect(forest!.station).toMatchObject({ id: '70200F7', name: 'Adstock (forêt)', lat: 46.07934, lon: -71.14315, elev: 522 });
+    expect(forest!.rows.at(-1)![0]).toBe(min('2026-12-22T16:00Z'));
+    expect(windy!.rows[0]!.slice(2, 5).every((v) => typeof v === 'number')).toBe(true);
+    // In summer the same clock would run an hour ahead of standard time.
+    expect(lib.parseRscq(csv, 'quebec', now - 3_600_000)[0]!.rows.at(-1)![0]).toBe(min('2026-12-22T15:00Z'));
+  });
+
   // Kaden, Dec 22, 2026: "add home stations", "find stations for all of North America".
   it('reads NOAA’s hourly file: each North American station’s newest reading, without what failed its checks', () => {
     // Nine reports of Dec 22, 2026, 14:00 to 14:59 UTC; the file's own tables are blanked to keep it small.

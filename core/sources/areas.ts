@@ -133,6 +133,16 @@ export const ONTARIO: Area = {
   ])],
 };
 
+/** Quebec: Ontario's border and Hudson Bay's shore in the west, Hudson Strait, Labrador and the Gulf, then the US border. */
+export const QUEBEC: Area = {
+  name: 'Quebec',
+  rings: [close([
+    [-74.3, 45.7], [-75.5, 45.65], [-76.5, 45.9], [-78.5, 46.3], [-79.52, 47.5], [-79.52, 51.5], [-79.5, 54.5], [-77.5, 56.0],
+    [-77.0, 57.5], [-79.0, 59.0], [-78.0, 62.6], [-73.0, 62.5], [-69.5, 61.2], [-64.6, 60.4], [-67.5, 55.0], [-67.0, 52.0], [-57.1, 51.4],
+    [-59.5, 48.5], [-61.0, 47.0], [-64.0, 47.9], [-66.5, 47.9], [-69.1, 47.4], ...CANADA_US.slice(33, 42).reverse(),
+  ])],
+};
+
 /** Manitoba: between Saskatchewan's border and Ontario's, from the 49th parallel to 60° N. */
 export const MANITOBA: Area = {
   name: 'Manitoba',

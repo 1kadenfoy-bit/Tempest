@@ -143,6 +143,37 @@ export function parseSlf(stations, measurements, src) {
   return [...byId.values()].filter((e) => e.rows.length);
 }
 
+// ---- Quebec's climate network (RSCQ) -------------------------------------------
+
+/**
+ * The past 24 hours of every station, one line per station and hour. Times
+ * are Quebec's own clock with no zone named: Eastern standard time (the file
+ * made at 16:20 UTC on Dec 22, 2026 ends at 11:00). Should they ever run ahead
+ * of the present, the file is on summer time.
+ */
+export function parseRscq(csv, src, now) {
+  const lines = csv.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+  const cols = csvLine(lines[0] ?? '');
+  const at = (line, c) => line[cols.indexOf(c)];
+  for (const c of ['NO_STATION', 'NOM_STATION', 'DATE_RECUEILLIE', 'TINS', 'PREC', 'HUMIDITE', 'VVIT', 'VVIT_MAX', 'VDIR', 'NESOL', 'LONGITUDE', 'LATITUDE', 'ALTITUDE']) {
+    if (!cols.includes(c)) throw new Error(`Quebec stations: no column ${c}`);
+  }
+  const table = lines.slice(1).map(csvLine);
+  const newestTime = table.reduce((m, l) => (at(l, 'DATE_RECUEILLIE') > m ? at(l, 'DATE_RECUEILLIE') : m), '');
+  const zone = Date.parse(`${newestTime}-05:00`) > now + 5 * 60_000 ? '-04:00' : '-05:00';
+  const byId = new Map();
+  for (const l of table) {
+    const id = at(l, 'NO_STATION'), lat = within(at(l, 'LATITUDE'), -90, 90), lon = within(at(l, 'LONGITUDE'), -180, 180);
+    const r = row(`${at(l, 'DATE_RECUEILLIE')}${zone}`, {
+      air: at(l, 'TINS'), wind: at(l, 'VVIT'), dir: at(l, 'VDIR'), gust: at(l, 'VVIT_MAX'), precip: at(l, 'PREC'), snow: at(l, 'NESOL'), humidity: at(l, 'HUMIDITE'),
+    });
+    if (!id || lat === null || lon === null || !r) continue;
+    if (!byId.has(id)) byId.set(id, { station: { id, src, name: at(l, 'NOM_STATION') || id, by: 'RSCQ', lat: round(lat, 5), lon: round(lon, 5), elev: round(within(at(l, 'ALTITUDE'), -10, 2000), 0) }, rows: [] });
+    byId.get(id).rows.push(r);
+  }
+  return [...byId.values()];
+}
+
 // ---- Airports (aviationweather.gov) ------------------------------------------
 
 /** One CSV line into its fields; quoted fields may hold commas. */

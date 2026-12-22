@@ -147,6 +147,8 @@ const jobs = {
     const api = 'https://measurement-api.slf.ch/public/api/imis';
     return lib.parseSlf(await must(`${api}/stations`, 'json'), await must(`${api}/measurements`, 'json'), 'slf');
   },
+  // Quebec's climate stations, the past day in one file, renewed 20 minutes after every hour.
+  rscq: async () => lib.parseRscq(await must('https://stqc380donopppdtce01.blob.core.windows.net/donnees-ouvertes/Climat/Observations/Recentes/Horaire/CSV/Horaire_GROUPER_24h.csv'), 'quebec', NOW),
   airports: async () => {
     const cache = 'https://aviationweather.gov/data/cache';
     const names = new Map((await must(`${cache}/stations.cache.json.gz`, 'gz').then(JSON.parse)).filter((s) => s.icaoId).map((s) => [s.icaoId, s.site]));

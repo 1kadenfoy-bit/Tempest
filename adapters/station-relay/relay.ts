@@ -29,6 +29,8 @@
 //   once for everyone.
 // - Datamart partners: each report carries its provider's notice, shown word
 //   for word with the station.
+// - Quebec's climate stations: CC BY 4.0 (donneesquebec.ca, "RSCQ − Données
+//   météorologiques horaires récentes", read Dec 22, 2026).
 // - Airports: US government work (aviationweather.gov), public domain.
 
 import type { Box, Station, StationLatest, StationObservation } from '../../core/stations/stations';
@@ -36,7 +38,7 @@ import { newest } from '../../core/stations/stations';
 import type { SourceEntry } from '../../core/sources/catalogue';
 import { source as airports } from './airports';
 import { titleCase } from '../eccc-swob/swob';
-import { ALBERTA, ATLANTIC, BC, MANITOBA, ONTARIO, SWITZERLAND } from '../../core/sources/areas';
+import { ALBERTA, ATLANTIC, BC, MANITOBA, ONTARIO, QUEBEC, SWITZERLAND } from '../../core/sources/areas';
 
 export const BASE = 'https://raw.githubusercontent.com/1kadenfoy-bit/Tempest/station-data';
 const CELL_DEG = 5;
@@ -110,6 +112,13 @@ export const sources: readonly RelaySource[] = [
     variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity'],
     licence: PARTNER_LICENCE,
     attribution: 'Observational data provided by the Government of Manitoba: Agriculture (MB-Ag), wildfire service (MB-NRIF)', link: DATAMART,
+  },
+  {
+    ...shared, id: 'quebec', name: 'Quebec climate stations (RSCQ)', publisher: 'the station helper', area: QUEBEC,
+    provides: 'Measured temperature, precipitation, snow depth and some wind across Quebec, in its parks and forests too',
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth', 'humidity'],
+    licence: 'CC BY 4.0', attribution: 'Réseau de surveillance du climat du Québec, ministère de l’Environnement (Gouvernement du Québec)',
+    link: 'https://www.donneesquebec.ca/recherche/dataset/rscq-donnees-meteorologiques-horaires-recentes',
   },
   {
     ...shared, id: 'atlantic', name: 'Atlantic Canada road, wildfire and river stations', publisher: 'the station helper', area: ATLANTIC,
