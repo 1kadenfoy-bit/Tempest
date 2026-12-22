@@ -9,8 +9,11 @@ export interface CameraView {
   caption: string;
   /** Which way it looks, as the source gives it (N, NE, E…); empty when it does not say. */
   orientation: string;
-  /** The newest picture; its address stays the same. */
-  imageUrl: string;
+  /**
+   * The newest picture's address. Where each picture has an address of its own
+   * (the time is in it): the addresses to try at a moment, newest first.
+   */
+  imageUrl: string | ((now: Date) => string[]);
   /** Where the source shows this picture. */
   link: string;
   /** Whom the source thanks for this camera, word for word; empty when nobody. */
@@ -39,6 +42,11 @@ export interface CameraSite {
 const DIRECTIONS: Record<string, string> = {
   N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest',
 };
+
+/** The addresses to try for a view's newest picture, in order. */
+export function pictureUrls(imageUrl: CameraView['imageUrl'], now: Date): string[] {
+  return typeof imageUrl === 'string' ? [freshUrl(imageUrl, now)] : imageUrl(now);
+}
 
 /** "Looking north", or nothing when the source's direction is not one of the eight. */
 export function looking(orientation: string): string {

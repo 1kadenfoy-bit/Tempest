@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { freshUrl } from '../../core/cameras/cameras';
+import { pictureUrls } from '../../core/cameras/cameras';
 import { areaContains } from '../../core/sources/area';
 import { BC } from '../../core/sources/areas';
 import { distanceKm } from '../../core/stations/stations';
-import { RESORT_CAMERAS } from './resorts';
+import { RESORT_CAMERAS, skaping } from './resorts';
 
 const views = RESORT_CAMERAS.flatMap((s) => s.views);
+const NOW = new Date('2026-12-22T16:24:00Z');
+const urls = views.map((v) => pictureUrls(v.imageUrl, NOW)[0]!);
 
 describe('resort cameras', () => {
   it('lists each place and each picture once, in BC, over a secure address', () => {
     expect(new Set(RESORT_CAMERAS.map((s) => s.id)).size).toBe(RESORT_CAMERAS.length);
-    expect(new Set(views.map((v) => v.imageUrl)).size).toBe(views.length);
+    expect(new Set(urls).size).toBe(views.length);
     for (const s of RESORT_CAMERAS) expect(areaContains(BC, s.lon, s.lat), s.id).toBe(true);
-    for (const v of views) { expect(v.imageUrl).toMatch(/^https:/); expect(v.link).toMatch(/^https:/); }
+    for (const u of urls) expect(u).toMatch(/^https:/);
+    for (const v of views) { expect(v.link).toMatch(/^https:/); }
   });
 
   it('keeps the cameras of one resort together, each far enough apart to have a marker', () => {
@@ -39,9 +42,16 @@ describe('resort cameras', () => {
   });
 
   it('keeps an address’s own query when asking afresh', () => {
-    const v = views.find((x) => x.imageUrl.includes('ozolio'))!;
-    const u = new URL(freshUrl(v.imageUrl, new Date(0)));
+    const u = new URL(urls.find((x) => x.includes('ozolio'))!);
     expect(u.searchParams.get('cmd')).toBe('poster');
     expect(u.searchParams.get('oid')).toMatch(/^EMB_/);
+  });
+
+  it('asks for a panorama by its time in France, the last hour newest first', () => {
+    const at = (iso: string) => skaping('grouse-mountain/peak-cam')(new Date(iso));
+    expect(at('2026-12-22T16:24:00Z').map((u) => u.slice(-9, -4))).toEqual(['17-20', '17-10', '17-00', '16-50', '16-40', '16-30']);
+    expect(at('2026-12-22T16:24:00Z')[0]).toBe('https://skaping.s3.gra.io.cloud.ovh.net/grouse-mountain/peak-cam/2026/12/22/large/17-20.jpg');
+    // Summer time, and past midnight there.
+    expect(at('2026-07-01T22:05:00Z').slice(0, 2).map((u) => u.split('peak-cam/')[1])).toEqual(['2026/07/02/large/00-00.jpg', '2026/07/01/large/23-50.jpg']);
   });
 });

@@ -26,10 +26,19 @@
 // where a camera stands: it is put at the lodge, lift or peak it is named for,
 // checked against the terrain's height there. Good to about 100 m on most.
 //
-// Left out: Cypress (its players are YouTube's), Grouse's Peak, Gravity and
-// Zips cameras (Skaping: the newest picture has no fixed address, and its
-// player brings trackers), Seymour (its camera did not answer the check), Big
-// White and Apex (no picture address found).
+// Added the same day, after Kaden pointed to their streams: Seymour, Cypress,
+// Big White and the rest of Grouse.
+//   i.ytimg.com/vi/<stream>/hqdefault_live.jpg   the still YouTube renews about every 5 minutes for a
+//       live video (Seymour, Cypress). The larger "maxresdefault_live" is a fixed title picture on
+//       some streams. A resort that restarts its stream gets a new id, which must be put here.
+//   skaping.s3.gra.io.cloud.ovh.net              panoramas every 10 minutes, the time (France's) in the
+//       name; each arrives about 3 minutes late (Grouse's peak, Cypress's Mount Strachan)
+//   skapingcan.quanteec.com/…/thumbnail.jpg      Grouse's two live videos, renewed continuously
+//   www.bigwhite.com/sites/default/files         Big White, renewed every few minutes
+//
+// Left out: Cypress's Eagle Chair (its stream was stuck on a night picture in
+// the morning), Big White's Easy Street (its picture says it is unavailable),
+// Grouse's bear den (indoors) and Apex (its site refuses the check).
 import type { CameraSite, CameraView } from '../../core/cameras/cameras';
 import { BC } from '../../core/sources/areas';
 
@@ -50,7 +59,7 @@ export const source = {
 } as const;
 
 /** One picture: its address, and what it looks at where a place has several or the name does not say. */
-type Picture = readonly [imageUrl: string, caption?: string];
+type Picture = readonly [imageUrl: CameraView['imageUrl'], caption?: string];
 /** A place with a camera: id, name, latitude, longitude, the resort's height for it, its pictures. */
 type Place = readonly [id: string, name: string, lat: number, lon: number, elevation: number | null, ...pictures: Picture[]];
 
@@ -59,10 +68,14 @@ interface Resort {
   name: string;
   /** The resort's own camera page. */
   page: string;
-  /** Whether its pictures have the time printed on them. */
-  stamped: boolean;
+  /** What its pictures say about their own time. */
+  note: string;
   places: readonly Place[];
 }
+
+const STAMPED = 'The newest picture, stamped with when it was taken';
+const UNSTAMPED = 'The newest picture. This resort does not print the time on it';
+const VIDEO = 'A still from the resort’s live video, a few minutes old. Few have the time on them, so a stopped camera can show an old one';
 
 const brownrice = (name: string) => `https://player.brownrice.com/snapshot/${name}`;
 const ozolio = (id: string) => `https://relay.ozolio.com/pub.api?cmd=poster&oid=${id}`;
@@ -72,10 +85,28 @@ const red = (name: string) => `https://weather-redresort-com.b-cdn.net/cams/${na
 const silverstar = (name: string) => `https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/${name}.jpg`;
 const sunPeaks = (name: string) => `https://www.sunpeaksresort.com/sites/default/files/spr_website_data/webcams/${encodeURIComponent(name)}.jpg`;
 const panorama = (camera: number) => `https://www.panoramaresort.com/webcam-api/latest/${camera}/1200/720`;
+const bigWhite = (name: string) => `https://www.bigwhite.com/sites/default/files/${name}.jpg`;
+const youtube = (stream: string) => `https://i.ytimg.com/vi/${stream}/hqdefault_live.jpg`;
+const quanteec = (stream: string) => `https://skapingcan.quanteec.com/contents/encodings/live/${stream}/thumbnail.jpg`;
+
+const SLOT_MS = 10 * 60_000;
+/** A panorama older than an hour is not offered as the newest. */
+const SLOTS = 6;
+const FRANCE = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+});
+
+/** A Skaping panorama's addresses for the last hour, newest first. */
+export const skaping = (camera: string) => (now: Date): string[] =>
+  Array.from({ length: SLOTS }, (_, i) => {
+    const at = new Date(Math.floor(now.getTime() / SLOT_MS - i) * SLOT_MS);
+    const p = Object.fromEntries(FRANCE.formatToParts(at).map((x) => [x.type, x.value]));
+    return `https://skaping.s3.gra.io.cloud.ovh.net/${camera}/${p.year}/${p.month}/${p.day}/large/${p.hour}-${p.minute}.jpg`;
+  });
 
 const RESORTS: readonly Resort[] = [
   {
-    id: 'whistler-blackcomb', name: 'Whistler Blackcomb', stamped: false,
+    id: 'whistler-blackcomb', name: 'Whistler Blackcomb', note: UNSTAMPED,
     page: 'https://www.whistlerblackcomb.com/the-mountain/mountain-conditions/mountain-cams',
     places: [
       ['peak', 'Whistler Peak', 50.0591, -122.9576, 2182, [brownrice('whistlerpeak')]],
@@ -90,12 +121,54 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'grouse', name: 'Grouse Mountain', stamped: false,
+    id: 'grouse', name: 'Grouse Mountain', note: UNSTAMPED,
     page: 'https://www.grousemountain.com/web-cams',
-    places: [['chalet', 'Grouse Mountain Chalet', 49.3813, -123.0784, null, [ozolio('EMB_KCRL0000012E'), 'The skating pond']]],
+    places: [
+      ['peak', 'Grouse Peak', 49.3862, -123.0761, null, [skaping('grouse-mountain/peak-cam')]],
+      ['gravity', 'The Cut', 49.3802, -123.0795, null, [quanteec('58295649-cbe6-4a09-746c-7561-6665-64-9127-e834bc7f6bccd'), 'Top of The Cut and the Gravity Coaster']],
+      ['zips', 'Blue Grouse Lake', 49.3816, -123.0817, null, [quanteec('02964f66-3354-4e3c-746c-7561-6665-64-847f-6f575613c132d')]],
+      ['chalet', 'Grouse Mountain Chalet', 49.3813, -123.0784, null, [ozolio('EMB_KCRL0000012E'), 'The skating pond']],
+    ],
   },
   {
-    id: 'sasquatch', name: 'Sasquatch Mountain', stamped: true,
+    id: 'cypress', name: 'Cypress Mountain', note: VIDEO,
+    page: 'https://www.cypressmountain.com/webcams',
+    places: [
+      ['sky-chair', 'Top of Sky Chair', 49.4108, -123.1953, null, [skaping('bc-canada')]],
+      ['lions', 'Lions Chair', 49.406, -123.2027, null, [youtube('qJTtV3jTWzI')]],
+      ['mid-stake', 'Mid-Mountain Snow Stake', 49.4036, -123.205, null, [youtube('wtMOCL1acUQ')]],
+      ['base-stake', 'Base Area Snow Stake', 49.3975, -123.204, null, [youtube('Vk7lEg9VW9U')]],
+      ['plaza', 'Cypress Plaza', 49.3963, -123.2056, null, [youtube('OSKgIDnBwwQ')]],
+      ['nordic', 'Cypress Nordic Area', 49.3791, -123.1925, null, [youtube('VO_KHtz7Ths')]],
+    ],
+  },
+  {
+    id: 'seymour', name: 'Mt Seymour', note: VIDEO,
+    page: 'https://mtseymour.ca/the-mountain/todays-conditions-hours',
+    places: [
+      ['mystery-peak', 'Mystery Peak', 49.3767, -122.9423, null, [youtube('vLawo-FrBKk')]],
+      ['stoke-o-meter', 'Stoke-O-Meter', 49.369, -122.946, null, [youtube('yQdKq9NuEa0'), 'New snow']],
+    ],
+  },
+  {
+    id: 'big-white', name: 'Big White', note: STAMPED,
+    page: 'https://www.bigwhite.com/mountain-conditions/webcams',
+    places: [
+      ['gem-lake-top', 'Gem Lake Top', 49.7437, -118.9486, 2222, [bigWhite('gemlake_234')]],
+      ['cliff', 'The Cliff', 49.7444, -118.9423, 2195, [bigWhite('cliff_234')]],
+      ['bullet', 'Bullet Express', 49.7409, -118.9398, 2195, [bigWhite('bullet_221')]],
+      ['telus-park', 'Telus Park', 49.724, -118.9343, 1820, [bigWhite('teluspark_235')]],
+      ['pow', 'Big White Pow Cam', 49.7238, -118.926, 1768, [bigWhite('powpow_234'), 'New snow, cleared each day at 3:30 pm']],
+      ['village', 'Big White Village', 49.7214, -118.9278, 1755, [bigWhite('village_236')]],
+      ['black-forest', 'Black Forest', 49.7245, -118.9135, 1720, [bigWhite('blackforest_235')]],
+      ['happy-valley', 'Happy Valley Skating Rink', 49.7174, -118.9212, 1667, [bigWhite('happyvalley_235')]],
+      ['tube-park', 'Tube Park', 49.7169, -118.9249, 1667, [bigWhite('tubepark_221')]],
+      ['snow-ghost', 'Snow Ghost Express', 49.717, -118.933, 1655, [bigWhite('snowghost_235')]],
+      ['gem-lake-bottom', 'Gem Lake Bottom', 49.7446, -118.9798, 1511, [bigWhite('westridge_234')]],
+    ],
+  },
+  {
+    id: 'sasquatch', name: 'Sasquatch Mountain', note: STAMPED,
     page: 'https://sasquatchmountain.ca/webcams/',
     places: [
       ['yeti', 'Yeti Cruiser Lift Line', 49.3801, -121.9367, null, [ipcamlive('5a342008e8e37'), 'Blue Chair']],
@@ -105,7 +178,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'manning-park', name: 'Manning Park', stamped: true,
+    id: 'manning-park', name: 'Manning Park', note: STAMPED,
     page: 'https://manningpark.com/webcams/',
     places: [
       ['bear-chair', 'Bear Chair', 49.0699, -120.916, null, [ipcamlive('65bbd53a9d289')]],
@@ -113,7 +186,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'mount-washington', name: 'Mount Washington', stamped: true,
+    id: 'mount-washington', name: 'Mount Washington', note: STAMPED,
     page: 'https://www.mountwashington.ca/webcams/',
     places: [
       ['alpine', 'Alpine Lodge', 49.7413, -125.3099, null, [ozolio('EMB_SKAO00000241'), 'The Eagle Chair and the front of the mountain']],
@@ -122,7 +195,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'silverstar', name: 'SilverStar', stamped: true,
+    id: 'silverstar', name: 'SilverStar', note: STAMPED,
     page: 'https://www.skisilverstar.com/the-mountain/webcams/',
     places: [
       ['pow', 'Pow Cam', 50.3686, -119.0628, null, [silverstar('SnowCam'), 'New snow']],
@@ -130,7 +203,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'sun-peaks', name: 'Sun Peaks', stamped: false,
+    id: 'sun-peaks', name: 'Sun Peaks', note: UNSTAMPED,
     page: 'https://www.sunpeaksresort.com/ski-ride/weather-conditions-cams/webcams',
     places: [
       ['west-bowl', 'Top of West Bowl', 50.9045, -119.9261, 2093, [sunPeaks('westbowl-totw'), 'Top of the World'], [sunPeaks('westbowl'), 'West Bowl Express']],
@@ -142,7 +215,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'revelstoke', name: 'Revelstoke', stamped: true,
+    id: 'revelstoke', name: 'Revelstoke', note: STAMPED,
     page: 'https://www.revelstokemountainresort.com/mountain/conditions/webcams/',
     places: [
       ['stoke', 'Top of Stoke Chair', 50.965, -118.1022, 2225, [ozolio('EMB_KPMC000010BF')]],
@@ -153,7 +226,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'kicking-horse', name: 'Kicking Horse', stamped: true,
+    id: 'kicking-horse', name: 'Kicking Horse', note: STAMPED,
     page: 'https://kickinghorseresort.com/conditions/mountain-cam/',
     places: [
       ['stairway', 'Stairway to Heaven', 51.2775, -117.0913, 2420, [rcr('khcam5/stairway')]],
@@ -166,7 +239,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'panorama', name: 'Panorama', stamped: true,
+    id: 'panorama', name: 'Panorama', note: STAMPED,
     page: 'https://www.panoramaresort.com/panorama-today/mountain-webcams/',
     places: [
       ['summit', 'Panorama Summit', 50.4325, -116.2049, null, [panorama(10)]],
@@ -178,7 +251,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'kimberley', name: 'Kimberley', stamped: true,
+    id: 'kimberley', name: 'Kimberley', note: STAMPED,
     page: 'https://skikimberley.com/conditions/mountain-cam/',
     places: [
       ['caper-vimy', 'Caper and Vimy Ridge', 49.6778, -116.0347, 1790, [rcr('kmcam3/kmcam3')]],
@@ -187,7 +260,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'fernie', name: 'Fernie', stamped: true,
+    id: 'fernie', name: 'Fernie', note: STAMPED,
     page: 'https://skifernie.com/conditions/mountain-cam/',
     places: [
       ['lost-boys', 'Lost Boys Cafe', 49.4402, -115.0999, 1732, [rcr('fecam11/image'), 'Up to the top of White Pass']],
@@ -197,7 +270,7 @@ const RESORTS: readonly Resort[] = [
     ],
   },
   {
-    id: 'red', name: 'RED Mountain', stamped: true,
+    id: 'red', name: 'RED Mountain', note: STAMPED,
     page: 'https://www.redresort.com/report/',
     places: [
       ['granite', 'Granite Mountain', 49.1024, -117.8557, null, [red('granitecam')]],
@@ -214,10 +287,8 @@ function site(r: Resort, [id, name, lat, lon, elevation, ...pictures]: Place): C
   return {
     id: `${source.id}:${r.id}/${id}`, name, sourceId: source.id, lat, lon, elevation,
     owner: r.name,
-    note: r.stamped
-      ? 'The newest picture, stamped with when it was taken'
-      : 'The newest picture. This resort does not print the time on it',
-    attribution: `Picture from ${r.name}, shown from its own address`,
+    note: r.note,
+    attribution: `Picture from ${r.name}, shown from ${r.note === VIDEO ? 'its live video' : 'its own address'}`,
     views: pictures.map(([imageUrl, caption], i): CameraView => ({
       id: `${r.id}/${id}/${i + 1}`, caption: caption ?? '', orientation: '', imageUrl, link: r.page, credit: '',
     })),

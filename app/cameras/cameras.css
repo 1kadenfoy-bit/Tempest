@@ -25,6 +25,8 @@
 .camera-frame img { display: block; width: 100%; height: auto; }
 .camera-view[data-picture='loading'] img { opacity: 0; }
 .camera-view[data-picture='ready'] .camera-frame { min-height: 0; }
+.camera-view[data-shape='wide'] .camera-frame { overflow-x: auto; justify-content: flex-start; }
+.camera-view[data-shape='wide'] .camera-frame img { width: auto; max-width: none; height: 180px; }
 .camera-status { position: absolute; padding: 0 16px; font: var(--type-caption); color: var(--ink-2); text-align: center; }
 .camera-view strong { font-weight: 600; color: var(--ink); }
 .camera-source a { color: var(--ink); }

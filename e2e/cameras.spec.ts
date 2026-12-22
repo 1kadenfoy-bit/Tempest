@@ -24,7 +24,7 @@ async function stub(context: BrowserContext) {
     return r.fulfill({ status: 200, contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO });
   });
   // The resorts' pictures, from whichever address each has.
-  await context.route(/player\.brownrice\.com|relay\.ozolio\.com|g1\.ipcamlive\.com|secure\.skircr\.com/, (r) => {
+  await context.route(/player\.brownrice\.com|relay\.ozolio\.com|g1\.ipcamlive\.com|secure\.skircr\.com|i\.ytimg\.com|skaping\.s3\.gra\.io\.cloud\.ovh\.net|skapingcan\.quanteec\.com/, (r) => {
     asked.push(r.request().url());
     return r.fulfill({ status: 200, contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO });
   });
@@ -112,6 +112,31 @@ test('cameras: switch on, a marker per place, tap one for its pictures', async (
   await jump(page, [7.75, 46.0], 9);
   await expect(page.locator('body')).toHaveAttribute('data-cameras', 'outside');
   await expect(page.locator('.camera-marker')).toHaveCount(0);
+});
+
+test('cameras: a panorama falls back to the picture before, and slides sideways', async ({ page, context }) => {
+  await stub(context);
+  const asked: string[] = [];
+  const wide = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300"><rect width="1600" height="300" fill="gray"/></svg>');
+  await context.route('**/skaping.s3.gra.io.cloud.ovh.net/**', (r) => {
+    asked.push(r.request().url());
+    // The newest is not there yet, as in the first minutes of each slot.
+    if (asked.length === 1) return r.fulfill({ status: 403 });
+    return r.fulfill({ status: 200, contentType: 'image/svg+xml', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: wide });
+  });
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ cameras: true })));
+  await started(page);
+  await jump(page, [-123.0761, 49.384], 13.5);
+  await page.getByRole('button', { name: 'Camera Grouse Peak' }).click();
+  const view = page.getByRole('dialog', { name: 'Grouse Peak' }).locator('.camera-view');
+  await expect(view).toHaveAttribute('data-picture', 'ready');
+  await expect(view).toHaveAttribute('data-shape', 'wide');
+  expect(asked).toHaveLength(2);
+  expect(asked[0]).not.toBe(asked[1]);
+  const frame = await view.locator('.camera-frame').evaluate((f) => ({ over: f.scrollWidth - f.clientWidth, left: f.scrollLeft, tall: f.clientHeight }));
+  expect(frame.over).toBeGreaterThan(200);
+  expect(frame.left).toBeGreaterThan(100);
+  expect(frame.tall).toBeGreaterThan(170);
 });
 
 test('cameras offline: the markers go and the switch needs a connection', async ({ page, context }) => {
