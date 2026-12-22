@@ -13,6 +13,8 @@ the old wording moves to "Changed".
 15. (Dec 21) **The pin's value comes once.** A tapped spot never shows a value, then the loading wheel, then the same value.
 16. (Dec 21) A **weather station's window** also shows snow depth as a chart, humidity and visibility, and the times under every chart.
 17. (Dec 22) **Weather stations** are everywhere they exist in Canada, Ontario included, and stay on the map when it is zoomed out.
+18. (Dec 22) **Weather stations cover all of North America.** Official means any station an industry uses: mines, ski resorts, firefighting, highways, power companies and the like, as well as weather services. Only free sources.
+19. (Dec 22) **People's home stations (and open-source, do-it-yourself ones) are shown too, with their own icon (a house)**, so it is plain they are less reliable. They give way to official stations.
 
 ## Weather everywhere (the globe)
 

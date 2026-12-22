@@ -15,6 +15,9 @@
 //   humidity %, visibility km], the past 50 h. The last two came on Dec 22:
 //   older rows are shorter. Humidity is worked out from the dew point where a
 //   report carries only that (airports).
+// - latest/<west>_<south>.json: { stations[] }, each [id, name, lat, lon,
+//   elevation m, network, ...row]: US airports ("Airport") and the stations of
+//   NOAA's MADIS (adapters/noaa-madis), with their newest reading only.
 // - us/<west>_<south>.json: the US station lists, for adapters/nws-stations and
 //   adapters/usda-snotel, which ask for the readings themselves.
 //
@@ -126,7 +129,7 @@ export const sources: readonly RelaySource[] = [
 
 const bySrc = new Map(sources.map((s) => [s.id, s]));
 
-export interface RelayIndex { cells: ReadonlySet<string>; us: ReadonlySet<string> }
+export interface RelayIndex { cells: ReadonlySet<string>; latest: ReadonlySet<string>; us: ReadonlySet<string> }
 
 type Obj = Record<string, unknown>;
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -135,7 +138,7 @@ const strings = (v: unknown) => new Set(Array.isArray(v) ? v.filter((x): x is st
 
 export function parseIndex(json: unknown): RelayIndex {
   const j = (json ?? {}) as Obj;
-  return { cells: strings(j.cells), us: strings((j.us as Obj | null)?.cells) };
+  return { cells: strings(j.cells), latest: strings(j.latest), us: strings((j.us as Obj | null)?.cells) };
 }
 
 /** The names of the 5° cells a box touches. */
@@ -177,6 +180,17 @@ export function parseCell(json: unknown): RelayStation[] {
   });
 }
 
+/** One station of the `latest` files, with its newest reading. */
+export interface LatestRow { id: string; name: string; lat: number; lon: number; elevation: number | null; network: string; reading: StationObservation | null }
+
+export function parseLatest(json: unknown): LatestRow[] {
+  const list = ((json ?? {}) as Obj).stations;
+  return (Array.isArray(list) ? list : []).flatMap((r: unknown) => {
+    if (!Array.isArray(r) || !str(r[0]) || num(r[2]) === null || num(r[3]) === null) return [];
+    return [{ id: str(r[0]), name: titleCase(str(r[1]) || str(r[0])), lat: num(r[2])!, lon: num(r[3])!, elevation: num(r[4]), network: str(r[5]), reading: newest(observation(r.slice(6))) }];
+  });
+}
+
 /** One US station as the lists give it: National Weather Service id or SNOTEL triplet, name, lat, lon, elevation, network or hours from UTC. */
 export type UsRow = [id: string, name: string, lat: number, lon: number, elevation: number | null, extra: string | number];
 export interface UsLists { nws: UsRow[]; snotel: UsRow[] }
@@ -195,4 +209,5 @@ async function getJson(path: string, fetchFn: typeof fetch): Promise<unknown> {
 
 export const fetchIndex = async (fetchFn: typeof fetch = fetch) => parseIndex(await getJson('index.json', fetchFn));
 export const fetchCell = async (key: string, fetchFn: typeof fetch = fetch) => parseCell(await getJson(`cells/${key}.json`, fetchFn));
+export const fetchLatest = async (key: string, fetchFn: typeof fetch = fetch) => parseLatest(await getJson(`latest/${key}.json`, fetchFn));
 export const fetchUs = async (key: string, fetchFn: typeof fetch = fetch) => parseUs(await getJson(`us/${key}.json`, fetchFn));

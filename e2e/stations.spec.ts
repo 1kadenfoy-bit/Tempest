@@ -293,3 +293,40 @@ test('weather stations zoomed out: still there, thinned so they do not cover eac
   expect(spots.length).toBeGreaterThan(1);
   for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(38);
 });
+
+// Kaden, Dec 22, 2026: "Add home stations but make their icon unique so I know it's less reliable. Find stations for all of North America".
+test('home stations wear a house and say so; US airports and industry stations need no asking', async ({ page, context }) => {
+  test.skip(LIVE, 'stubbed only');
+  await stub(context);
+  const asked = await stubOthers(context);
+  const at = thisHour() / 60_000;
+  const row = (id: string, name: string, lat: number, lon: number, network: string, air: number) => [id, name, lat, lon, 229, network, at, air, 11, 240, 20, 0, null, 86, null];
+  await context.route('**/station-data/index.json', (r) => r.fulfill({ json: { cells: [], latest: ['-80_40'], us: { cells: ['-80_40'] } }, headers: { 'access-control-allow-origin': '*' } }));
+  await context.route('**/station-data/us/**', (r) => r.fulfill({ json: { nws: [['KBUF', 'Buffalo', 43.0, -78.85, 215, 'NWS']], snotel: [] }, headers: { 'access-control-allow-origin': '*' } }));
+  await context.route('**/station-data/latest/**', (r) => r.fulfill({ json: { stations: [
+    row('KBUF', 'Buffalo Niagara Intl', 43.0, -78.85, 'Airport', 2), row('NYT01', 'I-190 Bridge', 43.15, -78.95, 'NYSDOT', 1),
+    row('AV321', 'Innisfil', 43.2, -79.25, 'APRSWXNET', 3),
+    // A home station on the airport's doorstep gives way to it.
+    row('EW1', 'Buffalo', 43.005, -78.855, 'APRSWXNET', 9),
+  ] }, headers: { 'access-control-allow-origin': '*' } }));
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'temperature' })));
+  await started(page);
+  await jump(page, [-79.0, 43.07], 9);
+  const mine = page.locator('[data-station="home-stations:AV321"]');
+  await expect(mine).toHaveAttribute('aria-label', 'Home weather station Innisfil, 229 m, air 3\u00b0', { timeout: 30_000 });
+  await expect(mine.locator('.station-house')).toBeVisible();
+  const airport = page.locator('[data-station="nws-stations:KBUF"]');
+  await expect(airport).toBeVisible();
+  await expect(airport.locator('.station-house')).toHaveCount(0);
+  await expect(page.locator('[data-station="noaa-madis:NYT01"]')).toBeVisible();
+  await expect(page.locator('[data-station="home-stations:EW1"]')).toHaveCount(0);
+  expect(asked.filter((u) => u.includes('/observations/latest'))).toEqual([]);
+  await page.screenshot({ path: `${SHOTS}/home.png` });
+  await mine.click();
+  const panel = page.getByRole('dialog').filter({ has: page.locator('.station-panel') });
+  await expect(panel.locator('.panel-caption')).toHaveText('Home station \u00b7 229 m');
+  await expect(panel.locator('.station-home')).toContainText('trust it less than an official one');
+  await expect(panel.locator('.station-panel')).toHaveAttribute('data-series', 'ready', { timeout: 30_000 });
+  await expect(panel.locator('.station-source')).toContainText('NOAA and its data providers disclaim liability');
+  await page.screenshot({ path: `${SHOTS}/home-panel.png` });
+});

@@ -59,6 +59,8 @@ export interface PanelInput {
   now: Date;
   /** Words the network asks to be shown with its data (a disclaimer), if any. */
   notice?: string | undefined;
+  /** Someone's own station: said at the top. */
+  home?: boolean;
 }
 
 export interface StationPanel {
@@ -104,6 +106,7 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   link.rel = 'noopener noreferrer';
   source.append(link);
 
+  if (p.home) body.append(el('p', 'panel-note station-home', 'Someone’s own weather station. Nobody checks where it stands, so trust it less than an official one.'));
   body.append(top, measured, chartGroup, source);
   if (!top.childElementCount) top.remove();
   body.dataset.series = 'loading';

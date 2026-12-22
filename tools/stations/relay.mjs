@@ -10,6 +10,10 @@
 // to them, so only new reports are asked for. Writes:
 //   index.json          when it ran, the cells there are, each source's state
 //   cells/<w>_<s>.json  stations in that 5° cell with their past 50 hours
+//   latest/<w>_<s>.json  North America's other stations (US airports, industry
+//                       networks and people's home stations), newest reading
+//                       only: the app asks the US National Weather Service for
+//                       one's past when it is opened
 //   us/<w>_<s>.json     the US station lists (asked for once a week); their
 //                       readings the app asks for itself
 //
@@ -20,6 +24,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { gunzipSync } from 'node:zlib';
 import { join as pathJoin } from 'node:path';
 import * as lib from './lib.mjs';
+import { openNetcdf } from './netcdf.mjs';
 
 const OUT = process.argv[2];
 if (!OUT) { console.error('usage: node tools/stations/relay.mjs <folder>'); process.exit(2); }
@@ -68,10 +73,10 @@ let datamartDown = null;
 async function get(url, as = 'text') {
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(url, { headers: { 'user-agent': AGENT }, signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(url, { headers: { 'user-agent': AGENT }, signal: AbortSignal.timeout(as === 'gz-bytes' ? 180_000 : 30_000) });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return as === 'json' ? await res.json() : as === 'gz' ? gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8') : await res.text();
+      return as === 'json' ? await res.json() : as === 'gz' ? gunzipSync(Buffer.from(await res.arrayBuffer())).toString('utf8') : as === 'gz-bytes' ? gunzipSync(Buffer.from(await res.arrayBuffer())) : await res.text();
     } catch (e) {
       if (attempt >= 3) throw new Error(`${url}: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`, { cause: e });
       await new Promise((r) => setTimeout(r, attempt * 2000));
@@ -91,8 +96,9 @@ async function each(list, atOnce, work) {
 }
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
-const cellDir = pathJoin(OUT, 'cells'), usDir = pathJoin(OUT, 'us');
+const cellDir = pathJoin(OUT, 'cells'), usDir = pathJoin(OUT, 'us'), latestDir = pathJoin(OUT, 'latest');
 const held = existsSync(cellDir) ? readdirSync(cellDir).flatMap((f) => lib.fromCell(readJson(pathJoin(cellDir, f)))) : [];
+const heldLatest = existsSync(latestDir) ? readdirSync(latestDir).flatMap((f) => readJson(pathJoin(latestDir, f)).stations) : [];
 const before = existsSync(pathJoin(OUT, 'index.json')) ? readJson(pathJoin(OUT, 'index.json')) : {};
 const newestHeld = new Map(held.map((e) => [`${e.station.src}:${e.station.path ?? e.station.id}`, e.rows.at(-1)[0]]));
 
@@ -144,18 +150,28 @@ const jobs = {
   airports: async () => {
     const cache = 'https://aviationweather.gov/data/cache';
     const names = new Map((await must(`${cache}/stations.cache.json.gz`, 'gz').then(JSON.parse)).filter((s) => s.icaoId).map((s) => [s.icaoId, s.site]));
-    return lib.parseMetars(await must(`${cache}/metars.cache.csv.gz`, 'gz'), names, 'airports');
+    const csv = await must(`${cache}/metars.cache.csv.gz`, 'gz');
+    freshLatest.push(...lib.parseMetars(csv, names, 'airports', lib.usAirport).map((e) => ({ station: { ...e.station, by: 'Airport' }, row: e.rows[0] })));
+    return lib.parseMetars(csv, names, 'airports');
+  },
+  // NOAA's hourly file of every mesonet it may pass on (about 33 MB): this hour's once it has filled for a while, else the last one's.
+  madis: async () => {
+    const hour = new Date(NOW).getUTCMinutes() >= 25 ? NOW : NOW - 3_600_000;
+    const stamp = new Date(hour).toISOString().slice(0, 13).replaceAll('-', '').replace('T', '_');
+    const got = lib.parseMadis(openNetcdf(await must(`https://madis-data.ncep.noaa.gov/madisPublic1/data/LDAD/mesonet/netCDF/${stamp}00.gz`, 'gz-bytes')));
+    freshLatest.push(...got);
+    return got.map((e) => ({ station: e.station, rows: [e.row], latestOnly: true }));
   },
 };
 
 const sources = {};
-const fresh = [];
+const fresh = [], freshLatest = [];
 // One folder of the Datamart at a time, the other two beside it.
 const run = async (name) => {
   const t = Date.now();
   try {
     const got = await jobs[name]();
-    fresh.push(...got);
+    fresh.push(...got.filter((e) => !e.latestOnly));
     sources[name] = { ok: true, at: new Date(NOW).toISOString(), readings: got.reduce((n, e) => n + e.rows.length, 0) };
   } catch (e) {
     sources[name] = { ok: false, at: before.sources?.[name]?.ok ? before.sources[name].at : before.sources?.[name]?.at ?? null, error: String(e.message) };
@@ -187,6 +203,11 @@ rmSync(cellDir, { recursive: true, force: true });
 mkdirSync(cellDir, { recursive: true });
 for (const [k, c] of cells) writeFileSync(pathJoin(cellDir, `${k}.json`), JSON.stringify(c));
 
+const latest = lib.latestCells(heldLatest, freshLatest, NOW);
+rmSync(latestDir, { recursive: true, force: true });
+mkdirSync(latestDir, { recursive: true });
+for (const [k, stations] of latest) writeFileSync(pathJoin(latestDir, `${k}.json`), JSON.stringify({ stations }));
+
 // The US lists change rarely: once a week, and kept when asking fails.
 let us = before.us ?? null;
 if (!us || NOW - Date.parse(us.at) > 7 * DAY) {
@@ -213,7 +234,7 @@ if (!us || NOW - Date.parse(us.at) > 7 * DAY) {
   }
 }
 
-writeFileSync(pathJoin(OUT, 'index.json'), JSON.stringify({ made: new Date(NOW).toISOString(), stations: entries.length, cells: [...cells.keys()].sort(), us, sources }, null, 1));
-console.log(`${entries.length} stations in ${cells.size} cells`);
+writeFileSync(pathJoin(OUT, 'index.json'), JSON.stringify({ made: new Date(NOW).toISOString(), stations: entries.length, cells: [...cells.keys()].sort(), latest: [...latest.keys()].sort(), us, sources }, null, 1));
+console.log(`${entries.length} stations in ${cells.size} cells; ${[...latest.values()].flat().length} newest readings in ${latest.size}`);
 // Tells the workflow to try again on another machine (.github/workflows/stations.yml).
 if (missed().length || !us) { console.error(`not reached: ${missed().join(', ')}${us ? '' : ' US lists'}`); process.exitCode = 3; }

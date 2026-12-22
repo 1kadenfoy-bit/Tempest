@@ -98,6 +98,9 @@ const ALASKA: Area = {
 
 const HAWAII: Area = { name: 'Hawaii', rings: [close([[-160.6, 18.7], [-154.6, 18.7], [-154.6, 22.4], [-160.6, 22.4]])] };
 
+/** North America, Hawaii and the Caribbean's north: the stations the helper keeps from NOAA's file. */
+export const NORTH_AMERICA: Area = { name: 'North America', rings: [close([[-180, 14], [-180, 84], [-50, 84], [-50, 14]])] };
+
 export const US: Area = union('The United States', CONUS, ALASKA, HAWAII);
 
 export const CANADA_AND_US: Area = union('Canada and the United States', CANADA, US);

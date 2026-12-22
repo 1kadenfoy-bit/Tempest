@@ -16,6 +16,14 @@
 }
 .station-marker[data-arrow='true'] .station-dot { width: 18px; height: 18px; border-width: 1.5px; }
 .station-dot svg { display: block; }
+/* A home station: a house in place of the circle, the wind's arrow inside it. */
+.station-marker[data-home='true'] .station-dot { position: relative; width: 18px; height: 18px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.station-marker[data-home='true'][data-arrow='true'] .station-dot { width: 26px; height: 26px; }
+.station-dot .station-house { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--surface); stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.station-marker[data-home='true'][data-arrow='true'] .station-house { stroke-width: 1.6; }
+.station-marker[data-home='true'] .station-dot svg:not(.station-house) { position: relative; top: 2px; }
+.station-marker[data-home='true'] .station-value { left: calc(50% + 13px); }
+.station-marker[data-home='true'][data-arrow='true'] .station-value { left: calc(50% + 16px); }
 .station-value {
   position: absolute; left: calc(50% + 11px); top: 50%; transform: translateY(-50%);
   padding: 1px 4px; border-radius: var(--radius-chip);
@@ -27,6 +35,7 @@
 .station-marker[data-stale='true'] .station-dot,
 .station-marker[data-stale='true'] .station-value { opacity: 0.55; }
 .station-marker[data-stale='true'] .station-dot { border-style: dashed; }
+.station-marker[data-stale='true'] .station-house { stroke-dasharray: 3 2.5; }
 .station-marker:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; border-radius: 50%; }
 
 /* The station panel */

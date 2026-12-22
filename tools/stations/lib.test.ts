@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import * as lib from './lib.mjs';
+import { openNetcdf } from './netcdf.mjs';
 
 const xml = (f: string) => readFileSync(new URL(`./fixtures/${f}.xml`, import.meta.url), 'utf8');
 const min = (iso: string) => Date.parse(iso) / 60_000;
@@ -60,6 +62,36 @@ describe('the station helper', () => {
     expect(got[1]!.rows[0]![3]).toBeNull();
     // No dew point, no humidity; 2.49 miles seen.
     expect(got[1]!.rows[0]!.slice(7)).toEqual([null, 4]);
+  });
+
+  // Kaden, Dec 22, 2026: "add home stations", "find stations for all of North America".
+  it('reads NOAA’s hourly file: each North American station’s newest reading, without what failed its checks', () => {
+    // Nine reports of Dec 22, 2026, 14:00 to 14:59 UTC; the file's own tables are blanked to keep it small.
+    const got = lib.parseMadis(openNetcdf(gunzipSync(readFileSync(new URL('./fixtures/madis-2026-12-22.nc.gz', import.meta.url)))));
+    // Left out: Maidstone (England), Alexander Lake (SNOTEL, read at its source), Snowmass (CAIC's may not be passed on).
+    expect(got.map((e) => [e.station.id, e.station.name, e.station.by])).toEqual([
+      ['AV321', 'Innisfil', 'APRSWXNET'], ['AU566', 'Kent', 'APRSWXNET'], ['HDBTA', 'Hoodoo Butte - Primary', 'AVALANCHE'], ['ABNW1', 'ABERNATHY MTN.', 'RAWS'],
+    ]);
+    expect(got[0]).toEqual({ station: { id: 'AV321', name: 'Innisfil', by: 'APRSWXNET', lat: 44.3985, lon: -79.5337, elev: 229 }, row: [min('2026-12-22T14:30Z'), 0, 1.6, 360, 6.4, 0, null, 86, null] });
+    // Kent's temperature was questioned by the checks, its wind was not.
+    expect(got[1]!.row.slice(1, 3)).toEqual([null, 3.2]);
+    expect(() => openNetcdf(Buffer.from('<html>'))).toThrow('not a classic netCDF file');
+  });
+
+  it('names a home station without its owner’s call sign', () => {
+    expect(lib.madisName('KC9CW-13 Bicknell                 IN US', true).name).toBe('Bicknell');
+    expect(lib.madisName('EW2286 Orleans                       CA', true).name).toBe('Orleans');
+    expect(lib.madisName('SCE Bear Mountain                CA US SC-EDISON', false)).toEqual({ name: 'SCE Bear Mountain', network: 'SC-EDISON' });
+    expect(lib.madisName('80-IR77 MM 0', false).name).toBe('80-IR77 MM 0');
+  });
+
+  it('files newest readings by cell: a newer one wins, a day-old one goes', () => {
+    const now = Date.parse('2026-12-22T16:00Z');
+    const at = (id: string, iso: string, air: number) => ({ station: { id, name: id, by: 'RAWS', lat: 44.4, lon: -79.5, elev: 200 }, row: lib.row(iso, { air })! });
+    const held = [...lib.latestCells([], [at('A', '2026-12-22T14:00Z', 1), at('B', '2026-12-22T15:50Z', 1), at('C', '2026-12-21T17:00Z', 1)], now).values()].flat();
+    const cells = lib.latestCells(held, [at('A', '2026-12-22T15:00Z', 2), at('B', '2026-12-22T15:00Z', 2)], now + 3_600_000 * 2);
+    expect([...cells.keys()]).toEqual(['-80_40']);
+    expect(cells.get('-80_40')!.map((s) => [s[0], s[7]])).toEqual([['A', 2], ['B', 1]]);
   });
 
   it('leaves neighbours’ stations and river gauges out of the US list, and SNOTEL’s feet become metres', () => {
