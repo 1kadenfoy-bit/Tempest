@@ -13,6 +13,8 @@ export interface CameraPanelInput {
 
 /** Wider than this many times its height, a picture is a panorama. */
 const WIDE = 3;
+/** Narrower than this many pixels, an answer is a stand-in for a picture that is not there (Japan's volcano cameras send 10 by 10). */
+const LEAST = 32;
 
 function outLink(text: string, href: string): HTMLAnchorElement {
   const a = el('a', undefined, text);
@@ -32,7 +34,16 @@ function viewBlock(v: CameraView, name: string, now: Date, linked: boolean): HTM
   const way = looking(v.orientation);
   img.alt = [name, way.toLowerCase()].filter(Boolean).join(', ');
   img.decoding = 'async';
+  const urls = pictureUrls(v.imageUrl, now);
+  const tryNext = () => {
+    const next = urls.shift();
+    if (next) { img.src = next; return; }
+    block.dataset.picture = 'failed';
+    img.remove();
+    note.textContent = 'No picture from this camera just now.';
+  };
   img.addEventListener('load', () => {
+    if (img.naturalWidth < LEAST) { tryNext(); return; }
     block.dataset.picture = 'ready';
     note.remove();
     // A panorama keeps its height and slides sideways, from its middle.
@@ -42,14 +53,7 @@ function viewBlock(v: CameraView, name: string, now: Date, linked: boolean): HTM
       frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2;
     }
   });
-  const urls = pictureUrls(v.imageUrl, now);
-  img.addEventListener('error', () => {
-    const next = urls.shift();
-    if (next) { img.src = next; return; }
-    block.dataset.picture = 'failed';
-    img.remove();
-    note.textContent = 'No picture from this camera just now.';
-  });
+  img.addEventListener('error', tryNext);
   img.src = urls.shift() ?? '';
   if (linked) {
     const a = outLink('', v.link);

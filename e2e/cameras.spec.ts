@@ -14,7 +14,10 @@ const SOUTH = /"(\d+)","519","Whistler Village Gate - S"/.exec(LIST)![1]!;
 // The camera helper's files: a place in Switzerland and one beside a highway in Washington, as it wrote them that day.
 const PEAK = ['gornergrat', 'foto-webcam', 'Gornergrat', 45.9834, 7.7842, 3089, '', 'https://www.foto-webcam.eu/webcam/gornergrat/', [['https://www.foto-webcam.eu/webcam/gornergrat/current/720.jpg', 'Matterhorn', 'W']]];
 const PASS = ['1107', 'wa-highways', 'I-90 at Snoqualmie Summit', 47.4246, -121.4138, null, '', '', [['https://images.wsdot.wa.gov/sc/090vc05200.jpg', '', 'E'], ['https://images.wsdot.wa.gov/sc/090vc05201.jpg', 'Franklin Falls', 'W']]];
-const COPIED: Record<string, unknown> = { index: { cells: ['5_45', '-125_45'] }, '5_45': { places: [PEAK] }, '-125_45': { places: [PASS] } };
+// Japan's volcano cameras have a new address every two minutes; a time without a picture answers with 10 by 10 dots.
+const VOLCANO = ['30601', 'jp-volcanoes', 'Asamayama from Onioshi', 36.4417, 138.5367, 1345, '', '', [['https://www.data.jma.go.jp/vois/data/obs/camera/306_820078B4/TIME.jpg', '', '']]];
+const DOTS = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAAAAACoWZBhAAAADElEQVR4nGNgoCcAAABuAAFIXXpjAAAAAElFTkSuQmCC', 'base64');
+const COPIED: Record<string, unknown> = { index: { cells: ['5_45', '-125_45', '135_35'] }, '135_35': { places: [VOLCANO] }, '5_45': { places: [PEAK] }, '-125_45': { places: [PASS] } };
 
 async function stub(context: BrowserContext) {
   const asked: string[] = [];
@@ -124,6 +127,24 @@ test('cameras: switch on, a marker per place, tap one for its pictures', async (
   await jump(page, [10, 61], 9);
   await expect(page.locator('body')).toHaveAttribute('data-cameras', 'outside');
   await expect(page.locator('.camera-marker')).toHaveCount(0);
+});
+
+test('cameras: Japan’s newest picture, or the one before it', async ({ page, context }) => {
+  await stub(context);
+  const asked: string[] = [];
+  await context.route('**/www.data.jma.go.jp/**', (r) => {
+    asked.push(/(\d{14})\.jpg$/.exec(r.request().url())![1]!);
+    return r.fulfill({ status: 200, contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: asked.length === 1 ? DOTS : PHOTO });
+  });
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ cameras: true })));
+  await started(page);
+  await jump(page, [138.53, 36.41], 10);
+  await page.getByRole('button', { name: 'Camera Asamayama from Onioshi' }).click();
+  const panel = page.getByRole('dialog', { name: 'Asamayama from Onioshi' });
+  await expect(panel.locator('.camera-view[data-picture="ready"]')).toHaveCount(1);
+  expect(asked).toHaveLength(2);
+  expect(asked[0]! > asked[1]!).toBe(true);
+  await expect(panel.locator('.camera-source')).toContainText('気象庁');
 });
 
 test('cameras: they cover the US and the Alps too, from the copied lists', async ({ page, context }) => {

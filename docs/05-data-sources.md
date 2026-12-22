@@ -452,7 +452,7 @@ Checked Nov 17, 2026 (used by `adapters/eccc-alerts/`):
 | Highway closures and events | [DriveBC Open511 API](https://api.open511.gov.bc.ca/help) | Provincial highway events, no key, BC licence; 50 events by default |
 | Highway webcams | [BC HighwayCams](https://catalogue.data.gov.bc.ca/dataset/bc-highway-cams) | In the app since Dec 22, 2026 (`adapters/drivebc-cameras/`): 1,045 views at 487 places, Open Government Licence – BC, list read by the app (CORS `*`), pictures from www.drivebc.ca |
 | Ski resort cameras | Each resort's camera page | In the app since Dec 22, 2026 (`adapters/resort-cameras/`): 16 BC resorts and 4 in Alberta (Lake Louise, Banff Sunshine, Nakiska, Castle Mountain), stills from the resorts' pages and video services, checked that day. Not open data: shown from the resort's address, never stored, credited and linked. Places are approximate (the lodge, lift or peak a camera is named for). Seymour's and Cypress's are YouTube's live stills: a restarted stream needs its new id. Not in: Apex (refuses the check), Whitewater, Hudson Bay Mountain, Shames, Norquay (its pictures stood still), Marmot Basin (shows none) |
-| Cameras outside BC | The camera helper, `tools/cameras/relay.mjs` | In the app since Dec 22, 2026 (`adapters/camera-relay/`): about 14,400 places. See "Cameras outside BC" below |
+| Cameras outside BC | The camera helper, `tools/cameras/relay.mjs` | In the app since Dec 22, 2026 (`adapters/camera-relay/`): about 17,800 places. See "Cameras outside BC" below |
 | Hotspots and fires outside BC | CWFIS | Last-24-hour hotspots as a feature layer |
 | Park and trail closures | [BC Parks advisories](https://bcparks.ca/active-advisories/); [Recreation Sites and Trails alerts](https://www2.gov.bc.ca/gov/content/sports-culture/recreation/camping-hiking/sites-trails/alerts) | Advisories endpoint likely but not confirmed; rec-sites alerts are a web page only |
 
@@ -479,7 +479,23 @@ Checked Nov 17, 2026 (used by `adapters/eccc-alerts/`):
 | foto-webcam.eu, the Alps | 310 | A tap on the picture must open the camera's page, the source named and linked, nothing cut or stretched |
 | Webcams de México | 13 | No terms found, not open data: treated like the resorts. Most of its 93 cameras have stood still for months; places are approximate |
 
-Not in: the road cameras of Alberta, Ontario, Manitoba, New Brunswick, Nova Scotia, PEI, Newfoundland and Labrador, Yukon, Alaska, Idaho, New York, Wisconsin, Georgia and Nevada (each 511 service needs a free key of its own); Quebec (its pictures refuse automated checks); Ottawa (needs a registered key, and asks that apps load its pictures through their own server); the FAA's airport cameras (need its permission); Maryland and Delaware (video only). Many cities' and states' lists were not found or had no pictures.
+Added the same evening (Kaden: "I want all of Canadas cameras … Also ideally I get Kyrgyzstan, Japan, and alps"):
+
+| Source | Places | What it says about use |
+| --- | --- | --- |
+| Saskatchewan Highway Hotline | 55 | Public layer of the Hotline and Esri Canada |
+| Nova Scotia highways | 51 | Crown copyright. Its page names no places: they come from the road weather stations of the same names, and nine stand at the village or bridge they are named for. Weavers Mountain is left out |
+| City of Vancouver | 221 | Open Government Licence – Vancouver |
+| feratel, the Alps and beyond | about 900 | CC0 on South Tyrol's Open Data Hub. Its pictures carry a play button, so a tap opens feratel's page of that camera. A camera showing "no current picture" is left out that day |
+| Dolomites and the Brenner motorway | about 110 | CC0 on the same hub (Dolomiti Superski, Autobrennero, IDM); the hub's cameras without a CC0 licence are left out |
+| Slovenian Environment Agency (ARSO) | 4 to 7 | Reuse with the source named. It has no list: these are the ones its pages show |
+| Kyrgyzstan, kg.camera | 21 | "Only possible with the indication of the copyright holder - LLC "Elkat" and a link to this page" |
+| Japan Meteorological Agency, volcanoes | 74 | Public Data License 1.0, with the credit 出典：気象庁ホームページ. Places from its list of observation points; 19 that it lacks stand at the summit, pass or crater they are named for, and 15 are left out |
+| Japan's road ministry (MLIT), national highways | 1,915 | Public Data License 1.0, with the credit 出典：国土交通省ウェブサイト; its pages open in a new window |
+
+Ready, waiting for a key: Ontario, Alberta, Manitoba, New Brunswick, Newfoundland and Labrador, and Yukon. Each province's 511 service gives its list only with a free key. The keys are Kaden's, kept as this repository's secrets `KEY_511_ON`, `KEY_511_AB`, `KEY_511_MB`, `KEY_511_NB`, `KEY_511_NL` and `KEY_511_YT`; the helper passes over a province without one, and never writes a key out.
+
+Not in: PEI (no page for a key was found); Alaska, Idaho, New York, Wisconsin, Georgia and Nevada (a free key each); Quebec (its pictures refuse automated checks); Canada's airport cameras (NAV CANADA: personal use only, all rights reserved); the French Alps' roads (no open list was found; a few of feratel's stand there); Japan's river cameras and Hokkaido's own road site (refuse requests); Windy's webcams (their addresses last ten minutes and need a server); Ottawa (needs a registered key, and asks that apps load its pictures through their own server); the FAA's airport cameras (need its permission); Maryland and Delaware (video only). Many cities' and states' lists were not found or had no pictures.
 
 ## Trails and touring routes
 

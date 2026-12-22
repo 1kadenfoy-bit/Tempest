@@ -12,5 +12,7 @@ describe('cameras', () => {
     const at = (s: number) => freshUrl('https://www.drivebc.ca/images/519.jpg', new Date(Date.UTC(2026, 11, 22, 4, 0, s)));
     expect(at(0)).toBe(at(59));
     expect(at(60)).not.toBe(at(59));
+    // feratel's addresses carry a "t" that must stay as it is.
+    expect(freshUrl('https://a.example/1.jpeg?t=38', new Date(60_000))).toBe('https://a.example/1.jpeg?t=38&at=1');
   });
 });
