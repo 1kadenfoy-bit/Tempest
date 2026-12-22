@@ -3,7 +3,9 @@ name: Copy station readings
 # The station helper (Kaden, Dec 21, 2026): twice an hour, reads weather
 # stations whose servers a web page may not read, and puts their readings in
 # small files on the branch "station-data", which the app reads
-# (tools/stations/relay.mjs, adapters/station-relay/relay.ts).
+# (tools/stations/relay.mjs, adapters/station-relay/relay.ts). Once a day it
+# also copies the lists of cameras (tools/cameras/relay.mjs,
+# adapters/camera-relay/relay.ts).
 #
 # The branch holds one commit, replaced every run, so the repository does not
 # grow. It starts no other workflow: the site's and the tests' run on main and
@@ -21,7 +23,7 @@ on:
     - cron: '12,42 * * * *'
   push:
     branches: [main]
-    paths: ['tools/stations/**', '.github/workflows/stations.yml']
+    paths: ['tools/stations/**', 'tools/cameras/**', '.github/workflows/stations.yml']
   workflow_dispatch:
 
 permissions:
@@ -58,6 +60,10 @@ jobs:
           code=0
           node tools/stations/relay.mjs ../data || code=$?
           if [ "$code" = 3 ]; then echo "missed=true" >> "$GITHUB_OUTPUT"; elif [ "$code" != 0 ]; then exit "$code"; fi
+      # Once a day (it keeps count itself): where the cameras outside BC are. A
+      # source it cannot reach is asked again by the next run.
+      - name: List the cameras
+        run: node tools/cameras/relay.mjs ../data
       # Only main publishes: a run started by hand on another branch is a trial.
       - name: Replace the branch
         if: github.ref == 'refs/heads/main'

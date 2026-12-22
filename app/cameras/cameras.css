@@ -22,6 +22,7 @@
   border-radius: var(--radius-button-tile-row); background: var(--card);
   display: flex; align-items: center; justify-content: center;
 }
+.camera-frame a { display: block; width: 100%; }
 .camera-frame img { display: block; width: 100%; height: auto; }
 .camera-view[data-picture='loading'] img { opacity: 0; }
 .camera-view[data-picture='ready'] .camera-frame { min-height: 0; }

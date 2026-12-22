@@ -1,4 +1,4 @@
-// Adapter: the live cameras of BC's ski resorts, each shown as its own marker
+// Adapter: the live cameras of the ski resorts of BC and Alberta's Rockies, each shown as its own marker
 // and opened in the app's camera panel (Kaden, Dec 22, 2026: "I want to have
 // the normal camera window open that shows a preview of the exact camera you
 // clicked").
@@ -39,20 +39,29 @@
 // Left out: Cypress's Eagle Chair (its stream was stuck on a night picture in
 // the morning), Big White's Easy Street (its picture says it is unavailable),
 // Grouse's bear den (indoors) and Apex (its site refuses the check).
+//
+// Alberta's, added later that day (Kaden: "Find all the cameras you can"):
+//   cams.skilouise.com/cam<n>.jpg                Lake Louise, every minute
+//   cameras.skibanff.com/dynamic/<n>m            Banff Sunshine, every few minutes
+//   secure.skircr.com/cams/nacam<n>              Nakiska
+//   www.skicastle.ca/images/<n>                  Castle Mountain
+// Their lifts and lodges are placed from OpenStreetMap. Left out: Norquay (its
+// pictures at noon were still the night's) and Marmot Basin (its site shows none).
 import type { CameraSite, CameraView } from '../../core/cameras/cameras';
-import { BC } from '../../core/sources/areas';
+import { ALBERTA, BC } from '../../core/sources/areas';
+import { union } from '../../core/sources/area';
 
 export const source = {
   id: 'resort-cameras',
   name: 'Ski resort cameras',
-  publisher: 'BC’s ski resorts',
+  publisher: 'the ski resorts of BC and Alberta',
   provides: 'Live pictures from the resorts’ own cameras',
   licence: 'Each resort’s own pictures, not open data: shown from the resort’s address, with its name and a link, and never stored',
   attribution: 'Pictures belong to the resort named with each camera',
   link: 'https://www.whistlerblackcomb.com/the-mountain/mountain-conditions/mountain-cams',
   kind: 'cameras',
   variables: ['camera pictures'],
-  area: BC,
+  area: union('British Columbia and Alberta', BC, ALBERTA),
   time: { kind: 'live' },
   gridKm: null,
   offline: false,
@@ -82,6 +91,9 @@ const ozolio = (id: string) => `https://relay.ozolio.com/pub.api?cmd=poster&oid=
 const ipcamlive = (alias: string) => `https://g1.ipcamlive.com/player/snapshot.php?alias=${alias}`;
 const rcr = (path: string) => `https://secure.skircr.com/cams/${path}.jpg`;
 const red = (name: string) => `https://weather-redresort-com.b-cdn.net/cams/${name}700.jpg`;
+const louise = (camera: number) => `https://cams.skilouise.com/cam${camera}.jpg`;
+const sunshine = (camera: number) => `https://cameras.skibanff.com/dynamic/${camera}m`;
+const castle = (path: string) => `https://www.skicastle.ca/images/${path}.jpg`;
 const silverstar = (name: string) => `https://s3-us-west-2.amazonaws.com/skisilverstar.webcams/webcams/${name}.jpg`;
 const sunPeaks = (name: string) => `https://www.sunpeaksresort.com/sites/default/files/spr_website_data/webcams/${encodeURIComponent(name)}.jpg`;
 const panorama = (camera: number) => `https://www.panoramaresort.com/webcam-api/latest/${camera}/1200/720`;
@@ -279,6 +291,52 @@ const RESORTS: readonly Resort[] = [
       ['paradise-lodge', 'Paradise Lodge Deck', 49.1005, -117.8657, null, [red('pldeck')]],
       ['red', 'Red Mountain', 49.0915, -117.8211, null, [red('redcam')]],
       ['base', 'RED Base Lodge', 49.102, -117.819, null, [red('redbasecam')]],
+    ],
+  },
+  {
+    id: 'lake-louise', name: 'Lake Louise', note: UNSTAMPED,
+    page: 'https://www.skilouise.com/mountain-cam/',
+    places: [
+      ['paradise', 'Top of Paradise', 51.4605, -116.1315, null, [louise(8)]],
+      ['ptarmigan', 'Top of Ptarmigan', 51.4543, -116.1248, null, [louise(3), 'The Larch area']],
+      ['whitehorn', 'Whitehorn Bistro', 51.4507, -116.14, null, [louise(7), 'The Lake Louise peaks']],
+      ['base', 'Lake Louise Base', 51.4428, -116.1615, null, [louise(2), 'Base area'], [louise(6), 'Lodge of the Ten Peaks']],
+      ['tube-park', 'Learning Area and Tube Park', 51.4421, -116.159, null, [louise(12)]],
+    ],
+  },
+  {
+    id: 'sunshine', name: 'Banff Sunshine', note: UNSTAMPED,
+    page: 'https://www.skibanff.com/webcams',
+    places: [
+      ['divide', 'Top of Great Divide', 51.0739, -115.7545, null, [sunshine(236)]],
+      ['goats-eye', 'Top of Goat’s Eye', 51.0958, -115.7513, null, [sunshine(228)]],
+      ['angel', 'Top of Super Angel', 51.074, -115.7614, null, [sunshine(182), 'Top of the lift'], [sunshine(132), 'Lookout Mountain’s trails']],
+      ['wawa', 'Top of Wawa', 51.0813, -115.7916, null, [sunshine(40)]],
+      ['standish', 'Top of Standish', 51.0712, -115.7866, null, [sunshine(15)]],
+      ['standish-deck', 'Standish Viewing Deck', 51.0683, -115.787, null, [sunshine(181), 'The meadows'], [sunshine(17), 'Mount Assiniboine']],
+      ['strawberry', 'Top of Strawberry', 51.0711, -115.7821, null, [sunshine(14)]],
+      ['jackrabbit', 'Top of Jackrabbit', 51.0838, -115.7729, null, [sunshine(16)]],
+      ['terrain-park', 'Divide Terrain Park', 51.0719, -115.778, null, [sunshine(50)]],
+      ['goats-eye-base', 'Goat’s Eye Base', 51.0954, -115.7719, null, [sunshine(6)]],
+      ['village', 'Sunshine Village', 51.0784, -115.7836, null, [sunshine(131), 'The lodge and village'], [sunshine(136), 'Strawberry and Standish lifts'], [sunshine(135), 'New snow, cleared daily at 3 pm'], [sunshine(10), 'The sky (Aurora Cam)']],
+    ],
+  },
+  {
+    id: 'nakiska', name: 'Nakiska', note: STAMPED,
+    page: 'https://skinakiska.com/conditions/mountain-cam/',
+    places: [
+      ['gold', 'Top of Gold Chair', 50.9467, -115.1888, null, [rcr('nacam3/nacam3')]],
+      ['silver', 'Top of Silver Chair', 50.9458, -115.1767, null, [rcr('nacam2/nacam2')]],
+      ['mid-mountain', 'Mid-Mountain Lodge', 50.9523, -115.1788, null, [rcr('nacam1/nacam1')]],
+      ['base', 'Nakiska Base', 50.9427, -115.1519, null, [rcr('nacam4/nacam4'), 'Kids World and tube park'], [rcr('nacam6/nacam6'), 'Kids World from the rentals'], [rcr('nacam5/nacam5'), 'Big Bear']],
+    ],
+  },
+  {
+    id: 'castle', name: 'Castle Mountain', note: UNSTAMPED,
+    page: 'https://www.skicastle.ca/webcams/',
+    places: [
+      ['tamarack', 'Tamarack Chair', 49.3125, -114.4406, null, [castle('7083/video'), 'First camera'], [castle('7084/video'), 'Second camera']],
+      ['north-road', 'North Road', 49.3155, -114.4325, null, [castle('7082/webcamimage'), 'North Road'], [castle('7081/video'), 'New snow (Storm Cam)']],
     ],
   },
 ];

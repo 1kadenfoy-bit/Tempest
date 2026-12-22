@@ -11,8 +11,19 @@ const LIST = readFileSync(new URL('../adapters/drivebc-cameras/fixtures/webcams-
 const PHOTO = readFileSync(new URL('./avalanche-test-photo.png', import.meta.url));
 const SOUTH = /"(\d+)","519","Whistler Village Gate - S"/.exec(LIST)![1]!;
 
+// The camera helper's files: a place in Switzerland and one beside a highway in Washington, as it wrote them that day.
+const PEAK = ['gornergrat', 'foto-webcam', 'Gornergrat', 45.9834, 7.7842, 3089, '', 'https://www.foto-webcam.eu/webcam/gornergrat/', [['https://www.foto-webcam.eu/webcam/gornergrat/current/720.jpg', 'Matterhorn', 'W']]];
+const PASS = ['1107', 'wa-highways', 'I-90 at Snoqualmie Summit', 47.4246, -121.4138, null, '', '', [['https://images.wsdot.wa.gov/sc/090vc05200.jpg', '', 'E'], ['https://images.wsdot.wa.gov/sc/090vc05201.jpg', 'Franklin Falls', 'W']]];
+const COPIED: Record<string, unknown> = { index: { cells: ['5_45', '-125_45'] }, '5_45': { places: [PEAK] }, '-125_45': { places: [PASS] } };
+
 async function stub(context: BrowserContext) {
   const asked: string[] = [];
+  await context.route('**/station-data/cameras/**', (r) => {
+    const body = COPIED[/([^/]+)\.json/.exec(r.request().url())![1]!];
+    return r.fulfill({ status: body ? 200 : 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body ?? null) });
+  });
+  await context.route(/www\.foto-webcam\.eu|images\.wsdot\.wa\.gov/, (r) =>
+    r.fulfill({ status: 200, contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO }));
   await context.route('**/catalogue.data.gov.bc.ca/**', (r) => {
     asked.push(r.request().url());
     return r.fulfill({ status: 200, contentType: 'text/csv', headers: { 'access-control-allow-origin': '*' }, body: LIST });
@@ -108,10 +119,37 @@ test('cameras: switch on, a marker per place, tap one for its pictures', async (
   at.forEach((a, i) => at.slice(i + 1).forEach((b) => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(36)));
   expect(asked.filter((u) => u.includes('catalogue'))).toHaveLength(1);
 
-  // Away from BC there are none.
-  await jump(page, [7.75, 46.0], 9);
+  // Away from every camera there are none. This was in Switzerland until Dec 22, 2026; moved to Norway
+  // because Kaden asked that day for cameras wherever there are weather stations, Switzerland too.
+  await jump(page, [10, 61], 9);
   await expect(page.locator('body')).toHaveAttribute('data-cameras', 'outside');
   await expect(page.locator('.camera-marker')).toHaveCount(0);
+});
+
+test('cameras: they cover the US and the Alps too, from the copied lists', async ({ page, context }) => {
+  await stub(context);
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ cameras: true })));
+  await started(page);
+  await jump(page, [-121.41, 47.42], 9);
+  await page.getByRole('button', { name: 'Camera I-90 at Snoqualmie Summit' }).click();
+  const pass = page.getByRole('dialog', { name: 'I-90 at Snoqualmie Summit' });
+  await expect(pass.locator('.panel-caption')).toHaveText('WSDOT');
+  await expect(pass.locator('.camera-view[data-picture="ready"]')).toHaveCount(2);
+  await expect(pass).toContainText('Looking west · Franklin Falls');
+  await expect(pass.locator('.camera-frame a')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.panel')).toHaveCount(0);
+
+  // foto-webcam.eu's picture shows here first; its terms ask that a tap on it opens its own page.
+  await jump(page, [7.78, 45.99], 10);
+  await page.getByRole('button', { name: 'Camera Gornergrat' }).click();
+  const peak = page.getByRole('dialog', { name: 'Gornergrat' });
+  await expect(peak.locator('.panel-caption')).toHaveText('foto-webcam.eu · 3,089 m');
+  await expect(peak.locator('.camera-view[data-picture="ready"]')).toHaveCount(1);
+  await expect(peak.locator('.camera-frame a')).toHaveAttribute('href', 'https://www.foto-webcam.eu/webcam/gornergrat/');
+  await expect(peak.locator('.camera-source')).toContainText('www.foto-webcam.eu');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/camera-alps.png` });
 });
 
 test('cameras: a panorama falls back to the picture before, and slides sideways', async ({ page, context }) => {
