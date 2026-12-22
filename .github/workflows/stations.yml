@@ -1,59 +1,16 @@
 name: Copy station readings
-
-# The station helper (Kaden, Dec 21, 2026): twice an hour, reads weather
-# stations whose servers a web page may not read, and puts their readings in
-# small files on the branch "station-data", which the app reads
-# (tools/stations/relay.mjs, adapters/station-relay/relay.ts).
-#
-# The branch holds one commit, replaced every run, so the repository does not
-# grow. It starts no other workflow: the site's and the tests' run on main and
-# claude/... only, and a push made with this token starts none.
-#
-# GitHub may start a scheduled run late, and turns schedules off after 60 days
-# without any activity in the repository (the Actions tab turns it on again).
 on:
-  schedule:
-    - cron: '12,42 * * * *'
-  push:
-    branches: [main]
-    paths: ['tools/stations/**', '.github/workflows/stations.yml']
   workflow_dispatch:
-
 permissions:
-  contents: write
-
-concurrency:
-  group: stations
-  cancel-in-progress: false
-
+  contents: read
 jobs:
-  copy:
-    if: ${{ !github.event.repository.private }}
+  reach:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: The last run's readings
+      - name: Which station servers answer from here
         run: |
-          if git fetch --quiet --depth=1 origin station-data; then
-            git worktree add --detach ../data FETCH_HEAD
-          else
-            mkdir ../data
-          fi
-      - name: Read the stations
-        run: node tools/stations/relay.mjs ../data
-      - name: Replace the branch
-        working-directory: ../data
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          rm -rf .git
-          git init --quiet -b station-data
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
-          git commit --quiet -m 'Station readings'
-          git push --quiet --force "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" station-data
+          for u in https://dd.weather.gc.ca/ https://api.weather.gc.ca/ https://dd.meteo.gc.ca/ https://hpfx.collab.science.gc.ca/ https://measurement-api.slf.ch/ https://wcc.sc.egov.usda.gov/awdbRestApi/v3/api-docs https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data/SD.csv https://weather.prod.avalanche.ca/stations https://aviationweather.gov/ https://api.weather.gov/ https://dataset.api.hub.geosphere.at/v1; do
+            curl -sS -o /dev/null -m 25 --connect-timeout 20 -w "$u %{http_code} ip=%{remote_ip} connect=%{time_connect} total=%{time_total}\n" "$u" 2>&1 &
+          done; wait
+          node -e "fetch('https://dd.weather.gc.ca/').then(r=>console.log('node',r.status),e=>console.log('node',e.cause))"
