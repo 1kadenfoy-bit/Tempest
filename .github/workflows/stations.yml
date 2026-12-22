@@ -30,8 +30,10 @@ jobs:
   copy:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
+    timeout-minutes: 25
+    outputs:
+      missed: ${{ steps.read.outputs.missed }}
+    steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -44,8 +46,15 @@ jobs:
             mkdir ../data
           fi
       - name: Read the stations
-        run: node tools/stations/relay.mjs ../data
+        id: read
+        # 3: some servers could not be reached; what was read is still published.
+        run: |
+          code=0
+          node tools/stations/relay.mjs ../data || code=$?
+          if [ "$code" = 3 ]; then echo "missed=true" >> "$GITHUB_OUTPUT"; elif [ "$code" != 0 ]; then exit "$code"; fi
+      # Only main publishes: a run started by hand on another branch is a trial.
       - name: Replace the branch
+        if: github.ref == 'refs/heads/main'
         working-directory: ../data
         env:
           TOKEN: ${{ github.token }}
@@ -57,3 +66,11 @@ jobs:
           git add -A
           git commit --quiet -m 'Station readings'
           git push --quiet --force "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" station-data
+
+  # Another machine, when the first could not reach every server.
+  again:
+    needs: copy
+    if: needs.copy.outputs.missed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps: *steps
