@@ -46,7 +46,7 @@ export const source = {
   link: 'https://avalanche.ca/weather/stations',
   terms: 'https://avalanche.ca/terms-of-use',
   kind: 'stations',
-  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth'],
+  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth', 'humidity'],
   area: CANADA,
   time: { kind: 'observed', stepMinutes: 60 },
   gridKm: null,
@@ -105,6 +105,8 @@ export function parseMeasurements(json: unknown): StationObservation[] {
       gust: num(m.windSpeedGust),
       precip1h: num(m.hourlyPrecip),
       snowDepth: num(m.snowHeight),
+      humidity: num(m.relativeHumidity),
+      visibility: null,
     });
   }
   return out;

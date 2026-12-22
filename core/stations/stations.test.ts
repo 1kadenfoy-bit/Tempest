@@ -3,7 +3,7 @@ import { cellsFor, distanceKm, hourly, inBox, isStale, markerKind, markerLabel, 
 import { formatAgo, setUnitSystem } from '../units/format';
 
 const obs = (time: string, o: Partial<StationObservation> = {}): StationObservation => ({
-  time: new Date(time), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, ...o,
+  time: new Date(time), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, humidity: null, visibility: null, ...o,
 });
 
 afterEach(() => setUnitSystem('metric'));

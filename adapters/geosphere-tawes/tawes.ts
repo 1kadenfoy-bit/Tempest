@@ -10,7 +10,7 @@
 //   newest 10 minutes, all stations in one answer; the features carry
 //   coordinates and `station`.
 // - GET …/station/historical/tawes-v1-10min?…&start=&end=: the same over time.
-// - TL air °C, FF wind m/s, DD from °, FFX gust m/s, SCHNEE snow depth cm, RR
+// - TL air °C, FF wind m/s, DD from °, FFX gust m/s, SCHNEE snow depth cm, RF humidity %, RR
 //   precipitation of the past 10 minutes mm: an hour's amount is the sum of
 //   its six, given only when all six came.
 // - CC BY 4.0, credit "GeoSphere Austria".
@@ -29,14 +29,14 @@ export const source = {
   attribution: 'Weather station data: GeoSphere Austria',
   link: 'https://data.hub.geosphere.at/dataset/tawes-v1-10min',
   kind: 'stations',
-  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth'],
+  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth', 'humidity'],
   area: AUSTRIA,
   time: { kind: 'observed', stepMinutes: 10 },
   gridKm: null,
   offline: false,
 } as const;
 
-const PARAMETERS = 'TL,FF,DD,FFX,RR,SCHNEE';
+const PARAMETERS = 'TL,FF,DD,FFX,RR,SCHNEE,RF';
 export const networkId = (stationId: string) => stationId.slice(source.id.length + 1);
 export const listUrl = () => `${source.baseUrl}/current/tawes-v1-10min/metadata`;
 export const latestUrl = (stationIds: readonly string[]) =>
@@ -77,6 +77,7 @@ export function parseReadings(json: unknown): Map<string, StationObservation[]> 
       return [{
         time, airTemp: at('TL', i), windSpeed: kmh(at('FF', i)), windDir: at('DD', i), gust: kmh(at('FFX', i)),
         precip1h: whole ? six.reduce((a, v) => a + v, 0) : null, snowDepth: at('SCHNEE', i),
+        humidity: at('RF', i), visibility: null,
       }];
     }));
   }

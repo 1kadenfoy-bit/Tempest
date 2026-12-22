@@ -30,6 +30,8 @@
 //         max_wnd_gst_spd_10m_pst10mts (NAV CANADA's gust, past 10 min)
 //   precipitation: pcpn_amt_pst1hr, then rnfl_amt_pst1hr (mm, past hour)
 //   snow depth: snw_dpth, then avg_snw_dpth_pst5mts (cm)
+//   humidity: rel_hum, then avg_rel_hum_pst1hr (%)
+//   visibility: vis, then avg_vis_pst10mts (km); airports mostly (Dec 22)
 //   elevation: the point's third coordinate (m).
 // - The collection keeps about a month of reports; 48 h of one station's
 //   hourly reports is about 25 kB.
@@ -48,7 +50,7 @@ export const source = {
   attribution: 'Contains information from Environment and Climate Change Canada (surface weather observations)',
   link: 'https://eccc-msc.github.io/open-data/msc-data/obs_station/readme_obs_insitu_en',
   kind: 'stations',
-  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth'],
+  variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth', 'humidity', 'visibility'],
   area: CANADA,
   time: { kind: 'observed', stepMinutes: 60 },
   gridKm: null,
@@ -63,6 +65,7 @@ export const FIELDS = [
   'max_wnd_spd_10m_pst1hr', 'max_wnd_gst_spd_10m_pst10mts',
   'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr',
   'snw_dpth', 'avg_snw_dpth_pst5mts',
+  'rel_hum', 'avg_rel_hum_pst1hr', 'vis', 'avg_vis_pst10mts',
 ] as const;
 
 /** How far back the map's markers look for a station's newest report. Some partner stations report only now and then. */
@@ -127,6 +130,8 @@ function observation(p: Props): StationObservation | null {
     gust: first(p, 'max_wnd_spd_10m_pst1hr', 'max_wnd_gst_spd_10m_pst10mts'),
     precip1h: first(p, 'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr'),
     snowDepth: first(p, 'snw_dpth', 'avg_snw_dpth_pst5mts'),
+    humidity: first(p, 'rel_hum', 'avg_rel_hum_pst1hr'),
+    visibility: first(p, 'vis', 'avg_vis_pst10mts'),
   };
 }
 

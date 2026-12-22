@@ -69,6 +69,10 @@ export function formatDistanceNumber(km: number, u: UnitSystem = current, whole 
   const v = u === 'imperial' ? kmToMi(km) : km;
   return !whole && Math.abs(v) < 10 ? upToOne.format(v) : intl.format(Math.round(v));
 }
+/** "74%": a share, whole; the same in both unit systems. */
+export function formatPercent(pct: number): string {
+  return `${intl.format(Math.round(pct))}%`;
+}
 /** "2.5 km" or "1.6 mi". */
 export function formatDistance(km: number, u: UnitSystem = current, whole = false): string {
   return `${formatDistanceNumber(km, u, whole)} ${unitLabel('distance', u)}`;
