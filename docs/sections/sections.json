@@ -102,6 +102,7 @@
         "adapters/usda-snotel/**",
         "adapters/geosphere-tawes/**",
         "adapters/drivebc-cameras/**",
+        "adapters/resort-cameras/**",
         "tools/stations/**",
         ".github/workflows/stations.yml",
         "e2e/borders-zoom.ts",
