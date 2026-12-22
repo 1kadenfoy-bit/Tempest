@@ -328,7 +328,7 @@ export class ProfileSource {
         const first = run.validTimes[0]!.getTime();
         const past = Array.from({ length: o.pastHours }, (_, k) => new Date(first - (o.pastHours - k) * 3_600_000));
         // Timed for ?perf (task 17): the pin's own request, refusals and retries included (a held-back wait is timed in api-cache.ts).
-        const [s] = await stopwatch.wait(`Pin forecast: point service (${run.model})`, fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...run.validTimes], cachedFetch(run.referenceTime)));
+        const [s] = await stopwatch.wait(`Pin forecast: point service (${run.model})`, fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...run.validTimes], cachedFetch(run.referenceTime, undefined, true)));
         return s!;
       } catch (err) {
         // The pin outside the model's area: asking again never helps, and the service is not busy (Dec 5).

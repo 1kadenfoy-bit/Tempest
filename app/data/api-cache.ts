@@ -20,7 +20,8 @@ const CACHE = 'tempest-api-v1';
 // waits for room instead (a margin below each limit), and remembers the count
 // across reloads.
 
-const LIMITS = [{ ms: 60_000, max: 500 }, { ms: 3_600_000, max: 4_500 }];
+// `pin`: the pin's one request, which the person is waiting for, may use part of the margin the map leaves.
+const LIMITS = [{ ms: 60_000, max: 500, pin: 580 }, { ms: 3_600_000, max: 4_500, pin: 4_900 }];
 const LOG_KEY = 'tempest.api-log.v1';
 
 /** What one request counts as (Open-Meteo's own rule). */
@@ -56,9 +57,10 @@ let log: [number, number][] = (() => {
  * How long to wait before a request of this weight fits under every limit (0:
  * now). Exported for tests, with the log passed in.
  */
-export function waitFor(weight: number, entries: [number, number][], now: number): number {
+export function waitFor(weight: number, entries: [number, number][], now: number, forPin = false): number {
   let wait = 0;
-  for (const { ms, max } of LIMITS) {
+  for (const { ms, max: most, pin } of LIMITS) {
+    const max = forPin ? pin : most;
     const recent = entries.filter(([t]) => t > now - ms).sort((x, y) => x[0] - y[0]);
     let used = recent.reduce((s, [, w]) => s + w, 0);
     // Oldest first: when enough has aged out of the window, there is room.
@@ -87,10 +89,10 @@ export class HeldBackError extends ApiLimitError {}
 export const MAP_MAX_WAIT = 3_000;
 
 /** Wait for room under the limits, then count the request. Too long a wait (over `maxWaitMs`) counts as refused. */
-async function spend(weight: number, maxWaitMs = 90_000) {
+async function spend(weight: number, maxWaitMs = 90_000, forPin = false) {
   const now = clockNow();
   log = log.filter(([t]) => t > now - 3_600_000);
-  const wait = waitFor(weight, log, now);
+  const wait = waitFor(weight, log, now, forPin);
   if (wait > maxWaitMs) throw new HeldBackError('API request limit nearly reached (counted on this phone)', new Date(now + wait));
   if (wait > 0) await stopwatch.wait('Point service: held back for the free limit', new Promise((res) => setTimeout(res, wait)));
   // The browser tests' count, shared by every test on the machine, when they ask the live service (e2e/pace.ts).
@@ -104,9 +106,10 @@ async function spend(weight: number, maxWaitMs = 90_000) {
 /** A fetch for one model run that answers from the phone when it can. */
 /**
  * `maxWaitMs`: how long a request may wait for room under the limits before
- * it counts as refused (a save waits longer than the map does).
+ * it counts as refused (a save waits longer than the map does). `forPin`: the
+ * pin's own request, let into the margin kept below the limits.
  */
-export function cachedFetch(run: Date, maxWaitMs = 90_000): typeof fetch {
+export function cachedFetch(run: Date, maxWaitMs = 90_000, forPin = false): typeof fetch {
   const runKey = run.toISOString();
   return async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -115,7 +118,7 @@ export function cachedFetch(run: Date, maxWaitMs = 90_000): typeof fetch {
     try { cache = await caches.open(CACHE); } catch { /* no Cache Storage (private window): just fetch */ }
     const hit = await cache?.match(key).catch(() => undefined);
     if (hit) return hit;
-    await spend(apiWeight(url), maxWaitMs);
+    await spend(apiWeight(url), maxWaitMs, forPin);
     // The time limit starts when the request goes, not while it waits for room
     // under the limits (a wait could otherwise use it all up).
     const res = await fetch(input, init?.signal ? { ...init, signal: AbortSignal.timeout(15_000) } : init);

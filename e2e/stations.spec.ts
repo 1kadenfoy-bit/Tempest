@@ -235,6 +235,22 @@ test('more station networks: the US, the Alps and BC\u2019s snow stations, sprea
   await page.screenshot({ path: `${SHOTS}/us-panel.png` });
   await page.keyboard.press('Escape');
 
+  // A moved map keeps the markers still on screen while it asks again (Kaden, Dec 21: "flash in and out when zooming and panning").
+  const there = page.locator('.station-marker[data-station^="nws-stations:"], .station-marker[data-station^="usda-snotel:"]');
+  await page.evaluate(() => {
+    const w = window as unknown as { gone: string[] };
+    w.gone = [];
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.removedNodes) if (n instanceof HTMLElement && n.dataset.station) w.gone.push(n.dataset.station); }).observe(document.querySelector('.maplibregl-canvas-container')!, { childList: true });
+  });
+  const had = await there.count();
+  expect(had).toBeGreaterThan(1);
+  await jump(page, [-121.4, 47.41], 10);
+  // Past the pause before it asks (600 ms), then until every source has answered.
+  await page.waitForTimeout(800);
+  await page.waitForFunction(() => document.body.dataset.stations !== 'loading', undefined, { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { gone: string[] }).gone)).toEqual([]);
+  expect(await there.count()).toBeGreaterThanOrEqual(had);
+
   // Zermatt: Swiss avalanche stations, from the helper alone.
   await jump(page, [7.75, 46.05], 9.5);
   const swiss = page.locator('[data-station="slf:ZER1"]');

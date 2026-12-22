@@ -104,7 +104,9 @@ export function samePlace(a: { lat: number; lon: number }, b: { lat: number; lon
 /**
  * Which of many stations to show so their markers do not cover each other:
  * the highest first (mountains are what the app is for), each at least
- * `minPx` on screen from every marker already there, `max` in all.
+ * `minPx` on screen from every marker already there, `max` in all. The ones
+ * `kept` says are on screen already come before the rest, so a moved map does
+ * not trade one station for its neighbour.
  */
 export function spread<T extends { lat: number; lon: number; elevation: number | null }>(
   stations: readonly T[],
@@ -112,10 +114,11 @@ export function spread<T extends { lat: number; lon: number; elevation: number |
   project: (s: { lat: number; lon: number }) => { x: number; y: number },
   minPx: number,
   max: number,
+  kept: (s: T) => boolean = () => false,
 ): T[] {
   const spots = taken.map(project);
   const out: T[] = [];
-  for (const s of [...stations].sort((a, b) => (b.elevation ?? -1e4) - (a.elevation ?? -1e4))) {
+  for (const s of [...stations].sort((a, b) => Number(kept(b)) - Number(kept(a)) || (b.elevation ?? -1e4) - (a.elevation ?? -1e4))) {
     if (out.length >= max) break;
     const p = project(s);
     if (spots.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < minPx)) continue;
