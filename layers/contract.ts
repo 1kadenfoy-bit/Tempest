@@ -116,6 +116,10 @@ export interface Bin {
   colorHi: string;
   /** A dashed outline to this value (UV under a clear sky). */
   ghost?: number | undefined;
+  /** The bar stacked from parts, bottom first, in place of its two colours (clouds: low, middle, high). They add up to `hi`. */
+  parts?: { size: number; color: string }[] | undefined;
+  /** How much of the bar's time something else holds, 0 to 1 (clouds: the pin inside cloud), drawn on the strip under the bars. */
+  strip?: number | undefined;
 }
 
 /** The bar chart's scale and guides, as the layer wants them. */
@@ -130,6 +134,10 @@ export interface Bars {
   arrows?: number[] | undefined;
   /** Said on the chart when no bar has a height ("Dry through this window"). */
   empty?: string | undefined;
+  /** A thin strip under the bars, in this colour where a bin's `strip` is over 0. */
+  stripColor?: string | undefined;
+  /** What the parts' colours and the strip mean, over the caption. */
+  key?: { color: string; text: string; strip?: boolean | undefined }[] | undefined;
   /** The line under the chart saying what a bar shows ("Each bar: 3 h, low to high · white tick = average"). */
   caption?: string | undefined;
 }
@@ -205,6 +213,8 @@ export interface LayerSlots extends DetailSlots {
    * still moves the one time cursor (the sun and the night follow it).
    */
   mapOnly?: boolean | undefined;
+  /** The map keeps its own colours under it (clouds, Kaden's Round 10 board), instead of the grey map the coloured layers draw on. */
+  mapColours?: boolean | undefined;
   /**
    * Time behaviour of an observed layer with its own frames (radar): the
    * cursor steps through the frames instead of the forecast, the chart spans
@@ -381,6 +391,34 @@ export type Card =
     }
   | {
       kind: 'along-route'; chart: AlongChart; route: RouteInUse;
+    }
+  | {
+      /**
+       * The clouds over the pin through time (Kaden, Dec 22 2026): height up
+       * the side to `top` metres, time along the bottom. Each step is its
+       * share of sky covered at even heights from 0 to `top`, 0 to 1.
+       */
+      kind: 'cloud-heights'; title: string;
+      start: Date; end: Date; cursor: Date; top: number;
+      steps: { time: Date; hours: number; cover: number[] }[];
+      pin: number | null;
+    }
+  | {
+      /**
+       * The clouds along a line through the pin, west to east, over the real
+       * ground (Kaden, Dec 22 2026): `columns` as in cloud-heights, spread
+       * evenly from one end to the other.
+       */
+      kind: 'cloud-side'; title: string;
+      top: number; columns: number[][]; ground: number[] | null; pin: number | null;
+      labels: { at: number; height: number; name: string; note: string }[];
+      ends: [west: string, middle: string, east: string];
+    }
+  | {
+      /** Each cloud over the pin now, highest first: its likely kind, heights, share of the sky and thickness. */
+      kind: 'cloud-list'; title: string;
+      rows: { name: string; form: 'streaks' | 'dapples' | 'lumps' | 'sheet' | 'tower'; heights: string; cover: string; thickness: string }[];
+      empty: string;
     }
   | {
       /**

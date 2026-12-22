@@ -53,6 +53,11 @@ the old wording moves to "Changed".
 
 20. (Dec 22) **The rain/snow line and the freezing line are like contour lines:** they stay where they are when zooming in and out, and they show on **every** layer while their map panel switch is on. The forecast behind them is read at fixed places about 25 km apart whatever the zoom, so close in a line can sit slightly off the edge of the map's finer colours.
 
+## Clouds (Dec 22)
+
+21. (Dec 22) **Clouds is a layer of its own, and a forecast:** it shows where the clouds are, what kind, how thick and how big, for the hour on the scrubber, in 2D and 3D. Its card has a bar chart like the other layers' (the share of the sky covered, split into low, middle and high, with the hours the pin is in cloud), the cloud heights through time, a side view through the pin and the list of clouds. The map panel's Clouds switch draws the same clouds over any layer.
+22. (Dec 22) **However cloudy it is, the ground can still be seen.** A See-through button beside the map fades the clouds to a faint veil with their edges drawn; another tap brings them back. It is remembered. Solid clouds always let a little of the ground through.
+
 ## Changed
 
 - Home stations wore a house for a few hours, until Dec 22, 2026 (Kaden: "I don't like the house icon", rule 19).

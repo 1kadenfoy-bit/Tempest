@@ -9,10 +9,11 @@ import * as wind from '../../layers/wind/method';
 import * as radar from '../../layers/radar/method';
 import * as avalanche from '../../layers/avalanche/method';
 import * as airQuality from '../../layers/air-quality/method';
+import * as clouds from '../../layers/clouds/method';
 import * as sun from '../../layers/sun/method';
 import * as routes from '../../layers/routes/method';
 
-const pages = { temperature, precipitation, wind, radar, avalanche, airQuality, sun, routes };
+const pages = { temperature, precipitation, wind, radar, avalanche, airQuality, clouds, sun, routes };
 
 describe('How it’s calculated pages', () => {
   for (const [name, page] of Object.entries(pages)) {

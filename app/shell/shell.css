@@ -830,6 +830,10 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .chart[data-bars='true'] + .chart-axis { margin-top: 0; }
 .chart-caption { font: 400 11px var(--font-body); line-height: 14px; color: var(--ink-3); }
 .chart-caption:empty { display: none; }
+.bars-key { display: flex; gap: 12px; margin-bottom: 4px; color: var(--ink-2); white-space: nowrap; }
+.bars-key-item { display: inline-flex; align-items: center; gap: 5px; }
+.bars-key-item i { width: 9px; height: 9px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--stroke); }
+.bars-key-item i.bars-key-strip { width: 14px; height: 5px; border-radius: 0; box-shadow: none; }
 .card-peek[hidden], .chart-block[hidden] { display: none; }
 /* The week strip is not on the Round 5 card. */
 .week { display: none; }
@@ -922,7 +926,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .card-link { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .card-link-note { font: var(--type-caption); color: var(--ink-2); }
 /* Card up's parts sit on the sheet as sections, as on the Round 5 board; boxes stay for issued text and notes. */
-.details > .card-sum, .details > .card-grid, .details > .card-height-bars, .details > .card-sky { background: none; padding: 0; }
+.details > .card-clouds, .details > .card-sum, .details > .card-grid, .details > .card-height-bars, .details > .card-sky { background: none; padding: 0; }
 .legend-row[hidden] { display: none; }
 
 /* The wind's direction beside "From": a drawn arrow, turned to where the wind blows (Kaden, Dec 15 2026). */
@@ -956,3 +960,16 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .along-scroll { overflow-x: auto; overflow-y: hidden; touch-action: pan-x; border-radius: 10px; background: var(--card); scrollbar-width: thin; }
 .along-canvas { display: block; }
 .along-row-label { font: var(--type-caption); color: var(--ink-2); }
+
+/* Clouds (Kaden, Dec 22 2026): the pictures of cloud by height, and the list of clouds over the pin. */
+/* The Clouds chart says itself what it is waiting for. */
+body[data-layer='clouds'] .chart-status { display: none; }
+.legend-clouds { gap: 12px; }
+.cloud-canvas { width: 100%; display: block; border-radius: 12px; }
+.cloud-ends { display: flex; justify-content: space-between; margin-top: 6px; font: 400 11px var(--font-body); color: var(--ink-2); }
+.cloud-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--stroke); }
+.cloud-row canvas { width: 52px; height: 40px; border-radius: 8px; display: block; }
+.cloud-name, .cloud-cover { display: block; font: 600 15px var(--font-body); }
+.cloud-cover, .cloud-thick { text-align: right; }
+.cloud-high, .cloud-thick { display: block; font: var(--type-caption); line-height: 18px; color: var(--ink-2); }
+.cloud-empty { font: var(--type-caption); color: var(--ink-2); padding: 9px 0; border-top: 1px solid var(--stroke); }

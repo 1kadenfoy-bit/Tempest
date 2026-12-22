@@ -719,6 +719,7 @@ async function updateFillsUntimed(moving = false) {
   if (!S.mapReady) return;
   S.air.update(S.active.id === airQuality.id, S.cursor.time ?? null, moving);
   S.sun.update(S.active === sun, S.cursor.time ?? null, moving);
+  S.clouds.update(S.active.id === 'clouds' || features.get('clouds'), S.active.id === 'clouds', S.cursor.time ?? null, moving);
   if (S.active.frames) {
     // Radar alone fills the map: the forecast fills step aside (and any still on their way are dropped).
     ++fillSeq;

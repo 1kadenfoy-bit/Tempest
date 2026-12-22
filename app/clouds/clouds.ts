@@ -1,0 +1,385 @@
+// The Clouds layer's wiring: the forecast's air over the map for the hour
+// under the cursor, turned into clouds for the map's drawing
+// (render/effects/cloud-volume-layer.ts), and the air over the pin through
+// time and along a slice, for the card. It hands what it holds to the layer
+// through core/clouds/state; the layer never sees a provider.
+//
+// The same drawing is the Clouds switch of the map panel, over any layer.
+//
+// The model is the one the time line gives for the hour (Auto by area, or the
+// model picked by hand), read from the files with its height data. Online only.
+// Asked politely: the map's box is snapped outward so small pans reuse it, the
+// last few hours are kept in memory, a drag reads nothing new, and the pin is
+// one request to the point service (its map files, every third hour for two
+// days, when that does not answer).
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { cloudVariables, fetchCloudAir, fetchCloudPointApi, fetchCloudPointFiles } from '../../adapters/openmeteo-maps/cloud-air';
+import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
+import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
+import { decksOf, skyCover, type AirLevel, type Deck } from '../../core/clouds/clouds';
+import { cellAt, columnAt, makeVolume, type AirBox, type CloudVolume } from '../../core/clouds/volume';
+import { cloudState, setCloudState } from '../../core/clouds/state';
+import { mercX, mercY } from '../../core/geo/mercator';
+import { nearestStep } from '../../core/sources/plan';
+import { segmentAt, type Segment, type Timeline } from '../../core/time/timeline';
+import { formatElevation } from '../../core/units/format';
+import { CloudVolumeLayer, type CloudGround } from '../../render/effects/cloud-volume-layer';
+import { cachedFetch } from '../data/api-cache';
+import { savedOnlyActive } from '../data/connection';
+import { failureReason } from '../data/kept-fetch';
+import { elevationMosaic, type Mosaic } from '../map/elevation';
+import { colorToken, type Theme } from '../theme/tokens';
+
+export interface CloudOptions {
+  pin(): { lat: number; lon: number; elevation: number | null } | null;
+  /** The map's time line and the pin's. */
+  timeline(): Timeline;
+  pinTimeline(): Timeline;
+  /** A model's newest run: its files with height data. */
+  run(model: string): RunMetadata | undefined;
+  /** The hour the map shows for a cursor time. */
+  mapTime(t: Date): Date;
+  theme(): Theme;
+  /** New values: the readout, chart and details redraw. */
+  onData(): void;
+}
+
+type Box = AirBox['bbox'];
+interface Held { air: AirBox; volume: CloudVolume; model: string; step: Date }
+
+/** The volume's most cells a side: clouds are soft, and the model's cells are 2.5 km at best. */
+const MOST_CELLS = 110;
+/** The slice's reach each side of the pin, and its columns. */
+const HALF_KM = 22;
+const SLICE_CELLS = 36;
+const GROUND_POINTS = 180;
+const LABELS = 'cloud-names';
+
+export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
+  const layer = new CloudVolumeLayer();
+  /** Clouds are on the map: the layer is shown, or the map panel's switch is on. */
+  let drawn = false;
+  /** The Clouds layer itself is shown (its card, its names on the map). */
+  let active = false;
+  let cursor: Date | null = null;
+  const held = new Map<string, Promise<Held>>();
+  let shown: Held | null = null;
+  let seq = 0;
+  let mosaicKey = '';
+
+  const online = () => navigator.onLine && !savedOnlyActive();
+
+  /** The run and step to read for a time, from a time line. */
+  function source(tl: Timeline, t: Date): { run: RunMetadata; step: Date; model: ModelId } | null {
+    const seg = segmentAt(tl, t);
+    const run = seg ? opts.run(seg.model) : undefined;
+    const step = run ? nearestStep(run.validTimes, t, true) : null;
+    return seg && run && step ? { run, step, model: seg.model as ModelId } : null;
+  }
+
+  // ---- The map ----------------------------------------------------------------------
+
+  /** The box to read: the screen and a margin, snapped outward; a tilted view's far distance is cut at four screen widths. */
+  function boxInView(): Box {
+    const b = map.getBounds(), c = map.getCenter();
+    const canvas = map.getCanvas();
+    const wide = Math.min(360, (canvas.clientWidth / (512 * 2 ** map.getZoom())) * 360);
+    const reach = wide * 2.2, tall = reach * Math.max(1, canvas.clientHeight / canvas.clientWidth) * Math.cos((c.lat * Math.PI) / 180);
+    const w = Math.max(b.getWest(), c.lng - reach), e = Math.min(b.getEast(), c.lng + reach);
+    const s = Math.max(b.getSouth(), c.lat - tall), n = Math.min(b.getNorth(), c.lat + tall);
+    const m = 0.2;
+    const span = Math.max(e - w, n - s);
+    const snap = [0.25, 0.5, 1, 2, 5, 10, 20].find((x) => x >= span / 4) ?? 30;
+    const out = (v: number, up: boolean) => (up ? Math.ceil(v / snap) : Math.floor(v / snap)) * snap;
+    const box: Box = [out(w - (e - w) * m, false), Math.max(-85, out(s - (n - s) * m, false)), out(e + (e - w) * m, true), Math.min(85, out(n + (n - s) * m, true))];
+    return box[2] - box[0] >= 360 ? [-180, box[1], 180, box[3]] : box;
+  }
+
+  function cells(box: Box, gridKm: number): { nx: number; ny: number; mean: boolean } {
+    const wKm = (box[2] - box[0]) * 111.32 * Math.cos((((box[1] + box[3]) / 2) * Math.PI) / 180), hKm = (box[3] - box[1]) * 111.32;
+    const step = Math.max(gridKm * 0.9, wKm / MOST_CELLS, hKm / MOST_CELLS);
+    return { nx: Math.max(4, Math.round(wKm / step)), ny: Math.max(4, Math.round(hKm / step)), mean: step > gridKm * 4 };
+  }
+
+  function load(src: NonNullable<ReturnType<typeof source>>, box: Box, key: string): Promise<Held> {
+    let p = held.get(key);
+    if (p) { held.delete(key); held.set(key, p); return p; }
+    const { nx, ny, mean } = cells(box, MODELS[src.model].gridKm);
+    p = airOver(src.run, src.step, box, nx, ny, mean).then((air) => ({ air, volume: makeVolume(air), model: src.model, step: src.step }));
+    p.catch(() => held.delete(key));
+    held.set(key, p);
+    while (held.size > 8) held.delete(held.keys().next().value!);
+    return p;
+  }
+
+  /** The files hold longitudes from −180 to 180: a box past that line is read a turn away and put back. */
+  async function airOver(run: RunMetadata, step: Date, box: Box, nx: number, ny: number, mean: boolean): Promise<AirBox> {
+    const mid = (box[0] + box[2]) / 2;
+    const turn = Math.round(mid / 360) * 360;
+    const asked: Box = [Math.max(-180, box[0] - turn), box[1], Math.min(180, box[2] - turn), box[3]];
+    const got = await fetchCloudAir(run, step, asked, nx, ny, mean);
+    return { ...got, bbox: [asked[0] + turn, box[1], asked[2] + turn, box[3]] };
+  }
+
+  async function showMap(moving: boolean) {
+    const mine = ++seq;
+    const t = cursor ? opts.mapTime(cursor) : null;
+    if (!t || !online()) { if (!online()) clear('The clouds need a connection'); return; }
+    const src = source(opts.timeline(), t);
+    if (!src) { if (opts.timeline().segments.length) clear(null); return; }
+    if (!cloudVariables(src.run).length) { clear(`${MODELS[src.model].label} has no humidity by height, so no clouds`); return; }
+    const box = boxInView();
+    const key = `${src.run.model}@${src.run.referenceTime.toISOString()}|${src.step.toISOString()}|${box.join(',')}`;
+    // During a drag: only what is already here.
+    if (moving && !held.has(key)) return;
+    document.body.dataset.clouds = 'loading';
+    let got: Held;
+    try {
+      got = await load(src, box, key);
+    } catch (err) {
+      if (mine !== seq) return;
+      console.warn('no clouds for the map', err);
+      clear(`The clouds did not come (${failureReason(err)})`, 'error');
+      return;
+    }
+    if (mine !== seq || !drawn) return;
+    if (shown !== got) {
+      shown = got;
+      layer.setVolume(got.volume);
+      setCloudState({ source: { label: MODELS[got.model as ModelId].label, gridKm: MODELS[got.model as ModelId].gridKm } });
+    }
+    document.body.dataset.clouds = got.volume.any ? 'ready' : 'none';
+    document.body.dataset.cloudsStep = `${got.model}@${got.step.toISOString()}`;
+    look();
+    opts.onData();
+    if (!moving) void loadGround(got.air.bbox);
+  }
+
+  function clear(problem: string | null, state = 'none') {
+    shown = null;
+    layer.setVolume(null);
+    names([]);
+    setCloudState({ view: null, ...(problem ? { problem } : {}) });
+    document.body.dataset.clouds = state;
+    opts.onData();
+  }
+
+  /** The ground over the box, for peaks to poke through: one or two screens of points. */
+  async function loadGround(box: Box) {
+    const key = box.join(',');
+    if (key === mosaicKey) return;
+    mosaicKey = key;
+    const zoom = Math.max(0, Math.floor(Math.log2(360 / (box[2] - box[0]))) + 1);
+    const m = await elevationMosaic(box, zoom).catch(() => null);
+    if (!m || key !== mosaicKey) { if (!m) mosaicKey = ''; return; }
+    layer.setGround(shrink(m, 512));
+    look();
+  }
+
+  // ---- In view, and the names on the map --------------------------------------------
+
+  const groundOf = (g: CloudGround | null, lon: number, lat: number): number => {
+    if (!g) return 0;
+    const x = Math.floor(((mercX(lon) - g.merc[0]) / (g.merc[2] - g.merc[0])) * g.width), y = Math.floor(((mercY(lat) - g.merc[1]) / (g.merc[3] - g.merc[1])) * g.height);
+    return x >= 0 && y >= 0 && x < g.width && y < g.height ? Math.max(0, g.data[y * g.width + x]!) : 0;
+  };
+  let ground: CloudGround | null = null;
+  function shrink(m: Mosaic, most: number): CloudGround {
+    const f = Math.max(1, m.width / most, m.height / most);
+    const width = Math.floor(m.width / f), height = Math.floor(m.height / f);
+    const data = new Float32Array(width * height);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[y * width + x] = Math.max(0, m.data[Math.floor((y + 0.5) * f) * m.width + Math.floor((x + 0.5) * f)]!);
+    ground = { merc: m.merc, width, height, data };
+    return ground;
+  }
+
+  interface Name { lon: number; lat: number; deck: Deck }
+  /** Looks at the clouds over a spread of places on screen: how much is covered, the lowest, and each kind's best place for its name. */
+  function look() {
+    if (!shown) return;
+    const canvas = map.getCanvas();
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    const sheet = document.getElementById('sheet')?.getBoundingClientRect().top ?? H;
+    let covered = 0, n = 0;
+    let lowest: number | null = null;
+    const best: { score: number; name: Name; x: number; y: number }[] = [];
+    const pin = opts.pin();
+    const at = pin ? map.project([pin.lon, pin.lat]) : null;
+    for (let a = 0; a < 9; a++) {
+      for (let b = 0; b < 12; b++) {
+        const x = ((a + 0.5) / 9) * W, y = ((b + 0.5) / 12) * H;
+        const p = map.unproject([x, y]);
+        const cell = cellAt(shown.air, p.lng, p.lat);
+        if (!cell) continue;
+        const decks = decksOf(columnAt(shown.air, ...cell), groundOf(ground, p.lng, p.lat));
+        n++;
+        covered += skyCover(decks).total;
+        if (decks[0] && (lowest === null || decks[0].base < lowest)) lowest = decks[0].base;
+        // Names stay clear of the top bar, the card and the screen's edges.
+        if (y < 150 || y > sheet - 40 || a === 0 || a === 8) continue;
+        if (at && Math.abs(at.x - x) < 90 && y > at.y - 80 && y < at.y + 40) continue;
+        for (const deck of decks) best.push({ score: deck.cover * 2 + (deck.top - deck.base) / 4000 - Math.hypot(x / W - 0.45, y / H - 0.35), name: { lon: p.lng, lat: p.lat, deck }, x, y });
+      }
+    }
+    setCloudState({ view: n ? { covered: covered / n, lowest } : null });
+    // Each kind once, the clearest first, apart from each other.
+    const picked: typeof best = [];
+    for (const b of best.sort((p, q) => q.score - p.score)) {
+      if (picked.length === 4) break;
+      if (!picked.some((p) => p.name.deck.kind === b.name.deck.kind || (Math.abs(p.x - b.x) < 120 && Math.abs(p.y - b.y) < 60))) picked.push(b);
+    }
+    names(active ? picked.map((x) => x.name) : []);
+  }
+
+  function names(list: Name[]) {
+    const src = map.getSource<GeoJSONSource>(LABELS);
+    void src?.setData({
+      type: 'FeatureCollection',
+      features: list.map(({ lon, lat, deck }) => ({
+        type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: { name: deck.kind, note: `${formatElevation(Math.max(100, Math.round((deck.top - deck.base) / 100) * 100))} thick` },
+      })),
+    });
+  }
+
+  // ---- The pin ------------------------------------------------------------------------
+  let pinKey = '';
+  let pinSeq = 0;
+
+  async function loadPin() {
+    const p = opts.pin();
+    if (!p) return;
+    if (!online()) { setCloudState({ air: null, problem: 'The clouds need a connection' }); opts.onData(); return; }
+    const segs = opts.pinTimeline().segments.flatMap((s): { seg: Segment; run: RunMetadata }[] => {
+      const run = opts.run(s.model);
+      return run && cloudVariables(run).length ? [{ seg: s, run }] : [];
+    });
+    if (!segs.length) {
+      const first = opts.pinTimeline().segments[0];
+      if (first) { setCloudState({ air: null, problem: `${MODELS[first.model as ModelId]?.label ?? first.model} has no humidity by height, so no clouds` }); opts.onData(); }
+      return;
+    }
+    const key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}|${segs.map((s) => `${s.seg.model}@${s.run.referenceTime.toISOString()}`).join(',')}`;
+    if (key === pinKey) return;
+    pinKey = key;
+    const mine = ++pinSeq;
+    setCloudState({ air: null, problem: null });
+    opts.onData();
+    const parts: { times: Date[]; columns: AirLevel[][] }[] = [];
+    let failed: unknown = null;
+    for (const { seg, run } of segs) {
+      // The run's own steps inside this model's stretch (GDPS's height data comes every 3 hours).
+      const from = seg.steps[0]!.getTime(), to = seg.steps[seg.steps.length - 1]!.getTime();
+      const times = run.validTimes.filter((t) => t.getTime() >= from && t.getTime() <= to);
+      if (!times.length) continue;
+      try {
+        parts.push({ times, columns: await fetchCloudPointApi(run.model, run.referenceTime, times, p.lat, p.lon, cachedFetch(run.referenceTime)) });
+      } catch (err) {
+        failed = err;
+        console.warn('clouds at the pin: point service', seg.model, failureReason(err));
+        const until = Date.now() + 48 * 3_600_000;
+        const few = times.filter((t) => t.getUTCHours() % 3 === 0 && t.getTime() <= until);
+        if (!few.length) continue;
+        try { parts.push({ times: few, columns: await fetchCloudPointFiles(run, few, p.lat, p.lon) }); } catch (e) { failed = e; }
+      }
+      if (mine !== pinSeq) return;
+      const times2 = parts.flatMap((x) => x.times);
+      setCloudState({
+        air: parts.length ? {
+          times: times2, columns: parts.flatMap((x) => x.columns),
+          stepHours: times2.map((t, i) => Math.min(6, Math.max(1, Math.round(((times2[i + 1] ?? t).getTime() - t.getTime()) / 3_600_000)))),
+        } : null,
+      });
+      opts.onData();
+    }
+    if (mine !== pinSeq) return;
+    if (!parts.length) { pinKey = ''; setCloudState({ air: null, problem: `The clouds did not come (${failureReason(failed)})` }); }
+    document.body.dataset.cloudsPin = parts.length ? 'ready' : 'error';
+    opts.onData();
+  }
+
+  let sliceKey = '';
+  /** The slice through the pin at the cursor's hour: a strip of cells west to east, and the ground under it. */
+  async function loadSlice() {
+    const p = opts.pin();
+    const src = cursor && online() ? source(opts.pinTimeline(), opts.mapTime(cursor)) : null;
+    if (!p || !src || !cloudVariables(src.run).length) return;
+    const place = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+    const key = `${place}|${src.run.model}@${src.run.referenceTime.toISOString()}|${src.step.toISOString()}`;
+    if (key === sliceKey) return;
+    sliceKey = key;
+    const half = HALF_KM / (111.32 * Math.cos((p.lat * Math.PI) / 180));
+    const box: Box = [p.lon - half, p.lat - 0.01, p.lon + half, p.lat + 0.01];
+    try {
+      const air = await airOver(src.run, src.step, box, SLICE_CELLS, 1, false);
+      if (key !== sliceKey) return;
+      const same = cloudState().slice && sliceGround.place === place ? sliceGround.heights : null;
+      setCloudState({ slice: { time: src.step, halfKm: HALF_KM, columns: Array.from({ length: SLICE_CELLS }, (_, i) => columnAt(air, i, 0)), ground: same } });
+      opts.onData();
+      if (same) return;
+      const m = await elevationMosaic(box, 10);
+      const y = Math.min(m.height - 1, Math.max(0, Math.floor(((mercY(p.lat) - m.merc[1]) / (m.merc[3] - m.merc[1])) * m.height)));
+      const heights = Array.from({ length: GROUND_POINTS }, (_, k) => {
+        const lon = box[0] + (k / (GROUND_POINTS - 1)) * (box[2] - box[0]);
+        const x = Math.min(m.width - 1, Math.max(0, Math.floor(((mercX(lon) - m.merc[0]) / (m.merc[2] - m.merc[0])) * m.width)));
+        return Math.max(0, m.data[y * m.width + x]!);
+      });
+      sliceGround = { place, heights };
+      const s = cloudState().slice;
+      if (key === sliceKey && s) { setCloudState({ slice: { ...s, ground: heights } }); opts.onData(); }
+    } catch (err) {
+      if (key === sliceKey) { sliceKey = ''; setCloudState({ slice: null }); }
+      console.warn('no side view of the clouds', failureReason(err));
+    }
+  }
+  let sliceGround: { place: string; heights: number[] | null } = { place: '', heights: null };
+
+  function syncPin() {
+    const p = opts.pin();
+    const old = cloudState().pin;
+    if (old && p && (old.lat !== p.lat || old.lon !== p.lon)) setCloudState({ slice: null });
+    setCloudState({ pin: p });
+  }
+
+  return {
+    /** Under the labels, over everything the map draws. */
+    addLayers(beforeId: string | undefined) {
+      map.addLayer(layer, beforeId);
+      map.addSource(LABELS, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: LABELS, type: 'symbol', source: LABELS,
+        layout: {
+          'text-field': ['format', ['get', 'name'], { 'font-scale': 1 }, '\n', {}, ['get', 'note'], { 'font-scale': 0.88 }],
+          'text-font': ['Noto Sans Medium'], 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true,
+        },
+        paint: { 'text-color': colorToken('ink', opts.theme()), 'text-halo-color': colorToken('map-ground', opts.theme()), 'text-halo-width': 2 },
+      });
+      map.on('moveend', () => { if (drawn) look(); });
+    },
+    recolour(t: Theme) {
+      if (!map.getLayer(LABELS)) return;
+      map.setPaintProperty(LABELS, 'text-color', colorToken('ink', t));
+      map.setPaintProperty(LABELS, 'text-halo-color', colorToken('map-ground', t));
+    },
+    /** Called with every fill update: whether clouds are drawn, whether their layer is the one shown, and the time. */
+    update(isDrawn: boolean, isActive: boolean, t: Date | null, moving = false) {
+      drawn = isDrawn;
+      active = isActive;
+      cursor = t;
+      layer.setVisible(drawn);
+      setCloudState({ cursor: t });
+      syncPin();
+      if (!drawn) { if (shown) { ++seq; shown = null; layer.setVolume(null); names([]); document.body.dataset.clouds = ''; } return; }
+      if (!active) names([]);
+      void showMap(moving);
+      if (active && !moving) { void loadPin(); void loadSlice(); }
+    },
+    /** Called with every readout: the time, and the pin's height once it is known. */
+    setCursor(t: Date | null) { cursor = t; setCloudState({ cursor: t }); syncPin(); },
+    pinMoved() { syncPin(); if (active) { void loadPin(); void loadSlice(); } },
+    /** Solid clouds, or see-through. */
+    setThrough(on: boolean) { layer.setSolid(!on); document.body.dataset.cloudsThrough = String(on); },
+    /** For the browser tests: pictures made (none while nothing changes). */
+    pictures: () => layer.pictures,
+  };
+}

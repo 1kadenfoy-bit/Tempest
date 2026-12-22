@@ -10,7 +10,9 @@ import type { Hero } from '../../layers/contract';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
+import { clouds } from '../../layers/clouds';
 import { sun } from '../../layers/sun';
+import { features } from './feature-switches';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { setupNotifications } from '../notify/centre';
@@ -32,6 +34,8 @@ import { savePrefs } from './prefs';
 
 /** A second legend line some layers add (the avalanche layer's terrain ratings); set once the layer's map wiring exists. */
 export const atesThumb = document.createElement('button');
+/** Turns the clouds see-through (Kaden, Dec 22 2026: the ground must still be readable under heavy cloud). */
+export const cloudsThumb = document.createElement('button');
 const avalancheArea = avalancheSource.area;
 /** The avalanche layer's sources, listed in its source menu. Only Avalanche Canada so far. */
 export const AVALANCHE_SOURCES = [{ id: 'avalanche-canada', label: 'Avalanche Canada', short: 'AvCan', detail: 'Forecasts · reports · terrain' }] as const;
@@ -85,6 +89,7 @@ export function showLayer() {
   $('layer-name').textContent = S.active.title;
   renderLegend();
   syncAtesThumb();
+  if (S.mapReady) syncCloudsThumb();
   const weekDay = S.active.weekDay;
   S.scrubber.setLayer({
     chartLabel: S.active.chartLabel,
@@ -197,6 +202,13 @@ export function syncAtesThumb() {
   atesThumb.style.display = S.active.id === 'avalanche' ? '' : 'none';
   atesThumb.setAttribute('aria-pressed', String(app.settingsFor(avalanche).ates === true));
 }
+/** The see-through button shows while clouds are on the map: their layer, or the map panel's switch. */
+export function syncCloudsThumb() {
+  const through = app.settingsFor(clouds).through === true;
+  cloudsThumb.style.display = S.active === clouds || features.get('clouds') ? '' : 'none';
+  cloudsThumb.setAttribute('aria-pressed', String(through));
+  S.clouds.setThrough(through);
+}
 // Model menu (04-ModelMenu) and model info (05-ModelInfo): grows from the model button.
 export const modelBtn = () => $('model-pill');
 /** The menu's first choice: the best model for each time, high resolution first (the same hand-over chain the app already uses). */
@@ -257,6 +269,14 @@ atesThumb.innerHTML = ATES_ICON;
 document.querySelector<HTMLElement>('.thumbs')!.prepend(atesThumb);
 atesThumb.addEventListener('click', () => app.setLayerSetting(avalanche, 'ates', app.settingsFor(avalanche).ates !== true));
 syncAtesThumb();
+// See through the clouds: one tap to a faint veil with the clouds' edges, one tap back. The same setting as the layer settings' switch.
+cloudsThumb.className = 'thumb';
+cloudsThumb.id = 'clouds-through';
+cloudsThumb.setAttribute('aria-label', 'See through the clouds');
+cloudsThumb.innerHTML = icons.cloudThrough;
+document.querySelector<HTMLElement>('.thumbs')!.prepend(cloudsThumb);
+cloudsThumb.addEventListener('click', () => app.setLayerSetting(clouds, 'through', app.settingsFor(clouds).through !== true));
+syncCloudsThumb();
 // Layer menu (03-LayerMenu): grows from the layer name; built layers only.
 const layerBtn = $('layer-button');
 layerBtn.addEventListener('click', (e) => {

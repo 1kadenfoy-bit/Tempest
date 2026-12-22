@@ -15,7 +15,8 @@ The exact list is `weather` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| The layers: precipitation, temperature, wind, radar, and new ones (cloud, sun, snow…) | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
+| The clouds: working them out from the air (`core/clouds/`), wiring (`app/clouds/`), the card (`layers/clouds/`, pictures in `app/shell/cards-clouds.ts`), the drawing on the map (`render/effects/cloud-volume-layer.ts`) | as named |
+| The layers: precipitation, temperature, wind, radar, and new ones (snow…) | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/map/image-frames.ts`, `adapters/eccc-radar/` |
 | The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`; every fill draws its boxes through `surface.ts`: flat, into a 3D terrain tile, or on the globe); WebGL helpers shared with Effects in `render/webgl.ts` and, for the globe, `render/globe.ts` |
@@ -93,9 +94,7 @@ where it is not asked. Safety data inside its area is unchanged.
 
 ## Ideas waiting
 
-- **Cloud layer.** The cloud cover variables exist (`cloud_cover`, and low,
-  mid and high, in `core/vocabulary.ts`; the Effects clouds use them). The
-  layer waits for a design.
+- **Clouds layer next steps:** a recorded set holding the humidity by height, so the browser tests can check the map's clouds from the files; clouds in saved areas; tops and thickness checked against measurements (only the ceiling has been, see `docs/05-data-sources.md`, "Clouds").
 - **A new-snow totals map.** (Sun and UV: built Dec 12.)
 - **Sun layer next steps:** a recorded set holding GFS's UV files, so the browser tests can check the UV fill; a "sun over the ridge" time from the terrain; saving the UV in saved areas.
 - **Colour scheme options** for Kaden to compare, from the same recorded day.

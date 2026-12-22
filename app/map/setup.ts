@@ -30,8 +30,12 @@ export const NORTH_SHORE: [number, number] = [-123.02, 49.38];
 /** Whether the base map carries building heights (3D buildings need them). */
 export const buildingsOk = () => hasBuildingHeights(S.basemap.manifest.vector_layers);
 
+/** A layer was picked while the map was being built. */
+let lateLook = false;
 /** The map over the base map, centred on the last pin (or the North Shore). */
 export function createMap(): MapLibreMap {
+  // The style is built for the layer noted so far.
+  lateLook = false;
   const map = new maplibregl.Map({
   container: 'map',
   // MapLibre's globe (app/map/globe.ts; ?flat for the flat map).
@@ -127,8 +131,15 @@ export function recolourMap(t: Theme, sprite = true): void {
  */
 export function showMapFor(layerId: string): void {
   const changed = setMapLayer(layerId);
+  // A layer picked while the map was still being built: recoloured once it is ready.
+  if (changed && !S.mapReady) lateLook = true;
   // The satellite ground is the Routes layer's alone: it comes and goes with it.
   if (changed && S.mapReady) { applyMapSettings(S.map); recolourMap(S.settings.theme(), false); }
+}
+
+/** The map is ready: its colours follow a layer picked while it was being built. */
+export function catchUpLook(): void {
+  if (lateLook) { applyMapSettings(S.map); recolourMap(S.settings.theme(), false); }
 }
 
 /** The locate button, the place line and the map panel. */

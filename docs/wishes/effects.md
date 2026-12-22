@@ -19,10 +19,11 @@ the old wording moves to "Changed".
 
 ## Clouds
 
-4. (Nov 21) **Clouds must be indicative of the weather:** their height and their percentage of cover, and any other relevant things. They will be linked to the forecast later.
+4. (Nov 21, changed Dec 22) **Clouds are the forecast's:** where they are, how high, how thick and how much of the sky they cover, for the hour on the scrubber (Weather rules 21 and 22).
 
 ## Changed
 
+- Rule 4 ended "They will be linked to the forecast later." until Dec 22, 2026: they are now, and the made-up drifting clouds are only on the effects lab page.
 - Rule 6 was: "On the Wind layer the Wind animation switch turns on by itself, and goes back to his own setting once he leaves the Wind layer." until Dec 22, 2026 (Kaden removed the button).
 - Rule 6 also said: "While the map is flat on the Wind layer the flat flow shows instead, so the two never show at once." until Nov 27, 2026 (the flat flow is gone: rule 8).
 - Rule 7 was: "**The Tune button (temporary) adjusts the look of the wind:** streaks, length, width, brightness, speed, height above ground, how much hills bend it, patchiness and gusts. It goes away once the look is settled." until Nov 27, 2026 (the Tune button was removed).
