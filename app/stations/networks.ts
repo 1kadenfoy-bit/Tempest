@@ -161,8 +161,8 @@ export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
   };
 
   return [
-    copied(relay.sources.filter((s) => s.id !== 'airports'), false), usSnow, usWeather, gathered(madis.source), austria,
+    copied(relay.sources.filter((s) => s.id !== 'airports' && !relay.HOME_IDS.has(s.id)), false), usSnow, usWeather, gathered(madis.source), austria,
     copied(relay.sources.filter((s) => s.id === 'airports'), true),
-    gathered(madis.home),
+    gathered(madis.home), copied(relay.sources.filter((s) => relay.HOME_IDS.has(s.id)), false),
   ];
 }

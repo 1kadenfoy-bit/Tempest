@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cellKeys, fetchCell, parseCell, parseIndex, parseUs, sources } from './relay';
+import { HOME_IDS, cellKeys, fetchCell, parseCell, parseIndex, parseUs, sources } from './relay';
 
 const fixture = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8')) as unknown;
 
@@ -18,6 +18,14 @@ describe('the station helper’s files', () => {
     const s = parseCell(fixture('cell-5_45-2026-12-21.json')).find((x) => x.station.id === 'slf:ZER1')!;
     expect(s.station).toMatchObject({ elevation: 3345, attribution: 'WSL Institute for Snow and Avalanche Research SLF', link: 'https://www.slf.ch' });
     expect(s.observations.length).toBeGreaterThan(20);
+  });
+
+  // Kaden, Dec 22, 2026: "Official would be any industry used station ... Someone's home setup ... can also be displayed".
+  it('keeps Italy’s home stations apart from its official ones', () => {
+    const at = { lat: 45.9, lon: 7.9, elev: null, rows: [[29966280, -5.5, 0.4, null, 4.7, 0, 79, null, null]] };
+    const [official, home] = parseCell({ stations: [{ id: 'a', src: 'italy', name: 'Alagna-Bocchetta P.', by: 'Arpa Piemonte', ...at }, { id: 'b', src: 'italy-home', name: 'Home station', by: 'Home station', ...at }] });
+    expect(official!.station).toMatchObject({ provider: 'Arpa Piemonte', attribution: 'Italy’s regional services, through MeteoHub (Agenzia ItaliaMeteo)' });
+    expect([official!, home!].map((s) => HOME_IDS.has(s.station.sourceId))).toEqual([false, true]);
   });
 
   it('leaves out networks it does not know, and survives an empty or odd file', () => {
