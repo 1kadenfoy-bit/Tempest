@@ -23,6 +23,13 @@ const CACHE = 'tempest-api-v1';
 // `pin`: the pin's one request, which the person is waiting for, may use part of the margin the map leaves.
 const LIMITS = [{ ms: 60_000, max: 500, pin: 580 }, { ms: 3_600_000, max: 4_500, pin: 4_900 }];
 const LOG_KEY = 'tempest.api-log.v1';
+/**
+ * The day's limit (10,000, reset at midnight UTC). The map's nodes cost 45 to
+ * 85 calls a view, a pin 8 (measured Dec 22): a day of moving the map spent it
+ * all and new places had no forecast. The map stops earlier and reads the map
+ * files, so the pin's requests still go through.
+ */
+const DAY = { ms: 86_400_000, max: 8_000, pin: 9_700 };
 
 /** What one request counts as (Open-Meteo's own rule). */
 export function apiWeight(url: string): number {
@@ -70,6 +77,10 @@ export function waitFor(weight: number, entries: [number, number][], now: number
       wait = Math.max(wait, t + ms - now);
     }
   }
+  const midnight = Math.floor(now / DAY.ms) * DAY.ms;
+  const today = entries.reduce((s, [t, w]) => (t >= midnight ? s + w : s), 0);
+  // Half a minute past midnight, as after the service's own refusal (limitResets).
+  if (today + weight > (forPin ? DAY.pin : DAY.max)) wait = Math.max(wait, midnight + DAY.ms + 30_000 - now);
   return wait;
 }
 
@@ -91,7 +102,7 @@ export const MAP_MAX_WAIT = 3_000;
 /** Wait for room under the limits, then count the request. Too long a wait (over `maxWaitMs`) counts as refused. */
 async function spend(weight: number, maxWaitMs = 90_000, forPin = false) {
   const now = clockNow();
-  log = log.filter(([t]) => t > now - 3_600_000);
+  log = log.filter(([t]) => t > now - DAY.ms);
   const wait = waitFor(weight, log, now, forPin);
   if (wait > maxWaitMs) throw new HeldBackError('API request limit nearly reached (counted on this phone)', new Date(now + wait));
   if (wait > 0) await stopwatch.wait('Point service: held back for the free limit', new Promise((res) => setTimeout(res, wait)));

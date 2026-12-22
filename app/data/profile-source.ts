@@ -14,7 +14,8 @@ import { fillLevels, isComplete, profileAt } from '../../core/temperature/profil
 import { newProfile, type NodeGrid, type Profile } from '../../core/temperature/toposcale';
 import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { sampleNative, type NativeBox } from '../../render/openmeteo-starter';
-import { coveringRanges, readBoxFast } from '../../render/openmeteo-starter/om-reader';
+import { coveringRanges, readBoxFast, roundLikePointApi } from '../../render/openmeteo-starter/om-reader';
+import { fromDirection, windParts } from '../../adapters/openmeteo-maps/surface-field';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { stopwatch } from '../../core/perf/stopwatch';
 
@@ -38,11 +39,37 @@ const nodeKey = (r: RunMetadata, lat: number, lon: number) => `${r.model}|${r.re
 /** Node profiles at one step, with any extra variables asked for (per node). */
 export interface NodeData extends NodeGrid { values: Record<string, number>[] }
 
-function profileFromBox(box: NativeBox, lat: number, lon: number): Profile {
+/** One step's values from the map files: a model's own file, and its surface file where that is a separate one (GDPS, GFS). */
+type StepBoxes = NativeBox[];
+const sampleStep = (boxes: StepBoxes, v: string, lat: number, lon: number): number => {
+  const box = boxes.find((b) => b.values[v]?.length);
+  return box ? sampleNative(box, v, lat, lon) : NaN;
+};
+
+/** The two parts a wind is stored as in the US and European models' files ("wind_speed_850hPa": "wind_u_component_850hPa" and v). */
+const windNames = (v: string) => { const at = v.replace(/^wind_(speed|direction)_/, ''); return [`wind_u_component_${at}`, `wind_v_component_${at}`] as const; };
+
+/** Variables of one step's map file over some cells, as the point service names and measures them (wind parts become speed and direction). */
+async function readStep(run: RunMetadata, t: Date, vars: readonly string[], ranges: { start: number; end: number }[]): Promise<NativeBox> {
+  const has = new Set(run.variables);
+  const fromParts = vars.filter((v) => !has.has(v) && /^wind_(speed|direction)_/.test(v) && windNames(v).every((x) => has.has(x)));
+  const read = [...new Set([...vars.filter((v) => has.has(v)), ...fromParts.flatMap(windNames)])];
+  const box = await readBoxFast(run.model, stepFileUrl(run.model, run.referenceTime, t), read, ranges);
+  for (const v of fromParts) {
+    const [u, w] = windNames(v).map((x) => box.values[x]!) as [Float32Array, Float32Array];
+    const parts = windParts({ wind_u_component_10m: u, wind_v_component_10m: w });
+    if (!parts) continue;
+    box.values[v] = v.startsWith('wind_speed_') ? parts.speed : parts.u.map((x, i) => fromDirection(x, parts.v[i]!));
+    roundLikePointApi(v, box.values[v]!);
+  }
+  return box;
+}
+
+function profileFromBoxes(boxes: StepBoxes, lat: number, lon: number): Profile {
   const p = newProfile(PROFILE_LEVELS.length);
   PROFILE_LEVELS.forEach((l, k) => {
-    p.gh[k] = sampleNative(box, `geopotential_height_${l}hPa`, lat, lon);
-    p.temp[k] = sampleNative(box, `temperature_${l}hPa`, lat, lon);
+    p.gh[k] = sampleStep(boxes, `geopotential_height_${l}hPa`, lat, lon);
+    p.temp[k] = sampleStep(boxes, `temperature_${l}hPa`, lat, lon);
   });
   return p;
 }
@@ -57,23 +84,27 @@ const placesBox = (places: readonly { lat: number; lon: number }[]): [number, nu
   const lons = places.map((p) => p.lon), lats = places.map((p) => p.lat);
   return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
 };
+/** The most model cells read from a map file for one view: 6 square degrees of HRDPS. */
+const FILE_CELLS = 12_000;
 /**
  * Whether the map files are read for these nodes when the point service does
- * not answer. Wide views would read most of the model's grid each hour: too
- * slow without the API. A box across the 180° line is not one piece of the
- * file (rare: the point API answers it).
+ * not answer. Wide views would read most of a fine model's grid each hour: too
+ * slow without the API; a coarse model (GDPS, 15 km) has far fewer cells over
+ * the same view. A box across the 180° line is not one piece of the file
+ * (rare: the point API answers it).
  */
-function filesServe(places: readonly { lat: number; lon: number }[]): boolean {
+function filesServe(model: string, places: readonly { lat: number; lon: number }[]): boolean {
   if (!places.length) return false;
   const b = placesBox(places);
-  return (b[2] - b[0]) * (b[3] - b[1]) <= 6 && b[0] >= -180 && b[2] <= 180;
+  if (b[0] < -180 || b[2] > 180) return false;
+  return coveringRanges(model, b, 0.03).reduce((n, r) => n * (r.end - r.start), 1) <= FILE_CELLS;
 }
 
 export class ProfileSource {
   /** Every hour of one node's profile, from the point API. */
   private nodes = new MemoryStore<PointSeries>(400);
   /** One hour's profiles over a box, from the map files (the slow path). */
-  private boxes = new MemoryStore<NativeBox>(24);
+  private boxes = new MemoryStore<StepBoxes>(24);
   /** The point API refused or failed (over its limit, or offline): stop asking for a while. */
   private apiDownUntil = 0;
   /** Requests in flight, so a second ask for the same data waits for the first (layer switches). */
@@ -129,7 +160,12 @@ export class ProfileSource {
   get apiRetryAt(): number { return this.apiDownUntil > clockNow() ? this.apiDownUntil : 0; }
 
   /** `offline`: true when only saved data may be read (no signal, or the "saved data only" switch). */
-  constructor(private savedAreas: () => SavedArea[], private offline: () => boolean = () => false) {}
+  constructor(
+    private savedAreas: () => SavedArea[],
+    private offline: () => boolean = () => false,
+    /** The same model run's surface files, when its height data has files of its own (GDPS, GFS). */
+    private surfaceOf: (run: RunMetadata) => RunMetadata | undefined = () => undefined,
+  ) {}
 
   /** Places a model's point service said are outside its area (never asked again): `apiModel|lat|lon`. */
   private outside = new Set<string>();
@@ -230,17 +266,22 @@ export class ProfileSource {
       }
       return done(got, gotValues);
     };
-    const fromBox = (box: NativeBox) => done(places.map((p) => profileFromBox(box, p.lat, p.lon)), places.map((p) => Object.fromEntries(extra.map((x) => [x, sampleNative(box, x, p.lat, p.lon)]))));
+    const fromBox = (box: StepBoxes) => done(places.map((p) => {
+      const prof = profileFromBoxes(box, p.lat, p.lon);
+      // Levels the model does not carry, as with the point service's answer (profileAt).
+      if (needsTemp) fillLevels([prof.gh, prof.temp]);
+      return prof;
+    }), places.map((p) => Object.fromEntries(extra.map((x) => [x, sampleStep(box, x, p.lat, p.lon)]))));
     // 1. Memory
     const mem = fromSeries();
     if (mem || opts.cachedOnly) return mem;
     // 2. A saved area holding this run's profiles for every node
     const saved = await this.savedBoxFor(run, t, (a) => places.every((p) => areaContains(a, p.lon, p.lat)), extra);
-    const fromSaved = saved && fromBox(saved);
+    const fromSaved = saved && fromBox([saved]);
     if (fromSaved) return fromSaved;
     if (this.offline()) {
       const part = await this.savedBoxFor(run, t, (a) => places.some((p) => areaContains(a, p.lon, p.lat)), extra);
-      return part ? fromBox(part) : null;
+      return part ? fromBox([part]) : null;
     }
     // 3. The point API: every hour for the missing nodes in one request
     // Asked once more after a per-minute refusal, when the next minute starts.
@@ -263,7 +304,7 @@ export class ProfileSource {
       });
       try {
         // The map files can stand in for a held-back request only where they are read (fileBox): a wide view waits its turn.
-        const mine = this.askPlaces(run, lacking, ask, filesServe(places) ? MAP_MAX_WAIT : 90_000);
+        const mine = this.askPlaces(run, lacking, ask, filesServe(run.model, places) ? MAP_MAX_WAIT : 90_000);
         const own = mine.then(() => undefined, () => undefined);
         for (const p of ask) for (const v of lacking) this.asking.set(slot(p, v), own);
         void own.then(() => { for (const p of ask) for (const v of lacking) if (this.asking.get(slot(p, v)) === own) this.asking.delete(slot(p, v)); });
@@ -287,7 +328,7 @@ export class ProfileSource {
     if (fromFiles) return fromFiles;
     // 5. A saved area that covers part of the view
     const partial = await this.savedBoxFor(run, t, (a) => places.some((p) => areaContains(a, p.lon, p.lat)), extra);
-    return partial ? fromBox(partial) : null;
+    return partial ? fromBox([partial]) : null;
   }
 
   /** Whether the point service may be asked now (not over its limits, not cut off). */
@@ -376,21 +417,51 @@ export class ProfileSource {
     return null;
   }
 
-  private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[]): Promise<NativeBox | null> {
-    if (!filesServe(places)) return null;
+  /** One step's values from the map files: from the run's own files, and what those lack from its surface files. */
+  private async stepBoxes(run: RunMetadata, t: Date, vars: readonly VariableName[], bbox: [number, number, number, number]): Promise<StepBoxes> {
+    const surface = this.surfaceOf(run);
+    const rest = vars.filter((v) => !LEVEL_VALUE.test(v) && !run.variables.includes(v));
+    const twoFiles = !!surface && surface.model !== run.model && rest.length > 0
+      && surface.referenceTime.getTime() === run.referenceTime.getTime() && surface.validTimes.some((x) => x.getTime() === t.getTime());
+    return Promise.all([
+      readStep(run, t, twoFiles ? vars.filter((v) => !rest.includes(v)) : vars, coveringRanges(run.model, bbox, 0.03)),
+      ...(twoFiles ? [readStep(surface, t, rest, coveringRanges(surface.model, bbox, 0.03))] : []),
+    ]);
+  }
+
+  private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[]): Promise<StepBoxes | null> {
+    if (!filesServe(run.model, places)) return null;
     const bbox = placesBox(places);
-    const key = `${run.model}|${run.referenceTime.toISOString()}|${t.toISOString()}|${bbox.join(',')}|${vars.length}`;
+    const key = `${run.model}|${run.referenceTime.toISOString()}|${t.toISOString()}|${bbox.join(',')}|${vars.join(',')}`;
     const hit = this.boxes.get(key);
     if (hit) return hit;
-    const box = await readBoxFast(run.model, stepFileUrl(run.model, run.referenceTime, t), vars, coveringRanges(run.model, bbox, 0.03));
-    this.boxes.put(key, box);
-    return box;
+    const boxes = await this.stepBoxes(run, t, vars, bbox);
+    this.boxes.put(key, boxes);
+    return boxes;
+  }
+
+  /**
+   * The pin's next hours from the map files, for a model whose whole reach is
+   * days (GDPS, GFS): only the steps up to `hours` from now. The caller asks
+   * the point service for the rest when it answers again.
+   */
+  nearSeries(run: RunMetadata, lat: number, lon: number, hours: number, extra: readonly VariableName[], onPartial?: (s: PointSeries) => void): Promise<PointSeries> {
+    const now = clockNow();
+    const times = run.validTimes.filter((t) => t.getTime() > now - 3 * 3_600_000 && t.getTime() <= now + hours * 3_600_000);
+    if (!times.length) return Promise.reject(new Error('no steps near now in the map files'));
+    const vars = [...new Set([...PIN_VARIABLES, ...extra])];
+    const key = `near|${run.model}|${run.referenceTime.toISOString()}|${lat.toFixed(4)}|${lon.toFixed(4)}|${times[0]!.toISOString()}|${times.length}|${vars.join(',')}`;
+    const hit = this.pins.get(key);
+    if (hit) return Promise.resolve(hit);
+    return this.once(key, async () => {
+      const s = await stopwatch.wait('Pin forecast: from the map files', this.fileSeries(run, lat, lon, onPartial, vars, times));
+      this.pins.put(key, s);
+      return s;
+    });
   }
 
   /** The slow path: one file per hour, the cursor's hours first, reported as they arrive. */
-  private async fileSeries(run: RunMetadata, lat: number, lon: number, onPartial: ((s: PointSeries) => void) | undefined, vars: readonly VariableName[]): Promise<PointSeries> {
-    const times = run.validTimes;
-    const ranges = coveringRanges(run.model, [lon, lat, lon, lat], 0.03);
+  private async fileSeries(run: RunMetadata, lat: number, lon: number, onPartial: ((s: PointSeries) => void) | undefined, vars: readonly VariableName[], times: readonly Date[] = run.validTimes): Promise<PointSeries> {
     const values = Object.fromEntries(vars.map((v) => [v, new Array<number>(times.length).fill(NaN)])) as PointSeries['values'];
     const series: PointSeries = {
       label: { source: 'openmeteo-maps', model: run.model, run: run.referenceTime, gridKm: MODELS[run.model]?.gridKm ?? NaN, licence: 'CC BY 4.0', attribution: 'Weather data by Open-Meteo.com (CC BY 4.0)', fetchedAt: new Date(), offline: true },
@@ -405,8 +476,8 @@ export class ProfileSource {
     const worker = async () => {
       while (next < order.length) {
         const i = order[next++]!;
-        const box = await readBoxFast(run.model, stepFileUrl(run.model, run.referenceTime, times[i]!), [...vars], ranges);
-        for (const v of vars) values[v]![i] = sampleNative(box, v, lat, lon);
+        const boxes = await this.stepBoxes(run, times[i]!, vars, [lon, lat, lon, lat]);
+        for (const v of vars) values[v]![i] = sampleStep(boxes, v, lat, lon);
         // A fresh copy each time: readers may cache by object.
         if (onPartial && Date.now() - lastReport > 500) { lastReport = Date.now(); onPartial(snapshot()); }
       }

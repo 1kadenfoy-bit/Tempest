@@ -25,4 +25,13 @@ describe('the API’s free limits', () => {
     expect(waitFor(8, log, now, true)).toBe(0);
     expect(waitFor(90, log, now, true)).toBe(10_000);
   });
+  it('keeps part of the day for the pin once the map has used its share, until midnight UTC', () => {
+    const midnight = Date.parse('2026-12-22T00:00:00Z');
+    const now = midnight + 20 * 3_600_000;
+    // 7,980 calls since midnight, none in the last hour; yesterday's do not count.
+    const log: [number, number][] = [[midnight - 3_600_000, 5_000], ...Array.from({ length: 19 }, (_, h): [number, number] => [midnight + h * 3_600_000, 420])];
+    expect(waitFor(56, log, now)).toBe(4 * 3_600_000 + 30_000);
+    expect(waitFor(8, log, now, true)).toBe(0);
+    expect(waitFor(56, log, midnight + 86_400_000 + 30_000)).toBe(0);
+  });
 });
