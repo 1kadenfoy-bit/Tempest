@@ -180,6 +180,8 @@ export interface LayerSlots extends DetailSlots {
   pinNeeds: readonly VariableName[];
   /** Variables a saved area must keep for this layer to work offline. */
   saveNeeds: readonly VariableName[];
+  /** Needs a connection: a saved area cannot hold it, so it is not offered when saving. */
+  onlineOnly?: boolean | undefined;
   /** What the chart shows, for screen readers. */
   chartLabel: string;
   legend(doc: Document): HTMLElement;
