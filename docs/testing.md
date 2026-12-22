@@ -84,7 +84,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `stations.spec.ts` | weather | 1.1 | Weather stations: markers, panels, units, offline; the US, Alps and BC snow networks |
 | `summary.spec.ts` | interface | 0.7 | The Summary layer: three big numbers, each layer's section |
 | `temperature.spec.ts` | weather | 0.1 | Temperature: menu, fill, readout, summary, week values |
-| `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal |
+| `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal, and takes over only once the app has finished opening |
 | `wind.spec.ts` | weather | 1.7 | Wind: fill, streaks, readout, chart, cards; a missing piece is asked again |
 
 Locally, `npm run check:section -- <area>` runs last time's failures first,
@@ -564,6 +564,15 @@ unused, and nothing said the save had stopped. Saves under way are now noted
 on the phone and hold a lock; at the next start what they left is removed and
 the Notification Centre says "Download did not finish: … Save it again from
 settings" (`app/offline/saved-areas.ts`, `wiring.ts`).
+
+**`e2e/update.spec.ts`: a new version takes over only once the app is open**
+(Dec 22). The next version is offered while the map still waits for its
+tiles; it must wait too, and take over after the map has opened. Found and
+fixed: the new version's worker used to take over the moment it had its
+files. Requests the page made in that second were never answered, so the map
+never finished loading until the app was reopened. What is left: a page
+reloaded within the second of the takeover itself can still hang (1 in 145
+reloads timed around it).
 
 **`e2e/update.spec.ts`: a new version installed over an old offline copy**
 (about 3 minutes). The test serves `dist/` from its own small server, then a

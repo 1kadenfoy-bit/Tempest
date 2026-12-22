@@ -30,9 +30,11 @@ const TYPES: Record<string, string> = {
  * The app's files over HTTP, as GitHub Pages serves them (plus the isolation
  * headers, as vite preview), from `site.dir`. While `site.down`, only the page,
  * the service worker and its list of files answer: the signal drops just after
- * they arrived, while the new version's files are being kept.
+ * they arrived, while the new version's files are being kept. With `newWorker`
+ * the worker is offered under another version; `holdTiles` keeps the base map's
+ * tiles back until it settles.
  */
-function serve(site: { dir: string; down: boolean }): Promise<Server> {
+function serve(site: { dir: string; down: boolean; newWorker?: boolean; holdTiles?: Promise<void> }): Promise<Server> {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     let path = decodeURIComponent(url.pathname);
@@ -45,12 +47,15 @@ function serve(site: { dir: string; down: boolean }): Promise<Server> {
       'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'accept-ranges': 'bytes', 'cache-control': 'no-cache',
       'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp',
     };
+    if (site.newWorker && path === '/sw.js') { res.writeHead(200, headers).end(readFileSync(file, 'utf8').replace(/const VERSION = '/, "const VERSION = 'next-")); return; }
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
     if (range) {
       const start = Number(range[1]);
       const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-      res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) });
-      createReadStream(file, { start, end }).pipe(res);
+      void Promise.resolve(path.endsWith('.pmtiles') ? site.holdTiles : undefined).then(() => {
+        res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) });
+        createReadStream(file, { start, end }).pipe(res);
+      });
       return;
     }
     res.writeHead(200, { ...headers, 'content-length': String(size) });
@@ -185,6 +190,46 @@ test('a new version over an old offline copy opens without signal, and saved are
       expect(after[key]?.length ?? 0, `${key} after the update`).toBeGreaterThanOrEqual(before[key]!.length);
     }
   } finally {
+    server.closeAllConnections();
+    await new Promise((ok) => server.close(ok));
+  }
+});
+
+// What the page asks for while one version's worker replaces the other's can be
+// lost, and the app then never finished opening (Dec 22, 2026).
+test('a new version takes over only once the app has finished opening', async ({ page, context }) => {
+  let release = () => {};
+  const site: Parameters<typeof serve>[0] = { dir: resolve('dist'), down: false };
+  const server = await serve(site);
+  const home = `http://localhost:${(server.address() as AddressInfo).port}/?insets=47,34`;
+  const waiting = () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+  const changed = () => page.evaluate(() => (window as unknown as { workerChanged: boolean }).workerChanged);
+  try {
+    await context.route('**/geo.weather.gc.ca/**', (r) => r.abort());
+    await page.addInitScript(() => {
+      const w = window as unknown as { workerChanged: boolean };
+      w.workerChanged = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { w.workerChanged = true; });
+    });
+    await page.goto(home);
+    await expect(page.locator('body')).toHaveAttribute('data-run', 'ready', { timeout: 60_000 });
+    await expect.poll(changed, { timeout: 60_000 }).toBe(true);
+
+    // The next version is offered while the map is still waiting for its tiles.
+    site.newWorker = true;
+    site.holdTiles = new Promise((ok) => { release = ok; });
+    await page.goto(home);
+    await expect.poll(async () => (await waiting()) || (await changed()), { timeout: 60_000 }).toBe(true);
+    await page.waitForTimeout(5000);
+    expect(await changed(), 'the new version took over while the app was opening').toBe(false);
+
+    // The tiles arrive: the app opens, and then the new version takes over.
+    release();
+    await expect(page.locator('body')).toHaveAttribute('data-run', 'ready', { timeout: 60_000 });
+    await expect.poll(changed, { timeout: 60_000 }).toBe(true);
+    expect(await waiting()).toBe(false);
+  } finally {
+    release();
     server.closeAllConnections();
     await new Promise((ok) => server.close(ok));
   }
