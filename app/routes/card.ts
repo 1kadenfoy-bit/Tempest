@@ -4,11 +4,8 @@
 // in the map's area, each with its shape. A picked route (E) shows the name,
 // distance, climb, descent and time, the elevation graph of the whole trip with
 // arrival times at the key points, a card per key point, the start time and the
-// pace. Drawing a route (the pencil on the map) has its own panel.
-//
-// Not this round (concept E had them): the temperature at each key point, the
-// slope colours under the graph (they need colours in the design tokens), and
-// the Save offline and Edit buttons (a button appears only when it works).
+// pace. Drawing a route (the pencil beside the search) has its own panel, which
+// also edits a picked route (the pencil on its card, Kaden, Dec 22 2026).
 import { formatClock, formatDistance, formatDuration, formatElevation } from '../../core/units/format';
 import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
 import type { LngLat } from '../../core/routes/join';
@@ -25,6 +22,8 @@ export interface CardRoute {
   name: string;
   activity: Activity;
   shape: Shape;
+  /** A listed or tapped trail changed with the pencil. */
+  edited: boolean;
   samples: Sample[];
   totals: Totals;
   keys: KeyPoint[];
@@ -72,11 +71,14 @@ export interface DrawView {
   kind: 'draw';
   follow: boolean;
   points: number;
+  canUndo: boolean;
   /** The hint before two points; empty once there are stats. */
   line: string;
   /** Distance, climb, descent and time of the route so far (Kaden, Dec 12: shown live while drawing); null before two points. Values are text, "…" while heights are read. */
   stats: { distance: string; up: string; down: string; time: string } | null;
   note: string;
+  /** A made route being changed: its name and shape, and which of its points is picked (from 1). Null while drawing a new one. */
+  edit: { name: string; shape: Shape; picked: number | null; of: number } | null;
 }
 
 export type CardView =
@@ -110,7 +112,11 @@ export interface CardCalls {
   reverse(): void;
   /** A kind of point switched on or off on the route card. */
   point(kind: PointKind): void;
+  /** The route card's pencil: change this route. */
+  edit(): void;
   drawUndo(): void;
+  /** The picked point taken away. */
+  drawRemove(): void;
   drawDone(): void;
   drawCancel(): void;
 }
@@ -165,13 +171,15 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   // Name and close.
   const head = el('div', 'route-head');
   const titles = el('div', 'route-titles');
-  titles.append(el('div', 'route-meta', `${ACTIVITY_LABEL[r.activity]} · ${SHAPE_LABEL[r.shape]}`), el('div', 'route-name', r.name));
+  titles.append(el('div', 'route-meta', `${ACTIVITY_LABEL[r.activity]} · ${SHAPE_LABEL[r.shape]}${r.edited ? ' · Edited' : ''}`), el('div', 'route-name', r.name));
   if (r.via) titles.append(el('div', 'route-via', r.via));
   const close = el('button', 'route-close');
   close.setAttribute('aria-label', 'Close the route');
   close.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   close.addEventListener('click', () => calls.close());
-  head.append(titles, close);
+  const edit = button('route-close', '', () => calls.edit(), 'Edit the route');
+  edit.innerHTML = PENCIL;
+  head.append(titles, edit, close);
 
   // Distance, climb, descent, time.
   const stats = statRow([['Distance', km(r.totals.m)], ['Up', formatElevation(r.totals.up)], ['Down', formatElevation(r.totals.down)], ['Time', formatDuration(r.hours[last]!)]]);
@@ -375,6 +383,7 @@ const button = (cls: string, text: string, fn: () => void, label?: string) => {
   b.addEventListener('click', fn);
   return b;
 };
+const PENCIL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg>';
 const REVERSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v15M3.5 7.5 7 4l3.5 3.5M17 20V5M13.5 16.5 17 20l3.5-3.5"/></svg>';
 const CHEVRON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
@@ -480,7 +489,7 @@ function drawBrowse(box: HTMLElement, more: HTMLElement, v: BrowseView, calls: C
     // The pencil: draw your own route (concept D put it on the map; beside the search it never meets the map's buttons).
     const pencil = el('button', 'route-pencil');
     pencil.setAttribute('aria-label', 'Draw a route');
-    pencil.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg>';
+    pencil.innerHTML = PENCIL;
     const row = el('div', 'route-search-row');
     row.append(search, pencil);
     box.append(row, el('div', 'route-browse'));
@@ -564,8 +573,8 @@ function drawBrowse(box: HTMLElement, more: HTMLElement, v: BrowseView, calls: C
 function drawDrawing(box: HTMLElement, v: DrawView, calls: CardCalls): void {
   const head = el('div', 'route-head');
   const titles = el('div', 'route-titles');
-  titles.append(el('div', 'route-meta', 'Your route'), el('div', 'route-name', 'Draw a route'));
-  head.append(titles, button('route-close', '', () => calls.drawCancel(), 'Stop drawing'));
+  titles.append(el('div', 'route-meta', v.edit ? `Editing · ${SHAPE_LABEL[v.edit.shape]}` : 'Your route'), el('div', 'route-name', v.edit?.name ?? 'Draw a route'));
+  head.append(titles, button('route-close', '', () => calls.drawCancel(), v.edit ? 'Stop editing' : 'Stop drawing'));
   head.querySelector('.route-close')!.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const how = el('div', 'route-paces');
   how.setAttribute('role', 'radiogroup');
@@ -579,11 +588,19 @@ function drawDrawing(box: HTMLElement, v: DrawView, calls: CardCalls): void {
   const line = v.stats ? statRow([['Distance', v.stats.distance], ['Up', v.stats.up], ['Down', v.stats.down], ['Time', v.stats.time]]) : el('div', 'route-draw-line', v.line);
   const actions = el('div', 'route-actions');
   const undo = button('route-action', 'Undo', () => calls.drawUndo());
-  undo.disabled = v.points === 0;
+  undo.disabled = !v.canUndo;
   const done = button('route-action route-action-main', 'Done', () => calls.drawDone());
   done.disabled = v.points < 2;
-  actions.append(undo, done);
-  box.append(head, how, line, actions);
+  actions.append(undo);
+  if (v.edit) {
+    const remove = button('route-action', 'Remove', () => calls.drawRemove(), 'Remove the point');
+    remove.disabled = v.edit.picked === null;
+    actions.append(remove);
+  }
+  actions.append(done);
+  box.append(head, how, line);
+  if (v.edit) box.append(el('div', 'route-hint', v.edit.picked === null ? 'Drag a point, or tap the line to add one.' : `Point ${v.edit.picked} of ${v.edit.of}: tap where it should go.`));
+  box.append(actions);
   if (v.note) box.append(el('p', 'route-note', v.note));
 }
 
