@@ -14,7 +14,7 @@
 //   gust km/h, precipitation in the past hour mm, snow depth cm, relative
 //   humidity %, visibility km], the past 50 h. The last two came on Dec 22:
 //   older rows are shorter. Humidity is worked out from the dew point where a
-//   report carries only that (airports, BC snow stations).
+//   report carries only that (airports).
 // - us/<west>_<south>.json: the US station lists, for adapters/nws-stations and
 //   adapters/usda-snotel, which ask for the readings themselves.
 //
@@ -49,7 +49,7 @@ export const sources: readonly RelaySource[] = [
   {
     ...shared, id: 'bc-snow', name: 'BC automated snow weather stations', publisher: 'the station helper', area: BC,
     provides: 'Measured temperature, precipitation and snow depth at high, remote sites in BC',
-    variables: ['air temperature', 'precipitation', 'snow depth', 'humidity'],
+    variables: ['air temperature', 'precipitation', 'snow depth'],
     licence: 'Open Government Licence – British Columbia',
     attribution: 'Contains information licensed under the Open Government Licence – British Columbia (automated snow weather stations)',
     link: 'https://catalogue.data.gov.bc.ca/dataset/current-season-automated-snow-weather-station-data',

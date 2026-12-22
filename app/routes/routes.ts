@@ -78,6 +78,8 @@ export interface Routes {
   shown(on: boolean): void;
   /** Draw the card again (time zone, units, the cursor moved). */
   redraw(): void;
+  /** Data arrived that the card may show. */
+  dataCame(): void;
 }
 
 interface Measured { up: number; hours: number; profile: number[] }
@@ -312,8 +314,26 @@ export function setupRoutes(opts: {
 
   const back = () => { ++seq; route = null; setRouteInUse(null); mode = 'browse'; scrubAt = null; line.show(null, []); document.body.dataset.route = ''; redraw(); };
 
+  /** What the route card on screen says that can change as data comes in. */
+  const saysNow = (r: CardRoute) => {
+    const i = index();
+    return JSON.stringify([seq, keyWeather(r), cursor.time, i > 0, i >= 0 && i < steps().length - 1]);
+  };
+  let said = '';
+  /**
+   * New data somewhere in the app: the route card is drawn again only when it
+   * changes what the card says. Drawing it anew swaps the graph from under a
+   * finger, and many answers (air quality, the sun, observed rain) change nothing here.
+   */
+  function dataCame() {
+    if (!opts.active()) return;
+    if (mode === 'route' && route && saysNow(route) === said) { publish(); return; }
+    redraw();
+  }
+
   function redraw() {
     if (!opts.active()) return;
+    said = mode === 'route' && route ? saysNow(route) : '';
     document.body.dataset.routes = mode;
     const h = card.offsetHeight;
     drawCard(card, more, cardView(), {
@@ -567,5 +587,6 @@ export function setupRoutes(opts: {
       if (on) redraw();
     },
     redraw,
+    dataCame,
   };
 }

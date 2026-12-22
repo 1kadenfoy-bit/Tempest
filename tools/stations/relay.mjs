@@ -82,17 +82,23 @@ const held = existsSync(cellDir) ? readdirSync(cellDir).flatMap((f) => lib.fromC
 const before = existsSync(pathJoin(OUT, 'index.json')) ? readJson(pathJoin(OUT, 'index.json')) : {};
 const newestHeld = new Map(held.map((e) => [`${e.station.src}:${e.station.path ?? e.station.id}`, e.rows.at(-1)[0]]));
 
-/** One partner folder: today's, and yesterday's in the first hours of the UTC day, when its last reports still arrive. */
+/**
+ * One partner folder: today's, and yesterday's in the first hours of the UTC
+ * day, when its last reports still arrive, or while today's is not there yet
+ * (Alberta's fire lookouts report around midday, so theirs starts late).
+ */
 async function partner(folder, src) {
   const day = (t) => new Date(t).toISOString().slice(0, 10).replaceAll('-', '');
   const root = (d) => `https://dd.weather.gc.ca/${d}/WXO-DD/observations/swob-ml/partners/${folder}/${d}/`;
-  const days = new Date(NOW).getUTCHours() < 2 ? [day(NOW - DAY), day(NOW)] : [day(NOW)];
+  if (datamartDown) throw datamartDown;
+  // One folder that cannot be reached speaks for the rest: no waiting out each.
+  const ask = (d) => get(root(d)).catch((e) => { throw (datamartDown = e); });
+  const today = day(NOW), yesterday = day(NOW - DAY);
+  const pages = new Map([[today, await ask(today)]]);
+  if (pages.get(today) === null || new Date(NOW).getUTCHours() < 2) pages.set(yesterday, await ask(yesterday));
   const out = [];
   let failed = 0, asked = 0, late = 0;
-  if (datamartDown) throw datamartDown;
-  for (const d of days) {
-    // One folder that cannot be reached speaks for the rest: no waiting out each.
-    const html = await get(root(d)).catch((e) => { throw (datamartDown = e); });
+  for (const [d, html] of pages) {
     if (html === null) continue;
     await each(lib.listing(html), 6, async (name) => {
       const path = `${folder}/${name}`;
