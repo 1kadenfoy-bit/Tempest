@@ -69,8 +69,6 @@ const AVCAN_NOTICE = 'Avalanche Canada makes no guarantee regarding the complete
 const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v12M8.5 21h7"/><circle cx="12" cy="7" r="2"/><path d="M7.8 2.8a6 6 0 0 0 0 8.4M16.2 2.8a6 6 0 0 1 0 8.4"/></svg>';
 const ARROW = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1 10 10 6 8 2 10z" fill="currentColor"/></svg>';
 
-/** A house: someone's own station (Kaden, Dec 22: "make their icon unique so I know it's less reliable"). */
-const HOUSE = '<svg class="station-house" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 22 11h-2.5v10.5h-15V11H2z"/></svg>';
 const NOTICES: Readonly<Record<string, string>> = { [avcan.source.id]: AVCAN_NOTICE, [madis.source.id]: madis.DISCLAIMER, [madis.home.id]: madis.DISCLAIMER };
 const isHome = (s: Station) => s.sourceId === madis.home.id;
 
@@ -221,7 +219,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     s.el.dataset.stale = String(stale);
     s.el.dataset.arrow = String(label?.arrow != null);
     const dot = s.el.querySelector<HTMLElement>('.station-dot')!;
-    dot.innerHTML = `${isHome(station) ? HOUSE : ''}${label?.arrow != null ? ARROW : ''}`;
+    dot.innerHTML = label?.arrow != null ? ARROW : '';
     if (label?.arrow != null) dot.dataset.arrow = String(label.arrow);
     else delete dot.dataset.arrow;
     turnArrow(dot);
@@ -234,7 +232,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
 
   /** Arrows point over the ground: a turned map turns them with it. */
   function turnArrow(dot: HTMLElement) {
-    const svg = dot.querySelector<SVGElement>('svg:not(.station-house)');
+    const svg = dot.querySelector<SVGElement>('svg');
     if (svg && dot.dataset.arrow) svg.style.transform = `rotate(${Math.round(Number(dot.dataset.arrow) - map.getBearing())}deg)`;
   }
 
