@@ -63,6 +63,7 @@ import { setupCameras } from './cameras/cameras';
 import { setupAvalanche } from './avalanche/avalanche';
 import { setupAir } from './air/air';
 import { setupSun } from './sun/sun';
+import { keepAppCopy } from './offline/app-copy';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
 import { features } from './shell/feature-switches';
@@ -529,16 +530,5 @@ if (preview) {
 }
 
 if ('serviceWorker' in navigator && import.meta.env.PROD && !preview) {
-  navigator.serviceWorker.register('sw.js').catch(() => { /* runs without it */ });
-  // Files loaded before the worker took charge (a first visit) may not be in
-  // its copy yet: the worker keeps them now (public/sw.js), in its own
-  // version's copy, so the app opens without signal next time.
-  void navigator.serviceWorker.ready.then((reg) => {
-    const urls = new Set<string>();
-    for (const e of performance.getEntriesByType('resource')) {
-      const u = new URL(e.name);
-      if (u.origin === location.origin && !u.pathname.endsWith('.pmtiles') && !u.pathname.includes('/tiles/')) urls.add(u.href);
-    }
-    reg.active?.postMessage({ keep: [...urls] });
-  });
+  keepAppCopy(S.map);
 }

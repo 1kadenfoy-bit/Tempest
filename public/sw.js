@@ -7,7 +7,8 @@
 // build stamps VERSION with a fingerprint of its file list
 // (tools/stamp-sw.ts), so each new version is a new worker, which the browser
 // installs beside the old one: it keeps every file of the new version first,
-// and only then takes over and drops the old copy. If the signal drops while
+// and only then, when the page says so (app/offline/app-copy.ts) or the app is
+// closed, takes over and drops the old copy. If the signal drops while
 // it keeps them, the install fails and the old copy stays whole. Before, this
 // file never changed: the phone kept the first version it installed and
 // opened it without signal for good.
@@ -41,7 +42,6 @@ self.addEventListener('install', (event) => {
       if (res.ok) await cache.put(f, res);
       else if (!INDEXES.includes(f)) throw new Error(`${f}: ${res.status}`);
     }));
-    await self.skipWaiting();
   })());
 });
 
@@ -55,8 +55,10 @@ self.addEventListener('activate', (event) => {
 });
 
 // Files the page loaded before this worker was in charge (a first visit), sent
-// by the page (app/main.ts): kept, so the app opens without signal next time.
+// by the page (app/offline/app-copy.ts): kept, so the app opens without signal next time.
 self.addEventListener('message', (event) => {
+  // The page has finished loading: this new version may take over from the old one.
+  if (event.data?.takeOver) { event.waitUntil(self.skipWaiting()); return; }
   const urls = event.data?.keep;
   if (!Array.isArray(urls)) return;
   event.waitUntil((async () => {
