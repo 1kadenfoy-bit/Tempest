@@ -22,7 +22,9 @@ export interface MapPanelState {
   buildings3d?: boolean | undefined;
   /** The weather stations overlay. */
   stations: boolean;
-  /** No connection (or saved data only): the stations switch cannot work. */
+  /** The cameras overlay. */
+  cameras: boolean;
+  /** No connection (or saved data only): the stations and cameras switches cannot work. */
   stationsOffline?: boolean | undefined;
 }
 
@@ -138,7 +140,9 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
   const trailsOn = () => { const s = mapSettings.get(); return s.trails || s.huts || s.camps; };
   const stations = tile('Weather stations', state.stations, (on) => { state.stations = on; onChange({ ...state }); }, false, icons.mapStation);
   stations.id = 'stations-switch';
-  if (state.stationsOffline) stations.disabled = true;
+  const cameras = tile('Cameras', state.cameras, (on) => { state.cameras = on; onChange({ ...state }); }, false, icons.mapCamera);
+  cameras.id = 'cameras-switch';
+  if (state.stationsOffline) { stations.disabled = true; cameras.disabled = true; }
   const one = (label: string, key: keyof MapSettings, icon: string) => tile(label, Boolean(mapSettings.get()[key]), (on) => setMap({ [key]: on }), false, icon);
   const grid = document.createElement('div');
   grid.className = 'toggle-grid';
@@ -153,6 +157,7 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     one('Regional boundaries', 'regionBoundaries', icons.mapRegion),
     one('Municipal boundaries', 'municipalBoundaries', icons.mapCity),
     stations,
+    cameras,
     ...LINE_FEATURES.map(featureTile),
   );
   const overlays = section('OVERLAYS', grid);

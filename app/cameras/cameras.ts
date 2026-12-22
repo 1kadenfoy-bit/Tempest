@@ -1,0 +1,126 @@
+// The cameras overlay: a small neutral marker for each camera site in view,
+// over every condition layer. Tap one for its newest pictures. Not a layer: a
+// switch in the map panel, beside the weather stations.
+//
+// The list of cameras is asked for once a day, and only where its source's
+// area reaches the screen; a picture is asked for only when its camera is
+// opened. Markers never cover each other: the highest cameras (the passes)
+// win the room, and more appear on zooming in. A moved map keeps the markers
+// it has. Online only: without signal (or with "Saved data only") they go.
+import './cameras.css';
+import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
+import { maplibregl } from '../map/maplibre';
+import type { CameraSite } from '../../core/cameras/cameras';
+import { inBox, spread, type Box } from '../../core/stations/stations';
+import { boxOfBounds, touches } from '../../core/sources/area';
+import { formatElevation } from '../../core/units/format';
+import * as drivebc from '../../adapters/drivebc-cameras/drivebc';
+import { openPanel } from '../shell/panel';
+import { icons } from '../shell/icons';
+import { cameraPanelBody } from './camera-panel';
+
+const LIST_TTL = 24 * 3_600_000;
+const DEBOUNCE_MS = 200;
+/** Below this zoom BC is too small for its cameras to mean anything. */
+export const MIN_ZOOM = 5.5;
+/** Markers stand at least this far apart on screen, and there are at most this many. */
+const GAP_PX = 40;
+const MAX_SHOWN = 80;
+/** The badge stands this far above its place. */
+const LIFT_PX = 16;
+
+export interface CamerasOptions {
+  enabled: boolean;
+  pin: () => { lat: number; lon: number } | null;
+  savedOnly: () => boolean;
+  fetchFn?: typeof fetch;
+}
+
+export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
+  const fetchFn: typeof fetch = opts.fetchFn ?? ((input, init) => fetch(input, init));
+  let enabled = opts.enabled;
+  let timer = 0;
+  let generation = 0;
+  let list: { at: number; sites: Promise<CameraSite[]> } | null = null;
+  const shown = new Map<string, Marker>();
+
+  const status = (s: string) => { document.body.dataset.cameras = s; };
+  status(enabled ? 'loading' : 'off');
+
+  function sites(): Promise<CameraSite[]> {
+    if (list && Date.now() - list.at < LIST_TTL) return list.sites;
+    const asked = drivebc.fetchCameras(fetchFn);
+    list = { at: Date.now(), sites: asked };
+    // Out of reach just now: asked again the next time the map moves.
+    asked.catch(() => { list = null; });
+    return asked;
+  }
+
+  function clear() {
+    for (const m of shown.values()) m.remove();
+    shown.clear();
+  }
+
+  function open(site: CameraSite, el: HTMLElement) {
+    openPanel({
+      origin: el,
+      icon: icons.mapCamera,
+      title: site.name,
+      caption: `${drivebc.source.publisher}${site.elevation !== null ? ` · ${formatElevation(site.elevation)}` : ''}`,
+      body: cameraPanelBody({ site, pin: opts.pin(), now: new Date(), attribution: drivebc.source.attribution }),
+    });
+  }
+
+  function add(site: CameraSite) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'camera-marker';
+    // Its panel stands on the bottom edge, like a weather station's.
+    el.dataset.panelAnchor = 'bottom';
+    el.dataset.camera = site.id;
+    el.setAttribute('aria-label', `Camera ${site.name}`);
+    el.innerHTML = `<span class="camera-badge">${icons.mapCamera}</span>`;
+    el.addEventListener('click', (e) => { e.stopPropagation(); open(site, el); });
+    shown.set(site.id, new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -LIFT_PX], opacityWhenCovered: 0 })
+      .setLngLat([site.lon, site.lat]).addTo(map));
+  }
+
+  async function refresh(): Promise<void> {
+    const mine = ++generation;
+    if (!enabled) { clear(); status('off'); return; }
+    if (!navigator.onLine || opts.savedOnly()) { clear(); status('offline'); return; }
+    if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
+    if (!touches(drivebc.source.area, boxOfBounds(map.getBounds()))) { clear(); status('outside'); return; }
+    status('loading');
+    let all: CameraSite[];
+    try { all = await sites(); } catch { if (mine === generation) { clear(); status('failed'); } return; }
+    if (mine !== generation) return;
+    const b = map.getBounds();
+    const box: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    const picked = spread(all.filter((s) => inBox(s, box)), [], (s) => map.project([s.lon, s.lat]), GAP_PX, MAX_SHOWN, (s) => shown.has(s.id));
+    const keep = new Set(picked.map((s) => s.id));
+    for (const [id, m] of shown) if (!keep.has(id)) { m.remove(); shown.delete(id); }
+    for (const s of picked) if (!shown.has(s.id)) add(s);
+    status(String(picked.length));
+  }
+
+  function schedule(ms = DEBOUNCE_MS) {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => void refresh(), ms);
+  }
+
+  map.on('moveend', () => { if (enabled) schedule(); });
+  window.addEventListener('online', () => schedule(0));
+  window.addEventListener('offline', () => schedule(0));
+  if (enabled) schedule(0);
+
+  return {
+    setEnabled(on: boolean) { enabled = on; schedule(0); },
+    /** "Saved data only" or the connection changed. */
+    refresh() { schedule(0); },
+    /** A map tap that landed on a camera marker (it opens the camera, not a pin). */
+    hit(target: EventTarget | null): boolean {
+      return target instanceof Element && !!target.closest('.camera-marker');
+    },
+  };
+}

@@ -56,6 +56,7 @@ export const icons = {
   mapRegion: svg(22, '<path d="M4 7.5 11 4l9 3.5-1.2 8.8L11 20 4 16z" stroke-dasharray="3 2.6"/>'),
   mapCity: svg(22, '<path d="M4 20V9.5l5-3V20M9 20V4.5l6 2V20M15 20v-8.5l5 2V20M3 20h18"/>'),
   mapStation: svg(22, '<path d="M12 21V9"/><path d="M9 21h6"/><rect x="9.5" y="13" width="5" height="4" rx="0.8"/><path d="M12 9 6 6.3M12 9l6-2.7M12 9V3.8"/><circle cx="5.2" cy="6" r="1.7"/><circle cx="18.8" cy="6" r="1.7"/><circle cx="12" cy="2.9" r="1.5"/>'),
+  mapCamera: svg(22, '<path d="M4.5 7.5h3L9 5h6l1.5 2.5h3A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.4"/>'),
   mapRainSnow: svg(22, '<path d="M3 12.5h18" stroke-dasharray="3 2.6"/><path d="M16.5 2.8v7M13.9 4.3l5.2 3M19.1 4.3l-5.2 3"/><path d="M7.5 14.6c1.8 2 2.6 3.3 2.6 4.4a2.6 2.6 0 1 1-5.2 0c0-1.1.8-2.4 2.6-4.4z"/>'),
   mapFreezing: svg(22, '<path d="M3 15.5h18" stroke-dasharray="3 2.6"/><path d="M12 3.5v9M8.1 5.8l7.8 4.4M15.9 5.8l-7.8 4.4"/>'),
   mapDayNight: svg(22, '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>'),

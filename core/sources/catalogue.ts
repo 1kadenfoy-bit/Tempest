@@ -19,6 +19,7 @@ export type SourceKind =
   | 'observed-precipitation'
   | 'radar'
   | 'stations'
+  | 'cameras'
   | 'avalanche'
   | 'avalanche-terrain'
   | 'avalanche-warnings'

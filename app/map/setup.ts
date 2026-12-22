@@ -150,10 +150,12 @@ $('map-layers').addEventListener('click', () => {
     headerAction: S.settings.gear($('map-layers')),
     body: mapPanelBody({
       hillshade: S.prefs.hillshade, contours: S.prefs.contours, terrain3d: S.prefs.terrain3d, buildings3d: buildingsOk() ? S.prefs.buildings3d : undefined,
-      stations: S.prefs.stations, stationsOffline: !navigator.onLine || savedOnlyActive(),
+      stations: S.prefs.stations, cameras: S.prefs.cameras, stationsOffline: !navigator.onLine || savedOnlyActive(),
     }, (s) => {
       if (s.stations !== S.prefs.stations) S.stations.setEnabled(s.stations);
       S.prefs.stations = s.stations;
+      if (s.cameras !== S.prefs.cameras) S.cameras.setEnabled(s.cameras);
+      S.prefs.cameras = s.cameras;
       S.prefs.hillshade = s.hillshade;
       S.prefs.contours = s.contours;
       S.prefs.terrain3d = s.terrain3d ?? false;

@@ -22,6 +22,7 @@ import type { AppSettings } from './settings/app-settings';
 import type { Basemap } from './map/basemap-router';
 import type { ProfileSource } from './data/profile-source';
 import type { setupStations } from './stations/stations';
+import type { setupCameras } from './cameras/cameras';
 import type { setupAir } from './air/air';
 import type { setupSun } from './sun/sun';
 import type { setupAvalanche } from './avalanche/avalanche';
@@ -86,6 +87,7 @@ export interface AppState {
 
   // Features with their own map wiring (set up by main.ts, used by others).
   stations: ReturnType<typeof setupStations>;
+  cameras: ReturnType<typeof setupCameras>;
   air: ReturnType<typeof setupAir>;
   sun: ReturnType<typeof setupSun>;
   avy: ReturnType<typeof setupAvalanche>;
