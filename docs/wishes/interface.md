@@ -111,7 +111,7 @@ From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), bu
 53. (Dec 15) **Wind**'s direction is drawn as an arrow icon, never a text arrow.
 54. (Dec 15) **Avalanche**: moving the pin or tapping the map never pulls the card up. The danger table shows the past three days as issued (from Avalanche Canada's archive, dimmed) before the forecast days. The mountain at the top right is three separate bands with gaps, the rating inside each. Where two forecast regions meet, each region's colour sits on its own side of the line; band edges are smooth.
 55. (Dec 15) **Routes**: hikes start and end at logical places (car parks, trailheads, lodges, ski areas, campsites, roads). "Reverse direction" sits beside One way / Out and back / Loop. The picked route's card lists its key points as tiles (Temp, Snow, Wind, and Watch only when it matters) with the arrival time; no hint texts. The info line gives resolution and accuracy (heights every 20 m, trail ±5–10 m: distance ±3 %, climb ±10 %, time ±25 %). Towns on the map are warm grey, not purple.
-56. (Dec 15) **Along the route**: every weather layer's card has a bar chart of its value against distance along the route in use, in the layer's chart style, that scrolls sideways on its own (not tied to time). Avalanche shows the danger for the band each stretch lies in, and the ATES rating under it where one is published. With no route picked, the route is the pin up to the nearest peak and down to the valley floor; a picked route replaces it.
+56. (Dec 15) **Along the route**: every weather layer's card has a bar chart of its value against distance along the route in use, in the layer's chart style, that scrolls sideways on its own (not tied to time). Avalanche shows the danger for the band each stretch lies in, and the ATES rating under it where one is published. With no route picked, the route is the nearest peak ← the pin → the valley floor, the pin in the middle (Dec 22); a picked route replaces it.
 57. (Dec 15) **How it's calculated** on every layer (and Routes and Summary): equations typeset as maths, each symbol named, and the sources cited at the end.
 58. (Dec 15) **The station panel**'s charts look like the layers' own: air as Temperature's bars, wind as Wind's lull-to-gust bars with arrows, precipitation as water per 3 h; all three the same height.
 59. (Dec 16) **Along the route** bars are as wide as the time chart's bars above them, so more of the route shows at once; Wind's are drawn like its other bars, lull to gust with the average tick, no whisker.
@@ -126,6 +126,7 @@ From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), bu
 
 ## Changed
 
+- Rule 56: with no route picked, the route was the pin up to the nearest peak and down to the valley floor, until Dec 22, 2026 (Kaden: "It should actually go peak <- pin -> base").
 - Rule 27 also had Wind, Saved data wall (a wall that forms around the saved area, like the Great Wall of China), Water (waves and moving water) and Trees, until Dec 22, 2026 (Kaden removed them; all but Wind did nothing yet).
 - Rule 26 offered Terrain and Satellite on every layer, until Dec 22, 2026.
 - Rule 46 named the precipitation rows Alpine, Mid, Base until Dec 15, 2026 (Kaden, Round 7: the top row reads Peak).
