@@ -98,6 +98,7 @@
         "adapters/avcan-weather/**",
         "adapters/station-relay/**",
         "adapters/nws-stations/**",
+        "adapters/noaa-madis/**",
         "adapters/usda-snotel/**",
         "adapters/geosphere-tawes/**",
         "adapters/drivebc-cameras/**",

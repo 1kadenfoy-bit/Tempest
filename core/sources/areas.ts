@@ -98,6 +98,9 @@ const ALASKA: Area = {
 
 const HAWAII: Area = { name: 'Hawaii', rings: [close([[-160.6, 18.7], [-154.6, 18.7], [-154.6, 22.4], [-160.6, 22.4]])] };
 
+/** North America, Hawaii and the Caribbean's north: the stations the helper keeps from NOAA's file. */
+export const NORTH_AMERICA: Area = { name: 'North America', rings: [close([[-180, 14], [-180, 84], [-50, 84], [-50, 14]])] };
+
 export const US: Area = union('The United States', CONUS, ALASKA, HAWAII);
 
 export const CANADA_AND_US: Area = union('Canada and the United States', CANADA, US);
@@ -127,6 +130,16 @@ export const ONTARIO: Area = {
   rings: [close([
     [-95.15, 49.0], [-95.15, 52.84], [-89.0, 57.1], [-82.0, 55.5], [-81.0, 53.0], [-79.52, 51.5], [-79.52, 47.5],
     [-78.5, 46.3], [-76.5, 45.9], [-75.5, 45.65], [-74.3, 45.7], ...CANADA_US.slice(5, 32).reverse(),
+  ])],
+};
+
+/** Quebec: Ontario's border and Hudson Bay's shore in the west, Hudson Strait, Labrador and the Gulf, then the US border. */
+export const QUEBEC: Area = {
+  name: 'Quebec',
+  rings: [close([
+    [-74.3, 45.7], [-75.5, 45.65], [-76.5, 45.9], [-78.5, 46.3], [-79.52, 47.5], [-79.52, 51.5], [-79.5, 54.5], [-77.5, 56.0],
+    [-77.0, 57.5], [-79.0, 59.0], [-78.0, 62.6], [-73.0, 62.5], [-69.5, 61.2], [-64.6, 60.4], [-67.5, 55.0], [-67.0, 52.0], [-57.1, 51.4],
+    [-59.5, 48.5], [-61.0, 47.0], [-64.0, 47.9], [-66.5, 47.9], [-69.1, 47.4], ...CANADA_US.slice(33, 42).reverse(),
   ])],
 };
 

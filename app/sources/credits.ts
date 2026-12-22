@@ -19,6 +19,7 @@ import { source as bcGeonames } from '../../adapters/bc-geonames/geonames';
 import { source as worldGeonames } from '../../adapters/openmeteo-geocoding/geocoding';
 import { source as ecccSwob } from '../../adapters/eccc-swob/swob';
 import { source as avcanWeather } from '../../adapters/avcan-weather/stations';
+import { sources as madis } from '../../adapters/noaa-madis/madis';
 import { source as nwsStations } from '../../adapters/nws-stations/nws';
 import { source as snotel } from '../../adapters/usda-snotel/snotel';
 import { source as geosphere } from '../../adapters/geosphere-tawes/tawes';
@@ -79,6 +80,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(avcanWeather),
     ...relayed.map(adapter),
     adapter(nwsStations),
+    ...madis.map(adapter),
     adapter(snotel),
     adapter(geosphere),
     adapter(drivebcCameras),
