@@ -285,6 +285,24 @@ Checked Dec 21, 2026 (more networks, Kaden: "make the weather station data sourc
   - *Terms* (madis.ncep.noaa.gov/madis_restrictions.shtml): only "Public - Full distribution" providers may be passed on. The public file still held Colorado's avalanche centre (NOAA only), so the helper names the closed ones and leaves them out. NOAA asks to be told before the data is shown (MADIS team), to have the source named, and its disclaimer shown.
   - *Effect on asking:* the National Weather Service is now asked one station at a time only for what the helper has no reading of from the past two hours.
 - **Quebec's climate network** (`quebec`, RSCQ), checked Dec 22, 2026: one CSV of every station's past 24 hours, renewed at 20 past each hour, no CORS header, so the helper reads it. 257 stations: 179 with temperature, 146 precipitation, 150 snow depth, 31 wind; highest 1,145 m (Gaspésie). CC BY 4.0. Its times are Eastern without saying so.
+- **The rest of Canada, Japan, the whole Alps, and the world's reporting stations, checked Dec 22, 2026** (Kaden: "I want all of Canada's cameras and weather stations. Also ideally I get Kyrgyzstan, Japan, and alps stations"; `tools/stations/world.mjs`). All read by the station helper:
+
+  | Network | How it is read | Stations | Licence |
+  | --- | --- | --- | --- |
+  | 13 more Datamart partners: Ontario, Saskatchewan, Yukon, NWT, Parks Canada, Nova Scotia and Newfoundland wildfire; BC farms; Grand River; NWT rivers; Yukon avalanche; BC lighthouses; Port of Montréal | `partners/<folder>`, as the others | 465 | Each provider's notice, word for word (Grand River sends none) |
+  | Hydro-Québec (`hydro-quebec`) | One JSON file (15 MB), once an hour; readings are 2 to 4 hours old. It publishes each hour's lowest and highest temperature only: the app keeps the middle of the two and says so | 156, two thirds of them north of 50° N; 3 stand where Quebec's network has one | CC BY-NC 4.0: this app is free and earns nothing |
+  | Japan, AMeDAS (`japan`) | `jma.go.jp/bosai/amedas`, one file of all stations per hour. No gusts | 1,286; 915 with temperature, the rest rain | Public Data License 1.0: name the source, say it was edited |
+  | MeteoSwiss (`meteoswiss`) | One small file a station, once an hour (hourly means) | 155 | CC BY 4.0, "Source: MeteoSwiss" |
+  | Tyrol (`tyrol`) | avalanche.report's GeoJSON, stations of the Land Tirol only: the file also passes on companies' and universities' | 221 | CC BY 4.0 (named for the avalanche service's station data; the file itself carries no licence) |
+  | Italy (`italy`, `italy-home`) | MeteoHub, the national agency's open API: the regions' stations, South Tyrol, Trentino, Piedmont and Veneto included, and MeteoNetwork's home stations. A station's height takes a request each: 150 a run until all are known | About 3,200, and 960 home stations | CC BY 4.0 |
+  | Germany (`dwd`) | `opendata.dwd.de` hourly reports as GeoJSON | 1,016; 486 with temperature, the rest rain | CC BY 4.0 |
+  | Slovenia (`arso`) | One XML file, every 10 minutes | 97 | Free reuse, "Source: ARSO" |
+  | World reports, SYNOP (`synop`) | The National Weather Service's gateway (`tgftp.nws.noaa.gov`, new files every 5 minutes), places from NCEI's station history. Countries read at their source are left out | About 4,100; 13 in Kyrgyzstan, up to Tien-Shan at 3,639 m | US government distribution |
+
+  - *Checked against airports* within 4 km at the same hour: SYNOP's temperature is the same in the middle, within 0.8 °C nine times in ten (869 pairs); MeteoSwiss 0.2 °C and 1.3 °C (96 pairs).
+  - *Left out as broken:* reports without a temperature (garbled ones gave 349 km/h), an Italian mean wind of 184 km/h, Hydro-Québec's 0 % humidity, and precipitation from the Yukon avalanche stations (a gauge shaking in the wind).
+  - *Kyrgyzstan:* about 10 more stations report under numbers no public list places, so they cannot be put on the map.
+  - *Not available:* France's mountain stations (Météo-France's live readings need a personal key; its open files are a day old, and France sends no SYNOP text), so France shows airports. Aosta Valley is not in MeteoHub. Alberta's road stations need a personal 511 Alberta key.
 - **Looked at Dec 22, 2026, not used:** Quebec's road stations (published only as daily frost depth), Mexico's weather service (its web service holds forecasts, not readings; Mexican stations come through MADIS and airports), openSenseMap (5 outdoor boxes in North America).
 - **Zoomed out** (zoom 5 to 7): ECCC is asked by 5° boxes for the past three hours, about 15 kB compressed each.
 - **Humidity and visibility** (Kaden, Dec 21; checked live Dec 22): humidity as measured, or worked out from the dew point where a report carries only that (airports). Visibility comes from airports mostly (ECCC, NWS, aviationweather.gov), which stop counting at 10 to 24 km. BC's snow stations and BC Hydro send neither.
