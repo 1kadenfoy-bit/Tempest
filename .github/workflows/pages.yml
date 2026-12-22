@@ -9,10 +9,9 @@ on:
     branches: [main, 'claude/**']
   workflow_dispatch:
 
+# Building installs and runs outside libraries, so it may only read; publishing is allowed in the job "publish" alone.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -25,12 +24,16 @@ concurrency:
 jobs:
   build:
     if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -87,6 +90,9 @@ jobs:
 
   publish:
     needs: build
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:

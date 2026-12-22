@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { appManifest } from './tools/vite-plugin-app-manifest.ts';
+import { contentPolicy } from './tools/vite-plugin-content-policy.ts';
 import { contourCacheFix } from './tools/vite-plugin-contour-fix.ts';
 
 // Cross-origin isolation lets the starter weather library share decoded data with
@@ -11,6 +12,13 @@ const isolation = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
+
+// Who may reach the dev and preview servers. In a cloud chat, any address: the
+// Claude app's live view reaches the dev server under its own (docs/sections/
+// README.md, "Showing your work"). On a computer, that computer only, so other
+// devices on the same Wi-Fi and pages open in its browser cannot read the
+// working copy; `npm run dev -- --host` opens it to a phone when wanted.
+const reach = process.env.CLAUDE_CODE_REMOTE === 'true' || process.env.CI ? { host: true, allowedHosts: true as const } : { host: 'localhost' };
 
 // Which build this is, shown at the bottom of Settings: the commit's short
 // id and when the build was made. "unknown" when git is not available.
@@ -29,11 +37,9 @@ export default defineConfig({
   },
   // GitHub Pages serves the app under /Tempest/; local runs use the root.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [appManifest(), contourCacheFix()],
-  // allowedHosts: the Claude app's live view reaches the dev server under its
-  // own address (docs/sections/README.md, "Showing your work").
-  server: { headers: isolation, host: true, allowedHosts: true },
-  preview: { headers: isolation, host: true, port: 4173, strictPort: true },
+  plugins: [appManifest(), contentPolicy(), contourCacheFix()],
+  server: { headers: isolation, ...reach },
+  preview: { headers: isolation, host: reach.host, port: 4173, strictPort: true },
   build: {
     target: 'es2022',
     // A list of every built file, which the service worker keeps on install.

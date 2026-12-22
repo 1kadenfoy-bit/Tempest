@@ -44,6 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           # Enough history to see what this branch changed since main.
           fetch-depth: 0
 

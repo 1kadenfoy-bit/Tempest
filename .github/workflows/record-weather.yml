@@ -152,8 +152,10 @@ jobs:
           path: recorded/${{ inputs.set }}/fill/
           merge-multiple: true
       - name: Merge, check the size, report
+        env:
+          MAX_MB: ${{ inputs.max_mb }}
         run: |
-          node tools/record-weather.mjs --step=merge --set="$SET" --max-mb=${{ inputs.max_mb }} --summary=../summary.md
+          node tools/record-weather.mjs --step=merge --set="$SET" --max-mb="$MAX_MB" --summary=../summary.md
           cat ../summary.md >> "$GITHUB_STEP_SUMMARY"
       # The answer files go in a GitHub release, not in git (Kaden, Dec 11, 2026);
       # bodies.json, committed with the set, names the release.
@@ -164,6 +166,7 @@ jobs:
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
         run: |
           day=$(node -p "require('./recorded/$SET/meta.json').now.slice(0, 16).replace(':', '')")
           branch="record/$SET-$day"
@@ -181,7 +184,7 @@ jobs:
             echo "**What next** (docs/tasks/test-upkeep.md, task 3): a chat runs every browser test on this set and fixes what fails for the right reason before it merges. The tests below were started on this branch by the workflow."
           } > ../body.md
           # Needs Settings › Actions › General › "Allow GitHub Actions to create and approve pull requests".
-          gh pr create --base "${{ github.ref_name }}" --head "$branch" --title "Recorded weather: $SET, $day UTC" --body-file ../body.md \
-            || echo "::warning::The set is on the branch $branch, but GitHub refused to open the pull request (allow it in Settings › Actions › General, or open it by hand: ${{ github.server_url }}/${{ github.repository }}/compare/${{ github.ref_name }}...$branch)"
+          gh pr create --base "$BASE" --head "$branch" --title "Recorded weather: $SET, $day UTC" --body-file ../body.md \
+            || echo "::warning::The set is on the branch $branch, but GitHub refused to open the pull request (allow it in Settings › Actions › General, or open it by hand: ${{ github.server_url }}/${{ github.repository }}/compare/$BASE...$branch)"
           # A pull request opened by a workflow does not start the tests by itself (GitHub's rule); start them here.
           gh workflow run ci.yml --ref "$branch"

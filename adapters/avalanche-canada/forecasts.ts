@@ -27,7 +27,7 @@
 //   (e.g. 2026-11-17T23:30:34Z for Tuesday in America/Vancouver).
 
 import { BANDS, LIKELIHOODS, localDate, rating, type AvalancheProblem, type Band, type Bulletin, type BulletinDay, type ForecastRegion } from '../../core/avalanche/danger';
-import { arr, date, obj, str } from '../read-json';
+import { arr, date, obj, str, webLink } from '../read-json';
 import { CANADA } from '../../core/sources/areas';
 import { ISSUER_ZONE } from './min';
 
@@ -166,7 +166,7 @@ export function parseProduct(json: unknown): Bulletin | null {
     issued,
     validUntil,
     timeZone,
-    url: str(p.url) || 'https://avalanche.ca/map',
+    url: webLink(p.url) || 'https://avalanche.ca/map',
     highlights: str(r.highlights),
     confidence: display(conf.rating) ? { display: display(conf.rating), statements: arr(conf.statements).map(str).filter(Boolean) } : null,
     summaries: arr(r.summaries).map((s) => ({ title: display(obj(s).type), html: str(obj(s).content) })).filter((s) => s.html.trim()),

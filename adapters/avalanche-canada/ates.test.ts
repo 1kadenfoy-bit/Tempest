@@ -64,6 +64,14 @@ describe('zip reader', () => {
     await expect(unzip(new TextEncoder().encode('<kml/> not a zip, just text that is long enough'))).rejects.toThrow('Not a zip');
   });
 
+  it('stops at a file that unpacks to far more than an area holds', async () => {
+    const zip = (n: number) => makeZip(Array.from({ length: n }, (_, i) => ({ name: `${i}.txt`, data: new Uint8Array(600_000), deflate: true })));
+    expect(zip(2).length).toBeLessThan(3_000);
+    await expect(unzip(zip(1), 1_000_000)).resolves.toBeDefined();
+    // Counted over all its files, not one by one.
+    await expect(unzip(zip(2), 1_000_000)).rejects.toThrow('too much');
+  });
+
   it('reads a real KMZ: doc.kml and the icons', async () => {
     const files = await unzip(fixture('ates-350-2026-11-17.kmz'));
     expect([...files.keys()].sort()).toEqual(['doc.kml', 'icons/decision-point-icon.png', 'icons/destination.png', 'icons/dot.png', 'icons/parking.png', 'icons/shelter.png']);

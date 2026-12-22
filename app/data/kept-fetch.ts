@@ -86,6 +86,12 @@ export function fetchKeptBytes(url: string, name: string, freshMs: number, onlin
   return p;
 }
 
+/** Forgets the copy kept under `name`: it could not be read, so the next ask goes to the source again. */
+export async function dropKept(name: string): Promise<void> {
+  const cache = await openCache();
+  if (cache) await within(cache.delete(`https://kept.tempest/${name}`).catch(() => false), false);
+}
+
 /**
  * Fetch `url` as JSON, keeping the answer under `name`. Throws only when
  * there is neither a fresh answer nor a kept one; the error says why.

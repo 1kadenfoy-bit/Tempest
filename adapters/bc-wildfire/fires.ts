@@ -25,6 +25,7 @@
 //   lists the Open Government Licence – British Columbia. Not confirmed.
 import { FIRE_CENTRES, issuedDate, type Fire } from '../../core/air/fires';
 import { BC } from '../../core/sources/areas';
+import { webLink } from '../read-json';
 
 export const source = {
   id: 'bc-wildfire',
@@ -81,7 +82,7 @@ export function parsePoints(json: unknown): Fire[] {
       id, year: num(p.FIRE_YEAR), name: str(p.INCIDENT_NAME), place: str(p.GEOGRAPHIC_DESCRIPTION),
       ignition: issuedDate(p.IGNITION_DATE), out: issuedDate(p.FIRE_OUT_DATE), status: str(p.FIRE_STATUS),
       sizeHa: num(p.CURRENT_SIZE), cause: str(p.FIRE_CAUSE), centre, response: str(p.RESPONSE_TYPE_DESC),
-      ofNote: str(p.FIRE_OF_NOTE_IND) === 'Y', type: str(p.FIRE_TYPE), url: str(p.FIRE_URL), lat, lon,
+      ofNote: str(p.FIRE_OF_NOTE_IND) === 'Y', type: str(p.FIRE_TYPE), url: webLink(p.FIRE_URL), lat, lon,
     }];
   });
 }

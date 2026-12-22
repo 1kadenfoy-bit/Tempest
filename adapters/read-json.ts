@@ -10,3 +10,11 @@ export const date = (v: unknown) => {
   const d = new Date(str(v));
   return Number.isNaN(d.getTime()) ? null : d;
 };
+/**
+ * A web address a source sent, unchanged; empty when it is not one. A link
+ * from outside must never hold anything that runs in the app ("javascript:…").
+ */
+export const webLink = (v: unknown): string => {
+  const s = str(v).trim();
+  try { return ['https:', 'http:'].includes(new URL(s).protocol) ? s : ''; } catch { return ''; }
+};
