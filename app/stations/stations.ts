@@ -5,8 +5,9 @@
 // past 48 hours, as measured. Not a layer: a switch in the map panel.
 //
 // Each source is asked only where its declared area reaches the screen (globe
-// task 10): ECCC's stations and Avalanche Canada's are both Canada's, so
-// elsewhere nothing is asked, no marker is drawn and the grey map shows.
+// task 10). ECCC's and Avalanche Canada's stations, both Canada's, show first
+// and always; the others (app/stations/networks.ts) fill the room between
+// them, highest first, so markers never cover each other (Dec 21).
 //
 // Online only. Asked politely: only while the switch is on and the map has
 // settled (600 ms after it stops), only the stations in view, ECCC by whole
@@ -19,11 +20,12 @@
 import './stations.css';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
-import { cellsFor, distanceKm, inBox, isStale, markerLabel, newest, type Box, type Station, type StationLatest, type StationObservation } from '../../core/stations/stations';
+import { cellsFor, inBox, isStale, markerLabel, newest, samePlace, spread, type Box, type Station, type StationLatest, type StationObservation } from '../../core/stations/stations';
 import { formatElevation } from '../../core/units/format';
 import { boxOfBounds, touches } from '../../core/sources/area';
 import * as eccc from '../../adapters/eccc-swob/swob';
 import * as avcan from '../../adapters/avcan-weather/stations';
+import { stationNetworks } from './networks';
 import { openPanel } from '../shell/panel';
 import { CHART_HOURS, stationPanelBody } from './station-panel';
 
@@ -41,6 +43,11 @@ const MAX_CELLS = 12;
 const MAX_AVCAN = 20;
 /** An Avalanche Canada station this close to an ECCC one is the same station: ECCC's is shown. */
 const SAME_PLACE_KM = 0.3;
+/** Airports' published places are rounded, some to a kilometre. */
+const SAME_AIRPORT_KM = 2;
+/** The other networks' markers stand at least this far apart on screen, and there are at most this many in all. */
+const GAP_PX = 40;
+const MAX_ADDED = 60;
 /** Avalanche Canada's own words, shown with its data (avalanche.ca, station pages). */
 const AVCAN_NOTICE = 'Avalanche Canada makes no guarantee regarding the completeness or accuracy of this data.';
 
@@ -68,6 +75,8 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
   let avcanList: { at: number; list: Promise<Station[]> } | null = null;
   const avcanLatest = new Map<string, { at: number; obs: Promise<StationObservation | null> }>();
   const series = new Map<string, { at: number; obs: Promise<StationObservation[]> }>();
+
+  const networks = stationNetworks(fetchFn);
 
   const online = () => navigator.onLine && !opts.savedOnly();
   const status = (s: string) => { document.body.dataset.stations = s; };
@@ -115,7 +124,8 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const screen = boxOfBounds(map.getBounds());
     const ecccHere = touches(eccc.source.area, screen);
     const avcanHere = touches(avcan.source.area, screen);
-    if (!ecccHere && !avcanHere) { clear(); status('outside'); return; }
+    const others = networks.filter((n) => touches(n.area, screen));
+    if (!ecccHere && !avcanHere && !others.length) { clear(); status('outside'); return; }
     // Only the cells the source's area touches are asked for.
     const cells = cellsFor(box).filter((c) => touches(eccc.source.area, c));
     if (cells.length > MAX_CELLS) { clear(); status('zoomed-out'); return; }
@@ -127,17 +137,43 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     if (mine !== generation) return;
     render(fromEccc);
     status(String(shown.size));
+
     // Avalanche Canada's mountain stations, added when they answer.
-    if (!avcanHere) return;
-    try {
-      const list = (await avcanStations(now))
-        .filter((s) => inBox(s, box) && !fromEccc.some((e) => distanceKm(e.station, s) < SAME_PLACE_KM))
-        .slice(0, MAX_AVCAN);
-      const withObs = await Promise.all(list.map(async (station) => ({ station, latest: await avcanNewest(station.id, now).catch(() => null) })));
+    let base = fromEccc;
+    if (avcanHere) {
+      try {
+        const list = (await avcanStations(now))
+          .filter((s) => inBox(s, box) && !fromEccc.some((e) => samePlace(e.station, s, SAME_PLACE_KM)))
+          .slice(0, MAX_AVCAN);
+        const withObs = await Promise.all(list.map(async (station) => ({ station, latest: await avcanNewest(station.id, now).catch(() => null) })));
+        if (mine !== generation) return;
+        base = [...fromEccc, ...withObs];
+        render(base);
+        status(String(shown.size));
+      } catch { /* ECCC's stations alone */ }
+    }
+
+    // The other networks, each as it answers, in the room between. The list's order decides who wins a place, not who answers first.
+    const project = (s: { lat: number; lon: number }) => map.project([s.lon, s.lat]);
+    const free = (list: readonly Station[], taken: readonly StationLatest[], km: number) =>
+      list.filter((s) => inBox(s, box) && !taken.some((t) => samePlace(t.station, s, km)));
+    const choose = (list: readonly Station[], max: number) => spread(free(list, base, SAME_PLACE_KM), base.map((b) => b.station), project, GAP_PX, max);
+    const answers: StationLatest[][] = networks.map(() => []);
+    await Promise.allSettled(others.map(async (n) => {
+      answers[networks.indexOf(n)] = (await n.latest(box, now, choose)).filter((s) => s.latest);
       if (mine !== generation) return;
-      render([...fromEccc, ...withObs]);
+      const all = [...base];
+      let room = MAX_ADDED;
+      networks.forEach((net, i) => {
+        const byId = new Map(answers[i]!.map((s) => [s.station.id, s]));
+        const km = net.airports ? SAME_AIRPORT_KM : SAME_PLACE_KM;
+        const picked = spread(free(answers[i]!.map((s) => s.station), all, km), all.map((s) => s.station), project, GAP_PX, room);
+        room -= picked.length;
+        all.push(...picked.map((s) => byId.get(s.id)!));
+      });
+      render(all);
       status(String(shown.size));
-    } catch { /* ECCC's stations alone */ }
+    }));
   }
 
   function schedule(ms = DEBOUNCE_MS) {
@@ -202,7 +238,9 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const had = series.get(st.id);
     if (had && now.getTime() - had.at < SERIES_TTL) return had.obs;
     const from = new Date(Math.floor(now.getTime() / H) * H - CHART_HOURS * H);
-    const obs = st.sourceId === avcan.source.id ? avcan.fetchMeasurements(st.id, from, fetchFn) : eccc.fetchSeries(st.id, from, fetchFn);
+    const other = networks.find((n) => n.holds(st));
+    const obs = other ? other.series(st, from, now)
+      : st.sourceId === avcan.source.id ? avcan.fetchMeasurements(st.id, from, fetchFn) : eccc.fetchSeries(st.id, from, fetchFn);
     series.set(st.id, { at: now.getTime(), obs });
     obs.catch(() => series.delete(st.id));
     return obs;
@@ -220,8 +258,9 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
       caption: `${station.provider}${station.elevation !== null ? ` · ${formatElevation(station.elevation)}` : ''}`,
       body: panel.body,
     });
-    if (!online()) { panel.setFailed(isAvcan ? avcan.source.publisher : eccc.source.publisher); return; }
-    seriesFor(station, now).then(panel.setSeries, () => panel.setFailed(isAvcan ? avcan.source.publisher : eccc.source.publisher));
+    const publisher = networks.find((n) => n.holds(station))?.publisher ?? (isAvcan ? avcan.source.publisher : eccc.source.publisher);
+    if (!online()) { panel.setFailed(publisher); return; }
+    seriesFor(station, now).then(panel.setSeries, () => panel.setFailed(publisher));
   }
 
   map.on('moveend', () => { if (enabled) schedule(); });

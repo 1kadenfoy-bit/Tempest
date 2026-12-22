@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cellsFor, distanceKm, inBox, isStale, markerKind, markerLabel, newest, timeline, type StationObservation } from './stations';
+import { cellsFor, distanceKm, hourly, inBox, isStale, markerKind, markerLabel, newest, spread, timeline, type StationObservation } from './stations';
 import { formatAgo, setUnitSystem } from '../units/format';
 
 const obs = (time: string, o: Partial<StationObservation> = {}): StationObservation => ({
@@ -84,5 +84,23 @@ describe('where to ask', () => {
     expect(distanceKm({ lat: 49.41003, lon: -123.19636 }, { lat: 49.3895, lon: -122.948 })).toBeCloseTo(18.1, 0);
     expect(inBox({ lat: 49.4, lon: -123.2 }, [-124, 49, -123, 50])).toBe(true);
     expect(inBox({ lat: 50.4, lon: -123.2 }, [-124, 49, -123, 50])).toBe(false);
+  });
+});
+
+describe('many networks on one map', () => {
+  it('one reading an hour: the last one, the highest gust, and hourly precipitation counted once', () => {
+    const h = hourly([
+      obs('2026-12-21T10:05:00Z', { airTemp: 1, gust: 30 }), obs('2026-12-21T10:53:00Z', { airTemp: 2, gust: 20, precip1h: 0.4 }),
+      obs('2026-12-21T10:55:00Z', { airTemp: 3 }), obs('2026-12-21T10:58:00Z'), obs('2026-12-21T11:10:00Z', { airTemp: 4 }),
+    ]);
+    expect(h).toEqual([obs('2026-12-21T10:55:00Z', { airTemp: 3, gust: 30, precip1h: 0.4 }), obs('2026-12-21T11:10:00Z', { airTemp: 4 })]);
+  });
+
+  it('spreads markers out: highest first, none on another, no more than asked', () => {
+    const s = (id: string, lon: number, elevation: number | null) => ({ id, lat: 50, lon, elevation });
+    const px = (p: { lat: number; lon: number }) => ({ x: p.lon * 100, y: 0 });
+    const list = [s('valley', 1, 400), s('peak', 1.2, 2300), s('unknown', 3, null), s('ridge', 2, 1900), s('taken', 5.1, 2900)];
+    expect(spread(list, [{ lat: 50, lon: 5 }], px, 40, 9).map((x) => x.id)).toEqual(['peak', 'ridge', 'unknown']);
+    expect(spread(list, [], px, 40, 2).map((x) => x.id)).toEqual(['taken', 'peak']);
   });
 });

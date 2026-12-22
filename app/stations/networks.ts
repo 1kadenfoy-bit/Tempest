@@ -1,0 +1,140 @@
+// The station networks beside ECCC's and Avalanche Canada's (Kaden, Dec 21,
+// 2026: "make the weather station data source bigger", "implement them all"),
+// each behind the same few questions the overlay asks. Order is priority: when
+// two networks' markers would touch, the earlier one's shows.
+//
+// Kept politely: the station helper's index and cells ten minutes (it runs
+// twice an hour), the US lists for the session, each network's newest readings
+// ten minutes, and US stations at most MAX_NWS a view, one request each.
+import { inBox, newest, type Box, type Station, type StationLatest, type StationObservation } from '../../core/stations/stations';
+import { WORLD, type Area } from '../../core/sources/area';
+import * as relay from '../../adapters/station-relay/relay';
+import * as nws from '../../adapters/nws-stations/nws';
+import * as snotel from '../../adapters/usda-snotel/snotel';
+import * as tawes from '../../adapters/geosphere-tawes/tawes';
+
+const TTL = 10 * 60_000;
+const DAY = 86_400_000;
+const LATEST_H = 24;
+/** The National Weather Service answers one station at a time: at most this many asked per view. */
+const MAX_NWS = 20;
+/** SNOTEL and Austria's stations answer together, but no more than can stand on the screen. */
+const MAX_TOGETHER = 40;
+
+/** Picks the stations that would have room on screen, highest first. */
+export type Choose = (list: readonly Station[], max: number) => Station[];
+
+export interface StationNetwork {
+  area: Area;
+  /** Who to name when it cannot be reached. */
+  publisher: string;
+  /** Airports: their published places are rounded. */
+  airports?: boolean;
+  holds(s: Station): boolean;
+  latest(box: Box, now: Date, choose: Choose): Promise<StationLatest[]>;
+  series(s: Station, from: Date, now: Date): Promise<StationObservation[]>;
+}
+
+/** Answers kept for a while by key; a failed one is asked again next time. */
+function kept<T>(ttl: number) {
+  const held = new Map<string, { at: number; value: Promise<T> }>();
+  return (key: string, now: number, ask: () => Promise<T>): Promise<T> => {
+    const had = held.get(key);
+    if (had && now - had.at < ttl) return had.value;
+    const value = ask();
+    held.set(key, { at: now, value });
+    value.catch(() => { if (held.get(key)?.value === value) held.delete(key); });
+    return value;
+  };
+}
+
+/** The newest reading, when it is from the past day: a station silent for longer is left off the map. */
+const recent = (o: StationObservation | null, now: Date) => (o && now.getTime() - o.time.getTime() < LATEST_H * 3_600_000 ? o : null);
+
+export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
+  const index = kept<relay.RelayIndex>(TTL);
+  const cells = kept<relay.RelayStation[]>(TTL);
+  const usLists = kept<relay.UsLists>(DAY);
+  const getIndex = (now: Date) => index('', now.getTime(), () => relay.fetchIndex(fetchFn));
+
+  /** Several cells at once: the ones that answered, or a failure when none did. */
+  async function together<T>(asks: Promise<T>[]): Promise<T[]> {
+    const all = await Promise.allSettled(asks);
+    const ok = all.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    if (asks.length && !ok.length) throw new Error('Station helper: no answer');
+    return ok;
+  }
+  async function relayed(box: Box, now: Date): Promise<relay.RelayStation[]> {
+    const { cells: there } = await getIndex(now);
+    return (await together(relay.cellKeys(box).filter((k) => there.has(k)).map((k) => cells(k, now.getTime(), () => relay.fetchCell(k, fetchFn))))).flat();
+  }
+  async function usIn(box: Box, now: Date): Promise<relay.UsLists> {
+    const { us } = await getIndex(now);
+    const lists = await together(relay.cellKeys(box).filter((k) => us.has(k)).map((k) => usLists(k, now.getTime(), () => relay.fetchUs(k, fetchFn))));
+    return { nws: lists.flatMap((l) => l.nws), snotel: lists.flatMap((l) => l.snotel) };
+  }
+
+  const copied = (sources: typeof relay.sources, airports: boolean): StationNetwork => {
+    const ids = new Set(sources.map((s) => s.id));
+    return {
+      // The index says which cells hold stations, so a network's own outline is not needed to ask politely.
+      area: WORLD, publisher: 'the station helper', airports,
+      holds: (s) => ids.has(s.sourceId),
+      // Some sites are listed by two networks at once (BC's snow stations and BC Hydro): the one with more readings comes first.
+      latest: async (box, now) => (await relayed(box, now)).filter((s) => ids.has(s.station.sourceId) && inBox(s.station, box))
+        .sort((a, b) => b.observations.length - a.observations.length)
+        .map((s) => ({ station: s.station, latest: recent(s.latest, now) })),
+      series: async (s, from, now) => (await relayed([s.lon, s.lat, s.lon + 1e-6, s.lat + 1e-6], now))
+        .find((r) => r.station.id === s.id)?.observations.filter((o) => o.time >= from) ?? [],
+    };
+  };
+
+  const nwsLatest = kept<StationObservation | null>(TTL);
+  const usWeather: StationNetwork = {
+    area: nws.source.area, publisher: nws.source.publisher,
+    holds: (s) => s.sourceId === nws.source.id,
+    async latest(box, now, choose) {
+      const list = choose((await usIn(box, now)).nws.map(nws.station), MAX_NWS);
+      return Promise.all(list.map(async (station) => ({
+        station, latest: recent(await nwsLatest(station.id, now.getTime(), () => nws.fetchLatest(station.id, fetchFn)).catch(() => null), now),
+      })));
+    },
+    series: (s, from) => nws.fetchSeries(s.id, from, fetchFn),
+  };
+
+  const snotelAsked = kept<Map<string, StationObservation[]>>(TTL);
+  const snotelStations = new Map<string, snotel.SnotelStation>();
+  const usSnow: StationNetwork = {
+    area: snotel.source.area, publisher: snotel.source.publisher,
+    holds: (s) => s.sourceId === snotel.source.id,
+    async latest(box, now, choose) {
+      const all = (await usIn(box, now)).snotel.map(snotel.station);
+      for (const s of all) snotelStations.set(s.station.id, s);
+      const list = choose(all.map((s) => s.station), MAX_TOGETHER);
+      if (!list.length) return [];
+      const from = new Date(now.getTime() - LATEST_H * 3_600_000);
+      const got = await snotelAsked(list.map((s) => s.id).sort().join(), now.getTime(), () => snotel.fetchData(list.map((s) => snotelStations.get(s.id)!), from, now, fetchFn));
+      return list.map((station) => ({ station, latest: recent(newest(got.get(station.id) ?? []), now) }));
+    },
+    series: async (s, from, now) => (await snotel.fetchData([snotelStations.get(s.id)!], from, now, fetchFn)).get(s.id)?.filter((o) => o.time >= from) ?? [],
+  };
+
+  const tawesList = kept<Station[]>(DAY);
+  const tawesAsked = kept<Map<string, StationObservation[]>>(TTL);
+  const austria: StationNetwork = {
+    area: tawes.source.area, publisher: tawes.source.publisher,
+    holds: (s) => s.sourceId === tawes.source.id,
+    async latest(box, now, choose) {
+      const list = choose(await tawesList('', now.getTime(), () => tawes.fetchStations(fetchFn)), MAX_TOGETHER);
+      if (!list.length) return [];
+      const got = await tawesAsked(list.map((s) => s.id).sort().join(), now.getTime(), () => tawes.fetchLatest(list.map((s) => s.id), fetchFn));
+      return list.map((station) => ({ station, latest: recent(newest(got.get(station.id) ?? []), now) }));
+    },
+    series: (s, from, now) => tawes.fetchSeries(s.id, from, now, fetchFn),
+  };
+
+  return [
+    copied(relay.sources.filter((s) => s.id !== 'airports'), false), usSnow, usWeather, austria,
+    copied(relay.sources.filter((s) => s.id === 'airports'), true),
+  ];
+}

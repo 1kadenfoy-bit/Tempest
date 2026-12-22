@@ -75,6 +75,56 @@ export function timeline(observations: readonly StationObservation[]): StationOb
   return [...byTime.values()].sort((a, b) => a.time.getTime() - b.time.getTime());
 }
 
+/**
+ * One reading per clock hour, oldest first, for networks that report every 5
+ * to 30 minutes: the hour's last reading as measured, with the hour's highest
+ * gust and its last hourly precipitation (which only some reports carry), so
+ * a chart that adds up hourly amounts counts each once.
+ */
+export function hourly(observations: readonly StationObservation[]): StationObservation[] {
+  const byHour = new Map<number, StationObservation>();
+  for (const o of timeline(observations)) {
+    if (!hasValues(o)) continue;
+    const h = Math.floor(o.time.getTime() / 3_600_000);
+    const had = byHour.get(h);
+    byHour.set(h, had ? {
+      ...o,
+      gust: had.gust === null ? o.gust : o.gust === null ? had.gust : Math.max(had.gust, o.gust),
+      precip1h: o.precip1h ?? had.precip1h,
+    } : o);
+  }
+  return [...byHour.values()];
+}
+
+/** Whether two stations of different networks are the same one, listed twice. */
+export function samePlace(a: { lat: number; lon: number }, b: { lat: number; lon: number }, km: number): boolean {
+  return Math.abs(a.lat - b.lat) < 0.1 && distanceKm(a, b) < km;
+}
+
+/**
+ * Which of many stations to show so their markers do not cover each other:
+ * the highest first (mountains are what the app is for), each at least
+ * `minPx` on screen from every marker already there, `max` in all.
+ */
+export function spread<T extends { lat: number; lon: number; elevation: number | null }>(
+  stations: readonly T[],
+  taken: readonly { lat: number; lon: number }[],
+  project: (s: { lat: number; lon: number }) => { x: number; y: number },
+  minPx: number,
+  max: number,
+): T[] {
+  const spots = taken.map(project);
+  const out: T[] = [];
+  for (const s of [...stations].sort((a, b) => (b.elevation ?? -1e4) - (a.elevation ?? -1e4))) {
+    if (out.length >= max) break;
+    const p = project(s);
+    if (spots.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < minPx)) continue;
+    spots.push(p);
+    out.push(s);
+  }
+  return out;
+}
+
 export type MarkerKind = 'temp' | 'wind' | 'precip';
 
 /** What the markers show for a condition layer; null for layers a station cannot speak to. */

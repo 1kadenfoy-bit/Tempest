@@ -28,11 +28,9 @@
 //   browser, and shows "Avalanche Canada makes no guarantee regarding the
 //   completeness or accuracy of this data."
 //
-// NOT VERIFIED LIVE: weather.prod.avalanche.ca is refused by the cloud
-// session's network, so its real answers, whether it lets other sites read
-// it (CORS) and its rate limits could not be checked. The measurements
-// fixture is the documentation's own example. The overlay asks for it and,
-// if the phone's browser cannot read it, simply shows ECCC's stations alone.
+// Checked live Dec 21, 2026: both answer any page (Access-Control-Allow-Origin:
+// *). The list held 159 stations, 150 of them with readings in the past day;
+// the measurements come as a bare list, hourly. No rate limit is published.
 
 import type { Station, StationObservation } from '../../core/stations/stations';
 import { CANADA } from '../../core/sources/areas';

@@ -24,6 +24,10 @@ import { source as bcGeonames } from '../../adapters/bc-geonames/geonames';
 import { source as worldGeonames } from '../../adapters/openmeteo-geocoding/geocoding';
 import { source as ecccSwob } from '../../adapters/eccc-swob/swob';
 import { source as avcanWeather } from '../../adapters/avcan-weather/stations';
+import { source as nwsStations } from '../../adapters/nws-stations/nws';
+import { source as snotel } from '../../adapters/usda-snotel/snotel';
+import { source as geosphere } from '../../adapters/geosphere-tawes/tawes';
+import { sources as relayed } from '../../adapters/station-relay/relay';
 import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
@@ -34,7 +38,8 @@ import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 
 /** Every adapter's own declaration. */
 export const ADAPTER_SOURCES: readonly SourceEntry[] = [
-  openMeteoMaps, openMeteoApi, ecccHrdpa, ecccAlerts, ecccRadar, ecccSwob, avcanWeather, avalancheCanada, avalancheMin,
+  openMeteoMaps, openMeteoApi, ecccHrdpa, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
+  ...relayed, nwsStations, snotel, geosphere, avalancheCanada, avalancheMin,
   avalancheMcr, avalancheSpaw, avalancheIncidents,
   avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames,
 ];
