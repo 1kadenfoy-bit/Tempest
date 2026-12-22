@@ -286,6 +286,7 @@ layerBtn.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#run-age') && S.active === sun && S.sun.needsRetry()) { S.sun.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && document.body.dataset.run === 'error') { void app.loadRun(); return; }
   if (isOpenFrom(layerBtn)) { closePanel(); return; }
+  app.warmLayers();
   openPanel({
     origin: layerBtn,
     icon: icons.chevronUp,

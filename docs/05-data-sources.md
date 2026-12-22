@@ -134,8 +134,9 @@ The free limits are shared by the app, the tests and every chat, so the app asks
 | What | Changes | The app asks |
 | --- | --- | --- |
 | Newest run of each model (`latest.json`) | At the times above | On opening; then only once a newer run could be complete; then every 10 min while on screen |
-| Point forecasts (pin, map nodes, saved areas) | With each run | Once per run and place; kept on the phone until the next run (`app/data/api-cache.ts`); a count of the free limit kept on the phone |
-| Map files (`.om` pieces) | Never, once written | Each piece once, kept in memory (32 MB of pieces; the size of up to 1,024 files, before Nov 27 only 64) |
+| Point forecasts (pin, map nodes, saved areas) | With each run | Once per run and place; kept on the phone until the next run (`app/data/api-cache.ts`); opening the layer menu asks for the view's temperature and wind before one is picked (Dec 22); a count of the free limit kept on the phone |
+| Map files (`.om` pieces) | Never, once written | Each piece once: kept in memory (32 MB of pieces; the size of up to 1,024 files, before Nov 27 only 64) and, since Dec 22, on the phone (200 MB at most, dropped 36 hours after last use: `render/openmeteo-starter/kept-blocks.ts`). Precipitation, zoom 7 and closer: the next 12 hours are read once the map has rested 1.5 s and finished loading, only within a minute of a touch, about 3 to 4 MB per new view, and not when the phone asks apps to save data (`app/weather/read-ahead.ts`) |
+| Terrain tiles, map letters and icons | Never, once published | Once each: the newest 1,500 stay on the phone (`tempest-seen-v1`, `public/sw.js`), apart from saved areas' own copies |
 | Radar frames (GeoMet) | Every 6 minutes | At most once every 6 minutes, only while radar is shown |
 | Radar at the pin | Final once issued | Once per frame and place; a failure once more after 3 s |
 | Observed precipitation (HRDPA) | Every 6 hours | Once per place and 6 hours; the last 16 places kept |

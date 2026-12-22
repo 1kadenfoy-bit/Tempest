@@ -38,6 +38,7 @@ import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { groundLines, levelLine, type GroundPiece, type LineFeatures, type LineKind, type LineResult } from '../map/freezing-line';
 import { linesFor } from './lines';
+import { readAhead, stepsAhead, stopReadingAhead } from './read-ahead';
 import { steadyLinesFor } from './steady-lines';
 import { features } from '../shell/feature-switches';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
@@ -67,6 +68,8 @@ export let windGroundLayer: ModelGroundLayer;
  * With saved data only, the saved area's profiles are used at any zoom.
  */
 export const GROUND_BELOW = 4;
+/** The next hours are read ahead from this zoom in (a mountain range or closer): further out an hour is several times the size. */
+const AHEAD_FROM = 7;
 export const zoomedOut = (): boolean => !S.usingSaved && S.map.getZoom() < GROUND_BELOW;
 
 /** Creates the fills once the map exists, and follows the map's moves. */
@@ -184,6 +187,22 @@ function nodesAhead(plan: ViewPlan, lattice: { lons: number[]; lats: number[] },
     const step = nearestStep(src.run.validTimes, next);
     const mine = asks.get(src.id);
     if (step && mine?.length && step.getTime() !== src.step.getTime()) void S.profiles.nodeGrid(src.run, lattice, step, extra, { asks: mine }).catch(() => undefined);
+  }
+}
+
+/**
+ * The layer menu opened: ask for what the other layers read from the height
+ * profile (temperature, wind) in this view, so the download is under way, or
+ * done, when one is picked. What the map already holds is not asked for again.
+ */
+export function warmLayers(): void {
+  const view = S.mapReady && S.cursor.time && !S.usingSaved && !zoomedOut() ? marginView() : null;
+  if (!view) return;
+  const when = mapTime(S.cursor.time!);
+  if (!runAt(when) || runsPending()) return;
+  for (const l of S.layers.filter((x) => x.profile && x !== S.active)) {
+    const plan = viewPlan(l, when, view, true);
+    if (plan.sources.length && !plainModel(plan)) void planGrids(plan, latticeFor(view), nodeNeeds(l, app.settingsFor(l).map === 'feels'), false);
   }
 }
 
@@ -717,6 +736,7 @@ function applyLines(res: LineResult | null, freezing?: [number, number]): LineRe
  */
 async function updateFillsUntimed(moving = false) {
   if (!S.mapReady) return;
+  stopReadingAhead();
   S.air.update(S.active.id === airQuality.id, S.cursor.time ?? null, moving);
   S.sun.update(S.active === sun, S.cursor.time ?? null, moving);
   S.clouds.update(S.active.id === 'clouds' || features.get('clouds'), S.active.id === 'clouds', S.cursor.time ?? null, moving);
@@ -824,13 +844,15 @@ async function updateFillsUntimed(moving = false) {
     S.view = { ...S.view, cells };
     app.scheduleDetails();
     void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err));
-    // Fetch each model's next step ahead of time, so playing and scrubbing stay smooth.
-    const i = S.cursor.allSteps.findIndex((s) => s.getTime() === when.getTime());
-    const next = S.cursor.allSteps[i + 1];
-    if (next) for (const { src, req } of kept) {
+    // Fetch each model's next step ahead of time, so playing and scrubbing stay smooth, then more of them once the map rests.
+    const later = stepsAhead(S.cursor.allSteps, when);
+    const fetchStep = (next: Date) => Promise.all(kept.map(({ src, req }) => {
       const step = nearestStep(src.run.validTimes, next);
-      if (step && step.getTime() !== src.step.getTime()) void getField(src.run, step, req).catch(() => undefined);
-    }
+      return step && step.getTime() !== src.step.getTime() ? getField(src.run, step, req) : undefined;
+    }));
+    const next = S.cursor.allSteps[S.cursor.allSteps.findIndex((s) => s.getTime() === when.getTime()) + 1];
+    if (next) void fetchStep(next).catch(() => undefined);
+    if (!moving && !S.usingSaved && zoom >= AHEAD_FROM) readAhead(later, fetchStep, () => S.map.areTilesLoaded() && document.body.dataset.series !== '');
   } catch (err) {
     if (mine !== fillSeq) return;
     console.error(err);

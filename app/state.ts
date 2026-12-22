@@ -113,6 +113,8 @@ export interface AppCalls {
   refreshSummary(): void;
   rebuildTimeline(): void;
   updateFills(moving?: boolean): Promise<void>;
+  /** The layer menu opened: start on what the other layers need here. */
+  warmLayers(): void;
   loadRun(): Promise<void>;
   loadSeries(): Promise<void>;
   loadSummarySeries(): Promise<void>;
