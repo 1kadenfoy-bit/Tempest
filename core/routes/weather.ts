@@ -7,7 +7,7 @@
 //
 // The route in use is held here, so every layer's "Along the route" chart
 // reads the same one: the route picked on the Routes layer, or, with none,
-// the pin up to the nearest peak and down to the valley floor.
+// the nearest peak, the pin and the valley floor, with the pin in the middle.
 import type { PointSeries } from '../vocabulary';
 import { PROFILE_LEVELS } from '../vocabulary';
 import { isComplete, moistProfileAt, profileAt } from '../temperature/profile';
@@ -22,9 +22,11 @@ export interface RoutePoint { lng: number; lat: number; d: number; e: number; t:
 /** The route every layer's "Along the route" chart reads. */
 export interface RouteInUse {
   name: string;
-  /** True for the pin-to-peak-to-valley route used when none is picked. */
+  /** True for the peak ← pin → valley route used when none is picked. */
   fallback: boolean;
   points: RoutePoint[];
+  /** The point the walk leaves from, as an index into points, when it is not the first: distances and times count from it, both ways. */
+  startAt?: number | undefined;
   /** Numbered key points: index into points, and the name. */
   keys: { i: number; n: number; name: string }[];
 }
@@ -34,7 +36,7 @@ let fallback: RouteInUse | null = null;
 let version = 0;
 /** The route picked or drawn on the Routes layer (null when none). */
 export function setRouteInUse(r: RouteInUse | null): void { picked = r; version++; }
-/** The pin-to-peak-to-valley route, used while none is picked. */
+/** The peak ← pin → valley route, used while none is picked. */
 export function setFallbackRoute(r: RouteInUse | null): void { fallback = r; version++; }
 export function routeInUse(): RouteInUse | null { return picked ?? fallback; }
 /** Changes whenever the route changes, for caches. */
