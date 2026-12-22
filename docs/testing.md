@@ -690,4 +690,6 @@ and `offline` is the map and the weather loading and drawing in software.
   the panel's animations. The Nov 27 failure could not be reproduced (6 of 6 pass
   here, also with the processor 8 times slower and with the satellite picture
   20 s late), so this closes the one slow-machine state found, not a proven
-  cause.
+  cause. On Dec 22 the cause of a steady 1% difference was proven: GitHub's browser
+  hinted its letters (words up to 3 px wider), the cloud session's did not.
+  `playwright.config.ts` now turns hinting off everywhere, as on the iPhone.
