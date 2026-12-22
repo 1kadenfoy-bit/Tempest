@@ -9,7 +9,12 @@ name: Copy station readings
 # grow. It starts no other workflow: the site's and the tests' run on main and
 # claude/... only, and a push made with this token starts none.
 #
-# GitHub may start a scheduled run late, and turns schedules off after 60 days
+# GitHub starts scheduled runs late or not at all (once in the first 12 hours),
+# so each run also starts the next one: the job "next" waits, then asks for it.
+# The wait is the "Wait timer" (30 minutes) of the environment "stations-wait",
+# in the repository's settings; no machine runs meanwhile. Without that timer
+# "next" starts nothing, and only the schedule is left. The schedule also picks
+# the chain up again if it breaks. GitHub turns schedules off after 60 days
 # without any activity in the repository (the Actions tab turns it on again).
 on:
   schedule:
@@ -22,13 +27,14 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: stations
-  cancel-in-progress: false
-
 jobs:
   copy:
     if: ${{ !github.event.repository.private }}
+    # On the jobs that read, not the whole run: a run that is only waiting to
+    # start the next one must not hold up another.
+    concurrency: &one
+      group: stations
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -71,6 +77,41 @@ jobs:
   again:
     needs: copy
     if: needs.copy.outputs.missed == 'true'
+    concurrency: *one
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps: *steps
+
+  # Starts the next run after the environment's wait, also when this one failed.
+  next:
+    needs: copy
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: stations-wait
+      deployment: false
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions
+        run: |
+          # Less than 20 minutes: the environment has no wait timer. Going on
+          # would start runs one after another without a pause.
+          began=$(gh api "$RUNS/runs/${{ github.run_id }}" --jq .run_started_at)
+          waited=$(( ($(date +%s) - $(date -d "$began" +%s)) / 60 ))
+          if [ "$waited" -lt 20 ]; then
+            echo "::warning::No wait timer on the environment stations-wait, so the next run was not started."
+            exit 0
+          fi
+          # A newer run starts the one after it, so there is never a second chain.
+          newer=$(gh api "$RUNS/workflows/stations.yml/runs?branch=main&per_page=20" \
+            --jq '[.workflow_runs[] | select(.run_number > ${{ github.run_number }} and .conclusion != "cancelled")] | length')
+          if [ "$newer" -gt 0 ]; then
+            echo "A newer run is already on its way."
+            exit 0
+          fi
+          gh api -X POST "$RUNS/workflows/stations.yml/dispatches" -f ref=main
