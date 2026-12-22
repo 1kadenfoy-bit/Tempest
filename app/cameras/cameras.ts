@@ -4,13 +4,16 @@
 //
 // The list of cameras is asked for once a day, and only where its source's
 // area reaches the screen; a picture is asked for only when its camera is
-// opened. Markers never cover each other: the highest cameras (the passes)
-// win the room, and more appear on zooming in. A moved map keeps the markers
+// opened. BC's ski resorts have markers too, which open the resort's own live
+// camera page instead (core/cameras/resorts.ts). Markers never cover each
+// other: the resorts win the room, then the highest cameras (the passes), and
+// more appear on zooming in. A moved map keeps the markers
 // it has. Online only: without signal (or with "Saved data only") they go.
 import './cameras.css';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
 import type { CameraSite } from '../../core/cameras/cameras';
+import { RESORTS, type ResortCameras } from '../../core/cameras/resorts';
 import { inBox, spread, type Box } from '../../core/stations/stations';
 import { boxOfBounds, touches } from '../../core/sources/area';
 import { formatElevation } from '../../core/units/format';
@@ -35,6 +38,8 @@ export interface CamerasOptions {
   savedOnly: () => boolean;
   fetchFn?: typeof fetch;
 }
+
+const resortKey = (r: ResortCameras) => `resort:${r.id}`;
 
 export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
   const fetchFn: typeof fetch = opts.fetchFn ?? ((input, init) => fetch(input, init));
@@ -71,18 +76,34 @@ export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
     });
   }
 
+  function place(id: string, el: HTMLElement, at: { lat: number; lon: number }) {
+    el.className = 'camera-marker';
+    el.dataset.camera = id;
+    shown.set(id, new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -LIFT_PX], opacityWhenCovered: 0 })
+      .setLngLat([at.lon, at.lat]).addTo(map));
+  }
+
+  /** A resort's marker is a link: its page opens in the browser, over the app. */
+  function addResort(r: ResortCameras) {
+    const a = document.createElement('a');
+    a.href = r.page;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.setAttribute('aria-label', `${r.name} live cameras, opens the resort’s page`);
+    a.innerHTML = `<span class="camera-badge">${icons.mapCamera}</span><span class="camera-away" aria-hidden="true">↗</span>`;
+    a.addEventListener('click', (e) => e.stopPropagation());
+    place(resortKey(r), a, r);
+  }
+
   function add(site: CameraSite) {
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = 'camera-marker';
     // Its panel stands on the bottom edge, like a weather station's.
     el.dataset.panelAnchor = 'bottom';
-    el.dataset.camera = site.id;
     el.setAttribute('aria-label', `Camera ${site.name}`);
     el.innerHTML = `<span class="camera-badge">${icons.mapCamera}</span>`;
     el.addEventListener('click', (e) => { e.stopPropagation(); open(site, el); });
-    shown.set(site.id, new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -LIFT_PX], opacityWhenCovered: 0 })
-      .setLngLat([site.lon, site.lat]).addTo(map));
+    place(site.id, el, site);
   }
 
   async function refresh(): Promise<void> {
@@ -92,16 +113,20 @@ export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
     if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
     if (!touches(drivebc.source.area, boxOfBounds(map.getBounds()))) { clear(); status('outside'); return; }
     status('loading');
-    let all: CameraSite[];
-    try { all = await sites(); } catch { if (mine === generation) { clear(); status('failed'); } return; }
+    // The resorts are the app's own list: they show even when DriveBC cannot be reached.
+    let all: CameraSite[] = [], failed = false;
+    try { all = await sites(); } catch { failed = true; }
     if (mine !== generation) return;
     const b = map.getBounds();
     const box: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
-    const picked = spread(all.filter((s) => inBox(s, box)), [], (s) => map.project([s.lon, s.lat]), GAP_PX, MAX_SHOWN, (s) => shown.has(s.id));
-    const keep = new Set(picked.map((s) => s.id));
+    const project = (s: { lat: number; lon: number }) => map.project([s.lon, s.lat]);
+    const resorts = spread(RESORTS.filter((r) => inBox(r, box)).map((r) => ({ ...r, elevation: null })), [], project, GAP_PX, MAX_SHOWN, (r) => shown.has(resortKey(r)));
+    const picked = spread(all.filter((s) => inBox(s, box)), resorts, project, GAP_PX, MAX_SHOWN, (s) => shown.has(s.id));
+    const keep = new Set([...resorts.map(resortKey), ...picked.map((s) => s.id)]);
     for (const [id, m] of shown) if (!keep.has(id)) { m.remove(); shown.delete(id); }
+    for (const r of resorts) if (!shown.has(resortKey(r))) addResort(r);
     for (const s of picked) if (!shown.has(s.id)) add(s);
-    status(String(picked.length));
+    status(failed ? 'failed' : String(keep.size));
   }
 
   function schedule(ms = DEBOUNCE_MS) {

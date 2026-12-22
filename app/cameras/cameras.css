@@ -5,7 +5,12 @@
   width: var(--touch-min); height: var(--touch-min);
   padding: 0; border: 0; background: none;
   display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
+  cursor: pointer; text-decoration: none;
+}
+/* A resort's camera opens its own page. */
+.camera-away {
+  position: absolute; left: calc(50% + 6px); top: calc(50% - 18px); padding: 0 3px; border-radius: var(--radius-chip);
+  background: var(--ink); color: var(--surface); font: var(--type-micro); pointer-events: none;
 }
 .camera-badge {
   box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%;

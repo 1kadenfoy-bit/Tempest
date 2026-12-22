@@ -53,6 +53,10 @@ test('cameras: switch on, a marker per place, tap one for its pictures', async (
   const whistler = page.getByRole('button', { name: 'Camera Whistler Village Gate' });
   await expect(whistler).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Camera Duffey Lake Road' })).toBeVisible();
+  // The resort's marker is a link to its own camera page, and the app shows none of its pictures (Kaden, Dec 21, 2026).
+  const resort = page.getByRole('link', { name: 'Whistler Blackcomb live cameras' });
+  await expect(resort).toHaveAttribute('href', /^https:\/\/www\.whistlerblackcomb\.com\//);
+  await expect(resort).toHaveAttribute('target', '_blank');
   // Only the list so far: a picture is asked for when its camera is opened.
   expect(asked).toHaveLength(1);
   await page.waitForTimeout(800);
