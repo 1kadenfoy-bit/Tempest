@@ -23,6 +23,7 @@ import { source as nwsStations } from '../../adapters/nws-stations/nws';
 import { source as snotel } from '../../adapters/usda-snotel/snotel';
 import { source as geosphere } from '../../adapters/geosphere-tawes/tawes';
 import { sources as relayed } from '../../adapters/station-relay/relay';
+import { source as drivebcCameras } from '../../adapters/drivebc-cameras/drivebc';
 import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
@@ -79,6 +80,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(nwsStations),
     adapter(snotel),
     adapter(geosphere),
+    adapter(drivebcCameras),
     adapter(avalancheCanada),
     adapter(avalancheMin),
     adapter(avalancheMcr),

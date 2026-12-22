@@ -143,6 +143,7 @@ export function setSavedOnly(on: boolean) {
   savePrefs(S.prefs);
   document.body.dataset.savedOnly = String(on);
   S.stations.refresh();
+  S.cameras.refresh();
   void app.loadRun();
 }
 /** Saved areas' boxes as dashed outlines, so it is clear where data exists offline. */

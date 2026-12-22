@@ -222,6 +222,7 @@ export class Runner {
         hillshade: S.prefs.hillshade,
         contours: S.prefs.contours,
         stations: S.prefs.stations,
+        cameras: S.prefs.cameras,
         mapSettings: S.prefs.mapSettings,
         features: S.prefs.features ?? {},
       },

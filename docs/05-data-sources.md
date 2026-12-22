@@ -431,7 +431,7 @@ Checked Nov 17, 2026 (used by `adapters/eccc-alerts/`):
 | Evacuation orders and alerts | [BC dataset](https://open.canada.ca/data/en/dataset/7efd46d0-b5d3-4dff-af80-d376c42aec33) | Active areas from local governments and First Nations, ArcGIS REST and KML; [reference only](https://wildfiresituation.nrs.gov.bc.ca) |
 | Fire bans | BC Wildfire map layer | [Provincial prohibition boundaries, updated daily](https://www2.gov.bc.ca/gov/content/safety/wildfire-status/about-bcws/disclaimer); no municipal bans; no downloadable dataset confirmed |
 | Highway closures and events | [DriveBC Open511 API](https://api.open511.gov.bc.ca/help) | Provincial highway events, no key, BC licence; 50 events by default |
-| Highway webcams | [BC HighwayCams](https://catalogue.data.gov.bc.ca/dataset/bc-highway-cams) | Open since 2016; a quick look at passes |
+| Highway webcams | [BC HighwayCams](https://catalogue.data.gov.bc.ca/dataset/bc-highway-cams) | In the app since Dec 22, 2026 (`adapters/drivebc-cameras/`): 1,045 views at 487 places, Open Government Licence – BC, list read by the app (CORS `*`), pictures from www.drivebc.ca |
 | Hotspots and fires outside BC | CWFIS | Last-24-hour hotspots as a feature layer |
 | Park and trail closures | [BC Parks advisories](https://bcparks.ca/active-advisories/); [Recreation Sites and Trails alerts](https://www2.gov.bc.ca/gov/content/sports-culture/recreation/camping-hiking/sites-trails/alerts) | Advisories endpoint likely but not confirmed; rec-sites alerts are a web page only |
 

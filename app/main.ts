@@ -59,6 +59,7 @@ import { startAppSettings } from './settings/app-settings';
 import { alertsAt } from './alerts/alerts';
 import { setupSearch } from './search/search';
 import { setupStations } from './stations/stations';
+import { setupCameras } from './cameras/cameras';
 import { setupAvalanche } from './avalanche/avalanche';
 import { setupAir } from './air/air';
 import { setupSun } from './sun/sun';
@@ -139,6 +140,13 @@ S.stations = setupStations(S.map, {
   enabled: S.prefs.stations,
   layerId: S.prefs.layer,
   // Read only on a tap, after the pin exists.
+  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
+  savedOnly: () => savedOnlyActive(),
+});
+
+// Cameras: another overlay over every layer (map panel), online only.
+S.cameras = setupCameras(S.map, {
+  enabled: S.prefs.cameras,
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   savedOnly: () => savedOnlyActive(),
 });
@@ -347,6 +355,8 @@ S.map.on('click', (e) => {
   if (document.body.dataset.saving === 'true') return;
   // A tap on a weather station opens it; the pin stays.
   if (S.stations.hit(e.originalEvent.target)) return;
+  // So does a tap on a camera.
+  if (S.cameras.hit(e.originalEvent.target)) return;
   // Air quality: a tap on a fire opens it; the pin stays.
   if (S.active.id === airQuality.id && S.air.tapped(e.point)) return;
   // Routes: a tap on a trail picks it; the pin stays.
