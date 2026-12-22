@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pictureUrls } from '../../core/cameras/cameras';
 import { areaContains } from '../../core/sources/area';
-import { BC } from '../../core/sources/areas';
+import { ALBERTA, BC } from '../../core/sources/areas';
 import { distanceKm } from '../../core/stations/stations';
 import { RESORT_CAMERAS, skaping } from './resorts';
 
@@ -10,10 +10,11 @@ const NOW = new Date('2026-12-22T16:24:00Z');
 const urls = views.map((v) => pictureUrls(v.imageUrl, NOW)[0]!);
 
 describe('resort cameras', () => {
-  it('lists each place and each picture once, in BC, over a secure address', () => {
+  // Alberta's resorts joined on Dec 22, 2026 (Kaden: "Find all the cameras you can"); until then, BC only.
+  it('lists each place and each picture once, in BC or Alberta, over a secure address', () => {
     expect(new Set(RESORT_CAMERAS.map((s) => s.id)).size).toBe(RESORT_CAMERAS.length);
     expect(new Set(urls).size).toBe(views.length);
-    for (const s of RESORT_CAMERAS) expect(areaContains(BC, s.lon, s.lat), s.id).toBe(true);
+    for (const s of RESORT_CAMERAS) expect(areaContains(BC, s.lon, s.lat) || areaContains(ALBERTA, s.lon, s.lat), s.id).toBe(true);
     for (const u of urls) expect(u).toMatch(/^https:/);
     for (const v of views) { expect(v.link).toMatch(/^https:/); }
   });

@@ -7,7 +7,7 @@ import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, OBSERVED_LOOKBACK, cardRange, dayS
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
 import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
 import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
-import { drawBars } from './bars';
+import { barsKey, drawBars } from './bars';
 import { icons } from './icons';
 import { fitCanvas } from './dom';
 import { stopwatch } from '../../core/perf/stopwatch';
@@ -223,7 +223,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     ctx.save();
     const bars = layer?.bars?.(start, end, binHours()) ?? null;
     chart.dataset.bars = String(Boolean(bars));
-    $('chart-caption').textContent = bars?.caption ?? '';
+    $('chart-caption').replaceChildren(...(bars?.key ? [barsKey(bars.key)] : []), bars?.caption ?? '');
     if (bars) drawBars(ctx, w, h, bars, start, end, t, now);
     else layer?.drawChart(ctx, w, h, start, end);
     ctx.restore();

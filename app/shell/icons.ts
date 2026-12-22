@@ -30,6 +30,9 @@ export const icons = {
   'layer-precipitation': svg(28, '<path d="M7.5 14.5H7a3.5 3.5 0 0 1-.4-6.98 5.5 5.5 0 0 1 10.7-.9A3.9 3.9 0 0 1 17 14.5h-.5"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/>'),
   'layer-temperature': svg(28, '<path d="M10 14.2V5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0z"/><path d="M12 9.5v7"/><path d="M16.8 6h2M16.8 9h2"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor"/>'),
   'layer-wind': svg(28, '<path d="M3.5 8.5h9.5a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3.5 12.5h14a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3.5 16.5h6a2 2 0 1 1-2 2"/>'),
+  'layer-clouds': svg(28, '<path d="M7.5 18.5a4 4 0 0 1-.6-7.95A6 6 0 0 1 18.2 9.4 4.6 4.6 0 0 1 17.5 18.5z"/>'),
+  // See through the clouds: a cloud drawn in dashes over the ground's ridge.
+  cloudThrough: svg(24, '<path d="M7 13.5a3.6 3.6 0 0 1-.5-7.1A5.4 5.4 0 0 1 16.7 5.3a4.1 4.1 0 0 1-.4 8.2z" stroke-dasharray="2.6 2.6"/><path d="M3 20.5 8.5 14l3.5 4 3-3.5 6 6"/>'),
   'layer-sun': svg(28, '<circle cx="12" cy="12" r="4"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>'),
   'layer-summary': svg(28, '<path d="M4 6.5h3M4 12h3M4 17.5h3"/><path d="M10 7.5v-2M12.5 7.5V4.5M15 7.5V6M17.5 7.5V3.8M20 7.5V5.5"/><path d="M10 13v-1.5M12.5 13v-3M15 13v-2M17.5 13v-1M20 13v-2.5"/><path d="M10 18.5V17M12.5 18.5v-2.5M15 18.5V15.5M17.5 18.5V16.5M20 18.5V15"/>'),
   'layer-radar': svg(28, '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>'),

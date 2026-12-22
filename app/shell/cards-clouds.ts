@@ -1,0 +1,204 @@
+// The Clouds card's pictures (Kaden, Dec 22 2026, the Round 10 board): the
+// clouds over the pin through time, a slice through the pin from west to east,
+// and the list of clouds overhead. Drawn from the forecast's share of sky at
+// each height; the soft lumps are a pattern, as on the map.
+import type { Card } from '../../layers/contract';
+import { formatElevation } from '../../core/units/format';
+import { axis } from './cards-grid';
+import { canvasBox, el } from './dom';
+
+type Of<K extends Card['kind']> = Extract<Card, { kind: K }>;
+
+/** Heights up to here take most of the picture; the high thin clouds above are pressed together (m). */
+const KNEE = 6000;
+const KNEE_AT = 0.8;
+/** The heights named up the side. */
+const MARKS = [2000, 4000, 6000, 9000];
+
+/** Where a height falls, 0 at the bottom to 1 at the top. */
+const riseOf = (z: number, top: number) => (z <= KNEE ? (z / KNEE) * KNEE_AT : KNEE_AT + ((z - KNEE) / (top - KNEE)) * (1 - KNEE_AT));
+const heightAt = (r: number, top: number) => (r <= KNEE_AT ? (r / KNEE_AT) * KNEE : KNEE + ((r - KNEE_AT) / (1 - KNEE_AT)) * (top - KNEE));
+
+// Smooth random numbers for the clouds' lumps, the same every time.
+const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function noise(x: number, y: number): number {
+  const i = Math.floor(x), j = Math.floor(y);
+  let f = x - i, g = y - j;
+  f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g);
+  return (hash(i, j) * (1 - f) + hash(i + 1, j) * f) * (1 - g) + (hash(i, j + 1) * (1 - f) + hash(i + 1, j + 1) * f) * g;
+}
+const lumps = (x: number, y: number) => noise(x, y) * 0.6 + noise(x * 2.1 + 5, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3 + 9) * 0.12;
+
+/** Between two values of a list, by position 0 to 1. */
+function at(list: readonly number[], p: number): number {
+  const x = Math.min(list.length - 1, Math.max(0, p * list.length - 0.5));
+  const i = Math.min(list.length - 2, Math.floor(x));
+  if (list.length < 2) return list[0] ?? 0;
+  return list[i]! * (1 - (x - i)) + list[i + 1]! * (x - i);
+}
+
+/** The sky with its clouds, painted small and stretched smoothly: `cover(x, z)` is the share of sky at a place along the bottom and a height. */
+function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: number, unitPx: number, cover: (x: number, z: number) => number): void {
+  const W = Math.max(2, Math.round(w / 1.5)), HH = Math.max(2, Math.round(h / 1.5));
+  const small = document.createElement('canvas');
+  small.width = W; small.height = HH;
+  const c = small.getContext('2d')!;
+  const img = c.createImageData(W, HH);
+  for (let j = 0; j < HH; j++) {
+    const r = 1 - (j + 0.5) / HH;
+    const z = heightAt(r, top);
+    // The night-blue sky of the board, lighter towards the ground.
+    const base = [22 + 24 * (1 - r), 31 + 34 * (1 - r), 43 + 41 * (1 - r)];
+    const high = Math.min(1, Math.max(0, (z - 5200) / 1800));
+    for (let i = 0; i < W; i++) {
+      const v = cover((i + 0.5) / W, z);
+      let a = 0, light = 0;
+      if (v > 0.02) {
+        const px = (i * 1.5) / unitPx, py = (j * 1.5) / unitPx;
+        const n = high > 0.5 ? lumps(px * 0.35, py * 2.4 + 40) : lumps(px, py * 1.3);
+        const need = 0.5 - 0.17 * Math.log(Math.min(0.999, v * 1.04) / Math.max(0.001, 1 - v * 1.04)) / 1.702;
+        a = Math.min(1, Math.max(0, (n - need) / 0.12 + 0.5)) * Math.min(1, v / 0.3) * (1 - 0.6 * high);
+        // Lighter where there is less cloud just above.
+        light = 0.62 + 0.38 * (1 - cover((i + 0.5) / W, Math.min(top, z + 500))) + 0.12 * (n - 0.5);
+      }
+      const o = (j * W + i) * 4;
+      for (let k = 0; k < 3; k++) img.data[o + k] = base[k]! * (1 - a) + [236, 240, 245][k]! * Math.min(1, light) * a;
+      img.data[o + 3] = 255;
+    }
+  }
+  c.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, w, h);
+}
+
+const FONT = 'Inter, system-ui, sans-serif';
+/** Words on the picture, with a dark halo so they read over cloud. */
+function words(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, weight = 600, size = 11): void {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(11,14,18,0.75)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(text, x, y);
+}
+function heightMarks(ctx: CanvasRenderingContext2D, w: number, h: number, top: number): void {
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (const z of MARKS) words(ctx, formatElevation(z), w - 6, h * (1 - riseOf(z, top)), 500);
+  ctx.textAlign = 'left';
+}
+
+function section(title: string): HTMLElement {
+  const card = el('div', 'card card-clouds');
+  const head = el('div', 'card-head');
+  head.append(el('span', 'card-title', title));
+  card.append(head);
+  return card;
+}
+
+export function renderCloudHeights(c: Of<'cloud-heights'>): HTMLElement {
+  const card = section(c.title);
+  const t0 = c.start.getTime(), span = c.end.getTime() - t0;
+  const canvas = canvasBox('cloud-canvas grid-canvas', 190, (ctx, w, h) => {
+    const last = c.steps[c.steps.length - 1];
+    paintSky(ctx, w, h, c.top, 20, (x, z) => {
+      const t = t0 + x * span;
+      // Between the two steps around this time; nothing before the first or after the last.
+      let k = -1;
+      while (k + 1 < c.steps.length && c.steps[k + 1]!.time.getTime() <= t) k++;
+      if (k < 0 || !last || t > last.time.getTime() + last.hours * 3_600_000) return 0;
+      const a = c.steps[k]!, b = c.steps[k + 1] ?? a;
+      const f = b === a ? 0 : (t - a.time.getTime()) / (b.time.getTime() - a.time.getTime());
+      return at(a.cover, z / c.top) * (1 - f) + at(b.cover, z / c.top) * f;
+    });
+    heightMarks(ctx, w, h, c.top);
+    if (c.pin !== null) {
+      const y = Math.round(h * (1 - riseOf(c.pin, c.top))) + 0.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.textBaseline = 'middle';
+      words(ctx, `Pin ${formatElevation(c.pin)}`, 8, y > h - 20 ? y - 10 : y + 11);
+    }
+    const x = ((c.cursor.getTime() - t0) / span) * w;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(Math.round(x) - 1, 0, 2, h);
+  });
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Clouds over the pin by height, through time');
+  card.append(canvas, axis(c.start, c.end, 0, 0));
+  return card;
+}
+
+export function renderCloudSide(c: Of<'cloud-side'>): HTMLElement {
+  const card = section(c.title);
+  const canvas = canvasBox('cloud-canvas', 220, (ctx, w, h) => {
+    paintSky(ctx, w, h, c.top, 22, (x, z) => {
+      const p = Math.min(c.columns.length - 1, Math.max(0, x * c.columns.length - 0.5));
+      const i = Math.floor(p), a = c.columns[i]!, b = c.columns[i + 1] ?? a;
+      return at(a, z / c.top) * (1 - (p - i)) + at(b, z / c.top) * (p - i);
+    });
+    if (c.ground) {
+      const g = c.ground;
+      const line = () => g.forEach((z, k) => { const x = (k / (g.length - 1)) * w, y = h * (1 - riseOf(Math.max(0, z), c.top)); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.beginPath(); line(); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+      ctx.fillStyle = '#1E2826';
+      ctx.fill();
+      ctx.beginPath(); line();
+      ctx.strokeStyle = 'rgba(214,224,234,0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    heightMarks(ctx, w, h, c.top);
+    ctx.textBaseline = 'middle';
+    for (const l of c.labels) {
+      ctx.font = `600 11px ${FONT}`;
+      const tw = Math.max(ctx.measureText(l.name).width, ctx.measureText(l.note).width);
+      const x = Math.min(w - tw - 64, Math.max(8, l.at * w - tw / 2)), y = Math.min(h - 22, Math.max(12, h * (1 - riseOf(l.height, c.top))));
+      words(ctx, l.name, x, y - 6);
+      words(ctx, l.note, x, y + 7, 500);
+    }
+    if (c.pin !== null) {
+      const y = h * (1 - riseOf(c.pin, c.top)) - 4;
+      ctx.beginPath(); ctx.arc(w / 2, y, 7, 0, 7); ctx.fillStyle = '#11151A'; ctx.fill();
+      ctx.beginPath(); ctx.arc(w / 2, y, 4.5, 0, 7); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+      words(ctx, 'Pin', w / 2 + 12, y);
+    }
+  });
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Clouds and ground from west to east through the pin');
+  const ends = el('div', 'cloud-ends');
+  ends.append(...c.ends.map((t) => el('span', '', t)));
+  card.append(canvas, ends);
+  return card;
+}
+
+/** A small picture of each kind's shape. */
+const SHAPE: Record<Of<'cloud-list'>['rows'][number]['form'], (x: number, z: number) => number> = {
+  streaks: (_x, z) => (z > 6600 && z < 8800 ? 0.55 : 0),
+  dapples: (x, z) => (z > 2600 && z < 4300 ? 0.55 + 0.4 * Math.sin(x * 22) : 0),
+  lumps: (x, z) => (z > 1300 && z < 3200 + 900 * Math.sin(x * 7) ? 0.95 : 0),
+  sheet: (_x, z) => (z > 2000 && z < 3900 ? 1 : 0),
+  tower: (x, z) => (z > 900 && z < 5600 && Math.abs(x - 0.5) < 0.2 + 0.1 * Math.sin(z / 600) ? 1 : 0),
+};
+
+export function renderCloudList(c: Of<'cloud-list'>): HTMLElement {
+  const card = section(c.title);
+  if (!c.rows.length) card.append(el('div', 'cloud-empty', c.empty));
+  for (const r of c.rows) {
+    const row = el('div', 'cloud-row');
+    const pic = canvasBox('', 40, (ctx, w, h) => paintSky(ctx, w, h, 10_000, 7, SHAPE[r.form]));
+    pic.setAttribute('aria-hidden', 'true');
+    const mid = el('div');
+    mid.append(el('span', 'cloud-name', r.name), el('span', 'cloud-high', r.heights));
+    const right = el('div');
+    right.append(el('span', 'cloud-cover', r.cover), el('span', 'cloud-thick', r.thickness));
+    row.append(pic, mid, right);
+    card.append(row);
+  }
+  return card;
+}

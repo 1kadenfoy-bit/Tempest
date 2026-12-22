@@ -281,13 +281,12 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
   await pickLayer(page, 'Wind');
   await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: 90_000 });
   type Running = { setRunning(on: boolean): void };
-  type Streaks = { tempestWind: Running & { frames: number; setVisible(on: boolean): void; setLook(l: object): void; map: { getLayer(id: string): { implementation: Running } } } };
+  type Streaks = { tempestWind: Running & { frames: number; setVisible(on: boolean): void; setLook(l: object): void } };
   const frames = () => page.evaluate(() => (window as unknown as Streaks).tempestWind.frames);
-  /** Stop or start the streaks and the clouds moving, so the two pictures differ only by the streaks (and no frame is drawn while they are taken). */
+  // Changed Dec 22, 2026 (Kaden: the clouds are the forecast's): the clouds no longer drift, so only the streaks are stopped. e2e/clouds.spec.ts checks the clouds on the ball.
+  /** Stop or start the streaks moving, so the two pictures differ only by the streaks (and no frame is drawn while they are taken). */
   const still = (on: boolean) => page.evaluate((stop) => {
-    const w = (window as unknown as Streaks).tempestWind;
-    w.setRunning(!stop);
-    w.map.getLayer('clouds').implementation.setRunning(!stop);
+    (window as unknown as Streaks).tempestWind.setRunning(!stop);
   }, on);
   /**
    * Shows or hides the streaks, and waits until the map has drawn a frame

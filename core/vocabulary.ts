@@ -53,7 +53,16 @@ export const WIND_LEVEL_VARIABLES: WindLevelVariable[] = [
 ];
 export const WIND_SURFACE_VARIABLES = ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'] as const;
 
-export type VariableName = keyof typeof VOCABULARY | ProfileVariable | WindLevelVariable;
+/**
+ * Pressure levels the clouds are read on (Dec 22, 2026): up to 200 hPa, about
+ * 12 km, where the highest cloud ends. Every model with height data carries
+ * most of them; one it lacks is left out.
+ */
+export const CLOUD_LEVELS = [1000, 950, 925, 900, 875, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200] as const;
+export type CloudLevel = (typeof CLOUD_LEVELS)[number];
+export type CloudVariable = `temperature_${CloudLevel}hPa` | `geopotential_height_${CloudLevel}hPa` | `relative_humidity_${CloudLevel}hPa`;
+
+export type VariableName = keyof typeof VOCABULARY | ProfileVariable | WindLevelVariable | CloudVariable;
 
 /** The label every value carries (architecture: data contract). */
 export interface ValueLabel {

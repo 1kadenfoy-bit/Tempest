@@ -48,10 +48,16 @@ the old wording moves to "Changed".
 11. (Dec 20) **IREQ and HSDA also show Standing, Walking and Active**: the clothing each needs (clo, with an outfit that gives it, and "What is clo?") in the cold, the sweat each loses (litres an hour) in the heat.
 12. (Dec 20) The feels-like under the big number and the chart's feels line follow the picked model. The map's feels-like colours stay the Simple model.
 13. (Dec 22) **A camera opens in the app.** Tapping a camera marker opens the normal camera window with a picture from the exact camera tapped, never a website. Each resort camera has its own marker.
+21. (Dec 22) **Cameras cover the same area as the weather stations**: North America and the Alps, every free camera that can be found.
 
 ## Lines on the map (Dec 22)
 
 20. (Dec 22) **The rain/snow line and the freezing line are like contour lines:** they stay where they are when zooming in and out, and they show on **every** layer while their map panel switch is on. The forecast behind them is read at fixed places about 25 km apart whatever the zoom, so close in a line can sit slightly off the edge of the map's finer colours.
+
+## Clouds (Dec 22)
+
+21. (Dec 22) **Clouds is a layer of its own, and a forecast:** it shows where the clouds are, what kind, how thick and how big, for the hour on the scrubber, in 2D and 3D. Its card has a bar chart like the other layers' (the share of the sky covered, split into low, middle and high, with the hours the pin is in cloud), the cloud heights through time, a side view through the pin and the list of clouds. The map panel's Clouds switch draws the same clouds over any layer.
+22. (Dec 22) **However cloudy it is, the ground can still be seen.** A See-through button beside the map fades the clouds to a faint veil with their edges drawn; another tap brings them back. It is remembered. Solid clouds always let a little of the ground through.
 
 ## Changed
 

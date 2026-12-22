@@ -36,8 +36,14 @@ export interface CameraSite {
   note: string;
   /** The source's credit line, as its licence asks. */
   attribution: string;
+  /** The source allows its picture on another page when a tap on the picture opens the camera's own page. */
+  pictureOpensSource?: boolean;
   views: CameraView[];
 }
+
+/** What a source's cameras mostly look at. The map gives room in this order: mountains are what the app is for. */
+export type CameraSetting = 'mountain' | 'road' | 'town';
+export const CAMERA_SETTINGS: readonly CameraSetting[] = ['mountain', 'road', 'town'];
 
 const DIRECTIONS: Record<string, string> = {
   N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest',

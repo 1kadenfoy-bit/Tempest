@@ -134,8 +134,9 @@ The free limits are shared by the app, the tests and every chat, so the app asks
 | What | Changes | The app asks |
 | --- | --- | --- |
 | Newest run of each model (`latest.json`) | At the times above | On opening; then only once a newer run could be complete; then every 10 min while on screen |
-| Point forecasts (pin, map nodes, saved areas) | With each run | Once per run and place; kept on the phone until the next run (`app/data/api-cache.ts`); a count of the free limit kept on the phone |
-| Map files (`.om` pieces) | Never, once written | Each piece once, kept in memory (32 MB of pieces; the size of up to 1,024 files, before Nov 27 only 64) |
+| Point forecasts (pin, map nodes, saved areas) | With each run | Once per run and place; kept on the phone until the next run (`app/data/api-cache.ts`); opening the layer menu asks for the view's temperature and wind before one is picked (Dec 22); a count of the free limit kept on the phone |
+| Map files (`.om` pieces) | Never, once written | Each piece once: kept in memory (32 MB of pieces; the size of up to 1,024 files, before Nov 27 only 64) and, since Dec 22, on the phone (200 MB at most, dropped 36 hours after last use: `render/openmeteo-starter/kept-blocks.ts`). Precipitation, zoom 7 and closer: the next 12 hours are read once the map has rested 1.5 s and finished loading, only within a minute of a touch, about 3 to 4 MB per new view, and not when the phone asks apps to save data (`app/weather/read-ahead.ts`) |
+| Terrain tiles, map letters and icons | Never, once published | Once each: the newest 1,500 stay on the phone (`tempest-seen-v1`, `public/sw.js`), apart from saved areas' own copies |
 | Radar frames (GeoMet) | Every 6 minutes | At most once every 6 minutes, only while radar is shown |
 | Radar at the pin | Final once issued | Once per frame and place; a failure once more after 3 s |
 | Observed precipitation (HRDPA) | Every 6 hours | Once per place and 6 hours; the last 16 places kept |
@@ -166,7 +167,7 @@ MapLibre GL JS draws everything. Base map, terrain and contours can all be free,
 | Satellite picture | [EOX Sentinel-2 cloudless](https://s2maps.eu) 2025, one cloud-free picture for the year | Read from EOX's own tile service (`tiles.maps.eox.at`) as the map needs it, on the Routes layer only (Kaden, Dec 22; until then the app carried a copy of BC, most of it about 100 m a pixel). The whole world to zoom 14, about 10 m a pixel, the most this source has. Mostly summer; no winter version. Needs the network (`app/map/satellite.ts`) |
 | Forest, treeline and alpine zones; glaciers | DataBC: biogeoclimatic zones (BEC) and Freshwater Atlas glaciers, public WFS at `openmaps.gov.bc.ca` | Built once by `tools/build-terrain-tiles.mjs` (Maps, Nov 26) into `terrain.pmtiles`; the app never calls the government server. Zones for the North Shore, Sea to Sky and Kootenay Pass only so far; glaciers for all of BC (outlines may be older than today's ice). Licence assumed Open Government Licence – BC, credit "Province of British Columbia" (not confirmed: the catalogue was blocked from the build machine) |
 | Ground and glaciers outside BC (since Dec 4) | The base map's own land cover (zoom 0 to 7) and OpenStreetMap land use: forest, grass and fields, wetland, sand, bare rock, built-up land, water, and OpenStreetMap's glacier outlines (`app/map/osm-glaciers.ts`) | Glaciers from OpenStreetMap are drawn only where their middle lies outside BC (BC's simplified outline, about 20 km), so inside BC the Freshwater Atlas outlines stay the only glaciers (Maps rule 15). The BC zones (forest, parkland, alpine) exist only in BC (Maps rule 7). The land cover calls deserts and bare mountains alike "barren", drawn as bare rock |
-| Cloud cover | Open-Meteo, the existing point forecast and map files (Data, Nov 22) | Total, low, mid and high cover in % at a place from all four models (HRDPS, RDPS, GDPS, ECMWF). Over a map view, HRDPS, RDPS and GDPS give total cover only; ECMWF gives all four. No model gives cloud base or top, and the map files hold no pressure-level cloud cover, so cloud height comes from the three layers (their edges, about 2 km and 6 km, still to confirm). Variable names `cloud_cover`, `cloud_cover_low`, `_mid`, `_high` |
+| Cloud cover | Open-Meteo, the existing point forecast and map files (Data, Nov 22) | Total, low, mid and high cover in % at a place from all four models (HRDPS, RDPS, GDPS, ECMWF). Over a map view, HRDPS, RDPS and GDPS give total cover only; ECMWF gives all four. No model gives cloud base or top; the Clouds layer works them out from humidity by height ("Clouds", below). Variable names `cloud_cover`, `cloud_cover_low`, `_mid`, `_high` |
 | Better Canadian elevation | [NRCan MRDEM-30 and HRDEM](https://geo.ca/initiatives/national-elevation-data-strategy/) | MRDEM is 30 m nationwide; HRDEM is 1 to 2 m lidar where flown |
 
 In BC, Mapterhorn's detailed zooms are mostly the 30 m model stretched, with lidar in few places, according to [one developer's testing on Vancouver Island](https://github.com/TecnaGamer/BeamNG.Earth/pull/206). Fine for hillshade and contours; it matters for slope shading.
@@ -399,6 +400,14 @@ Checked Nov 18, 2026 (used by the Air quality layer: `adapters/eccc-geomet/raqdp
 
 - **`shortwave_radiation` and `cloud_cover` at the pin** (`adapters/openmeteo-maps/sky.ts`, `app/data/pin-sky.ts`), for the feels-like's Sky part (UTCI, IREQ, HSDA). Every model's map files list both (checked Dec 20, 2026 in `latest.json`: HRDPS, HRDPS West, RDPS, GDPS, ECMWF IFS, HRRR, GFS). Asked from the point service, one request per model on the pin's time line, only while a model that uses the sky is picked; where the service does not answer, the map files for the next 48 h (one file per hour, slow). `shortwave_radiation` is the mean over the hour before each step. Not in saved areas yet: offline, Sky shows a dash.
 
+### Clouds (Dec 22, 2026)
+
+- **Humidity by height** (`adapters/openmeteo-maps/cloud-air.ts`): `relative_humidity_<hPa>` on 19 levels from 1000 to 200 hPa, `temperature_<hPa>` on 9 and `geopotential_height_<hPa>` on 6. In `latest.json` of HRDPS, RDPS, GDPS (its upper-level files), HRRR, RRFS and GFS 0.25° (checked Dec 22, 2026). A model without them says so and draws no clouds.
+- **The map** reads one map file per hour shown (about 2 MB close in). Far out, where whole continents are read, 8 of the 34 variables with standard heights. **The pin** is one point-service request per model on its time line (34 variables, so 4 calls against the free limit). The upper levels' names in the point service are the documented ones, but the free daily limit was used up on Dec 22 when they were to be tried live: where it does not answer, the map files are read, every third hour for two days.
+- **Method** (`core/clouds/clouds.ts`): humidity over ice when cold (from −5 °C, fully by −25 °C); share covered = 1 − √((100 − RH) / 30), cloud where it is 0.3 or more; base and top where the line between levels crosses that.
+- **Checked against airports** (METARs, 24 stations, 8 times, Dec 21 and 22, HRDPS): a ceiling below 3,700 m, yes or no, right 112 of 140 times (HRDPS's own total cover: 81); base off by about 550 to 800 m. Tops and thickness are not checked. The 70 % threshold was tuned on the same days.
+- Not in saved areas: offline, the layer says it needs a connection.
+
 ### Sun and UV (Dec 12, 2026)
 
 Checked Dec 12, 2026 against the point service at North Vancouver and each model's `latest.json` in the map files.
@@ -442,9 +451,35 @@ Checked Nov 17, 2026 (used by `adapters/eccc-alerts/`):
 | Fire bans | BC Wildfire map layer | [Provincial prohibition boundaries, updated daily](https://www2.gov.bc.ca/gov/content/safety/wildfire-status/about-bcws/disclaimer); no municipal bans; no downloadable dataset confirmed |
 | Highway closures and events | [DriveBC Open511 API](https://api.open511.gov.bc.ca/help) | Provincial highway events, no key, BC licence; 50 events by default |
 | Highway webcams | [BC HighwayCams](https://catalogue.data.gov.bc.ca/dataset/bc-highway-cams) | In the app since Dec 22, 2026 (`adapters/drivebc-cameras/`): 1,045 views at 487 places, Open Government Licence – BC, list read by the app (CORS `*`), pictures from www.drivebc.ca |
-| Ski resort cameras | Each resort's camera page | In the app since Dec 22, 2026 (`adapters/resort-cameras/`): 16 BC resorts, stills from the resorts' pages and video services, checked that day. Not open data: shown from the resort's address, never stored, credited and linked. Places are approximate (the lodge, lift or peak a camera is named for). Seymour's and Cypress's are YouTube's live stills: a restarted stream needs its new id. Not in: Apex (refuses the check), Whitewater, Hudson Bay Mountain, Shames |
+| Ski resort cameras | Each resort's camera page | In the app since Dec 22, 2026 (`adapters/resort-cameras/`): 16 BC resorts and 4 in Alberta (Lake Louise, Banff Sunshine, Nakiska, Castle Mountain), stills from the resorts' pages and video services, checked that day. Not open data: shown from the resort's address, never stored, credited and linked. Places are approximate (the lodge, lift or peak a camera is named for). Seymour's and Cypress's are YouTube's live stills: a restarted stream needs its new id. Not in: Apex (refuses the check), Whitewater, Hudson Bay Mountain, Shames, Norquay (its pictures stood still), Marmot Basin (shows none) |
+| Cameras outside BC | The camera helper, `tools/cameras/relay.mjs` | In the app since Dec 22, 2026 (`adapters/camera-relay/`): about 14,400 places. See "Cameras outside BC" below |
 | Hotspots and fires outside BC | CWFIS | Last-24-hour hotspots as a feature layer |
 | Park and trail closures | [BC Parks advisories](https://bcparks.ca/active-advisories/); [Recreation Sites and Trails alerts](https://www2.gov.bc.ca/gov/content/sports-culture/recreation/camping-hiking/sites-trails/alerts) | Advisories endpoint likely but not confirmed; rec-sites alerts are a web page only |
+
+**Cameras outside BC** (Dec 22, 2026, Kaden: "They should cover the same area as weather stations. Find all the cameras you can that are available!"). The station helper's GitHub job copies each source's list of cameras once a day to the branch `station-data`, in 5° cells; each picture loads from its source when it is opened, and is never copied or stored. A source that fails keeps its last list. All of these gave current pictures without a key that day:
+
+| Source | Places | What it says about use |
+| --- | --- | --- |
+| Caltrans, California highways | 3,285 | "There is no charge for the use of this data" |
+| ALERTCalifornia, fire-watch cameras on peaks | 768 | Public use with the credit "ALERTCalifornia \| UC San Diego", its bar left on the picture; places from Cal OES's public layer |
+| WSDOT, Washington highways | 1,423 | Public layer "for low volume use": read once a day for everyone |
+| ODOT TripCheck, Oregon highways | 1,047 | © ODOT; Oregon Emergency Management's public layer |
+| Iowa DOT | 761 | CC BY 4.0 |
+| TRIMARC, Kentucky | 238 | Kentucky Transportation Cabinet's public layer, no warranty |
+| Louisiana DOTD | 324 | Public layer of the state's emergency office |
+| Florida, FL511 | 3,607 | Public layer of the Division of Emergency Management |
+| Lake County, Illinois | 478 | CC BY-SA 2.0 (Illinois DOT's layer) |
+| King County, Washington | 92 | The county's public layer |
+| City of Austin | 616 | City open data, for information only |
+| City of Toronto | 334 | Open Government Licence – Toronto |
+| City of Calgary | 219 | Open Government Licence – City of Calgary |
+| USGS river cameras | 849 | Public domain; only those with a picture from the past two days |
+| NOAA buoy cameras | 53 | Public domain |
+| US national parks' air quality cameras | 22 | Public domain |
+| foto-webcam.eu, the Alps | 310 | A tap on the picture must open the camera's page, the source named and linked, nothing cut or stretched |
+| Webcams de México | 13 | No terms found, not open data: treated like the resorts. Most of its 93 cameras have stood still for months; places are approximate |
+
+Not in: the road cameras of Alberta, Ontario, Manitoba, New Brunswick, Nova Scotia, PEI, Newfoundland and Labrador, Yukon, Alaska, Idaho, New York, Wisconsin, Georgia and Nevada (each 511 service needs a free key of its own); Quebec (its pictures refuse automated checks); Ottawa (needs a registered key, and asks that apps load its pictures through their own server); the FAA's airport cameras (need its permission); Maryland and Delaware (video only). Many cities' and states' lists were not found or had no pictures.
 
 ## Trails and touring routes
 

@@ -26,6 +26,7 @@ import { source as geosphere } from '../../adapters/geosphere-tawes/tawes';
 import { sources as relayed } from '../../adapters/station-relay/relay';
 import { source as drivebcCameras } from '../../adapters/drivebc-cameras/drivebc';
 import { source as resortCameras } from '../../adapters/resort-cameras/resorts';
+import { sources as copiedCameras } from '../../adapters/camera-relay/relay';
 import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
@@ -85,6 +86,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(geosphere),
     adapter(drivebcCameras),
     adapter(resortCameras),
+    ...copiedCameras.map(adapter),
     adapter(avalancheCanada),
     adapter(avalancheMin),
     adapter(avalancheMcr),

@@ -2,34 +2,42 @@
 // over every condition layer. Tap one for its newest pictures. Not a layer: a
 // switch in the map panel, beside the weather stations.
 //
-// The list of cameras is asked for once a day, and only where its source's
-// area reaches the screen; a picture is asked for only when its camera is
-// opened. The ski resorts' cameras (adapters/resort-cameras) are a fixed list,
-// a marker for each. Markers never cover each other: the resorts win the room,
-// the highest cameras first, then the highway's highest (the passes), and more
-// appear on zooming in. A moved map keeps the markers it has. Online only: without signal (or with "Saved data only") they go.
+// Three lists: BC's highway cameras (adapters/drivebc-cameras), the ski
+// resorts' (adapters/resort-cameras, fixed, a marker for each) and everywhere
+// else's, copied by the camera helper in 5° cells (adapters/camera-relay). Each
+// is asked for once a day, and only where its area reaches the screen; a
+// picture is asked for only when its camera is opened. Markers never cover each
+// other: the mountains' cameras win the room, then the highways', then the
+// towns' and rivers', the highest first in each, and more appear on zooming in.
+// A moved map keeps the markers it has. Online only: without signal (or with
+// "Saved data only") they go.
 import './cameras.css';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
-import type { CameraSite } from '../../core/cameras/cameras';
+import { CAMERA_SETTINGS, type CameraSetting, type CameraSite } from '../../core/cameras/cameras';
 import { inBox, spread, type Box } from '../../core/stations/stations';
 import { boxOfBounds, touches } from '../../core/sources/area';
 import { formatElevation } from '../../core/units/format';
 import * as drivebc from '../../adapters/drivebc-cameras/drivebc';
-import { RESORT_CAMERAS } from '../../adapters/resort-cameras/resorts';
+import { cellKeys } from '../../adapters/station-relay/relay';
+import * as relay from '../../adapters/camera-relay/relay';
+import { RESORT_CAMERAS, source as resorts } from '../../adapters/resort-cameras/resorts';
 import { openPanel } from '../shell/panel';
 import { icons } from '../shell/icons';
 import { cameraPanelBody } from './camera-panel';
 
 const LIST_TTL = 24 * 3_600_000;
 const DEBOUNCE_MS = 200;
-/** Below this zoom BC is too small for its cameras to mean anything. */
+/** Below this zoom a province is too small for its cameras to mean anything. */
 export const MIN_ZOOM = 5.5;
 /** Markers stand at least this far apart on screen, and there are at most this many. */
 const GAP_PX = 40;
 const MAX_SHOWN = 80;
 /** The badge stands this far above its place. */
 const LIFT_PX = 16;
+
+const settingOf = (s: CameraSite): CameraSetting =>
+  s.sourceId === resorts.id ? 'mountain' : s.sourceId === drivebc.source.id ? 'road' : relay.settingOf(s.sourceId);
 
 export interface CamerasOptions {
   enabled: boolean;
@@ -43,19 +51,27 @@ export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
   let enabled = opts.enabled;
   let timer = 0;
   let generation = 0;
-  let list: { at: number; sites: Promise<CameraSite[]> } | null = null;
+  const lists = new Map<string, { at: number; list: Promise<unknown> }>();
   const shown = new Map<string, Marker>();
 
   const status = (s: string) => { document.body.dataset.cameras = s; };
   status(enabled ? 'loading' : 'off');
 
-  function sites(): Promise<CameraSite[]> {
-    if (list && Date.now() - list.at < LIST_TTL) return list.sites;
-    const asked = drivebc.fetchCameras(fetchFn);
-    list = { at: Date.now(), sites: asked };
-    // Out of reach just now: asked again the next time the map moves.
-    asked.catch(() => { list = null; });
-    return asked;
+  /** A list, asked for once a day. Out of reach just now: asked again the next time the map moves. */
+  function daily<T>(key: string, ask: () => Promise<T>): Promise<T> {
+    const had = lists.get(key);
+    if (had && Date.now() - had.at < LIST_TTL) return had.list as Promise<T>;
+    const list = ask();
+    lists.set(key, { at: Date.now(), list });
+    list.catch(() => { if (lists.get(key)?.list === list) lists.delete(key); });
+    return list;
+  }
+
+  async function copied(screen: Box): Promise<CameraSite[]> {
+    const there = await daily('index', () => relay.fetchIndex(fetchFn));
+    const cells = cellKeys(screen).filter((k) => there.has(k));
+    // A part that cannot be reached leaves the other parts' cameras.
+    return (await Promise.all(cells.map((k) => daily(k, () => relay.fetchCell(k, fetchFn)).catch(() => [])))).flat();
   }
 
   function clear() {
@@ -92,19 +108,25 @@ export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
     if (!enabled) { clear(); status('off'); return; }
     if (!navigator.onLine || opts.savedOnly()) { clear(); status('offline'); return; }
     if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
-    if (!touches(drivebc.source.area, boxOfBounds(map.getBounds()))) { clear(); status('outside'); return; }
-    status('loading');
-    // The resorts are a fixed list: they show even when DriveBC cannot be reached.
-    let all: CameraSite[] = [], failed = false;
-    try { all = await sites(); } catch { failed = true; }
-    if (mine !== generation) return;
     const b = map.getBounds();
+    const screen = boxOfBounds(b);
+    // Each list by itself: one that cannot be reached leaves the others' markers.
+    const asks: Promise<readonly CameraSite[]>[] = [];
+    if (touches(resorts.area, screen)) asks.push(Promise.resolve(RESORT_CAMERAS));
+    if (touches(drivebc.source.area, screen)) asks.push(daily('drivebc', () => drivebc.fetchCameras(fetchFn)));
     const box: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    if (relay.sources.some((s) => touches(s.area, screen))) asks.push(copied(box));
+    if (!asks.length) { clear(); status('outside'); return; }
+    status('loading');
+    const answers = await Promise.allSettled(asks);
+    if (mine !== generation) return;
+    const failed = answers.some((a) => a.status === 'rejected');
+    const all = answers.flatMap((a) => (a.status === 'fulfilled' ? a.value : [])).filter((s) => inBox(s, box));
     const project = (s: { lat: number; lon: number }) => map.project([s.lon, s.lat]);
-    const pick = (from: readonly CameraSite[], taken: readonly CameraSite[]) =>
-      spread(from.filter((s) => inBox(s, box)), taken, project, GAP_PX, MAX_SHOWN, (s) => shown.has(s.id));
-    const resorts = pick(RESORT_CAMERAS, []);
-    const picked = [...resorts, ...pick(all, resorts)];
+    const picked: CameraSite[] = [];
+    for (const setting of CAMERA_SETTINGS) {
+      picked.push(...spread(all.filter((s) => settingOf(s) === setting), picked, project, GAP_PX, MAX_SHOWN - picked.length, (s) => shown.has(s.id)));
+    }
     const keep = new Set(picked.map((s) => s.id));
     for (const [id, m] of shown) if (!keep.has(id)) { m.remove(); shown.delete(id); }
     for (const s of picked) if (!shown.has(s.id)) add(s);

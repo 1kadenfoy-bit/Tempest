@@ -1,50 +1,32 @@
-// The animated effects, ready to join the app's map (Effects section).
+// The animated wind, ready to join the app's map (Effects section).
 //
-// app/main.ts calls `setupEffects` once, in the map's `load` handler in
-// app/main.ts, and connects the map panel's Clouds switch and the Wind layer to
-// `setOn`. Both effects start off and cost nothing while off: a hidden layer
-// draws nothing, moves nothing and asks the map for no frames. On, they keep
-// the map redrawing (the clouds drift and change, the streaks move), so the
-// map is never idle while one is on; the switches default to off for that
-// reason, and the browser tests that wait for idle run with them off.
+// app/main.ts calls `setupEffects` once, in the map's `load` handler, and
+// connects the Wind layer to `setOn`. The streaks start off and cost nothing
+// while off: a hidden layer draws nothing, moves nothing and asks the map for
+// no frames. On, they keep the map redrawing, so the map is never idle then.
 //
-// The wind streaks follow the forecast (Nov 27): `setForecastWind` takes the
-// wind layer's own wind at the terrain over the view, so each streak moves in
-// the direction and at the speed the forecast gives where it is, for the hour
-// on the scrubber. Before the first forecast arrives the streaks wait (no
-// made-up wind is shown). Their look comes from app/effects/wind-look.ts, and
-// grows with the zoom. The clouds are still a stand-in: `setCloudWeather`
-// takes plain numbers (cloud cover as a share of the sky, base heights in
-// metres), so the forecast only has to call it once cloud cover is available.
+// The streaks follow the forecast (Nov 27): `setForecastWind` takes the wind
+// layer's own wind at the terrain over the view, so each streak moves in the
+// direction and at the speed the forecast gives where it is, for the hour on
+// the scrubber. Before the first forecast arrives the streaks wait (no made-up
+// wind is shown). Their look comes from app/effects/wind-look.ts, and grows
+// with the zoom.
+//
+// The clouds are the Clouds layer's (app/clouds, Dec 22 2026).
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { CloudLayer, type CloudSheet } from '../../render/effects/cloud-layer';
 import { WindParticlesLayer } from '../../render/effects/wind-particles-layer';
 import { shapeWind } from './shape-wind';
 import type { MercatorWind } from '../map/wind-field';
 import { PX_PER_KMH, WIND_LOOK, zoomScale } from './wind-look';
 import { TERRAIN_3D_SOURCE } from '../map/terrain';
 
-export type EffectId = 'clouds' | 'wind';
-
-export interface CloudWeather {
-  low: CloudSheet;
-  mid: CloudSheet;
-  high: CloudSheet;
-}
-
-export interface WindWeather {
-  /** Direction the wind blows FROM, degrees clockwise from north. */
-  fromDeg: number;
-  speedKmh: number;
-}
+export type EffectId = 'wind';
 
 export interface Effects {
-  /** Turn an effect on or off. */
+  /** Turn the streaks on or off. */
   setOn(id: EffectId, on: boolean): void;
   isOn(id: EffectId): boolean;
-  setCloudWeather(w: CloudWeather): void;
-  setWindWeather(w: WindWeather): void;
-  /** The forecast's wind over the view, for the streaks (and the clouds' drift). */
+  /** The forecast's wind over the view, for the streaks. */
   setForecastWind(w: MercatorWind): void;
 }
 
@@ -60,22 +42,13 @@ function sampler(w: MercatorWind) {
   };
 }
 
-/** What shows until the forecast is connected: the look Kaden chose on the test page. */
-const STAND_IN_CLOUDS: CloudWeather = {
-  low: { cover: 0.4, baseM: 1200 },
-  mid: { cover: 0.3, baseM: 3500 },
-  high: { cover: 0.5, baseM: 8000 },
-};
-
 /**
- * Add both effects to the map, hidden. `beforeId` is the layer they draw under
- * (the first label), so labels stay on top. Clouds are added first, so the
- * streaks draw over them.
+ * Add the streaks to the map, hidden. `beforeId` is the layer they draw under
+ * (the first label), so labels stay on top.
  */
 export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Effects {
   const wind = new WindParticlesLayer();
-  const clouds = new CloudLayer();
-  const on: Record<EffectId, boolean> = { clouds: false, wind: false };
+  const on: Record<EffectId, boolean> = { wind: false };
 
   // The forecast wind, shaped by the hills and gusts (app/effects/wind-look.ts).
   let forecast: MercatorWind | null = null;
@@ -102,16 +75,6 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
   const syncWind = () => wind.setVisible(on.wind && forecast !== null);
   wind.setVisible(false);
 
-  clouds.setVisible(false);
-  const setCloudWeather = (w: CloudWeather) => {
-    clouds.setSheet('low', w.low);
-    clouds.setSheet('mid', w.mid);
-    clouds.setSheet('high', w.high);
-  };
-  setCloudWeather(STAND_IN_CLOUDS);
-  clouds.setWind({ fromDeg: 280, speedKmh: 36 });
-
-  map.addLayer(clouds, beforeId);
   map.addLayer(wind, beforeId);
   // The browser tests read the streaks' frame rate here.
   (window as unknown as { tempestWind: WindParticlesLayer }).tempestWind = wind;
@@ -139,22 +102,14 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
   return {
     setOn(id, value) {
       on[id] = value;
-      if (id === 'clouds') clouds.setVisible(value);
-      else {
-        syncWind();
-        if (value) wind.refreshGround();
-      }
+      syncWind();
+      if (value) wind.refreshGround();
     },
     isOn: (id) => on[id],
-    setCloudWeather,
-    setWindWeather(w) {
-      clouds.setWind(w);
-    },
     setForecastWind(w) {
       const first = forecast === null;
       forecast = w;
       base = sampler(w);
-      clouds.setWind({ fromDeg: w.meanFromDeg, speedKmh: w.meanKmh });
       if (first) syncWind();
     },
   };

@@ -33,6 +33,7 @@ export const onlineOnly = (l: LayerSlots): string | undefined =>
   l.id === radar.id && !radarSource.offline ? 'Its source does not allow saving'
   : l.id === 'avalanche' ? 'The latest bulletins are kept automatically'
   : l.id === airQuality.id ? 'Not to be copied in bulk; the latest fires are kept automatically'
+  : l.id === 'clouds' ? 'The clouds need a connection'
   : l === sun ? 'The UV needs a connection; sun and moon times work anywhere'
   : undefined;
 export async function registerSavedAreas() {

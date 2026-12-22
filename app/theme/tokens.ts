@@ -1,5 +1,6 @@
 // Turns design/tokens.json into CSS variables. The only place tokens are read
 // for the interface; components use var(--name).
+import { CLOUD_COLORS } from '../../core/clouds/clouds';
 import tokens from '../../design/tokens.json';
 
 type ColorToken = { dark?: string; darkAlpha?: number; light?: string; lightAlpha?: number };
@@ -54,6 +55,8 @@ export function tokenCss(theme: Theme = 'dark'): string {
     ramps[id] = id === 'summary' ? `conic-gradient(from 200deg, ${stops.join(', ')})` : `linear-gradient(135deg, ${stops.join(', ')})`;
   }
   for (const [id, g] of Object.entries(ramps)) lines.push(`--layer-${id}: ${g};`);
+  // Clouds came after the tokens' chips (Kaden, Dec 22 2026): its card's own low and high cloud colours.
+  lines.push(`--layer-clouds: linear-gradient(135deg, ${CLOUD_COLORS.high}, ${CLOUD_COLORS.low});`);
   lines.push(`--layer-neutral: linear-gradient(135deg, var(--stroke-strong), var(--fill-control));`);
   lines.push(`--font-display: ${tokens.font.display};`, `--font-body: ${tokens.font.body};`);
   for (const [name, t] of Object.entries(tokens.type)) {

@@ -15,13 +15,14 @@ The exact list is `weather` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| The layers: precipitation, temperature, wind, radar, and new ones (cloud, sun, snow…) | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
+| The clouds: working them out from the air (`core/clouds/`), wiring (`app/clouds/`), the card (`layers/clouds/`, pictures in `app/shell/cards-clouds.ts`), the drawing on the map (`render/effects/cloud-volume-layer.ts`) | as named |
+| The layers: precipitation, temperature, wind, radar, and new ones (snow…) | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/map/image-frames.ts`, `adapters/eccc-radar/` |
 | The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`; every fill draws its boxes through `surface.ts`: flat, into a 3D terrain tile, or on the globe); WebGL helpers shared with Effects in `render/webgl.ts` and, for the globe, `render/globe.ts` |
 | Lines and wind on the terrain | `app/map/freezing-line.ts`, `app/map/wind-field.ts`; rain or snow at real height (the lines, In view's temperatures, the snow share) is worked out in a worker since Dec 11 (`app/weather/lines.ts` hands it over, `lines-worker.ts`, `lines-pack.ts`; Performance fix 2). `app/weather/lines-worker.test.ts` keeps the code from before the fix and checks the worker gives the same numbers: change both together. The two lines on the map are drawn from their own fixed grid and worker (`app/weather/steady-lines.ts`, Dec 22), on every layer |
 | Weather maths | `core/temperature/`, `core/wind/`, `core/precip/`, `core/elevation/`, `core/color/` |
-| Cameras (Dec 22): a map panel switch, a marker per place, its newest pictures on a tap; highway and ski resort cameras | `app/cameras/`, `core/cameras/`, `adapters/drivebc-cameras/`, `adapters/resort-cameras/` |
+| Cameras (Dec 22): a map panel switch, a marker per place, its newest pictures on a tap; highway, ski resort, mountain and city cameras, the lists outside BC copied daily by the helper | `app/cameras/`, `core/cameras/`, `adapters/drivebc-cameras/`, `adapters/resort-cameras/`, `adapters/camera-relay/`, `tools/cameras/` |
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/`, `adapters/nws-stations/`, `adapters/usda-snotel/`, `adapters/geosphere-tawes/`, `adapters/station-relay/`; the station helper: `tools/stations/`, `.github/workflows/stations.yml` |
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
 | Sun (Dec 12): the UV fill and the pin's UV from GFS's map files, sun and moon times worked out on the phone; corrected UV for height and snow (Dec 13, `core/sun/correction.ts`, snow depth from HRDPS then GFS) | `app/sun/`, `layers/sun/`, `core/sun/`, `adapters/openmeteo-maps/uv.ts` (Data area) |
@@ -93,9 +94,7 @@ where it is not asked. Safety data inside its area is unchanged.
 
 ## Ideas waiting
 
-- **Cloud layer.** The cloud cover variables exist (`cloud_cover`, and low,
-  mid and high, in `core/vocabulary.ts`; the Effects clouds use them). The
-  layer waits for a design.
+- **Clouds layer next steps:** a recorded set holding the humidity by height, so the browser tests can check the map's clouds from the files; clouds in saved areas; tops and thickness checked against measurements (only the ceiling has been, see `docs/05-data-sources.md`, "Clouds").
 - **A new-snow totals map.** (Sun and UV: built Dec 12.)
 - **Sun layer next steps:** a recorded set holding GFS's UV files, so the browser tests can check the UV fill; a "sun over the ridge" time from the terrain; saving the UV in saved areas.
 - **Colour scheme options** for Kaden to compare, from the same recorded day.
