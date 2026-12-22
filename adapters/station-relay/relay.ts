@@ -33,7 +33,7 @@ import { newest } from '../../core/stations/stations';
 import type { SourceEntry } from '../../core/sources/catalogue';
 import { source as airports } from './airports';
 import { titleCase } from '../eccc-swob/swob';
-import { ALBERTA, BC, SWITZERLAND } from '../../core/sources/areas';
+import { ALBERTA, ATLANTIC, BC, MANITOBA, ONTARIO, SWITZERLAND } from '../../core/sources/areas';
 
 export const BASE = 'https://raw.githubusercontent.com/1kadenfoy-bit/Tempest/station-data';
 const CELL_DEG = 5;
@@ -68,10 +68,10 @@ export const sources: readonly RelaySource[] = [
     attribution: 'Observational data provided by the Government of British Columbia: Ministry of Transportation and Infrastructure (BC-TRAN)', link: DATAMART,
   },
   {
-    ...shared, id: 'bc-other', name: 'Rio Tinto and Capital Regional District stations', publisher: 'the station helper', area: BC,
-    provides: 'Measured weather around the Nechako reservoir and Greater Victoria',
+    ...shared, id: 'bc-other', name: 'Rio Tinto, Capital Regional District, Metro Vancouver and BC air quality stations', publisher: 'the station helper', area: BC,
+    provides: 'Measured weather around the Nechako reservoir, Greater Victoria and Metro Vancouver, and at BC’s air quality stations',
     variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'snow depth', 'humidity'],
-    licence: PARTNER_LICENCE, attribution: 'Observational data provided by Rio Tinto Inc. and the Capital Regional District (CRD)', link: DATAMART,
+    licence: PARTNER_LICENCE, attribution: 'Observational data provided by Rio Tinto Inc., the Capital Regional District (CRD), Metro Vancouver Regional District (BC-MVRD) and the Government of British Columbia: Ministry of Environment (BC-ENV)', link: DATAMART,
   },
   {
     ...shared, id: 'alberta', name: 'Alberta wildfire and agriculture stations', publisher: 'the station helper', area: ALBERTA,
@@ -79,6 +79,41 @@ export const sources: readonly RelaySource[] = [
     variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity'],
     licence: PARTNER_LICENCE,
     attribution: 'Observational data provided by the Government of Alberta: Forestry and Parks (AB-MFP), Agriculture and Irrigation (AB-MAI)', link: DATAMART,
+  },
+  {
+    ...shared, id: 'bc-fire', name: 'BC wildfire weather stations', publisher: 'the station helper', area: BC,
+    provides: 'Measured temperature, wind and precipitation at BC’s wildfire weather stations',
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity'],
+    licence: PARTNER_LICENCE,
+    attribution: 'Observational data provided by the Government of British Columbia: Ministry of Forests (BC-FOR)', link: DATAMART,
+  },
+  {
+    ...shared, id: 'on-highways', name: 'Ontario highway weather stations', publisher: 'the station helper', area: ONTARIO,
+    provides: 'Measured temperature, wind and precipitation beside Ontario’s highways',
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity', 'visibility'],
+    licence: PARTNER_LICENCE,
+    attribution: 'Observational data provided by the Government of Ontario: Ministry of Transportation (ON-MTO)', link: DATAMART,
+  },
+  {
+    ...shared, id: 'on-conservation', name: 'Ontario river and conservation stations', publisher: 'the station helper', area: ONTARIO,
+    provides: 'Measured precipitation, and some temperatures, along Ontario’s rivers and around Toronto',
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity'],
+    licence: PARTNER_LICENCE,
+    attribution: 'Observational data provided by the Toronto and Region Conservation Authority (TRCA) and the Government of Ontario: Ministry of Natural Resources and Forestry (ON-MNRF)', link: DATAMART,
+  },
+  {
+    ...shared, id: 'manitoba', name: 'Manitoba agriculture and wildfire stations', publisher: 'the station helper', area: MANITOBA,
+    provides: 'Measured temperature, wind and precipitation at Manitoba’s farm and wildfire stations',
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity'],
+    licence: PARTNER_LICENCE,
+    attribution: 'Observational data provided by the Government of Manitoba: Agriculture (MB-Ag), wildfire service (MB-NRIF)', link: DATAMART,
+  },
+  {
+    ...shared, id: 'atlantic', name: 'Atlantic Canada road, wildfire and river stations', publisher: 'the station helper', area: ATLANTIC,
+    provides: 'Measured weather beside highways in New Brunswick, Nova Scotia and PEI, at New Brunswick’s wildfire stations and on Newfoundland and Labrador’s rivers',
+    variables: ['air temperature', 'wind', 'gusts', 'precipitation', 'humidity', 'snow depth'],
+    licence: PARTNER_LICENCE,
+    attribution: 'Observational data provided by the governments of New Brunswick, Nova Scotia, Prince Edward Island, and Newfoundland and Labrador', link: DATAMART,
   },
   {
     ...shared, id: 'slf', name: 'SLF avalanche stations (IMIS)', publisher: 'the station helper', area: SWITZERLAND,

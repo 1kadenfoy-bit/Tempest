@@ -274,3 +274,22 @@ test('more station networks: when the helper cannot be reached, Canada\u2019s st
   await expect(page.locator('[data-station="avcan-weather:11"]')).toBeVisible({ timeout: 30_000 });
   expect(await page.locator('.station-marker').count()).toBeGreaterThan(5);
 });
+
+// Kaden, Dec 22 2026, in Ontario: "there are none within a large radius". Zoomed out, the stations went.
+test('weather stations zoomed out: still there, thinned so they do not cover each other, and asked by larger boxes', async ({ page, context }) => {
+  const asked = await stub(context);
+  await started(page);
+  await switchOn(page);
+  await expect.poll(() => page.locator('.station-marker').count(), { timeout: 30_000 }).toBeGreaterThan(5);
+  asked.length = 0;
+  await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.9], zoom: 6.5 }));
+  await expect.poll(() => asked.some((u) => u.includes('bbox')), { timeout: 30_000 }).toBe(true);
+  await expect(page.locator('body')).toHaveAttribute('data-stations', /^\d+$/, { timeout: 30_000 });
+  const boxes = asked.filter((u) => u.includes('bbox')).map((u) => new URL(u).searchParams.get('bbox')!.split(',').map(Number));
+  expect(boxes.every(([w, s, e, n]) => e! - w! === 5 && n! - s! === 5)).toBe(true);
+  // Avalanche Canada answers one station at a time: not asked for a view this wide.
+  expect(asked.some((u) => u.includes('weather.prod.avalanche.ca'))).toBe(false);
+  const spots = await page.locator('.station-marker').evaluateAll((els) => els.map((el) => { const r = el.querySelector('.station-dot')!.getBoundingClientRect(); return [r.x, r.y] as const; }));
+  expect(spots.length).toBeGreaterThan(1);
+  for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(38);
+});

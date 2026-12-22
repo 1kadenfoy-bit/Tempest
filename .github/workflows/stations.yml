@@ -36,7 +36,7 @@ jobs:
       group: stations
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     outputs:
       missed: ${{ steps.read.outputs.missed }}
     steps: &steps
@@ -79,7 +79,7 @@ jobs:
     if: needs.copy.outputs.missed == 'true'
     concurrency: *one
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps: *steps
 
   # Starts the next run after the environment's wait, also when this one failed.

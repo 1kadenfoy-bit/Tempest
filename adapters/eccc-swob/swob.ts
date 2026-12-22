@@ -25,9 +25,11 @@
 // - Fields used (the first one present wins):
 //   temperature: air_temp, then avg_air_temp_pst1hr (°C)
 //   wind: avg_wnd_spd_10m_pst10mts / avg_wnd_dir_10m_pst10mts, then
-//         avg_wnd_spd_pst10mts / avg_wnd_dir_pst10mts (km/h, degrees from)
+//         avg_wnd_spd_pst10mts / avg_wnd_dir_pst10mts (km/h, degrees from),
+//         then the two-minute means (all Ontario's highway stations send)
 //   highest wind: max_wnd_spd_10m_pst1hr (the past hour), then
-//         max_wnd_gst_spd_10m_pst10mts (NAV CANADA's gust, past 10 min)
+//         max_wnd_gst_spd_10m_pst10mts (NAV CANADA's gust, past 10 min),
+//         then max_wnd_spd_10m_pst10mts (Ontario's highways)
 //   precipitation: pcpn_amt_pst1hr, then rnfl_amt_pst1hr (mm, past hour)
 //   snow depth: snw_dpth, then avg_snw_dpth_pst5mts (cm)
 //   humidity: rel_hum, then avg_rel_hum_pst1hr (%)
@@ -62,7 +64,8 @@ export const FIELDS = [
   'stn_nam-value', 'msc_id-value', 'data_pvdr-value', 'date_tm-value', 'data_attrib_not-value',
   'air_temp', 'avg_air_temp_pst1hr',
   'avg_wnd_spd_10m_pst10mts', 'avg_wnd_dir_10m_pst10mts', 'avg_wnd_spd_pst10mts', 'avg_wnd_dir_pst10mts',
-  'max_wnd_spd_10m_pst1hr', 'max_wnd_gst_spd_10m_pst10mts',
+  'avg_wnd_spd_10m_pst2mts', 'avg_wnd_dir_10m_pst2mts',
+  'max_wnd_spd_10m_pst1hr', 'max_wnd_gst_spd_10m_pst10mts', 'max_wnd_spd_10m_pst10mts',
   'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr',
   'snw_dpth', 'avg_snw_dpth_pst5mts',
   'rel_hum', 'avg_rel_hum_pst1hr', 'vis', 'avg_vis_pst10mts',
@@ -70,6 +73,8 @@ export const FIELDS = [
 
 /** How far back the map's markers look for a station's newest report. Some partner stations report only now and then. */
 export const LATEST_WINDOW_H = 24;
+/** The same over a wide view, whose boxes are 25 times larger: some 50 stations each, about 15 kB compressed (Dec 22, 2026). */
+export const WIDE_WINDOW_H = 3;
 
 const iso = (d: Date) => `${d.toISOString().slice(0, 19)}Z`;
 
@@ -80,8 +85,8 @@ function params(extra: Record<string, string>, withFields: boolean): URLSearchPa
 }
 
 /** Hourly reports in a box over the past day, newest first: the map's markers. */
-export function latestUrl(box: Box, now: Date, withFields = true): string {
-  const from = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000 - LATEST_WINDOW_H * 3_600_000);
+export function latestUrl(box: Box, now: Date, withFields = true, hours = LATEST_WINDOW_H): string {
+  const from = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000 - hours * 3_600_000);
   return `${source.baseUrl}?${params({ bbox: box.join(','), datetime: `${iso(from)}/..`, sortby: '-date_tm-value', limit: '2000' }, withFields)}`;
 }
 
@@ -125,9 +130,9 @@ function observation(p: Props): StationObservation | null {
   return {
     time: t,
     airTemp: first(p, 'air_temp', 'avg_air_temp_pst1hr'),
-    windSpeed: first(p, 'avg_wnd_spd_10m_pst10mts', 'avg_wnd_spd_pst10mts'),
-    windDir: first(p, 'avg_wnd_dir_10m_pst10mts', 'avg_wnd_dir_pst10mts'),
-    gust: first(p, 'max_wnd_spd_10m_pst1hr', 'max_wnd_gst_spd_10m_pst10mts'),
+    windSpeed: first(p, 'avg_wnd_spd_10m_pst10mts', 'avg_wnd_spd_pst10mts', 'avg_wnd_spd_10m_pst2mts'),
+    windDir: first(p, 'avg_wnd_dir_10m_pst10mts', 'avg_wnd_dir_pst10mts', 'avg_wnd_dir_10m_pst2mts'),
+    gust: first(p, 'max_wnd_spd_10m_pst1hr', 'max_wnd_gst_spd_10m_pst10mts', 'max_wnd_spd_10m_pst10mts'),
     precip1h: first(p, 'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr'),
     snowDepth: first(p, 'snw_dpth', 'avg_snw_dpth_pst5mts'),
     humidity: first(p, 'rel_hum', 'avg_rel_hum_pst1hr'),
@@ -181,8 +186,8 @@ async function getJson(url: (withFields: boolean) => string, fetchFn: typeof fet
 }
 
 /** Stations in a box with their newest hourly report. Throws when ECCC cannot be reached. */
-export async function fetchLatest(box: Box, now: Date, fetchFn: typeof fetch = fetch, signal?: AbortSignal): Promise<StationLatest[]> {
-  return parseLatest(await getJson((w) => latestUrl(box, now, w), fetchFn, signal));
+export async function fetchLatest(box: Box, now: Date, fetchFn: typeof fetch = fetch, hours = LATEST_WINDOW_H): Promise<StationLatest[]> {
+  return parseLatest(await getJson((w) => latestUrl(box, now, w, hours), fetchFn));
 }
 
 /** One station's hourly reports since `from`. */
