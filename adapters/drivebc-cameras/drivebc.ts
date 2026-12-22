@@ -3,6 +3,16 @@
 // webcams.csv, one row per view: id, cam_group (the views at one place share
 // it), camName, links_camDetailsPage, links_imageURL, highway_number, caption,
 // credit, region_name, orientation, latitude, longitude, elevation.
+//
+// Checked Dec 22, 2026: 1,045 views at 487 places, 257 KB, renewed about once
+// a month. Any page may read it (Access-Control-Allow-Origin: *), 1,000
+// requests a minute. Every picture is https://www.drivebc.ca/images/<id>.jpg.
+// Every row has a place and a height (1 to 1,781 m); the views of one place share both.
+// The pictures (40 to 80 KB) answer any page too, and carry their own time
+// printed along the bottom. A camera out of service gives a black picture with
+// a red bar. DriveBC's website also has each picture's time as data
+// (www.drivebc.ca/api/webcams/), but no other page may read it (no CORS header).
+// `credit` holds thanks or a note about the camera, some with HTML links.
 import type { CameraSite } from '../../core/cameras/cameras';
 import { BC } from '../../core/sources/areas';
 
@@ -45,6 +55,10 @@ export function csvRows(text: string): string[][] {
 
 /** A number, or null for an empty or odd field (an empty one must not become 0). */
 const num = (s: string): number | null => (s.trim() && Number.isFinite(Number(s)) ? Number(s) : null);
+/** A note as plain text: some hold HTML links. */
+const plain = (s: string): string => s.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
+/** A place's name without the way one of its cameras looks ("Duncan - N", "Golden eastbound"). */
+const placeName = (s: string): string => s.replace(/(\s+-)?\s+([NS]?[EW]|[NS]|(north|south|east|west)bound)$/i, '');
 const https = (s: string): string => (/^https?:\/\//.test(s) ? s.replace(/^http:/, 'https:') : '');
 
 /** The camera sites in the list, each with its views in the list's order. Rows without a place or a picture are left out. */
@@ -60,12 +74,12 @@ export function parseCameras(csv: string): CameraSite[] {
     const key = `${source.id}:${get('cam_group') || id}`;
     let site = sites.get(key);
     if (!site) {
-      site = { id: key, name: get('camName') || `Camera ${id}`, sourceId: source.id, lat, lon, elevation: num(get('elevation')), views: [] };
+      site = { id: key, name: placeName(get('camName')) || `Camera ${id}`, sourceId: source.id, lat, lon, elevation: num(get('elevation')), views: [] };
       sites.set(key, site);
     }
     site.views.push({
       id, caption: get('caption'), orientation: get('orientation'), imageUrl,
-      link: https(get('links_camDetailsPage')) || source.link, credit: get('credit'),
+      link: https(get('links_camDetailsPage')) || source.link, credit: plain(get('credit')),
     });
   }
   return [...sites.values()];

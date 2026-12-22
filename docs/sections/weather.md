@@ -3,7 +3,7 @@
 Each forecast and observed weather layer, from its colours to its numbers:
 - the fills drawn on the GPU, colour ramps and legends;
 - the 0 °C and snow lines, and the wind they hand to the 3D streaks;
-- radar pictures and weather stations;
+- radar pictures, weather stations and cameras;
 - each layer's readout, chart, summary, cards and settings.
 
 Read `docs/working.md` first. It covers the round with Kaden, recorded
@@ -21,11 +21,12 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`; every fill draws its boxes through `surface.ts`: flat, into a 3D terrain tile, or on the globe); WebGL helpers shared with Effects in `render/webgl.ts` and, for the globe, `render/globe.ts` |
 | Lines and wind on the terrain | `app/map/freezing-line.ts`, `app/map/wind-field.ts`; rain or snow at real height (the lines, In view's temperatures, the snow share) is worked out in a worker since Dec 11 (`app/weather/lines.ts` hands it over, `lines-worker.ts`, `lines-pack.ts`; Performance fix 2). `app/weather/lines-worker.test.ts` keeps the code from before the fix and checks the worker gives the same numbers: change both together |
 | Weather maths | `core/temperature/`, `core/wind/`, `core/precip/`, `core/elevation/`, `core/color/` |
+| Cameras (Dec 22): a map panel switch, a marker per place, its newest pictures on a tap | `app/cameras/`, `core/cameras/`, `adapters/drivebc-cameras/` |
 | Weather stations | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/`, `adapters/nws-stations/`, `adapters/usda-snotel/`, `adapters/geosphere-tawes/`, `adapters/station-relay/`; the station helper: `tools/stations/`, `.github/workflows/stations.yml` |
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
 | Sun (Dec 12): the UV fill and the pin's UV from GFS's map files, sun and moon times worked out on the phone; corrected UV for height and snow (Dec 13, `core/sun/correction.ts`, snow depth from HRDPS then GFS) | `app/sun/`, `layers/sun/`, `core/sun/`, `adapters/openmeteo-maps/uv.ts` (Data area) |
 | Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
-| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts` |
+| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `cameras.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts` |
 
 ## Connection points
 
