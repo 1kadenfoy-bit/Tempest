@@ -24,7 +24,10 @@ export default defineConfig({
     // time zone so a mistake that only shows there shows here too.
     timezoneId: 'America/Vancouver',
     // WebGL in headless Chromium needs a software GPU.
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+    // Letters are drawn without hinting, as on the iPhone. Left to its default,
+    // GitHub's browser hints them and the cloud session's does not, so the same
+    // words came out up to 3 px wider there and the pixel pictures disagreed.
+    launchOptions: { args: ['--font-render-hinting=none', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
   webServer: {
     command: `npx vite preview --port ${port} --strictPort`,

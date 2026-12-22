@@ -40,7 +40,6 @@ export const RUNS = [
   { name: 'no-fills', prefs: KADEN, off: 'fills' },
   { name: 'no-3d', prefs: withPrefs({ terrain3d: false, buildings3d: false }) },
   { name: 'no-buildings', prefs: withPrefs({ buildings3d: false }) },
-  { name: 'plus-satellite', prefs: withPrefs({ mapSettings: { ground: 'satellite' } }) },
   { name: 'plus-clouds', prefs: withPrefs({ features: { clouds: true } }) },
   { name: 'plus-wind-streaks', prefs: withPrefs({ features: { wind: true } }) },
   { name: 'layer-temperature', prefs: withPrefs({ layer: 'temperature' }) },

@@ -49,7 +49,13 @@ the old wording moves to "Changed".
 12. (Dec 20) The feels-like under the big number and the chart's feels line follow the picked model. The map's feels-like colours stay the Simple model.
 13. (Dec 22) **A camera opens in the app.** Tapping a camera marker opens the normal camera window with a picture from the exact camera tapped, never a website. Each resort camera has its own marker.
 
+## Lines on the map (Dec 22)
+
+20. (Dec 22) **The rain/snow line and the freezing line are like contour lines:** they stay where they are when zooming in and out, and they show on **every** layer while their map panel switch is on. The forecast behind them is read at fixed places about 25 km apart whatever the zoom, so close in a line can sit slightly off the edge of the map's finer colours.
+
 ## Changed
+
+- The two lines showed on Temperature and Precipitation only, and moved with the zoom, until Dec 22, 2026 (rule 20).
 
 - A ski resort had one camera marker that opened the resort's page, for a few hours until Dec 22, 2026 (Kaden, rule 13).
 - Rule 6 said the colours came in six hard steps, until Dec 15, 2026 (Kaden, Round 6: a continuous gradient, rule 7).

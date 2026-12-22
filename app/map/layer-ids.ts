@@ -24,5 +24,6 @@ export const L = {
   // boundaries
   parkBoundaries: 'boundary-parks',
   boundariesCountry: 'boundaries_country',
-  boundaries: 'boundaries',
+  regionBoundaries: ['boundary-region-casing', 'boundary-region'],
+  municipalBoundaries: ['boundary-municipal-casing', 'boundary-municipal'],
 } as const;

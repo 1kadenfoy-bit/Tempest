@@ -181,8 +181,6 @@
         "tools/record-weather.mjs",
         "tools/recorded-weather.mjs",
         "tools/record/**",
-        "tools/build-satellite.py",
-        "public/satellite/**",
         "e2e/readings.ts",
         "e2e/save-area.ts",
         "tools/stamp-sw.ts",

@@ -4,8 +4,8 @@
 //
 //   View       2D or 3D: already the 3D terrain switch (app/map/three-d.ts)
 //   Ground     Terrain (the terrain colours, 'shaded'), or Satellite
-//              (the Sentinel-2 picture built by the Data section; app/map/satellite.ts).
-//              Satellite shows only where the picture's tiles exist.
+//              (EOX's Sentinel-2 picture of the world; app/map/satellite.ts), on the
+//              Routes layer only: under any other layer the map is Terrain, in grey.
 //   Overlays   trails, huts, campsites, peaks, contour lines, small roads,
 //              ski lifts, boundaries
 //   Sun        the sun-lit relief and night tint (app/map/sun.ts)
@@ -17,6 +17,7 @@ import { S } from '../state';
 import { mapSun } from './sun';
 import { setPeakHeights } from './places';
 import { SATELLITE_LAYER } from './satellite';
+import { greyMapOn } from './grey-map';
 
 export interface MapSettings {
   /**
@@ -110,10 +111,11 @@ export function applyMapSettings(map: MapLibreMap): void {
   const showAll = (ids: readonly string[], on: boolean) => ids.forEach((id) => show(id, on));
 
   // Ground
-  showAll(L.groundColour, s.ground !== 'satellite');
+  // The satellite picture belongs to the Routes layer (Kaden, Dec 22 2026).
+  const sat = s.ground === 'satellite' && !greyMapOn();
+  showAll(L.groundColour, !sat);
   show(L.hillshade, prefOn('hillshade'));
   // Satellite: the picture replaces the colours, the sea, and the low-zoom land cover (it already shows them); the relief lighting stays.
-  const sat = s.ground === 'satellite';
   show(SATELLITE_LAYER, sat);
   // The water layers stay on over the satellite picture (tinted, with ripples and foam): app/map/water.ts.
   show('landcover', !sat);
@@ -144,12 +146,8 @@ export function applyMapSettings(map: MapLibreMap): void {
   // Boundaries
   show(L.parkBoundaries, s.parkBoundaries);
   show(L.boundariesCountry, s.regionBoundaries);
-  show(L.boundaries, s.regionBoundaries || s.municipalBoundaries);
-  if (map.getLayer(L.boundaries)) {
-    // Admin levels: 2 country, 4 and 6 provincial and regional, 8 and up municipal.
-    const f = s.regionBoundaries && s.municipalBoundaries ? ['>', 'kind_detail', 2] : s.regionBoundaries ? ['all', ['>', 'kind_detail', 2], ['<=', 'kind_detail', 6]] : ['>', 'kind_detail', 6];
-    map.setFilter(L.boundaries, f as never);
-  }
+  showAll(L.regionBoundaries, s.regionBoundaries);
+  showAll(L.municipalBoundaries, s.municipalBoundaries);
   // Sun
   mapSun.setEnabled(s.sun);
   mapSun.update(); // water and sun look follow the ground choice

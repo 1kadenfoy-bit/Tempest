@@ -62,10 +62,6 @@ export const icons = {
   mapDayNight: svg(22, '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>'),
   mapBuildings: svg(22, '<path d="M5 20V9.5l5-2L15 9.5V20M15 20v-7.5l4-1.5V20M3 20h18M8 12.5h4M8 16h4"/>'),
   mapCloud: svg(22, '<path d="M7.5 18.5a4 4 0 0 1-.6-7.95A6 6 0 0 1 18.2 9.4 4.6 4.6 0 0 1 17.5 18.5z"/>'),
-  mapWind: svg(22, '<path d="M3.5 8.5h9.5a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3.5 12.5h14a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3.5 16.5h6a2 2 0 1 1-2 2"/>'),
-  mapWall: svg(22, '<path d="M3 20V10h3.6V7h3v3h4.8V7h3v3H21v10z"/><path d="M3 15h18M9.5 15v5M14.5 15v5"/>'),
-  mapWater: svg(22, '<path d="M12 3c2.8 3.2 4.2 5.2 4.2 7.2a4.2 4.2 0 1 1-8.4 0C7.8 8.2 9.2 6.2 12 3z"/><path d="M3 19c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3.5 2 5.5 0"/>'),
-  mapTrees: svg(22, '<path d="M12 3.2c-2.4 0-4.2 1.7-4.4 3.9A3.9 3.9 0 0 0 6 14.3c.4 1.7 1.8 2.8 3.6 2.8h4.8c1.8 0 3.2-1.1 3.6-2.8a3.9 3.9 0 0 0-1.6-7.2c-.2-2.2-2-3.9-4.4-3.9z"/><path d="M12 17.1V21M12 13.6l-2.4-2.2M12 15.2l2.4-2.2"/>'),
   info: svg(20, '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="0.6" fill="currentColor"/>'),
   'pin-small': svg(14, '<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', 2),
 } as const;

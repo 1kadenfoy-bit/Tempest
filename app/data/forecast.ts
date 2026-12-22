@@ -126,8 +126,6 @@ export function viewSettled(): void {
   const box = viewBox();
   S.viewBox = box;
   pastMoved();
-  // The Map layer's line names the satellite picture, which is BC's: it says so where there is none.
-  if (S.active.mapOnly) app.renderRunAge();
   const next = S.usingSaved ? S.viewChain : autoChain(box, S.viewChain[0]);
   // A model picked by hand stands alone wherever the view goes (Dec 5): only Auto's chain can change the time line.
   const same = next.join(',') === S.viewChain.join(',');
@@ -138,7 +136,8 @@ export function viewSettled(): void {
   if (same && !rebuildAfterRuns) return;
   const afterRuns = rebuildAfterRuns;
   rebuildAfterRuns = false;
-  if (S.active.frames || S.active.id === airQuality.id) return;
+  // These keep their own time line; the freezing and snow lines over them waited for the runs.
+  if (S.active.frames || S.active.id === airQuality.id) { if (afterRuns) void app.updateFills(); return; }
   const was = S.timeline.segments.map((x) => x.model).join(',');
   rebuildTimeline();
   // The fill waited for these runs (runsPending): drawn now, whatever they brought.

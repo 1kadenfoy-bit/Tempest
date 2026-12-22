@@ -110,7 +110,13 @@ test('air quality: a smoky August hour (CAMS, recorded) with the fires burning t
   // The Round 5 card (Kaden, Dec 15 2026) has a different height, so the map buttons that ride on it
   // sit a few px lower and the search button now covers this fire's icon: move the map 60 px left first.
   await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.panBy([60, 0], { duration: 0 }));
-  await page.waitForTimeout(300);
+  // Tap once the fire's mark is drawn at its new spot. A fixed 0.3 s was too short on a slow machine
+  // (measured Dec 22: 3.7 s with the processor 8 times slower), and the tap landed on bare map.
+  await page.waitForFunction(() => {
+    const map = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap;
+    const p = map.project([-120.5624, 49.0016]);
+    return map.queryRenderedFeatures([[p.x - 10, p.y - 10], [p.x + 10, p.y + 10]], { layers: ['air-fires'] }).length > 0;
+  }, undefined, { timeout: 30_000 });
   const at = await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.project([-120.5624, 49.0016]));
   const box = (await page.locator('#map').boundingBox())!;
   const pinBefore = await page.locator('#place-text').textContent();

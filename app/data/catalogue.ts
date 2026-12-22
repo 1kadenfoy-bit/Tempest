@@ -86,7 +86,7 @@ export const OTHER_SOURCES: readonly SourceEntry[] = [
     link: 'https://esa-worldcover.org',
   },
   {
-    id: 'sentinel-2-cloudless', name: 'Sentinel-2 cloudless (EOX)', kind: 'satellite', variables: ['satellite picture'], area: BC,
+    id: 'sentinel-2-cloudless', name: 'Sentinel-2 cloudless (EOX)', kind: 'satellite', variables: ['satellite picture'], area: WORLD,
     time: { kind: 'fixed' }, gridKm: 0.01, offline: false,
     licence: 'CC BY-NC-SA 4.0', attribution: 'Sentinel-2 cloudless by EOX; contains modified Copernicus Sentinel data',
     link: 'https://s2maps.eu',

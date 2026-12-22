@@ -1,5 +1,6 @@
 // Area: interface
 import { expect, test, type Page } from './fixtures';
+import { mapUnder } from './save-area';
 
 // App settings (M9): units, theme, saved data only, credits. Asserts on the
 // legend, labels and settings state rather than live forecast numbers, so it
@@ -134,6 +135,7 @@ test('save for offline: draw the area, pull the card up, save; the bell tells th
 
   // There is no starting area: the user traces one with a finger.
   const pts: [number, number][] = [[120, 300], [200, 260], [280, 300], [300, 380], [240, 440], [160, 430], [110, 370], [118, 305]];
+  await mapUnder(page, pts[0]!);
   await page.mouse.move(...pts[0]!);
   await page.mouse.down();
   for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 8 });

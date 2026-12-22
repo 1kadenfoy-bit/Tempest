@@ -71,7 +71,7 @@ export function topoFlavor(theme: Theme = 'dark'): Flavor {
     bridges_major: g(0.2),
     ...Object.fromEntries(casingKeys.map((k) => [k, ground])),
     railway: g(0.18),
-    boundaries: g(0.3),
+    boundaries: g(0.62),
     roads_label_minor: ink2,
     roads_label_minor_halo: halo,
     roads_label_major: ink2,
@@ -119,7 +119,7 @@ export function scaleWidth(expr: unknown, k: number): unknown {
 }
 
 /** Protomaps landuse layers replaced by the one terrain colour table (app/map/terrain-colours.ts). */
-const REPLACED = ['landuse_park', 'landuse_urban_green', 'landuse_hospital', 'landuse_industrial', 'landuse_school', 'landuse_beach', 'landuse_zoo', 'landuse_aerodrome', 'landuse_pedestrian'];
+const REPLACED = ['boundaries', 'landuse_park', 'landuse_urban_green', 'landuse_hospital', 'landuse_industrial', 'landuse_school', 'landuse_beach', 'landuse_zoo', 'landuse_aerodrome', 'landuse_pedestrian'];
 
 /**
  * The base layers: the Protomaps set with its ground-cover polygons swapped for
@@ -130,6 +130,8 @@ const REPLACED = ['landuse_park', 'landuse_urban_green', 'landuse_hospital', 'la
  */
 function baseLayers(theme: Theme): LayerSpecification[] {
   const all = (layers('protomaps', topoFlavor(theme), { lang: 'en' }) as LayerSpecification[]).filter((l) => !REPLACED.includes(l.id));
+  // The regional and municipal lines are the app's own (app/map/places.ts); the country's keeps pace with them.
+  for (const l of all) if (l.id === 'boundaries_country' && l.type === 'line') l.paint = { ...l.paint, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1, 10, 2.4] };
   const ground = mapGround(theme);
   // The hand-over from the world land cover (zoom 0 to 7, faded out by 8, below) to OpenStreetMap's land
   // use: the land use fades in at 5 to 6, over land cover still in full, so no zoom shows plain ground
