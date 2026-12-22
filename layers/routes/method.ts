@@ -60,12 +60,12 @@ export const method: readonly MethodPart[] = [
   },
   {
     title: 'No route picked',
-    equations: [R`\text{pin} \to \text{nearest peak} \to \text{valley floor}`],
+    equations: [R`\text{nearest peak} \leftarrow \text{pin} \to \text{valley floor}`],
     terms: [
       { symbol: R`\text{peak}`, meaning: 'The nearest named peak within 15 km, at least 150 m higher than the pin and 400 m away' },
       { symbol: R`\text{valley floor}`, meaning: 'The lowest ground within 3 km of the pin' },
     ],
-    note: 'Every layer’s Along the route chart reads this route until one is picked.',
+    note: 'Every layer’s Along the route chart reads this route until one is picked. Distances and arrival times count from the pin, up to the peak one way and down to the valley the other.',
   },
 ];
 

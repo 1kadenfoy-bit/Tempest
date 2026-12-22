@@ -457,19 +457,23 @@ export function renderLayerSection(c: Extract<Card, { kind: 'layer-section' }>, 
 
 
 
+/** Where the chart was scrolled to (metres of route at its left edge), kept while the card is drawn again. */
+let alongScroll: { route: string; m: number } | null = null;
+
 /**
  * "Along the route" (Kaden, Dec 15 2026, Round 9): the layer's value against
  * distance, a bar per stretch in the layer's style over the route's height
  * profile, the key points named under the axis. It scrolls sideways on its
- * own; time does not move.
+ * own; time does not move. A route left from its middle (the pin) opens there,
+ * with distances counted out both ways.
  */
 export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTMLElement {
   const card = el('div', 'card along-route');
   const h = el('div', 'card-head');
   h.append(el('span', 'card-title', 'ALONG THE ROUTE'), el('span', 'along-value', c.chart.value));
   const r = c.route;
-  const first = r.points[0]!;
-  const sub = `${r.fallback ? 'Pin → nearest peak → valley · no route picked' : r.name} · from ${formatCursorTime(first.t)}`;
+  const leave = r.points[r.startAt ?? 0]!;
+  const sub = `${r.fallback ? 'Nearest peak ← pin → valley · no route picked' : r.name} · from ${formatCursorTime(leave.t)}`;
   card.append(h, el('div', 'along-sub', sub));
   const scroller = el('div', 'along-scroll');
   const canvas = el('canvas', 'along-canvas');
@@ -478,6 +482,8 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   const total = r.points.at(-1)!.d || 1;
   scroller.append(canvas);
   card.append(scroller);
+  const scrollKey = `${r.name}|${leave.lng.toFixed(4)},${leave.lat.toFixed(4)}`;
+  let scale = 0;
   const paint = () => {
     const view = scroller.clientWidth;
     if (!view) return;
@@ -490,6 +496,8 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     canvas.style.height = `${HH}px`;
     const ctx = fitCanvas(canvas, W, HH);
     if (!ctx) return;
+    if (!scale) scroller.scrollLeft = alongScroll?.route === scrollKey ? alongScroll.m * pxPerM : r.startAt ? leave.d * pxPerM - view / 2 : 0;
+    scale = pxPerM;
     const x = (d: number) => d * pxPerM;
     const ink = css('--ink'), ink2 = css('--ink-2'), ink3 = css('--ink-3'), sheet = css('--sheet');
     ctx.clearRect(0, 0, W, HH);
@@ -563,9 +571,11 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     const ay = TOPROOM + H;
     ctx.textAlign = 'center'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
     const stepKm = total > 20_000 ? 5 : total > 8_000 ? 2 : 1;
-    for (let km = 0; km * 1000 <= total; km += stepKm) {
-      ctx.textAlign = km === 0 ? 'left' : 'center';
-      ctx.fillText(formatDistance(km), x(km * 1000) + (km === 0 ? 3 : 0), ay + 12);
+    for (let km = -Math.floor(leave.d / 1000 / stepKm) * stepKm; leave.d + km * 1000 <= total; km += stepKm) {
+      const text = formatDistance(Math.abs(km));
+      const half = ctx.measureText(text).width / 2;
+      // Centred on its place, kept inside the chart at both ends.
+      ctx.fillText(text, Math.max(half + 3, Math.min(W - half - 3, x(leave.d + km * 1000))), ay + 12);
     }
     ctx.font = '600 10px Inter, system-ui, sans-serif';
     let lastRight = -Infinity;
@@ -595,6 +605,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     }
   };
   new ResizeObserver(paint).observe(scroller);
+  scroller.addEventListener('scroll', () => { if (scale) alongScroll = { route: scrollKey, m: scroller.scrollLeft / scale }; });
   // The chart scrolls on its own: the sheet and the time line stay put.
   scroller.addEventListener('pointerdown', (e) => e.stopPropagation());
   if (ch.row) card.append(el('div', 'along-row-label', `${ch.row.label}${ch.row.cells.length ? '' : ': none published on this route'}`));
