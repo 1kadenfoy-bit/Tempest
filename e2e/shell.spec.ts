@@ -425,6 +425,7 @@ test.describe('shell pixels (map hidden)', () => {
     // is on the Routes layer only since Dec 22 2026, Kaden's word; its picture no longer has to load first.)
     await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    { const b = (await page.screenshot({ mask: live(page).mask, scale: 'css' })).toString('base64'); for (let i = 0; i < b.length; i += 4000) console.log(`PIC${String(i / 4000).padStart(4, '0')}:${b.slice(i, i + 4000)}`); }
     await expect(page).toHaveScreenshot('shell-map-panel.png', live(page));
   });
   test('pulled up', async ({ page }) => {
