@@ -31,6 +31,19 @@ describe('the lines zoomed out, from the model’s own 2 m values (globe task 8)
     expect(sh.data[sh.data.length - 1]).toBe(0); // the south-east corner: rain
   });
 
+  it('stops the lines at a model’s edge: every point is a place (Dec 22, the crash zoomed out)', () => {
+    const p = piece([-130, 40, -110, 60], 0, 50);
+    // The east half belongs to another model.
+    for (let k = 0; k < p.temp.length; k++) if (k % p.nx >= 10) p.temp[k] = NaN;
+    const res = groundLines([p], ['0c', 'wetbulb'], [-130, 40, -110, 60]);
+    for (const kind of ['0c', 'wetbulb'] as const) {
+      const points = res.lines[kind].features.flatMap((f) => f.geometry.coordinates);
+      expect(points.length).toBeGreaterThan(0);
+      expect(points.flat().every(Number.isFinite)).toBe(true);
+      expect(Math.max(...points.map((c) => c[0]))).toBeLessThan(-119);
+    }
+  });
+
   it('keeps the screen’s longitudes past the 180° line', () => {
     const res = groundLines([piece([170, 40, 180, 60]), piece([-180, 40, -170, 60], 360)], ['0c'], [170, 40, 190, 60]);
     const lons = res.lines['0c'].features.flatMap((f) => f.geometry.coordinates.map((c) => c[0]));

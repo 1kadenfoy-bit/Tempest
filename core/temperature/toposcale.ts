@@ -143,6 +143,9 @@ export function isothermSegments(field: ArrayLike<number>, width: number, height
       const tr = field[y * width + x + 1]!;
       const bl = field[(y + 1) * width + x]!;
       const br = field[(y + 1) * width + x + 1]!;
+      // A corner with no value (past a model's edge): no line can be placed here. A point worked out from it
+      // would be no number, and MapLibre's worker never finishes cutting such a line up.
+      if (!Number.isFinite(tl + tr + bl + br)) continue;
       const code = (tl > level ? 8 : 0) | (tr > level ? 4 : 0) | (br > level ? 2 : 0) | (bl > level ? 1 : 0);
       if (code === 0 || code === 15) continue;
       // Edge crossing points (pixel centres sit at +0.5).
