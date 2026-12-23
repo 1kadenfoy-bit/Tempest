@@ -3,7 +3,7 @@
 // its own: the offline areas clear every file they do not know out of theirs
 // (app/offline/saved-areas.ts). A preview keeps its own list, because every
 // preview shares the real app's storage.
-import { bookText, emptyBook, MAX_FILE_BYTES, readBook, type HikeBook } from '../../core/routes/saved';
+import { checkedText, emptyBook, readBook, type HikeBook } from '../../core/routes/saved';
 import { requestPersistence } from '../offline/storage';
 
 const preview = import.meta.env.VITE_PREVIEW as string | undefined;
@@ -33,13 +33,17 @@ async function readText(): Promise<string | null> {
   return file.text();
 }
 
-async function read(changing = false): Promise<HikeBook> {
+/** The file is there but cannot be read: damaged, or from a newer version of the app. */
+export class Unreadable extends Error {}
+
+/** `replace`: a backup is being restored, so a file that cannot be read is put aside, and what can be read of it stays. */
+async function read(replace = false): Promise<HikeBook> {
   const text = await readText();
-  if (!text) return emptyBook();
+  if (text === null) return emptyBook();
   const got = readBook(text);
   if (got && !got.skipped) return got.book;
-  // Something in it could not be read: the file is put aside before anything is written over it.
-  if (changing) await write(`hikes-unread-${Date.now()}.json`, text);
+  if (!replace) throw new Unreadable('The hikes on this phone could not be read');
+  await write(`hikes-unread-${Date.now()}.json`, text);
   return got?.book ?? emptyBook();
 }
 
@@ -53,16 +57,20 @@ function inTurn<T>(fn: () => Promise<T>): Promise<T> {
 
 export const loadHikes = (): Promise<HikeBook> => inTurn(() => read());
 
-/** Changes the list: read again first, so another open window's changes are kept. */
-export function changeHikes(change: (b: HikeBook) => HikeBook): Promise<HikeBook> {
-  return inTurn(async () => {
-    const next = change(await read(true));
-    const text = bookText(next);
-    if (text.length > MAX_FILE_BYTES) throw new Error('The list is full');
-    await write(FILE, text);
+/** One window at a time, where the browser can hold a lock. */
+const alone = <T>(fn: () => Promise<T>): Promise<T> => ('locks' in navigator ? navigator.locks.request(HIKES_DIR, fn) as Promise<T> : fn());
+
+/**
+ * Changes the list: read again first, so another open window's changes are
+ * kept. A list that cannot be read is not changed, except by a restore.
+ */
+export function changeHikes(change: (b: HikeBook) => HikeBook, restoring = false): Promise<HikeBook> {
+  return inTurn(() => alone(async () => {
+    const next = change(await read(restoring));
+    await write(FILE, checkedText(next));
     void requestPersistence();
     return next;
-  });
+  }));
 }
 
 /** Hands a file to the phone's share sheet, or downloads it where the browser does not share this kind. False when the person closed the sheet. */

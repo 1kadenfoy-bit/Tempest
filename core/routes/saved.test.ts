@@ -1,6 +1,6 @@
 // Area: maps
 import { describe, expect, it } from 'vitest';
-import { bookText, doneOnes, emptyBook, hikeNumbers, isDay, isLocked, lock, merged, readBook, savedOnes, unlock, walked, withHike, withoutHike, type SavedHike } from './saved';
+import { bookText, checkedText, doneOnes, emptyBook, hikeNumbers, isDay, isLocked, lock, MAX_HIKES, merged, readBook, savedOnes, unlock, walked, withHike, withoutHike, type SavedHike } from './saved';
 
 // A made-up ridge: 2 km out, 200 m up.
 const samples = Array.from({ length: 101 }, (_, i) => ({ lng: -123 + i * 0.0002745, lat: 50, d: i * 20, e: 1000 + i * 2, s: 12.34 }));
@@ -68,6 +68,25 @@ describe('my hikes', () => {
     const m = merged(here, [hike({ changedAt: 1000, name: 'Older' }), hike({ id: 'b', changedAt: 20, name: 'Newer there' }), hike({ id: 'c' })]);
     expect([m.added, m.updated]).toEqual([1, 1]);
     expect(m.book.hikes.map((h) => h.name)).toEqual(['Newer here', 'Newer there', 'Made-up Ridge']);
+  });
+
+  it('never makes a file it could not read back', () => {
+    // Two full lists put together are over the limit: refused, not written.
+    const short = samples.slice(0, 2);
+    const many = (p: string) => Array.from({ length: MAX_HIKES * 0.75 }, (_, i) => hike({ id: `${p}${i}`, samples: short }));
+    const both = merged({ ...emptyBook(), hikes: many('a') }, many('b')).book;
+    expect(() => checkedText(both)).toThrow('full');
+    expect(readBook(checkedText({ ...both, hikes: both.hikes.slice(0, MAX_HIKES) }))!.book.hikes).toHaveLength(MAX_HIKES);
+    expect(() => checkedText(withHike(emptyBook(), hike({ samples: [samples[0]!, { ...samples[1]!, e: NaN }] })))).toThrow('unfit');
+  });
+
+  it('takes a time still to come as now, and refuses a distance no trip has', () => {
+    const file = JSON.parse(bookText(withHike(emptyBook(), hike()))) as { hikes: Record<string, unknown>[] };
+    const good = file.hikes[0]!;
+    const r = readBook(JSON.stringify({ ...file, backedUpAt: 1e300, hikes: [{ ...good, savedAt: 1e300, changedAt: 9e15 }] }))!.book;
+    for (const t of [r.backedUpAt!, r.hikes[0]!.savedAt, r.hikes[0]!.changedAt]) expect(t).toBeLessThanOrEqual(Date.now());
+    const far = readBook(JSON.stringify({ ...file, hikes: [{ ...good, samples: [-123, 50, 0, 1000, 1, -122.9, 50, 1e308, 1000, 1] }] }))!;
+    expect([far.book.hikes.length, far.skipped]).toEqual([0, 1]);
   });
 
   it('locks a backup with a password', async () => {

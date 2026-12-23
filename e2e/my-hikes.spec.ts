@@ -106,6 +106,10 @@ test('a backup with a password goes to a file and comes back on a phone without 
   await page.screenshot({ path: `${reportDir('my-hikes')}/backup.png` });
   await more.getByRole('button', { name: 'Back up' }).click();
   await card.getByLabel('Password (optional)').fill('ptarmigan');
+  await card.getByLabel('Password again').fill('ptarmigam');
+  await card.getByRole('button', { name: 'Make backup' }).click();
+  await expect(card.getByRole('alert')).toHaveText('The two passwords are not the same.');
+  await card.getByLabel('Password again').fill('ptarmigan');
   await page.screenshot({ path: `${reportDir('my-hikes')}/backup-form.png` });
   const file = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Make backup' }).click();
@@ -115,11 +119,17 @@ test('a backup with a password goes to a file and comes back on a phone without 
   expect(readFileSync(path, 'utf8')).not.toContain('Garibaldi');
   await expect(more.locator('.route-note')).toHaveText(/^Last backup \w+ \d+, \d{4}\.$/);
 
-  // A phone without them: the folder emptied, and the app opened again.
-  await page.evaluate(async () => { await (await navigator.storage.getDirectory()).removeEntry('tempest-hikes', { recursive: true }); });
+  // A list from a newer version: it says so, and only a restore puts anything in its place.
+  await page.evaluate(async () => { 
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('tempest-hikes');
+    const w = await (await dir.getFileHandle('hikes.json')).createWritable();
+    await w.write('{"format":"tempest-hikes","version":99}');
+    await w.close();
+  });
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
   await tab(page, /^Saved$/).click();
+  await expect(card.getByText('Your hikes could not be read from this phone.')).toBeVisible();
   // Something else is refused.
   await card.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
   await expect(card.locator('.route-said')).toHaveText('That file is not a Tempest backup.');
@@ -131,4 +141,11 @@ test('a backup with a password goes to a file and comes back on a phone without 
   await card.getByRole('button', { name: 'Restore' }).click();
   await expect(card.locator('.route-said')).toHaveText('1 hike added.');
   await expect(card.locator('.route-item-name')).toHaveText('Garibaldi Lake Trail');
+  // The one that could not be read is still there.
+  const kept = await page.evaluate(async () => {
+    const names: string[] = [];
+    for await (const n of (await (await navigator.storage.getDirectory()).getDirectoryHandle('tempest-hikes')).keys()) names.push(n);
+    return names;
+  });
+  expect(kept.some((n) => n.startsWith('hikes-unread-'))).toBe(true);
 });

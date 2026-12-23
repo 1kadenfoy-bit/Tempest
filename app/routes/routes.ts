@@ -14,9 +14,9 @@ import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, routeSample
 import { formatCalendarDay, formatDistance, formatDuration, formatElevation, formatIsoDay } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import type { Theme } from '../theme/tokens';
-import { doneOnes, emptyBook, hikeNumbers, isDay, isLocked, MAX_FILE_BYTES, MAX_NAME, MAX_NOTE, bookText, lock, merged, readBook, savedOnes, unlock, walked, withHike, withoutHike, type HikeBook, type SavedHike } from '../../core/routes/saved';
+import { doneOnes, emptyBook, hikeNumbers, isDay, isLocked, MAX_FILE_BYTES, MAX_HIKES, MAX_NAME, MAX_NOTE, bookText, lock, merged, NotKept, readBook, savedOnes, unlock, walked, withHike, withoutHike, type HikeBook, type SavedHike } from '../../core/routes/saved';
 import { drawCard, SHAPE_LABEL, type CardRoute, type CardView, type FilterId, type ListItem, type ListTab, type MineView, type MyListView } from './card';
-import { changeHikes, handOver, loadHikes } from './hike-store';
+import { changeHikes, handOver, loadHikes, Unreadable } from './hike-store';
 import { routeMap } from './map-line';
 import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
 import { pointWeather, setRouteInUse, type PointWeather, type WatchContext } from '../../core/routes/weather';
@@ -227,14 +227,18 @@ export function setupRoutes(opts: {
   }
 
   /** A change to my hikes, kept on the phone first and then shown. False when it could not be kept. */
-  async function keep(change: (b: HikeBook) => HikeBook): Promise<boolean> {
+  async function keep(change: (b: HikeBook) => HikeBook, restoring = false): Promise<boolean> {
     try {
-      book = await changeHikes(change);
+      book = await changeHikes(change, restoring);
       bookState = 'ready';
       my.problem = '';
       return true;
-    } catch {
-      my.problem = my.message = 'This could not be saved on your phone. Its storage may be full.';
+    } catch (e) {
+      if (e instanceof Unreadable) bookState = 'failed';
+      my.problem = my.message = e instanceof Unreadable ? 'Your hikes could not be read from this phone, so nothing was changed.'
+        : e instanceof NotKept && e.why === 'full' ? `That is more than the app can keep (${MAX_HIKES.toLocaleString('en-CA')} hikes), so nothing was changed.`
+          : e instanceof NotKept ? 'This route could not be kept. It may be too long.'
+            : 'This could not be saved on your phone. Its storage may be full.';
       return false;
     }
   }
@@ -262,7 +266,7 @@ export function setupRoutes(opts: {
         line: `${formatDistance(n.m / 1000)} · ${formatElevation(n.up)} up · ${formatDuration(n.hours)}`,
       };
     });
-    const empty = bookState === 'failed' ? 'Your hikes could not be read from this phone. Close the app and open it again.'
+    const empty = bookState === 'failed' ? 'Your hikes could not be read from this phone. Close the app and open it again, or restore a backup.'
       : all.length ? 'None of these match. Try another name.'
       : tab === 'done' ? 'Nothing here yet. Open a route, pull the card up and tap Mark as done.' : 'Nothing here yet. Open a route and tap the bookmark to keep it for later.';
     const since = book.changes ? `, ${book.changes} ${book.changes === 1 ? 'change' : 'changes'} since` : '';
@@ -659,7 +663,7 @@ export function setupRoutes(opts: {
     const got = readBook(text);
     if (!got) { my.message = 'That file is not a Tempest backup.'; return; }
     let n = { added: 0, updated: 0 };
-    if (!(await keep((b) => { const m = merged(b, got.book.hikes); n = m; return m.book; }))) return;
+    if (!(await keep((b) => { const m = merged(b, got.book.hikes); n = m; return m.book; }, true))) return;
     const parts = [`${n.added} ${n.added === 1 ? 'hike' : 'hikes'} added`];
     if (n.updated) parts.push(`${n.updated} updated`);
     if (got.skipped) parts.push(`${got.skipped} could not be read`);

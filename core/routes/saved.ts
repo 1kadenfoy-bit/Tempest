@@ -50,6 +50,8 @@ export const MAX_HIKES = 2000;
 const MAX_POINTS = 50_000;
 const MAX_SAMPLES = 5000;
 const MAX_PLACES = 300;
+/** The longest trip kept, metres. */
+const MAX_METRES = 2_000_000;
 export const MAX_NAME = 120;
 export const MAX_NOTE = 1000;
 
@@ -114,11 +116,28 @@ export function bookText(b: HikeBook): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, backedUpAt: b.backedUpAt, changes: b.changes, hikes: b.hikes.map(packed) });
 }
 
+/** Why a list was not kept: too many hikes for one file, or something in it the app could not read back. */
+export class NotKept extends Error {
+  constructor(readonly why: 'full' | 'unfit') { super(`The hikes were not kept: ${why}`); }
+}
+
+/** The file to keep, read back first: a list the app could not open again is never written. */
+export function checkedText(b: HikeBook): string {
+  if (b.hikes.length > MAX_HIKES) throw new NotKept('full');
+  const json = bookText(b);
+  if (json.length > MAX_FILE_BYTES) throw new NotKept('full');
+  const back = readBook(json);
+  if (!back || back.skipped) throw new NotKept('unfit');
+  return json;
+}
+
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const numbers = (x: unknown, max: number): number[] | null => (Array.isArray(x) && x.length <= max && x.every((v) => typeof v === 'number' && Number.isFinite(v)) ? x as number[] : null);
 const text = (x: unknown, max: number): string => (typeof x === 'string' ? x.slice(0, max) : '');
 const onEarth = (lng: number, lat: number) => Math.abs(lng) <= 180 && Math.abs(lat) <= 85.06;
 const count = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
+/** A moment in the past: a later one is taken as now, so it cannot break a date or win over every later change. */
+const moment = (x: unknown): number => Math.min(count(x), Date.now());
 
 function points(x: unknown, least: number): LngLat[] | null {
   const f = numbers(x, 2 * MAX_POINTS);
@@ -137,7 +156,7 @@ function samplesOf(x: unknown): Sample[] | null {
   const out: Sample[] = [];
   for (let i = 0; i < f.length; i += 5) {
     const s = { lng: f[i]!, lat: f[i + 1]!, d: f[i + 2]!, e: f[i + 3]!, s: f[i + 4]! };
-    if (!onEarth(s.lng, s.lat) || s.d < (out[out.length - 1]?.d ?? 0) || Math.abs(s.e) > 12_000 || s.s < 0 || s.s > 90) return null;
+    if (!onEarth(s.lng, s.lat) || s.d < (out[out.length - 1]?.d ?? 0) || s.d > MAX_METRES || Math.abs(s.e) > 12_000 || s.s < 0 || s.s > 90) return null;
     out.push(s);
   }
   return out;
@@ -169,7 +188,7 @@ function hikeOf(x: unknown): SavedHike | null {
   return {
     id: x.id, name: text(x.name, MAX_NAME) || 'Unnamed route', activity: x.activity === 'ski' ? 'ski' : 'hike', shape: x.shape as Shape,
     via: text(x.via, 2000), edited: x.edited === true, line, out: points(x.out, 2), stops: stopsOf(x.stops), asDrawn: x.asDrawn === true, fromStart: x.fromStart === true,
-    places: placesOf(x.places), samples, savedAt: count(x.savedAt), changedAt: count(x.changedAt), done: isDay(x.done) ? x.done : null, note: text(x.note, MAX_NOTE),
+    places: placesOf(x.places), samples, savedAt: moment(x.savedAt), changedAt: moment(x.changedAt), done: isDay(x.done) ? x.done : null, note: text(x.note, MAX_NOTE),
   };
 }
 
@@ -184,7 +203,7 @@ export function readBook(json: string): { book: HikeBook; skipped: number } | nu
   if (!isObject(x) || x.format !== FORMAT || x.version !== VERSION || !Array.isArray(x.hikes) || x.hikes.length > MAX_HIKES) return null;
   const hikes = new Map<string, SavedHike>();
   for (const h of x.hikes) { const ok = hikeOf(h); if (ok) hikes.set(ok.id, ok); }
-  return { book: { hikes: [...hikes.values()], backedUpAt: count(x.backedUpAt) || null, changes: count(x.changes) }, skipped: x.hikes.length - hikes.size };
+  return { book: { hikes: [...hikes.values()], backedUpAt: moment(x.backedUpAt) || null, changes: count(x.changes) }, skipped: x.hikes.length - hikes.size };
 }
 
 // A backup with a password: AES-GCM, the key made from the password (PBKDF2, SHA-256). Web Crypto only.

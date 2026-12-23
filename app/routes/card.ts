@@ -491,7 +491,7 @@ function drawMine(more: HTMLElement, m: MineView, calls: CardCalls, named: (name
 
 /** Back up and restore, at the foot of the saved and completed lists. */
 function drawBackup(box: HTMLElement, m: MyListView, calls: CardCalls): void {
-  const form = (label: string, act: string, go: (password: string) => void) => {
+  const form = (label: string, act: string, go: (password: string) => void, twice = false) => {
     const f = el('form', 'route-backup');
     const pw = field(label, 'password', '');
     pw.input.autocomplete = 'off';
@@ -501,13 +501,23 @@ function drawBackup(box: HTMLElement, m: MyListView, calls: CardCalls): void {
     const ok = el('button', 'route-action route-action-main', act);
     ok.disabled = cancel.disabled = m.busy;
     acts.append(cancel, ok);
-    f.append(pw.row, acts);
-    f.addEventListener('submit', (e) => { e.preventDefault(); go(pw.input.value); });
+    f.append(pw.row);
+    // A new password is typed twice: a slip in it would make a backup that never opens.
+    const again = twice ? field('Password again', 'password', '') : null;
+    const said = el('p', 'route-note');
+    said.setAttribute('role', 'alert');
+    if (again) { again.input.autocomplete = 'off'; f.append(again.row, said); }
+    f.append(acts);
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (again && again.input.value !== pw.input.value) said.textContent = 'The two passwords are not the same.';
+      else go(pw.input.value);
+    });
     return f;
   };
   box.append(el('div', 'route-more-title', 'Backup'), el('p', 'route-note', m.backup));
   if (m.form === 'backup') {
-    box.append(el('p', 'route-note', 'If you set a password, the file only opens with it, and there is no way to reset it.'), form('Password (optional)', 'Make backup', (p) => calls.backup(p)));
+    box.append(el('p', 'route-note', 'If you set a password, the file only opens with it, and there is no way to reset it.'), form('Password (optional)', 'Make backup', (p) => calls.backup(p), true));
     return;
   }
   if (m.form === 'unlock') { box.append(form('Password of this backup', 'Restore', (p) => calls.unlock(p))); return; }
