@@ -9,6 +9,7 @@ import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, ty
 import { buildTimeline, segmentAt, type Timeline } from '../../core/time/timeline';
 import { runTooOld } from '../../core/time/run-age';
 import { areaContains, areaParts } from '../../core/offline/saved-area';
+import { formatWhen } from '../../core/units/format';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { autoChain, catalogue, chainAt, menuModels, modelCoversAt } from './catalogue';
 import type { Area } from '../../core/sources/area';
@@ -523,6 +524,10 @@ function runsCame(): void {
   clearTimeout(runsRetry.timer);
   runsRetry = { timer: 0, tries: 0 };
 }
+/** Why the service gives nothing: a short refusal, or its hourly or daily limit spent, with when it answers again. */
+export const busyWords = (): string => S.profiles.apiLongDown
+  ? `forecast service’s free limit is used up · back ${formatWhen(new Date(S.profiles.apiRetryAt), new Date(clockNow()))}`
+  : 'forecast service is busy · trying again shortly';
 export let seriesSeq = 0;
 /**
  * Asking again for parts of the pin's series that did not come (service busy,
@@ -617,10 +622,22 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     // their own files only when the service is out for long, like the profile.
     return await S.profiles.pinSeries(r, lat, lng, onPartial, { amounts, profile: spec.profile, pastHours: past, noFiles: true, extra });
   } catch (err) {
-    if (!amounts || S.usingSaved || !S.profiles.apiLongDown) throw err;
-    return fetchPointSeries(S.runs[m]!, precip.needs, lat, lng);
+    if (S.usingSaved || err instanceof OutsideModelError || !S.profiles.apiLongDown) throw err;
+    if (amounts) return fetchPointSeries(S.runs[m]!, precip.needs, lat, lng);
+    // Outside HRDPS the pin's first model reaches days ahead: its next two
+    // days come from the map files, so a new place still has a forecast on a
+    // day the service's limit is spent (Kaden, Dec 22: Kyrgyzstan said "busy").
+    // The later days are asked of the service once it answers again.
+    if (!first || !spec.profile) throw err;
+    // Only what this layer shows (each variable is a read per step), not every layer's.
+    const near = await S.profiles.nearSeries(r, lat, lng, NEAR_HOURS, layer.pinNeeds.filter((v) => !isAmount(v)), onPartial);
+    partialSeries.add(near);
+    return near;
   }
 }
+
+/** Hours of the pin's forecast read from the map files for a model that reaches days ahead. */
+const NEAR_HOURS = 48;
 
 /** A model's part of the pin's series that holds only the map files' amounts while the service did not answer. */
 const partialSeries = new WeakSet<PointSeries>();
@@ -757,7 +774,7 @@ export async function loadSeries() {
       if (err instanceof OutsideModelError) { S.scrubber.setStatus(`The pin is outside ${REGISTRY[segs[0]!.model as ModelId]?.label ?? segs[0]!.model}’s area`); app.renderReadout(); return; }
       // No signal: said as such (not "busy"), and asked for again once it is back.
       if (!navigator.onLine) { retrySeries(key); S.scrubber.setStatus('No signal · the pin’s forecast will load when it is back'); app.renderReadout(); return; }
-      if (retrySeries(key)) { S.scrubber.setStatus('The forecast service is busy · trying again shortly'); return; }
+      if (retrySeries(key)) { S.scrubber.setStatus(`The ${busyWords()}`); return; }
       S.scrubber.setStatus(STOPPED_STATUS);
       app.renderReadout();
       return;

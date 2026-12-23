@@ -13,7 +13,7 @@ import { precipitation } from '../../layers/precipitation';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
 import { sun } from '../../layers/sun';
-import { loadObserved, modelSeries, pinTimelineNow, stitch, STOPPED_STATUS } from '../data/forecast';
+import { loadObserved, modelSeries, pinTimelineNow, stitch, STOPPED_STATUS, busyWords } from '../data/forecast';
 import { retryDelay } from '../../core/time/retry';
 import { needsSeries, unionNeeds } from './choice';
 
@@ -128,7 +128,7 @@ export function summaryStatus(l: LayerSlots): string {
   if (!l.pinNeeds.length) return '';
   if (!S.run && document.body.dataset.run === 'error') return 'Could not reach the weather data';
   if (summaryState === 'outside') return 'The pin is outside the saved areas';
-  if (!summarySeries) return summaryState === 'busy' ? 'The forecast service is busy · trying again shortly' : summaryState === 'stopped' ? STOPPED_STATUS : 'Loading the pin’s forecast…';
+  if (!summarySeries) return summaryState === 'busy' ? `The ${busyWords()}` : summaryState === 'stopped' ? STOPPED_STATUS : 'Loading the pin’s forecast…';
   const values = summarySeries.values;
   if (l.pinNeeds.some((v) => values[v]?.some(Number.isFinite))) return '';
   return S.usingSaved ? `${l.title} is not saved for this area` : `${l.title} still coming · the forecast service is slow or busy`;
