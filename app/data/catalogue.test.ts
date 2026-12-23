@@ -134,19 +134,27 @@ describe('the picker on the real catalogue', () => {
     // Kaden, Dec 21, 2026 ("make the weather station data source bigger", "implement them all"): more networks in BC, and the US, the Alps and the world's airports.
     // Kaden, Dec 22, 2026 ("there are many I am still missing", from Ontario): BC's wildfire stations, and networks from Ontario to Newfoundland.
     // Kaden, Dec 22, 2026 ("add home stations", "find stations for all of North America"): NOAA's industry and home stations, everywhere from Alaska to Mexico.
-    expect(at('stations', -99.1, 19.4)).toEqual(['airports', 'noaa-madis', 'home-stations']);
-    expect(at('stations', -122.95, 50.12)).toEqual(['eccc-swob', 'avcan-weather', 'bc-snow', 'bc-hydro', 'bc-highways', 'bc-other', 'bc-fire', 'airports', 'noaa-madis', 'home-stations']);
-    expect(at('stations', -79.4, 43.7)).toEqual(['eccc-swob', 'avcan-weather', 'on-highways', 'on-conservation', 'airports', 'noaa-madis', 'home-stations']);
-    expect(at('stations', -97.1, 49.9)).toEqual(['eccc-swob', 'avcan-weather', 'manitoba', 'airports', 'noaa-madis', 'home-stations']);
-    expect(at('stations', -71.2, 46.8)).toEqual(['eccc-swob', 'avcan-weather', 'quebec', 'airports', 'noaa-madis', 'home-stations']);
-    expect(at('stations', -63.6, 44.6)).toEqual(['eccc-swob', 'avcan-weather', 'atlantic', 'airports', 'noaa-madis', 'home-stations']);
-    expect(at('stations', -115.57, 51.18)).toEqual(['eccc-swob', 'avcan-weather', 'alberta', 'airports', 'noaa-madis', 'home-stations']);
-    expect(at('stations', 7.75, 46.0)).toEqual(['slf', 'airports']);
-    expect(at('stations', 11.4, 47.26)).toEqual(['airports', 'geosphere-tawes']);
+    // Kaden, Dec 22, 2026 ("all of Canada's ... weather stations", "Kyrgyzstan, Japan, and alps stations"): the rest of Canada's networks, Japan, the whole Alps, and the world's reporting stations (SYNOP), which reach Kyrgyzstan.
+    expect(at('stations', 76.0, 41.43)).toEqual(['synop', 'airports']);
+    expect(at('stations', 138.2, 36.2)).toEqual(['japan', 'synop', 'airports']);
+    expect(at('stations', 7.5, 45.1)).toEqual(['italy', 'italy-home', 'synop', 'airports']);
+    expect(at('stations', 11.4, 48.1)).toEqual(['dwd', 'synop', 'airports']);
+    expect(at('stations', 14.5, 46.05)).toEqual(['arso', 'synop', 'airports']);
+    expect(at('stations', -106.6, 52.1)).toEqual(['eccc-swob', 'avcan-weather', 'saskatchewan', 'parks-canada', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -135.0, 60.7)).toEqual(['eccc-swob', 'avcan-weather', 'north', 'parks-canada', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -99.1, 19.4)).toEqual(['synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -122.95, 50.12)).toEqual(['eccc-swob', 'avcan-weather', 'bc-snow', 'bc-hydro', 'bc-highways', 'bc-other', 'bc-fire', 'parks-canada', 'lighthouses', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -79.4, 43.7)).toEqual(['eccc-swob', 'avcan-weather', 'on-highways', 'on-conservation', 'on-fire', 'parks-canada', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -97.1, 49.9)).toEqual(['eccc-swob', 'avcan-weather', 'manitoba', 'parks-canada', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -71.2, 46.8)).toEqual(['eccc-swob', 'avcan-weather', 'quebec', 'parks-canada', 'montreal-port', 'hydro-quebec', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -63.6, 44.6)).toEqual(['eccc-swob', 'avcan-weather', 'atlantic', 'parks-canada', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', -115.57, 51.18)).toEqual(['eccc-swob', 'avcan-weather', 'alberta', 'parks-canada', 'synop', 'airports', 'noaa-madis', 'home-stations']);
+    expect(at('stations', 7.75, 46.0)).toEqual(['slf', 'meteoswiss', 'synop', 'airports']);
+    expect(at('stations', 11.4, 47.26)).toEqual(['tyrol', 'synop', 'airports', 'geosphere-tawes']);
     expect(at('avalanche', -122.95, 50.12)).toEqual(['avalanche-canada']);
     expect(at('alerts', -122.95, 50.12)).toEqual(['eccc-alerts']);
     expect(at('radar', -111.6, 40.6)).toEqual(['eccc-radar']);
-    expect(at('stations', -111.6, 40.6)).toEqual(['airports', 'nws-stations', 'noaa-madis', 'home-stations', 'usda-snotel']); // was none until Dec 21 (Kaden, as above)
+    expect(at('stations', -111.6, 40.6)).toEqual(['synop', 'airports', 'nws-stations', 'noaa-madis', 'home-stations', 'usda-snotel']); // was none until Dec 21 (Kaden, as above)
     expect(at('fires', -115.57, 51.18)).toEqual([]); // Banff: BC Wildfire stops at the border
     expect(at('air-model', -122.95, 50.12)).toEqual(['eccc-raqdps', 'openmeteo-air']);
     expect(at('air-model', 7.75, 46.0)).toEqual(['openmeteo-air']);

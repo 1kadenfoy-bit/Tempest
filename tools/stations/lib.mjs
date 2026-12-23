@@ -12,12 +12,12 @@ export const CELL_DEG = 5;
 /** Rows older than this are dropped, and a station with none left goes. */
 export const KEEP_H = 50;
 
-const MS_KMH = 3.6;
-const KT_KMH = 1.852;
+export const MS_KMH = 3.6;
+export const KT_KMH = 1.852;
 
-const round = (v, d = 1) => (v === null ? null : Math.round(v * 10 ** d) / 10 ** d + 0); // + 0: −0 is 0
+export const round = (v, d = 1) => (v === null ? null : Math.round(v * 10 ** d) / 10 ** d + 0); // + 0: −0 is 0
 /** A number within what the instrument could read, else null (a broken Alberta thermometer reported −137.5 °C on Dec 21, 2026). */
-const within = (v, lo, hi) => {
+export const within = (v, lo, hi) => {
   if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) return null;
   const n = Number(v);
   return Number.isFinite(n) && n >= lo && n <= hi ? n : null;
@@ -82,12 +82,12 @@ export function parseSwob(xml, src) {
       id, src, name: f.get('stn_nam') || id, by: f.get('data_pvdr') || '', lat, lon,
       elev: round(within(f.get('stn_elev'), -10, 6000), 0),
       // The provider's notice, word for word, in English (the French follows the bar).
-      notice: (f.get('data_attrib_not') ?? '').split(' | ')[0].trim(),
+      notice: (f.get('data_attrib_not') ?? '').split(/\s\|\s/)[0].trim(),
     },
     row: row(f.get('date_tm') ?? '', {
       air: num(-70, 60, 'air_temp', 'avg_air_temp_pst2mts', 'avg_air_temp_pst1hr'),
       wind: num(0, 400, 'avg_wnd_spd_10m_pst10mts', 'avg_wnd_spd_pst10mts', 'avg_wnd_spd_10m_pst15mts', 'avg_wnd_spd_10m_pst2mts', 'avg_wnd_spd_pst2mts', 'avg_wnd_spd_10m_pst1hr'),
-      dir: num(0, 360, 'avg_wnd_dir_10m_pst10mts', 'avg_wnd_dir_pst10mts', 'avg_wnd_dir_10m_pst15mts', 'avg_wnd_dir_10m_pst2mts', 'avg_wnd_dir_pst2mts', 'avg_wnd_dir_10m_pst1hr'),
+      dir: num(0, 360, 'avg_wnd_dir_10m_pst10mts', 'avg_wnd_dir_pst10mts', 'avg_wnd_dir_10m_pst15mts', 'avg_wnd_dir_10m_pst2mts', 'avg_wnd_dir_pst2mts', 'avg_wnd_dir_10m_pst1hr', 'avg_wnd_dir_pst1hr'),
       gust: num(0, 450, 'max_wnd_spd_10m_pst1hr', 'max_wnd_spd_pst1hr', 'max_wnd_spd_10m_pst10mts'),
       precip: num(0, 200, 'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr'),
       snow: num(0, 1500, 'snw_dpth', 'avg_snw_dpth_pst5mts'),
@@ -102,9 +102,9 @@ export function listing(html) {
   return [...html.matchAll(/href="([^"?/][^"/]*)\/?"/g)].map((m) => decodeURIComponent(m[1]));
 }
 
-/** The report's time from its file name ("2026-12-21-2100-bc-hydro-aki-AUTO-swob.xml"), in minutes since 1970; null for other files. */
+/** The report's time from its file name ("2026-12-21-2100-bc-hydro-aki-AUTO-swob.xml", the lighthouses' "20261222T2030Z_DND-CCG_SWOB_1060080.xml"), in minutes since 1970; null for other files. */
 export function fileMinute(name) {
-  const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)-.*\.xml$/.exec(name);
+  const m = /^(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)-.*\.xml$/.exec(name) ?? /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)Z_.*\.xml$/.exec(name);
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60_000 : null;
 }
 

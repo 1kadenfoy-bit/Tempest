@@ -71,6 +71,59 @@ describe('camera helper', () => {
       .toEqual(['8001', 'toronto', 'York St / Bremner Blvd', 43.64, -79.38]);
   });
 
+  it('reads a province’s 511 list: every running view of a camera, in one place', () => {
+    const view = (id: number, status = 'Enabled') => ({ Id: id, Url: `https://511on.ca/map/Cctv/${id}`, Status: status, Description: id === 815 ? '' : 'Eastbound' });
+    const json = [{ Id: 455, Roadway: 'Highway 407', Direction: 'Unknown', Latitude: 43.992, Longitude: -78.6864, Location: 'Highway 407 East of Bethesda', Views: [view(815), view(816), view(817, 'Disabled')] }];
+    expect(places('on-511', lib.roads511(json))).toEqual([
+      ['455', 'on-511', 'Highway 407 East of Bethesda', 43.992, -78.6864, null, '', '', [['https://511on.ca/map/Cctv/815', '', ''], ['https://511on.ca/map/Cctv/816', 'Eastbound', '']]],
+    ]);
+  });
+
+  it('puts every Nova Scotia camera at its place, the two of a bridge together', () => {
+    const got = places('ns-highways', lib.novaScotia());
+    expect(got.length).toBe(51);
+    expect(got.find((p) => p[0] === 'Seal Island')![8].map((q) => q[1])).toEqual(['West', 'East']);
+    for (const p of got) expect(p[3] > 43.3 && p[3] < 47.1 && p[4] > -66.5 && p[4] < -59.6, p[2]).toBe(true);
+  });
+
+  it('reads Vancouver’s pictures from each crossing’s page', () => {
+    const row = { mapid: 'TCM005', name: 'Cambie Bridge', url: 'https://trafficcams.vancouver.ca/cambiebridge.htm', geo_point_2d: { lon: -123.114909, lat: 49.270967 } };
+    const page = '<div class="camera">\n <p><strong>North</strong></p>\n<img src="cameraimages/CambieBridgeNorth.jpg" alt="x" /></div> <p><strong>South</strong></p>\n<img src="cameraimages/CambieBridgeSouth.jpg" />';
+    expect(places('vancouver', lib.vancouver([row, { ...row, url: 'https://trafficcams.vancouver.ca/gone.htm' }], new Map([[row.url, page]])))).toEqual([
+      ['TCM005', 'vancouver', 'Cambie Bridge', 49.27097, -123.11491, null, '', row.url, [['https://trafficcams.vancouver.ca/cameraimages/CambieBridgeNorth.jpg', '', 'N'], ['https://trafficcams.vancouver.ca/cameraimages/CambieBridgeSouth.jpg', '', 'S']]],
+    ]);
+  });
+
+  it('reads Kyrgyzstan’s running cameras from the page', () => {
+    const a = (alive: number) => `<a href="/en/camera/Suusamyr" data-name="Suusamyr" class="video-grid-item" data-preview="/camera/Suusamyr/preview.jpg" data-lat="42.218770" data-lon="73.696887" data-alive="${alive}"><span><i>13</i></span><div class="video-title">Suusamyr</div></a>`;
+    expect(places('kyrgyzstan', lib.kyrgyzstan(a(1)))).toEqual([['Suusamyr', 'kyrgyzstan', 'Suusamyr', 42.21877, 73.69689, null, '', 'https://kg.camera/en/camera/Suusamyr', [['https://kg.camera/camera/Suusamyr/preview.jpg', '', '']]]]);
+    expect(lib.kyrgyzstan(a(0))).toEqual([]);
+  });
+
+  it('keeps the Open Data Hub’s free cameras, each feratel one once', () => {
+    const cam = (Source: string, Id: string, ImageUrl: string, License = 'CC0') => ({
+      Id, Source, Active: true, LicenseInfo: { License, ClosedData: false }, GpsInfo: [{ Latitude: 47.375, Longitude: 12.589, Altitude: 1984 }],
+      'Detail.de.Title': 'Zwölferkogel', ImageGallery: [{ ImageUrl }], 'ContactInfos.de.Url': 'https://www.feratel.com/webcams/x-5278',
+    });
+    const thumb = 'http://wtvthmb.feratel.com/thumbnails/5278.jpeg?t=38&design=v5';
+    const json = { Items: [cam('feratel', 'F1', thumb), cam('dss', 'D1', `${thumb}&dcsdesign=x`), cam('dss', 'D2', 'https://vrealcam.com/a/latest.jpg'), cam('idm', 'I1', 'https://a.example/1.jpg', '')] };
+    expect(places('feratel', lib.feratel(json))).toEqual([['5278', 'feratel', 'Zwölferkogel', 47.375, 12.589, 1984, '', 'https://www.feratel.com/webcams/x-5278', [['https://wtvthmb.feratel.com/thumbnails/5278.jpeg?t=38&design=v5', '', '']]]]);
+    expect(places('dolomites', lib.dolomites(json)).map((p) => [p[0], p[6]])).toEqual([['D2', 'Dolomiti Superski']]);
+  });
+
+  it('reads Japan’s highway and volcano cameras, with TIME where each picture’s time goes', () => {
+    const cam = (file: string) => ({
+      doro_gazo_joho_kanri_id: '811C200101', gis_point: ['140.364438390416', '42.4982926115278'], image_name: '長万部町大浜情報板', kokudo_no: 5,
+      shozaichi_en: 'Ohama, Oshamanbe Town, Yamakoshi County, Hokkaido Prefecture', fileList: [{ kiki_jotai_cd: 1, file }],
+    });
+    expect(places('jp-highways', lib.japanRoads({ '30005&国道5号': [{ R_30005: cam('20261223075500/s_811C200101.jpeg') }, { R_30005: cam('s_no_data.jpeg') }] }))).toEqual([
+      ['811C200101', 'jp-highways', 'Ohama, Oshamanbe Town', 42.49829, 140.36444, null, '', '', [['https://www.road-info-prvs.mlit.go.jp/roadinfo/img/doro_gazo/pc/TIME/811C200101.jpeg', 'Route 5 · Hokkaido · 長万部町大浜情報板', '']]],
+    ]);
+    const page = lib.VOLCANO_PAGES.find((p) => p.endsWith('=30601'))!;
+    const got = places('jp-volcanoes', lib.japanVolcanoes(new Map([[page, 'file_array[0]="../camera/306_820078B4/20261223081200.jpg";']])));
+    expect(got.map((p) => [p[2], p[5], p[8][0]![0]])).toEqual([['Asamayama from Onioshi', 1345, 'https://www.data.jma.go.jp/vois/data/obs/camera/306_820078B4/TIME.jpg']]);
+  });
+
   it('drops pictures that failed the check, and a place left with none', () => {
     const list = places('x', [{ id: 1, name: 'A', lat: 40, lon: -90, url: 'https://a.example/1.jpg' }, { id: 2, name: 'B', lat: 41, lon: -90, url: 'https://a.example/2.jpg' }]);
     expect((lib.without(list as never, new Set(['https://a.example/1.jpg'])) as Place[]).map((p) => p[0])).toEqual(['2']);

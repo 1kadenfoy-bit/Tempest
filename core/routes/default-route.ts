@@ -1,10 +1,11 @@
 // The route every "Along the route" chart reads when none is picked (Kaden,
-// Dec 15 2026, Round 9): from the pin up to the nearest peak, then down to the
-// valley floor (the lowest ground within VALLEY_KM of the pin). Straight lines
-// over the terrain, heights every 20 m, times by Tobler's hiking function from
-// the cursor's time. Pure: the app gives it the terrain and the peaks.
+// Dec 15 2026, Round 9): the nearest peak on one side, the pin in the middle,
+// the valley floor (the lowest ground within VALLEY_KM of the pin) on the other
+// (Kaden, Dec 22 2026: peak ← pin → base). Straight lines over the terrain,
+// heights every 20 m, times by Tobler's hiking function, leaving the pin at the
+// cursor's time, up one way and down the other. Pure: the app gives it the terrain and the peaks.
 import { metres, type LngLat } from './join';
-import { hoursAlong, routeSamples } from './route';
+import { hoursAlong, routeSamples, type Sample } from './route';
 import type { RouteInUse } from './weather';
 
 /** A peak this far from the pin or closer can be the one climbed. */
@@ -45,23 +46,42 @@ export function valleyFloor(pin: { lng: number; lat: number }, heightAt: (lng: n
   return best;
 }
 
-/** The fallback route: pin → nearest peak → valley floor, with arrival times from `start`. Null with no peak near. */
-export function pinPeakValley(pin: { lng: number; lat: number }, peaks: readonly Peak[], heightAt: (lng: number, lat: number) => number, start: Date): RouteInUse | null {
-  const z = heightAt(pin.lng, pin.lat);
-  const peak = nearestPeak(pin, z, peaks);
+/** The point of a route nearest a place. */
+function nearestSample(samples: readonly Sample[], lng: number, lat: number): number {
+  let best = 0, bd = Infinity;
+  samples.forEach((x, i) => { const d = metres([x.lng, x.lat], [lng, lat]); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+
+/** Hours from sample `i` out to every other one, walking away from it both ways. */
+function hoursFrom(samples: readonly Sample[], i: number): number[] {
+  const back = samples.slice(0, i + 1).reverse().map((x) => ({ ...x, d: samples[i]!.d - x.d }));
+  const toStart = hoursAlong(back, 'hike', 'moderate').reverse();
+  const toEnd = hoursAlong(samples.slice(i), 'hike', 'moderate');
+  return [...toStart, ...toEnd.slice(1)];
+}
+
+/**
+ * The fallback route, laid out nearest peak ← pin → valley floor, with arrival
+ * times counted from `start` at the pin, out each way. Null with no peak near.
+ */
+export function peakPinValley(pin: { lng: number; lat: number }, peaks: readonly Peak[], heightAt: (lng: number, lat: number) => number, start: Date): RouteInUse | null {
+  const peak = nearestPeak(pin, heightAt(pin.lng, pin.lat), peaks);
   if (!peak) return null;
   const valley = valleyFloor(pin, heightAt);
-  const line: LngLat[] = [[pin.lng, pin.lat], [peak.lng, peak.lat], [valley.lng, valley.lat]];
+  const down = metres([pin.lng, pin.lat], [valley.lng, valley.lat]) > 0;
+  const line: LngLat[] = [[peak.lng, peak.lat], [pin.lng, pin.lat]];
+  // A pin already on the lowest ground has no way down.
+  if (down) line.push([valley.lng, valley.lat]);
   const { samples } = routeSamples(line, heightAt, 20, true, true, 'one-way');
   if (samples.length < 2) return null;
-  const hours = hoursAlong(samples, 'hike', 'moderate');
-  // The key points: the pin, the summit (the sample nearest the peak) and the valley floor.
-  let top = 0;
-  samples.forEach((x, i) => { if (metres([x.lng, x.lat], [peak.lng, peak.lat]) < metres([samples[top]!.lng, samples[top]!.lat], [peak.lng, peak.lat])) top = i; });
+  const at = down ? nearestSample(samples, pin.lng, pin.lat) : samples.length - 1;
+  const hours = hoursFrom(samples, at);
   return {
-    name: `Pin to ${peak.name} and down to the valley`,
+    name: down ? `${peak.name}, the pin and the valley` : `${peak.name} and the pin`,
     fallback: true,
+    startAt: at,
     points: samples.map((x, k) => ({ lng: x.lng, lat: x.lat, d: x.d, e: x.e, t: new Date(start.getTime() + hours[k]! * 3_600_000) })),
-    keys: [{ i: 0, n: 1, name: 'Pin' }, { i: top, n: 2, name: peak.name }, { i: samples.length - 1, n: 3, name: 'Valley floor' }],
+    keys: [{ i: 0, n: 1, name: peak.name }, { i: at, n: 2, name: 'Pin' }, ...(down ? [{ i: samples.length - 1, n: 3, name: 'Valley floor' }] : [])],
   };
 }

@@ -63,10 +63,10 @@ export function looking(orientation: string): string {
 /**
  * A picture's address with the minute on it, so opening a camera again shows
  * its newest picture and not the browser's copy, and opening it twice in one
- * minute downloads it once.
+ * minute downloads it once. An address with a "t" of its own keeps it.
  */
 export function freshUrl(imageUrl: string, now: Date): string {
   const u = new URL(imageUrl);
-  u.searchParams.set('t', String(Math.floor(now.getTime() / 60_000)));
+  u.searchParams.set(u.searchParams.has('t') ? 'at' : 't', String(Math.floor(now.getTime() / 60_000)));
   return u.href;
 }

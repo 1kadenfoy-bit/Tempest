@@ -13,9 +13,13 @@
 // - Every source gave a current picture without a key. What each says about
 //   use is in docs/05-data-sources.md, "Cameras outside BC".
 // - foto-webcam.eu's terms: ./foto-webcam.ts.
+// The same evening Kaden asked for "all of Canadas cameras", Kyrgyzstan, Japan
+// and the whole Alps: Saskatchewan, Nova Scotia, Vancouver, six provinces whose
+// lists need a key (the helper's), and the sources from feratel on below. In
+// Japan every picture has its own address with its time in it (`pictureTimes`).
 import type { CameraSetting, CameraSite } from '../../core/cameras/cameras';
 import type { Area } from '../../core/sources/area';
-import { ALBERTA, NORTH_AMERICA, ONTARIO, US } from '../../core/sources/areas';
+import { ALBERTA, BC, NORTH_AMERICA, ONTARIO, US } from '../../core/sources/areas';
 import type { SourceEntry } from '../../core/sources/catalogue';
 import { source as fotoWebcam } from './foto-webcam';
 
@@ -28,11 +32,14 @@ export type CameraSource = SourceEntry & {
   owner: string;
   setting: CameraSetting;
   pictureOpensSource?: boolean;
+  /** Each picture has its own address: TIME in it stands for when it was taken, on Japan's clock. */
+  pictureTimes?: { everyMin: number; readyAfterMin: number };
 };
 
 /** A state, a county or a city, as a box round it. */
 const around = (name: string, w: number, s: number, e: number, n: number): Area => ({ name, rings: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
 const CALIFORNIA = around('California', -124.6, 32.4, -114.0, 42.1);
+const JAPAN = around('Japan', 122.5, 24, 146, 45.7);
 const WASHINGTON = around('Washington', -124.9, 45.5, -116.8, 49.1);
 
 const shared = {
@@ -46,6 +53,81 @@ const PUBLIC_DOMAIN = 'US government work, public domain';
 
 export const sources: readonly CameraSource[] = [
   fotoWebcam,
+  {
+    ...mountain, id: 'feratel', name: 'feratel cameras', owner: 'feratel', area: around('The Alps and around', -4, 36, 21, 55), pictureOpensSource: true,
+    provides: 'Pictures from lifts, peaks and valleys all over the Alps and beyond', licence: 'CC0 (Open Data Hub South Tyrol)',
+    attribution: 'Picture from feratel, through the Open Data Hub', link: 'https://www.feratel.com/webcams.html',
+  },
+  {
+    ...mountain, id: 'dolomites', name: 'Dolomites cameras', owner: 'Open Data Hub', area: around('South Tyrol and the Dolomites', 9.5, 45, 13, 47.2),
+    provides: 'Pictures from ski areas and the Brenner motorway in South Tyrol and the Dolomites', licence: 'CC0 (Open Data Hub South Tyrol)',
+    attribution: 'Picture through the Open Data Hub South Tyrol', link: 'https://opendatahub.com/',
+  },
+  {
+    ...mountain, id: 'slovenia', name: 'Slovenian Environment Agency cameras', owner: 'ARSO', area: around('Slovenia', 13.3, 45.4, 16.7, 46.9),
+    provides: 'Pictures from weather stations in Slovenia', licence: 'Free to reuse when the source is named',
+    attribution: 'Picture from the Slovenian Environment Agency (ARSO)', link: 'https://meteo.arso.gov.si/',
+  },
+  {
+    ...mountain, id: 'kyrgyzstan', name: 'Kyrgyzstan cameras', owner: 'ElCat', area: around('Kyrgyzstan', 69.2, 39.1, 80.3, 43.3),
+    provides: 'Pictures of passes, valleys, ski bases and towns in Kyrgyzstan', licence: '© ElCat: may be shown elsewhere with its name and a link to its page',
+    attribution: 'Picture from ElCat LLC (kg.camera)', link: 'https://kg.camera/en',
+  },
+  {
+    ...mountain, id: 'jp-volcanoes', name: 'Japan’s volcano cameras', owner: 'Japan Meteorological Agency', area: JAPAN, pictureTimes: { everyMin: 2, readyAfterMin: 2 },
+    provides: 'Pictures of Japan’s volcanoes, taken every two minutes', licence: 'Public Data License 1.0 (Japan)',
+    attribution: '出典：気象庁ホームページ (Japan Meteorological Agency website)', link: 'https://www.data.jma.go.jp/vois/data/obs/volcam/volcam.php',
+  },
+  {
+    ...road, id: 'jp-highways', name: 'Japan’s national highway cameras', owner: 'MLIT Japan', area: JAPAN, pictureTimes: { everyMin: 5, readyAfterMin: 4 },
+    provides: 'Pictures of Japan’s national highways and passes', licence: 'Public Data License 1.0 (Japan)',
+    attribution: '出典：国土交通省ウェブサイト (website of Japan’s Ministry of Land, Infrastructure, Transport and Tourism)', link: 'https://www.road-info-prvs.mlit.go.jp/roadinfo/pc/',
+  },
+  {
+    ...road, id: 'sk-highways', name: 'Saskatchewan highway cameras', owner: 'Highway Hotline', area: around('Saskatchewan', -110, 49, -101.3, 60),
+    provides: 'Pictures of Saskatchewan’s highways', licence: 'Public map layer of the Saskatchewan Highway Hotline',
+    attribution: 'Picture from the Saskatchewan Highway Hotline', link: 'https://hotline.gov.sk.ca/',
+  },
+  {
+    ...road, id: 'ns-highways', name: 'Nova Scotia highway cameras', owner: 'Nova Scotia Public Works', area: around('Nova Scotia', -66.5, 43.3, -59.6, 47.1),
+    provides: 'Pictures of Nova Scotia’s highways', licence: 'Crown copyright, Government of Nova Scotia: each picture is shown from its own address, never stored',
+    attribution: 'Picture from the Government of Nova Scotia', link: 'https://novascotia.ca/tran/cameras/',
+  },
+  {
+    ...road, id: 'on-511', name: 'Ontario highway cameras', owner: 'Ontario 511', area: ONTARIO,
+    provides: 'Pictures of Ontario’s highways', licence: 'Open Government Licence – Ontario',
+    attribution: 'Contains information licensed under the Open Government Licence – Ontario', link: 'https://511on.ca/',
+  },
+  {
+    ...road, id: 'ab-511', name: 'Alberta highway cameras', owner: '511 Alberta', area: ALBERTA,
+    provides: 'Pictures of Alberta’s highways', licence: '© Government of Alberta; 511 Alberta’s public service for developers',
+    attribution: 'Picture from 511 Alberta', link: 'https://511.alberta.ca/',
+  },
+  {
+    ...road, id: 'mb-511', name: 'Manitoba highway cameras', owner: 'Manitoba 511', area: around('Manitoba', -102.1, 48.9, -88.9, 60),
+    provides: 'Pictures of Manitoba’s highways', licence: 'OpenMB Information and Data Use Licence',
+    attribution: 'Contains information licensed under the OpenMB Information and Data Use Licence', link: 'https://www.manitoba511.ca/',
+  },
+  {
+    ...road, id: 'nb-511', name: 'New Brunswick highway cameras', owner: 'NB 511', area: around('New Brunswick', -69.1, 44.5, -63.7, 48.1),
+    provides: 'Pictures of New Brunswick’s highways', licence: '© Government of New Brunswick; NB 511’s public service for developers',
+    attribution: 'Picture from NB 511', link: 'https://511.gnb.ca/',
+  },
+  {
+    ...road, id: 'nl-511', name: 'Newfoundland and Labrador highway cameras', owner: '511 NL', area: around('Newfoundland and Labrador', -67.9, 46.5, -52.5, 60.5),
+    provides: 'Pictures of highways in Newfoundland and Labrador', licence: '© Government of Newfoundland and Labrador; 511 NL’s public service for developers',
+    attribution: 'Picture from 511 NL', link: 'https://511nl.ca/',
+  },
+  {
+    ...road, id: 'yt-511', name: 'Yukon highway cameras', owner: '511 Yukon', area: around('Yukon', -141.1, 59.9, -123.7, 69.8),
+    provides: 'Pictures of Yukon’s highways', licence: '© Government of Yukon; 511 Yukon’s public service for developers',
+    attribution: 'Picture from 511 Yukon', link: 'https://511yukon.ca/',
+  },
+  {
+    ...town, id: 'vancouver', name: 'Vancouver cameras', owner: 'City of Vancouver', area: BC,
+    provides: 'Pictures of crossings and bridges in Vancouver', licence: 'Open Government Licence – Vancouver',
+    attribution: 'Contains information licensed under the Open Government Licence – Vancouver', link: 'https://trafficcams.vancouver.ca/',
+  },
   {
     ...mountain, id: 'alert-california', name: 'ALERTCalifornia', owner: 'ALERTCalifornia', area: CALIFORNIA,
     provides: 'Pictures from fire-watch cameras on California’s peaks and ridges',
@@ -139,6 +221,13 @@ export const settingOf = (sourceId: string): CameraSetting => bySrc.get(sourceId
 
 const NOTE = 'The newest picture. Many have the time printed on them';
 
+const MINUTE = 60_000, JAPAN_CLOCK = 9 * 60 * MINUTE;
+/** The newest addresses of a camera whose pictures each have one: 20261223081200 where TIME stands. */
+const timed = (address: string, { everyMin, readyAfterMin }: NonNullable<CameraSource['pictureTimes']>) => (now: Date): string[] => {
+  const step = everyMin * MINUTE, newest = Math.floor((now.getTime() - readyAfterMin * MINUTE) / step) * step;
+  return Array.from({ length: 5 }, (_, i) => address.replace('TIME', new Date(newest - i * step + JAPAN_CLOCK).toISOString().slice(0, 19).replace(/\D/g, '')));
+};
+
 type Obj = Record<string, unknown>;
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -161,7 +250,7 @@ export function parseCell(json: unknown): CameraSite[] {
     const id = `${src.id}:${str(p[0])}`;
     const link = secure(p[7]) || src.link;
     const views = (Array.isArray(p[8]) ? p[8] : []).flatMap((v: unknown, i) => (Array.isArray(v) && secure(v[0])
-      ? [{ id: `${id}:${i}`, caption: str(v[1]), orientation: str(v[2]), imageUrl: secure(v[0]), link, credit: '' }]
+      ? [{ id: `${id}:${i}`, caption: str(v[1]), orientation: str(v[2]), imageUrl: src.pictureTimes ? timed(secure(v[0]), src.pictureTimes) : secure(v[0]), link, credit: '' }]
       : []));
     if (!views.length) return [];
     return [{

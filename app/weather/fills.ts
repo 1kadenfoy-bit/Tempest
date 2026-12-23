@@ -31,7 +31,7 @@ import { fetchSurfaceField, type SurfaceVariable } from '../../adapters/openmete
 import { gustAt } from '../../core/wind/wind';
 import { regridAsync } from '../../render/openmeteo-starter/regrid';
 import { MODEL_SPACING_DEG, type NodeData } from '../data/profile-source';
-import { mapTime, nodeNeeds, runAt, runsPending } from '../data/forecast';
+import { mapTime, nodeNeeds, runAt, runsPending, busyWords } from '../data/forecast';
 import { nearestStep } from '../../core/sources/plan';
 import { retryDelay } from '../../core/time/retry';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
@@ -267,7 +267,7 @@ export function unavailable(what: string) {
   if (S.usingSaved) { S.scrubber.setStatus(`${what} is not saved for this area`); return; }
   // A piece refused or timed out with no time to ask again: asked again by itself (fix 7).
   if (!at) { pieceMissing(what); return; }
-  S.scrubber.setStatus(`${what}: the forecast service is busy · trying again shortly`);
+  S.scrubber.setStatus(`${what}: the ${busyWords()}`);
   clearTimeout(apiRetryTimer);
   apiRetryTimer = window.setTimeout(() => { S.scrubber.setStatus(''); void updateFills(); }, at - clockNow() + 500);
 }

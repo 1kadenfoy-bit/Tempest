@@ -1,8 +1,8 @@
 // The route every "Along the route" chart reads when none is picked (Kaden,
-// Dec 15 2026, Round 9): the pin up to the nearest peak and down to the valley
-// floor (core/routes/default-route.ts). Worked out again when the pin moves;
+// Dec 15 2026, Round 9): the nearest peak ← the pin → the valley floor
+// (core/routes/default-route.ts). Worked out again when the pin moves;
 // its arrival times follow the time cursor.
-import { nearestPeak, pinPeakValley, PEAK_KM, type Peak } from '../../core/routes/default-route';
+import { nearestPeak, peakPinValley, PEAK_KM, type Peak } from '../../core/routes/default-route';
 import { setFallbackRoute, type RouteInUse } from '../../core/routes/weather';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
@@ -59,7 +59,7 @@ export async function updateFallbackRoute(pin: { lng: number; lat: number; eleva
     const lngs = [pin.lng - 0.045, pin.lng + 0.045, peak.lng];
     const mosaic = await elevationMosaic([Math.min(...lngs) - 0.005, Math.min(...lats) - 0.005, Math.max(...lngs) + 0.005, Math.max(...lats) + 0.005], 11);
     if (mine !== seq) return;
-    const route = pinPeakValley(pin, [peak], heightsFrom(mosaic), start);
+    const route = peakPinValley(pin, [peak], heightsFrom(mosaic), start);
     made = { key, route, start: start.getTime() };
     setFallbackRoute(route);
     onChange();

@@ -33,7 +33,7 @@ import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
 import { handOutside, leaveSeries, loadPinGround, loadRun, loadSeries, mapTime, pastMoved, rebuildTimeline, runFor, seriesRetry, viewSettled } from './data/forecast';
 import { loadPinSky } from './data/pin-sky';
-import { MODELS as MODEL_SPECS, type ModelId } from '../adapters/openmeteo-maps/models';
+import { MODELS as MODEL_SPECS, modelForMapModel, type ModelId } from '../adapters/openmeteo-maps/models';
 import { MAP_LAYER_ID } from './map/grey-map';
 import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
@@ -195,7 +195,10 @@ function holdWindAnimation() { features.hold('wind', S.active.id === 'wind' ? tr
 holdWindAnimation();
 /** The 3D wind streaks shown or not, from the layer (set once the map has loaded). */
 let syncStreaks = () => {};
-S.profiles = new ProfileSource(() => S.savedParts, () => S.usingSaved);
+S.profiles = new ProfileSource(() => S.savedParts, () => S.usingSaved, (run) => {
+  const spec = modelForMapModel(run.model);
+  return spec && S.runs[spec.id];
+});
 setupSaveEngine();
 
 // The calls the parts make on each other (app/state.ts).
@@ -227,7 +230,7 @@ function renderReadout() {
   // The time dragged back before today: the past bulletins, as issued.
   if (S.active.id === 'avalanche' && S.cursor.time && S.cursor.time.getTime() < dayStart(new Date()).getTime()) S.avy?.history();
   setSummaryCursor(S.cursor.time ?? null);
-  // The route the "Along the route" charts read when none is picked: pin, nearest peak, valley floor.
+  // The route the "Along the route" charts read when none is picked: nearest peak ← pin → valley floor.
   const pinNow = S.pin?.get();
   void updateFallbackRoute(pinNow ? { lng: pinNow.lng, lat: pinNow.lat, elevation: pinNow.elevation } : null, S.cursor.time ?? new Date(), () => scheduleDetails());
   S.air.setCursor(S.cursor.time ?? null);

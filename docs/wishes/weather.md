@@ -15,6 +15,7 @@ the old wording moves to "Changed".
 17. (Dec 22) **Weather stations** are everywhere they exist in Canada, Ontario included, and stay on the map when it is zoomed out.
 18. (Dec 22) **Weather stations cover all of North America.** Official means any station an industry uses: mines, ski resorts, firefighting, highways, power companies and the like, as well as weather services. Only free sources.
 19. (Dec 22) **People's home stations (and open-source, do-it-yourself ones) are shown too, in orange-yellow: the regular marker, only its colour differs**, so it is plain they are less reliable. They give way to official stations.
+23. (Dec 22) **Every weather station in Canada, and those of Kyrgyzstan, Japan and the Alps**, wherever a free source exists. The rest of the world gets its official reporting stations with them.
 
 ## Weather everywhere (the globe)
 
@@ -58,6 +59,7 @@ the old wording moves to "Changed".
 
 21. (Dec 22) **Clouds is a layer of its own, and a forecast:** it shows where the clouds are, what kind, how thick and how big, for the hour on the scrubber, in 2D and 3D. Its card has a bar chart like the other layers' (the share of the sky covered, split into low, middle and high, with the hours the pin is in cloud), the cloud heights through time, a side view through the pin and the list of clouds. The map panel's Clouds switch draws the same clouds over any layer.
 22. (Dec 22) **However cloudy it is, the ground can still be seen.** A See-through button beside the map fades the clouds to a faint veil with their edges drawn; another tap brings them back. It is remembered. Solid clouds always let a little of the ground through.
+23. (Dec 22) **Cameras in all of Canada, and in Kyrgyzstan, Japan and the whole Alps too.** Wherever a source gives its pictures openly; where a province asks for a free key, Kaden signs up for it.
 
 ## Changed
 

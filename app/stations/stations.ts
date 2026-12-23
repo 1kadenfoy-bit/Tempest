@@ -35,6 +35,7 @@ import { boxOfBounds, touches } from '../../core/sources/area';
 import * as eccc from '../../adapters/eccc-swob/swob';
 import * as avcan from '../../adapters/avcan-weather/stations';
 import * as madis from '../../adapters/noaa-madis/madis';
+import { HOME_IDS } from '../../adapters/station-relay/relay';
 import { stationNetworks } from './networks';
 import { openPanel } from '../shell/panel';
 import { CHART_HOURS, stationPanelBody } from './station-panel';
@@ -70,7 +71,7 @@ const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 const ARROW = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1 10 10 6 8 2 10z" fill="currentColor"/></svg>';
 
 const NOTICES: Readonly<Record<string, string>> = { [avcan.source.id]: AVCAN_NOTICE, [madis.source.id]: madis.DISCLAIMER, [madis.home.id]: madis.DISCLAIMER };
-const isHome = (s: Station) => s.sourceId === madis.home.id;
+const isHome = (s: Station) => s.sourceId === madis.home.id || HOME_IDS.has(s.sourceId);
 
 export interface StationsOptions {
   enabled: boolean;
