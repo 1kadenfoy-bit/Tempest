@@ -82,3 +82,15 @@ test (Kaden's `?perf` run).
   trade-off: only with Kaden's word.
 - The terrain heights' own cache (42 MB) goes with task 4, which reads the
   heights from the contour worker's cache instead of decoding them twice.
+
+## Since then (Dec 23, 2026)
+
+Temperature still crashed on Kaden's iPhone zoomed out. Measured with a local
+copy of the live files (fast answers, as on a good connection), jumping from
+the North Shore to zoom 1, feels-like and both lines on: the page grew from
+about 425 MB to 1,500 MB and stayed there, the most of any layer. The first
+item under "Not done" is now done another way: the files still download side
+by side, but they are unpacked in turns (`render/openmeteo-starter/wide-turn.ts`),
+and the lines share the layer's own read (`outVars`, `app/weather/fills.ts`).
+The page then peaks at 930 to 970 MB, and the colours came in 14.6 to 14.9 s
+against 13.1 to 14.6 s before.
