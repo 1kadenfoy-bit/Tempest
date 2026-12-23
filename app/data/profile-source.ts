@@ -14,7 +14,7 @@ import { fillLevels, isComplete, profileAt } from '../../core/temperature/profil
 import { newProfile, type NodeGrid, type Profile } from '../../core/temperature/toposcale';
 import { PROFILE_LEVELS, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { sampleNative, type NativeBox } from '../../render/openmeteo-starter';
-import { coveringRanges, readBoxFast, roundLikePointApi } from '../../render/openmeteo-starter/om-reader';
+import { coveringRanges, readBoxFast, readPlaces, roundLikePointApi } from '../../render/openmeteo-starter/om-reader';
 import { fromDirection, windParts } from '../../adapters/openmeteo-maps/surface-field';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { stopwatch } from '../../core/perf/stopwatch';
@@ -40,21 +40,27 @@ const nodeKey = (r: RunMetadata, lat: number, lon: number) => `${r.model}|${r.re
 export interface NodeData extends NodeGrid { values: Record<string, number>[] }
 
 /** One step's values from the map files: a model's own file, and its surface file where that is a separate one (GDPS, GFS). */
-type StepBoxes = NativeBox[];
+type StepBoxes = (NativeBox | PlaceValues)[];
+/** A wide view's values: at the nodes only (`at`: a place's index in every array). */
+interface PlaceValues { at: Map<string, number>; values: Record<string, Float32Array> }
+const placeKey = (lat: number, lon: number) => `${lat},${lon}`;
 const sampleStep = (boxes: StepBoxes, v: string, lat: number, lon: number): number => {
   const box = boxes.find((b) => b.values[v]?.length);
-  return box ? sampleNative(box, v, lat, lon) : NaN;
+  if (!box) return NaN;
+  return 'at' in box ? box.values[v]![box.at.get(placeKey(lat, lon)) ?? -1] ?? NaN : sampleNative(box, v, lat, lon);
 };
 
 /** The two parts a wind is stored as in the US and European models' files ("wind_speed_850hPa": "wind_u_component_850hPa" and v). */
 const windNames = (v: string) => { const at = v.replace(/^wind_(speed|direction)_/, ''); return [`wind_u_component_${at}`, `wind_v_component_${at}`] as const; };
 
-/** Variables of one step's map file over some cells, as the point service names and measures them (wind parts become speed and direction). */
-async function readStep(run: RunMetadata, t: Date, vars: readonly string[], ranges: { start: number; end: number }[]): Promise<NativeBox> {
+/** Variables of one step's map file, over some cells or at some places (`from`), as the point service names and measures them (wind parts become speed and direction). */
+async function readStep(run: RunMetadata, t: Date, vars: readonly string[], from: { ranges: { start: number; end: number }[] } | { places: readonly { lat: number; lon: number }[] }): Promise<NativeBox | PlaceValues> {
   const has = new Set(run.variables);
   const fromParts = vars.filter((v) => !has.has(v) && /^wind_(speed|direction)_/.test(v) && windNames(v).every((x) => has.has(x)));
   const read = [...new Set([...vars.filter((v) => has.has(v)), ...fromParts.flatMap(windNames)])];
-  const box = await readBoxFast(run.model, stepFileUrl(run.model, run.referenceTime, t), read, ranges);
+  const url = stepFileUrl(run.model, run.referenceTime, t);
+  const box = 'ranges' in from ? await readBoxFast(run.model, url, read, from.ranges)
+    : { at: new Map(from.places.map((p, i) => [placeKey(p.lat, p.lon), i])), values: await readPlaces(run.model, url, read, from.places) };
   for (const v of fromParts) {
     const [u, w] = windNames(v).map((x) => box.values[x]!) as [Float32Array, Float32Array];
     const parts = windParts({ wind_u_component_10m: u, wind_v_component_10m: w });
@@ -84,25 +90,19 @@ const placesBox = (places: readonly { lat: number; lon: number }[]): [number, nu
   const lons = places.map((p) => p.lon), lats = places.map((p) => p.lat);
   return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
 };
-/** The most model cells read from a map file for one wide view: about 6 square degrees of HRDPS. */
-const FILE_CELLS = 12_000;
 /** A refusal longer than this is an outage (the hourly or daily limit), worth the map files' slowness. */
 const LONG_OUT = 5 * 60_000;
 /**
- * Whether the map files are read for these nodes when the point service does
- * not answer. Wide views would read most of a fine model's grid each hour: too
- * slow without the API. With the service out for long (`longOut`), a coarse
- * model (GDPS, 15 km) is read for them too, having far fewer cells; not during
- * a brief refusal, when those reads would hold up the map's own pieces. A box
- * across the 180° line is not one piece of the file (rare: the point API
- * answers it).
+ * Whether the places are close enough together to read every model cell
+ * between them (about 6 square degrees). Further apart, or across the 180°
+ * line, only the places' own cells are read (readPlaces). Until Dec 23, 2026 a
+ * wide view of a fine model was never read from the files: with the free limit
+ * spent, or while the phone held its requests back, HRDPS had no temperature
+ * between the close views and the zoomed-out ones (zoom 4 to about 8).
  */
-function filesServe(model: string, places: readonly { lat: number; lon: number }[], longOut: boolean): boolean {
-  if (!places.length) return false;
+function closeTogether(places: readonly { lat: number; lon: number }[]): boolean {
   const b = placesBox(places);
-  if (b[0] < -180 || b[2] > 180) return false;
-  if ((b[2] - b[0]) * (b[3] - b[1]) <= 6) return true;
-  return longOut && coveringRanges(model, b, 0.03).reduce((n, r) => n * (r.end - r.start), 1) <= FILE_CELLS;
+  return b[0] >= -180 && b[2] <= 180 && (b[2] - b[0]) * (b[3] - b[1]) <= 6;
 }
 
 export class ProfileSource {
@@ -112,6 +112,8 @@ export class ProfileSource {
   private boxes = new MemoryStore<StepBoxes>(24);
   /** The point API refused or failed (over its limit, or offline): stop asking for a while. */
   private apiDownUntil = 0;
+  /** Failures in a row, no answer between them. */
+  private apiFailures = 0;
   /** Requests in flight, so a second ask for the same data waits for the first (layer switches). */
   private inflight = new Map<string, Promise<unknown>>();
   /** Node and variable pairs being asked of the point service now (settles when the answer, or the failure, comes). */
@@ -132,6 +134,7 @@ export class ProfileSource {
    */
   private apiFailed(err: unknown) {
     // clockNow, not Date.now: with the clock held still (the browser tests) the wait must still end.
+    this.apiFailures += 1;
     this.apiDownUntil = err instanceof ApiLimitError ? resetsAt(err) : clockNow() + 15_000;
     console.warn('point API unavailable for now', err);
   }
@@ -188,6 +191,7 @@ export class ProfileSource {
     const span: [Date, Date] = [run.validTimes[0]!, run.validTimes[run.validTimes.length - 1]!];
     try {
       const got = await this.once(key, () => stopwatch.wait('Forecast points: download', fetchApiSeries(run.model, run.referenceTime, vars, list, run.validTimes, cachedFetch(run.referenceTime, maxWait), span)));
+      this.apiFailures = 0;
       got.forEach((s, n) => {
         const k = nodeKey(run, list[n]!.lat, list[n]!.lon);
         const old = this.nodes.get(k);
@@ -212,8 +216,11 @@ export class ProfileSource {
    * (inside the model's area; core/sources/plan.ts, nodePlan). The others take
    * their nearest asked neighbour's values; the drawing never shows them
    * (each model draws only its own part of the screen).
+   *
+   * `ahead`: an hour nobody has asked to see yet. A wide view's is not read
+   * from the map files (several MB an hour).
    */
-  async nodeGrid(run: RunMetadata, lattice: Lattice, t: Date, extra: readonly VariableName[] = [], opts: { cachedOnly?: boolean; asks?: readonly NodeAsk[] } = {}): Promise<NodeData | null> {
+  async nodeGrid(run: RunMetadata, lattice: Lattice, t: Date, extra: readonly VariableName[] = [], opts: { cachedOnly?: boolean; asks?: readonly NodeAsk[]; ahead?: boolean } = {}): Promise<NodeData | null> {
     // Nodes keep the screen's longitudes (past the 180° line, or round the
     // globe zoomed out, task 8); they are asked for at the same place
     // brought into -180..180, and within the poles.
@@ -288,7 +295,7 @@ export class ProfileSource {
       const part = await this.savedBoxFor(run, t, (a) => places.some((p) => areaContains(a, p.lon, p.lat)), extra);
       return part ? fromBox([part]) : null;
     }
-    let heldLong = false;
+    let held = false;
     // 3. The point API: every hour for the missing nodes in one request
     // Asked once more after a per-minute refusal, when the next minute starts.
     for (let tries = 0; tries < 2 && clockNow() > this.apiDownUntil; tries += 1) {
@@ -309,8 +316,7 @@ export class ProfileSource {
         return false;
       });
       try {
-        // The map files can stand in for a held-back request only where they are read (fileBox): a wide view waits its turn.
-        const mine = this.askPlaces(run, lacking, ask, filesServe(run.model, places, false) ? MAP_MAX_WAIT : 90_000);
+        const mine = this.askPlaces(run, lacking, ask);
         const own = mine.then(() => undefined, () => undefined);
         for (const p of ask) for (const v of lacking) this.asking.set(slot(p, v), own);
         void own.then(() => { for (const p of ask) for (const v of lacking) if (this.asking.get(slot(p, v)) === own) this.asking.delete(slot(p, v)); });
@@ -321,15 +327,18 @@ export class ProfileSource {
       } catch (err) {
         // Held back by the phone's own count (nothing was sent): this view reads the map files now,
         // and the service is not marked down, so the pin and the next view still ask it (fix 6, Dec 10).
-        if (err instanceof HeldBackError) { heldLong = err.until.getTime() - clockNow() > LONG_OUT; break; }
+        if (err instanceof HeldBackError) { held = true; break; }
         this.apiFailed(err);
         const wait = this.minuteWait(err);
         if (wait === null) break;
         await stopwatch.wait('Point service: held back for the free limit', new Promise((res) => setTimeout(res, wait)));
       }
     }
-    // 4. The map files, this hour only
-    const box = await stopwatch.wait('Forecast points: from the map files instead', this.fileBox(run, t, places, vars, this.apiLongDown || heldLong).catch(() => null));
+    // 4. The map files, this hour only. A wide view leaves one brief refusal to the service, which is asked again
+    // shortly; the phone's own holding back, a long outage or a second failure in a row is not waited for.
+    const wide = !!places.length && !closeTogether(places);
+    const files = !wide || (!opts.ahead && (held || this.apiLongDown || this.apiFailures > 1));
+    const box = files && await stopwatch.wait('Forecast points: from the map files instead', this.fileBox(run, t, places, vars).catch(() => null));
     const fromFiles = box && fromBox(box);
     if (fromFiles) return fromFiles;
     // 5. A saved area that covers part of the view
@@ -424,24 +433,25 @@ export class ProfileSource {
   }
 
   /** One step's values from the map files: from the run's own files, and what those lack from its surface files. */
-  private async stepBoxes(run: RunMetadata, t: Date, vars: readonly VariableName[], bbox: [number, number, number, number]): Promise<StepBoxes> {
+  private async stepBoxes(run: RunMetadata, t: Date, vars: readonly VariableName[], places: readonly { lat: number; lon: number }[]): Promise<StepBoxes> {
     const surface = this.surfaceOf(run);
     const rest = vars.filter((v) => !LEVEL_VALUE.test(v) && !run.variables.includes(v));
     const twoFiles = !!surface && surface.model !== run.model && rest.length > 0
       && surface.referenceTime.getTime() === run.referenceTime.getTime() && surface.validTimes.some((x) => x.getTime() === t.getTime());
+    const from = (model: string) => (closeTogether(places) ? { ranges: coveringRanges(model, placesBox(places), 0.03) } : { places });
     return Promise.all([
-      readStep(run, t, twoFiles ? vars.filter((v) => !rest.includes(v)) : vars, coveringRanges(run.model, bbox, 0.03)),
-      ...(twoFiles ? [readStep(surface, t, rest, coveringRanges(surface.model, bbox, 0.03))] : []),
+      readStep(run, t, twoFiles ? vars.filter((v) => !rest.includes(v)) : vars, from(run.model)),
+      ...(twoFiles ? [readStep(surface, t, rest, from(surface.model))] : []),
     ]);
   }
 
-  private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[], longOut: boolean): Promise<StepBoxes | null> {
-    if (!filesServe(run.model, places, longOut)) return null;
-    const bbox = placesBox(places);
-    const key = `${run.model}|${run.referenceTime.toISOString()}|${t.toISOString()}|${bbox.join(',')}|${vars.join(',')}`;
+  private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[]): Promise<StepBoxes | null> {
+    if (!places.length) return null;
+    const where = closeTogether(places) ? placesBox(places).join(',') : places.map((p) => placeKey(p.lat, p.lon)).join(';');
+    const key = `${run.model}|${run.referenceTime.toISOString()}|${t.toISOString()}|${where}|${vars.join(',')}`;
     const hit = this.boxes.get(key);
     if (hit) return hit;
-    const boxes = await this.stepBoxes(run, t, vars, bbox);
+    const boxes = await this.stepBoxes(run, t, vars, places);
     this.boxes.put(key, boxes);
     return boxes;
   }
@@ -482,7 +492,7 @@ export class ProfileSource {
     const worker = async () => {
       while (next < order.length) {
         const i = order[next++]!;
-        const boxes = await this.stepBoxes(run, times[i]!, vars, [lon, lat, lon, lat]);
+        const boxes = await this.stepBoxes(run, times[i]!, vars, [{ lat, lon }]);
         for (const v of vars) values[v]![i] = sampleStep(boxes, v, lat, lon);
         // A fresh copy each time: readers may cache by object.
         if (onPartial && Date.now() - lastReport > 500) { lastReport = Date.now(); onPartial(snapshot()); }

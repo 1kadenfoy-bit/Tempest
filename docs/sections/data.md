@@ -39,6 +39,15 @@ guide and rules too):
 - Maps for places and routes;
 - Interface for weather alerts.
 
+## Wide views without the point service (Dec 23, 2026)
+
+From zoom 4 to about 8 the map's nodes are hundreds of kilometres apart. When the point service
+cannot be asked (the free limit is spent, the phone holds requests back for more than 3 s, or it
+failed twice in a row) the hour shown is read from the map files, each node's own cell only
+(`readPlaces` in `render/openmeteo-starter/om-reader.ts`), the same numbers. Before, a fine model
+(HRDPS, HRRR) was left empty there. It costs about 8 MB an hour of forecast per model, so the next
+hour is not read ahead.
+
 ## How a new source joins
 
 Example: plane routes.

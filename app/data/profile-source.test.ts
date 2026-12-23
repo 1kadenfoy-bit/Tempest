@@ -4,7 +4,8 @@ import { PROFILE_LEVELS } from '../../core/vocabulary';
 
 // The point service refuses for the day; the map files answer (a small stand-in for each file's contents).
 const read = vi.fn();
-vi.mock('../../render/openmeteo-starter/om-reader', async (load) => ({ ...(await load<object>()), readBoxFast: (...a: unknown[]) => read(...a) as unknown }));
+const readPlaces = vi.fn();
+vi.mock('../../render/openmeteo-starter/om-reader', async (load) => ({ ...(await load<object>()), readBoxFast: (...a: unknown[]) => read(...a) as unknown, readPlaces: (...a: unknown[]) => readPlaces(...a) as unknown }));
 
 const RUN = new Date('2026-12-22T12:00:00Z');
 const NOW = new Date('2026-12-22T22:00:00Z');
@@ -29,6 +30,9 @@ describe('the map files when the point service’s daily limit is spent', () => 
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: true, reason: 'Daily API request limit exceeded. Please try again tomorrow.' }), { status: 429 }))));
     read.mockReset();
+    readPlaces.mockReset();
+    readPlaces.mockImplementation((_model: string, _url: string, variables: string[], places: unknown[]) =>
+      Promise.resolve(Object.fromEntries(variables.map((v) => [v, new Float32Array(places.length).fill(valueOf(v))]))));
     read.mockImplementation((model: string, _url: string, variables: string[], ranges: { start: number; end: number }[]) => {
       const cells = ranges.reduce((n, r) => n * (r.end - r.start), 1);
       return Promise.resolve({ model, ranges, values: Object.fromEntries(variables.map((v) => [v, new Float32Array(cells).fill(valueOf(v))])) });
@@ -48,13 +52,37 @@ describe('the map files when the point service’s daily limit is spent', () => 
     expect(s.values.temperature_850hPa!.every((x) => x === 5)).toBe(true);
   });
 
-  it('fills a wide view of a coarse model, but not of a fine one', async () => {
+  // Kaden, Dec 23 2026 ("fully out it works, zoomed in it works, in between it just doesn't seem to load"): a wide view of a
+  // fine model (HRDPS) is filled from the map files too. This test said it was left empty until then.
+  it('fills a wide view, of a coarse model and of a fine one', async () => {
     const { ProfileSource } = await import('./profile-source');
     const source = new ProfileSource(() => [], () => false, () => surface);
     const grid = await source.nodeGrid(upper, { lats: [38, 42, 46], lons: [72, 76, 80] }, upper.validTimes[4]!, levels('temperature') as never);
     expect(grid?.profiles).toHaveLength(9);
     const hrdps = { ...upper, model: 'cmc_gem_hrdps' };
-    expect(await source.nodeGrid(hrdps, { lats: [48, 50, 52], lons: [-125, -121, -117] }, upper.validTimes[4]!, levels('temperature') as never)).toBeNull();
+    const fine = await source.nodeGrid(hrdps, { lats: [48, 50, 52], lons: [-125, -121, -117] }, upper.validTimes[4]!, levels('temperature') as never);
+    expect(fine?.profiles).toHaveLength(9);
+    expect(fine!.profiles[4]!.temp[0]).toBe(5);
+    // Only the nodes' own cells are read, never the whole box.
+    expect(read).not.toHaveBeenCalled();
+    expect(readPlaces.mock.lastCall![3]).toHaveLength(9);
+  });
+
+  it('does not read a wide view’s next hour ahead of time from the files', async () => {
+    const { ProfileSource } = await import('./profile-source');
+    const source = new ProfileSource(() => [], () => false, () => surface);
+    expect(await source.nodeGrid(upper, { lats: [38, 42, 46], lons: [72, 76, 80] }, upper.validTimes[4]!, levels('temperature') as never, { ahead: true })).toBeNull();
+    expect(readPlaces).not.toHaveBeenCalled();
+  });
+
+  it('fills a wide view when the service fails twice in a row', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))));
+    const { ProfileSource } = await import('./profile-source');
+    const source = new ProfileSource(() => [], () => false, () => surface);
+    const ask = () => source.nodeGrid(upper, { lats: [38, 42, 46], lons: [72, 76, 80] }, upper.validTimes[4]!, levels('temperature') as never);
+    expect(await ask()).toBeNull();
+    vi.setSystemTime(NOW.getTime() + 60_000);
+    expect((await ask())?.profiles).toHaveLength(9);
   });
 
   it('leaves a wide view to the service while it refuses only briefly', async () => {
@@ -64,6 +92,7 @@ describe('the map files when the point service’s daily limit is spent', () => 
     expect(await source.nodeGrid(upper, { lats: [38, 42, 46], lons: [72, 76, 80] }, upper.validTimes[4]!, levels('temperature') as never)).toBeNull();
     expect(source.apiLongDown).toBe(false);
     expect(read).not.toHaveBeenCalled();
+    expect(readPlaces).not.toHaveBeenCalled();
   });
 
   it('reads a wind stored as its two parts as speed and direction', async () => {
