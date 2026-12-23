@@ -14,8 +14,8 @@
 //   use is in docs/05-data-sources.md, "Cameras outside BC".
 // - foto-webcam.eu's terms: ./foto-webcam.ts.
 // The same evening Kaden asked for "all of Canadas cameras", Kyrgyzstan, Japan
-// and the whole Alps: Saskatchewan, Nova Scotia, Vancouver, six provinces whose
-// lists need a key (the helper's), and the sources from feratel on below. In
+// and the whole Alps: the other provinces (from Esri Canada's public copies
+// of their lists; Newfoundland and Labrador's needs a key), Vancouver, and the sources from feratel on below. In
 // Japan every picture has its own address with its time in it (`pictureTimes`).
 import type { CameraSetting, CameraSite } from '../../core/cameras/cameras';
 import type { Area } from '../../core/sources/area';
@@ -100,17 +100,17 @@ export const sources: readonly CameraSource[] = [
   },
   {
     ...road, id: 'ab-511', name: 'Alberta highway cameras', owner: '511 Alberta', area: ALBERTA,
-    provides: 'Pictures of Alberta’s highways', licence: '© Government of Alberta; 511 Alberta’s public service for developers',
+    provides: 'Pictures of Alberta’s highways', licence: '© Government of Alberta: free to reproduce for personal and non-commercial use',
     attribution: 'Picture from 511 Alberta', link: 'https://511.alberta.ca/',
   },
   {
     ...road, id: 'mb-511', name: 'Manitoba highway cameras', owner: 'Manitoba 511', area: around('Manitoba', -102.1, 48.9, -88.9, 60),
-    provides: 'Pictures of Manitoba’s highways', licence: 'OpenMB Information and Data Use Licence',
+    provides: 'Pictures of Manitoba’s highways', licence: 'OpenMB Information and Data Use Licence; public map layer of Manitoba 511 and Esri Canada',
     attribution: 'Contains information licensed under the OpenMB Information and Data Use Licence', link: 'https://www.manitoba511.ca/',
   },
   {
     ...road, id: 'nb-511', name: 'New Brunswick highway cameras', owner: 'NB 511', area: around('New Brunswick', -69.1, 44.5, -63.7, 48.1),
-    provides: 'Pictures of New Brunswick’s highways', licence: '© Government of New Brunswick; NB 511’s public service for developers',
+    provides: 'Pictures of New Brunswick’s highways', licence: '© Government of New Brunswick; public map layer of NB 511 and Esri Canada',
     attribution: 'Picture from NB 511', link: 'https://511.gnb.ca/',
   },
   {
@@ -120,7 +120,7 @@ export const sources: readonly CameraSource[] = [
   },
   {
     ...road, id: 'yt-511', name: 'Yukon highway cameras', owner: '511 Yukon', area: around('Yukon', -141.1, 59.9, -123.7, 69.8),
-    provides: 'Pictures of Yukon’s highways', licence: '© Government of Yukon; 511 Yukon’s public service for developers',
+    provides: 'Pictures of Yukon’s highways', licence: '© Government of Yukon; public map layer of 511 Yukon and Esri Canada',
     attribution: 'Picture from 511 Yukon', link: 'https://511yukon.ca/',
   },
   {
