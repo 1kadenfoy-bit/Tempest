@@ -61,6 +61,8 @@ export type ListTab = 'find' | 'saved' | 'done';
 export interface MyListView {
   /** "Not backed up yet…", or when it last was. */
   backup: string;
+  /** There is something to back up. */
+  any: boolean;
   /** The form open: making a backup, or the password of one being restored. */
   form: 'none' | 'backup' | 'unlock';
   busy: boolean;
@@ -505,7 +507,7 @@ function drawBackup(box: HTMLElement, m: MyListView, calls: CardCalls): void {
   };
   box.append(el('div', 'route-more-title', 'Backup'), el('p', 'route-note', m.backup));
   if (m.form === 'backup') {
-    box.append(el('p', 'route-note', 'A password is optional. Without it the file cannot be opened again, so keep it somewhere safe.'), form('Password (optional)', 'Make backup', (p) => calls.backup(p)));
+    box.append(el('p', 'route-note', 'If you set a password, the file only opens with it, and there is no way to reset it.'), form('Password (optional)', 'Make backup', (p) => calls.backup(p)));
     return;
   }
   if (m.form === 'unlock') { box.append(form('Password of this backup', 'Restore', (p) => calls.unlock(p))); return; }
@@ -519,7 +521,7 @@ function drawBackup(box: HTMLElement, m: MyListView, calls: CardCalls): void {
   const restore = button('route-action', 'Restore', () => pick.click());
   const make = button('route-action', 'Back up', () => calls.backupForm('backup'));
   restore.disabled = make.disabled = m.busy;
-  acts.append(restore, make, pick);
+  acts.append(restore, ...(m.any ? [make] : []), pick);
   box.append(acts);
 }
 

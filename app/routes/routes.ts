@@ -271,7 +271,7 @@ export function setupRoutes(opts: {
     return {
       kind: 'browse', tab, counts: counts(), ...browse, items, empty,
       count: bookState === 'reading' ? 'Reading your hikes…' : `${shown.length} ${word} ${shown.length === 1 ? 'hike' : 'hikes'}`,
-      mine: { backup, form: my.form, busy: my.busy, message: my.message, canUndo: my.removed !== null },
+      mine: { backup, any: book.hikes.length > 0, form: my.form, busy: my.busy, message: my.message, canUndo: my.removed !== null },
     };
   };
 
