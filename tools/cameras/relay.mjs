@@ -6,18 +6,9 @@
 // one from its source's own address. No server. Runs with the station helper
 // (.github/workflows/stations.yml), on the same branch "station-data".
 //
-// Six provinces' road services give their list only with a free key of the
-// owner's. The keys are the repository's secrets, handed over as KEY_511_ON and
-// so on; a province without its key is passed over. No key is ever written out.
-//
-//   node tools/cameras/relay.mjs <folder> [source …]
-//
-// Writes, in <folder>/cameras/:
-//   index.json      when it ran, the 5° cells there are, each source's state
-//   <w>_<s>.json    the camera places in that cell (tools/cameras/lib.mjs)
-//
-// Each source is asked again 20 hours after it last answered. One that fails
-// keeps its last list and is asked again by the next run.
+// Newfoundland and Labrador's road service gives its list only with a free key
+// of the owner's: the repository's secret KEY_511_NL. Without it that source is
+// passed over. No key is ever written out.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as lib from './lib.mjs';
@@ -71,6 +62,9 @@ async function layer(url) {
 const AGOL = 'https://services.arcgis.com', AGOL1 = 'https://services1.arcgis.com', AGOL2 = 'https://services2.arcgis.com';
 const HOUR = 3_600_000;
 
+/** A province's camera list, in Esri Canada's public copy of it. */
+const esriCanada = (service, index, least) => ({ least, ask: async () => lib.canada511(await layer(`${AGOL}/wjcPoefzjpzCgffS/arcgis/rest/services/${service}/FeatureServer/${index}`)) });
+
 /** A province's road service, with its key. */
 const service511 = (host, key, least) => ({ least, key, ask: async () => lib.roads511(await get(`https://${host}/api/v2/get/cameras?key=${encodeURIComponent(process.env[key])}&format=json`)) });
 
@@ -114,12 +108,12 @@ const SOURCES = {
   'foto-webcam': { least: 150, ask: async () => lib.fotoWebcam(await get('https://www.foto-webcam.eu/webcam/include/metadata.php')) },
   'sk-highways': { least: 40, ask: async () => lib.saskatchewan(await layer(`${AGOL}/wjcPoefzjpzCgffS/ArcGIS/rest/services/Saskatchewan_Highway_Hotline/FeatureServer/0`)) },
   'ns-highways': { least: 30, check: 6 * HOUR, ask: async () => lib.novaScotia() },
-  'on-511': service511('511on.ca', 'KEY_511_ON', 300),
-  'ab-511': service511('511.alberta.ca', 'KEY_511_AB', 100),
-  'mb-511': service511('www.manitoba511.ca', 'KEY_511_MB', 20),
-  'nb-511': service511('511.gnb.ca', 'KEY_511_NB', 20),
+  'on-511': esriCanada('Ontario_511', 2, 500),
+  'ab-511': esriCanada('Alberta511', 0, 150),
+  'mb-511': esriCanada('Manitoba_511', 0, 25),
+  'nb-511': esriCanada('New_Brunswick_511', 2, 30),
   'nl-511': service511('511nl.ca', 'KEY_511_NL', 10),
-  'yt-511': service511('511yukon.ca', 'KEY_511_YT', 5),
+  'yt-511': esriCanada('Yukon511', 0, 8),
   vancouver: {
     least: 300, check: 24 * HOUR, ask: async () => {
       const rows = await get('https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/web-cam-url-links/exports/json');

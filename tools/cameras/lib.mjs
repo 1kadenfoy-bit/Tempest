@@ -168,6 +168,17 @@ export const mexico = () => MEXICO.map(([id, page, name, lat, lon, elev]) => ({
 export const saskatchewan = (rows) => rows.filter((r) => r.Status === 'Enabled').map((r) => ({ id: r.Id, name: r.Name, lat: r.lat, lon: r.lon, url: r.Url }));
 
 /**
+ * A province's highway cameras, from the public copy of its 511 list that Esri
+ * Canada keeps. Only Alberta's descriptions say which way a camera looks
+ * ("SW", "North (road)"); Ontario's can be another view's. Calgary's own
+ * cameras are left to Calgary's list, and New Brunswick gives no status.
+ */
+export const canada511 = (rows) => rows.filter((r) => (r.Status ?? 'Enabled') === 'Enabled' && r.Source !== 'Calgary').map((r) => ({
+  id: r.Id, name: text(r.Location) || text(r.Name) || text(r.Roadway), lat: r.lat, lon: r.lon, url: r.Url,
+  looks: text(r.Description).replace(/\s*\(road\)$/, ''),
+}));
+
+/**
  * The cameras of a province whose road service runs on the "511" system
  * (…/api/v2/get/cameras, with that service's key), one entry per place with
  * its views.
