@@ -20,7 +20,7 @@ export const source = {
   baseUrl: 'https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif',
   licence: 'CC BY 4.0',
   attribution: '© OpenGeoHub, GEDTM30 (CC BY 4.0)',
-  link: 'https://github.com/openlandmap/GEDTM30',
+  link: 'https://codeberg.org/openlandmap/GEDTM30',
   terms: 'Free to use with credit; read a piece at a time, and pieces read are kept on the phone',
   kind: 'terrain',
   variables: ['ground height'],
