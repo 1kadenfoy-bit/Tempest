@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { joinTrail, joinTrails, lineLength, metres, simplifyLine, wayAlong, wayBack, type LngLat } from './join';
-import { grades, hoursAlong, keyPoints, legHours, toblerKmh, resample, routeSamples, shapeOf, slopeAt, smooth, streamCrossings, totals, type Sample } from './route';
+import { ROUTE_STEP_M, grades, hoursAlong, keyPoints, legHours, toblerKmh, resample, routeSamples, shapeOf, slopeAt, smooth, streamCrossings, totals, type Sample } from './route';
 
 /** A point `east` and `north` metres from a base point near Whistler. */
 const at = (east: number, north: number): LngLat => [-123 + east / (111_320 * Math.cos((50 * Math.PI) / 180)), 50 + north / 111_320];
@@ -133,6 +133,22 @@ describe('the route along the trail', () => {
     const t = totals(samples);
     expect(t.up).toBeGreaterThan(470);
     expect(t.down).toBeCloseTo(t.up, 0);
+  });
+
+  // Kaden, Dec 23 2026 ("Okay start to implement"): short steep pitches show where the ground was surveyed in detail.
+  it('keeps a short pitch on surveyed ground, averages coarser ground, and takes the trees off', () => {
+    // Flat, then 30 m up in 40 m of trail at 1 km, then flat again.
+    const m = (lng: number) => ((lng - at(0, 0)[0]) / (at(2000, 0)[0] - at(0, 0)[0])) * 2000;
+    const step = (lng: number) => 500 + 30 * Math.max(0, Math.min(1, (m(lng) - 1000) / 40));
+    const line: LngLat[] = [at(0, 0), at(2000, 0)];
+    const n = resample(line, ROUTE_STEP_M).length;
+    const steepest = (kind: 'scan' | 'survey', trees = 0) => {
+      const { samples } = routeSamples(line, step, ROUTE_STEP_M, true, true, 'one-way', { kinds: Array.from({ length: n }, () => kind), trees: Array.from({ length: n }, () => trees) });
+      return { top: samples[n - 1]!.e, rise: Math.max(...samples.map((s, i) => (i ? s.e - samples[i - 1]!.e : 0))) };
+    };
+    expect(steepest('scan').rise).toBeGreaterThan(7);
+    expect(steepest('survey').rise).toBeLessThan(4);
+    expect(steepest('scan', 12).top).toBeCloseTo(518);
   });
 
   it('reads the slope of the ground in degrees', () => {

@@ -3,6 +3,7 @@
 // key points the card names (start, places on the way, turnaround, end).
 // No UI here: app/routes draws it.
 import { lineLength, metres, type LngLat } from './join';
+import type { Ground } from './ground';
 
 export type Activity = 'hike' | 'ski';
 export type Pace = 'relaxed' | 'moderate' | 'fast';
@@ -43,8 +44,14 @@ export interface Sample {
   s: number;
 }
 
+/** What is known of the ground at each of `resample`'s points: how it was measured, and what to take off for trees (ground.ts). */
+export interface Measured { kinds: readonly Ground[]; trees: readonly number[] }
+
+/** A route's heights are read this far apart. */
+export const ROUTE_STEP_M = 10;
+
 /** Points every `stepM` metres along a line (at most `max` of them), ends included. */
-export function resample(line: readonly LngLat[], stepM = 20, max = 1500): { lng: number; lat: number; d: number }[] {
+export function resample(line: readonly LngLat[], stepM = 20, max = 2000): { lng: number; lat: number; d: number }[] {
   const total = lineLength(line);
   if (line.length < 2 || total === 0) return line.slice(0, 1).map(([lng, lat]) => ({ lng, lat, d: 0 }));
   const step = Math.max(stepM, total / (max - 1));
@@ -138,12 +145,24 @@ export function shapeOf(line: readonly LngLat[]): Shape {
  * or from its first point when that is known to be the trailhead (`fromStart`,
  * a hike to a place), and for an out-and-back, the way back too. `heightAt`
  * reads the ground.
+ *
+ * Heights are averaged over 100 m of trail, but on ground surveyed in detail
+ * only with the points either side (30 m; Kaden, Dec 23 2026: "Okay start to
+ * implement"): there 100 m hid short steep pitches (26° at the steepest
+ * instead of 32°). Coarser ground keeps the 100 m: its own errors along a
+ * switchback otherwise count as climb (the trail to Garibaldi Lake, about
+ * 820 m up, came out at 1,080 m).
  */
-export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = 20, asDrawn = false, fromStart = false, force?: Shape): { samples: Sample[]; shape: Shape; turn: number } {
+export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, lat: number) => number, stepM = ROUTE_STEP_M, asDrawn = false, fromStart = false, force?: Shape, measured?: Measured): { samples: Sample[]; shape: Shape; turn: number } {
   const shape: Shape = force ?? (asDrawn && shapeOf(line) !== 'loop' ? 'one-way' : shapeOf(line));
   const pts = resample(line, stepM);
   const spacing = pts.length > 1 ? pts[1]!.d - pts[0]!.d : stepM;
-  let e = smooth(pts.map((p) => heightAt(p.lng, p.lat)), spacing);
+  const read = pts.map((p, i) => heightAt(p.lng, p.lat) - (measured?.trees[i] ?? 0));
+  let e = smooth(read, spacing);
+  if (measured) {
+    const near = smooth(read, spacing, 2 * spacing);
+    e = e.map((h, i) => (measured.kinds[i] === 'scan' ? near[i]! : h));
+  }
   let out = pts;
   // A trail (not drawn, no known trailhead) is walked from its lower end, out and back or one way.
   if (shape !== 'loop' && !asDrawn && !fromStart && e.length > 1 && e[e.length - 1]! < e[0]!) {

@@ -32,6 +32,7 @@ import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
+import { source as gedtm30 } from '../../adapters/gedtm30/heights';
 import { originators } from '../../adapters/openmeteo-maps/models';
 import { terrainSource } from '../map/terrain-source';
 import { renderer } from '../../render/openmeteo-starter/about';
@@ -112,6 +113,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
       provides: 'Hillshade, contours and ground heights',
       licence: terrainSource.licence, attribution: plainText(terrainSource.attribution), link: terrainSource.link,
     },
+    { ...adapter(gedtm30), group: 'Base map and terrain' },
     {
       id: 'openskimap', group: 'Base map and terrain', name: 'OpenSkiMap',
       provides: 'Ski runs, lifts and resorts',

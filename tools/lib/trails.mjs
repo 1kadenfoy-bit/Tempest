@@ -29,6 +29,12 @@ import { Grid, hikesTo } from '../../core/routes/hikes.ts';
 export const TRAILS_FILE = 'public/places/trails.json';
 /** Trails shorter than this are left out of the list (connectors, short spurs). */
 const MIN_M = 300;
+/**
+ * A listed line is kept within this many metres of the map's own. It was 8 until
+ * Dec 23 2026: that cut switchbacks short (hikes measured 2% short on average,
+ * the twistiest 4.5%; at 3 m, 0.7% and 1.8%) and put steep ground a few metres off the trail.
+ */
+const LINE_M = 3;
 const CAMP_M = 150;
 /** The base map's point kinds that make a sensible start or end. */
 const START_KINDS = new Set(['parking', 'trailhead', 'camp_site', 'caravan_site', 'alpine_hut', 'wilderness_hut', 'hotel', 'hostel', 'chalet', 'lodge', 'resort', 'winter_sports', 'ski', 'ski_resort', 'picnic_site', 'visitor_centre', 'ranger_station']);
@@ -93,8 +99,8 @@ const named = (f) => f.maxzoom >= 14 && (f.tile || f.bbox);
 export function trailsOutOfDate(manifest, out = TRAILS_FILE) {
   if (!existsSync(out)) return true;
   const file = JSON.parse(readFileSync(out, 'utf8'));
-  // A file from before the starts were kept (Dec 15 2026) is built again.
-  if (!file.starts) return true;
+  // A file from before the starts were kept (Dec 15 2026), or with coarser lines, is built again.
+  if (!file.starts || file.lineM !== LINE_M) return true;
   const have = new Set(file.coverage ?? []);
   return manifest.files.filter(named).some((f) => !have.has(f.file) && existsSync(`public/tiles/${f.file}`));
 }
@@ -191,7 +197,7 @@ export async function buildTrails(dir, manifest, log = console.error, out = TRAI
     for (const line of joinTrails(lines)) {
       const m = lineLength(line);
       if (m < MIN_M) continue;
-      const simple = simplifyLine(line, 8);
+      const simple = simplifyLine(line, LINE_M);
       const camp = camps.some((c) => simple.some((p) => Math.abs(p[1] - c[1]) < 0.003 && metres(p, c) <= CAMP_M)) ? 1 : 0;
       trails.push([name, Math.round(m), camp, simple.flatMap(([lng, lat]) => [+lng.toFixed(5), +lat.toFixed(5)])]);
     }
@@ -212,7 +218,7 @@ export async function buildTrails(dir, manifest, log = console.error, out = TRAI
   const namedLines = [...pieces].flatMap(([name, lines]) => lines.map((line) => ({ name, line })));
   // A hike starts where a road arrives (a backcountry campsite or hut is a place to reach, not to start).
   const hikes = hikesTo(paths, namedLines, starts, dests).map((h) => [
-    h.name, Math.round(h.m), h.kind, h.via, simplifyLine(h.line, 8).flatMap(([lng, lat]) => [+lng.toFixed(5), +lat.toFixed(5)]),
+    h.name, Math.round(h.m), h.kind, h.via, simplifyLine(h.line, LINE_M).flatMap(([lng, lat]) => [+lng.toFixed(5), +lat.toFixed(5)]),
   ]);
   hikes.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 
@@ -237,7 +243,7 @@ export async function buildTrails(dir, manifest, log = console.error, out = TRAI
     startKeys.add(k);
     startsOut.push(+lng.toFixed(3), +lat.toFixed(3));
   }
-  writeFileSync(out, JSON.stringify({ version: 1, coverage: covered, trails, hikes, places, starts: startsOut }));
+  writeFileSync(out, JSON.stringify({ version: 1, lineM: LINE_M, coverage: covered, trails, hikes, places, starts: startsOut }));
   log(`${out}: ${trails.length} trails, ${hikes.length} hikes (from ${starts.length} trailheads), ${places.length} places`);
   return trails;
 }

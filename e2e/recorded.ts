@@ -36,6 +36,8 @@ export const RECORDED_HOSTS = new Set([
   'openmaps.gov.bc.ca', 'apps.gov.bc.ca',
   // Station networks (Dec 21): no set holds them, so tests stub what they need and none asks them live.
   'raw.githubusercontent.com', 'api.weather.gov', 'wcc.sc.egov.usda.gov', 'dataset.api.hub.geosphere.at',
+  // The tree-free ground model (Dec 23): 7 MB a piece, so no test downloads it; routes keep the satellite's heights and say so.
+  's3.opengeohub.org',
 ]);
 
 /** The set being recorded (RECORD=<set>), or null when only replaying. */

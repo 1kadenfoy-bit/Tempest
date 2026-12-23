@@ -37,6 +37,7 @@ import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
+import { source as gedtm30 } from '../../adapters/gedtm30/heights';
 import { terrainSource } from '../map/terrain-source';
 import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 
@@ -45,7 +46,7 @@ export const ADAPTER_SOURCES: readonly SourceEntry[] = [
   openMeteoMaps, openMeteoApi, ecccHrdpa, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
   ...relayed, nwsStations, ...madis, snotel, geosphere, drivebcCameras, resortCameras, ...copiedCameras, avalancheCanada, avalancheMin,
   avalancheMcr, avalancheSpaw, avalancheIncidents,
-  avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames,
+  avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames, gedtm30,
 ];
 
 /**
