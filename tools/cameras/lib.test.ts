@@ -71,6 +71,13 @@ describe('camera helper', () => {
       .toEqual(['8001', 'toronto', 'York St / Bremner Blvd', 43.64, -79.38]);
   });
 
+  it('reads the provinces’ lists from Esri Canada’s copies: running cameras, and Calgary’s left to Calgary', () => {
+    const row = { Id: 9, Location: 'Hwy 2: South of Hwy 581 near Carstairs', Url: 'https://511.alberta.ca/map/Cctv/9', Status: 'Enabled', Source: 'WOOD', Description: 'South (road)', lat: 51.55, lon: -114.03 };
+    const got = places('ab-511', lib.canada511([row, { ...row, Url: 'https://511.alberta.ca/map/Cctv/10', Status: 'Disabled' }, { ...row, Url: 'https://511.alberta.ca/map/Cctv/406', Source: 'Calgary' }]));
+    expect(got).toEqual([['9', 'ab-511', row.Location, 51.55, -114.03, null, '', '', [[row.Url, '', 'S']]]]);
+    expect(places('nb-511', lib.canada511([{ Id: 13, Location: 'Meductic Route 2', Url: 'https://511.gnb.ca/map/Cctv/16', lat: 46, lon: -67.5 }]))).toHaveLength(1);
+  });
+
   it('reads a province’s 511 list: every running view of a camera, in one place', () => {
     const view = (id: number, status = 'Enabled') => ({ Id: id, Url: `https://511on.ca/map/Cctv/${id}`, Status: status, Description: id === 815 ? '' : 'Eastbound' });
     const json = [{ Id: 455, Roadway: 'Highway 407', Direction: 'Unknown', Latitude: 43.992, Longitude: -78.6864, Location: 'Highway 407 East of Bethesda', Views: [view(815), view(816), view(817, 'Disabled')] }];
