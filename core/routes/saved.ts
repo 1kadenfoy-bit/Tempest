@@ -205,37 +205,3 @@ export function readBook(json: string): { book: HikeBook; skipped: number } | nu
   for (const h of x.hikes) { const ok = hikeOf(h); if (ok) hikes.set(ok.id, ok); }
   return { book: { hikes: [...hikes.values()], backedUpAt: moment(x.backedUpAt) || null, changes: count(x.changes) }, skipped: x.hikes.length - hikes.size };
 }
-
-// A backup with a password: AES-GCM, the key made from the password (PBKDF2, SHA-256). Web Crypto only.
-const LOCKED = 'tempest-hikes-locked';
-const ROUNDS = 600_000;
-const b64 = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
-const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
-async function keyFrom(password: string, salt: Uint8Array<ArrayBuffer>, use: 'encrypt' | 'decrypt') {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ROUNDS }, base, { name: 'AES-GCM', length: 256 }, false, [use]);
-}
-
-export async function lock(plain: string, password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFrom(password, salt, 'encrypt'), new TextEncoder().encode(plain));
-  return JSON.stringify({ format: LOCKED, version: VERSION, salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(data)) });
-}
-
-const lockedParts = (json: string): { salt: string; iv: string; data: string } | null => {
-  try {
-    const x: unknown = JSON.parse(json);
-    return isObject(x) && x.format === LOCKED && x.version === VERSION && typeof x.salt === 'string' && typeof x.iv === 'string' && typeof x.data === 'string' ? { salt: x.salt, iv: x.iv, data: x.data } : null;
-  } catch { return null; }
-};
-export const isLocked = (json: string): boolean => lockedParts(json) !== null;
-
-/** The backup inside, or null when the password is wrong or the file is damaged. */
-export async function unlock(json: string, password: string): Promise<string | null> {
-  const p = lockedParts(json);
-  if (!p) return null;
-  try {
-    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(p.iv) }, await keyFrom(password, unb64(p.salt), 'decrypt'), unb64(p.data)));
-  } catch { return null; }
-}

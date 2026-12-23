@@ -14,8 +14,8 @@ import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, routeSample
 import { formatCalendarDay, formatDistance, formatDuration, formatElevation, formatIsoDay } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import type { Theme } from '../theme/tokens';
-import { doneOnes, emptyBook, hikeNumbers, isDay, isLocked, MAX_FILE_BYTES, MAX_HIKES, MAX_NAME, MAX_NOTE, bookText, lock, merged, NotKept, readBook, savedOnes, unlock, walked, withHike, withoutHike, type HikeBook, type SavedHike } from '../../core/routes/saved';
-import { drawCard, SHAPE_LABEL, type CardRoute, type CardView, type FilterId, type ListItem, type ListTab, type MineView, type MyListView } from './card';
+import { doneOnes, emptyBook, hikeNumbers, isDay, MAX_FILE_BYTES, MAX_HIKES, MAX_NAME, MAX_NOTE, bookText, merged, NotKept, readBook, savedOnes, walked, withHike, withoutHike, type HikeBook, type SavedHike } from '../../core/routes/saved';
+import { drawCard, SHAPE_LABEL, type CardRoute, type CardView, type FilterId, type ListItem, type ListTab, type MineView } from './card';
 import { changeHikes, handOver, loadHikes, Unreadable } from './hike-store';
 import { routeMap } from './map-line';
 import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
@@ -144,7 +144,7 @@ export function setupRoutes(opts: {
   let skipped = 0;
   let bookState: 'no' | 'reading' | 'ready' | 'failed' = 'no';
   let tab: ListTab = 'find';
-  const my = { form: 'none' as MyListView['form'], busy: false, message: '', removed: null as SavedHike | null, locked: '', problem: '' };
+  const my = { busy: false, message: '', removed: null as SavedHike | null, problem: '' };
   const numbers = new Map<string, { at: number; n: ReturnType<typeof hikeNumbers> }>();
 
   // Drawing, and editing a route already made (Kaden, Dec 22 2026): the same points and card, but its points can
@@ -283,7 +283,7 @@ export function setupRoutes(opts: {
     return {
       kind: 'browse', tab, counts: counts(), ...browse, items, empty,
       count: bookState === 'reading' ? 'Reading your hikes…' : `${shown.length} ${word} ${shown.length === 1 ? 'hike' : 'hikes'}`,
-      mine: { backup, any: book.hikes.length > 0, form: my.form, busy: my.busy, message: my.message || (skipped ? `${skipped} ${skipped === 1 ? 'hike' : 'hikes'} could not be read. The others are here.` : ''), canUndo: my.removed !== null },
+      mine: { backup, any: book.hikes.length > 0, busy: my.busy, message: my.message || (skipped ? `${skipped} ${skipped === 1 ? 'hike' : 'hikes'} could not be read. The others are here.` : ''), canUndo: my.removed !== null },
     };
   };
 
@@ -489,7 +489,7 @@ export function setupRoutes(opts: {
         const t = trails?.[id];
         if (t) void pickEntry(t);
       },
-      tab: (to) => { tab = to; browse.query = ''; browse.menu = null; my.message = ''; my.removed = null; my.form = 'none'; my.locked = ''; redraw(); },
+      tab: (to) => { tab = to; browse.query = ''; browse.menu = null; my.message = ''; my.removed = null; redraw(); },
       save: () => void keepRoute(),
       markDone: () => void keepRoute(formatIsoDay(new Date())),
       removeHike: () => void removeHike(),
@@ -501,10 +501,8 @@ export function setupRoutes(opts: {
         my.message = '';
         if (h) void keep((b) => withHike(b, h)).then(redraw);
       },
-      backupForm: (form) => { my.form = form; my.message = ''; my.removed = null; my.locked = ''; redraw(); },
-      backup: (password) => void makeBackup(password),
+      backup: () => void makeBackup(),
       restore: (file) => void restore(file),
-      unlock: (password) => void openLocked(password),
       draw: () => startDrawing(),
       drawFollow: (on) => { draw.follow = on; redraw(); },
       drawUndo: () => { const before = draw.past.pop(); if (before) { draw.note = ''; useStops(before); } },
@@ -625,18 +623,17 @@ export function setupRoutes(opts: {
     map.fitBounds([[w, s], [e, n]], { padding: FIT, maxZoom: 15, duration: 600 });
   }
 
-  async function makeBackup(password: string) {
+  async function makeBackup() {
+    my.message = '';
+    my.removed = null;
     my.busy = true;
     redraw();
     try {
       ({ book } = await loadHikes());
-      const plain = bookText(book);
-      const text = password ? await lock(plain, password) : plain;
-      if (await handOver(`tempest-hikes-${formatIsoDay(new Date())}.json`, text)) {
+      if (await handOver(`tempest-hikes-${formatIsoDay(new Date())}.json`, bookText(book))) {
         await keep((b) => ({ ...b, backedUpAt: Date.now(), changes: 0 }));
         my.message = 'Backup made. Keep the file somewhere other than this phone.';
       }
-      my.form = 'none';
     } catch {
       my.message = 'The backup could not be made. Try again.';
     }
@@ -647,23 +644,8 @@ export function setupRoutes(opts: {
   async function restore(file: File) {
     my.message = '';
     my.removed = null;
-    // A backup with a password is a third larger than the list inside it.
-    if (file.size > MAX_FILE_BYTES * 1.4) my.message = 'That file is too large to be a Tempest backup.';
-    else {
-      const text = await file.text().catch(() => '');
-      if (isLocked(text)) { my.locked = text; my.form = 'unlock'; } else await putBack(text);
-    }
-    redraw();
-  }
-
-  async function openLocked(password: string) {
-    my.busy = true;
-    my.message = '';
-    redraw();
-    const text = await unlock(my.locked, password);
-    my.busy = false;
-    if (text === null) my.message = 'That password does not open this backup.';
-    else { my.form = 'none'; my.locked = ''; await putBack(text); }
+    if (file.size > MAX_FILE_BYTES) my.message = 'That file is too large to be a Tempest backup.';
+    else await putBack(await file.text().catch(() => ''));
     redraw();
   }
 

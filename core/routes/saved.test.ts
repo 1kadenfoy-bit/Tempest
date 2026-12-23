@@ -1,6 +1,6 @@
 // Area: maps
 import { describe, expect, it } from 'vitest';
-import { bookText, checkedText, doneOnes, emptyBook, hikeNumbers, isDay, isLocked, lock, MAX_HIKES, merged, readBook, savedOnes, unlock, walked, withHike, withoutHike, type SavedHike } from './saved';
+import { bookText, checkedText, doneOnes, emptyBook, hikeNumbers, isDay, MAX_HIKES, merged, readBook, savedOnes, walked, withHike, withoutHike, type SavedHike } from './saved';
 
 // A made-up ridge: 2 km out, 200 m up.
 const samples = Array.from({ length: 101 }, (_, i) => ({ lng: -123 + i * 0.0002745, lat: 50, d: i * 20, e: 1000 + i * 2, s: 12.34 }));
@@ -87,16 +87,6 @@ describe('my hikes', () => {
     for (const t of [r.backedUpAt!, r.hikes[0]!.savedAt, r.hikes[0]!.changedAt]) expect(t).toBeLessThanOrEqual(Date.now());
     const far = readBook(JSON.stringify({ ...file, hikes: [{ ...good, samples: [-123, 50, 0, 1000, 1, -122.9, 50, 1e308, 1000, 1] }] }))!;
     expect([far.book.hikes.length, far.skipped]).toEqual([0, 1]);
-  });
-
-  it('locks a backup with a password', async () => {
-    const plain = bookText(withHike(emptyBook(), hike()));
-    const file = await lock(plain, 'ptarmigan');
-    expect(isLocked(file)).toBe(true);
-    expect(isLocked(plain)).toBe(false);
-    expect(file).not.toContain('Made-up');
-    expect(await unlock(file, 'ptarmigan')).toBe(plain);
-    expect(await unlock(file, 'marmot')).toBeNull();
   });
 
   it('knows a real day', () => {

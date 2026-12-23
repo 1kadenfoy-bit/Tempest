@@ -106,7 +106,7 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   await expect(card.locator('.route-item')).toHaveCount(1);
 });
 
-test('a backup with a password goes to a file and comes back on a phone without the hikes', async ({ page }) => {
+test('a backup goes to a file and comes back on a phone without the hikes', async ({ page }) => {
   test.setTimeout(240_000);
   await openRoutes(page);
   const card = page.locator('#layer-card'), more = page.locator('#layer-card-more');
@@ -120,19 +120,12 @@ test('a backup with a password goes to a file and comes back on a phone without 
   await page.click('#sheet-handle');
   await expect(more.locator('.route-note')).toHaveText('Not backed up yet. Your hikes are only on this phone.');
   await page.screenshot({ path: `${reportDir('my-hikes')}/backup.png` });
-  await more.getByRole('button', { name: 'Back up' }).click();
-  await card.getByLabel('Password (optional)').fill('ptarmigan');
-  await card.getByLabel('Password again').fill('ptarmigam');
-  await card.getByRole('button', { name: 'Make backup' }).click();
-  await expect(card.getByRole('alert')).toHaveText('The two passwords are not the same.');
-  await card.getByLabel('Password again').fill('ptarmigan');
-  await page.screenshot({ path: `${reportDir('my-hikes')}/backup-form.png` });
   const file = page.waitForEvent('download');
-  await card.getByRole('button', { name: 'Make backup' }).click();
+  await more.getByRole('button', { name: 'Back up' }).click();
   const got = await file;
   expect(got.suggestedFilename()).toMatch(/^tempest-hikes-\d{4}-\d\d-\d\d\.json$/);
   const path = await got.path();
-  expect(readFileSync(path, 'utf8')).not.toContain('Garibaldi');
+  expect(readFileSync(path, 'utf8')).toContain('Garibaldi Lake Trail');
   await expect(more.locator('.route-note')).toHaveText(/^Last backup \w+ \d+, \d{4}\.$/);
 
   // A list from a newer version: it says so, and only a restore puts anything in its place.
@@ -150,11 +143,6 @@ test('a backup with a password goes to a file and comes back on a phone without 
   await card.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
   await expect(card.locator('.route-said')).toHaveText('That file is not a Tempest backup.');
   await card.getByLabel('Backup file').setInputFiles(path);
-  await card.getByLabel('Password of this backup').fill('marmot');
-  await card.getByRole('button', { name: 'Restore' }).click();
-  await expect(card.locator('.route-said')).toHaveText('That password does not open this backup.');
-  await card.getByLabel('Password of this backup').fill('ptarmigan');
-  await card.getByRole('button', { name: 'Restore' }).click();
   await expect(card.locator('.route-said')).toHaveText('1 hike added.');
   await expect(card.locator('.route-item-name')).toHaveText('Garibaldi Lake Trail');
   // The one that could not be read is still there.

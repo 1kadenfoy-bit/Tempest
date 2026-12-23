@@ -63,8 +63,6 @@ export interface MyListView {
   backup: string;
   /** There is something to back up. */
   any: boolean;
-  /** The form open: making a backup, or the password of one being restored. */
-  form: 'none' | 'backup' | 'unlock';
   busy: boolean;
   /** What just happened, with an Undo after a hike was removed. */
   message: string;
@@ -151,10 +149,8 @@ export interface CardCalls {
   /** A field of a kept hike changed. */
   field(id: 'name' | 'note' | 'done', value: string): void;
   undoRemove(): void;
-  backupForm(form: MyListView['form']): void;
-  backup(password: string): void;
+  backup(): void;
   restore(file: File): void;
-  unlock(password: string): void;
   /** The pencil: start drawing a route. */
   draw(): void;
   drawFollow(on: boolean): void;
@@ -491,36 +487,7 @@ function drawMine(more: HTMLElement, m: MineView, calls: CardCalls, named: (name
 
 /** Back up and restore, at the foot of the saved and completed lists. */
 function drawBackup(box: HTMLElement, m: MyListView, calls: CardCalls): void {
-  const form = (label: string, act: string, go: (password: string) => void, twice = false) => {
-    const f = el('form', 'route-backup');
-    const pw = field(label, 'password', '');
-    pw.input.autocomplete = 'off';
-    const acts = el('div', 'route-actions');
-    const cancel = button('route-action', 'Cancel', () => calls.backupForm('none'));
-    cancel.type = 'button';
-    const ok = el('button', 'route-action route-action-main', act);
-    ok.disabled = cancel.disabled = m.busy;
-    acts.append(cancel, ok);
-    f.append(pw.row);
-    // A new password is typed twice: a slip in it would make a backup that never opens.
-    const again = twice ? field('Password again', 'password', '') : null;
-    const said = el('p', 'route-note');
-    said.setAttribute('role', 'alert');
-    if (again) { again.input.autocomplete = 'off'; f.append(again.row, said); }
-    f.append(acts);
-    f.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (again && again.input.value !== pw.input.value) said.textContent = 'The two passwords are not the same.';
-      else go(pw.input.value);
-    });
-    return f;
-  };
   box.append(el('div', 'route-more-title', 'Backup'), el('p', 'route-note', m.backup));
-  if (m.form === 'backup') {
-    box.append(el('p', 'route-note', 'If you set a password, the file only opens with it, and there is no way to reset it.'), form('Password (optional)', 'Make backup', (p) => calls.backup(p), true));
-    return;
-  }
-  if (m.form === 'unlock') { box.append(form('Password of this backup', 'Restore', (p) => calls.unlock(p))); return; }
   const acts = el('div', 'route-actions');
   const pick = el('input', 'route-file');
   pick.type = 'file';
@@ -529,7 +496,7 @@ function drawBackup(box: HTMLElement, m: MyListView, calls: CardCalls): void {
   pick.hidden = true;
   pick.addEventListener('change', () => { const f = pick.files?.[0]; if (f) calls.restore(f); });
   const restore = button('route-action', 'Restore', () => pick.click());
-  const make = button('route-action', 'Back up', () => calls.backupForm('backup'));
+  const make = button('route-action', 'Back up', () => calls.backup());
   restore.disabled = make.disabled = m.busy;
   acts.append(restore, ...(m.any ? [make] : []), pick);
   box.append(acts);
@@ -731,7 +698,7 @@ function drawMyList(body: HTMLElement, more: HTMLElement, v: BrowseView, m: MyLi
   if (v.items.length) drawItems(body, more, v.items, calls);
   else body.append(el('p', 'route-hint', v.empty));
   // A form takes the place of the list's foot, in sight where the sheet is not pulled up.
-  drawBackup(v.items.length && m.form === 'none' ? more : body, m, calls);
+  drawBackup(v.items.length ? more : body, m, calls);
 }
 
 function drawItems(body: HTMLElement, more: HTMLElement, items: ListItem[], calls: CardCalls): void {
