@@ -13,7 +13,8 @@ import {
 } from '@openmeteo/weather-map-layer';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { regridAsync } from './regrid';
-import { domainFor, pool } from './om-reader';
+import { coveringRanges, domainFor, pool } from './om-reader';
+import { valuesIn, wideTurn } from './wide-turn';
 
 // Reader settings. Since M3 the app draws with its own renderer
 // (render/grid-gl); the starter library only reads the model files.
@@ -63,9 +64,7 @@ function libraryReader() {
 /** Read the model cells covering a box (plus a margin) from one step's file. */
 export async function readNativeBox(model: string, fileUrl: string, variables: string[], bbox: [number, number, number, number], stepHours = 1): Promise<NativeBox> {
   const domain = domainFor(model);
-  const [w, s, e, n] = bbox;
-  const pad = 0.05;
-  const ranges = GridFactory.create(domain.grid).getCoveringRanges(s - pad, w - pad, n + pad, e + pad);
+  const ranges = coveringRanges(model, bbox);
   const reader = libraryReader();
   const values: Record<string, Float32Array> = {};
   for (const v of variables) {
@@ -224,9 +223,16 @@ export async function readRegularGrid(
   stepHours = 1,
   mean = false,
 ): Promise<Record<string, Float32Array>> {
-  const box = await readNativeBox(model, fileUrl, variables, bbox, stepHours);
-  // Fitted in a worker (Performance fix 14); the box was read for this alone, so its arrays are handed over.
-  return regridAsync(box, variables, bbox, nx, ny, mean, 0, true);
+  const read = async () => {
+    const box = await readNativeBox(model, fileUrl, variables, bbox, stepHours);
+    // Fitted in a worker (Performance fix 14); the box was read for this alone, so its arrays are handed over.
+    return regridAsync(box, variables, bbox, nx, ny, mean, 0, true);
+  };
+  if (!mean) return read();
+  // A wide box: its pieces are downloaded at once, then it waits its turn to be unpacked (wide-turn.ts).
+  const ranges = coveringRanges(model, bbox);
+  await Promise.all(variables.map((v) => libraryReader().prefetchVariable(fileUrl, v, ranges)));
+  return wideTurn(valuesIn(ranges, variables.length), read);
 }
 export { coveringRanges } from './om-reader';
 

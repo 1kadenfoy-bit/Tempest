@@ -7,7 +7,8 @@
 import type { AirLevel } from '../../core/clouds/clouds';
 import type { AirBox } from '../../core/clouds/volume';
 import { CLOUD_LEVELS, type CloudLevel, type CloudVariable } from '../../core/vocabulary';
-import { coveringRanges, readBoxFast, readPointFast } from '../../render/openmeteo-starter/om-reader';
+import { coveringRanges, readBoxFast, readPointFast, readWideBox } from '../../render/openmeteo-starter/om-reader';
+import type { NativeBox } from '../../render/openmeteo-starter';
 import { regridAsync } from '../../render/openmeteo-starter/regrid';
 import { fetchApiSeries } from '../openmeteo-api/point-series';
 import { stepFileUrl, type RunMetadata } from './run-metadata';
@@ -72,9 +73,9 @@ export async function fetchCloudAir(run: RunMetadata, step: Date, bbox: AirBox['
   if (!all.length) throw new Error(`${run.model}: no humidity by height`);
   const far = FAR_VARIABLES.filter((v) => all.includes(v));
   const vars = mean && far.length === FAR_VARIABLES.length ? far : all;
-  const box = await readBoxFast(run.model, stepFileUrl(run.model, run.referenceTime, step), vars, coveringRanges(run.model, bbox), mean);
-  const read = vars.filter((v) => box.values[v]?.length);
-  const values = await regridAsync(box, read, bbox, nx, ny, mean, NaN, true);
+  const url = stepFileUrl(run.model, run.referenceTime, step), ranges = coveringRanges(run.model, bbox);
+  const fit = (box: NativeBox) => regridAsync(box, vars.filter((v) => box.values[v]?.length), bbox, nx, ny, mean, NaN, true);
+  const values = mean ? await readWideBox(run.model, url, vars, ranges, fit) : await fit(await readBoxFast(run.model, url, vars, ranges));
   return { bbox, nx, ny, levels: fill((v) => values[v], nx * ny) };
 }
 

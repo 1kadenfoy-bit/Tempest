@@ -630,7 +630,7 @@ export async function updateLines(): Promise<void> {
     if (!plan.sources.length) { clear(); return; }
     const snow = kinds.includes('wetbulb');
     if (zoomedOut() || plainModel(plan)) {
-      const got = await groundPieces(plan, ['temperature_2m', ...(snow ? ['relative_humidity_2m' as const] : [])], false);
+      const got = await groundPieces(plan, S.active === wind ? lineVars(snow) : outVars(), false);
       if (mine !== lineSeq || !got) return;
       const b = S.map.getBounds();
       putLines(groundLines(got.map((g) => toGround(g.own, g.req.shift)), kinds, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).lines);
@@ -1006,6 +1006,17 @@ function groundAhead(plan: ViewPlan, vars: SurfaceVariable[]): void {
   }
 }
 
+const lineVars = (snow: boolean): SurfaceVariable[] => ['temperature_2m', ...(snow ? ['relative_humidity_2m' as const] : [])];
+/**
+ * What the lines and the layer under them read zoomed out, asked for as one so
+ * each model's file is read once for both: the rain layer's rain or snow split
+ * needs the humidity, as the snow line does, and feels-like the wind too.
+ */
+function outVars(): SurfaceVariable[] {
+  const feels = S.active === temperature && app.settingsFor(temperature).map === 'feels';
+  return [...lineVars(feels || S.active === precipitation || features.get('snowLine')), ...(feels ? ['wind_speed_10m' as const] : [])];
+}
+
 const toGround = (f: GridField, shift: number): GroundPiece => ({
   bbox: f.bbox, nx: f.nx, ny: f.ny, shift,
   temp: f.values.temperature_2m ?? new Float32Array(f.nx * f.ny).fill(NaN),
@@ -1039,7 +1050,7 @@ async function temperatureOut(when: Date, view: Box, mine: number, cachedOnly: b
   showPlan(plan);
   if (!plan.sources.length) { tempGroundLayer.setFields([]); setLine(null); return; }
   const feels = app.settingsFor(temperature).map === 'feels';
-  const vars: SurfaceVariable[] = ['temperature_2m', ...(feels ? ['relative_humidity_2m' as const] : []), ...(feels ? ['wind_speed_10m' as const] : [])];
+  const vars = outVars();
   const got = await groundPieces(plan, vars, cachedOnly);
   if (mine !== fillSeq || S.active.id !== 'temperature') return;
   if (!got) return; // mid-drag with nothing in memory: keep the picture; the release fetches
@@ -1146,7 +1157,7 @@ function groundWind(got: { field: GridField; req: GridRequest }[], size = 48): M
 
 /** Rain or snow zoomed out: the share and the lines from each model's own 2 m temperature and humidity (the same wet-bulb rule). */
 async function precipLineOut(plan: ViewPlan, mine: number, cachedOnly: boolean) {
-  const vars: SurfaceVariable[] = ['temperature_2m', 'relative_humidity_2m'];
+  const vars = outVars();
   const got = await groundPieces(plan, vars, cachedOnly).catch((err: unknown) => { console.error(err); return null; });
   if (mine !== fillSeq || S.active.id !== 'precipitation') return;
   if (!got) { if (!cachedOnly) { setLine(null); precipLayer.setShare(null); } return; }

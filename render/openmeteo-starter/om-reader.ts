@@ -9,6 +9,7 @@ import { LruBlockCache, OmDataType, type OmFileReader } from '@openmeteo/file-re
 import { GridFactory, domainOptions } from '@openmeteo/weather-map-layer';
 import type { NativeBox } from './index';
 import { KeptPool } from './kept-blocks';
+import { valuesIn, wideTurn } from './wide-turn';
 
 /** 8 kB blocks: one compressed chunk of a small box is a few kB. */
 const BLOCK = 8 * 1024;
@@ -81,15 +82,21 @@ async function limited<T>(tasks: (() => Promise<T>)[], limit = PARALLEL): Promis
   return out;
 }
 
+/** Map files hold [y, x], or [y, x, time] with one time. */
+const fileRanges = (child: OmFileReader, ranges: { start: number; end: number }[]) => (child.getDimensions().length === 3 ? [...ranges, { start: 0, end: 1 }] : ranges);
+
+/** Download a variable's pieces into the block cache, without unpacking them. */
+async function fetchOne(root: OmFileReader, variable: string, ranges: { start: number; end: number }[]): Promise<void> {
+  const child = await root.getChildByName(variable);
+  try { await child?.readPrefetch({ ranges: fileRanges(child, ranges) }); } finally { child?.dispose(); }
+}
+
 async function readOne(root: OmFileReader, variable: string, ranges: { start: number; end: number }[]): Promise<Float32Array> {
   const child = await root.getChildByName(variable);
   if (!child) return new Float32Array(0);
   try {
-    const dims = child.getDimensions();
-    // Map files hold [y, x], or [y, x, time] with one time.
-    const r = dims.length === 3 ? [...ranges, { start: 0, end: 1 }] : ranges;
-    const data = await child.read({ type: OmDataType.FloatArray, ranges: r });
-    const out = Float32Array.from(data as Float32Array);
+    // The reader makes this array for this read alone, so it is changed in place, not copied.
+    const out = (await child.read({ type: OmDataType.FloatArray, ranges: fileRanges(child, ranges) })) as Float32Array;
     // The files keep wind in m/s; the app's vocabulary is km/h (checked Nov 17
     // against the point service, which answers in km/h).
     if (/^wind_(speed|gusts)_/.test(variable)) for (let i = 0; i < out.length; i++) out[i]! *= 3.6;
@@ -105,13 +112,30 @@ async function readOne(root: OmFileReader, variable: string, ranges: { start: nu
  * in parallel. Plain (instantaneous) variables only: amounts need the
  * library's per-step conversion and go through readNativeBox.
  */
-export async function readBoxFast(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[], wide = false): Promise<NativeBox> {
+export async function readBoxFast(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[]): Promise<NativeBox> {
   const values: Record<string, Float32Array> = {};
-  await pool.withReader(fileUrl, wide ? wideCache : cache, async (root) => {
+  await pool.withReader(fileUrl, cache, async (root) => {
     const got = await limited(variables.map((v) => () => readOne(root, v, ranges)));
     variables.forEach((v, i) => { values[v] = got[i]!; });
   });
   return { model, ranges, values };
+}
+
+/**
+ * readBoxFast for a wide box (the globe zoomed out), handed to `use`: the
+ * pieces are downloaded in large blocks as soon as asked, then the file waits
+ * its turn (wide-turn.ts) to be unpacked, a variable at a time, and used. The
+ * next file starts when `use` ends, so `use` must not keep the box.
+ */
+export function readWideBox<T>(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[], use: (box: NativeBox) => Promise<T>): Promise<T> {
+  return pool.withReader(fileUrl, wideCache, async (root) => {
+    await Promise.all(variables.map((v) => fetchOne(root, v, ranges)));
+    return wideTurn(valuesIn(ranges, variables.length), async () => {
+      const values: Record<string, Float32Array> = {};
+      for (const v of variables) values[v] = await readOne(root, v, ranges);
+      return use({ model, ranges, values });
+    });
+  });
 }
 
 /**

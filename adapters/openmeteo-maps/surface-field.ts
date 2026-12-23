@@ -13,7 +13,8 @@ import { MEAN_FROM, type GridRequest } from '../../core/geo/grid-request';
 import type { GridField, VariableName } from '../../core/vocabulary';
 import { coveringRanges } from '../../render/openmeteo-starter';
 import { regridAsync } from '../../render/openmeteo-starter/regrid';
-import { readBoxFast } from '../../render/openmeteo-starter/om-reader';
+import type { NativeBox } from '../../render/openmeteo-starter';
+import { readBoxFast, readWideBox } from '../../render/openmeteo-starter/om-reader';
 import { MODELS } from './point-series';
 import { source, stepFileUrl, type RunMetadata } from './run-metadata';
 
@@ -76,23 +77,25 @@ export async function fetchSurfaceField(run: RunMetadata, validTime: Date, asked
   const vars = fileVariables(run, asked);
   const ranges = coveringRanges(run.model, req.bbox);
   const mean = req.spacing >= MEAN_FROM;
-  // The coarse grids are wide boxes: read in large blocks (fewer requests).
-  const box = await readBoxFast(run.model, stepFileUrl(run.model, run.referenceTime, validTime), vars, ranges, mean);
+  const url = stepFileUrl(run.model, run.referenceTime, validTime);
   // Every variable fitted at once, in a worker (Performance fix 14): where each model cell falls is worked out once.
-  const plain = (['temperature_2m', 'relative_humidity_2m'] as const).filter((v) => asked.includes(v) && box.values[v]?.length);
-  const parts = asked.some((v) => WIND.includes(v)) ? windParts(box.values) : null;
-  const gusts = !!parts && !!box.values.wind_gusts_10m?.length;
-  const cells: Record<string, Float32Array> = Object.fromEntries(plain.map((v) => [v, box.values[v]!]));
-  if (parts) Object.assign(cells, { u: parts.u, v: parts.v, s: parts.speed }, gusts ? { wind_gusts_10m: box.values.wind_gusts_10m! } : {});
-  // Off the model's area: no value (NaN), never 0 °C or calm. The box was read for this alone: its arrays are handed over.
-  const out = await regridAsync({ ...box, values: cells }, Object.keys(cells), req.bbox, req.nx, req.ny, mean, NaN, true);
+  const fit = (box: NativeBox) => {
+    const plain = (['temperature_2m', 'relative_humidity_2m'] as const).filter((v) => asked.includes(v) && box.values[v]?.length);
+    const parts = asked.some((v) => WIND.includes(v)) ? windParts(box.values) : null;
+    const cells: Record<string, Float32Array> = Object.fromEntries(plain.map((v) => [v, box.values[v]!]));
+    if (parts) Object.assign(cells, { u: parts.u, v: parts.v, s: parts.speed }, box.values.wind_gusts_10m?.length ? { wind_gusts_10m: box.values.wind_gusts_10m } : {});
+    // Off the model's area: no value (NaN), never 0 °C or calm. The box was read for this alone: its arrays are handed over.
+    return regridAsync({ ...box, values: cells }, Object.keys(cells), req.bbox, req.nx, req.ny, mean, NaN, true);
+  };
+  // The coarse grids are wide boxes: read in large blocks (fewer requests), one file unpacked at a time.
+  const out = mean ? await readWideBox(run.model, url, vars, ranges, fit) : await fit(await readBoxFast(run.model, url, vars, ranges));
   const values: Partial<Record<VariableName, Float32Array>> = {};
-  for (const v of plain) values[v] = out[v]!;
-  if (parts) {
-    const u = out.u!, v = out.v!, speed = out.s!;
+  for (const v of ['temperature_2m', 'relative_humidity_2m'] as const) if (out[v]) values[v] = out[v];
+  if (out.u) {
+    const u = out.u, v = out.v!, speed = out.s!;
     values.wind_speed_10m = speed;
     values.wind_direction_10m = Float32Array.from(u, (x, i) => fromDirection(x, v[i]!));
-    values.wind_gusts_10m = gusts ? out.wind_gusts_10m! : speed;
+    values.wind_gusts_10m = out.wind_gusts_10m ?? speed;
   }
   return {
     label: {
