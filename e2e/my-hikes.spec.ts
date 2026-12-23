@@ -88,6 +88,22 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   await expect(card.locator('.route-item')).toHaveCount(0);
   await card.getByRole('button', { name: 'Undo' }).click();
   await expect(card.locator('.route-item')).toHaveCount(1);
+
+  // One hike in the file goes bad: the card says so, and the others still show.
+  await page.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('tempest-hikes');
+    const file = await dir.getFileHandle('hikes.json');
+    const list = JSON.parse(await (await file.getFile()).text()) as { hikes: unknown[] };
+    list.hikes.push({ id: 'bad' });
+    const w = await file.createWritable();
+    await w.write(JSON.stringify(list));
+    await w.close();
+  });
+  await page.reload();
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await tab(page, /^Saved/).click();
+  await expect(card.locator('.route-said')).toHaveText('1 hike could not be read. The others are here.');
+  await expect(card.locator('.route-item')).toHaveCount(1);
 });
 
 test('a backup with a password goes to a file and comes back on a phone without the hikes', async ({ page }) => {

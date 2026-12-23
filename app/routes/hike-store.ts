@@ -36,15 +36,19 @@ async function readText(): Promise<string | null> {
 /** The file is there but cannot be read: damaged, or from a newer version of the app. */
 export class Unreadable extends Error {}
 
-/** `replace`: a backup is being restored, so a file that cannot be read is put aside, and what can be read of it stays. */
-async function read(replace = false): Promise<HikeBook> {
+/**
+ * The list, and how many hikes in it could not be read; the others are still
+ * shown. The file is put aside before anything is written over what could not
+ * be read, and a file with nothing readable is replaced only by a restore.
+ */
+async function read(use: 'look' | 'change' | 'restore'): Promise<{ book: HikeBook; skipped: number }> {
   const text = await readText();
-  if (text === null) return emptyBook();
+  if (text === null) return { book: emptyBook(), skipped: 0 };
   const got = readBook(text);
-  if (got && !got.skipped) return got.book;
-  if (!replace) throw new Unreadable('The hikes on this phone could not be read');
+  if (got && (!got.skipped || use === 'look')) return got;
+  if (!got && use !== 'restore') throw new Unreadable('The hikes on this phone could not be read');
   await write(`hikes-unread-${Date.now()}.json`, text);
-  return got?.book ?? emptyBook();
+  return got ?? { book: emptyBook(), skipped: 0 };
 }
 
 let last: Promise<unknown> = Promise.resolve();
@@ -55,7 +59,7 @@ function inTurn<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export const loadHikes = (): Promise<HikeBook> => inTurn(() => read());
+export const loadHikes = (): Promise<{ book: HikeBook; skipped: number }> => inTurn(() => read('look'));
 
 /** One window at a time, where the browser can hold a lock. */
 const alone = <T>(fn: () => Promise<T>): Promise<T> => ('locks' in navigator ? navigator.locks.request(HIKES_DIR, fn) as Promise<T> : fn());
@@ -66,7 +70,7 @@ const alone = <T>(fn: () => Promise<T>): Promise<T> => ('locks' in navigator ? n
  */
 export function changeHikes(change: (b: HikeBook) => HikeBook, restoring = false): Promise<HikeBook> {
   return inTurn(() => alone(async () => {
-    const next = change(await read(restoring));
+    const next = change((await read(restoring ? 'restore' : 'change')).book);
     await write(FILE, checkedText(next));
     void requestPersistence();
     return next;

@@ -140,6 +140,8 @@ export function setupRoutes(opts: {
 
   // My hikes (Kaden, Dec 22 2026): saved for later, and done. Kept on this phone only (hike-store.ts).
   let book: HikeBook = emptyBook();
+  /** Hikes in the file that could not be read. */
+  let skipped = 0;
   let bookState: 'no' | 'reading' | 'ready' | 'failed' = 'no';
   let tab: ListTab = 'find';
   const my = { form: 'none' as MyListView['form'], busy: false, message: '', removed: null as SavedHike | null, locked: '', problem: '' };
@@ -222,7 +224,12 @@ export function setupRoutes(opts: {
   async function readHikes() {
     if (bookState !== 'no') return;
     bookState = 'reading';
-    try { book = await loadHikes(); bookState = 'ready'; } catch { bookState = 'failed'; }
+    try {
+      const got = await loadHikes();
+      book = got.book;
+      bookState = 'ready';
+      skipped = got.skipped;
+    } catch { bookState = 'failed'; }
     redraw();
   }
 
@@ -230,6 +237,7 @@ export function setupRoutes(opts: {
   async function keep(change: (b: HikeBook) => HikeBook, restoring = false): Promise<boolean> {
     try {
       book = await changeHikes(change, restoring);
+      skipped = 0;
       bookState = 'ready';
       my.problem = '';
       return true;
@@ -275,7 +283,7 @@ export function setupRoutes(opts: {
     return {
       kind: 'browse', tab, counts: counts(), ...browse, items, empty,
       count: bookState === 'reading' ? 'Reading your hikes…' : `${shown.length} ${word} ${shown.length === 1 ? 'hike' : 'hikes'}`,
-      mine: { backup, any: book.hikes.length > 0, form: my.form, busy: my.busy, message: my.message, canUndo: my.removed !== null },
+      mine: { backup, any: book.hikes.length > 0, form: my.form, busy: my.busy, message: my.message || (skipped ? `${skipped} ${skipped === 1 ? 'hike' : 'hikes'} could not be read. The others are here.` : ''), canUndo: my.removed !== null },
     };
   };
 
@@ -621,7 +629,7 @@ export function setupRoutes(opts: {
     my.busy = true;
     redraw();
     try {
-      book = await loadHikes();
+      ({ book } = await loadHikes());
       const plain = bookText(book);
       const text = password ? await lock(plain, password) : plain;
       if (await handOver(`tempest-hikes-${formatIsoDay(new Date())}.json`, text)) {
