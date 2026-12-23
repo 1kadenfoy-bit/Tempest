@@ -24,8 +24,9 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | Place search and names (BC's names, then Open-Meteo's worldwide search; the pin's name from the map's labels, `nameNear` in `app/shell/pin.ts`) | `app/search/`, `core/search/`, `adapters/bc-geonames/`, `adapters/openmeteo-geocoding/` |
 | The map pieces: regions, detail areas, cutting tools | `tools/build-basemap.mjs`, `tools/regions.json`, `tools/pmtiles-extract.mjs`, `tools/lib/`, `core/basemap/`, `core/pmtiles/` |
 | The Routes layer (Dec 12), the one layer of the map alone: the list, search and filters (concept D, `core/routes/list.ts`); the pencil, which follows trails between taps; picking a trail and following it at zoom 14.6, where the base map names trails; the route card (concept E), and its pencil, which edits a picked route by its points (`core/routes/edit.ts`); the route on the map. The maths (joining a trail's tile pieces, heights, pace, key points, the way along trails) has no UI | `layers/routes/`, `app/routes/`, `core/routes/` |
+| My hikes (Dec 22, rules 43 and 44): the saved and completed lists beside Find, the bookmark on the route card, a kept hike's name, day and note, and the backup file. One file in a private folder of its own on the phone, never sent anywhere; a preview has a folder of its own. A hike keeps its heights, so it opens offline. Whatever a file holds is checked before use (`readBook`). Never put a real person's track in the repository: tests use made-up ones | `core/routes/saved.ts`, `app/routes/hike-store.ts`, `app/routes/card.ts` |
 | The list of trails, `public/places/trails.json`: every named path of 300 m or more in the detail pieces, joined, simplified to 8 m, with a campsite flag; the hikes to places over several trails (the shortest way from the nearest trailhead, where trails meet roads or car parks, `core/routes/hikes.ts`); and the named places near the trails, for key points. Built with the base map (`npm run tiles`, about 30 s for Sea to Sky) | `tools/lib/trails.mjs` |
-| Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts`, `e2e/routes.spec.ts`, `e2e/ski.spec.ts` |
+| Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts`, `e2e/routes.spec.ts`, `e2e/my-hikes.spec.ts`, `e2e/ski.spec.ts` |
 
 Not Maps', though they sit in `app/map/`:
 - the freezing line, wind field and radar pictures (Weather on the map);
@@ -63,7 +64,7 @@ Not Maps', though they sit in `app/map/`:
 ## Ideas waiting
 
 Most need a design or decision from Kaden first.
-- Routes: saving drawn and edited routes, the temperature at each key
+- Routes: sending a hike to a Garmin and adding a recorded activity (Kaden, Dec 22), the temperature at each key
   point, a slope ramp of its own in the design tokens (the graph borrows the
   warm ends of the wind and temperature ramps, `app/routes/slope.ts`), trails outside the detail areas, ski tours and paddling routes
   (not in the map's data).

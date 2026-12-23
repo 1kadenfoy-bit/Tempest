@@ -63,6 +63,8 @@ the old wording moves to "Changed".
 37. The elevation graph shows the slope along the route, redder the steeper it gets. (Kaden, Dec 13, 2026)
 38. The length and climb filters are two-sided sliders; the two ends cannot pass each other. (Kaden, Dec 13, 2026)
 41. A route can be changed after it is picked: a pencil on its card, beside the close button. (Kaden, Dec 22, 2026)
+43. Any route, drawn and edited ones too, can be saved for later ("like a favourites, or bucket list"). (Kaden, Dec 22, 2026)
+44. There is a list of completed hikes. (Kaden, Dec 22, 2026)
 
 ## Changed
 

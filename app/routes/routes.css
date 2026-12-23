@@ -161,3 +161,21 @@
 /* Trip shape and Reverse direction side by side (Kaden, Dec 15 2026, Round 6). */
 .route-trip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .route-reverse { display: inline-flex; align-items: center; gap: 6px; }
+
+/* My hikes (Kaden, Dec 22 2026): the list picker, the bookmark, a kept hike's fields and the backup. */
+.route-tabs .route-pace { flex: 1; height: 40px; }
+.route-mark[aria-pressed='true'] svg path { fill: currentColor; }
+.route-field { display: flex; align-items: center; gap: 10px; }
+.route-field-label { flex: 0 0 64px; font: var(--type-caption); color: var(--ink-2); }
+.route-field-input {
+  flex: 1; min-width: 0; height: var(--touch-min); box-sizing: border-box; padding: 0 12px; margin: 0;
+  -webkit-appearance: none; appearance: none; text-align: left;
+  border: 1px solid var(--stroke); border-radius: var(--radius-button-tile-row); background: var(--fill-control);
+  color: var(--ink); font: var(--type-body); font-size: 16px; /* 16 px: iPhone does not zoom into the field */
+}
+.route-backup { display: flex; flex-direction: column; gap: 10px; }
+.route-backup .route-field { flex-direction: column; align-items: stretch; gap: 4px; }
+.route-backup .route-field-label { flex: none; }
+.route-backup .route-field-input { flex: none; }
+.route-said { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: var(--touch-min); font: var(--type-secondary); }
+.route-problem { color: var(--ink); }

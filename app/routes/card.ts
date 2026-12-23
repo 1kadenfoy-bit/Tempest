@@ -16,6 +16,7 @@ import { formatCm, formatDegrees, formatMm, formatSpeed } from '../../core/units
 import { rampColor, tokenRamp } from '../../core/color/ramp';
 import { precipColour } from '../../core/precip/colours';
 import tokens from '../../design/tokens.json';
+import { MAX_NAME, MAX_NOTE } from '../../core/routes/saved';
 import './routes.css';
 
 export interface CardRoute {
@@ -37,7 +38,8 @@ export interface CardRoute {
 
 /** One trail in the list. */
 export interface ListItem {
-  id: number;
+  /** A listed trail's number, or a saved hike's id. */
+  id: number | string;
   name: string;
   /** "Hike · Out and back · 1.2 km away". */
   meta: string;
@@ -52,8 +54,41 @@ export interface ListItem {
 
 export type FilterId = 'activity' | 'length' | 'gain';
 
+/** The card's three lists (Kaden, Dec 22 2026): every trail, the hikes saved for later, and the ones done. */
+export type ListTab = 'find' | 'saved' | 'done';
+
+/** The foot of the saved and completed lists: the backup and what was just taken away. */
+export interface MyListView {
+  /** "Not backed up yet…", or when it last was. */
+  backup: string;
+  /** The form open: making a backup, or the password of one being restored. */
+  form: 'none' | 'backup' | 'unlock';
+  busy: boolean;
+  /** What just happened, with an Undo after a hike was removed. */
+  message: string;
+  canUndo: boolean;
+}
+
+/** The route on the card among my hikes. */
+export interface MineView {
+  state: 'none' | 'saved' | 'done';
+  /** Changed since it was saved. */
+  changed: boolean;
+  name: string;
+  /** The day it was done, "2026-12-22". */
+  done: string;
+  today: string;
+  note: string;
+  /** Why it could not be kept. */
+  problem: string;
+}
+
 export interface BrowseView {
   kind: 'browse';
+  tab: ListTab;
+  counts: { saved: number; done: number };
+  /** Set on the saved and completed lists. */
+  mine: MyListView | null;
   query: string;
   activity: ActivityFilter;
   /** Trip length and climb, metres, from the two-sided sliders (Kaden, Dec 13). */
@@ -86,7 +121,7 @@ export type CardView =
   | DrawView
   | { kind: 'busy'; name: string }
   | { kind: 'failed'; text: string }
-  | { kind: 'route'; route: CardRoute; start: Date; pace: Pace; at: number | null; canEarlier: boolean; canLater: boolean; points: ReadonlySet<PointKind>; shapes: Shape[]; shapeNote: string };
+  | { kind: 'route'; route: CardRoute; start: Date; pace: Pace; at: number | null; canEarlier: boolean; canLater: boolean; points: ReadonlySet<PointKind>; shapes: Shape[]; shapeNote: string; mine: MineView };
 
 export interface CardCalls {
   close(): void;
@@ -102,7 +137,22 @@ export interface CardCalls {
   /** A slider let go: its range. */
   range(id: 'length' | 'gain', value: Range): void;
   reset(): void;
-  pick(id: number): void;
+  pick(id: number | string): void;
+  tab(to: ListTab): void;
+  /** The route kept for later, or its changes kept. */
+  save(): void;
+  markDone(): void;
+  /** Taken out of the saved or completed list. */
+  removeHike(): void;
+  /** A completed hike put on the saved list too. */
+  again(): void;
+  /** A field of a kept hike changed. */
+  field(id: 'name' | 'note' | 'done', value: string): void;
+  undoRemove(): void;
+  backupForm(form: MyListView['form']): void;
+  backup(password: string): void;
+  restore(file: File): void;
+  unlock(password: string): void;
   /** The pencil: start drawing a route. */
   draw(): void;
   drawFollow(on: boolean): void;
@@ -171,7 +221,7 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   // Name and close.
   const head = el('div', 'route-head');
   const titles = el('div', 'route-titles');
-  titles.append(el('div', 'route-meta', `${ACTIVITY_LABEL[r.activity]} · ${SHAPE_LABEL[r.shape]}${r.edited ? ' · Edited' : ''}`), el('div', 'route-name', r.name));
+  titles.append(el('div', 'route-meta', `${ACTIVITY_LABEL[r.activity]} · ${SHAPE_LABEL[r.shape]}${r.edited ? ' · Edited' : ''}${view.mine.state === 'done' ? ' · Completed' : ''}`), el('div', 'route-name', r.name));
   if (r.via) titles.append(el('div', 'route-via', r.via));
   const close = el('button', 'route-close');
   close.setAttribute('aria-label', 'Close the route');
@@ -179,7 +229,16 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   close.addEventListener('click', () => calls.close());
   const edit = button('route-close', '', () => calls.edit(), 'Edit the route');
   edit.innerHTML = PENCIL;
-  head.append(titles, edit, close);
+  head.append(titles);
+  const mine = view.mine;
+  if (mine.state !== 'done') {
+    const kept = mine.state === 'saved' && !mine.changed;
+    const mark = button('route-close route-mark', '', () => (kept ? calls.removeHike() : calls.save()), mine.state === 'none' ? 'Save the route' : mine.changed ? 'Save the changes' : 'Saved. Remove it from saved hikes');
+    mark.setAttribute('aria-pressed', String(kept));
+    mark.innerHTML = BOOKMARK;
+    head.append(mark);
+  }
+  head.append(edit, close);
 
   // Distance, climb, descent, time.
   const stats = statRow([['Distance', km(r.totals.m)], ['Up', formatElevation(r.totals.up)], ['Down', formatElevation(r.totals.down)], ['Time', formatDuration(r.hours[last]!)]]);
@@ -358,6 +417,7 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   const rb = button('route-chip route-reverse', 'Reverse direction', () => calls.reverse());
   rb.innerHTML = `${REVERSE}<span>Reverse direction</span>`;
   trip.append(rb);
+  drawMine(more, mine, calls, (name) => { titles.querySelector('.route-name')!.textContent = name; });
   more.append(el('div', 'route-more-title', 'Trip'), trip);
   if (view.shapeNote) more.append(el('p', 'route-note', view.shapeNote));
   more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles);
@@ -384,8 +444,86 @@ const button = (cls: string, text: string, fn: () => void, label?: string) => {
   return b;
 };
 const PENCIL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg>';
+const BOOKMARK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11v16.5L12 16l-5.5 4.5z"/></svg>';
 const REVERSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v15M3.5 7.5 7 4l3.5 3.5M17 20V5M13.5 16.5 17 20l3.5-3.5"/></svg>';
 const CHEVRON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+/** A labelled field. Its class tells the card a finger is typing, so it is not drawn again meanwhile. */
+function field(label: string, type: string, value: string, onChange?: (v: string) => void): { row: HTMLElement; input: HTMLInputElement } {
+  const row = el('label', 'route-field');
+  const input = el('input', 'route-field-input');
+  input.type = type;
+  input.value = value;
+  if (onChange) input.addEventListener('change', () => onChange(input.value));
+  row.append(el('span', 'route-field-label', label), input);
+  return { row, input };
+}
+
+/** The route among my hikes: save it, mark it as done, and once kept its name, day and note. */
+function drawMine(more: HTMLElement, m: MineView, calls: CardCalls, named: (name: string) => void): void {
+  more.append(el('div', 'route-more-title', m.state === 'done' ? 'Completed hike' : m.state === 'saved' ? 'Saved hike' : 'My hikes'));
+  if (m.state !== 'none') {
+    const name = field('Name', 'text', m.name, (v) => { if (v.trim()) { named(v.trim()); calls.field('name', v); } else name.input.value = m.name; });
+    name.input.maxLength = MAX_NAME;
+    more.append(name.row);
+    if (m.state === 'done') {
+      const day = field('Done on', 'date', m.done, (v) => { if (v) calls.field('done', v); });
+      day.input.max = m.today;
+      more.append(day.row);
+    }
+    const note = field('Note', 'text', m.note, (v) => calls.field('note', v));
+    note.input.maxLength = MAX_NOTE;
+    more.append(note.row);
+  }
+  const acts = el('div', 'route-actions');
+  if (m.state === 'none') acts.append(button('route-action', 'Save', () => calls.save()));
+  else {
+    acts.append(button('route-action', 'Remove', () => calls.removeHike()));
+    if (m.changed) acts.append(button('route-action', 'Save changes', () => calls.save()));
+  }
+  if (m.state === 'done') acts.append(button('route-action', 'Do it again', () => calls.again()));
+  else acts.append(button('route-action route-action-main', 'Mark as done', () => calls.markDone()));
+  more.append(acts);
+  if (m.problem) more.append(el('p', 'route-note route-problem', m.problem));
+}
+
+/** Back up and restore, at the foot of the saved and completed lists. */
+function drawBackup(box: HTMLElement, m: MyListView, calls: CardCalls): void {
+  const form = (label: string, act: string, go: (password: string) => void) => {
+    const f = el('form', 'route-backup');
+    const pw = field(label, 'password', '');
+    pw.input.autocomplete = 'off';
+    const acts = el('div', 'route-actions');
+    const cancel = button('route-action', 'Cancel', () => calls.backupForm('none'));
+    cancel.type = 'button';
+    const ok = el('button', 'route-action route-action-main', act);
+    ok.disabled = cancel.disabled = m.busy;
+    acts.append(cancel, ok);
+    f.append(pw.row, acts);
+    f.addEventListener('submit', (e) => { e.preventDefault(); go(pw.input.value); });
+    return f;
+  };
+  box.append(el('div', 'route-more-title', 'Backup'), el('p', 'route-note', m.backup));
+  if (m.form === 'backup') {
+    box.append(el('p', 'route-note', 'A password is optional. Without it the file cannot be opened again, so keep it somewhere safe.'), form('Password (optional)', 'Make backup', (p) => calls.backup(p)));
+    return;
+  }
+  if (m.form === 'unlock') { box.append(form('Password of this backup', 'Restore', (p) => calls.unlock(p))); return; }
+  const acts = el('div', 'route-actions');
+  const pick = el('input', 'route-file');
+  pick.type = 'file';
+  pick.accept = '.json,application/json';
+  pick.setAttribute('aria-label', 'Backup file');
+  pick.hidden = true;
+  pick.addEventListener('change', () => { const f = pick.files?.[0]; if (f) calls.restore(f); });
+  const restore = button('route-action', 'Restore', () => pick.click());
+  const make = button('route-action', 'Back up', () => calls.backupForm('backup'));
+  restore.disabled = make.disabled = m.busy;
+  acts.append(restore, make, pick);
+  box.append(acts);
+}
+
+const TABS: [ListTab, string][] = [['find', 'Find'], ['saved', 'Saved'], ['done', 'Completed']];
 
 /** The route's shape in a small box, north up, with its profile faint behind it. */
 function thumb(shape: LngLat[], profile: number[] | null): SVGElement {
@@ -492,16 +630,31 @@ function drawBrowse(box: HTMLElement, more: HTMLElement, v: BrowseView, calls: C
     pencil.innerHTML = PENCIL;
     const row = el('div', 'route-search-row');
     row.append(search, pencil);
-    box.append(row, el('div', 'route-browse'));
+    box.append(el('div', 'route-paces route-tabs'), row, el('div', 'route-browse'));
   }
   const input = box.querySelector<HTMLInputElement>('.route-search-input')!;
   if (input.value !== v.query) input.value = v.query;
+  const looksIn = v.tab === 'find' ? 'Search all hikes' : v.tab === 'saved' ? 'Search saved hikes' : 'Search completed hikes';
+  input.placeholder = looksIn;
+  input.setAttribute('aria-label', looksIn);
+  const tabs = box.querySelector<HTMLElement>('.route-tabs')!;
+  tabs.setAttribute('role', 'radiogroup');
+  tabs.setAttribute('aria-label', 'List');
+  tabs.replaceChildren(...TABS.map(([id, label]) => {
+    const n = id === 'find' ? 0 : v.counts[id];
+    const b = button('route-pace', n ? `${label} ${n}` : label, () => calls.tab(id));
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(v.tab === id));
+    return b;
+  }));
   box.querySelector<HTMLButtonElement>('.route-pencil')!.onclick = () => calls.draw();
   const body = box.querySelector<HTMLElement>('.route-browse')!;
   // A slider used from the keyboard keeps its focus when the list is drawn again.
   const focused = document.activeElement?.classList.contains('route-range-input') ? document.activeElement.getAttribute('aria-label') : null;
   body.replaceChildren();
   more.replaceChildren();
+
+  if (v.mine) { drawMyList(body, more, v, v.mine, calls); return; }
 
   // Filter chips: all filters off, then activity, length and climb, each opening its choices below.
   const chips = el('div', 'route-chips');
@@ -548,6 +701,28 @@ function drawBrowse(box: HTMLElement, more: HTMLElement, v: BrowseView, calls: C
   body.append(count);
   if (!v.items.length) { body.append(el('p', 'route-hint', v.empty)); return; }
 
+  drawItems(body, more, v.items, calls);
+}
+
+/** The saved or completed hikes, then the backup: under the list, or in sight when there is no list yet. */
+function drawMyList(body: HTMLElement, more: HTMLElement, v: BrowseView, m: MyListView, calls: CardCalls): void {
+  if (m.message) {
+    const said = el('div', 'route-said');
+    said.setAttribute('role', 'status');
+    said.append(el('span', '', m.message));
+    if (m.canUndo) said.append(button('route-chip', 'Undo', () => calls.undoRemove()));
+    body.append(said);
+  }
+  const count = el('div', 'route-count');
+  count.append(el('span', 'route-count-text', v.count), el('span', 'route-count-sort', 'Latest first'));
+  body.append(count);
+  if (v.items.length) drawItems(body, more, v.items, calls);
+  else body.append(el('p', 'route-hint', v.empty));
+  // A form takes the place of the list's foot, in sight where the sheet is not pulled up.
+  drawBackup(v.items.length && m.form === 'none' ? more : body, m, calls);
+}
+
+function drawItems(body: HTMLElement, more: HTMLElement, items: ListItem[], calls: CardCalls): void {
   const card = (it: ListItem) => {
     const b = el('button', 'route-item');
     b.dataset.id = String(it.id);
@@ -560,11 +735,11 @@ function drawBrowse(box: HTMLElement, more: HTMLElement, v: BrowseView, calls: C
   };
   // Two in the lower part, the rest when the sheet is pulled up.
   const list = el('div', 'route-list');
-  for (const it of v.items.slice(0, 2)) list.append(card(it));
+  for (const it of items.slice(0, 2)) list.append(card(it));
   body.append(list);
-  if (v.items.length > 2) {
+  if (items.length > 2) {
     const rest = el('div', 'route-list');
-    for (const it of v.items.slice(2)) rest.append(card(it));
+    for (const it of items.slice(2)) rest.append(card(it));
     more.append(rest);
   }
 }
