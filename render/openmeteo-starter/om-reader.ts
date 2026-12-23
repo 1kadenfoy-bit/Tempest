@@ -139,6 +139,35 @@ export function readWideBox<T>(model: string, fileUrl: string, variables: string
 }
 
 /**
+ * Values at places far apart from one step's file: each place's nearest model
+ * cell only, never the cells between them, so a view several hundred
+ * kilometres wide costs about what a close one does. The same cell and
+ * rounding as readBoxFast with sampleNative; NaN outside the model's grid.
+ * In large blocks: measured Dec 23, 2026 on the build machine for 25 places
+ * over western Canada, 28 variables of HRDPS: 16 kB, 516 requests, 8.5 MB,
+ * 29 s; 32 kB, 297, 9.7 MB, 17 s; 64 kB, 165, 10.8 MB, 10 s.
+ */
+export async function readPlaces(model: string, fileUrl: string, variables: string[], places: readonly { lat: number; lon: number }[]): Promise<Record<string, Float32Array>> {
+  const cells = places.map((p) => {
+    const ranges = coveringRanges(model, [p.lon, p.lat, p.lon, p.lat], 0.03);
+    return ranges.every((r) => r.end > r.start) ? { ...p, ranges, grid: GridFactory.create(domainFor(model).grid, ranges) } : null;
+  });
+  const values: Record<string, Float32Array> = {};
+  await pool.withReader(fileUrl, wideCache, async (root) => {
+    await limited(variables.map((v) => async () => {
+      const out = new Float32Array(places.length).fill(NaN);
+      await Promise.all(cells.map(async (c, i) => {
+        if (!c) return;
+        const src = await readOne(root, v, c.ranges);
+        if (src.length) out[i] = c.grid.getInterpolatedValue(src, c.lat, c.lon, 'nearest');
+      }));
+      values[v] = out;
+    }), PARALLEL * 2);
+  });
+  return values;
+}
+
+/**
  * Values at one point from many steps' files: the nearest model cell, as the
  * starter library's reader gives (sampleNative), but with small blocks and in parallel.
  * The library's per-hour conversion divides by the step length, so with

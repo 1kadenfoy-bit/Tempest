@@ -186,7 +186,7 @@ function nodesAhead(plan: ViewPlan, lattice: { lons: number[]; lats: number[] },
   for (const src of plan.sources) {
     const step = nearestStep(src.run.validTimes, next);
     const mine = asks.get(src.id);
-    if (step && mine?.length && step.getTime() !== src.step.getTime()) void S.profiles.nodeGrid(src.run, lattice, step, extra, { asks: mine }).catch(() => undefined);
+    if (step && mine?.length && step.getTime() !== src.step.getTime()) void S.profiles.nodeGrid(src.run, lattice, step, extra, { asks: mine, ahead: true }).catch(() => undefined);
   }
 }
 
