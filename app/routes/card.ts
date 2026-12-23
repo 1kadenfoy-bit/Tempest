@@ -9,6 +9,7 @@
 import { formatClock, formatDistance, formatDuration, formatElevation } from '../../core/units/format';
 import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type PointKind, type Activity, type KeyPoint, type Pace, type Sample, type Shape, type Totals } from '../../core/routes/route';
 import type { LngLat } from '../../core/routes/join';
+import { groundText, type GroundShare } from '../../core/routes/ground';
 import { ACTIVITIES, clampRange, GAIN_SLIDER, isAny, LENGTH_SLIDER, type ActivityFilter, type Range, type Slider } from '../../core/routes/list';
 import { SLOPE_FROM, SLOPE_STOPS, slopeColour, themeNow } from './slope';
 import type { PointWeather } from '../../core/routes/weather';
@@ -32,6 +33,10 @@ export interface CardRoute {
   hours: number[];
   /** A hike's trails, in order ("Via Garibaldi Lake Trail, Taylor Meadows Trail, Black Tusk Trail"); empty for one trail. */
   via: string;
+  /** What its heights were measured from; null while that is being read, or when it could not be. */
+  ground: GroundShare | null;
+  /** The finest heights are on their way. */
+  refining: boolean;
   /** Each key point's weather at its height and arrival time; null until the pin's forecast is in. */
   weather?: (PointWeather | null)[] | null;
 }
@@ -257,7 +262,7 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   // The slope under the line (Kaden, Dec 13): one gradient along the trip, clear where it is gentle,
   // so the colour runs smoothly without seams between shapes.
   // Over about 250 m: switchbacks and the terrain's pixels would otherwise stripe it.
-  const grade = grades(r.samples, 250);
+  const grade = grades(r.samples, 100);
   const theme = themeNow();
   const gradId = `route-slope-${++gradientSeq}`;
   const grad = svgEl('linearGradient', { id: gradId, x1: 0, x2: 1, y1: 0, y2: 0 });
@@ -418,6 +423,9 @@ export function drawCard(box: HTMLElement, more: HTMLElement, view: CardView, ca
   drawMine(more, mine, calls, (name) => { titles.querySelector('.route-name')!.textContent = name; });
   more.append(el('div', 'route-more-title', 'Trip'), trip);
   if (view.shapeNote) more.append(el('p', 'route-note', view.shapeNote));
+  // Plain words from existing parts: there is no mockup for this line.
+  const heights = r.refining ? 'Reading the finest heights for this route…' : r.ground ? groundText(r.ground) : 'From the map’s own terrain. The finest heights need a connection.';
+  more.append(el('div', 'route-more-title', 'Heights'), el('p', 'route-note route-ground', heights));
   more.append(el('div', 'route-more-title', 'Arrival times'), kps, controls, el('div', 'route-more-title', 'Points on the route'), toggles);
 }
 

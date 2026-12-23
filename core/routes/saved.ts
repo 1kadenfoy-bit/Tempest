@@ -4,6 +4,7 @@
 // storage here: app/routes/hike-store.ts keeps the list on the phone.
 import type { LngLat } from './join';
 import type { Stops } from './edit';
+import type { GroundShare } from './ground';
 import { hoursAlong, totals, type Activity, type Place, type Sample, type Shape } from './route';
 
 export interface SavedHike {
@@ -27,6 +28,8 @@ export interface SavedHike {
   places: Place[];
   /** As walked: the way out of an out-and-back, the whole of any other. */
   samples: Sample[];
+  /** What the heights were measured from; null for a hike kept before Dec 23 2026, or while it is not known. */
+  ground: GroundShare | null;
   /** When it was saved, and last changed (milliseconds). */
   savedAt: number;
   changedAt: number;
@@ -98,7 +101,8 @@ export function merged(b: HikeBook, from: readonly SavedHike[]): { book: HikeBoo
   return { book: { ...b, hikes: [...byId.values()], changes: b.changes + added + updated }, added, updated };
 }
 
-// The file: points as flat number lists, rounded to about 10 cm, so a long hike is some 50 kB.
+// The file: points as flat number lists, rounded to about 10 cm, heights to 1 cm so the climb adds up to
+// the same metre when a hike is opened again; a long hike is some 100 kB.
 const FORMAT = 'tempest-hikes';
 const VERSION = 1;
 const r = (x: number, p: number) => Math.round(x * p) / p;
@@ -109,7 +113,7 @@ const packed = (h: SavedHike) => ({
   line: flat(h.line),
   out: h.out && flat(h.out),
   stops: h.stops && { points: flat(h.stops.points), legs: h.stops.legs.map(flat) },
-  samples: h.samples.flatMap((s) => [r(s.lng, 1e6), r(s.lat, 1e6), r(s.d, 10), r(s.e, 10), r(s.s, 10)]),
+  samples: h.samples.flatMap((s) => [r(s.lng, 1e6), r(s.lat, 1e6), r(s.d, 10), r(s.e, 100), r(s.s, 10)]),
 });
 
 export function bookText(b: HikeBook): string {
@@ -178,6 +182,13 @@ const placesOf = (x: unknown): Place[] => (Array.isArray(x) ? x : []).slice(0, M
   return [{ name: text(p.name, MAX_NAME), kind: p.kind as Place['kind'], lng: p.lng, lat: p.lat }];
 });
 
+function groundOf(x: unknown): GroundShare | null {
+  if (!isObject(x)) return null;
+  const pct = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) : 0);
+  const g = { scan: pct(x.scan), survey: pct(x.survey), satellite: pct(x.satellite), treesOut: x.treesOut === true };
+  return g.scan + g.survey + g.satellite === 100 ? g : null;
+}
+
 /** A real day written "2026-12-22". */
 export const isDay = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)) && new Date(x).toISOString().startsWith(x);
 
@@ -188,7 +199,7 @@ function hikeOf(x: unknown): SavedHike | null {
   return {
     id: x.id, name: text(x.name, MAX_NAME) || 'Unnamed route', activity: x.activity === 'ski' ? 'ski' : 'hike', shape: x.shape as Shape,
     via: text(x.via, 2000), edited: x.edited === true, line, out: points(x.out, 2), stops: stopsOf(x.stops), asDrawn: x.asDrawn === true, fromStart: x.fromStart === true,
-    places: placesOf(x.places), samples, savedAt: moment(x.savedAt), changedAt: moment(x.changedAt), done: isDay(x.done) ? x.done : null, note: text(x.note, MAX_NOTE),
+    places: placesOf(x.places), samples, ground: groundOf(x.ground), savedAt: moment(x.savedAt), changedAt: moment(x.changedAt), done: isDay(x.done) ? x.done : null, note: text(x.note, MAX_NOTE),
   };
 }
 

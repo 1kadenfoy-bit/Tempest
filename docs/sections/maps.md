@@ -25,7 +25,7 @@ The exact list is `maps` in `docs/sections/sections.json`.
 | The map pieces: regions, detail areas, cutting tools | `tools/build-basemap.mjs`, `tools/regions.json`, `tools/pmtiles-extract.mjs`, `tools/lib/`, `core/basemap/`, `core/pmtiles/` |
 | The Routes layer (Dec 12), the one layer of the map alone: the list, search and filters (concept D, `core/routes/list.ts`); the pencil, which follows trails between taps; picking a trail and following it at zoom 14.6, where the base map names trails; the route card (concept E), and its pencil, which edits a picked route by its points (`core/routes/edit.ts`); the route on the map. The maths (joining a trail's tile pieces, heights, pace, key points, the way along trails) has no UI | `layers/routes/`, `app/routes/`, `core/routes/` |
 | My hikes (Dec 22, rules 43 and 44): the saved and completed lists beside Find, the bookmark on the route card, a kept hike's name, day and note, and the backup file. One file in a private folder of its own on the phone, never sent anywhere; a preview has a folder of its own. A hike keeps its heights, so it opens offline. Whatever a file holds is checked before use (`readBook`). Never put a real person's track in the repository: tests use made-up ones | `core/routes/saved.ts`, `app/routes/hike-store.ts`, `app/routes/card.ts` |
-| The list of trails, `public/places/trails.json`: every named path of 300 m or more in the detail pieces, joined, simplified to 8 m, with a campsite flag; the hikes to places over several trails (the shortest way from the nearest trailhead, where trails meet roads or car parks, `core/routes/hikes.ts`); and the named places near the trails, for key points. Built with the base map (`npm run tiles`, about 30 s for Sea to Sky) | `tools/lib/trails.mjs` |
+| The list of trails, `public/places/trails.json`: every named path of 300 m or more in the detail pieces, joined, simplified to 3 m, with a campsite flag; the hikes to places over several trails (the shortest way from the nearest trailhead, where trails meet roads or car parks, `core/routes/hikes.ts`); and the named places near the trails, for key points. Built with the base map (`npm run tiles`, about 30 s for Sea to Sky) | `tools/lib/trails.mjs` |
 | Browser tests | `e2e/3d.spec.ts`, `e2e/search.spec.ts`, `e2e/routes.spec.ts`, `e2e/my-hikes.spec.ts`, `e2e/ski.spec.ts` |
 
 Not Maps', though they sit in `app/map/`:
@@ -56,6 +56,13 @@ Not Maps', though they sit in `app/map/`:
   `app/map/terrain.ts`), which also feeds the hillshade, contours and 3D: one
   download and one decoding per tile, off the main thread. A tile the worker
   cannot give is read on the page as before.
+- **The finest ground** (Kaden, Dec 23). Mapterhorn's outlines
+  (`app/map/coverage.ts`) say where a detailed survey exists. There the map reads
+  terrain to zoom 14 (`app/map/terrain.ts`), elsewhere to zoom 12 and stretched, as
+  before. A picked route is measured again after it opens (`app/routes/ground.ts`):
+  zoom 14 where scanned, and where only the satellite has been, its height with the
+  trees taken out by GEDTM30 (`adapters/gedtm30`, 7 MB per 63 × 40 km, kept on the
+  phone). The weather, shadows and pin still read zoom 12.
 - **Mountain shadows** are worked out in a worker since Dec 11 (performance
   task 3, `app/map/shadow-worker.ts`) and handed to the map as pixels.
 - **Colours** come from `design/tokens.json` (`app/theme/tokens.ts` reads
@@ -68,7 +75,7 @@ Most need a design or decision from Kaden first.
   point, a slope ramp of its own in the design tokens (the graph borrows the
   warm ends of the wind and temperature ramps, `app/routes/slope.ts`), trails outside the detail areas, ski tours and paddling routes
   (not in the map's data).
-- Finer terrain near busy areas: Mapterhorn zoom 15, or lidar.
+- Finer terrain where scans exist: Mapterhorn zoom 15 (1.5 m a pixel; zoom 14 is used), and LidarBC's own files as they are flown (all of BC by 2029).
 - How the map feels: gestures, zoom limits, tilt, labels.
 - How saved areas keep their map pieces, shared with Data.
 

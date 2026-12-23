@@ -12,6 +12,7 @@
 // offline where only the page reaches the saved copies), it is read here as
 // before.
 import { pixelAt, terrariumElevation } from '../../core/geo/terrain';
+import { mercX, mercY } from '../../core/geo/mercator';
 import { terrainSource } from './terrain-source';
 import { stopwatch } from '../../core/perf/stopwatch';
 
@@ -23,9 +24,11 @@ export interface HeightTiles {
   getDemTile(z: number, x: number, y: number): Promise<{ width: number; height: number; data: Float32Array }>;
 }
 let mapTiles: HeightTiles | null = null;
-/** The map's terrain worker, once the map has its terrain (app/map/terrain.ts). */
-export function readHeightsFrom(tiles: HeightTiles): void {
+let closeTiles: HeightTiles | null = null;
+/** The map's terrain worker, once the map has its terrain (app/map/terrain.ts); `close` reads past zoom 12. */
+export function readHeightsFrom(tiles: HeightTiles, close: HeightTiles): void {
   mapTiles = tiles;
+  closeTiles = close;
 }
 
 interface Heights { width: number; data: Float32Array }
@@ -41,10 +44,11 @@ async function tileHeights(z: number, x: number, y: number): Promise<Heights | n
   // Past the 180° line the tiles go round again (a mosaic keeps the screen's own columns).
   const n = 2 ** z;
   const wx = ((x % n) + n) % n;
-  if (mapTiles) {
+  const tiles = z > Z ? closeTiles : mapTiles;
+  if (tiles) {
     const w0 = stopwatch.start();
     try {
-      const t = await mapTiles.getDemTile(z, wx, y);
+      const t = await tiles.getDemTile(z, wx, y);
       stopwatch.stop('Terrain heights: from the map\'s terrain worker', w0, 'wait');
       return { width: t.width, data: t.data };
     } catch (err) {
@@ -185,4 +189,33 @@ async function buildMosaic(z: number, r: { x0: number; y0: number; x1: number; y
   await Promise.all(jobs);
   const N = 2 ** z;
   return { merc: [r.x0 / N, r.y0 / N, (r.x1 + 1) / N, (r.y1 + 1) / N], width, height, data, key };
+}
+
+/**
+ * Heights along a line from single tiles closer than zoom 12, for where a
+ * detailed survey exists: only the tiles asked for, never a box of them, as a
+ * long route's box would hold hundreds of megabytes. Null outside them.
+ */
+export async function closeHeights(z: number, tiles: readonly { x: number; y: number }[]): Promise<(lng: number, lat: number) => number | null> {
+  const got = new Map<string, Heights>();
+  // A few at a time: each is about 1 MB once unpacked.
+  const queue = [...tiles];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let t = queue.shift(); t; t = queue.shift()) {
+      const h = await tileHeights(z, t.x, t.y);
+      if (h) got.set(`${t.x}/${t.y}`, h);
+    }
+  }));
+  const n = SIZE * 2 ** z;
+  const at = (x: number, y: number) => {
+    const h = got.get(`${Math.floor(x / SIZE)}/${Math.floor(y / SIZE)}`);
+    return h ? h.data[(y % SIZE) * h.width + (x % SIZE)]! : null;
+  };
+  return (lng, lat) => {
+    const x = mercX(lng) * n - 0.5, y = mercY(lat) * n - 0.5;
+    const ix = Math.floor(x), iy = Math.floor(y), u = x - ix, v = y - iy;
+    const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1);
+    if (a === null || b === null || c === null || d === null) return a ?? b ?? c ?? d;
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  };
 }

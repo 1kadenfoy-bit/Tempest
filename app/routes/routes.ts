@@ -10,13 +10,14 @@ import { mercX, mercY } from '../../core/geo/mercator';
 import { addedAtEnd, cutTo, insertedAt, isClosed, lineOf, moved, removed, spotOn, stopsAlong, type Join, type Stops } from '../../core/routes/edit';
 import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
 import { ANY, isAny, listTrails, nameMatches, parsePlaces, parseStarts, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
-import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Pace, type Place, type PointKind, type Shape } from '../../core/routes/route';
+import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Pace, type Place, type PointKind, type Shape } from '../../core/routes/route';
 import { formatCalendarDay, formatDistance, formatDuration, formatElevation, formatIsoDay } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import type { Theme } from '../theme/tokens';
 import { doneOnes, emptyBook, hikeNumbers, isDay, MAX_FILE_BYTES, MAX_HIKES, MAX_NAME, MAX_NOTE, bookText, merged, NotKept, readBook, savedOnes, walked, withHike, withoutHike, type HikeBook, type SavedHike } from '../../core/routes/saved';
 import { drawCard, SHAPE_LABEL, type CardRoute, type CardView, type FilterId, type ListItem, type ListTab, type MineView } from './card';
 import { changeHikes, handOver, loadHikes, Unreadable } from './hike-store';
+import { fineHeights } from './ground';
 import { routeMap } from './map-line';
 import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
 import { pointWeather, setRouteInUse, type PointWeather, type WatchContext } from '../../core/routes/weather';
@@ -42,8 +43,8 @@ function boxOf(line: readonly LngLat[], padDeg = 0): [number, number, number, nu
 }
 
 /**
- * A line's heights from the terrain: zoom 12 (a height about every 20 m) for a
- * route on its card, and zoom 11 for the list's estimates, which needs a
+ * A line's heights from the terrain: zoom 12 (a height about every 12 m) for a
+ * route on its card, until its finest ones are in (ground.ts), and zoom 11 for the list's estimates, which needs a
  * quarter of the terrain for each trail.
  */
 async function heightsFor(line: readonly LngLat[], zoom = 12) {
@@ -80,7 +81,7 @@ const GRAB_PX = 22;
 const ON_LINE_PX = 16;
 /** A finger that moved less than this was a tap (the map's own limit for a click). */
 const DRAG_PX = 3;
-/** An end put this close to the route's own line is on it: a listed trail's line is simplified to 8 m. */
+/** An end put this close to the route's own line is on it: a listed trail's line is simplified to 3 m (8 m until Dec 23 2026, and in hikes saved before). */
 const ON_ROUTE_M = 15;
 
 export interface Routes {
@@ -371,7 +372,7 @@ export function setupRoutes(opts: {
     draw.reading = true;
     const shape = draw.edit ? editedShape(draw.edit.route.shape, all) : undefined;
     try {
-      const { samples } = routeSamples(all, await heightsFor(all), 20, true, true, shape);
+      const { samples } = routeSamples(all, await heightsFor(all), ROUTE_STEP_M, true, true, shape);
       if (mine !== drawSeq) return;
       const t = totals(samples);
       const hrs = hoursAlong(samples, 'hike', pace);
@@ -544,7 +545,7 @@ export function setupRoutes(opts: {
       id, name: name.slice(0, MAX_NAME), activity: r.activity, shape: r.shape, via: r.via, edited: r.edited,
       line: r.line, out: r.base.line === r.line ? null : r.base.line, stops: r.base.stops ?? null, asDrawn: r.base.asDrawn,
       // The numbers as measured, so it opens the same with no connection.
-      samples: r.shape === 'out-and-back' ? r.samples.slice(0, r.turn + 1) : r.samples, fromStart: r.base.fromStart,
+      samples: r.shape === 'out-and-back' ? r.samples.slice(0, r.turn + 1) : r.samples, ground: r.ground, fromStart: r.base.fromStart,
       places: [...near.values()].map((x) => x.p), savedAt: was?.savedAt ?? now, changedAt: now, done: done ?? was?.done ?? null, note: was?.note ?? '',
     };
   }
@@ -614,13 +615,15 @@ export function setupRoutes(opts: {
     const { samples, turn } = walked(h);
     const base: Base = { name: h.name, line: h.out ?? h.line, places: h.places, asDrawn: h.asDrawn, via: h.via, fromStart: h.fromStart, edited: h.edited, hike: h.id, ...(h.stops ? { stops: h.stops } : {}) };
     const all = [...h.places, ...filePlaces];
-    route = { name: h.name, activity: h.activity, shape: h.shape, edited: h.edited, samples, totals: totals(samples), keys: keyPoints(samples, h.shape, turn, all, shownPoints()), hours: hoursAlong(samples, h.activity, pace), line: h.line, places: all, turn, via: h.via, base, changed: false };
+    route = { name: h.name, activity: h.activity, shape: h.shape, edited: h.edited, samples, totals: totals(samples), keys: keyPoints(samples, h.shape, turn, all, shownPoints()), hours: hoursAlong(samples, h.activity, pace), line: h.line, places: all, turn, via: h.via, base, changed: false, ground: h.ground, refining: h.ground === null };
     mode = 'route';
     line.show(h.line, mapPoints(route));
     nameOnPage(route);
     redraw();
     const [w, s, e, n] = boxOf(h.line);
     map.fitBounds([[w, s], [e, n]], { padding: FIT, maxZoom: 15, duration: 600 });
+    // Kept before the finest heights were read, or without a signal: read now, and kept with it.
+    if (!h.ground) void refine(route);
   }
 
   async function makeBackup() {
@@ -672,11 +675,11 @@ export function setupRoutes(opts: {
     try {
       const heights = await heightsFor(trail);
       if (mine !== seq) return;
-      const { samples, shape, turn } = routeSamples(trail, heights, 20, asDrawn, fromStart, force);
+      const { samples, shape, turn } = routeSamples(trail, heights, ROUTE_STEP_M, asDrawn, fromStart, force);
       const all = [...places, ...filePlaces, ...streamCrossings(trail, streamsIn(map))];
       const keys = keyPoints(samples, shape, turn, all, shownPoints());
       const b = base ?? { name, line: trail, places, asDrawn, via, fromStart };
-      route = { name, activity: 'hike', shape, edited: base?.edited ?? false, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail, places: all, turn, via, base: b, changed: b.hike !== undefined };
+      route = { name, activity: 'hike', shape, edited: base?.edited ?? false, samples, totals: totals(samples), keys, hours: hoursAlong(samples, 'hike', pace), line: trail, places: all, turn, via, base: b, changed: b.hike !== undefined, ground: null, refining: true };
       my.problem = '';
       if (!base) shapeNote = '';
       mode = 'route';
@@ -685,12 +688,40 @@ export function setupRoutes(opts: {
       redraw();
       const [w, s, e, n] = boxOf(trail);
       map.fitBounds([[w, s], [e, n]], { padding: FIT, maxZoom: 15, duration: 600 });
+      void refine(route, heights);
     } catch {
       if (mine !== seq) return;
       mode = 'failed';
       failedText = 'The heights for this route could not be read. Try again with a connection, or on a saved area.';
       redraw();
     }
+  }
+
+  /**
+   * The route on the card measured again on the finest ground there is
+   * (ground.ts), the way it is walked now. Without a signal its heights stay
+   * as they are.
+   */
+  async function refine(r: Route, coarse?: (lng: number, lat: number) => number) {
+    // The line runs the way the samples do: a trail may have been turned round to start at its lower end.
+    const from: LngLat = [r.samples[0]!.lng, r.samples[0]!.lat], end = r.line[r.line.length - 1]!;
+    const way = metres(from, r.line[0]!) <= metres(from, end) ? r.line : [...r.line].reverse();
+    try {
+      const fine = await fineHeights(way, coarse ?? await heightsFor(way));
+      if (route !== r) return;
+      const { samples, turn } = routeSamples(way, fine.heightAt, ROUTE_STEP_M, true, true, r.shape, fine.measured);
+      // A finger's place on the graph is a sample's number.
+      if (samples.length !== r.samples.length) scrubAt = null;
+      Object.assign(r, { samples, turn, ground: fine.ground, totals: totals(samples), keys: keyPoints(samples, r.shape, turn, r.places, shownPoints()), hours: hoursAlong(samples, r.activity, pace) });
+      line.show(r.line, mapPoints(r));
+      // Saved already, and not changed since: its heights are kept with it.
+      const id = r.base.hike;
+      if (id && !r.changed) void keep((b) => { const h = b.hikes.find((x) => x.id === id); return h ? withHike(b, hikeFrom(r, id, h, null)) : b; });
+    } catch (err) {
+      console.warn('the finest heights for this route could not be read', err);
+    }
+    r.refining = false;
+    if (route === r && mode === 'route' && !typing()) redraw();
   }
 
   /**

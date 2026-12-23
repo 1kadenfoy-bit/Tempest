@@ -7,10 +7,17 @@ const samples = Array.from({ length: 101 }, (_, i) => ({ lng: -123 + i * 0.00027
 const hike = (over: Partial<SavedHike> = {}): SavedHike => ({
   id: 'a', name: 'Made-up Ridge', activity: 'hike', shape: 'out-and-back', via: '', edited: false,
   line: [[-123, 50], [-122.97255, 50]], out: null, stops: null, asDrawn: false, fromStart: true,
-  places: [{ name: 'Made-up Peak', kind: 'peak', lng: -122.9726, lat: 50 }], samples, savedAt: 1000, changedAt: 1000, done: null, note: '', ...over,
+  places: [{ name: 'Made-up Peak', kind: 'peak', lng: -122.9726, lat: 50 }], samples, savedAt: 1000, changedAt: 1000, done: null, note: '', ground: null, ...over,
 });
 
 describe('my hikes', () => {
+  it('keeps what the heights were measured from, and drops one that does not add up', () => {
+    const ground = { scan: 60, survey: 0, satellite: 40, treesOut: true };
+    const back = (g: SavedHike['ground']) => readBook(bookText(withHike(emptyBook(), hike({ ground: g }))))!.book.hikes[0]!.ground;
+    expect(back(ground)).toEqual(ground);
+    expect(back({ ...ground, scan: 90 })).toBeNull();
+  });
+
   it('walks an out-and-back there and back', () => {
     const { samples: all, turn } = walked(hike());
     expect(turn).toBe(100);

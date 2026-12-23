@@ -17,6 +17,7 @@
         "core/geo/terrain.test.ts",
         "core/search/**",
         "adapters/bc-geonames/**",
+        "adapters/gedtm30/**",
         "adapters/openmeteo-geocoding/**",
         "public/tiles/**",
         "docs/reports/maps-*/**",

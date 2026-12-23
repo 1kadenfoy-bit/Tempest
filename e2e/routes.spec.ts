@@ -422,3 +422,38 @@ test.describe('no route picked', () => {
     expect(await left()).toBe(0);
   });
 });
+
+// Kaden, Dec 23 2026 ("Okay start to implement"): the finest ground there is, on the map and for a picked route.
+test('finest ground: close terrain only where it was surveyed in detail, and the card says what the heights come from', async ({ page }) => {
+  test.setTimeout(180_000);
+  const close = new Set<string>();
+  page.on('request', (r) => { const m = /tiles\.mapterhorn\.com\/(1[3-9]\/\d+\/\d+)/.exec(r.url()); if (m) close.add(m[1]!); });
+  await page.goto('/?insets=47,34');
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await pickLayer(page, 'Routes');
+  const look = async (center: [number, number]) => {
+    await page.evaluate((center) => (window as unknown as Win).tempestMap.jumpTo({ center, zoom: 14.6, pitch: 0 }), center);
+    await idle(page);
+  };
+  // Garibaldi's Black Tusk has only the coarser survey map: nothing closer than zoom 12 is asked for.
+  await look([-123.042, 49.975]);
+  expect([...close]).toEqual([]);
+  // The Chief at Squamish is scanned.
+  await look([-123.147, 49.684]);
+  await expect.poll(() => [...close].some((t) => t.startsWith('14/'))).toBe(true);
+
+  const card = page.locator('#layer-card');
+  const heights = page.locator('.route-ground');
+  const open = async (name: string) => {
+    await card.getByRole('searchbox', { name: 'Search all hikes' }).fill(name);
+    await card.locator('.route-item').first().click();
+    await expect(card.locator('.route-stats')).toBeVisible({ timeout: 60_000 });
+  };
+  await open('Stawamus Chief');
+  await expect(heights).toHaveText('Detailed ground survey.', { timeout: 60_000 });
+  await page.screenshot({ path: `${reportDir('maps-routes')}/finest-ground.png` });
+  await card.getByRole('button', { name: 'Close' }).click();
+  // No survey there, and the tests' weather holds no tree-free model: the card says the trees may be in.
+  await open('Mount Seymour');
+  await expect(heights).toHaveText('Satellite, which can read the treetops.', { timeout: 60_000 });
+});

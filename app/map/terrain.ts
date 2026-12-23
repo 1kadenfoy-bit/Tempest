@@ -10,13 +10,40 @@ import { addPlaces, applyPlacesTheme } from './places';
 import { mapSun } from './sun';
 import { addSatellite } from './satellite';
 import { readHeightsFrom } from './elevation';
+import { tileIsScanned } from './coverage';
 
 export { terrainSource } from './terrain-source';
 import { terrainSource } from './terrain-source';
 
-// Above zoom 12 terrain files grow tenfold for little gain over BC's 30 m data
-// (docs/spikes/03-download-sizes.md), so the map overzooms from 12.
+// Everywhere, terrain is read to zoom 12 (about 12 m a pixel in BC) and
+// stretched beyond: closer tiles hold nothing new where the data is 30 m.
 const TERRAIN_MAXZOOM = 12;
+// Where a detailed ground survey exists (app/map/coverage.ts), to zoom 14, about
+// 3 m a pixel (Kaden, Dec 23 2026: the finest detail there is, for planning trips
+// not yet walked). A tile is about 110 kB either way, so places without a survey
+// never ask for the closer ones.
+const FINE_MAXZOOM = 14;
+// Closer contours read the nine tiles round each one, so they start where their
+// lines are 50 m apart; at zoom 13 (100 m apart) the detail would not show.
+const FINE_CONTOURS_FROM = 14;
+
+const DEM_PROTOCOL = 'tempest-dem';
+const CONTOUR_PROTOCOL = 'tempest-contour';
+
+/** The map treats a tile that answers 404 as absent and stretches the one above it, as it does past the deepest zoom. */
+class NoCloserTile extends Error {
+  readonly status = 404;
+  constructor() { super('No closer terrain here'); }
+}
+
+function tileOf(url: string): [number, number, number] {
+  const m = /\/\/(\d+)\/(\d+)\/(\d+)/.exec(url);
+  if (!m) throw new Error(`not a terrain tile: ${url}`);
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+/** Without a signal the outlines cannot be read, and the map shows the terrain it has. */
+const scanned = (z: number, x: number, y: number): Promise<boolean> => tileIsScanned(z, x, y).catch(() => false);
 
 /** The raster-dem source 3D terrain uses. */
 export const TERRAIN_3D_SOURCE = 'terrain-3d';
@@ -58,16 +85,29 @@ export function addTerrain(map: MapLibreMap, beforeLayerId?: string, theme: Them
     // ones), so 64 covers both with room to spare.
     cacheSize: 64,
   });
-  dem.setupMaplibre(maplibregl);
-  // The app's terrain heights (temperature, wind, rain or snow, mountain shadows, the pin) read this worker's tiles.
-  readHeightsFrom(dem);
+  // The closer tiles, in the same worker with a cache of their own: a close view and its contours' neighbours are about 20.
+  const fine = new mlcontour.DemSource({ url: terrainSource.url, encoding: 'terrarium', maxzoom: FINE_MAXZOOM, worker: true, cacheSize: 24 });
+  // The app's terrain heights (temperature, wind, rain or snow, mountain shadows, the pin) read this worker's tiles;
+  // a route's own heights read the closer ones too.
+  readHeightsFrom(dem, fine);
+  maplibregl.addProtocol(DEM_PROTOCOL, async (req, abort) => {
+    const [z, x, y] = tileOf(req.url);
+    if (z <= TERRAIN_MAXZOOM) return dem.sharedDemProtocolV4(req, abort);
+    if (await scanned(z, x, y)) try { return await fine.sharedDemProtocolV4(req, abort); } catch (err) { if (abort.signal.aborted) throw err; }
+    throw new NoCloserTile();
+  });
+  maplibregl.addProtocol(CONTOUR_PROTOCOL, async (req, abort) => {
+    const [z, x, y] = tileOf(req.url);
+    if (z >= FINE_CONTOURS_FROM && await scanned(z, x, y)) try { return await fine.contourProtocolV4(req, abort); } catch (err) { if (abort.signal.aborted) throw err; }
+    return dem.contourProtocolV4(req, abort);
+  });
 
   map.addSource('terrain-dem', {
     type: 'raster-dem',
-    tiles: [dem.sharedDemProtocolUrl],
+    tiles: [`${DEM_PROTOCOL}://{z}/{x}/{y}`],
     encoding: 'terrarium',
     tileSize: 512,
-    maxzoom: TERRAIN_MAXZOOM,
+    maxzoom: FINE_MAXZOOM,
     attribution: terrainSource.attribution,
   });
   // 3D terrain reads the same tiles through its own source: MapLibre keeps
@@ -75,10 +115,10 @@ export function addTerrain(map: MapLibreMap, beforeLayerId?: string, theme: Them
   // Nothing loads until 3D terrain is turned on (app/map/three-d.ts).
   map.addSource(TERRAIN_3D_SOURCE, {
     type: 'raster-dem',
-    tiles: [dem.sharedDemProtocolUrl],
+    tiles: [`${DEM_PROTOCOL}://{z}/{x}/{y}`],
     encoding: 'terrarium',
     tileSize: 512,
-    maxzoom: TERRAIN_MAXZOOM,
+    maxzoom: FINE_MAXZOOM,
     attribution: terrainSource.attribution,
   });
   map.addLayer({
@@ -92,7 +132,7 @@ export function addTerrain(map: MapLibreMap, beforeLayerId?: string, theme: Them
 
   map.addSource('contours', {
     type: 'vector',
-    tiles: [dem.contourProtocolUrl({ thresholds: { 10: [200, 1000], 12: [100, 500], 14: [50, 200], 15: [20, 100] } })],
+    tiles: [dem.contourProtocolUrl({ thresholds: { 10: [200, 1000], 12: [100, 500], 14: [50, 200], 15: [20, 100] } }).replace(`${dem.contourProtocolId}:`, `${CONTOUR_PROTOCOL}:`)],
     maxzoom: 15,
   });
   map.addLayer({
