@@ -100,6 +100,10 @@ async function paintChecker(page: Page, c: Checker) {
     const layer = (window as unknown as Win).tempestMap.getLayer('precip-grid') as unknown as { implementation: Fill };
     layer.implementation.setShare(null);
     layer.implementation.setFields([{ gridKey: 'checker', bbox: c.box, nx: c.cols, ny: c.rows, data: new Float32Array(data) }]);
+    // The app's own drawing of this view can still land after the map says it is ready (on the ball it came seconds
+    // later, Dec 24 2026) and would wipe the squares: from here on the layer keeps them.
+    layer.implementation.setShare = () => undefined;
+    layer.implementation.setFields = () => undefined;
   }, { c, data });
   // The step's fade (a fifth of a second) ends before the pictures are taken.
   await page.waitForTimeout(500);
