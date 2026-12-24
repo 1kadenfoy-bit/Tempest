@@ -13,7 +13,7 @@
 // one request to the point service (its map files, every third hour for two
 // days, when that does not answer).
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
-import { onScreen, placesUnder } from '../map/on-screen';
+import { leansOver, onScreen, placesUnder } from '../map/on-screen';
 import { cloudVariables, fetchCloudAir, fetchCloudPointApi, fetchCloudPointFiles } from '../../adapters/openmeteo-maps/cloud-air';
 import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
@@ -55,6 +55,8 @@ const HALF_KM = 22;
 const SLICE_CELLS = 36;
 const GROUND_POINTS = 180;
 const LABELS = 'cloud-names';
+/** A leaning view sees to the next ranges however close it is: clouds are read at least this far out (km). */
+const LEANING_KM = 25;
 
 export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
   const layer = new CloudVolumeLayer();
@@ -86,8 +88,9 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     const canvas = map.getCanvas();
     const wide = Math.min(360, (canvas.clientWidth / (512 * 2 ** map.getZoom())) * 360);
     const reach = wide * 2.2, tall = reach * Math.max(1, canvas.clientHeight / canvas.clientWidth) * Math.cos((c.lat * Math.PI) / 180);
-    const w = Math.max(b.getWest(), c.lng - reach), e = Math.min(b.getEast(), c.lng + reach);
-    const s = Math.max(b.getSouth(), c.lat - tall), n = Math.min(b.getNorth(), c.lat + tall);
+    const far = leansOver(map) ? LEANING_KM / 111.32 : 0, farLon = far / Math.max(0.05, Math.cos((c.lat * Math.PI) / 180));
+    const w = Math.min(c.lng - farLon, Math.max(b.getWest(), c.lng - reach)), e = Math.max(c.lng + farLon, Math.min(b.getEast(), c.lng + reach));
+    const s = Math.min(c.lat - far, Math.max(b.getSouth(), c.lat - tall)), n = Math.max(c.lat + far, Math.min(b.getNorth(), c.lat + tall));
     const m = 0.2;
     const span = Math.max(e - w, n - s);
     const snap = [0.25, 0.5, 1, 2, 5, 10, 20].find((x) => x >= span / 4) ?? 30;

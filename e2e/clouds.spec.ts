@@ -145,3 +145,35 @@ test('Clouds: See-through is remembered, and is also in the layer settings', asy
   await pickLayer(page, 'Temperature');
   await expect(page.locator('#clouds-through')).toBeHidden();
 });
+
+test('Clouds see-through: where the clouds read end is not outlined like a cloud', async ({ page }) => {
+  // Kaden, Dec 24, 2026: "There is a weird line that appears in the background when you tilt the camera closer to horizon".
+  await open(page);
+  await page.evaluate(() => (window as unknown as MapWindow).tempestMap.jumpTo({ center: [-122.95, 49.4], zoom: 9.5 }));
+  await page.waitForFunction(() => { const m = (window as unknown as MapWindow).tempestMap; return m.loaded() && m.areTilesLoaded(); }, undefined, { timeout: 60_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-clouds', /none|error/, { timeout: 60_000 });
+  await page.locator('#clouds-through').click();
+  // The picture's own numbers across the screen: a solid overcast that stops in the middle of the view.
+  const outline = await page.evaluate(async () => {
+    const map = (window as unknown as MapWindow).tempestMap as unknown as import('maplibre-gl').Map;
+    const layer = map.getLayer('clouds') as unknown as { implementation: Clouds };
+    const nx = 8, ny = 8, data = new Uint8Array(nx * ny * 40 * 2);
+    for (let s = 3; s < 10; s++) for (let i = 0; i < nx * ny; i++) data[(s * nx * ny + i) * 2] = 255;
+    const row = () => new Promise<number[]>((done) => {
+      map.once('render', () => {
+        const gl = map.getCanvas().getContext('webgl2')!, w = gl.drawingBufferWidth, px = new Uint8Array(w * 4);
+        gl.readPixels(0, Math.round(gl.drawingBufferHeight * 0.55), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        done(Array.from({ length: w }, (_, i) => px[i * 4 + 1]!));
+      });
+      map.triggerRepaint();
+    });
+    layer.implementation.setVolume(null);
+    const clear = await row();
+    layer.implementation.setVolume({ bbox: [-123.95, 48.4, -122.95, 50.4], nx, ny, data, any: true });
+    const covered = await row();
+    const more = covered.map((v, i) => v - clear[i]!), n = more.length;
+    return { inside: Math.max(...more.slice(0, Math.round(n * 0.2))), edge: Math.max(...more.slice(Math.round(n * 0.25), Math.round(n * 0.6))) };
+  });
+  expect(outline.inside).toBeGreaterThan(5);
+  expect(outline.edge).toBeLessThanOrEqual(outline.inside + 6);
+});

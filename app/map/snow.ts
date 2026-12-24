@@ -238,9 +238,10 @@ class GroundSnow {
     const mine = ++this.seq, day = this.dayNow(), at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
     const reach = (edge: number, middle: number) => Math.min(REACH, Math.max(0, Math.abs(edge - middle)));
     const squares = squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at);
-    const grids = await Promise.all(squares.map((q) => q.made));
+    // The first to come is drawn at once; the others follow as they arrive (onWorked).
+    await Promise.race(squares.map((q) => q.made));
     if (mine !== this.seq) return;
-    if (grids.some((g) => g) && (day !== this.day || (this.missed && worked > this.drawnOf))) this.point(map, day);
+    if (squares.some((q) => q.grid) && (day !== this.day || (this.missed && worked > this.drawnOf))) this.point(map, day);
     const g = await linesOver(corner(c.lng), corner(c.lat), at).made;
     if (mine !== this.seq) return;
     const line = g ? lineOn(g, c.lng, c.lat) : NaN;
