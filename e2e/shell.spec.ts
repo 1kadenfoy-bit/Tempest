@@ -1,5 +1,5 @@
 // Area: interface
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Page, openMapOptions } from './fixtures';
 
 // Mt Seymour area, where the v8 screens place "You · 1,180 m".
 const YOU = { latitude: 49.3895, longitude: -122.948 };
@@ -48,18 +48,19 @@ test('home: shell sits where the v8 template puts it', async ({ page }) => {
   await ready(page);
 
   // Positions follow the always-3D mockup since Dec 23 2026 (Kaden: "make the current app have the same
-  // scheme"): everything floats 12 px from the edges, and the card sits over the Map, Find, Trips bar.
+  // scheme"): everything floats 12 px from the edges. Since Dec 24 2026 the card is at the very bottom with one row
+  // of buttons above it (Kaden: "this card should be at the very bottom", "there should be less buttons on the main page").
   // Layer pill: 12 from the sides, 8 below the 47 px status bar, 56 tall.
   expect(await box(page, '.topbar')).toMatchObject({ x: 12, y: 55, width: 366, height: 56 });
-  // Tab bar: its bottom edge 22 above the screen's.
-  await expect.poll(async () => { const t = await box(page, '#search-button'); return Math.round(t.y + t.height); }, { timeout: 5_000 }).toBe(844 - 22);
-  // Card down: the time, the place, the big number with two facts, and the bars with their line.
-  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 384);
-  // Thumb buttons: 56 px, side by side, 12 from the right and 12 above the card.
-  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 396);
-  const layers = await box(page, '#map-layers');
-  expect(layers).toMatchObject({ x: 390 - 12 - 56, width: 56, height: 56 });
-  expect(await box(page, '#locate')).toMatchObject({ x: 390 - 12 - 56 - 10 - 56, width: 56, height: 56 });
+  // Card down: the time, the place, the big number with two facts, and the bars with their line, from edge to edge.
+  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 312);
+  expect(await box(page, '#sheet')).toMatchObject({ x: 0, width: 390 });
+  // The row above it: Map, Find and Trips at the left, search and your location at the right, 10 above the card.
+  await expect.poll(async () => { const l = await box(page, '#locate'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 322);
+  expect(await box(page, '#locate')).toMatchObject({ x: 390 - 12 - 48, width: 48, height: 48 });
+  expect(await box(page, '#search-button')).toMatchObject({ x: 390 - 12 - 48 - 8 - 48, width: 48, height: 48 });
+  // Map options are in the Layers window here, not on the map.
+  await expect(page.locator('#map-layers')).toBeHidden();
   // The pin's label is the value and the name; the height is on the card and the height tag
   // (Kaden, Dec 23 2026: "make the current app have the same scheme" as the always-3D mockup).
   await expect(page.locator('.pin-readout .value-chip')).not.toBeEmpty();
@@ -77,7 +78,8 @@ test('precipitation: top bar, readout, summary and fills', async ({ page }) => {
   await page.goto(HOME);
   await ready(page);
   await expect(page.locator('#layer-name')).toHaveText('Precipitation');
-  await expect(page.locator('#model-pill')).toHaveText('Auto');
+  // On Auto the button names the model the pin's forecast comes from (Kaden, Dec 24 2026: the card should say its source).
+  await expect(page.locator('#model-pill')).toHaveText('HRDPS');
   // How old the data is, then when the next run is due (Auto picks the best model for each time).
   await expect(page.locator('#run-age')).toHaveText(/^(new|\d+ [hd] old) · next (in \d+ (h|min)|any minute now|late ≈ \d+ h)/);
   await expect(page.locator('.pin-readout strong')).toHaveText(/^(\d+\.\d mm\/h (rain|mixed|snow)|Dry)$/);
@@ -115,7 +117,9 @@ test('the ground keeps its natural colours under the weather; Find shows it with
   // The Layers window lists the weather layers, each with its icon, and not the map alone.
   await page.click('#layer-button');
   const menu = page.getByRole('dialog', { name: 'Layers' });
-  await expect(menu.locator('.layer-tile').first()).toHaveText('Precipitation');
+  // The plain map comes first (Kaden, Dec 24 2026: a map with no weather, as a layer of its own), then the weather.
+  await expect(menu.locator('.layer-tile').first()).toHaveText('Map');
+  await expect(menu.locator('.layer-tile').nth(1)).toHaveText('Precipitation');
   await expect(menu.locator('.layer-tile').first().locator('svg')).toHaveCount(1);
   await expect(menu.getByRole('button', { name: 'Routes' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -205,7 +209,7 @@ test('bar-size picker sets the chart span', async ({ page }) => {
 test('the map panel has no phone tests button (Kaden, Nov 22)', async ({ page }) => {
   await page.goto(HOME);
   await ready(page);
-  await page.click('#map-layers');
+  await openMapOptions(page);
   await expect(page.getByRole('dialog', { name: 'Map' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Phone tests/ })).toHaveCount(0);
 });
@@ -213,7 +217,7 @@ test('the map panel has no phone tests button (Kaden, Nov 22)', async ({ page })
 test('map panel grows from its button, switches terrain, and remembers', async ({ page }) => {
   await page.goto(HOME);
   await mapReady(page);
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = page.getByRole('dialog', { name: 'Map' });
   await expect(panel).toBeVisible();
   await expect(page.locator('.scrim')).toHaveAttribute('data-open', 'true');
@@ -238,7 +242,7 @@ test('map panel grows from its button, switches terrain, and remembers', async (
   await page.reload();
   await mapReady(page);
   expect(await contours()).toBe('none');
-  await page.click('#map-layers');
+  await openMapOptions(page);
   await expect(page.getByRole('button', { name: 'Contour lines' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Contour lines' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
@@ -302,12 +306,12 @@ test('sheet tucks away to its handle and comes back', async ({ page }) => {
   await page.mouse.move(h.x + h.width / 2, h.y + 320, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'tucked');
-  // Only the handle shows, above the tab bar, which stays (Kaden, Dec 23 2026: the always-3D mockup's
-  // scheme; waits for the slide to finish).
-  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 118);
+  // Only the handle shows, at the bottom of the screen, with the row of buttons over it (Kaden, Dec 24 2026: the card
+  // goes at the very bottom; waits for the slide to finish).
+  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 46);
   await expect(page.locator('#tab-map')).toBeInViewport({ ratio: 1 });
-  // Thumb buttons follow the sheet down.
-  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 118 - 12);
+  // The buttons follow the sheet down.
+  await expect.poll(async () => { const l = await box(page, '#locate'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 46 - 10);
   await page.screenshot({ path: 'test-results/screens/m1-sheet-tucked.png' });
   await page.click('#sheet-handle');
   await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'collapsed');
@@ -416,7 +420,7 @@ test.describe('shell pixels (map hidden)', () => {
     await page.goto(HOME);
     await ready(page);
     await hideMap(page);
-    await page.click('#map-layers');
+    await openMapOptions(page);
     // The panel grows open (Kaden's interface rules, Nov 26): wait until its animations end,
     // which takes longer than half a second on GitHub's slower machines.
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));

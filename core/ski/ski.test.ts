@@ -1,7 +1,17 @@
 // Area: maps
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { GRADES, cellOf, cellsFor, gradeOf, liftKind, metres, packLine, towers, unpackLine, type Lngs, type SkiCell, type SkiIndex } from './ski';
+import { GRADES, cellOf, cellsFor, gradeOf, liftKind, metres, oneName, packLine, towers, unpackLine, type Lngs, type SkiCell, type SkiIndex } from './ski';
+
+describe('names', () => {
+  it('shows one name, in plain letters where there is one', () => {
+    expect(oneName('Big Red Express, Tseqwtsíqwa Q̓ilq̓, Kwemkwim K’aýk')).toBe('Big Red Express');
+    expect(oneName('東館山ゴンドラリフト, Higashitateyama Gondola')).toBe('Higashitateyama Gondola');
+    expect(oneName('Sapinière, Avetosa')).toBe('Sapinière');
+    expect(oneName('月亮湾道')).toBe('月亮湾道');
+    expect(oneName('')).toBe('');
+  });
+});
 
 describe('ski resort files', () => {
   it('packs a line and gives it back to a metre', () => {

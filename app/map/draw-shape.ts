@@ -11,7 +11,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { shapeFromTrace } from '../../core/geo/shape-tiles';
 import type { LngLat, SaveShape } from '../../core/offline/save-request';
-import { S } from '../state';
+import { mapTheme } from './map-theme';
 import { colorToken, type Theme } from '../theme/tokens';
 
 const TRACE = 'draw-trace';
@@ -22,7 +22,7 @@ const MIN_STEP_PX = 3;
 /** The tilt animation's length, in ms. */
 const FLATTEN_MS = 250;
 
-const theme = (): Theme => { try { return S?.settings?.theme() ?? 'dark'; } catch { return 'dark'; } };
+const theme = (): Theme => { try { return mapTheme(); } catch { return 'dark'; } };
 const empty = { type: 'FeatureCollection' as const, features: [] };
 
 /** Adds the sources and layers once (the style may not have them yet). */

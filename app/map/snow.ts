@@ -19,7 +19,8 @@
 import type { ExpressionSpecification, Map as MapLibreMap, RasterDEMTileSource } from 'maplibre-gl';
 import { S } from '../state';
 import { cellKeys, fetchCell, fetchIndex, type RelayStation } from '../../adapters/station-relay/relay';
-import { CELLS_KM, STATIONS_REACH_KM, lineOn, readingFor, snowLineAt, type LineGrid, type SnowReading } from '../../core/snow/snow-line';
+import { CELLS_KM, STATIONS_REACH_KM, lineOn, readingFor, snowLineAt, type LineGrid, type SnowCells, type SnowReading } from '../../core/snow/snow-line';
+import { mapTheme } from './map-theme';
 import { dayKey } from '../../core/sun/state';
 import type { GridRequest } from '../../core/geo/grid-request';
 import type { Season } from '../../core/landscape/regions';
@@ -43,6 +44,8 @@ export const SNOW_EDGE_M = 150;
 const FROM_ZOOM = 7;
 const FULL_ZOOM = 8;
 const SETTLE_MS = 300;
+/** Pieces that failed are asked for again after this, then twice as long each time, and past the second not until the map moves. */
+const RETRY_MS = 4000, RETRY_MOST_MS = 60_000;
 
 /** The lines are worked out in squares this wide (degrees), at places this far apart. */
 const BLOCK = 2, STEP = 0.25;
@@ -89,11 +92,25 @@ async function stationsIn(box: [number, number, number, number], day: Date): Pro
 
 // ---- the lines
 
-interface Square { made: Promise<LineGrid | null>; grid: LineGrid | null }
+/** `grid` is the best known so far; `final` once the forecast is in it. */
+interface Square { made: Promise<LineGrid | null>; grid: LineGrid | null; final: boolean }
 const kept = new Map<string, Square>();
-/** Squares worked out so far, and who hears of each new one. */
+/** Squares worked out so far, first guesses included, and who hears of each new one. */
 let worked = 0;
 let onWorked = () => {};
+
+/** Lines worked out stay on the phone, so the snow is there at once when the app is opened again that day. */
+const STORED = 'tempest.snow-lines.v1', MOST_STORED = 12;
+type StoredLines = [key: string, west: number, south: number, lines: (number | null)[]][];
+const stored = (): StoredLines => { try { return JSON.parse(localStorage.getItem(STORED) ?? '[]') as StoredLines; } catch { return []; } };
+function readLines(key: string): LineGrid | null {
+  const n = BLOCK / STEP + 1, had = stored().find((s) => s[0] === key);
+  return had && had[3].length === n * n ? { west: had[1], south: had[2], step: STEP, nx: n, ny: n, lines: Float32Array.from(had[3], (v) => v ?? NaN) } : null;
+}
+function keepLines(key: string, g: LineGrid): void {
+  const all: StoredLines = [...stored().filter((s) => s[0] !== key), [key, g.west, g.south, Array.from(g.lines, (v) => (Number.isFinite(v) ? Math.round(v) : null))]];
+  try { localStorage.setItem(STORED, JSON.stringify(all.slice(-MOST_STORED))); } catch { /* full, or not allowed: worked out again next time */ }
+}
 
 /** The lines over the square of country whose south-west corner is given, for a day; null when no forecast answers. */
 function linesOver(west: number, south: number, day: Date): Square {
@@ -101,11 +118,12 @@ function linesOver(west: number, south: number, day: Date): Square {
   let q = kept.get(key);
   kept.delete(key);
   if (!q) {
-    const fresh: Square = q = { grid: null, made: work(west, south, day).catch((err) => { console.warn('no snow line', err); return null; }) };
+    const guess = (g: LineGrid | null) => { if (g && !fresh.final) { fresh.grid = g; worked++; onWorked(); } };
+    const fresh: Square = q = { grid: readLines(key), final: false, made: Promise.resolve(null) };
+    fresh.made = work(west, south, day, guess).catch((err) => { console.warn('no snow line', err); return null; });
     void fresh.made.then((got) => {
-      fresh.grid = got;
-      if (got) { worked++; onWorked(); }
-      else setTimeout(() => { if (kept.get(key) === fresh) kept.delete(key); }, AGAIN_MS);
+      if (got) { fresh.final = true; fresh.grid = got; worked++; keepLines(key, got); onWorked(); }
+      else setTimeout(() => { if (kept.get(key) === fresh) kept.delete(key); onWorked(); }, AGAIN_MS);
     });
   }
   kept.set(key, q);
@@ -120,7 +138,8 @@ function squaresIn(west: number, south: number, east: number, north: number, day
   return out;
 }
 
-async function work(west: number, south: number, day: Date): Promise<LineGrid | null> {
+/** `guess` hears the stations' own lines first: they are a small file, while the forecast waits its turn behind the weather's. */
+async function work(west: number, south: number, day: Date, guess: (g: LineGrid | null) => void): Promise<LineGrid | null> {
   // The cells reach past the square, so its neighbour finds the same line along the edge they share.
   const cos = Math.max(0.2, Math.cos((Math.min(89, Math.abs(south) + BLOCK) * Math.PI) / 180));
   const mx = Math.ceil(CELLS_KM / 111.32 / cos / CELL_LON) * CELL_LON, my = Math.ceil(CELLS_KM / 111.32 / CELL_LAT) * CELL_LAT;
@@ -128,17 +147,19 @@ async function work(west: number, south: number, day: Date): Promise<LineGrid | 
   const nx = Math.round((BLOCK + 2 * mx) / CELL_LON), ny = Math.round((BLOCK + 2 * my) / CELL_LAT);
   const req: GridRequest = { bbox, nx, ny, key: `snow|${west},${south}`, shift: 0, spacing: CELL_LAT };
   const far = STATIONS_REACH_KM / 111.32;
-  const [snow, ground, stations] = await Promise.all([
-    snowDepths(day, req), elevationMosaic(bbox, GROUND_ZOOM),
-    stationsIn([west - far / cos, south - far, west + BLOCK + far / cos, south + BLOCK + far], new Date(dayKey(day))),
-  ]);
+  const n = BLOCK / STEP + 1;
+  const grid = (cells: SnowCells | null, stations: readonly SnowReading[]): LineGrid => {
+    const lines = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) lines[j * n + i] = snowLineAt(south + j * STEP, west + i * STEP, cells, stations) ?? NaN;
+    return { west, south, step: STEP, nx: n, ny: n, lines };
+  };
+  const measured = stationsIn([west - far / cos, south - far, west + BLOCK + far / cos, south + BLOCK + far], new Date(dayKey(day)));
+  void measured.then((s) => { const g = grid(null, s); if (g.lines.some(Number.isFinite)) guess(g); }).catch(() => undefined);
+  const [snow, ground, stations] = await Promise.all([snowDepths(day, req), elevationMosaic(bbox, GROUND_ZOOM), measured]);
   if (!snow) return null;
   const lat = new Float32Array(nx * ny), lon = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { lat[j * nx + i] = bbox[1] + (j + 0.5) * CELL_LAT; lon[j * nx + i] = bbox[0] + (i + 0.5) * CELL_LON; }
-  const cells = { lat, lon, heights: heightsOn(ground, req, CELL_KM), depths: snow.depths };
-  const n = BLOCK / STEP + 1, lines = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) lines[j * n + i] = snowLineAt(south + j * STEP, west + i * STEP, cells, stations) ?? NaN;
-  return { west, south, step: STEP, nx: n, ny: n, lines };
+  return grid({ lat, lon, heights: heightsOn(ground, req, CELL_KM), depths: snow.depths }, stations);
 }
 
 const corner = (v: number) => Math.floor(v / BLOCK) * BLOCK;
@@ -194,8 +215,11 @@ class GroundSnow {
   private missed = false;
   /** Squares worked out when the map was last told to ask. */
   private drawnOf = 0;
+  /** Asks again for pieces that failed, a little later each time until the map moves. */
+  private again = 0;
+  private patience = RETRY_MS;
+  private due = false;
   private asked = 0;
-  private seq = 0;
   private timer = 0;
 
   /** The line the map shows now in its middle (m), or null for no snow. */
@@ -215,13 +239,14 @@ class GroundSnow {
         return { data: await tile(Number(m[2]), Number(m[3]), Number(m[4]), new Date(Number(m[1]))) };
       } catch (err) {
         this.missed = true;
+        if (this.patience < RETRY_MOST_MS) this.again ||= window.setTimeout(() => { this.again = 0; this.due = true; this.update(); }, this.patience);
         // Told as an absent tile: the map draws no snow there and says nothing.
         throw Object.assign(err instanceof Error ? err : new Error(String(err)), { status: 404 });
       }
     });
-    const later = () => { clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.update(), SETTLE_MS); };
-    onWorked = () => { if (this.missed) later(); };
-    map.on('moveend', later);
+    const later = () => { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.update(), SETTLE_MS); };
+    onWorked = later;
+    map.on('moveend', () => { this.patience = RETRY_MS; later(); });
     onSeason(() => this.draw());
     S.cursor.subscribe(() => { if (this.dayNow() !== this.day) later(); });
     later();
@@ -235,22 +260,19 @@ class GroundSnow {
     this.wanted = on;
     this.draw();
     // The view may have moved while it was hidden.
-    if (back) void this.update();
+    if (back) this.update();
   }
 
   /** The day's lines over the view, then the ground drawn from them, and the line in the middle of the view. */
-  private async update(): Promise<void> {
+  private update(): void {
     const map = this.map;
     if (!map || !this.wanted || map.getZoom() < FROM_ZOOM || !navigator.onLine || savedOnlyActive()) return;
-    const mine = ++this.seq, day = this.dayNow(), at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
+    const day = this.dayNow(), at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
     const reach = (edge: number, middle: number) => Math.min(REACH, Math.max(0, Math.abs(edge - middle)));
-    const squares = squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at);
-    // The first to come is drawn at once; the others follow as they arrive (onWorked).
-    await Promise.race(squares.map((q) => q.made));
-    if (mine !== this.seq) return;
-    if (squares.some((q) => q.grid) && (day !== this.day || (this.missed && worked > this.drawnOf))) this.point(map, day);
-    const g = await linesOver(corner(c.lng), corner(c.lat), at).made;
-    if (mine !== this.seq) return;
+    // The middle of the view first: the squares around it wait until its own lines are complete.
+    const middle = linesOver(corner(c.lng), corner(c.lat), at), g = middle.grid;
+    const squares = middle.final ? squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at) : [middle];
+    if (squares.some((q) => q.grid) && (day !== this.day || worked > this.drawnOf || (this.missed && this.due))) this.point(map, day);
     const line = g ? lineOn(g, c.lng, c.lat) : NaN;
     this.line = Number.isFinite(line) ? Math.round(line) : null;
     this.draw();
@@ -259,7 +281,8 @@ class GroundSnow {
   /** Has the map ask for a day's pieces, those it could not get before included. */
   private point(map: MapLibreMap, day: string): void {
     this.day = day;
-    this.missed = false;
+    if (this.due) this.patience = Math.min(RETRY_MOST_MS, this.patience * 2);
+    this.missed = this.due = false;
     this.drawnOf = worked;
     const tiles = [`${PROTOCOL}://${new Date(day).getTime()}/{z}/{x}/{y}?${++this.asked}`];
     const source = map.getSource(SOURCE) as RasterDEMTileSource | undefined;
@@ -267,7 +290,7 @@ class GroundSnow {
     map.addSource(SOURCE, { type: 'raster-dem', tiles, encoding: 'terrarium', tileSize: 512, minzoom: FROM_ZOOM, maxzoom: MAX_ZOOM });
     map.addLayer({
       id: L.snow, type: 'color-relief', source: SOURCE, minzoom: FROM_ZOOM, layout: { visibility: 'none' },
-      paint: { 'color-relief-color': snowRamp(S.settings.theme(), pickedSeason()), 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, FULL_ZOOM, 1] },
+      paint: { 'color-relief-color': snowRamp(mapTheme(), pickedSeason()), 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, FULL_ZOOM, 1] },
     }, L.cliffs);
   }
 
@@ -275,7 +298,7 @@ class GroundSnow {
   draw(): void {
     const map = this.map;
     if (!map?.getLayer(L.snow)) return;
-    map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(S.settings.theme(), pickedSeason()));
+    map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(mapTheme(), pickedSeason()));
     map.setLayoutProperty(L.snow, 'visibility', this.wanted ? 'visible' : 'none');
     document.body.dataset.snowLine = this.now() === null ? '' : String(this.now());
   }

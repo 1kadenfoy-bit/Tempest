@@ -85,6 +85,8 @@ const COMMON: Record<number, Ground> = {
   [COVER.crops]: ['#D7B455', '#C79F45', '#B99A5B'],
   [COVER.bare]: ['#948C83', '#948C83', '#948C83'],
 };
+/** Streets, yards and roofs from above. The worker mixes it with the grass around by how built up a place is. */
+const PAVED: Ground = ['#A39F93', '#A19A8D', '#9C968A'];
 const SHRUB_DRY: Ground = ['#B7A66C', '#B49A62', '#AB9868'];
 const CROPS: Record<number, Ground> = { [WHEAT]: ['#C9A64C', '#C79F45', '#B99A5B'], [CANOLA]: ['#B9BA47', '#A88A4C', '#A58D5E'], [HAY]: ['#8FAE4C', '#B79C50', '#A99260'] };
 /** Fields lie side by side in the prairies; elsewhere they are pasture. */
@@ -107,8 +109,8 @@ export function groundPalette(theme: Theme, look: (region: number) => Look): Uin
         case COVER.leaf: return leaves;
         case COVER.mixed: return [0, 1, 2].map((i) => mix(needles[i]!, leaves[i]!, 0.5)) as unknown as Ground;
         case COVER.shrub: return region === DRY ? SHRUB_DRY : COMMON[cover]!;
-        // Country roads and farmyards; real towns are drawn over it.
-        case COVER.town: case COVER.grass: return GRASS[region] ?? COMMON[COVER.grass]!;
+        case COVER.town: return PAVED;
+        case COVER.grass: return GRASS[region] ?? COMMON[COVER.grass]!;
         case COVER.crops: return region === PRAIRIE ? CROPS[WHEAT]! : CROPS[HAY]!;
         case CROP_SLOT: case CROP_SLOT + 1: case CROP_SLOT + 2: return CROPS[cover - CROP_SLOT]!;
         default: return COMMON[cover] ?? null;

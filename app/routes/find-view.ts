@@ -2,13 +2,14 @@
 // and, pulled up, the others in view as the same cards, closest first. The
 // filters are in a window of their own (filter-window.ts), opened from the pill.
 import { el } from '../shell/dom';
+import { mapTheme } from '../map/map-theme';
 import { button, hikeCard, methodButton } from './parts';
 import type { FindView, HikeCard, HikeId, PageCalls } from './views';
 
 /** The cards on the page, each kept while what it says is the same: a card swapped under a finger loses its tap. */
 let cards = new Map<HikeId, { says: string; card: HTMLElement }>();
 
-const saysOf = (h: HikeCard) => JSON.stringify([h.name, h.meta, h.numbers, h.saved, h.line.length, document.documentElement.dataset.theme]);
+const saysOf = (h: HikeCard) => JSON.stringify([h.name, h.meta, h.numbers, h.saved, h.line.length, document.documentElement.dataset.theme, mapTheme()]);
 
 /** Puts these in the box, touching it only where it holds something else. */
 function put(box: HTMLElement, parts: readonly HTMLElement[]): void {

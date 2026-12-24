@@ -12,9 +12,10 @@ import { S, app, $ } from './state';
 import { MemoryStore } from '../core/store/memory-store';
 import { TimeCursor } from '../core/time/cursor';
 import type { PointSeries } from '../core/vocabulary';
-import { freezingAt } from '../core/temperature/profile';
+import { drapeSeparator } from '../render/grid-gl/terrain-drape';
 import type { LayerSlots, PinData } from '../layers/contract';
 import * as precip from '../layers/precipitation';
+import { map as mapLayer } from '../layers/map';
 import { precipitation } from '../layers/precipitation';
 import { temperature } from '../layers/temperature';
 import { wind } from '../layers/wind';
@@ -43,9 +44,7 @@ import { setupTrees3d } from './map/trees-3d';
 import { groundSnow } from './map/snow';
 import { groundCover } from './map/landscape';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
-import { setupHeightRail } from './map/height-rail';
 import { setupPeaks } from './map/peaks';
-import { setupZoomOut } from './map/zoom-out';
 import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, locate, lookAt, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { weatherAt } from './weather/at-place';
@@ -65,7 +64,7 @@ import { setupTabs } from './shell/tabs';
 import { setupViewport } from './shell/viewport';
 import { AVALANCHE_SOURCES, renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb } from './shell/top-bar';
 import { renderDetails, scheduleDetails } from './shell/details';
-import type { Theme } from './theme/tokens';
+import { mapTheme, mapThemeChanged } from './map/map-theme';
 import { startAppSettings } from './settings/app-settings';
 import { alertsAt, alertsSummary } from './alerts/alerts';
 import { setupSearch } from './search/search';
@@ -84,6 +83,8 @@ import { loadSummarySeries, refreshSummary, summaryWants, tripWaiting, tripWeath
 import { bandAtHeight, bandHeightsFor } from '../core/avalanche/slopes';
 import { bandName, bulletinAt, DANGER_COLOURS, dayAt, historyAt, LEVELS, plainName } from '../core/avalanche/danger';
 import { updateFallbackRoute } from './routes/default-route';
+import { madeUpLine } from './routes/made-up-line';
+import { routeInUse } from '../core/routes/weather';
 import { setSummaryCursor, summaryLayer } from './summary/layer';
 
 // The ?perf test mode (Performance section): loaded only with ?perf in the address.
@@ -98,7 +99,7 @@ S.prefs = loadPrefs();
 S.settings = startAppSettings(S.prefs, {
   savePrefs: () => savePrefs(S.prefs),
   onUnits: () => redrawForUnits(),
-  onTheme: (t) => recolourForTheme(t),
+  onTheme: () => recolourForTheme(),
   onSavedOnly: (on) => setSavedOnly(on),
   basemapAttribution: () => String(S.basemap.source.attribution ?? ''),
 });
@@ -134,13 +135,12 @@ S.basemap = await loadBasemap(document.baseURI);
 // Saved areas: their base map files are read first, inside their boxes.
 await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
-// Routes first: the map in its own colours with its trails, no weather. It took the
-// Map layer's place on Dec 12, 2026 (Kaden: "map is redundant").
+// Routes is the Find and Trips tabs; Map is the ground alone, without weather.
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
-const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, clouds, avalanche, airQuality, sun];
+const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, radar, clouds, avalanche, airQuality, sun];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
-/** The layer a saved choice names: a weather layer, as the app opens on the Map tab. */
-const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.mapOnly) ?? precipitation;
+/** The layer a saved choice names: one of the Layers window's, as the app opens on the Map tab. */
+const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard) ?? precipitation;
 showMapFor(savedLayer(S.prefs.layer));
 S.map = createMap();
 
@@ -166,7 +166,7 @@ S.scrubber = setupScrubber(S.cursor, S.prefs.windowHours, (h) => { S.prefs.windo
 setInterval(() => { if (document.visibilityState === 'visible') S.scrubber.refresh(); }, 30_000);
 // The air quality layer's fill, pin values, AQHI and fires (online only; fires kept on the phone).
 S.air = setupAir(S.map, {
-  theme: () => S.settings.theme(),
+  theme: () => mapTheme(),
   settings: () => settingsFor(airQuality),
   sourceId: () => S.prefs.layerModels[airQuality.id] ?? 'auto',
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
@@ -187,7 +187,7 @@ S.clouds = setupClouds(S.map, {
   pinTimeline: () => S.pinTimeline,
   run: (m) => runFor(m as ModelId, true),
   mapTime,
-  theme: () => S.settings.theme(),
+  theme: () => mapTheme(),
   onData: () => { if (S.active === clouds) { renderReadout(); S.scrubber.refresh(); } },
 });
 
@@ -223,16 +223,24 @@ function settingsFor(l: LayerSlots): Record<string, string | boolean> {
   return Object.fromEntries(l.settings.map((x) => [x.key, saved[x.key] ?? x.default]));
 }
 
-/** The height the weather is read at: the pin's ground, or the one picked on the height tag where the layer offers other heights. */
+/** The height the weather is read at: the pin's ground. */
 function pinHeight(): number | null {
-  return (S.active.byHeight ? S.pin?.picked() : null) ?? S.pin?.get()?.elevation ?? null;
+  return S.pin?.get()?.elevation ?? null;
 }
 
 function pinData(): PinData {
   return { series: S.series, elevation: pinHeight(), observed: S.observed, ground: S.pinGround.values, radar: radarPinData(), sky: S.pinSky };
 }
 
+// The route the charts make up from the pin, where no trip is picked.
+const madeUp = madeUpLine(S.map);
 showLayer();
+
+/** The route the "Along the route" chart reads with no trip picked, drawn on the map with the layers that have that chart. */
+function drawMadeUpLine() {
+  const r = routeInUse();
+  madeUp.show(S.active.along && r?.fallback ? r : null);
+}
 
 function renderReadout() {
   // The avalanche layer needs no model run: until the time line is built, it reads now.
@@ -242,7 +250,8 @@ function renderReadout() {
   setSummaryCursor(S.cursor.time ?? null);
   // The route the "Along the route" charts read when none is picked: nearest peak ← pin → valley floor.
   const pinNow = S.pin?.get();
-  void updateFallbackRoute(pinNow ? { lng: pinNow.lng, lat: pinNow.lat, elevation: pinNow.elevation } : null, S.cursor.time ?? new Date(), () => scheduleDetails());
+  drawMadeUpLine();
+  void updateFallbackRoute(pinNow ? { lng: pinNow.lng, lat: pinNow.lat, elevation: pinNow.elevation } : null, S.cursor.time ?? new Date(), () => { drawMadeUpLine(); scheduleDetails(); });
   S.air.setCursor(S.cursor.time ?? null);
   S.sun.setCursor(S.cursor.time ?? null);
   S.clouds.setCursor(S.cursor.time ?? null);
@@ -253,7 +262,6 @@ function renderReadout() {
   const outside = p && !S.active.frames && !S.active.mapOnly && !S.active.ownData ? handOutside(S.active, p.lng, p.lat) : null;
   // No longer asked for (the service refused, Data rule 1): no spinning wheel; the time line says why.
   if (p) renderPlaceLine(p);
-  heightRail.draw();
   S.pin.setReadout(outside ? { value: `Outside ${MODEL_SPECS[outside].label}` } : seriesRetry.stopped && !S.series && r.value === '…' ? { value: '' } : r);
   // The run the readout and chart read at the cursor, for tests (e2e/new-run.spec.ts: never two runs at once).
   const t = S.cursor.time?.getTime();
@@ -279,10 +287,10 @@ function seriesIndex(): number {
 // Radar's pictures and the weather fills.
 setupRadar();
 setupFills();
-S.threeD = setupThreeD(S.map, document.querySelector<HTMLElement>('.topbar')!, () => S.settings.theme());
+S.threeD = setupThreeD(S.map, document.querySelector<HTMLElement>('.topbar')!, () => mapTheme());
 // The avalanche layer's regions, report pins and panels (online only).
 S.avy = setupAvalanche(S.map, {
-  theme: () => S.settings.theme(),
+  theme: () => mapTheme(),
   settings: () => settingsFor(avalanche),
   onData: () => { renderReadout(); renderRunAge(); S.scrubber.refresh(); refreshSummary(); },
   onLegend: () => { if (S.active.id === 'avalanche') renderLegend(); },
@@ -348,17 +356,6 @@ const renderPlace = (p: PinState) => {
 };
 S.pin = createPin(S.map, renderPlace);
 
-// The map's right side: the zoom-out button, and the height the weather is read at.
-setupZoomOut(S.map, $('zoom-out'), {
-  middle: () => { const p = S.pin.get(); return p ? [p.lng, p.lat] : S.map.getCenter().toArray(); },
-  close: startZoom,
-});
-const heightRail = setupHeightRail($('height-rail'), {
-  pin: () => { const p = S.pin.get(); return p ? { lng: p.lng, lat: p.lat, ground: p.elevation, picked: S.pin.picked() } : null; },
-  offered: () => Boolean(S.active.byHeight),
-  pick: (height) => S.pin.pick(height),
-  zero: () => { const i = seriesIndex(); return S.series && i >= 0 ? freezingAt(S.series, i) : null; },
-});
 // The peaks in view, each with its own value.
 const peaks = setupPeaks(S.map, {
   value: (p) => { const w = S.active.tag && weatherAt(p.lng, p.lat, p.height); return w ? S.active.tag!(w.value, w.second) : null; },
@@ -417,15 +414,15 @@ const routesPart = setupRoutes({
 app.routesRedraw = () => routesPart.dataCame();
 onTimeZoneChange(() => routesPart.redraw());
 
-/** The weather layer the Map tab shows, and where its map was when it was left. */
-let mapLayer: LayerSlots = S.active;
+/** The layer the Map tab shows, and where its map was when it was left. */
+let shownLayer: LayerSlots = S.active;
 let mapView: { center: [number, number]; zoom: number; bearing: number; pitch: number; pin: string } | null = null;
 const pinSpot = () => { const p = S.pin.get(); return p ? `${p.lng},${p.lat}` : ''; };
 const tabs = setupTabs((to, from) => {
   closePanel();
   if (to === 'map') {
     if (from === 'map') { S.sheet?.set('collapsed'); return; }
-    setActive(mapLayer);
+    setActive(shownLayer);
     routesPart.leave();
     fitPadding();
     // Back where the map was, or at the pin where a trip has moved it.
@@ -435,7 +432,7 @@ const tabs = setupTabs((to, from) => {
     return;
   }
   if (from === 'map') {
-    mapLayer = S.active;
+    shownLayer = S.active;
     const c = S.map.getCenter();
     mapView = { center: [c.lng, c.lat], zoom: S.map.getZoom(), bearing: S.map.getBearing(), pitch: S.map.getPitch(), pin: pinSpot() };
     setActive(routesLayer);
@@ -526,8 +523,8 @@ function setActive(l: LayerSlots) {
   showMapFor(l);
   holdWindAnimation();
   syncStreaks();
-  // The app opens on the last weather layer, never on a tab's page.
-  if (!l.mapOnly) { S.prefs.layer = l.id; savePrefs(S.prefs); }
+  // The app opens on the last layer of the Map tab, never on a tab's page.
+  if (!l.ownCard) { S.prefs.layer = l.id; savePrefs(S.prefs); }
   S.stations.setLayer(l.id);
   S.series = null;
   document.body.dataset.fill = '';
@@ -562,17 +559,24 @@ function redrawForUnits() {
   void updateFills();
 }
 
+/** The map's own look (light by day, app/map/map-theme.ts) put on everything drawn on it. */
+function recolourMapLook() {
+  if (!S.mapReady) return;
+  const t = mapTheme();
+  recolourMap(t);
+  recolourFills(t);
+  recolourSavedOutlines(t);
+  S.avy.recolour(t);
+  S.air.recolour(t);
+  S.clouds.recolour(t);
+  routesPart.recolour(t);
+  madeUp.recolour(t);
+}
+
 /** Theme changed: CSS follows the tokens by itself; the map and canvases are recoloured here. */
-function recolourForTheme(t: Theme) {
-  if (S.mapReady) {
-    recolourMap(t);
-    recolourFills(t);
-    recolourSavedOutlines(t);
-    S.avy.recolour(t);
-    S.air.recolour(t);
-    S.clouds.recolour(t);
-    routesPart.recolour(t);
-  }
+function recolourForTheme() {
+  mapThemeChanged();
+  recolourMapLook();
   // Canvases read the CSS variables when drawn.
   S.scrubber.refresh();
   renderDetails();
@@ -584,12 +588,13 @@ function recolourForTheme(t: Theme) {
 S.map.on('load', () => {
   const map = S.map;
   const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
-  addTerrain(map, firstLabel, S.settings.theme());
+  addTerrain(map, firstLabel, mapTheme());
   groundCover.attach(map);
   groundSnow.attach(map);
   applyTerrainPrefs();
   // Under the hillshade and contours, so the terrain reads through at any rate.
   const underShading = map.getLayer('hillshade') ? 'hillshade' : firstLabel;
+  map.addLayer(drapeSeparator('under-weather'), underShading);
   map.addLayer(precipLayer, underShading);
   map.addLayer(tempLayer, underShading);
   map.addLayer(windLayer, underShading);
@@ -603,7 +608,9 @@ S.map.on('load', () => {
   // Ski resorts (Map panel): the snow under the weather, the runs and lifts over it.
   ski.addLayers(precipLayer.id, firstLabel);
   // The picked route: its line under the labels, its numbered points on top (Routes layer).
-  routesPart.addLayers(firstLabel, S.settings.theme());
+  routesPart.addLayers(firstLabel, mapTheme());
+  madeUp.addLayers('route-casing', mapTheme());
+  drawMadeUpLine();
   if (S.active.ownData) void updateFills();
   applyThreeD();
   radarBefore(firstLabel);
@@ -624,6 +631,11 @@ S.map.on('load', () => {
   // Auto by area (task 6): the models for the screen, then their runs; chosen again each time the map comes to rest.
   viewSettled();
   map.on('moveend', () => viewSettled());
+  // The time or the place looked at moved past sunrise or sunset: the map turns light or dark with it.
+  const lookAgain = () => { if (mapThemeChanged()) recolourMapLook(); };
+  map.on('moveend', lookAgain);
+  S.cursor.subscribe(lookAgain);
+  lookAgain();
 });
 window.addEventListener('resize', fitPadding);
 S.map.on('idle', () => { document.body.dataset.idle = 'true'; });

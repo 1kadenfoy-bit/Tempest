@@ -20,9 +20,9 @@
       <div class="topbar-main">
         <button class="layer-title" id="layer-button" aria-haspopup="dialog" aria-expanded="false">
           <span class="layer-disc" id="layer-disc" aria-hidden="true"></span>
-          <span class="layer-words"><span class="layer-name" id="layer-name">Precipitation</span><span class="run-age" id="run-age">Finding the latest run…</span></span>
-          <span class="layer-stack" data-icon="layers" aria-hidden="true"></span>
+          <span class="layer-words"><span class="layer-name-line"><span class="layer-name" id="layer-name">Precipitation</span><span class="layer-chevron" data-icon="chevron" aria-hidden="true"></span></span><span class="run-age" id="run-age">Finding the latest run…</span></span>
         </button>
+        <button class="scale-strip" id="scale-strip" aria-label="What the colours mean" aria-expanded="false" aria-controls="map-legend"></button>
       </div>
       <button class="topbar-main find-pill" id="find-button" aria-haspopup="dialog" aria-label="Filter the hikes">
         <span class="layer-words"><span class="layer-name" id="find-title">All hikes</span><span class="run-age route-count-text" id="find-count" role="status"></span></span>
@@ -33,18 +33,12 @@
       <span class="trip-title" id="trip-title" aria-hidden="true"></span>
     </header>
     <div class="under-pill">
-      <div class="map-legend"><div class="legend-row" id="legend-row"></div></div>
+      <div class="map-legend" id="map-legend" hidden><div class="legend-row" id="legend-row"></div></div>
+      <button class="alert-badge" id="alert-badge" hidden aria-haspopup="dialog" aria-expanded="false" aria-label="Notification Centre"><span class="alert-bell" data-icon="bell"></span><span class="alert-icon"></span><span class="alert-words"></span><span class="alert-count"></span></button>
       <div class="trip-chip" id="trip-chip" hidden></div>
     </div>
 
-    <div class="map-side">
-      <button class="thumb map-side-button" id="zoom-out"></button>
-      <button class="thumb map-side-button alert-badge" id="alert-badge" hidden aria-haspopup="dialog" aria-expanded="false" aria-label="Notification Centre"><span class="alert-bell" data-icon="bell"></span><span class="alert-icon"></span><span class="alert-count"></span></button>
-      <div class="height-rail" id="height-rail" hidden></div>
-    </div>
-
     <div class="thumbs">
-      <button class="thumb" id="locate" aria-label="Go to my location" data-icon="locate"></button>
       <button class="thumb" id="map-layers" data-panel-anchor="bottom" aria-label="Map options" data-icon="options" aria-haspopup="dialog" aria-expanded="false"></button>
     </div>
 
@@ -56,7 +50,7 @@
           <div class="layer-card" id="layer-card"></div>
           <div class="time-row">
             <div class="bin-picker segmented" id="bin-picker" role="group" aria-label="Bar size"></div>
-            <button class="model-pill" id="model-pill" aria-haspopup="dialog" aria-expanded="false" aria-label="Model"><span id="model-pill-label">HRDPS</span><span class="model-chevron" data-icon="chevron"></span></button>
+            <button class="model-pill" id="model-pill" aria-haspopup="dialog" aria-expanded="false" aria-label="Source"><span id="model-pill-label">Auto</span><span class="model-chevron" data-icon="chevron"></span></button>
             <div class="time-controls">
               <button class="pill-button" id="now-button">Now</button>
               <button class="round-button" id="play-button" aria-label="Play through time" data-icon="play"></button>
@@ -113,11 +107,12 @@
 
     <nav class="tabs" aria-label="Map, find a trip, your trips">
       <div class="tab-bar">
-        <button class="tab" id="tab-map" aria-current="page"><span data-icon="tabMap"></span><span>Map</span></button>
-        <button class="tab" id="tab-find"><span data-icon="tabFind"></span><span>Find</span></button>
-        <button class="tab" id="tab-trips"><span data-icon="tabTrips"></span><span>Trips</span></button>
+        <button class="tab" id="tab-map" aria-current="page">Map</button>
+        <button class="tab" id="tab-find">Find</button>
+        <button class="tab" id="tab-trips">Trips</button>
       </div>
       <button class="thumb" id="search-button" data-panel-anchor="top" aria-haspopup="dialog" aria-expanded="false" aria-label="Search for a place"></button>
+      <button class="thumb" id="locate" aria-label="Go to my location" data-icon="locate"></button>
     </nav>
 
     <script type="module" src="/app/main.ts"></script>

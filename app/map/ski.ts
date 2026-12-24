@@ -14,7 +14,7 @@
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { onScreen } from './on-screen';
 import {
-  EXPERT_STRIPE, GRADES, LIFT_COLOUR, RUN_COLOURS, SKI_EDGE, SNOW_COLOUR, cellsFor, liftKind, towers, unpackLine,
+  EXPERT_STRIPE, GRADES, LIFT_COLOUR, RUN_COLOURS, SKI_EDGE, SNOW_COLOUR, cellsFor, liftKind, oneName, towers, unpackLine,
   type AreaRow, type Lngs, type LiftRow, type SkiCell, type SkiIndex,
 } from '../../core/ski/ski';
 import { bboxOfRings } from '../../core/avalanche/ates';
@@ -80,22 +80,24 @@ export function setupSki(map: MapLibreMap, changed: () => void) {
   function unpack(cell: SkiCell): Held {
     const features: Feature[] = [];
     const put = (properties: Props, geometry: GeoJSON.Geometry, id?: number) => features.push({ type: 'Feature', properties, geometry, ...(id ? { id } : {}) });
-    const areas = cell.areas.map((row) => {
+    const areas = cell.areas.map((r): Area => {
+      const row: AreaRow = [...r];
+      row[0] = oneName(row[0]);
       const rings = row[6].map(unpackLine);
       put({ k: 'snow' }, { type: 'MultiPolygon', coordinates: rings.map((r) => [r]) });
       return { row, rings, box: bboxOfRings([rings]) as Area['box'] };
     });
-    for (const [name, grade, surface, ...lines] of cell.runs) {
+    for (const [names, grade, surface, ...lines] of cell.runs) {
+      const name = oneName(names);
       if (surface) put({ k: 'surface', n: name, g: grade }, { type: 'Polygon', coordinates: lines.map(unpackLine) });
       else for (const l of lines) put({ k: 'run', n: name, g: grade }, { type: 'LineString', coordinates: unpackLine(l) });
     }
     const from = nextId;
-    const lifts = cell.lifts.map((row) => ({ row, line: unpackLine(row[6]) }));
+    const lifts = cell.lifts.map((r) => { const row: LiftRow = [...r]; row[0] = oneName(row[0]); return { row, line: unpackLine(row[6]) }; });
     nextId += lifts.length;
-    // The map takes the first of a lift's names; the panel gives them all.
     lifts.forEach(({ row, line }, j) => {
       const id = from + j;
-      put({ k: 'lift', n: row[0].split(',')[0]!, i: id }, { type: 'LineString', coordinates: line }, id);
+      put({ k: 'lift', n: row[0], i: id }, { type: 'LineString', coordinates: line }, id);
       if (row[1] !== 'magic_carpet' && row[1] !== 'rope_tow') put({ k: 'tower', i: id }, { type: 'MultiLineString', coordinates: towers(line) });
       put({ k: 'station', i: id }, { type: 'MultiPoint', coordinates: [line[0]!, line.at(-1)!] });
     });

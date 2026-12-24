@@ -47,19 +47,25 @@ export function splitHeight(marks: readonly { height: number; white: boolean; we
   return (by[best - 1]!.height + by[best]!.height) / 2;
 }
 
-/** The snow line at a place (m), always a number so places can be blended; null with no forecast there. */
-export function snowLineAt(lat: number, lon: number, cells: SnowCells, stations: readonly SnowReading[]): number | null {
+/** Without the forecast, stations speak for a place only with this many of them nearby. */
+const STATIONS_ALONE = 3;
+
+/**
+ * The snow line at a place (m), always a number so places can be blended. With `cells` null, from the stations alone:
+ * a first guess while the forecast is on its way. Null with too little to go by.
+ */
+export function snowLineAt(lat: number, lon: number, cells: SnowCells | null, stations: readonly SnowReading[]): number | null {
   const kx = 111.32 * Math.cos((lat * Math.PI) / 180);
   const away = (la: number, lo: number) => Math.hypot((la - lat) * 111.32, (lo - lon) * kx);
   const marks: { height: number; white: boolean; weight: number }[] = [];
   let low = Infinity, high = -Infinity;
-  for (let i = 0; i < cells.depths.length; i++) {
+  for (let i = 0; cells && i < cells.depths.length; i++) {
     const h = cells.heights[i]!, d = cells.depths[i]!;
     if (!Number.isFinite(h) || !Number.isFinite(d) || away(cells.lat[i]!, cells.lon[i]!) > CELLS_KM) continue;
     marks.push({ height: h, white: d >= SNOW_MIN_DEPTH, weight: 1 });
     low = Math.min(low, h); high = Math.max(high, h);
   }
-  if (!marks.length) return null;
+  if (cells && !marks.length) return null;
   for (const m of marks) m.weight = 1 / marks.length;
   for (const s of stations) {
     const km = away(s.lat, s.lon);
@@ -67,7 +73,9 @@ export function snowLineAt(lat: number, lon: number, cells: SnowCells, stations:
     const white = s.cm >= SNOW_MIN_DEPTH * 100;
     if (!white && s.cm >= TRACE_CM) continue;
     marks.push({ height: s.elevation, white, weight: STATION_WEIGHT * s.trust * Math.exp(-((km / STATION_KM) ** 2)) });
+    if (!cells) { low = Math.min(low, s.elevation); high = Math.max(high, s.elevation); }
   }
+  if (!cells && marks.length < STATIONS_ALONE) return null;
   const line = splitHeight(marks)!;
   return Math.min(high + CLEAR_M, Math.max(low - CLEAR_M, line));
 }

@@ -1,10 +1,10 @@
 // Area: maps
-import { expect, test, type Page } from './fixtures';
+import { expect, openMapOptions, test, type Page } from './fixtures';
 import { KINDS, type Kind } from '../core/landscape/plants';
 
-// The 3D trees around The Black Tusk (Kaden, Dec 24 2026: "How hard would it be to make actual trees?"; Maps rule 53).
+// The 3D trees around The Black Tusk (Kaden, Dec 24 2026: "How hard would it be to make actual trees?"; Maps rule 56).
 
-// The switch was "3D trees (Black Tusk)" until the landscapes joined it the same day (Kaden: "I like all of those! Implement them!"; rule 57).
+// The switch was "3D trees (Black Tusk)" until the landscapes joined it the same day (Kaden: "I like all of those! Implement them!"; rule 60).
 
 type Win = { tempestMap: import('maplibre-gl').Map; tempestTrees?: { drawn: number; pieces: { kind: number; count: number }[] } };
 const trees = (page: Page) => page.evaluate(() => (window as unknown as Win).tempestTrees?.drawn ?? 0);
@@ -19,7 +19,7 @@ test('3D trees stand in the forest close in, not from far off, and the switch pu
   await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ center: [-123.063, 49.947], zoom: 15.7 }));
   await expect.poll(() => trees(page), { timeout: 90_000 }).toBeGreaterThan(5000);
   const press = async () => {
-    await page.click('#map-layers');
+    await openMapOptions(page);
     const panel = page.locator('.panel[data-open="true"][aria-label="Map options"]');
     await panel.getByRole('button', { name: '3D landscapes', exact: true }).click();
     await page.keyboard.press('Escape');
@@ -42,7 +42,7 @@ test('away from the surveyed trees, the land cover puts each landscape\'s own pl
   await page.goto('/?insets=47,34&3d');
   await page.waitForFunction(() => (window as unknown as Win).tempestMap?.getLayer('hillshade'), null, { timeout: 60_000 });
   const pick = async (season: string) => {
-    await page.click('#map-layers');
+    await openMapOptions(page);
     await page.locator('.panel[data-open="true"]').getByRole('button', { name: season, exact: true }).click();
     await page.keyboard.press('Escape');
   };

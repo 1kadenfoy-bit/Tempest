@@ -92,6 +92,18 @@ const M_LAT = 111_320;
 /** Metres between two points close together. */
 export const metres = (a: Lngs, b: Lngs): number => Math.hypot((a[0] - b[0]) * M_LAT * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * M_LAT);
 
+/**
+ * One name to show (Kaden, Dec 24 2026, on "Big Red Express, Tseqwtsíqwa …":
+ * "It's too much text"). OpenSkiMap lists every name a lift, run or resort
+ * has, the everyday one first; of those, the first in plain Latin letters, so
+ * a lift in Japan shows the name its map gives in Latin letters too. A name
+ * with no such form stays as it is.
+ */
+export function oneName(names: string): string {
+  const each = names.split(', ').filter(Boolean);
+  return each.find((n) => /^[\x20-\x7EÀ-ſ‘’“”–—´]+$/.test(n)) ?? each[0] ?? '';
+}
+
 /** Short bars across a lift's line, one every `every` metres: its towers. Each is `half` metres to either side. */
 export function towers(line: readonly Lngs[], every = 120, half = 16): [Lngs, Lngs][] {
   const out: [Lngs, Lngs][] = [];

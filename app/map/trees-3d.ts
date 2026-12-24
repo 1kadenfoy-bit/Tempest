@@ -24,6 +24,7 @@ import { plantsOver, regionsUrl } from './landscape';
 import { kindLooks, rgb } from './landscape-colours';
 import { mapAlone } from './map-layer';
 import { mapSettings } from './map-settings';
+import { mapTheme } from './map-theme';
 import { lookNow, onSeason } from './season';
 import { groundSnow, SNOW } from './snow';
 import { mapSun } from './sun';
@@ -59,7 +60,7 @@ const AGAIN_MS = 30_000;
 let regions: RegionGrid | null = null;
 
 function treeLook(map: MapLibreMap): TreeLook {
-  const theme = S.settings.theme(), sun = mapSun.light(), c = map.getCenter().wrap();
+  const theme = mapTheme(), sun = mapSun.light(), c = map.getCenter().wrap();
   const from = sun && sun.altitude > 0 ? sun : PLAIN_LIGHT;
   const a = (from.azimuth * Math.PI) / 180, h = (Math.max(12, from.altitude) * Math.PI) / 180;
   const region = (regions && regionAt(regions, c.lng, c.lat)) || MOUNTAINS;

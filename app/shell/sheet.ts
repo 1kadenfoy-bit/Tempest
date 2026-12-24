@@ -1,5 +1,5 @@
 // The card over the map has three positions: tucked away (only the handle shows,
-// so the map is clear), collapsed (floating over the tab bar), and pulled up,
+// so the map is clear), collapsed (standing at the bottom of the screen), and pulled up,
 // where it is the first card of a page (the always-3D mockup's look, Kaden, Dec 23 2026).
 // Drag between them, or tap the handle: tucked → collapsed → up → collapsed.
 //
@@ -19,7 +19,7 @@ export type SheetState = 'tucked' | 'collapsed' | 'up';
 
 /** The map's view ends this far above the screen's bottom inset (px): the v8 card's height. */
 const MAP_BOTTOM = 286;
-/** The tucked card's handle, a small pill over the tab bar (px). */
+/** The tucked card's handle, a strip along the bottom of the screen (px). */
 const TUCKED_HANDLE = 24;
 /** The buttons at the top of the screen reach this far down on a phone with a notch (px). */
 const TOP_BUTTONS = 119;
@@ -39,8 +39,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     return p;
   };
   const probe = probeOf('var(--bottom-inset)');
-  /** The tab bar's room at the bottom of the screen, up to the card. */
-  const tabs = probeOf('var(--tabs-space)');
+  /** What the card adds under its last line to clear the phone's home bar. */
+  const foot = probeOf('var(--card-foot)');
   const root = document.documentElement;
 
   /** The visible part of the sheet in each lower position, in px. */
@@ -48,7 +48,7 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     // Measured from the sheet's top: card down is the scrubber, the top of card up
     // (Kaden's Round 5 board, Dec 15 2026).
     const top = scrubber.getBoundingClientRect().top + scroll.scrollTop - sheet.getBoundingClientRect().top + scrubber.offsetHeight;
-    return { collapsed: Math.round(top + tabs.offsetHeight), tucked: Math.round(TUCKED_HANDLE + tabs.offsetHeight) };
+    return { collapsed: Math.round(top + foot.offsetHeight), tucked: Math.round(TUCKED_HANDLE + foot.offsetHeight) };
   };
   // While a text field is being typed in, the phone's keyboard shrinks the visible area. The sheet
   // must leave that alone (Kaden, Nov 21): it keeps the height it had before the keyboard came up.

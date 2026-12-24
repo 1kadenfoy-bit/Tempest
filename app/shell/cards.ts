@@ -8,7 +8,8 @@ import { formatAxisTime, formatElevation } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { icons } from './icons';
 import { canvasBox, canvasFont, css, el } from './dom';
-import { renderAlongRoute, renderDangerTable, renderLayerSection, renderHeightBars, renderHeightTime, renderSky, renderSum } from './cards-grid';
+import { renderDangerTable, renderLayerSection, renderHeightBars, renderHeightTime, renderSky, renderShade, renderSum } from './cards-grid';
+import { renderAlongRoute } from './cards-route';
 import { renderIssued, renderLink, renderProblem } from './cards-avalanche';
 
 const H = 3_600_000;
@@ -279,11 +280,13 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
     case 'sum':
       return renderSum(c);
     case 'height-time':
-      return renderHeightTime(c);
+      return renderHeightTime(c, start, end);
     case 'height-bars':
-      return renderHeightBars(c);
+      return renderHeightBars(c, start, end);
     case 'sky':
       return renderSky(c);
+    case 'shade':
+      return renderShade(c);
     case 'danger-table':
       return renderDangerTable(c);
     case 'along-route':

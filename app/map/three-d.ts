@@ -12,14 +12,17 @@
 // hillshade, contours and the snow or freezing line. 3D buildings raise the
 // base map's building footprints by their stored heights.
 //
-// The round compass beside the layer's name turns north up; with north up it
-// looks straight down, and from there it leans back in.
+// The round compass is there only while the map is turned or lies flat (Kaden,
+// Dec 24 2026: "there should be less buttons on the main page"): it turns north
+// up, and leans a flat map back in.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { FAR, LEANING } from '../../core/geo/leaning-view';
+import { DRAWN_FAR, LEANING } from '../../core/geo/leaning-view';
 import type { Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
+import { DrapeKeeper, keepDrapes, layerTypes } from './drape-keeper';
 import { TERRAIN_3D_SOURCE } from './terrain';
 import { FLAT_FROM } from './globe';
+import { addWindowImages, wallPattern } from './windows';
 
 export interface ThreeDState { terrain: boolean; buildings: boolean }
 
@@ -53,6 +56,12 @@ const raised = (metres: unknown) => ['interpolate', ['linear'], ['zoom'], ...HEI
 /** Footprints the source gives no height: about two storeys. */
 const DEFAULT_HEIGHT_M = 6;
 const BUILDINGS_LAYER = 'buildings-3d';
+/** From this zoom the walls have windows (app/map/windows.ts) and the roofs are a layer of their own over them. */
+const WINDOWS_FROM = 15;
+const WALLS_LAYER = 'buildings-walls';
+const ROOFS_LAYER = 'buildings-roofs';
+const HEIGHT = ['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M];
+const BASE = ['coalesce', ['get', 'min_height'], 0];
 
 /** The names browsers give a graphics driver that is really the processor. */
 const NO_CHIP = /swiftshader|llvmpipe|softpipe|software|basic render/i;
@@ -111,15 +120,15 @@ export class LeanKeeper {
 interface Camera { zoom: number; pitch: number; cameraToCenterDistance?: number; overrideNearFarZ?(near: number, far: number): void; clearNearFarZOverride?(): void }
 
 /**
- * Draws the ground as far ahead as the app loads weather for (FAR), so ridge stands behind ridge into the haze. The
+ * Draws the ground far ahead (DRAWN_FAR), so ridge stands behind ridge into the haze. The
  * library ends the ground a little past the middle of the map when a card pushes that middle up the screen, as it
  * counts the horizon from the middle of the whole screen. Its own distance stays wherever this cannot be set.
  */
 function drawFar(next: Camera, height: number): void {
   const middle = next.cameraToCenterDistance;
   if (!middle || !next.overrideNearFarZ || !next.clearNearFarZOverride) return;
-  // The near limit is the library's own; the far one is a little past FAR, for valleys below the middle's height.
-  if (next.pitch >= LEANING && next.zoom >= FLAT_FROM) next.overrideNearFarZ(height / 50, (FAR + 0.5) * middle);
+  // The near limit is the library's own; the far one is a little past DRAWN_FAR, for valleys below the middle's height.
+  if (next.pitch >= LEANING && next.zoom >= FLAT_FROM) next.overrideNearFarZ(height / 50, (DRAWN_FAR + 0.5) * middle);
   else next.clearNearFarZOverride();
 }
 
@@ -151,25 +160,30 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
   bar.append(compass);
   compass.addEventListener('click', () => {
     if (!northUp(map)) map.easeTo({ bearing: 0, duration: 500 });
-    else map.easeTo({ pitch: straightDown(map) ? leanAt(map.getZoom()) : 0, duration: 700 });
+    else map.easeTo({ pitch: leanAt(map.getZoom()), duration: 700 });
   });
   const needle = compass.querySelector('svg')!;
   /** The library's own field of view, for the flat map. */
   const flatView = map.getVerticalFieldOfView();
+  let state: ThreeDState = { terrain: false, buildings: false };
   const sync = () => {
-    const words = !northUp(map) ? 'Turn north up' : straightDown(map) ? 'Lean the map back' : 'Look straight down';
+    const words = northUp(map) ? 'Lean the map back' : 'Turn north up';
     if (compass.getAttribute('aria-label') !== words) compass.setAttribute('aria-label', words);
+    // Far out the map lies flat of itself, with nothing to lean back to.
+    compass.hidden = !state.terrain || (northUp(map) && !(straightDown(map) && leanAt(map.getZoom()) > 1));
     needle.style.transform = `rotate(${-map.getBearing()}deg)`;
     document.body.dataset.tilted = String(!(northUp(map) && straightDown(map)));
   };
   map.on('move', sync);
 
-  let state: ThreeDState = { terrain: false, buildings: false };
+  const keeper = new DrapeKeeper(layerTypes(map), TERRAIN_3D_SOURCE);
   /** Raises the ground, or lets it go, for the zoom the map is at. */
   const raise = () => {
     const from = map.getTerrain() ? RAISED_UNTIL : RAISED_FROM;
     const want = state.terrain && map.getZoom() >= from && Boolean(map.getSource(TERRAIN_3D_SOURCE));
-    if (want !== Boolean(map.getTerrain())) map.setTerrain(want ? { source: TERRAIN_3D_SOURCE, exaggeration: EXAGGERATION } : null);
+    if (want === Boolean(map.getTerrain())) return;
+    map.setTerrain(want ? { source: TERRAIN_3D_SOURCE, exaggeration: EXAGGERATION } : null);
+    if (want) keepDrapes(map, keeper);
   };
   map.on('moveend', raise);
 
@@ -180,23 +194,27 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
 
   const buildings = (on: boolean) => {
     if (on && !map.getLayer(BUILDINGS_LAYER)) {
-      // Under the labels.
-      const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+      // Over every line on the ground and under the labels. Lines on both sides of the buildings would be painted onto
+      // the ground in two rounds, each with its own texture for every piece of it.
+      const layers = map.getStyle().layers;
+      const lastLine = layers.map((l) => l.type).lastIndexOf('line');
+      const firstLabel = layers.slice(lastLine + 1).find((l) => l.type === 'symbol')?.id;
+      addWindowImages(map);
+      const shape = { type: 'fill-extrusion', source: 'protomaps', 'source-layer': 'buildings' } as const;
       map.addLayer({
-        id: BUILDINGS_LAYER,
-        type: 'fill-extrusion',
-        source: 'protomaps',
-        'source-layer': 'buildings',
-        minzoom: BUILDINGS_MINZOOM,
-        paint: {
-          'fill-extrusion-color': buildingColour(theme()),
-          'fill-extrusion-height': raised(['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M]),
-          'fill-extrusion-base': raised(['coalesce', ['get', 'min_height'], 0]),
-          'fill-extrusion-opacity': 1,
-        },
+        ...shape, id: BUILDINGS_LAYER, minzoom: BUILDINGS_MINZOOM, maxzoom: WINDOWS_FROM,
+        paint: { 'fill-extrusion-color': buildingColour(theme()), 'fill-extrusion-height': raised(HEIGHT), 'fill-extrusion-base': raised(BASE), 'fill-extrusion-opacity': 1 },
+      }, firstLabel);
+      map.addLayer({
+        ...shape, id: WALLS_LAYER, minzoom: WINDOWS_FROM,
+        paint: { 'fill-extrusion-pattern': wallPattern(HEIGHT, theme()), 'fill-extrusion-height': HEIGHT as never, 'fill-extrusion-base': BASE as never },
+      }, firstLabel);
+      map.addLayer({
+        ...shape, id: ROOFS_LAYER, minzoom: WINDOWS_FROM,
+        paint: { 'fill-extrusion-color': buildingColour(theme()), 'fill-extrusion-height': HEIGHT as never, 'fill-extrusion-base': HEIGHT as never },
       }, firstLabel);
     }
-    if (map.getLayer(BUILDINGS_LAYER)) map.setLayoutProperty(BUILDINGS_LAYER, 'visibility', on ? 'visible' : 'none');
+    for (const id of [BUILDINGS_LAYER, WALLS_LAYER, ROOFS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   };
 
   return {
@@ -207,9 +225,9 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
       if (next.terrain !== was) {
         gestures(next.terrain);
         // The lean first, so the ground rises into the view it is seen from.
-        const keeper = new LeanKeeper();
+        const leans = new LeanKeeper();
         map.setTransformCameraUpdate(next.terrain ? (camera) => {
-          const pitch = keeper.next(camera.zoom, camera.pitch);
+          const pitch = leans.next(camera.zoom, camera.pitch);
           drawFar(camera, map.getCanvas().clientHeight);
           return { pitch };
         } : null);
@@ -218,7 +236,6 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
       }
       raise();
       buildings(next.buildings);
-      compass.hidden = !next.terrain;
       document.body.dataset.terrain3d = String(next.terrain);
       sync();
     },
@@ -226,7 +243,8 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
     on: () => state.terrain,
     /** Recolour the raised buildings for a theme. */
     applyTheme(t: Theme) {
-      if (map.getLayer(BUILDINGS_LAYER)) map.setPaintProperty(BUILDINGS_LAYER, 'fill-extrusion-color', buildingColour(t));
+      for (const id of [BUILDINGS_LAYER, ROOFS_LAYER]) if (map.getLayer(id)) map.setPaintProperty(id, 'fill-extrusion-color', buildingColour(t));
+      if (map.getLayer(WALLS_LAYER)) map.setPaintProperty(WALLS_LAYER, 'fill-extrusion-pattern', wallPattern(HEIGHT, t));
     },
   };
 }

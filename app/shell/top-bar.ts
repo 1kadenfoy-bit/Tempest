@@ -1,6 +1,7 @@
 // The layer pill at the top (Interface section): the layer's disc, name and the
-// run's age, the Layers window it opens, the legend under it, and the model or
-// source button on the card with its menus. Moved out of app/main.ts; it reads
+// run's age, the Layers window it opens, the colour strip at its end with the
+// whole legend a tap away, and the model or source button on the card with its
+// menus. Moved out of app/main.ts; it reads
 // the shared state in app/state.ts.
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
@@ -16,13 +17,14 @@ import { sun } from '../../layers/sun';
 import { features } from './feature-switches';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
-import { alertsSummary } from '../alerts/alerts';
-import { openNotices, setupNotifications } from '../notify/centre';
+import { openMapOptions } from '../map/setup';
+import { setupNotifications } from '../notify/centre';
 import { allModels, checkAllRuns, mapTime, shownBox, tooOld, viewBox } from '../data/forecast';
 import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
 import { touches } from '../../core/sources/area';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
+import { el } from './dom';
 import { icons, type IconName } from './icons';
 import { renderCard } from './cards';
 import { bandsAt } from '../../core/elevation/bands';
@@ -47,6 +49,23 @@ export let extraLegend: (doc: Document) => HTMLElement | null = () => null;
 export function renderLegend() {
   const more = S.active.id === 'avalanche' ? extraLegend(document) : null;
   $('legend-row').replaceChildren(S.active.legend(document), ...(more ? [more] : []));
+  renderScaleStrip();
+}
+
+/** The layer's colours in small, at the end of the layer pill. */
+function renderScaleStrip(): void {
+  const scale = S.active.scale?.() ?? null, strip = $('scale-strip');
+  if (!scale) { strip.replaceChildren(); openLegend(false); return; }
+  strip.dataset.bars = String(scale.bars.length);
+  const ends = el('span', 'scale-ends');
+  ends.append(el('span', '', scale.low), el('span', '', scale.high));
+  strip.replaceChildren(...scale.bars.map((b) => { const bar = el('span', 'scale-bar'); bar.style.background = b; return bar; }), ends);
+}
+
+/** The whole legend under the pill, while it is asked for. */
+function openLegend(open: boolean): void {
+  $('map-legend').hidden = !open;
+  $('scale-strip').setAttribute('aria-expanded', String(open));
 }
 
 /** "2 h old", or "new" for a run that has just arrived. */
@@ -118,18 +137,41 @@ export function showLayer() {
   });
   // The source button is always shown, even where there is one source (radar names ECCC).
   $('model-pill').hidden = false;
-  if (S.active.frames) $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : 'ECCC';
-  // An issued layer names its source instead of a model.
-  if (S.active.id === 'avalanche') $('model-pill-label').textContent = autoOn('avalanche') ? 'Auto' : AVALANCHE_SOURCES[0]!.short;
-  if (S.active.id === airQuality.id) $('model-pill-label').textContent = autoOn(airQuality.id) ? 'Auto' : S.air.short();
-  // The Sun layer's UV comes from one model.
-  if (S.active === sun) $('model-pill-label').textContent = autoOn(sun.id) ? 'Auto' : 'GFS';
-  // The Map layer names the map's source (Protomaps, or the satellite picture's maker).
-  if (S.active.mapOnly) $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
+  const source = ownSource();
+  if (source) nameSource(source);
   document.body.dataset.layer = S.active.id;
   // A layer with its own card (Routes) shows it in place of the time bar.
   document.body.dataset.ownCard = String(!!S.active.ownCard);
+  // The plain map's card is the place alone.
+  document.body.dataset.mapOnly = String(!!S.active.mapOnly && !S.active.ownCard);
 }
+/** The source of a layer that has one of its own, not a forecast model; null for the rest. */
+function ownSource(): string | null {
+  if (S.active.frames) return 'ECCC radar';
+  if (S.active.id === 'avalanche') return AVALANCHE_SOURCES[0]!.label;
+  if (S.active.id === airQuality.id) return S.air.short();
+  // The Sun layer's UV comes from one model.
+  if (S.active === sun) return 'GFS';
+  // The ground alone: Protomaps, or the satellite picture's maker.
+  return S.active.mapOnly ? mapSource().short : null;
+}
+
+/**
+ * The button on the card says where the pin's numbers come from (Kaden, Dec 24 2026: "the pin forecast should
+ * indicate which data source it uses"), on Auto too. Its menu says whether Auto chose it.
+ */
+function nameSource(label: string): void {
+  $('model-pill-label').textContent = label;
+  modelBtn().setAttribute('aria-label', `Source: ${label}`);
+}
+
+/** The model of the pin's own value at the cursor: Auto hands over from one to the next along the time bar. */
+function pinModel(): ModelId | null {
+  const t = S.cursor.time?.getTime();
+  const at = t === undefined ? undefined : S.series?.segments?.find((x) => x.from.getTime() <= t && t <= x.to.getTime());
+  return at && at.model in REGISTRY ? (at.model as ModelId) : null;
+}
+
 export function renderRunAge() {
   if (S.active.frames) {
     // Radar: the newest frame's age (stale past 30 minutes), or why there is none.
@@ -142,7 +184,6 @@ export function renderRunAge() {
     el.dataset.stale = String(!newest || radarOffline() || Date.now() - newest.getTime() > 30 * 60_000);
     return;
   } else if (S.active.id === 'avalanche') {
-    $('model-pill-label').textContent = autoOn('avalanche') ? 'Auto' : AVALANCHE_SOURCES[0]!.short;
     if (!S.pin?.get()) return;
     // Avalanche: the pin's bulletin and its age, not a model run.
     const pinNow = S.pin!.get()!;
@@ -154,21 +195,20 @@ export function renderRunAge() {
   }
   if (S.active.mapOnly) {
     // The Map layer: how old the map shown is. It comes with the app, so there is no next update.
-    $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
+    nameSource(mapSource().short);
     $('run-age').textContent = mapAgeLine();
     $('run-age').dataset.stale = 'false';
     return;
   }
   if (S.active === sun) {
     const a = S.sun.ageLine();
-    $('model-pill-label').textContent = autoOn(sun.id) ? 'Auto' : 'GFS';
     $('run-age').textContent = a.text;
     $('run-age').dataset.stale = String(a.stale);
     return;
   }
   if (S.active.id === airQuality.id) {
     const a = S.air.ageLine();
-    $('model-pill-label').textContent = autoOn(airQuality.id) ? 'Auto' : S.air.short();
+    nameSource(S.air.short());
     $('run-age').textContent = a.text;
     $('run-age').dataset.stale = String(a.stale);
     return;
@@ -197,11 +237,12 @@ export function renderRunAge() {
   // Stale is shown, never hidden: a run over 12 h old turns the warning colour.
   el.dataset.stale = String(runAgeHours(r.referenceTime, new Date()) >= 12 || missing.length > 0);
   const name = seg ? label(seg.model) : modelForMapModel(r.model)?.label ?? r.model;
-  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO ? 'Auto' : REGISTRY[choiceOf(S.active.id) as ModelId]?.label ?? name;
+  const inUse = pinModel();
+  nameSource(REGISTRY[choiceOf(S.active.id) as ModelId]?.label ?? (inUse ? label(inUse) : name));
   // For tests: the screen's chain (Auto by area), and the top bar's words on where the sources are.
   document.body.dataset.viewChain = S.viewChain.join(',');
   document.body.dataset.placeNote = note;
-  // The model under the cursor, for tests (Auto does not name it on screen), and the run the age is of.
+  // The model under the cursor, for tests, and the run the age is of.
   document.body.dataset.modelInView = String(seg?.model ?? r.model);
   document.body.dataset.ageRun = `${seg?.model ?? r.model}@${r.referenceTime.toISOString()}`;
 }
@@ -284,8 +325,9 @@ cloudsThumb.innerHTML = icons.cloudThrough;
 document.querySelector<HTMLElement>('.thumbs')!.prepend(cloudsThumb);
 cloudsThumb.addEventListener('click', () => app.setLayerSetting(clouds, 'through', app.settingsFor(clouds).through !== true));
 syncCloudsThumb();
-// The Layers window: grows from the layer pill; built layers only. The layers of the map
-// alone (Routes) are the Find and Trips tabs.
+// The Layers window: grows from the layer pill; built layers only. A layer with a card of
+// its own (Routes) is the Find and Trips tabs.
+$('scale-strip').addEventListener('click', () => openLegend($('map-legend').hasAttribute('hidden')));
 const layerBtn = $('layer-button');
 // A sideways swipe over the pill goes to the next layer of the Layers window, or the one before; the row goes round.
 const SWIPE_PX = 36;
@@ -302,7 +344,7 @@ window.addEventListener('pointerup', (e) => {
   // The tap that ends a swipe is not a tap on the pill. One that never comes must not swallow the next.
   swiped = true;
   setTimeout(() => { swiped = false; }, 50);
-  const row = S.layers.filter((l) => !l.mapOnly), at = row.indexOf(S.active), step = dx < 0 ? 1 : -1;
+  const row = S.layers.filter((l) => !l.ownCard), at = row.indexOf(S.active), step = dx < 0 ? 1 : -1;
   if (at < 0) return;
   closePanel();
   app.setActive(row[(at + step + row.length) % row.length]!);
@@ -318,14 +360,13 @@ layerBtn.addEventListener('click', (e) => {
   if (isOpenFrom(layerBtn)) { closePanel(); return; }
   app.warmLayers();
   const shape = layerBtn.closest<HTMLElement>('.topbar-main') ?? layerBtn;
-  const alerts = alertsSummary();
   openPanel({
     origin: layerBtn,
     shape,
     title: 'Layers',
     caption: '',
-    body: layerMenuBody(S.layers.filter((l) => !l.mapOnly), S.active.id, (l) => { closePanel(); app.setActive(l); }, [
-      { id: 'open-notices', icon: icons.bell, title: 'Alerts and notices', note: alerts.text, count: alerts.count ? String(alerts.count) : '', onPick: () => openNotices(layerBtn, shape) },
+    body: layerMenuBody(S.layers.filter((l) => !l.ownCard), S.active.id, (l) => { closePanel(); app.setActive(l); }, [
+      { id: 'open-map-options', icon: icons.options, title: 'Map options', note: 'Trails, peaks, stations, cameras, light and more', onPick: () => openMapOptions(layerBtn, shape) },
       { id: 'open-settings', icon: icons.gear, title: 'Settings', note: 'Units, time, light or dark, saved data', onPick: () => S.settings.open(layerBtn, shape) },
     ]),
   });

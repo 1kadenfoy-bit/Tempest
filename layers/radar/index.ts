@@ -119,10 +119,10 @@ export function radarDetails(ctx: DetailContext): Card[] {
   const point = r && typeof r.point === 'object' ? r.point : null;
   // Round 5 (Kaden, Dec 15 2026): what the frame shows and how old it is moved up beside the big word.
   const cards: Card[] = [];
-  if (point?.covered === false) cards.push({ kind: 'status', icon: 'info', text: 'The pin is outside radar range', note: 'Grey areas on the map are beyond the radars’ reach: no radar there is not the same as dry.' });
+  if (point?.covered === false) cards.push({ kind: 'status', icon: 'info', text: 'The pin is outside radar range', note: 'Grey on the map: no radar there' });
   cards.push({
     kind: 'status', icon: 'info', text: 'Radar can miss mountain weather',
-    note: 'Beams pass over deep valleys and are blocked by ridges, so “nothing seen” is not proof of dry weather, and low snow can be missed. The grey veil shows only where the radars’ range ends.',
+    note: 'Ridges block its beams, so an empty map is not proof of dry weather',
   });
   return cards;
 }
@@ -159,7 +159,6 @@ export function radarBars(pin: PinData, start: Date, end: Date, shown: RadarShow
   if (!bins.length) return null;
   return {
     bins, min: 0, max: Math.max(1, ...bins.map((x) => (Number.isFinite(x.hi) ? x.hi : 0))) * 1.05,
-    empty: 'Nothing seen through this window',
     caption: `Each bar: one radar frame (${STEP_MIN} min) · ${snow ? 'cm/h' : 'mm/h'} · colour = type`,
   };
 }
@@ -202,6 +201,11 @@ export function radarLayer(shownNow: () => RadarShown): LayerSlots {
     saveNeeds: [],
     chartLabel: 'Radar frames from the last 3 hours. Drag to move through them.',
     legend: (doc) => radarLegend(doc, shownNow()),
+    scale: () => {
+      const shown = shownNow();
+      const [low, high] = (shown === 'snow' ? formatSnowRateRange(0.1, 6) : formatRateRange(0.1, 6)).split(' to ') as [string, string];
+      return { bars: PRECIP_TYPES.filter((t) => shown === 'type' || t === shown).map(precipGradient), low, high };
+    },
     bars: (pin, start, end) => radarBars(pin, start, end, shownNow()),
     readout: (pin) => radarReadout(pin),
     summary: (pin) => radarSummary(pin),

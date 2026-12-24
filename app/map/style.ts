@@ -186,15 +186,9 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     zoneFeather('feather_zone_alpine', 'alpine', 'alpine'),
     fill('terrain_over', overNatural),
     feather('feather_osm', 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', overNatural.flatMap((c) => TERRAIN[c].kinds)]], kindColourExpression(overNatural, theme)),
-    // Glaciers outside BC: OpenStreetMap's outlines, from zoom 7 (the land cover draws them further out, faded by 8); none inside BC (app/map/osm-glaciers.ts).
-    { id: 'glaciers-osm', type: 'fill', source: OSM_GLACIERS_SOURCE, 'source-layer': 'landuse', minzoom: OSM_GLACIERS_MINZOOM, filter: ['==', ['get', 'kind'], 'glacier'], paint: { 'fill-color': tint('ice', theme, ground) } } as LayerSpecification,
-    // Glaciers: the BC government's outlines (tile layer 'glaciers'), a clean rounded edge, under the built-up land.
-    { id: 'glaciers-fill', type: 'fill', source: ZONES_SOURCE, 'source-layer': 'glaciers', paint: { 'fill-color': tint('ice', theme, ground), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 8, 1] } } as LayerSpecification,
-    // The snow on the ground goes in here, under the cliffs (app/map/snow.ts).
-    cliffs,
     treeLayer(L.trees[0], ZONES_SOURCE, 'zones', ['==', ['get', 'z'], 'forest'], theme),
     treeLayer(L.trees[1], 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme),
-    // Towns, over the woods and the snow: streets are cleared, and the trees stop at the edge of town.
+    // Towns, over the woods: the trees stop at the edge of town.
     { id: 'town_ground', type: 'fill', source: TOWN_GROUND_SOURCE, 'source-layer': 'landcover', paint: { 'fill-color': TOWN[theme].ground, 'fill-opacity': opacity } } as LayerSpecification,
     feather('feather_town', TOWN_GROUND_SOURCE, 'landcover', true, TOWN[theme].ground),
     // The blocks of a town, grown across the streets between them.
@@ -203,7 +197,14 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     { id: 'town_yards', type: 'line', source: 'protomaps', 'source-layer': 'buildings', minzoom: 13, layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN[theme].ground, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 13, (YARDS_M / 50) * 8, 20, (YARDS_M / 50) * 1024] } } as LayerSpecification,
     { ...fill('terrain_urban', ['urban']), paint: { 'fill-color': townExpression(theme, false) as never, 'fill-opacity': opacity } } as LayerSpecification,
     { id: 'town_land', type: 'fill', source: TOWN_SOURCE, 'source-layer': 'landuse', minzoom: TOWN_MINZOOM, paint: { 'fill-color': townExpression(theme, true) as never, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], TOWN_MINZOOM, 0, TOWN_MINZOOM + 0.5, 1] } } as LayerSpecification,
-    treeLayer(L.trees[2], TOWN_SOURCE, 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme));
+    treeLayer(L.trees[2], TOWN_SOURCE, 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme),
+    // The landscapes' ground goes in here (app/map/landscape.ts): over the flat colours of country and town alike.
+    // Glaciers outside BC: OpenStreetMap's outlines, from zoom 7 (the land cover draws them further out, faded by 8); none inside BC (app/map/osm-glaciers.ts).
+    { id: 'glaciers-osm', type: 'fill', source: OSM_GLACIERS_SOURCE, 'source-layer': 'landuse', minzoom: OSM_GLACIERS_MINZOOM, filter: ['==', ['get', 'kind'], 'glacier'], paint: { 'fill-color': tint('ice', theme, ground) } } as LayerSpecification,
+    // Glaciers: the BC government's outlines (tile layer 'glaciers'), a clean rounded edge.
+    { id: 'glaciers-fill', type: 'fill', source: ZONES_SOURCE, 'source-layer': 'glaciers', paint: { 'fill-color': tint('ice', theme, ground), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 8, 1] } } as LayerSpecification,
+    // The snow on the ground goes in here, under the cliffs (app/map/snow.ts).
+    cliffs);
   // Footprints in full, not half see-through.
   for (const l of all) if (l.id === 'buildings' && l.type === 'fill') l.paint = { ...l.paint, 'fill-opacity': 1 };
   // Water: ripples, sparkles and foam over its fill (app/map/water.ts).

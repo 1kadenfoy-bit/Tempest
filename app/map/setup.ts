@@ -14,6 +14,7 @@ import { groundCover } from './landscape';
 import { viewOf, type Spot } from '../../core/geo/route-view';
 import { refreshBloom, setupBloom } from './bloom';
 import { showShape, startDrawing } from './draw-shape';
+import { mapTheme } from './map-theme';
 import { applyBaseTheme, topoStyle } from './style';
 import { setMapLayer } from './map-layer';
 import { applyTerrainTheme } from './terrain';
@@ -45,7 +46,7 @@ export function createMap(): MapLibreMap {
   const map = new maplibregl.Map({
   container: 'map',
   // MapLibre's globe (app/map/globe.ts; ?flat for the flat map).
-  style: { ...topoStyle(S.basemap.source, S.settings.theme()), ...globeProjection() },
+  style: { ...topoStyle(S.basemap.source, mapTheme()), ...globeProjection() },
   center: S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
   zoom: startZoom(),
   pitch: threeDHere() ? leanAt(startZoom()) : 0,
@@ -183,11 +184,15 @@ $('place-line').addEventListener('click', () => {
   const p = S.pin.get();
   if (p) S.map.easeTo({ center: [p.lng, p.lat], duration: 500 });
 });
-// Map panel
-$('map-layers').addEventListener('click', () => {
-  if (isOpenFrom($('map-layers'))) { closePanel(); return; }
+// The map options' own button is on Find and a trip's page; on the Map tab they open from the Layers window.
+$('map-layers').addEventListener('click', () => { if (isOpenFrom($('map-layers'))) closePanel(); else openMapOptions($('map-layers')); });
+}
+
+/** The map options, from the button given; `shape` is what the window grows from when that is bigger. */
+export function openMapOptions(origin: HTMLElement, shape?: HTMLElement): void {
   openPanel({
-    origin: $('map-layers'),
+    origin,
+    ...(shape ? { shape } : {}),
     title: 'Map options',
     caption: '',
     body: mapPanelBody({
@@ -212,5 +217,4 @@ $('map-layers').addEventListener('click', () => {
       list: () => openSavedList(),
     }, !!S.run && !S.usingSaved)),
   });
-});
 }

@@ -74,6 +74,19 @@ export function hash(a: number, b: number, c: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/** Smooth noise, 0 to 1. */
+export function patch(x: number, y: number): number {
+  const i = Math.floor(x), j = Math.floor(y), u = (x - i) ** 2 * (3 - 2 * (x - i)), v = (y - j) ** 2 * (3 - 2 * (y - j));
+  return (hash(i, j, 3) * (1 - u) + hash(i + 1, j, 3) * u) * (1 - v) + (hash(i, j + 1, 3) * (1 - u) + hash(i + 1, j + 1, 3) * u) * v;
+}
+/**
+ * One forest gives way to the next over a few hundred metres of height, never along a contour (Kaden, Dec 24 2026):
+ * the border wanders up and down by this much from slope to slope, and the trees of both sides mix this far across it (m).
+ */
+export const WANDER_M = 150, MIX_M = 170;
+/** How much higher or lower than usual the borders lie at a place (m). */
+export const wander = (lon: number, lat: number) => (patch(lon / 0.009, lat / 0.006) + patch(lon / 0.0035, lat / 0.0023) - 1) * WANDER_M;
+
 /** What is small: bushes, grass, flowers, ferns, rocks, bales. Seen only from close by. */
 export function smallOf(region: number, cover: number, band: number, season: Season, crop: number): readonly Some[] {
   const summer = season === 'summer', winter = season === 'winter', grass = winter ? 0.35 : 1;
@@ -171,8 +184,9 @@ export function plantsIn(a: PlantsAsk): TreeTile {
         if (left < 0) region = k;
       }
       if (!region) continue;
-      const height = cell(a.heights, a.heightsSide, u, v);
-      const crop = cover === COVER.crops ? cropAt(a.lonLat[0] + u * a.lonLat[2], a.lonLat[1] - v * a.lonLat[3]) : 0;
+      const lon = a.lonLat[0] + u * a.lonLat[2], lat = a.lonLat[1] - v * a.lonLat[3];
+      const height = cell(a.heights, a.heightsSide, u, v) + wander(lon, lat) + (rx + ry) * MIX_M;
+      const crop = cover === COVER.crops ? cropAt(lon, lat) : 0;
       const c = choose(region, cover, bandAt(height, a.treeline), crop);
       let pick = which * most, i = 0;
       if (pick >= c.sum) continue;

@@ -327,7 +327,7 @@ export async function runTour(run: Runner): Promise<void> {
   await run.step('Panels', 'BC', async (r) => {
     const taps: Record<string, unknown>[] = [];
     rec.start();
-    for (const id of ['layer-button', 'model-pill', 'map-layers', 'search-button', 'window-button']) {
+    for (const id of ['layer-button', 'model-pill', 'search-button', 'window-button']) {
       const open = await tap(document.getElementById(id));
       await sleep(700);
       const close = await tap(document.querySelector<HTMLElement>('.panel .panel-close'));

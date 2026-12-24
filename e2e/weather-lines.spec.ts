@@ -1,6 +1,6 @@
 // Area: weather
 import type { Page } from '@playwright/test';
-import { expect, openFind, pickLayer, test } from './fixtures';
+import { expect, openFind, pickLayer, test, openMapOptions } from './fixtures';
 import { HOME, YOU, jump, settled } from './readings';
 
 // The freezing line and the rain/snow line (Kaden, Dec 22 2026; Weather rule 20):
@@ -72,7 +72,7 @@ test('the freezing and rain/snow lines show on every layer', async ({ page }) =>
     await both(name);
   }
   // Off again: gone at once.
-  await page.click('#map-layers');
+  await openMapOptions(page);
   for (const id of ['freezingLine', 'snowLine']) await page.locator(`.toggle-tile[data-feature="${id}"]`).click();
   await expect.poll(async () => (await line(page, 'freezing-line')).length + (await line(page, 'snow-line')).length).toBe(0);
 });

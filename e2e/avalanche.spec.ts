@@ -98,9 +98,9 @@ test('avalanche: regions coloured as issued, region forecast, report with photos
   expect(await regionValue(page, -123.08, 49.6)).toBe(expected);
   await expect(page.locator('#legend-row')).toContainText('Early season');
   await expect(page.locator('#run-age')).toContainText(/^Issued /);
-  // The source button says Auto; its menu has Auto first, then Avalanche Canada
-  // (Auto in every source menu: Kaden's interface rule, Nov 21).
-  await expect(page.locator('#model-pill')).toHaveText('Auto');
+  // The source button names the source Auto uses (Kaden, Dec 24 2026: the card should say its source); its menu has
+  // Auto first, then Avalanche Canada (Auto in every source menu: Kaden's interface rule, Nov 21).
+  await expect(page.locator('#model-pill')).toHaveText('Avalanche Canada');
   await page.locator('#model-pill').click();
   const sources = page.getByRole('dialog', { name: 'Source' });
   await expect(sources.locator('.model-name')).toHaveText(['Auto', 'Avalanche Canada']);

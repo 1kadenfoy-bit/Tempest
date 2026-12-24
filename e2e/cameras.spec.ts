@@ -1,6 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page, reportDir } from './fixtures';
+import { expect, test, type BrowserContext, type Page, reportDir, openMapOptions } from './fixtures';
 
 // The cameras overlay (Kaden, Dec 22, 2026: "add camera to the map overlays").
 // The list is rows of the province's own, saved that day; the pictures are a
@@ -59,7 +59,7 @@ test('cameras: switch on, a marker per place, tap one for its pictures', async (
   // Off until switched on, and nothing asked.
   await expect(page.locator('.camera-marker')).toHaveCount(0);
   expect(asked).toEqual([]);
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const sw = page.getByRole('dialog', { name: 'Map' }).getByRole('button', { name: 'Cameras' });
   await expect(sw).toHaveAttribute('aria-pressed', 'false');
   await sw.click();
@@ -206,7 +206,7 @@ test('cameras offline: the markers go and the switch needs a connection', async 
   await page.screenshot({ path: `${SHOTS}/map-light.png` });
   await context.setOffline(true);
   await expect(page.locator('.camera-marker')).toHaveCount(0);
-  await page.click('#map-layers');
+  await openMapOptions(page);
   await expect(page.getByRole('dialog', { name: 'Map' }).getByRole('button', { name: 'Cameras' })).toBeDisabled();
   await context.setOffline(false);
 });

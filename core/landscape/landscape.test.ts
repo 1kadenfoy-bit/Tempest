@@ -60,9 +60,18 @@ describe('what stands on the ground', () => {
     expect(Object.keys(counts(ask(DRY, COVER.needle)))).toContain('pine');
     expect(Object.keys(counts(ask(NORTH, COVER.needle)))).toContain('spruce');
     expect(Object.keys(counts(ask(LEAFY, COVER.leaf))).sort()).toEqual(['birch', 'leafy']);
-    expect(Object.keys(counts(ask(MOUNTAINS, COVER.needle, { heights: new Float32Array(4).fill(2100), treeline: 2200, larches: true }))).sort()).toEqual(['fir', 'larch', 'windswept']);
+    // Clear of the mixed border below it (Kaden, Dec 24 2026: "The boundary between regions should be a bit more natural").
+    expect(Object.keys(counts(ask(MOUNTAINS, COVER.needle, { heights: new Float32Array(4).fill(2400), treeline: 2200, larches: true }))).sort()).toEqual(['fir', 'larch', 'windswept']);
     expect(counts(ask(ARCTIC, COVER.grassTundra))).toEqual({});
     expect(counts(ask(ARCTIC, COVER.grassTundra, { small: true, metres: 780 })).cotton).toBeGreaterThan(100);
+  });
+
+  it('changes with height a little at a time, not along a contour', () => {
+    // At the very height the last trees begin, both forests stand; well under it, only the lower one does.
+    const small = (h: number) => counts(ask(MOUNTAINS, COVER.needle, { heights: new Float32Array(4).fill(h), treeline: 2200 }));
+    expect(small(1900).windswept).toBeGreaterThan(0);
+    expect(small(1900).spruce).toBeGreaterThan(0);
+    expect(small(1200).windswept).toBeUndefined();
   });
 
   it('stands neither in water, ice nor towns, nor where the map has a road', () => {

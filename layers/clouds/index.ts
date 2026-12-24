@@ -5,7 +5,7 @@
 // provider. The map's drawing is render/effects/cloud-volume-layer.ts.
 import { CLOUD_COLORS, coverAtHeight, decksOf, FORM, skyWord, split, type Deck } from '../../core/clouds/clouds';
 import { cloudState, hoursInCloud, pinSkies, skyIndexAt, type PinSky } from '../../core/clouds/state';
-import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import { stretches } from '../../core/routes/along';
 import type { RouteInUse } from '../../core/routes/weather';
 import { timeBins } from '../../core/time/bins';
 import { formatDistance, formatElevation, formatElevationNumber, formatPercent, formatTimeRange } from '../../core/units/format';
@@ -93,7 +93,7 @@ function bars(start: Date, end: Date, binHours: number): Bars | null {
   });
   if (!bins.length) return null;
   return {
-    bins, min: 0, max: 1, stripColor: inCloud, empty: 'Clear through this window',
+    bins, min: 0, max: 1, stripColor: inCloud,
     key: [{ color: low, text: 'Low' }, { color: mid, text: 'Middle' }, { color: high, text: 'High' }, { color: inCloud, text: 'Pin in cloud', strip: true }],
     caption: `Each bar: ${binHours} h, % of the sky covered, split by height`,
   };
@@ -180,7 +180,7 @@ function inView(): string | null {
 
 function footer(): string[] {
   const s = cloudState();
-  return [...(s.source ? [`Clouds: worked out from ${s.source.label}’s humidity by height · ${s.source.gridKm} km cells`] : []), 'Single clouds’ outlines are a pattern, not a forecast'];
+  return [...(s.source ? [`Clouds from ${s.source.label}’s humidity by height · ${s.source.gridKm} km`] : []), 'Single clouds’ outlines are a pattern, not a forecast'];
 }
 
 /** Along the route: the lowest cloud above the walker, and where the walker is inside it. */
@@ -197,14 +197,14 @@ function along(route: RouteInUse): AlongChart | null {
     const within = all.filter((d, k) => d[0] && d[0].base <= x.points[k]!.e + 1 && d[0].cover >= 0.5).length;
     inside += within; n += all.length;
     const cover = all.length ? Math.max(...all.map((d) => 1 - d.reduce((c, y) => c * (1 - y.cover), 1))) : NaN;
-    const color = within * 2 > all.length ? CLOUD_COLORS.inCloud : CLOUD_COLORS.mid;
-    return { from: x.from, to: x.to, lo: 0, hi: cover, label: Number.isFinite(cover) ? String(Math.round(cover * 100)) : '', colorLo: color, colorHi: color };
+    const color = within * 2 > all.length ? CLOUD_COLORS.inCloud : cover >= 0.05 ? CLOUD_COLORS.mid : undefined;
+    return { from: x.from, to: x.to, label: Number.isFinite(cover) ? String(Math.round(cover * 100)) : '', color };
   });
   if (!n) return null;
   return {
     value: inside ? `In cloud for ${formatPercent((inside / n) * 100)} of the route` : 'Below or between the clouds',
-    bars, min: 0, max: 1.05,
-    caption: `Each bar: % of the sky covered above you on ${ALONG_BIN_M} m of the route when you are there · yellow = you are in cloud`,
+    bars,
+    caption: '% of the sky covered when you are there · yellow = you are in cloud',
   };
 }
 
@@ -220,6 +220,7 @@ export const clouds: LayerSlots = {
   onlineOnly: true,
   chartLabel: 'Share of the sky covered by cloud at the pin, in bars split into low, middle and high cloud, with the hours the pin is in cloud marked under them. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [`linear-gradient(90deg, ${CLOUD_COLORS.high}, ${CLOUD_COLORS.low})`], low: 'Thin', high: 'Thick' }),
   readout: () => readout(),
   summary: (_pin, start, _cursor, end) => summary(start, end),
   drawChart: (ctx, w, h) => drawChart(ctx, w, h),

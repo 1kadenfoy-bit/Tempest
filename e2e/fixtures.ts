@@ -48,6 +48,12 @@ export async function openSettings(page: Page) {
   return panel;
 }
 
+/** The map options, from the Layers window (Kaden, Dec 24 2026: "there should be less buttons on the main page"; Find and the trip pages keep their button). */
+export async function openMapOptions(page: Page) {
+  await page.click('#layer-button');
+  await page.click('#open-map-options');
+}
+
 /** The Find tab: the hikes on the map (Kaden, Dec 23 2026: the Routes layer became the Find and Trips tabs). */
 export async function openFind(page: Page) {
   await page.click('#tab-find');

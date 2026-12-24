@@ -143,7 +143,8 @@ test('air quality: a smoky August hour (CAMS, recorded) with the fires burning t
   // Round 5 board, second pass (Kaden, Dec 15 2026): the value is the big number, its model in the source line.
   await expect(page.locator('#hero-value')).toHaveText('84');
   await expect(details.locator('.details-footer')).toContainText('CAMS');
-  await expect(details).toContainText(/wildfires? burning within 50 km (now|on Sun)/);
+  // The cards say it in fewer words (Kaden, Dec 24 2026: "too much text").
+  await expect(details).toContainText(/\d wildfires? within 50 km/);
   await expect(details).toContainText('No AQHI station within 100 km');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/details-aug10.png` });
@@ -190,15 +191,11 @@ test('air quality: ECCC (recorded Nov 18 answer), AQHI as issued, source menu, s
   // AQHI, as issued.
   await page.locator('#sheet-handle').click();
   const details = page.locator('.details');
-  await expect(details).toContainText('AQHI 1 · Low risk, observed at Eastern Fraser Valley');
-  await expect(details).toContainText('ECCC’s value 1.41 · as issued');
-  // The forecast hour under the cursor is 12Z on Nov 18. Its BC clock time comes from the browser's own
-  // time-zone data, as the app's does: "Wed 4 AM" with PST (UTC−8), but "Wed 5 AM" where the data keeps
-  // BC on daylight time after Nov 1, 2026 (tzdata 2026e, this build machine). The test used to hard-wire 4 AM.
-  const at12z = await page.evaluate(() => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Vancouver', weekday: 'short', hour: 'numeric', hour12: true }).format(new Date('2026-11-18T12:00:00Z')).replace(/[\s,]+/g, ' '));
-  await expect(details).toContainText(new RegExp(`Forecast AQHI \\d · \\w+ risk for ${at12z}`));
-  await expect(details).toContainText('No wildfires burning within 50 km now');
-  await expect(page.locator('.footer-lines')).toContainText('ECCC RAQDPS (FireWork) · 10 km cells · 00Z run · 12 h old');
+  // One AQHI card, measured now or else forecast, in fewer words (Kaden, Dec 24 2026: "too much text").
+  await expect(details).toContainText('AQHI 1 · Low risk');
+  await expect(details).toContainText(/ECCC · measured \w{3} [\d:]+ [AP]M, \d+ km away/);
+  await expect(details).toContainText('No wildfires within 50 km');
+  await expect(page.locator('.footer-lines')).toContainText('ECCC RAQDPS (FireWork) · 10 km · 00Z run · 12 h old');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/details-eccc-aqhi.png` });
 

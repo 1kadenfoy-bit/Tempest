@@ -2,7 +2,7 @@
 // buttons, choices, the picture card of a hike, a labelled field.
 import { el } from '../shell/dom';
 import { icons, type IconName } from '../shell/icons';
-import { themeNow } from './slope';
+import { mapTheme } from '../map/map-theme';
 import { pictureOf } from './picture';
 import type { Shape } from '../../core/routes/route';
 import type { HikeCard, PageCalls, ValueTag } from './views';
@@ -54,7 +54,7 @@ export function holds(b: HTMLButtonElement, fn: () => void): HTMLButtonElement {
 /** A hike's mountain with its route on it, `width` by `height` points. */
 export function picture(hike: Pick<HikeCard, 'line'>, width: number, height: number): HTMLElement {
   const box = el('span', 'hike-frame');
-  box.append(pictureOf(hike.line, themeNow(), width, height));
+  box.append(pictureOf(hike.line, mapTheme(), width, height));
   return box;
 }
 

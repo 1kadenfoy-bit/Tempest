@@ -2,8 +2,9 @@
 @import '../fonts/fonts.css';
 
 /* The look of the always-3D mockup (Kaden, Dec 23 2026): a full-screen map; a pill at the top names the
-   layer; one white card floats over the map with a tab bar under it; pulled up, the card is the first of
-   the cards on a page. Colours, type and shapes come from design/tokens.json. */
+   layer; one white card stands at the bottom of the screen with a row of buttons over it (Kaden, Dec 24 2026:
+   "weather card should be at bottom"); pulled up, the card is the first of the cards on a page. Colours,
+   type and shapes come from design/tokens.json. */
 
 :root {
   /* Safe areas from the device. Screenshot tests can set the artboard's
@@ -14,12 +15,16 @@
   --topbar-top: calc(var(--safe-top) + 8px);
   --topbar-h: 56px;
   --sheet-up-top: calc(var(--topbar-top) + var(--topbar-h) + 16px);
-  /* The tab bar, and the room it takes from the bottom of the screen up to the card. */
-  --tabs-h: 62px;
+  /* The row of buttons over the card: Map, Find, Trips, search and locate. */
+  --row-h: 48px;
+  --row-gap: 10px;
+  /* Where the row stands on a page with no card (Trips, Find's list), and the room it takes there. */
   --tabs-bottom: max(calc(var(--safe-bottom) - 12px), 12px);
-  --tabs-space: calc(var(--tabs-bottom) + var(--tabs-h) + 10px);
+  --tabs-space: calc(var(--tabs-bottom) + var(--row-h) + 10px);
+  /* What the card adds at its foot, so its last line clears the phone's home bar. */
+  --card-foot: max(calc(var(--safe-bottom) - 12px), 0px);
   --handle-h: 20px;
-  --sheet-visible: calc(286px + var(--tabs-space));
+  --sheet-visible: calc(290px + var(--card-foot));
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -69,7 +74,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   background: var(--surface); box-shadow: var(--shadow-float);
   display: flex; align-items: center;
 }
-.layer-title { flex: 1 1 0; min-width: 0; height: var(--topbar-h); padding: 0 18px 0 8px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: var(--radius-top-bar); touch-action: pan-y; }
+.layer-title { flex: 1 1 0; min-width: 0; height: var(--topbar-h); padding: 0 8px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: var(--radius-top-bar); touch-action: pan-y; }
 .layer-disc {
   flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; color: var(--on-fill);
@@ -77,6 +82,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .layer-disc svg { width: 24px; height: 24px; }
 .layer-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .layer-name { font: 700 17px var(--font-display); line-height: 20px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-name-line { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.layer-chevron { flex: 0 0 auto; display: flex; color: var(--ink-3); }
 .layer-stack { flex: 0 0 auto; display: flex; color: var(--ink); }
 .model-chevron { display: flex; margin-left: 2px; }
 .run-age { max-width: 100%; font: var(--type-caption); line-height: 17px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -84,69 +91,47 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 body[data-weather='recorded'] #run-age::after { content: ' · recorded'; }
 .run-age[data-preview]::after { content: ' · ' attr(data-preview) ' preview'; }
 
-/* Under the layer pill: what the map's colours mean, and the trip whose line lies under the weather. */
+/* What the map's colours mean (Kaden, Dec 24 2026: the bars "take up space … much more inconspicuous", with "some form
+   of indicator"): a thin strip at the end of the layer pill. A tap opens the whole scale under it. */
+.scale-strip {
+  flex: 0 0 auto; align-self: stretch; min-width: var(--touch-min); padding: 0 18px 0 8px;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+}
+.scale-strip:empty { display: none; }
+.scale-strip:empty + *, .topbar-main:has(.scale-strip:empty) .layer-title { padding-right: 18px; }
+.scale-bar { display: block; width: 76px; height: 5px; border-radius: 3px; }
+.scale-strip[data-bars='3'] { gap: 2px; }
+.scale-strip[data-bars='3'] .scale-bar { height: 4px; border-radius: 2px; }
+.scale-ends { display: flex; justify-content: space-between; margin-top: 1px; font: var(--type-micro); line-height: 13px; color: var(--ink-3); white-space: nowrap; }
+
+/* Under the layer pill: weather alerts at the pin, the whole colour scale while it is asked for, and the trip whose line lies under the weather. */
 .under-pill {
   position: fixed; z-index: 2; left: var(--screen-edge); top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
-  /* Clear of the round buttons on the right. */
-  max-width: calc(100% - 2 * var(--screen-edge) - 66px);
+  /* Clear of the compass on the right. */
+  max-width: calc(100% - 2 * var(--screen-edge) - 56px);
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
 }
-.map-legend {
-  padding: 7px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float);
-  transition: opacity 200ms ease; pointer-events: none;
-}
+.map-legend { padding: 9px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float); transition: opacity 200ms ease; }
 .map-legend:not(:has(.legend-row > :not(:empty))) { display: none; }
-body[data-sheet='up'] .map-legend, body[data-sheet='up'] .trip-chip { opacity: 0; pointer-events: none; }
-body[data-sheet-dragging] .map-legend { opacity: var(--thumbs-fade, 1); transition: none; }
+body[data-sheet='up'] .under-pill { opacity: 0; }
+body[data-sheet='up'] .under-pill > * { pointer-events: none; }
+body[data-sheet-dragging] .under-pill { opacity: var(--thumbs-fade, 1); }
 .legend-row { display: flex; flex-direction: column; gap: 6px; }
-
-/* Down the right side, under the compass: the zoom-out button, the bell while there is something to say,
-   and the height tag on its ruler with what room is left. */
-.map-side {
-  position: fixed; z-index: 2; right: var(--screen-edge);
-  top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
-  bottom: calc(var(--sheet-visible) + 12px + var(--thumb) + 14px);
-  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
-  transition: opacity 200ms ease; pointer-events: none;
-}
-.map-side > * { pointer-events: auto; }
-.height-rail {
-  position: relative; flex: 1 1 0; min-height: 0; max-height: 184px; width: 48px; margin-top: 8px;
-  touch-action: none; cursor: grab;
-}
-.height-rail[data-room='false'] { visibility: hidden; }
-.rail-track { position: absolute; right: 7px; top: 14px; bottom: 14px; width: 8px; border-radius: 4px; background: var(--surface); box-shadow: var(--shadow-float); }
-.rail-track span { position: absolute; left: 0; right: 0; height: 1.5px; margin-top: -0.75px; background: var(--ink-3); }
-/* Both stand on the ruler, whose own ends are 14 px in from the box. */
-.rail-marks { position: absolute; left: 0; right: 0; top: 14px; bottom: 14px; }
-.rail-tag, .rail-zero { position: absolute; transform: translateY(-50%); white-space: nowrap; font: 700 15px var(--font-number); }
-.rail-tag {
-  right: 0; height: 32px; padding: 0 11px; border-radius: 16px; display: flex; align-items: center;
-  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float);
-}
-/* 44 px to the finger. */
-.rail-tag::before { content: ''; position: absolute; inset: -7px -6px; }
-.rail-tag[data-picked='true'] { background: var(--accent-fill); color: var(--on-fill); }
-.rail-zero { right: 22px; height: 24px; padding: 0 9px; border-radius: 12px; line-height: 24px; font-size: 13px; color: var(--ink-2); background: var(--surface); box-shadow: var(--shadow-small); }
-body[data-sheet='up'] .map-side { opacity: 0; pointer-events: none; }
-body[data-sheet='up'] .map-side > * { pointer-events: none; }
-body[data-sheet-dragging] .map-side { opacity: var(--thumbs-fade, 1); transition: none; }
 
 /* ── The pages of the Find and Trips tabs, and a trip's own page (app/routes/routes.css has what is on them). ── */
 .topbar > .find-pill, #find-view, #trip-back { display: none; }
 body[data-page='find'] .topbar > .topbar-main:not(.find-pill), body[data-page='trip'] .topbar-main, body[data-page='draw'] .topbar-main, body[data-page='trips'] .topbar { display: none; }
 body[data-page='find'] .find-pill { display: flex; padding: 0 18px 0 22px; text-align: left; }
 body[data-page='find'] #find-view, body[data-page='trip'] #trip-back { display: flex; }
-/* The compass gives its place to the list button, and hangs under it. */
-body[data-page='find'] #reset-view { position: absolute; right: 4px; top: calc(var(--topbar-h) + 8px); width: 48px; height: 48px; }
-body[data-page='find'][data-sheet='up'] #reset-view { display: none; }
+/* The compass hangs under the pill, only while the map is turned or lies flat. */
+#reset-view { position: absolute; right: 0; top: calc(var(--topbar-h) + 8px); width: 48px; height: 48px; }
+body[data-sheet='up']:not([data-page='trip'], [data-page='trips']) #reset-view { display: none; }
 body[data-page='trip'] .topbar, body[data-page='draw'] .topbar { justify-content: space-between; }
-body[data-page='draw'] #reset-view { margin-left: auto; }
-body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) :is(.map-side, .under-pill, .pin:not(.peak-tag)) { display: none; }
-/* The tab bar stays over a tab's own page, and leaves a drawing the whole screen. */
-body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'][data-sheet] .tabs { opacity: 1; transform: none; pointer-events: auto; }
-body[data-page='draw'] { --tabs-space: var(--bottom-inset); }
-body[data-page='draw'] .tabs { display: none; }
+body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) :is(.under-pill, .pin:not(.peak-tag)) { display: none; }
+/* The row stands at the bottom of a tab's own page, and leaves a drawing its locate button alone. */
+body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'][data-sheet] .tabs { opacity: 1; bottom: var(--tabs-bottom); }
+body[data-page='find'][data-sheet='up'] .tabs > *, body[data-page='trips'][data-sheet] .tabs > * { pointer-events: auto; }
+body[data-page='draw'] :is(.tab-bar, #search-button) { display: none; }
 /* Find's list covers the map up to the top of the screen. */
 body[data-page='find'] .sheet-page { top: calc(-1 * var(--sheet-up-top)); border-radius: 0; }
 body[data-page='find'] .sheet-scroll { padding-bottom: calc(var(--tabs-space) + 16px); }
@@ -179,17 +164,20 @@ body[data-page-at-top='true']:is([data-page='trips'], [data-page='trip'])::after
 .trip-title { display: none; }
 body[data-page='trip'][data-page-at-top='true'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Round buttons on the map */
+/* Round buttons on the map, over the row: a layer's own switches (the clouds, the terrain ratings), and the map options on Find and a trip. */
 .thumbs {
   position: fixed; z-index: 2;
   right: var(--screen-edge);
-  bottom: calc(var(--sheet-visible) + 12px);
+  bottom: calc(var(--sheet-visible) + 2 * var(--row-gap) + var(--row-h));
   display: flex; gap: 10px;
   transition: opacity 200ms ease, bottom 320ms var(--ease);
   /* Only the buttons take taps: the gaps between them belong to the map. */
   pointer-events: none;
 }
 .thumbs > * { pointer-events: auto; }
+.thumbs > .thumb { width: var(--row-h); height: var(--row-h); }
+/* On the Map tab the options are in the Layers window. */
+body:not([data-page='find'], [data-page='trip'], [data-page='draw']) #map-layers { display: none; }
 .thumb {
   flex: 0 0 auto; width: var(--thumb); height: var(--thumb); border-radius: 50%;
   background: var(--surface); box-shadow: var(--shadow-float);
@@ -204,23 +192,25 @@ body[data-sheet='up'] .thumbs > * { pointer-events: none; }
 body[data-sheet-dragging] .thumbs { opacity: var(--thumbs-fade, 1); transition: none; }
 body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
 
-/* ── The tab bar: Map, Find, Trips, and the place search beside it. ── */
+/* ── The row over the card: Map, Find, Trips, and the place search and locate beside them. It rides on the card. ── */
 .tabs {
-  position: fixed; z-index: 3; left: var(--screen-edge); right: var(--screen-edge);
-  bottom: var(--tabs-bottom); height: var(--tabs-h);
-  display: flex; gap: var(--gap-controls);
-  transition: opacity 200ms ease, transform 320ms var(--ease);
+  position: fixed; z-index: 2; left: var(--screen-edge); right: var(--screen-edge);
+  bottom: calc(var(--sheet-visible) + var(--row-gap)); height: var(--row-h);
+  display: flex; justify-content: flex-end; gap: var(--gap-controls);
+  transition: opacity 200ms ease, bottom 320ms var(--ease); pointer-events: none;
 }
-.tab-bar { flex: 1 1 0; min-width: 0; display: flex; padding: 4px; border-radius: calc(var(--tabs-h) / 2); background: var(--surface); box-shadow: var(--shadow-float); }
+.tabs > * { pointer-events: auto; }
+.tab-bar { flex: 0 0 auto; margin-right: auto; display: flex; padding: 4px; border-radius: calc(var(--row-h) / 2); background: var(--surface); box-shadow: var(--shadow-float); }
 .tab {
-  flex: 1 1 0; min-width: 0; border-radius: calc(var(--tabs-h) / 2 - 4px);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font: 600 13px var(--font-body); line-height: 15px; color: var(--ink-2);
+  position: relative; min-width: 62px; padding: 0 12px; border-radius: calc(var(--row-h) / 2 - 4px);
+  display: flex; align-items: center; justify-content: center; font: 600 15px var(--font-body); color: var(--ink-2);
 }
-.tab > span:first-child { display: flex; }
+/* The bar's whole height to the finger. */
+.tab::after { content: ''; position: absolute; inset: -4px 0; }
 .tab[aria-current='page'] { background: var(--ink); color: var(--on-ink); }
-.tabs > .thumb { width: var(--tabs-h); height: var(--tabs-h); }
-body[data-sheet='up'] .tabs { opacity: 0; transform: translateY(calc(var(--tabs-space) + 20px)); pointer-events: none; }
+.tabs > .thumb { width: var(--row-h); height: var(--row-h); }
+body[data-sheet='up'] .tabs { opacity: 0; }
+body[data-sheet='up'] .tabs > * { pointer-events: none; }
 body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: none; }
 
 /* ── Pin and readout ── */
@@ -300,17 +290,25 @@ body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: no
   padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px;
 }
 .sheet-scrubber::before {
-  content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; top: calc(-1 * var(--handle-h));
-  border-radius: var(--radius-sheet-top); background: var(--sheet); box-shadow: var(--shadow-float);
-  transition: top 320ms var(--ease), border-radius 320ms var(--ease);
+  content: ''; position: absolute; z-index: -1; left: calc(-1 * var(--screen-edge)); right: calc(-1 * var(--screen-edge)); top: calc(-1 * var(--handle-h));
+  /* It carries on past the bottom edge, like the page behind it. */
+  bottom: calc(-1 * var(--card-foot) - 120px);
+  border-radius: var(--radius-sheet-top) var(--radius-sheet-top) 0 0; background: var(--sheet); box-shadow: var(--shadow-float);
+  transition: inset 320ms var(--ease), border-radius 320ms var(--ease);
 }
-.sheet[data-state='up'] .sheet-scrubber::before { top: 0; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-card); }
-.sheet[data-dragging='true'] .sheet-scrubber::before { top: calc(var(--handle-h) * (var(--drag-rise, 0) - 1)); transition: none; }
+.sheet[data-state='up'] .sheet-scrubber::before { inset: 0; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-card); }
+/* While a finger pulls it up, the face draws in to the first card of the page. */
+.sheet[data-dragging='true'] .sheet-scrubber::before {
+  --in: min(1, calc(var(--drag-rise, 0) * 4));
+  top: calc(var(--handle-h) * (var(--drag-rise, 0) - 1)); left: calc(var(--screen-edge) * (var(--in) - 1)); right: calc(var(--screen-edge) * (var(--in) - 1));
+  bottom: calc((var(--card-foot) + 120px) * (var(--in) - 1));
+  border-radius: var(--radius-sheet-top) var(--radius-sheet-top) calc(var(--radius-card) * var(--in)) calc(var(--radius-card) * var(--in)); transition: none;
+}
 .sheet[data-state='up'] .sheet-scrubber { padding-top: 16px; padding-bottom: 16px; }
-/* Tucked away: a small pill with the handle, over the tab bar. */
+/* Tucked away: only the handle, on a strip along the bottom of the screen. */
 .sheet[data-state='tucked']:not([data-dragging]) .sheet-scroll { opacity: 0; }
 .sheet[data-state='tucked']:not([data-dragging]) .sheet-scrubber { pointer-events: none; }
-.sheet[data-state='tucked']:not([data-dragging]) .sheet-handle { width: 88px; height: 24px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-float); }
+.sheet[data-state='tucked']:not([data-dragging]) .sheet-handle { width: 100%; height: calc(24px + var(--card-foot) + 120px); padding-top: 10px; align-items: flex-start; border-radius: var(--radius-sheet-top) var(--radius-sheet-top) 0 0; background: var(--sheet); box-shadow: var(--shadow-float); }
 
 /* A layer with its own card (the ownCard trait, Routes) shows it in place of the time bar. */
 .layer-card { display: none; }
@@ -318,6 +316,9 @@ body[data-own-card='true'] .layer-card, body[data-own-card='true'] .layer-card-m
 .layer-card-more { display: none; }
 .sheet:not([data-state='up']):not([data-dragging]) .layer-card-more { visibility: hidden; }
 body[data-own-card='true'] .sheet-scrubber > :not(.layer-card), body[data-own-card='true'] .details { display: none; }
+
+/* The plain map: the pin's place, and nothing about time or weather. */
+body[data-map-only='true'] .sheet-scrubber > :not(.window-row) { display: none; }
 
 /* The card's first row: how much time a bar holds, the model, now and play. */
 .time-row { height: 36px; display: flex; align-items: center; gap: 8px; }
@@ -637,8 +638,8 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card), body[data-own-ca
 .layer-tile[aria-pressed='true'] .layer-tile-icon { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
 .layer-tile-name { max-width: 100%; font: 600 13px var(--font-body); line-height: 16px; }
 
-/* Map attribution, kept clear of the card */
-.maplibregl-ctrl-bottom-left { bottom: var(--sheet-visible); transition: bottom 320ms var(--ease); }
+/* Map attribution, kept clear of the card and the row over it */
+.maplibregl-ctrl-bottom-left { bottom: calc(var(--sheet-visible) + var(--row-gap) + var(--row-h)); transition: bottom 320ms var(--ease); }
 .maplibregl-ctrl-attrib { font-size: 11px; }
 .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--surface); color: var(--ink-2); }
 /* Open, it stops short of the round buttons on its right. */
@@ -663,7 +664,7 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card), body[data-own-ca
 
 /* ── Save for offline: the box on the map ── */
 body[data-save-mode='true'] .topbar,
-body[data-save-mode='true'] .map-legend,
+body[data-save-mode='true'] .under-pill,
 body[data-save-mode='true'] .thumbs,
 body[data-save-mode='true'] .tabs,
 body[data-save-mode='true'] .sheet,
@@ -730,26 +731,27 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
   pointer-events: none;
 }
 
-/* ── Warnings (M9): the button on the map while something is in force or unread, and the Notification Centre.
-   The alert colours are ECCC's own, set per row from the adapter's data. ── */
-.alert-badge { position: relative; color: var(--ink); }
-/* At rest there is nothing on the map; the Layers window opens the Notification Centre. */
+/* ── Warnings (M9): on the map while something is in force or unread (Kaden, Dec 24 2026: "alerts should go on the main
+   page"), and the Notification Centre. The alert colours are ECCC's own, set per row from the adapter's data. ── */
+.alert-badge {
+  position: relative; max-width: 100%; height: var(--touch-min); padding: 0 16px 0 12px; border-radius: 22px;
+  display: flex; align-items: center; gap: 8px; background: var(--surface); box-shadow: var(--shadow-float);
+  color: var(--ink); font: 600 15px var(--font-body); pointer-events: auto;
+}
 .alert-badge:not([data-unread='true'])[data-count='0'], .alert-badge:not([data-unread='true']):not([data-count]) { display: none; }
 /* A bell for the app's own news, the warning triangle in the warning colour while an alert is in force. */
 .alert-icon { display: none; }
-.alert-badge[data-count]:not([data-count='0']) { color: var(--warning); }
+.alert-badge[data-count]:not([data-count='0']) :is(.alert-icon, .alert-count) { color: var(--warning); }
 .alert-badge[data-count]:not([data-count='0']) .alert-icon { display: flex; }
 .alert-badge[data-count]:not([data-count='0']) .alert-bell { display: none; }
 .alert-bell { display: flex; }
+.alert-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-words::first-letter { text-transform: uppercase; }
+.alert-count { flex: 0 0 auto; font: 700 14px var(--font-number); }
 .alert-count:empty { display: none; }
 .alert-none { font: var(--type-secondary); color: var(--ink-2); line-height: 20px; padding: 14px 0; }
-.alert-count {
-  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 10px; background: var(--warning); color: var(--on-ink);
-  font: 700 13px var(--font-number); line-height: 20px; text-align: center;
-}
 .alert-badge[data-unread='true']::after {
-  content: ''; position: absolute; right: 3px; bottom: 3px; width: 12px; height: 12px; border-radius: 50%;
+  content: ''; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%;
   background: var(--accent); border: 2px solid var(--on-fill);
 }
 .alert-list { gap: 0; }
@@ -974,6 +976,10 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-savin
 .sky-key { display: flex; gap: 14px; font: var(--type-caption); color: var(--ink-3); }
 .sky-key-item { display: inline-flex; align-items: center; gap: 6px; }
 .sky-swatch-sun { width: 14px; height: 4px; border-radius: 2px; }
+.shade-rows { display: grid; gap: 6px; margin-top: 4px; }
+.shade-row { display: grid; grid-template-columns: 14px auto 1fr; align-items: center; gap: 8px; font: var(--type-caption); color: var(--ink-2); }
+.shade-chip { width: 14px; }
+.shade-times { text-align: right; color: var(--ink); }
 .sky-swatch-moon { width: 14px; height: 0; border-top: 2px dotted var(--ink); }
 
 /* Danger by elevation, in Avalanche Canada's own colours */

@@ -69,7 +69,7 @@ test('the hike card in Find and the trip page move and scroll from anywhere', as
     await expect(sheet(page)).toHaveAttribute('data-sheet', 'up');
     await page.waitForTimeout(400);
   }
-  for (const part of ['.day-cards', '.look-chips', '.day-chart']) {
+  for (const part of ['.day-cards', '.look-menu', '.day-chart']) {
     await page.locator('.sheet-scroll').evaluate((e) => { e.scrollTop = 0; });
     await page.locator(part).first().evaluate((e) => e.scrollIntoView({ block: 'center' }));
     const dot = await page.locator('.day-chart').getAttribute('aria-valuenow');

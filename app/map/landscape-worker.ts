@@ -5,7 +5,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { landCoverAt } from '../../adapters/nrcan-landcover/landcover';
 import { latOf, lonOf } from '../../core/geo/mercator';
-import { COVER, cropAt, hash, plantsIn } from '../../core/landscape/plants';
+import { COVER, cropAt, MIX_M, patch, plantsIn, wander } from '../../core/landscape/plants';
 import { COAST, DRY, MOUNTAINS, PRAIRIE, readRegions, regionShares, REGIONS, type RegionGrid, type Season } from '../../core/landscape/regions';
 import type { TreeTile } from '../../core/trees/trees';
 
@@ -25,14 +25,14 @@ const regionsFrom = (url: string) => {
   return regions;
 };
 
-/** The land cover on a square grid over a piece, rows from the north. */
-function coverOn(p: Place, side: number): Promise<Uint8Array> {
-  const n = 2 ** p.z, places = new Float64Array(side * side * 2);
+/** The land cover on a square grid over a piece, rows from the north, with `rim` more cells on every side. */
+function coverOn(p: Place, inner: number, rim = 0): Promise<Uint8Array> {
+  const n = 2 ** p.z, side = inner + 2 * rim, places = new Float64Array(side * side * 2);
   for (let j = 0; j < side; j++) {
-    const lat = latOf((p.y + (j + 0.5) / side) / n);
-    for (let i = 0; i < side; i++) { places[(j * side + i) * 2] = lonOf((p.x + (i + 0.5) / side) / n); places[(j * side + i) * 2 + 1] = lat; }
+    const lat = latOf((p.y + (j - rim + 0.5) / inner) / n);
+    for (let i = 0; i < side; i++) { places[(j * side + i) * 2] = lonOf((p.x + (i - rim + 0.5) / inner) / n); places[(j * side + i) * 2 + 1] = lat; }
   }
-  return landCoverAt(places, (EARTH_M * Math.cos((latOf((p.y + 0.5) / n) * Math.PI) / 180)) / n / side);
+  return landCoverAt(places, (EARTH_M * Math.cos((latOf((p.y + 0.5) / n) * Math.PI) / 180)) / n / inner);
 }
 
 const cornersOf = (p: Place, g: RegionGrid) => [0, 1, 2, 3].map((k) => {
@@ -96,31 +96,57 @@ const DRY_BELOW_M = 1000;
 
 /** Patches across the whole map: some 170 m each here. */
 const PATCHES = 150_000;
-/** Smooth noise, 0 to 1. */
-function patch(x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), u = (x - i) ** 2 * (3 - 2 * (x - i)), v = (y - j) ** 2 * (3 - 2 * (y - j));
-  return (hash(i, j, 3) * (1 - u) + hash(i + 1, j, 3) * u) * (1 - v) + (hash(i, j + 1, 3) * (1 - u) + hash(i + 1, j + 1, 3) * u) * v;
+/** How far around a place its houses and streets are counted (m): one farmyard is grass, the middle of a city is not. */
+const TOWN_M = 220;
+/** At most this much of a town's ground is paved: lawns and yards show everywhere. */
+const PAVED = 0.75;
+/** How built up each cell is, 0 to 1: the share of town within `rim` cells of it. */
+function builtUp(cover: Uint8Array, side: number, rim: number): Float32Array | null {
+  if (!cover.includes(COVER.town)) return null;
+  const wide = side + 2 * rim, sums = new Uint32Array((wide + 1) ** 2), out = new Float32Array(side * side), span = 2 * rim + 1;
+  for (let j = 0; j < wide; j++) for (let i = 0, row = 0; i < wide; i++) {
+    row += cover[j * wide + i] === COVER.town ? 1 : 0;
+    sums[(j + 1) * (wide + 1) + i + 1] = sums[j * (wide + 1) + i + 1]! + row;
+  }
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    const a = j * (wide + 1) + i, b = (j + span) * (wide + 1) + i;
+    out[j * side + i] = (sums[b + span]! - sums[b]! - sums[a + span]! + sums[a]!) / span ** 2;
+  }
+  return out;
+}
+
+/** No lake lies on ground steeper than this: there the land cover took a cliff's shadow for water. */
+const LAKE_SLOPE = 0.15;
+function steepAt(a: Place, u: number, v: number, metres: number): boolean {
+  const { heights: h, heightsSide: n } = a;
+  if (!h) return false;
+  const i = Math.min(n - 2, Math.max(1, Math.floor(u * n))), j = Math.min(n - 2, Math.max(1, Math.floor(v * n))), k = j * n + i;
+  return Math.hypot(h[k + 1]! - h[k - 1]!, h[k + n]! - h[k - n]!) > (LAKE_SLOPE * 2 * metres) / n;
 }
 
 async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<Uint8ClampedArray> {
-  const { side, palette } = a;
-  const [g, cover] = await Promise.all([regionsFrom(a.regions), coverOn(a, side)]);
-  const corners = cornersOf(a, g), n = 2 ** a.z, out = new Uint8ClampedArray(side * side * 4), share = new Float32Array(REGIONS);
+  const { side, palette } = a, n = 2 ** a.z, metres = (EARTH_M * Math.cos((latOf((a.y + 0.5) / n) * Math.PI) / 180)) / n / side;
+  const rim = Math.max(1, Math.round(TOWN_M / metres)), wide = side + 2 * rim;
+  const [g, cover] = await Promise.all([regionsFrom(a.regions), coverOn(a, side, rim)]);
+  const corners = cornersOf(a, g), town = builtUp(cover, side, rim), out = new Uint8ClampedArray(side * side * 4), share = new Float32Array(REGIONS);
   for (let j = 0; j < side; j++) {
     const v = (j + 0.5) / side, lat = latOf((a.y + v) / n);
     for (let i = 0; i < side; i++) {
-      const k = j * side + i, c = cover[k]!;
-      if (!c) continue;
+      const k = j * side + i, seen = cover[(j + rim) * wide + i + rim]!;
+      if (!seen) continue;
+      const c = seen === COVER.water && steepAt(a, i / side, j / side, metres * side) ? COVER.bare : seen;
       const u = (i + 0.5) / side, height = a.heights ? a.heights[Math.floor(v * a.heightsSide) * a.heightsSide + Math.floor(u * a.heightsSide)]! : 0;
       for (let r = 1; r < REGIONS; r++) share[r] = (corners[0]![r]! * (1 - u) + corners[1]![r]! * u) * (1 - v) + (corners[2]![r]! * (1 - u) + corners[3]![r]! * u) * v;
-      if (height > DRY_BELOW_M) { share[MOUNTAINS]! += share[DRY]!; share[DRY] = 0; }
+      // As the plants do, the ground changes gradually with height, its borders wandering.
+      const here = height + wander(lonOf((a.x + u) / n), lat), up = share[DRY]! * Math.min(1, Math.max(0, (here - DRY_BELOW_M) / (2 * MIX_M) + 0.5));
+      share[MOUNTAINS]! += up; share[DRY]! -= up;
       let red = 0, green = 0, blue = 0, sum = 0;
       for (let r = 1; r < REGIONS; r++) {
         const s = share[r]!;
         if (s <= 0) continue;
         const at = (r * a.slots + (c === COVER.crops && r === PRAIRIE ? a.cropSlot + cropAt(lonOf((a.x + u) / n), lat) : c)) * 3;
         // Near the treeline the meadows show between the trees.
-        const open = c === COVER.needle && (r === MOUNTAINS || r === COAST) ? 0.5 * Math.min(1, Math.max(0, (height - a.treeline + 400) / 300)) : 0, also = (r * a.slots + COVER.grass) * 3;
+        const open = c === COVER.needle && (r === MOUNTAINS || r === COAST) ? 0.5 * Math.min(1, Math.max(0, (here - a.treeline + 500) / 500)) : c === COVER.town ? 1 - PAVED * Math.min(1, town![k]! * 1.2) : 0, also = (r * a.slots + COVER.grass) * 3;
         const mixed = (q: number) => palette[at + q]! * (1 - open) + palette[also + q]! * open;
         red += s * mixed(0); green += s * mixed(1); blue += s * mixed(2); sum += s;
       }

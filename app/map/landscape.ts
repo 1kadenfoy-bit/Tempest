@@ -19,6 +19,7 @@ import { tileHeights, type Heights } from './elevation';
 import { CROP_SLOT, groundPalette, SLOTS } from './landscape-colours';
 import type { LandscapeAnswer, LandscapeAsk } from './landscape-worker';
 import { L } from './layer-ids';
+import { mapTheme } from './map-theme';
 import { maplibregl } from './maplibre';
 import { lookNow, onSeason } from './season';
 import { threeDHere } from './three-d';
@@ -84,7 +85,7 @@ export async function plantsOver(z: number, x: number, y: number, o: { small: bo
 const PROTOCOL = 'tempest-land', SOURCE = 'landscape';
 /** The pieces made: 100 m to 25 m a pixel here, as fine as the land cover is. */
 const FROM_ZOOM = 9, MAX_ZOOM = 12, TILE_PX = 256;
-const FULL = 0.95;
+const FULL = 1;
 const SETTLE_MS = 300, AGAIN_MS = 30_000;
 
 class GroundCover {
@@ -94,7 +95,7 @@ class GroundCover {
   private said = '';
   private timer = 0;
   private version = 0;
-  /** When a piece last could not be made: asked for again once the map moves, not at once. */
+  /** When a piece last could not be made: asked for again a while later, not at once. */
   private missed = 0;
 
   attach(map: MapLibreMap): void {
@@ -108,7 +109,7 @@ class GroundCover {
         return { data: await createImageBitmap(new ImageData(a.ground as Uint8ClampedArray<ArrayBuffer>, TILE_PX, TILE_PX)) };
       } catch (err) {
         // Told as an absent piece: the map keeps its own ground there.
-        this.missed ||= Date.now();
+        if (!this.missed) { this.missed = Date.now(); window.setTimeout(() => this.later(), AGAIN_MS + SETTLE_MS); }
         throw Object.assign(err instanceof Error ? err : new Error(String(err)), { status: 404 });
       }
     });
@@ -130,7 +131,7 @@ class GroundCover {
     if (!map || !map.getLayer(L.cliffs)) return;
     if (map.getLayer(L.land)) map.setLayoutProperty(L.land, 'visibility', this.wanted ? 'visible' : 'none');
     if (!this.wanted || map.getZoom() < FROM_ZOOM) return;
-    const theme = S.settings.theme(), palette = groundPalette(theme, lookNow), key = palette.join(), again = this.missed > 0 && Date.now() - this.missed > AGAIN_MS;
+    const theme = mapTheme(), palette = groundPalette(theme, lookNow), key = palette.join(), again = this.missed > 0 && Date.now() - this.missed > AGAIN_MS;
     if (key === this.said && !again) return;
     this.said = key;
     this.missed = 0;

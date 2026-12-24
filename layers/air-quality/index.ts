@@ -7,13 +7,13 @@
 import { PM25_STOPS, aqhiShown, pm25Position } from '../../core/air/pm25';
 import { airIndex, airState, airValue, aqhiForecastAt, type AirState } from '../../core/air/state';
 import { fireTitle, firesNear } from '../../core/air/fires';
-import { formatConcentration, formatCursorTime, formatDateTime, formatDistance, formatTimeRange, formatWhen } from '../../core/units/format';
+import { formatConcentration, formatCursorTime, formatDistance, formatTimeRange, formatWhen } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
 import type { Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { airColor, airGradient } from './fill';
 import type { RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import { spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { method, sources } from './method';
 
@@ -100,13 +100,13 @@ export function bars(start: Date, end: Date, binHours: number): Bars | null {
     const v = b.idx.map((i) => airValue(ser, i)).filter((x): x is number => x !== null);
     if (!v.length) return [];
     const lo = Math.min(...v), hi = Math.max(...v), avg = v.reduce((a, x) => a + x, 0) / v.length;
+    // Under ECCC's lowest step the map draws nothing, and neither does the chart.
+    if (hi < PM25_STOPS[0]!.value) return [{ start: b.start, end: b.end, lo: 0, hi: 0, label: '', colorLo: '', colorHi: '' }];
     return [{ start: b.start, end: b.end, lo, hi, avg, label: formatConcentration(avg, false), colorLo: shade(lo), colorHi: shade(hi) }];
   });
   if (!bins.length) return null;
-  // Under ECCC's lowest step the map draws nothing: the chart says so in words.
-  if (Math.max(...bins.map((b) => b.hi)) < PM25_STOPS[0]!.value) return { bins: [], min: 0, max: 1, empty: `No ${what(airState())} above 1 µg/m³` };
   return {
-    bins, min: 0, max: Math.max(35, ...bins.map((b) => b.hi)) * 1.08, empty: `No ${what(airState())} above 1 µg/m³`,
+    bins, min: 0, max: Math.max(35, ...bins.map((b) => b.hi)) * 1.08,
     caption: `Each bar: lowest to highest ${airState().source?.variable === 'pm2_5_smoke' ? 'smoke' : 'PM2.5'} in ${binHours} h · tick = average`,
   };
 }
@@ -197,50 +197,38 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   }
 }
 
-function aqhiCards(s: AirState, t: Date): Card[] {
+/** One card for the hour shown (Kaden, Dec 24 2026: "there is too many words in this card"): what a station measured now, else what is forecast. */
+function aqhiCards(s: AirState, t: Date, now: Date): Card[] {
   const a = s.aqhi;
-  if (a === 'error') return [{ kind: 'status', icon: 'info', text: 'ECCC’s Air Quality Health Index could not be reached' }];
-  if (a === 'outside') return [{ kind: 'status', icon: 'info', text: 'No Air Quality Health Index here', note: 'ECCC issues the AQHI for places in Canada.' }];
-  if (!a) return [{ kind: 'status', icon: 'info', text: 'Loading the Air Quality Health Index…' }];
-  const cards: Card[] = [];
-  const o = a.observed;
-  if (o) {
-    const sh = aqhiShown(o.value);
-    cards.push({
-      kind: 'status', icon: 'info',
-      text: `AQHI ${sh.text} · ${sh.risk}, observed at ${o.station}`,
-      note: `${o.timeText || formatDateTime(o.time)} · ${formatDistance(o.km, undefined, true)} from the pin · ECCC’s value ${o.value} · as issued`,
-    });
-  } else {
-    cards.push({ kind: 'status', icon: 'info', text: 'No AQHI station within 100 km of the pin', note: 'ECCC measures the AQHI at stations in towns and cities.' });
+  const card = (text: string, note?: string): Card[] => [{ kind: 'status', icon: 'info', text, ...(note ? { note } : {}) }];
+  if (a === 'error') return card('No answer from ECCC’s air quality index');
+  if (a === 'outside') return card('No air quality index here', 'ECCC covers Canada');
+  if (!a) return card('Loading the air quality index…');
+  const o = a.observed, f = a.forecast, at = aqhiForecastAt(f, t);
+  const shown = (v: number) => { const sh = aqhiShown(v); return `AQHI ${sh.text} · ${sh.risk}`; };
+  if (o && Math.abs(t.getTime() - now.getTime()) < 3_600_000) {
+    return card(shown(o.value), `ECCC · measured ${o.time ? formatWhen(o.time, now) : o.timeText}, ${formatDistance(o.km, undefined, true)} away`);
   }
-  const f = a.forecast;
-  const at = aqhiForecastAt(f, t);
-  if (f && at) {
-    const sh = aqhiShown(at.value);
-    cards.push({ kind: 'status', icon: 'info', text: `Forecast AQHI ${sh.text} · ${sh.risk} for ${formatCursorTime(at.time)}`, note: `${f.station} · issued ${formatDateTime(f.published)} by ECCC · as issued` });
-  } else if (f) {
-    const first = f.hours[0], last = f.hours[f.hours.length - 1];
-    cards.push({ kind: 'status', icon: 'info', text: `No AQHI forecast for ${formatCursorTime(t)}`, note: first && last ? `${f.station}’s forecast covers ${formatTimeRange(first.time, last.time)} · issued ${formatDateTime(f.published)}` : undefined });
-  }
-  return cards;
+  if (f && at) return card(shown(at.value), `ECCC · forecast issued ${formatWhen(f.published, now)}`);
+  if (f) return card(`No AQHI forecast for ${formatCursorTime(t)}`);
+  return card('No AQHI station within 100 km');
 }
 
 function fireCards(s: AirState, t: Date, now: Date): Card[] {
   if (!s.firesShown) return [];
-  if (!s.firesCovered) return [{ kind: 'status', icon: 'info', text: 'No fire list here', note: 'BC Wildfire Service’s fires cover British Columbia only.' }];
-  if (!s.fires) return [{ kind: 'status', icon: 'info', text: 'Loading BC Wildfire Service’s fires…' }];
+  if (!s.firesCovered) return [{ kind: 'status', icon: 'info', text: 'No fire list here', note: 'BC Wildfire Service covers BC' }];
+  if (!s.fires) return [{ kind: 'status', icon: 'info', text: 'Loading the wildfires…' }];
   const at = s.pin;
   if (!at) return [];
   const near = firesNear(s.fires.list, at, t, now, NEAR_KM);
-  const when = t.getTime() >= now.getTime() - 3_600_000 ? 'now' : `on ${formatCursorTime(t).split(' ')[0]}`;
-  const fetched = `BC Wildfire Service · fetched ${formatWhen(s.fires.fetchedAt, now)}${s.fires.kept ? ' (copy kept on the phone)' : ''}`;
-  if (!near.length) return [{ kind: 'status', icon: 'calm', text: `No wildfires burning within ${formatDistance(NEAR_KM, undefined, true)} ${when}`, note: fetched }];
+  const when = t.getTime() >= now.getTime() - 3_600_000 ? '' : ` on ${formatCursorTime(t).split(' ')[0]}`;
+  const fetched = `BC Wildfire Service · ${formatWhen(s.fires.fetchedAt, now)}${s.fires.kept ? ' (saved copy)' : ''}`;
+  if (!near.length) return [{ kind: 'status', icon: 'calm', text: `No wildfires within ${formatDistance(NEAR_KM, undefined, true)}${when}`, note: fetched }];
   const n = near[0]!;
   return [{
     kind: 'status', icon: 'info',
-    text: `${near.length} wildfire${near.length === 1 ? '' : 's'} burning within ${formatDistance(NEAR_KM, undefined, true)} ${when}`,
-    note: `Nearest: ${fireTitle(n.fire)}, ${formatDistance(n.km, undefined, true)} ${n.dir} · ${n.fire.status} (latest) · tap a fire on the map · ${fetched}`,
+    text: `${near.length} wildfire${near.length === 1 ? '' : 's'} within ${formatDistance(NEAR_KM, undefined, true)}${when}`,
+    note: `Nearest: ${fireTitle(n.fire)}, ${formatDistance(n.km, undefined, true)} ${n.dir} · ${n.fire.status} · ${fetched}`,
   }];
 }
 
@@ -255,7 +243,7 @@ export function details(ctx: DetailContext): Card[] {
   // Round 5 (Kaden, Dec 15 2026): the number and its bars are in the card above; the details keep what is issued.
   // The value, its model and run are in the card above and the footer.
   if (v === null) cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No ${what(s)} value for ${formatCursorTime(t)}` : 'Loading the values at the pin…') });
-  cards.push(...aqhiCards(s, t), ...fireCards(s, t, ctx.now));
+  cards.push(...aqhiCards(s, t, ctx.now), ...fireCards(s, t, ctx.now));
   return cards;
 }
 
@@ -272,8 +260,8 @@ export function inView(nameAt: (lon: number, lat: number) => string | null): str
 export function footer(now = new Date()): string[] {
   const s = airState();
   if (!s.source) return [];
-  const lines = [`${s.source.label} · ${s.source.gridKm} km cells${s.run && s.source.id === 'eccc' ? ` · ${formatRunAge(s.run, now)}` : s.fetchedAt ? ` · fetched ${formatWhen(s.fetchedAt, now)}` : ''}`];
-  lines.push('AQHI: ECCC, as issued · Fires: BC Wildfire Service, as issued');
+  const lines = [`${s.source.label} · ${s.source.gridKm} km${s.run && s.source.id === 'eccc' ? ` · ${formatRunAge(s.run, now)}` : s.fetchedAt ? ` · fetched ${formatWhen(s.fetchedAt, now)}` : ''}`];
+  lines.push('AQHI from ECCC, fires from BC Wildfire Service');
   return lines;
 }
 
@@ -290,17 +278,17 @@ function along(route: RouteInUse): AlongChart | null {
   const ser = airState().series;
   if (!ser) return null;
   const hour = (t: Date) => new Date(Math.floor(t.getTime() / 3_600_000) * 3_600_000);
-  const bars = stretches(route).map((x) => {
+  const all = stretches(route).map((x) => {
     const v = spread(x.points.map((p) => airValue(ser, airIndex(ser, hour(p.t))) ?? NaN));
-    return { from: x.from, to: x.to, lo: Number.isFinite(v.lo) ? v.lo : 0, hi: Number.isFinite(v.hi) ? v.hi : 0, avg: v.avg, label: Number.isFinite(v.avg) ? formatConcentration(v.avg, false) : '', colorLo: shade(Number.isFinite(v.lo) ? v.lo : 0), colorHi: shade(Number.isFinite(v.hi) ? v.hi : 0) };
+    return { from: x.from, to: x.to, ...v, label: Number.isFinite(v.avg) ? formatConcentration(v.avg, false) : '', color: v.avg >= PM25_STOPS[0]!.value ? shade(v.avg) : undefined };
   });
-  const ok = bars.filter((b) => Number.isFinite(b.avg));
-  if (!ok.length) return null;
-  const lo = Math.min(...ok.map((b) => b.lo)), hi = Math.max(...ok.map((b) => b.hi));
+  const bars = all.filter((b) => Number.isFinite(b.avg));
+  if (!bars.length) return null;
+  const lo = Math.min(...bars.map((b) => b.lo)), hi = Math.max(...bars.map((b) => b.hi));
   return {
     value: `${what(airState())} ${formatConcentration(lo, false)} to ${formatConcentration(hi)}`,
-    bars, min: 0, max: Math.max(12, hi * 1.15),
-    caption: `Each bar: ${what(airState())} on ${ALONG_BIN_M} m of the route when you are there, µg/m³ · the pin’s forecast (no heights)`,
+    bars,
+    caption: 'The pin’s forecast at the hour you are there',
   };
 }
 
@@ -316,6 +304,7 @@ export const airQuality: LayerSlots = {
   saveNeeds: [],
   chartLabel: 'Smoke or fine particles at the pin across the window: hourly bars in the map’s colours. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [airGradient()], low: '1', high: '500 µg/m³' }),
   readout: () => readout(),
   summary: (_pin, start, _cursor, end) => summary(start, end),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),

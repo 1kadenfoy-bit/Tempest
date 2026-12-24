@@ -208,7 +208,7 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     const c = precipColour('rain', water / BIN_HOURS);
     return [{ start: b.start, end: b.end, lo: 0, hi: water < PRECIP_CUTOFF ? 0 : water, label: water < PRECIP_CUTOFF ? '' : formatMmNumber(water), colorLo: c, colorHi: c }];
   });
-  if (precip.length) chart('precip', 'Precipitation', `${unitLabel('rain')} of water in ${BIN_HOURS} h`, { bins: precip, min: 0, max: Math.max(BIN_HOURS, ...precip.map((b) => b.hi)) * 1.05, empty: `Nothing measured in ${CHART_HOURS} h` });
+  if (precip.length) chart('precip', 'Precipitation', `${unitLabel('rain')} of water in ${BIN_HOURS} h`, { bins: precip, min: 0, max: Math.max(BIN_HOURS, ...precip.map((b) => b.hi)) * 1.05 });
 
   const depths = obs.flatMap((o) => (o.snowDepth === null ? [] : [o.snowDepth]));
   const snow: Bin[] = bins.flatMap((b) => {
@@ -219,7 +219,7 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
   if (snow.length) {
     const change = Math.round(depths[depths.length - 1]! - depths[0]!);
     const since = depths.length < 2 ? '' : change === 0 ? ' · no change' : ` · ${change > 0 ? '+' : '−'}${formatCm(Math.abs(change))}`;
-    chart('snow', 'Snow depth', `${unitLabel('snow')} on the ground${since}`, { bins: snow, min: 0, max: Math.max(10, ...snow.map((b) => b.hi)) * 1.05, empty: 'No snow on the ground' });
+    chart('snow', 'Snow depth', `${unitLabel('snow')} on the ground${since}`, { bins: snow, min: 0, max: Math.max(10, ...snow.map((b) => b.hi)) * 1.05 });
   }
 
   /** Low-to-high bars in plain ink, for what no layer has a colour ramp for. */

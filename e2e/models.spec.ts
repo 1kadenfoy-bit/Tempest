@@ -10,8 +10,9 @@ test('model menu: only fitting models, info card, switching changes everything t
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: 120_000 });
-  // Nothing chosen yet means Auto (Kaden's interface rule 4, Nov 20).
-  await expect(page.locator('#model-pill-label')).toHaveText('Auto');
+  // Nothing chosen yet means Auto (Kaden's interface rule 4, Nov 20); the button names the model Auto uses at the pin
+  // since Dec 24 2026 (Kaden: the pin's forecast should say which source it uses).
+  await expect(page.locator('#model-pill-label')).toHaveText('HRDPS');
 
   // Precipitation lists Auto, then every model (Kaden, Dec 5): those covering the view first (the
   // screen's chain, then ECMWF IFS and the rest), the others under Elsewhere. Before Dec 5 only the
@@ -86,8 +87,9 @@ test.describe('fallback', () => {
     await page.goto('/?insets=47,34');
     await expect(page.locator('body')).toHaveAttribute('data-run', 'ready', { timeout: 120_000 });
     await expect(page.locator('#run-age')).toContainText('HRDPS unavailable');
-    // With Auto, the button keeps saying Auto; the status line names the missing model.
-    await expect(page.locator('#model-pill-label')).toHaveText('Auto');
+    // With Auto, the button names the model used in its place (Kaden, Dec 24 2026: the card should say its source); the
+    // status line names the missing one.
+    await expect(page.locator('#model-pill-label')).toHaveText('RDPS');
     await expect(page.locator('#run-age')).toHaveAttribute('data-stale', 'true');
     await page.screenshot({ path: 'test-results/screens/m6-fallback.png' });
   });

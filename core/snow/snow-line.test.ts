@@ -39,6 +39,13 @@ describe('the snow line', () => {
     expect(snowLineAt(50, -123, cells(9000), [])).toBe(2250);
   });
 
+  it('is guessed from a few stations while the forecast is on its way, and not from one or two', () => {
+    const at = (elevation: number, cm: number) => ({ lat: 50, lon: -123, elevation, cm, trust: 1 });
+    expect(snowLineAt(50, -123, null, [at(200, 0), at(800, 0), at(1200, 60)])).toBe(1000);
+    expect(snowLineAt(50, -123, null, [at(200, 0), at(1200, 60)])).toBeNull();
+    expect(snowLineAt(50, -123, null, [])).toBeNull();
+  });
+
   it('blends from place to place, and passes over places without one', () => {
     const g = { west: -124, south: 50, step: 1, nx: 2, ny: 2, lines: Float32Array.of(200, 400, 600, 800) };
     expect(lineOn(g, -123.5, 50.5)).toBe(500);

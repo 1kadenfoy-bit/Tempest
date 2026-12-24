@@ -32,7 +32,7 @@ async function pickLayer(page: Page, name: string) {
 // The colour of what floats on the map, read from a map button. The colours, and light or dark following
 // the phone until chosen, are the always-3D mockup's since Dec 23 2026 (Kaden: "make the current app have
 // the same scheme"); before, the app started dark and this read the bottom sheet, now a floating card.
-const background = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector('#map-layers')!).backgroundColor);
+const background = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector('#locate')!).backgroundColor);
 
 test('units: imperial everywhere, remembered', async ({ page }) => {
   await page.goto(HOME);
