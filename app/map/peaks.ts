@@ -6,7 +6,7 @@
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { canvasFont, el } from '../shell/dom';
 import { valueChip, type TagValue } from '../shell/map-tag';
-import { RIGHT_COLUMN } from '../shell/pin';
+import { MAP_EDGE } from '../shell/pin';
 import { formatElevation } from '../../core/units/format';
 import { metresApart, roomFor, standingOut, type Box } from '../../core/geo/tags';
 import { maplibregl } from './maplibre';
@@ -54,11 +54,11 @@ export function setupPeaks(map: MapLibreMap, opts: PeakOptions) {
   const mark = (p: PeakInView, tagged: boolean) => { if (map.getSource(p.ref.source)) map.setFeatureState(p.ref, { tagged }); };
   const drop = (t: Tag) => { t.marker.remove(); mark(t.peak, false); };
 
-  /** The part of the map free for tags: under the legend, over the card, left of the round buttons. */
+  /** The part of the map free for tags: under what hangs from the layer pill, over the row of buttons above the card. */
   function free(): Box {
-    const under = ['.topbar', '.map-legend'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0);
-    const sheet = document.getElementById('sheet')?.getBoundingClientRect().top ?? innerHeight;
-    return { x0: GAP, y0: Math.max(...under) + GAP, x1: innerWidth - RIGHT_COLUMN, y1: sheet - 20 };
+    const under = ['.topbar', '.under-pill'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0);
+    const row = document.querySelector('.tabs')?.getBoundingClientRect().top ?? innerHeight;
+    return { x0: GAP, y0: Math.max(...under) + GAP, x1: innerWidth - MAP_EDGE, y1: row - 12 };
   }
 
   function choose() {

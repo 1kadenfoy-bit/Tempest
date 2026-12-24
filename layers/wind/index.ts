@@ -265,6 +265,7 @@ export const wind: LayerSlots = {
   saveNeeds: WIND_NEEDS,
   chartLabel: 'Wind at the pin across the window: hourly speed bars, gust ticks and direction arrows. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [windGradient()], low: formatSpeed(WIND_RANGE[0], false), high: `${formatSpeed(WIND_RANGE[1], false)}+ ${unitLabel('speed')}` }),
   readout(pin, i) {
     const v = pinWind(pin);
     if (!v) return { value: '…' };
@@ -272,7 +273,6 @@ export const wind: LayerSlots = {
     if (s === undefined || !Number.isFinite(s)) return { value: '–' };
     return { value: formatSpeed(s), note: `gusts ${formatSpeed(v.gust[i]!, false)} · ${formatBearing(compass(v.dir[i]!), v.dir[i]!)}`, color: color(s) };
   },
-  byHeight: true,
   tag: (speed) => ({ text: formatSpeed(speed), color: color(speed) }),
   summary,
   drawChart,

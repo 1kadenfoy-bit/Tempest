@@ -16,6 +16,8 @@ export interface SettingsHandlers {
   setUnits(u: UnitSystem): void;
   setTheme(t: ThemeChoice): void;
   setUtc(on: boolean): void;
+  /** The alerts at the pin in a few words, and the window that lists them with the app's own notices. */
+  notices: { text: string; open(): void };
   /** The saved data: the button, and the list below it. */
   saved: {
     areas: SavedArea[];
@@ -116,6 +118,21 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   const theme = group('Look');
   theme.append(segmented<ThemeChoice>('Theme', [{ value: 'system', label: 'Like the phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], state.theme, h.setTheme));
 
+  // The alerts and notices, for when nothing is new and the main page has no button for them (Kaden, Dec 24 2026).
+  const news = document.createElement('div');
+  news.className = 'group';
+  const newsCard = document.createElement('div');
+  newsCard.className = 'row-card';
+  const newsRow = document.createElement('button');
+  newsRow.className = 'icon-row';
+  newsRow.id = 'open-notices';
+  newsRow.setAttribute('aria-haspopup', 'dialog');
+  newsRow.innerHTML = `<span class="icon-row-icon">${icons.bell}</span><span class="icon-row-text"><span class="icon-row-title">Alerts and notices</span><span class="icon-row-note"></span></span>`;
+  newsRow.querySelector('.icon-row-note')!.textContent = h.notices.text;
+  newsRow.addEventListener('click', () => h.notices.open());
+  newsCard.append(newsRow);
+  news.append(newsCard);
+
   // Saved data: one button to save, and what is saved below it; swipe a row left to delete.
   const saved = group('Saved data');
   const save = document.createElement('button');
@@ -183,6 +200,6 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   line.id = 'app-version';
   version.append(line);
 
-  wrap.append(units, time, theme, saved, credits, version);
+  wrap.append(units, time, theme, news, saved, credits, version);
   return wrap;
 }

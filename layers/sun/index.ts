@@ -376,6 +376,7 @@ export const sun: LayerSlots = {
   saveNeeds: [],
   chartLabel: 'UV index at the pin across the window: hourly bars with the forecast clouds, in the map’s colours, and a line for a clear sky. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [uvGradient()], low: 'UV 1', high: '11+' }),
   readout: (_pin, _i, settings) => readout(settings),
   summary: (_pin, start, _cursor, end, settings) => summary(start, end, settings),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),

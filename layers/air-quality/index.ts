@@ -316,6 +316,7 @@ export const airQuality: LayerSlots = {
   saveNeeds: [],
   chartLabel: 'Smoke or fine particles at the pin across the window: hourly bars in the map’s colours. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [airGradient()], low: '1', high: '500 µg/m³' }),
   readout: () => readout(),
   summary: (_pin, start, _cursor, end) => summary(start, end),
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),

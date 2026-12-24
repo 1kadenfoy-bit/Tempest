@@ -28,8 +28,8 @@ export function pinLabel(p: PinState): { short: string; long: string } {
   return { short: p.name ?? 'Pin', long: p.name ?? 'Dropped pin' };
 }
 
-/** The width the round buttons and the height tag take at the map's right edge (px). */
-export const RIGHT_COLUMN = 86;
+/** The room kept free at the map's edges (px). */
+export const MAP_EDGE = 12;
 
 export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
   const el = document.createElement('div');
@@ -38,8 +38,6 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
   const text = el.querySelector<HTMLElement>('.readout-text')!;
   const marker = new maplibregl.Marker({ element: el, anchor: 'center' });
   let state: PinState | null = null;
-  /** The height picked over the pin on the height tag (m); null at the ground. */
-  let picked: number | null = null;
   let readoutValue: Readout = { value: '' };
   let readoutSet = false;
   /** What the ground is here ("Alpine", "Glacier"), for when there is no place name. */
@@ -48,7 +46,7 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
 
   const render = (notify = true) => {
     if (!state) return;
-    // The value, then the name, nothing more: the height is on the card and on the height tag. While
+    // The value, then the name, nothing more: the height is on the card. While
     // the data is still coming in, just a small spinning wheel: no "…" placeholders.
     // The place's name if there is one; otherwise what the ground is; otherwise the plain label (a dropped pin's "Pin").
     const name = state.name ?? terrain ?? (state.kind === 'you' ? null : pinLabel(state).short);
@@ -84,12 +82,10 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
     const w = readout.offsetWidth;
     if (!w) return;
     const pinX = el.getBoundingClientRect().left + el.offsetWidth / 2;
-    const edge = 8;
-    // The round buttons have the right edge of the map.
-    const right = innerWidth - RIGHT_COLUMN;
+    const right = innerWidth - MAP_EDGE;
     let left = -w / 2;
     if (pinX + left + w > right) left = right - w - pinX;
-    if (pinX + left < edge) left = edge - pinX;
+    if (pinX + left < MAP_EDGE) left = MAP_EDGE - pinX;
     readout.style.left = `${el.offsetWidth / 2 + left}px`;
   };
   let keepFrame = 0;
@@ -99,7 +95,6 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
 
   const set = (next: Omit<PinState, 'elevation'>) => {
     state = { ...next, elevation: null };
-    picked = null;
     marker.setLngLat([next.lng, next.lat]).addTo(map);
     terrain = null;
     const mine = ++seq;
@@ -138,14 +133,6 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
     set,
     setReadout,
     get: () => state,
-    /** The height picked over the pin, or null at the ground. Moving the pin comes back to the ground. */
-    picked: () => picked,
-    /** Read the weather this high over the pin; null for its ground. */
-    pick(height: number | null) {
-      if (height === picked || !state) return;
-      picked = height;
-      onChange(state);
-    },
   };
 }
 

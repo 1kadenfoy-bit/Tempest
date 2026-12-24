@@ -77,11 +77,13 @@ function render(): void {
   if (!badge) return;
   const s = shown();
   const n = s?.list.length ?? 0;
-  // On the map only while an alert is in force or a notice is unread (the always-3D mockup, Kaden, Dec 23 2026);
-  // the Layers window opens the same list any time.
+  // On the map only while an alert is in force or a notice is unread (Kaden, Dec 24 2026: "alerts should go on the
+  // main page"); Settings opens the same list any time.
   badge.hidden = false;
   badge.dataset.count = String(n);
-  badge.querySelector('.alert-count')!.textContent = n ? String(n) : '';
+  // The most severe one's own title, as issued, and how many more; with none, the button is there for the app's own news.
+  badge.querySelector('.alert-words')!.textContent = n ? s!.list[0]!.title : 'New notice';
+  badge.querySelector('.alert-count')!.textContent = n > 1 ? `+${n - 1}` : '';
   const outside = !!place && !covered(place);
   badge.setAttribute('aria-label', outside ? 'Weather alerts: not covered at the pin'
     : n ? `${n} weather ${n === 1 ? 'alert' : 'alerts'} at the pin` : 'Weather alerts: none at the pin');
@@ -122,7 +124,7 @@ function row(a: IssuedAlert): HTMLElement {
   return r;
 }
 
-/** What the Layers window says beside its row: how many alerts are in force at the pin, or why none are known. */
+/** What a row that opens the alerts says: how many alerts are in force at the pin, or why none are known. */
 export function alertsSummary(): { count: number; text: string } {
   if (place && !covered(place)) return { count: 0, text: 'Alerts cover Canada only' };
   const s = shown();

@@ -175,6 +175,14 @@ export interface AlongChart {
   caption: string;
 }
 
+/** A layer's colours as a thin strip: one bar, or one for each kind (rain, mixed, snow), and what its two ends stand for. */
+export interface ColourScale {
+  /** CSS backgrounds, one per bar. */
+  bars: string[];
+  low: string;
+  high: string;
+}
+
 export interface LayerSlots extends DetailSlots {
   id: string;
   title: string;
@@ -189,6 +197,8 @@ export interface LayerSlots extends DetailSlots {
   /** What the chart shows, for screen readers. */
   chartLabel: string;
   legend(doc: Document): HTMLElement;
+  /** The same colours in small, for the strip in the layer pill; none for a layer that colours nothing. */
+  scale?(): ColourScale | null;
   readout(pin: PinData, i: number, settings: Record<string, string | boolean>): Readout;
   summary(pin: PinData, start: Date, cursor: Date, end: Date, settings: Record<string, string | boolean>): WindowSummary;
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date, settings?: Record<string, string | boolean>): void;
@@ -250,12 +260,6 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
-  /**
-   * The value depends on height as well as place (temperature, wind, rain or
-   * snow): the map offers other heights over the pin, and names the peaks in
-   * view with their own value.
-   */
-  byHeight?: boolean | undefined;
   /** How a value of the layer reads on a tag on the map ("−7°"), with its colour on the layer's scale. `second` is the other number the layer keeps for a place: the snow part, the gust. */
   tag?(value: number, second?: number): { text: string; color?: string | undefined };
   /** The layer's chart along the route in use (Round 9); the shell draws it in card up. */

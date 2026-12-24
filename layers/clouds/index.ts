@@ -220,6 +220,7 @@ export const clouds: LayerSlots = {
   onlineOnly: true,
   chartLabel: 'Share of the sky covered by cloud at the pin, in bars split into low, middle and high cloud, with the hours the pin is in cloud marked under them. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [`linear-gradient(90deg, ${CLOUD_COLORS.high}, ${CLOUD_COLORS.low})`], low: 'Thin', high: 'Thick' }),
   readout: () => readout(),
   summary: (_pin, start, _cursor, end) => summary(start, end),
   drawChart: (ctx, w, h) => drawChart(ctx, w, h),

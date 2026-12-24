@@ -9,7 +9,7 @@ import { ratioFor, shareAtHeight, type SnowRatio } from '../../core/precip/by-el
 import { snowLines } from '../../core/temperature/profile';
 import { formatElevation } from '../../core/units/format';
 import { precipDetails, precipFooter, precipInView, settings, settingsNote } from './details';
-import type { Bars, Fact, Hero, LayerSlots, PinData } from '../contract';
+import type { Bars, ColourScale, Fact, Hero, LayerSlots, PinData } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { observedAt, withObserved, type Observed } from './observed';
 import { precipColour, precipGradient, precipRamp, PRECIP_TYPES } from '../../core/precip/colours';
@@ -215,6 +215,12 @@ export function legend(doc: Document): HTMLElement {
   return el;
 }
 
+/** The strip's three bars, and the rates at its ends. */
+function rateScale(): ColourScale {
+  const [low, high] = formatRateRange(PRECIP_CUTOFF, 6).split(' to ') as [string, string];
+  return { bars: PRECIP_TYPES.map(precipGradient), low, high };
+}
+
 const gradient = precipGradient;
 
 /** The layer's slots, as the shell asks for them (layers/contract.ts). */
@@ -265,6 +271,7 @@ export const precipitation: LayerSlots = {
   saveNeeds: [...needs, ...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES],
   chartLabel: 'Hourly precipitation across the window. Drag to move through time.',
   legend,
+  scale: () => rateScale(),
   readout: (pin, i) => {
     const sl = pin.series && i >= 0 ? snowLines(pin.series)[i] : undefined;
     const s = pin.series, ground = Math.max(0, pin.elevation ?? 0);
@@ -275,7 +282,6 @@ export const precipitation: LayerSlots = {
       color: s && mm !== undefined && Number.isFinite(mm) ? rateTag(mm / s.stepHours, pinShare(s, i, ground)).color : undefined,
     };
   },
-  byHeight: true,
   // The second number is the snow part, in the same mm/h.
   tag: (rate, snow = 0) => rateTag(rate, rate > 0 ? snow / rate : 0),
   // Totals use what was observed where it covers the hours.

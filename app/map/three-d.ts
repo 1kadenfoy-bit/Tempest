@@ -12,8 +12,9 @@
 // hillshade, contours and the snow or freezing line. 3D buildings raise the
 // base map's building footprints by their stored heights.
 //
-// The round compass beside the layer's name turns north up; with north up it
-// looks straight down, and from there it leans back in.
+// The round compass is there only while the map is turned or lies flat (Kaden,
+// Dec 24 2026: "there should be less buttons on the main page"): it turns north
+// up, and leans a flat map back in.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { FAR, LEANING } from '../../core/geo/leaning-view';
 import type { Theme } from '../theme/tokens';
@@ -151,20 +152,22 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
   bar.append(compass);
   compass.addEventListener('click', () => {
     if (!northUp(map)) map.easeTo({ bearing: 0, duration: 500 });
-    else map.easeTo({ pitch: straightDown(map) ? leanAt(map.getZoom()) : 0, duration: 700 });
+    else map.easeTo({ pitch: leanAt(map.getZoom()), duration: 700 });
   });
   const needle = compass.querySelector('svg')!;
   /** The library's own field of view, for the flat map. */
   const flatView = map.getVerticalFieldOfView();
+  let state: ThreeDState = { terrain: false, buildings: false };
   const sync = () => {
-    const words = !northUp(map) ? 'Turn north up' : straightDown(map) ? 'Lean the map back' : 'Look straight down';
+    const words = northUp(map) ? 'Lean the map back' : 'Turn north up';
     if (compass.getAttribute('aria-label') !== words) compass.setAttribute('aria-label', words);
+    // Far out the map lies flat of itself, with nothing to lean back to.
+    compass.hidden = !state.terrain || (northUp(map) && !(straightDown(map) && leanAt(map.getZoom()) > 1));
     needle.style.transform = `rotate(${-map.getBearing()}deg)`;
     document.body.dataset.tilted = String(!(northUp(map) && straightDown(map)));
   };
   map.on('move', sync);
 
-  let state: ThreeDState = { terrain: false, buildings: false };
   /** Raises the ground, or lets it go, for the zoom the map is at. */
   const raise = () => {
     const from = map.getTerrain() ? RAISED_UNTIL : RAISED_FROM;
@@ -218,7 +221,6 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
       }
       raise();
       buildings(next.buildings);
-      compass.hidden = !next.terrain;
       document.body.dataset.terrain3d = String(next.terrain);
       sync();
     },

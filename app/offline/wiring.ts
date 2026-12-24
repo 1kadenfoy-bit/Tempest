@@ -117,7 +117,7 @@ export function openSaveBox() {
 export async function openSavedList() {
   const st = await storageState();
   openPanel({
-    origin: $('map-layers'),
+    origin: $('search-button'),
     title: 'Saved areas',
     caption: 'For use with no signal',
     body: savedAreasBody(S.savedAreas, { savedOnly: S.prefs.savedOnly, online: !S.usingSaved && !!S.run, ...st }, {

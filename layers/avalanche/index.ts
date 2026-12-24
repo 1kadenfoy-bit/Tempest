@@ -15,6 +15,7 @@ import { ALONG_BIN_M, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { formatDateTime, formatElevation, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import type { Card, DetailContext, Fact, Hero, LayerSlots, PinData, Readout, Setting, WindowSummary } from '../contract';
+import { stepGradient } from '../../core/color/ramp';
 import { method, sources } from './method';
 
 export const id = 'avalanche';
@@ -398,6 +399,7 @@ export const avalanche: LayerSlots = {
   saveNeeds: [],
   chartLabel: 'Avalanche danger for each issued day across the window: alpine, treeline and below treeline.',
   legend,
+  scale: () => ({ bars: [stepGradient(Object.keys(LEVELS).map((v) => DANGER_COLOURS[v as DangerValue]))], low: 'Low', high: 'Extreme' }),
   readout: (_pin, _i, s) => readout(currentCursor(), s),
   hero: (pin, _i, s) => hero(pin, currentCursor(), s),
   facts: (pin) => facts(pin),

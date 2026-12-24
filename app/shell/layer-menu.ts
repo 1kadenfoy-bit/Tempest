@@ -1,6 +1,6 @@
 // The Layers window (the always-3D mockup, Kaden, Dec 23 2026): a round disc per
 // layer in the layer's own colours, its name under it and a ring on the one
-// shown, then the rows of the app's own: weather alerts and notices, settings.
+// shown, then the rows of the app's own: map options, settings.
 // Only built layers are listed.
 import type { LayerSlots } from '../../layers/contract';
 import { el } from './dom';

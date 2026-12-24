@@ -340,6 +340,7 @@ export const temperature: LayerSlots = {
   saveNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...SURFACE],
   chartLabel: 'Temperature at the pin across the window, with feels-like. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [temperatureGradient()], low: formatDegrees(TEMP_RANGE[0], false), high: formatTemp(TEMP_RANGE[1]) }),
   readout(pin, i, settings) {
     const v = pinValues(pin, settings);
     if (!v) return { value: '…' };
@@ -355,7 +356,6 @@ export const temperature: LayerSlots = {
       color: color(t),
     };
   },
-  byHeight: true,
   tag: (t) => ({ text: formatDegrees(t, false), color: color(t) }),
   summary,
   drawChart,

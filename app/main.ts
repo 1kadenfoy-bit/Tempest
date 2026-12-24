@@ -15,6 +15,7 @@ import type { PointSeries } from '../core/vocabulary';
 import { freezingAt } from '../core/temperature/profile';
 import type { LayerSlots, PinData } from '../layers/contract';
 import * as precip from '../layers/precipitation';
+import { map as mapLayer } from '../layers/map';
 import { precipitation } from '../layers/precipitation';
 import { temperature } from '../layers/temperature';
 import { wind } from '../layers/wind';
@@ -41,9 +42,7 @@ import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
 import { groundSnow } from './map/snow';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
-import { setupHeightRail } from './map/height-rail';
 import { setupPeaks } from './map/peaks';
-import { setupZoomOut } from './map/zoom-out';
 import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, locate, lookAt, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { weatherAt } from './weather/at-place';
@@ -132,13 +131,12 @@ S.basemap = await loadBasemap(document.baseURI);
 // Saved areas: their base map files are read first, inside their boxes.
 await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
-// Routes first: the map in its own colours with its trails, no weather. It took the
-// Map layer's place on Dec 12, 2026 (Kaden: "map is redundant").
+// Routes is the Find and Trips tabs; Map is the ground alone, without weather.
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
-const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, radar, clouds, avalanche, airQuality, sun];
+const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, radar, clouds, avalanche, airQuality, sun];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
-/** The layer a saved choice names: a weather layer, as the app opens on the Map tab. */
-const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.mapOnly) ?? precipitation;
+/** The layer a saved choice names: one of the Layers window's, as the app opens on the Map tab. */
+const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard) ?? precipitation;
 showMapFor(savedLayer(S.prefs.layer));
 S.map = createMap();
 
@@ -221,9 +219,9 @@ function settingsFor(l: LayerSlots): Record<string, string | boolean> {
   return Object.fromEntries(l.settings.map((x) => [x.key, saved[x.key] ?? x.default]));
 }
 
-/** The height the weather is read at: the pin's ground, or the one picked on the height tag where the layer offers other heights. */
+/** The height the weather is read at: the pin's ground. */
 function pinHeight(): number | null {
-  return (S.active.byHeight ? S.pin?.picked() : null) ?? S.pin?.get()?.elevation ?? null;
+  return S.pin?.get()?.elevation ?? null;
 }
 
 function pinData(): PinData {
@@ -251,7 +249,6 @@ function renderReadout() {
   const outside = p && !S.active.frames && !S.active.mapOnly && !S.active.ownData ? handOutside(S.active, p.lng, p.lat) : null;
   // No longer asked for (the service refused, Data rule 1): no spinning wheel; the time line says why.
   if (p) renderPlaceLine(p);
-  heightRail.draw();
   S.pin.setReadout(outside ? { value: `Outside ${MODEL_SPECS[outside].label}` } : seriesRetry.stopped && !S.series && r.value === '…' ? { value: '' } : r);
   // The run the readout and chart read at the cursor, for tests (e2e/new-run.spec.ts: never two runs at once).
   const t = S.cursor.time?.getTime();
@@ -346,17 +343,6 @@ const renderPlace = (p: PinState) => {
 };
 S.pin = createPin(S.map, renderPlace);
 
-// The map's right side: the zoom-out button, and the height the weather is read at.
-setupZoomOut(S.map, $('zoom-out'), {
-  middle: () => { const p = S.pin.get(); return p ? [p.lng, p.lat] : S.map.getCenter().toArray(); },
-  close: startZoom,
-});
-const heightRail = setupHeightRail($('height-rail'), {
-  pin: () => { const p = S.pin.get(); return p ? { lng: p.lng, lat: p.lat, ground: p.elevation, picked: S.pin.picked() } : null; },
-  offered: () => Boolean(S.active.byHeight),
-  pick: (height) => S.pin.pick(height),
-  zero: () => { const i = seriesIndex(); return S.series && i >= 0 ? freezingAt(S.series, i) : null; },
-});
 // The peaks in view, each with its own value.
 const peaks = setupPeaks(S.map, {
   value: (p) => { const w = S.active.tag && weatherAt(p.lng, p.lat, p.height); return w ? S.active.tag!(w.value, w.second) : null; },
@@ -415,15 +401,15 @@ const routesPart = setupRoutes({
 app.routesRedraw = () => routesPart.dataCame();
 onTimeZoneChange(() => routesPart.redraw());
 
-/** The weather layer the Map tab shows, and where its map was when it was left. */
-let mapLayer: LayerSlots = S.active;
+/** The layer the Map tab shows, and where its map was when it was left. */
+let shownLayer: LayerSlots = S.active;
 let mapView: { center: [number, number]; zoom: number; bearing: number; pitch: number; pin: string } | null = null;
 const pinSpot = () => { const p = S.pin.get(); return p ? `${p.lng},${p.lat}` : ''; };
 const tabs = setupTabs((to, from) => {
   closePanel();
   if (to === 'map') {
     if (from === 'map') { S.sheet?.set('collapsed'); return; }
-    setActive(mapLayer);
+    setActive(shownLayer);
     routesPart.leave();
     fitPadding();
     // Back where the map was, or at the pin where a trip has moved it.
@@ -433,7 +419,7 @@ const tabs = setupTabs((to, from) => {
     return;
   }
   if (from === 'map') {
-    mapLayer = S.active;
+    shownLayer = S.active;
     const c = S.map.getCenter();
     mapView = { center: [c.lng, c.lat], zoom: S.map.getZoom(), bearing: S.map.getBearing(), pitch: S.map.getPitch(), pin: pinSpot() };
     setActive(routesLayer);
@@ -524,8 +510,8 @@ function setActive(l: LayerSlots) {
   showMapFor(l);
   holdWindAnimation();
   syncStreaks();
-  // The app opens on the last weather layer, never on a tab's page.
-  if (!l.mapOnly) { S.prefs.layer = l.id; savePrefs(S.prefs); }
+  // The app opens on the last layer of the Map tab, never on a tab's page.
+  if (!l.ownCard) { S.prefs.layer = l.id; savePrefs(S.prefs); }
   S.stations.setLayer(l.id);
   S.series = null;
   document.body.dataset.fill = '';

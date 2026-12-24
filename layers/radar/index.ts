@@ -202,6 +202,11 @@ export function radarLayer(shownNow: () => RadarShown): LayerSlots {
     saveNeeds: [],
     chartLabel: 'Radar frames from the last 3 hours. Drag to move through them.',
     legend: (doc) => radarLegend(doc, shownNow()),
+    scale: () => {
+      const shown = shownNow();
+      const [low, high] = (shown === 'snow' ? formatSnowRateRange(0.1, 6) : formatRateRange(0.1, 6)).split(' to ') as [string, string];
+      return { bars: PRECIP_TYPES.filter((t) => shown === 'type' || t === shown).map(precipGradient), low, high };
+    },
     bars: (pin, start, end) => radarBars(pin, start, end, shownNow()),
     readout: (pin) => radarReadout(pin),
     summary: (pin) => radarSummary(pin),
