@@ -1,6 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page, reportDir } from './fixtures';
+import { expect, test, type BrowserContext, type Page, pickLayer, reportDir } from './fixtures';
 
 /** The time the page sees: the recorded set's moment, or now with WEATHER=live. */
 function pageNow(): number {
@@ -408,6 +408,22 @@ test('avalanche: conditions reports, fatal incidents and a warning area, as on A
   await expect(incident.getByRole('link', { name: 'View the full report on avalanche.ca' })).toHaveAttribute('href', 'https://incidents.avalanche.ca/incident/600');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/fatal-incident.png` });
+});
+
+// Seen Dec 24, 2026: Avalanche straight to Radar left the danger colours and the report pins under the radar.
+test('avalanche: its colours and report pins leave the map when Radar is picked', async ({ page, context }) => {
+  await stub(context, true);
+  await pickAvalanche(page);
+  await expect(page.locator('body')).toHaveAttribute('data-avalanche-map', 'ready', { timeout: 45_000 });
+  await expect(page.locator('.avy-report-pin').first()).toBeAttached({ timeout: 30_000 });
+  const shown = () => page.evaluate(() => {
+    const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap;
+    return ['avy-fill', 'avy-casing', 'avy-line'].map((id) => m.getLayoutProperty(id, 'visibility') as string);
+  });
+  expect(await shown()).toEqual(['visible', 'visible', 'visible']);
+  await pickLayer(page, 'Radar');
+  await expect.poll(shown).toEqual(['none', 'none', 'none']);
+  await expect(page.locator('.avy-report-pin')).toHaveCount(0);
 });
 
 test('avalanche: light theme and 3D terrain', async ({ page, context }) => {
