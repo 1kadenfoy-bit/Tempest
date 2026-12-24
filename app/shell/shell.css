@@ -958,6 +958,8 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-savin
 .grid-tip { position: absolute; transform: translateX(-50%); padding: 5px 10px; border-radius: 12px; background: var(--ink); color: var(--on-ink); font: 600 13px var(--font-body); white-space: nowrap; pointer-events: none; }
 .grid-axis { position: relative; height: 16px; font: var(--type-micro); line-height: 16px; color: var(--ink-3); }
 .grid-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.grid-axis span[data-edge='start'] { transform: none; }
+.grid-axis span[data-edge='end'] { transform: translateX(-100%); }
 .grid-axis span[data-day='true'] { color: var(--ink); font-weight: 700; }
 .grid-legend { margin-top: 4px; }
 .hb-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; margin: 0 -8px; border-radius: 12px; }

@@ -75,8 +75,11 @@ export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
   return card;
 }
 
-/** Time labels under a chart: the place's midnights and noons (3- or 6-hourly for short spans, if they fit). */
-export function axis(start: Date, end: Date, left: number, right: number): HTMLElement {
+/**
+ * Time labels under a chart: the place's midnights and noons (3- or 6-hourly for short spans, if they fit).
+ * A label at the very edge is left out, or with `edges` written inwards from its tick.
+ */
+export function axis(start: Date, end: Date, left: number, right: number, edges = false): HTMLElement {
   const a = el('div', 'grid-axis');
   a.style.marginLeft = `${left}px`;
   a.style.marginRight = `${right}px`;
@@ -90,8 +93,10 @@ export function axis(start: Date, end: Date, left: number, right: number): HTMLE
   const t0 = d0 + Math.ceil((start.getTime() - d0) / (every * H)) * every * H;
   for (let t = t0; t < end.getTime(); t += every * H) {
     const at = (t - start.getTime()) / span;
-    if (at < 0.04 || at > 0.96) continue;
+    const edge = at < 0.04 ? 'start' : at > 0.96 ? 'end' : null;
+    if (edge && !edges) continue;
     const s = el('span', '', formatAxisTime(new Date(t)));
+    if (edge) s.dataset.edge = edge;
     s.style.left = `${at * 100}%`;
     s.dataset.day = String(t === dayStart(new Date(t)).getTime());
     a.append(s);

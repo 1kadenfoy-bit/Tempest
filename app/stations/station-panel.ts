@@ -166,7 +166,7 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     head.append(el('span', 'card-title', title), el('span', 'station-chart-note', note));
     // Every bar is measured, so none is drawn as past or bold: the time line sits before the window.
     const before = new Date(start.getTime() - 1);
-    g.append(head, canvasBox('card-canvas station-chart', CHART_PX, (ctx, w, h) => drawBars(ctx, w, h, b, start, end, before, start)), axis(start, end, 0, 0));
+    g.append(head, canvasBox('card-canvas station-chart', CHART_PX, (ctx, w, h) => drawBars(ctx, w, h, b, start, end, before, start)), axis(start, end, 0, 0, true));
     box.append(g);
   };
 
