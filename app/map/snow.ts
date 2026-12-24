@@ -138,6 +138,14 @@ function squaresIn(west: number, south: number, east: number, north: number, day
   return out;
 }
 
+/** The forecast is read for one square at a time, in the order asked: the middle of the view first. */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(read: () => Promise<T>): Promise<T> {
+  const mine = turn.then(read);
+  turn = mine.catch(() => undefined);
+  return mine;
+}
+
 /** `guess` hears the stations' own lines first: they are a small file, while the forecast waits its turn behind the weather's. */
 async function work(west: number, south: number, day: Date, guess: (g: LineGrid | null) => void): Promise<LineGrid | null> {
   // The cells reach past the square, so its neighbour finds the same line along the edge they share.
@@ -155,7 +163,7 @@ async function work(west: number, south: number, day: Date, guess: (g: LineGrid 
   };
   const measured = stationsIn([west - far / cos, south - far, west + BLOCK + far / cos, south + BLOCK + far], new Date(dayKey(day)));
   void measured.then((s) => { const g = grid(null, s); if (g.lines.some(Number.isFinite)) guess(g); }).catch(() => undefined);
-  const [snow, ground, stations] = await Promise.all([snowDepths(day, req), elevationMosaic(bbox, GROUND_ZOOM), measured]);
+  const [snow, ground, stations] = await Promise.all([inTurn(() => snowDepths(day, req)), elevationMosaic(bbox, GROUND_ZOOM), measured]);
   if (!snow) return null;
   const lat = new Float32Array(nx * ny), lon = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { lat[j * nx + i] = bbox[1] + (j + 0.5) * CELL_LAT; lon[j * nx + i] = bbox[0] + (i + 0.5) * CELL_LON; }
@@ -269,9 +277,9 @@ class GroundSnow {
     if (!map || !this.wanted || map.getZoom() < FROM_ZOOM || !navigator.onLine || savedOnlyActive()) return;
     const day = this.dayNow(), at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
     const reach = (edge: number, middle: number) => Math.min(REACH, Math.max(0, Math.abs(edge - middle)));
-    // The middle of the view first: the squares around it wait until its own lines are complete.
-    const middle = linesOver(corner(c.lng), corner(c.lat), at), g = middle.grid;
-    const squares = middle.final ? squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at) : [middle];
+    // The middle of the view first, then the squares around it.
+    const g = linesOver(corner(c.lng), corner(c.lat), at).grid;
+    const squares = squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at);
     if (squares.some((q) => q.grid) && (day !== this.day || worked > this.drawnOf || (this.missed && this.due))) this.point(map, day);
     const line = g ? lineOn(g, c.lng, c.lat) : NaN;
     this.line = Number.isFinite(line) ? Math.round(line) : null;
