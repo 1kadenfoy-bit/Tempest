@@ -17,12 +17,14 @@ jobs:
   # speeds up or slows down on the way does not favour one of them. GitHub has
   # few of these Macs: a job that waits 15 minutes for one is cancelled.
   speed:
-    name: ${{ matrix.order }}
-    runs-on: macos-26
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
+        # Both kinds, as either may be out of free machines.
+        os: [macos-15, macos-26]
         order: [newlook main main newlook]
     steps:
       - uses: actions/checkout@v7
