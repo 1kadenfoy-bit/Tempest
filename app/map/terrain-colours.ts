@@ -26,8 +26,27 @@ export const TERRAIN: Record<TerrainClass, { label: string; colour: string; kind
   ice:      { label: 'Glacier and ice',           colour: '#D6E8F5', kinds: [], natural: true },
   wetland:  { label: 'Wetland',                   colour: '#517D6A', kinds: ['wetland'], natural: true },
   sand:     { label: 'Sand and beach',            colour: '#CDBE8C', kinds: ['sand', 'beach'], natural: true },
-  urban:    { label: 'Urban',                     colour: '#8F8C86', kinds: ['residential', 'kindergarten', 'commercial', 'retail', 'marketplace', 'industrial', 'quarry', 'landfill', 'construction', 'brownfield', 'school', 'university', 'college', 'hospital', 'pedestrian', 'platform', 'railway', 'pier', 'dam', 'aerodrome', 'military', 'naval_base', 'zoo'], natural: false },
+  urban:    { label: 'Urban',                     colour: '#565E64', kinds: ['residential', 'kindergarten', 'commercial', 'retail', 'marketplace', 'industrial', 'quarry', 'landfill', 'construction', 'brownfield', 'school', 'university', 'college', 'hospital', 'pedestrian', 'platform', 'railway', 'pier', 'dam', 'aerodrome', 'military', 'naval_base', 'zoo'], natural: false },
 };
+
+/**
+ * Towns (Kaden, Dec 24 2026: "cities need to be improved"): a neutral ground, quieter than the country's, so the green
+ * of parks and the streets stand out on it. Busy streets of shops are a shade lighter and industry a shade darker.
+ */
+export const TOWN: Record<Theme, { ground: string; busy: string; works: string; park: string; field: string; wood: string }> = {
+  dark: { ground: '#565E64', busy: '#626B71', works: '#4D555B', park: '#4C7450', field: '#6A8857', wood: '#396745' },
+  light: { ground: '#E2E1DB', busy: '#ECEAE4', works: '#D5D6D3', park: '#A8C79C', field: '#BDD2A5', wood: '#86AD88' },
+};
+const BUSY = ['commercial', 'retail', 'marketplace', 'pedestrian', 'platform', 'pier'];
+const WORKS = ['industrial', 'railway', 'quarry', 'landfill', 'construction', 'brownfield', 'aerodrome', 'military', 'naval_base', 'dam'];
+
+/** The colour of each kind of built-up land, and with `greens` of the parks, fields and woods in a town. */
+export function townExpression(theme: Theme, greens: boolean): unknown[] {
+  const t = TOWN[theme];
+  const rest = TERRAIN.urban.kinds.filter((k) => !BUSY.includes(k) && !WORKS.includes(k));
+  const green = greens ? [['park', 'garden', 'cemetery', 'nature_reserve', 'golf_course', 'zoo'], t.park, TERRAIN.grass.kinds.filter((k) => !['garden', 'cemetery', 'golf_course'].includes(k)), t.field, [...TERRAIN.forest.kinds, ...TERRAIN.treeline.kinds], t.wood, TERRAIN.sand.kinds, terrainColour('sand', theme), TERRAIN.wetland.kinds, terrainColour('wetland', theme)] : [];
+  return ['match', ['get', 'kind'], BUSY, t.busy, WORKS, t.works, rest.filter((k) => !greens || k !== 'zoo'), t.ground, ...green, 'rgba(0, 0, 0, 0)'];
+}
 
 /** Woods and scrub from OpenStreetMap, drawn under the BC zones: the zones win where they exist. */
 export const UNDER_ZONES: TerrainClass[] = ['forest', 'treeline'];
@@ -40,6 +59,7 @@ const LIGHTER = 0.35, WOODS_LIGHTER = 0.2;
 
 /** A class's colour for a theme: the dark hue as is, a lighter version of it on light. */
 export function terrainColour(c: TerrainClass, theme: Theme): string {
+  if (c === 'urban') return TOWN[theme].ground;
   return theme === 'dark' ? TERRAIN[c].colour : mix(TERRAIN[c].colour, '#FFFFFF', c === 'forest' || c === 'treeline' ? WOODS_LIGHTER : LIGHTER);
 }
 

@@ -19,6 +19,7 @@ import { clearPiece } from './clearing';
 import { RangeOrWholeSource } from './range-source';
 import { ensureTerrainProtocol } from './terrain-tiles';
 import { ensureOsmGlaciersProtocol } from './osm-glaciers';
+import { ensureTownProtocols } from './town-tiles';
 import { HOSTED_TILES, hostedKey } from './hosted-map';
 
 const PROTOCOL = 'basemap';
@@ -230,5 +231,6 @@ export async function loadBasemap(baseUrl: string): Promise<Basemap> {
   };
   // Glaciers outside BC read the same pieces.
   ensureOsmGlaciersProtocol(basemap);
+  ensureTownProtocols(basemap);
   return basemap;
 }

@@ -3,6 +3,13 @@
 // where it is the first card of a page (the always-3D mockup's look, Kaden, Dec 23 2026).
 // Drag between them, or tap the handle: tucked → collapsed → up → collapsed.
 //
+// A finger may start anywhere on the card, buttons and charts too: the way it
+// first moves decides (Kaden, Dec 24 2026: "scrolling up and down on the card
+// can be impossible"). Up and down moves the card, or scrolls the page once it
+// is up; sideways belongs to what is under the finger, and a chart that has
+// begun to move time keeps the finger however it drifts (Kaden, Nov 16). At the
+// top of the page, pulling down lowers the card.
+//
 // Positions are measured against the visible screen (innerHeight), not the
 // sheet's own box: on an installed iPhone app the box can reach below the
 // screen, which once tucked the sheet out of sight. The collapsed height is
@@ -16,6 +23,8 @@ const MAP_BOTTOM = 286;
 const TUCKED_HANDLE = 24;
 /** The buttons at the top of the screen reach this far down on a phone with a notch (px). */
 const TOP_BUTTONS = 119;
+/** A phone sends a tap this soon after the finger lifts, if it sends one (ms). */
+const AFTER_DRAG_MS = 100;
 
 export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s: SheetState) => void) {
   const scroll = sheet.querySelector<HTMLElement>('.sheet-scroll')!;
@@ -96,6 +105,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   let dragging = false;
   let moved = false;
   let pointerId = 0;
+  /** The finger is on the page, at its top: only a pull down moves the card, the rest scrolls. */
+  let pull = false;
 
   // The thumb buttons ride on the sheet's top edge while it is dragged, and fade out as it nears full height.
   const follow = (offset: number) => {
@@ -112,13 +123,12 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     root.style.removeProperty('--thumbs-fade');
   };
   const onDown = (e: PointerEvent) => {
-    // When pulled up, only the handle drags; the details scroll.
-    if (state === 'up' && !handle.contains(e.target as Node)) return;
-    // The place line is most of the card's header: it takes the drag too, and still a tap.
-    if ((e.target as HTMLElement).closest('button:not(.sheet-handle):not(.place)')) return;
-    // A drag that starts on the chart or the week strip moves time, never the
-    // sheet, however the finger drifts (Kaden, Nov 16).
-    if ((e.target as HTMLElement).closest('.chart, .week')) return;
+    const target = e.target as HTMLElement;
+    // Typing and the week strip keep the finger.
+    if (target.closest('input, textarea, .week')) return;
+    pull = state === 'up' && !handle.contains(target);
+    // Pulled up, the page scrolls; at its top a pull down can lower the card.
+    if (pull && (scroll.scrollTop > 0 || allowed.length < 2)) return;
     dragging = true;
     moved = false;
     startY = lastY = e.clientY;
@@ -130,9 +140,10 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   const onMove = (e: PointerEvent) => {
     if (!dragging) return;
     const dy = e.clientY - startY;
-    if (!moved && Math.abs(dy) < 6) return;
+    // Sideways first: it stays with what is under the finger, however it drifts after.
+    if (!moved && Math.abs(dy) < 6) { if (Math.abs(e.clientX - startX) >= 6) dragging = false; return; }
     // Elsewhere on the sheet, only a clearly vertical drag moves it.
-    if (!moved && Math.abs(e.clientX - startX) > Math.abs(dy)) { dragging = false; return; }
+    if (!moved && (Math.abs(e.clientX - startX) > Math.abs(dy) || (pull && dy < 0))) { dragging = false; return; }
     if (!moved) {
       sheet.setPointerCapture(pointerId);
       // What the card shows below the fold is drawn now, so it is there as it slides into view.
@@ -153,6 +164,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     delete sheet.dataset.dragging;
     unfollow();
     if (!moved) { place(); return; }
+    // The tap that ends a drag is not a tap on what the finger started on.
+    window.setTimeout(() => { moved = false; }, AFTER_DRAG_MS);
     const o: Record<SheetState, number> = { up: 0, collapsed: offsetFor('collapsed'), tucked: offsetFor('tucked') };
     const offset = Math.min(o.tucked, Math.max(0, startOffset + (e.clientY - startY)));
     const order = (['up', 'collapsed', 'tucked'] as const).filter((s) => allowed.includes(s));
@@ -170,8 +183,15 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   sheet.addEventListener('pointermove', onMove);
   sheet.addEventListener('pointerup', onUp);
   sheet.addEventListener('pointercancel', onUp);
+  sheet.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // A pull down at the top of the page is the card's: the browser is told before it takes the finger to scroll.
+  sheet.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (!dragging || !pull || !t || !e.cancelable) return;
+    const dy = t.clientY - startY;
+    if (moved || (dy > 0 && dy >= Math.abs(t.clientX - startX))) e.preventDefault();
+  }, { passive: false });
   handle.addEventListener('click', () => {
-    if (moved) return;
     set(state === 'collapsed' ? 'up' : 'collapsed');
   });
   // Scrolled, a page runs under its own handle, which is out of the way until the top comes back.

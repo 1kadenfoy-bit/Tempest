@@ -16,9 +16,8 @@
 // looks straight down, and from there it leans back in.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { FAR, LEANING } from '../../core/geo/leaning-view';
-import { colorToken, type Theme } from '../theme/tokens';
+import type { Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
-import { mix } from './style';
 import { TERRAIN_3D_SOURCE } from './terrain';
 import { FLAT_FROM } from './globe';
 
@@ -137,8 +136,11 @@ export function hasBuildingHeights(vectorLayers: unknown[] | undefined): boolean
 const northUp = (map: MapLibreMap) => Math.abs(map.getBearing()) < 0.5;
 const straightDown = (map: MapLibreMap) => map.getPitch() < 0.5;
 
-/** Raised buildings: neutral, from the ground and ink tokens (colour is for data). */
-const buildingColour = (theme: Theme) => mix(colorToken('map-ground', theme), colorToken('ink', theme), theme === 'dark' ? 0.22 : 0.16);
+/** Raised buildings: neutral (colour is for data), the taller the lighter, so a skyline reads against its streets. */
+const BUILDINGS: Record<Theme, readonly [low: string, tall: string]> = { dark: ['#7A8389', '#AEB6BB'], light: ['#D6D4CD', '#F7F6F2'] };
+/** The height at which a building is as light as they get (m). */
+const TALL_M = 120;
+const buildingColour = (theme: Theme) => ['interpolate', ['linear'], ['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M], 0, BUILDINGS[theme][0], TALL_M, BUILDINGS[theme][1]] as never;
 
 export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => Theme) {
   const compass = document.createElement('button');
@@ -190,7 +192,7 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
           'fill-extrusion-color': buildingColour(theme()),
           'fill-extrusion-height': raised(['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M]),
           'fill-extrusion-base': raised(['coalesce', ['get', 'min_height'], 0]),
-          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-opacity': 1,
         },
       }, firstLabel);
     }

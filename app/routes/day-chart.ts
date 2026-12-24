@@ -234,12 +234,16 @@ export function dayChart(v: TripView, move: (hours: number, done: boolean) => vo
     const t = from + ((clientX - b.left) / Math.max(1, b.width)) * (to - from);
     return Math.min(total, Math.max(0, (t - start) / HOUR));
   };
-  let held = false;
-  const drag = (e: PointerEvent, done: boolean) => { e.stopPropagation(); move(hoursAt(e.clientX), done); };
-  box.addEventListener('pointerdown', (e) => { held = true; box.setPointerCapture(e.pointerId); drag(e, false); });
-  box.addEventListener('pointermove', (e) => { if (held) drag(e, false); });
-  box.addEventListener('pointerup', (e) => { if (held) { held = false; drag(e, true); } });
-  box.addEventListener('pointercancel', () => { if (held) { held = false; move(dot, true); } });
+  // A sideways drag moves the dot, and so does a tap; up and down scrolls the page and leaves the dot be.
+  let held = false, moving = false, x0 = 0;
+  box.addEventListener('pointerdown', (e) => { held = true; moving = false; x0 = e.clientX; });
+  box.addEventListener('pointermove', (e) => {
+    if (!held || (!moving && Math.abs(e.clientX - x0) < 6)) return;
+    if (!moving) { moving = true; box.setPointerCapture(e.pointerId); }
+    move(hoursAt(e.clientX), false);
+  });
+  box.addEventListener('pointerup', (e) => { if (held) { held = false; move(hoursAt(e.clientX), true); } });
+  box.addEventListener('pointercancel', () => { if (held && moving) move(dot, true); held = false; });
   box.addEventListener('keydown', (e) => {
     const by = e.key === 'ArrowRight' ? 0.25 : e.key === 'ArrowLeft' ? -0.25 : 0;
     if (by) { e.preventDefault(); move(Math.min(total, Math.max(0, dot + by)), true); }

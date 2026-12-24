@@ -11,7 +11,8 @@ import { waterLayers } from './water';
 import { treeLayer } from './trees';
 import { L } from './layer-ids';
 import { IN_RESORT } from './clearing';
-import { NATURAL, TERRAIN, UNDER_ZONES, kindColourExpression, terrainColour, type TerrainClass } from './terrain-colours';
+import { NATURAL, TERRAIN, TOWN, UNDER_ZONES, kindColourExpression, terrainColour, townExpression, type TerrainClass } from './terrain-colours';
+import { LAND_COVER_ZOOM, TOWN_GROUND_PROTOCOL, TOWN_PROTOCOL } from './town-filter';
 import { OSM_GLACIERS_MINZOOM, OSM_GLACIERS_PROTOCOL } from './glacier-filter';
 export { mix };
 
@@ -35,6 +36,17 @@ const TINT_STRENGTH = 0.85;
 const tint = (c: TerrainClass, theme: Theme, ground: string) => mix(ground, terrainColour(c, theme), TINT_STRENGTH);
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
+
+/**
+ * Streets, told from the town around them at a glance (Kaden, Dec 24 2026: "cities need to be improved"): the busier,
+ * the clearer, with an edge that keeps them clear on forest and snow too. All neutral: colour is for data.
+ */
+const ROAD: Record<Theme, { highway: string; major: string; minor: string; other: string; edge: string }> = {
+  dark: { highway: '#C6CCD0', major: '#A4ACB1', minor: '#838C92', other: '#747D83', edge: '#3C444A' },
+  light: { highway: '#FFFFFF', major: '#FFFFFF', minor: '#FBFBF9', other: '#F1F1ED', edge: '#AEB3B1' },
+};
+/** Building footprints, a step from the town's ground. */
+const BUILDING: Record<Theme, string> = { dark: '#6F787E', light: '#CBC9C2' };
 
 export function topoFlavor(theme: Theme = 'dark'): Flavor {
   const ground = mapGround(theme);
@@ -63,13 +75,9 @@ export function topoFlavor(theme: Theme = 'dark'): Flavor {
     glacier: tint('ice', theme, ground),
     runway: g(0.12),
     pier: g(0.12),
-    buildings: theme === 'dark' ? mix(ground, '#000000', 0.25) : g(0.1),
-    ...neutral(roadKeys, 0.16),
-    highway: g(0.24),
-    bridges_highway: g(0.24),
-    major: g(0.2),
-    bridges_major: g(0.2),
-    ...Object.fromEntries(casingKeys.map((k) => [k, ground])),
+    buildings: BUILDING[theme],
+    ...Object.fromEntries(roadKeys.map((k) => [k, ROAD[theme][/highway/.test(k) ? 'highway' : /major|link/.test(k) ? 'major' : /minor(?!_service)/.test(k) ? 'minor' : 'other']])),
+    ...Object.fromEntries(casingKeys.map((k) => [k, ROAD[theme].edge])),
     railway: g(0.18),
     boundaries: g(0.62),
     roads_label_minor: ink2,
@@ -117,6 +125,9 @@ export function scaleWidth(expr: unknown, k: number): unknown {
     default: return expr;
   }
 }
+
+/** Places the base map marks that say nothing about a day outdoors. */
+const TOWN_ERRANDS = ['bench', 'post_office', 'building', 'restaurant', 'fast_food', 'cafe', 'bar', 'supermarket', 'convenience', 'books', 'beauty', 'electronics', 'clothes', 'theatre', 'artwork'];
 
 /** Protomaps landuse layers replaced by the one terrain colour table (app/map/terrain-colours.ts). */
 const REPLACED = ['boundaries', 'landuse_park', 'landuse_urban_green', 'landuse_hospital', 'landuse_industrial', 'landuse_school', 'landuse_beach', 'landuse_zoo', 'landuse_aerodrome', 'landuse_pedestrian'];
@@ -179,11 +190,18 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     { id: 'glaciers-osm', type: 'fill', source: OSM_GLACIERS_SOURCE, 'source-layer': 'landuse', minzoom: OSM_GLACIERS_MINZOOM, filter: ['==', ['get', 'kind'], 'glacier'], paint: { 'fill-color': tint('ice', theme, ground) } } as LayerSpecification,
     // Glaciers: the BC government's outlines (tile layer 'glaciers'), a clean rounded edge, under the built-up land.
     { id: 'glaciers-fill', type: 'fill', source: ZONES_SOURCE, 'source-layer': 'glaciers', paint: { 'fill-color': tint('ice', theme, ground), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 8, 1] } } as LayerSpecification,
-    fill('terrain_urban', ['urban']),
     // The snow on the ground goes in here, under the cliffs (app/map/snow.ts).
     cliffs,
     treeLayer(L.trees[0], ZONES_SOURCE, 'zones', ['==', ['get', 'z'], 'forest'], theme),
-    treeLayer(L.trees[1], 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme));
+    treeLayer(L.trees[1], 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme),
+    // Towns, over the woods and the snow: streets are cleared, and the trees stop at the edge of town.
+    { id: 'town_ground', type: 'fill', source: TOWN_GROUND_SOURCE, 'source-layer': 'landcover', paint: { 'fill-color': TOWN[theme].ground, 'fill-opacity': opacity } } as LayerSpecification,
+    feather('feather_town', TOWN_GROUND_SOURCE, 'landcover', true, TOWN[theme].ground),
+    { ...fill('terrain_urban', ['urban']), paint: { 'fill-color': townExpression(theme, false) as never, 'fill-opacity': opacity } } as LayerSpecification,
+    { id: 'town_land', type: 'fill', source: TOWN_SOURCE, 'source-layer': 'landuse', minzoom: TOWN_MINZOOM, paint: { 'fill-color': townExpression(theme, true) as never, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], TOWN_MINZOOM, 0, TOWN_MINZOOM + 0.5, 1] } } as LayerSpecification,
+    treeLayer(L.trees[2], TOWN_SOURCE, 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme));
+  // Footprints in full, not half see-through.
+  for (const l of all) if (l.id === 'buildings' && l.type === 'fill') l.paint = { ...l.paint, 'fill-opacity': 1 };
   // Water: ripples, sparkles and foam over its fill (app/map/water.ts).
   const waterAt = all.findIndex((l) => l.id === 'water');
   if (waterAt >= 0) all.splice(waterAt + 1, 0, ...waterLayers(theme));
@@ -198,12 +216,17 @@ function baseLayers(theme: Theme): LayerSpecification[] {
   for (const l of all) if ('filter' in l && (l.id === L.trailsBase || (L.smallRoads as readonly string[]).includes(l.id))) l.filter = ['all', l.filter, ['!has', IN_RESORT]] as never;
   // Peaks are drawn by app/map/places.ts, with their heights.
   const pois = all.find((l) => l.id === 'pois');
-  if (pois && 'filter' in pois && Array.isArray(pois.filter)) pois.filter = [...(pois.filter as unknown[]), ['!=', ['get', 'kind'], 'peak']] as never;
+  // Shops, restaurants and offices are left out: a town keeps the places a day out needs.
+  if (pois && 'filter' in pois && Array.isArray(pois.filter)) pois.filter = [...(pois.filter as unknown[]), ['!', ['in', ['get', 'kind'], ['literal', ['peak', ...TOWN_ERRANDS]]]]] as never;
   return all;
 }
 
 const ZONES_SOURCE = 'terrain-tiles';
 const OSM_GLACIERS_SOURCE = 'osm-glaciers';
+const TOWN_GROUND_SOURCE = 'town-ground';
+const TOWN_SOURCE = 'town';
+/** Parks and streets of shops are too small to see further out. */
+const TOWN_MINZOOM = 10;
 /**
  * The zones and glaciers are cut into map tiles up to this zoom and enlarged
  * beyond it. Their shapes are simplified to 120-300 m, so deeper pieces add
@@ -227,6 +250,9 @@ export function topoStyle(source: VectorSourceSpecification, theme: Theme = 'dar
     sources: {
       protomaps: source,
       [ZONES_SOURCE]: { type: 'vector', tiles: [TERRAIN_TILES], minzoom: 0, maxzoom: ZONES_MAXZOOM, attribution: 'BC zones and glaciers © Province of BC (OGL-BC)' },
+      // Built-up land and what is in it, over the base map's own pieces (app/map/town-tiles.ts).
+      [TOWN_GROUND_SOURCE]: { type: 'vector', tiles: [`${TOWN_GROUND_PROTOCOL}://{z}/{x}/{y}`], minzoom: 4, maxzoom: LAND_COVER_ZOOM },
+      [TOWN_SOURCE]: { type: 'vector', tiles: [`${TOWN_PROTOCOL}://{z}/{x}/{y}`], minzoom: TOWN_MINZOOM, maxzoom: source.maxzoom ?? 15 },
       // The same pieces as the base map, read once for both (app/map/basemap-router.ts); its credit is the base map's.
       [OSM_GLACIERS_SOURCE]: { type: 'vector', tiles: [`${OSM_GLACIERS_PROTOCOL}://{z}/{x}/{y}`], minzoom: OSM_GLACIERS_MINZOOM, maxzoom: source.maxzoom ?? 15, ...(source.bounds ? { bounds: source.bounds } : {}) },
     },

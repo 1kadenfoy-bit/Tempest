@@ -287,6 +287,7 @@ body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: no
   transition: opacity 200ms ease;
 }
 .sheet[data-state='up'] .sheet-scroll { overflow-y: auto; touch-action: pan-y; }
+.sheet[data-state='up'] .chart { touch-action: pan-y; }
 .sheet[data-dragging='true'] .sheet-scroll { overflow: hidden; }
 .sheet[data-dragging='true']:not([data-state='up']) .sheet-scroll { overflow: visible; }
 /* Phones overlay their scrollbars; keep desktop browsers the same. */
@@ -1018,7 +1019,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-savin
 .along-route { display: flex; flex-direction: column; gap: 8px; }
 .along-value { font: 700 16px var(--font-number); color: var(--ink); }
 .along-sub, .along-row-label { font: var(--type-caption); color: var(--ink-3); }
-.along-scroll { overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; }
+.along-scroll { overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; scrollbar-width: none; }
 .along-scroll::-webkit-scrollbar { display: none; }
 .along-canvas { display: block; }
 

@@ -787,6 +787,8 @@ async function updateFillsUntimed(moving = false) {
   // Avalanche: issued bulletins, not model grids; the weather fills step aside. The Map layer: no weather at all.
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());
   if (S.active.ownData || S.active.mapOnly) {
+    // Weather still on its way for the layer left behind is dropped.
+    ++fillSeq;
     setDrawn(null);
     windLayer.visible = false;
     setShownPlan(null);

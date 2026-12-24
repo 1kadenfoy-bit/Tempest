@@ -375,8 +375,10 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   let dragX = 0;
   let dragIndex = 0;
   let dragging = false;
+  let sideways = false;
   chart.addEventListener('pointerdown', (e) => {
     dragging = true;
+    sideways = false;
     dragX = e.clientX;
     dragIndex = cursor.index;
     chart.setPointerCapture(e.pointerId);
@@ -384,12 +386,17 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   });
   chart.addEventListener('pointermove', (e) => {
     if (!dragging) return;
+    // Until the finger has gone sideways it may still be moving the card (app/shell/sheet.ts).
+    if (!sideways && Math.abs(e.clientX - dragX) < 6) return;
+    sideways = true;
     const hoursPerPx = chartHours() / chart.clientWidth / stepHours();
     cursor.setIndex(dragIndex - (e.clientX - dragX) * hoursPerPx);
   });
   const endDrag = () => { dragging = false; };
   chart.addEventListener('pointerup', endDrag);
   chart.addEventListener('pointercancel', endDrag);
+  // The card took the finger.
+  chart.addEventListener('lostpointercapture', endDrag);
 
   // Drag or tap the week strip: the box follows the finger.
   let weekDrag = false;

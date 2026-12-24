@@ -631,8 +631,6 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   };
   new ResizeObserver(paint).observe(scroller);
   scroller.addEventListener('scroll', () => { if (scale) alongScroll = { route: scrollKey, m: scroller.scrollLeft / scale }; });
-  // The chart scrolls on its own: the sheet and the time line stay put.
-  scroller.addEventListener('pointerdown', (e) => e.stopPropagation());
   if (ch.row) card.append(el('div', 'along-row-label', `${ch.row.label}${ch.row.cells.length ? '' : ': none published on this route'}`));
   card.append(caption);
   return card;

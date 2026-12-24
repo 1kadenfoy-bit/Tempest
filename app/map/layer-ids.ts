@@ -9,7 +9,7 @@ export const L = {
   snow: 'snow-ground',
   cliffs: 'terrain_cliffs',
   // the forest's grain, over the snow
-  trees: ['trees-zones', 'trees-osm'],
+  trees: ['trees-zones', 'trees-osm', 'trees-town'],
   // trails, huts, camps
   trails: 'trails',
   tracks: 'tracks',
