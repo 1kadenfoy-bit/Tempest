@@ -219,6 +219,9 @@ const TERRAIN_TILES = 'terrain://{z}/{x}/{y}';
 export function topoStyle(source: VectorSourceSpecification, theme: Theme = 'dark'): StyleSpecification {
   return {
     version: 8,
+    // Colour changes happen at once. In 3D MapLibre draws the ground once per change and keeps it, so a change that fades
+    // in would stay at its first step: the dark ground under the light app.
+    transition: { duration: 0, delay: 0 },
     glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
     sprite: spriteUrl(theme),
     sources: {

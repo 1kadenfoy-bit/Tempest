@@ -64,3 +64,31 @@ test('a tap next door keeps a value on the pin; a tap farther off never shows th
   await expect(value).toHaveText('10°', { timeout: 30_000 });
   expect(await said(page)).toEqual(['wheel', '10°']);
 });
+
+// Finding the phone can take seconds; a place tapped meanwhile was moved to the phone's place when the answer came.
+test('a place tapped while the phone is still finding itself stays', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { answer?: () => void };
+    navigator.geolocation.getCurrentPosition = (found) => { w.answer = () => found({ coords: { latitude: 49.3895, longitude: -122.948 } } as GeolocationPosition); };
+    localStorage.setItem('tempest.prefs.v1', JSON.stringify({ lastPin: { lng: -123.05, lat: 49.4, label: 'Before' } }));
+  });
+  const answer = () => page.evaluate(() => { const w = window as unknown as { answer?: (() => void) | undefined }; w.answer?.(); w.answer = undefined; });
+  await page.goto('/?insets=47,34');
+  await expect.poll(() => page.evaluate(() => typeof (window as unknown as { answer?: unknown }).answer), { timeout: 60_000 }).toBe('function');
+  await answer();
+  const place = page.locator('#place-text');
+  await expect(place).toContainText('Your location', { timeout: 30_000 });
+  await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 60_000 });
+
+  await page.click('#locate');
+  await page.mouse.click(120, 300);
+  await expect(place).not.toContainText('Your location');
+  await answer();
+  await expect(page.locator('#locate')).not.toHaveAttribute('data-busy', 'true');
+  await expect(place).not.toContainText('Your location');
+
+  // Nothing tapped meanwhile: the phone's place, as asked.
+  await page.click('#locate');
+  await answer();
+  await expect(place).toContainText('Your location');
+});

@@ -282,6 +282,8 @@ test('weather stations zoomed out: still there, thinned so they do not cover eac
   await started(page);
   await switchOn(page);
   await expect.poll(() => page.locator('.station-marker').count(), { timeout: 30_000 }).toBeGreaterThan(5);
+  // The first view's own questions are all asked before the next view's are counted: Avalanche Canada's come last.
+  await expect(page.locator('body')).toHaveAttribute('data-stations', /^\d+$/, { timeout: 30_000 });
   asked.length = 0;
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.9], zoom: 6.5 }));
   await expect.poll(() => asked.some((u) => u.includes('bbox')), { timeout: 30_000 }).toBe(true);

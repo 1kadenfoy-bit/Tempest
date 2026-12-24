@@ -136,9 +136,9 @@ export function locate(fly: boolean) {
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       delete $('locate').dataset.busy;
-      // At start, a place picked (searched, tapped) while the phone was still finding itself stays picked.
+      // A place picked (searched, tapped) while the phone was still finding itself stays picked: the last choice wins.
       const now = S.pin.get();
-      if (!fly && now && (!before || now.lng !== before.lng || now.lat !== before.lat)) return;
+      if (now && (!before || now.lng !== before.lng || now.lat !== before.lat)) return;
       const { longitude: lng, latitude: lat } = pos.coords;
       S.pin.set({ lng, lat, kind: 'you', name: null });
       app.rememberPin({ lng, lat, name: null });

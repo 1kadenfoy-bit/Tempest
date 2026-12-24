@@ -121,7 +121,8 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
 
   // The pin dropped in three places one after another: the last place wins.
   await page.mouse.click(120, 300);
-  await page.mouse.click(300, 420);
+  // Not (300, 420): the locate button floats there (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+  await page.mouse.click(180, 420);
   await page.mouse.click(250, 330);
   await settled(page);
   expect(await steady(page), 'the last tapped place').toEqual(rainThere);
@@ -239,7 +240,9 @@ test('imperial units show the same weather, converted', async ({ page, context }
 
   // Each shown number is rounded: a °C shown can be up to half a degree off,
   // nine tenths of a °F once converted, plus the °F's own rounding.
-  expect(f).toMatch(/°F$/);
+  // The pin's label has no unit letter; the card says it (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+  expect(f).toMatch(/°$/);
+  await expect(page.locator('#hero-unit')).toHaveText('°F');
   expect(Math.abs(temp(f) - (temp(c) * 9 / 5 + 32))).toBeLessThanOrEqual(1.4);
   const [hiC, loC] = [...high.matchAll(/[+−-]?\d+/g)].map((m) => temp(m[0]));
   const [hiF, loF] = [...highF.matchAll(/[+−-]?\d+/g)].map((m) => temp(m[0]));

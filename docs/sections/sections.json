@@ -36,6 +36,7 @@
         "tools/lib/mvt.mjs",
         "tools/lib/geometry.mjs",
         "tools/vite-plugin-contour-fix*",
+        "tools/vite-plugin-haze-fix*",
         "app/routes/**",
         "core/routes/**",
         "layers/routes/**"
