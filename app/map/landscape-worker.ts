@@ -13,8 +13,8 @@ interface Place { z: number; x: number; y: number; regions: string; heights: Flo
 export type LandscapeAsk = Place & (
   /** `map`: the base map's own piece, for the roads, houses and water to keep clear. */
   | { what: 'plants'; small: boolean; season: Season; most: number; larches: boolean; map: ArrayBuffer | null }
-  /** Colours as groundPalette (app/map/landscape-colours.ts) lists them. */
-  | { what: 'ground'; palette: Uint8Array; slots: number; cropSlot: number; side: number });
+  /** Colours as groundPalette and woodsPalette (app/map/landscape-colours.ts) list them. */
+  | { what: 'ground'; palette: Uint8Array; treetops: Uint8Array; slots: number; cropSlot: number; side: number });
 /** `woods`: the forest alone, as its treetops look from far off, to lie over the snow. */
 export interface LandscapeAnswer { id: number; plants?: TreeTile; ground?: Uint8ClampedArray; woods?: Uint8ClampedArray; error?: string }
 
@@ -145,7 +145,7 @@ function steepAt(a: Place, u: number, v: number, metres: number): boolean {
 }
 
 async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: Uint8ClampedArray; woods: Uint8ClampedArray }> {
-  const { side, palette } = a, n = 2 ** a.z, metres = (EARTH_M * Math.cos((latOf((a.y + 0.5) / n) * Math.PI) / 180)) / n / side;
+  const { side, palette, treetops } = a, n = 2 ** a.z, metres = (EARTH_M * Math.cos((latOf((a.y + 0.5) / n) * Math.PI) / 180)) / n / side;
   const rim = Math.max(1, Math.round(TOWN_M / metres)), wide = side + 2 * rim;
   const [g, cover] = await Promise.all([regionsFrom(a.regions), coverOn(a, side, rim)]);
   const { parts, shares, treelines } = sharesOn(a, g), town = builtUp(cover, side, rim), out = new Uint8ClampedArray(side * side * 4), woods = new Uint8ClampedArray(side * side * 4), share = new Float32Array(REGIONS);
@@ -162,7 +162,8 @@ async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: U
       // As the plants do, the ground changes gradually with height, its borders wandering.
       const here = height + wander(lonOf((a.x + u) / n), lat), up = share[DRY]! * Math.min(1, Math.max(0, (here - DRY_BELOW_M) / (2 * MIX_M) + 0.5));
       share[MOUNTAINS]! += up; share[DRY]! -= up;
-      let red = 0, green = 0, blue = 0, sum = 0, bare = 0;
+      const tops = TREETOPS[c];
+      let red = 0, green = 0, blue = 0, sum = 0, bare = 0, topRed = 0, topGreen = 0, topBlue = 0;
       for (let r = 1; r < REGIONS; r++) {
         const s = share[r]!;
         if (s <= 0) continue;
@@ -171,13 +172,13 @@ async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: U
         const open = c === COVER.needle && (r === MOUNTAINS || r === COAST) ? 0.5 * Math.min(1, Math.max(0, (here - treeline + 500) / 500)) : c === COVER.town ? 1 - PAVED * Math.min(1, town![k]! * 1.2) : 0, also = (r * a.slots + COVER.grass) * 3;
         const mixed = (q: number) => palette[at + q]! * (1 - open) + palette[also + q]! * open;
         red += s * mixed(0); green += s * mixed(1); blue += s * mixed(2); sum += s; bare += s * open;
+        if (tops) { topRed += s * treetops[at]!; topGreen += s * treetops[at + 1]!; topBlue += s * treetops[at + 2]!; }
       }
       if (sum <= 0) continue;
       // No ground is one flat colour: lighter and darker patches, the same wherever the pieces are cut.
       const x = ((a.x + u) / n) * PATCHES, y = ((a.y + v) / n) * PATCHES, tone = c === COVER.water || c === COVER.ice || metres > PATCHY_M ? 1 / sum : (0.88 + 0.16 * patch(x, y) + 0.08 * patch(x * 3.1, y * 3.1)) / sum;
       out[k * 4] = red * tone; out[k * 4 + 1] = green * tone; out[k * 4 + 2] = blue * tone; out[k * 4 + 3] = 255;
-      const tops = TREETOPS[c];
-      if (tops) { for (let q = 0; q < 3; q++) woods[k * 4 + q] = out[k * 4 + q]!; woods[k * 4 + 3] = 255 * tops * (1 - bare / sum); }
+      if (tops) { woods[k * 4] = topRed * tone; woods[k * 4 + 1] = topGreen * tone; woods[k * 4 + 2] = topBlue * tone; woods[k * 4 + 3] = 255 * tops * (1 - bare / sum); }
     }
   }
   return { ground: out, woods };

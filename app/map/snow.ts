@@ -42,11 +42,11 @@ const FULL = 0.92;
 export const SNOW_EDGE_M = 150;
 /**
  * From this zoom the lines are worked out valley by valley. Further out, and until those are there, one coarser grid of
- * them over all of Canada draws the same snow (Kaden, Dec 24 2026: "If it's white from snow it should stay that").
+ * them over North America draws the same snow (Kaden, Dec 24 2026: "If it's white from snow it should stay that").
  */
 const NEAR_ZOOM = 8;
 /** That grid: its box (degrees), its squares, about GFS's own, and the terrain its heights are averaged over. */
-const WIDE: [number, number, number, number] = [-142, 40, -51, 84], WIDE_STEP = 0.2, WIDE_KM = 13;
+const WIDE: [number, number, number, number] = [-170, 24, -51, 84], WIDE_STEP = 0.2, WIDE_KM = 13;
 const SETTLE_MS = 300;
 /** Pieces that failed are asked for again after this, then twice as long each time, and past the second not until the map moves. */
 const RETRY_MS = 4000, RETRY_MOST_MS = 60_000;
@@ -182,7 +182,7 @@ async function work(west: number, south: number, day: Date, guess: (g: LineGrid 
   return grid({ lat, lon, heights: heightsOn(ground, req, CELL_KM), depths: snow.depths }, stations);
 }
 
-/** The lines over all of Canada, by day: the newest day's alone is kept. */
+/** The lines over all of that, by day: the newest day's alone is kept. */
 let wide: { day: string; made: Promise<void>; grid: LineGrid | null } | null = null;
 function wideOver(day: Date): LineGrid | null {
   const key = dayKey(day);
@@ -200,6 +200,8 @@ function wideOver(day: Date): LineGrid | null {
   }
   return wide.grid;
 }
+/** The same if it is there already, without asking for it. */
+const wideKnown = (day: Date): LineGrid | null => (wide?.day === dayKey(day) ? wide.grid : null);
 const inWide = (lon: number, lat: number) => lon >= WIDE[0] && lon <= WIDE[2] && lat >= WIDE[1] && lat <= WIDE[3];
 
 const corner = (v: number) => Math.floor(v / BLOCK) * BLOCK;
@@ -211,7 +213,7 @@ const lonOf = (x: number) => x * 360 - 180;
 async function tile(z: number, x: number, y: number, day: Date): Promise<ImageBitmap> {
   const n = 2 ** z, west = lonOf(x / n), east = lonOf((x + 1) / n), north = latOf(y / n), south = latOf((y + 1) / n);
   // Never waited for: the map counts as loading until its tiles are there, and a slow forecast would hold it up.
-  const far = wideOver(day);
+  const far = z < NEAR_ZOOM ? wideOver(day) : wideKnown(day);
   const grids = (z < NEAR_ZOOM ? squaresKept(west, south, east, north, day) : squaresIn(west, south, east, north, day)).flatMap((q) => q?.grid ?? []);
   if (!far && (z < NEAR_ZOOM || grids.length < squareCount(west, south, east, north))) throw new Error('No snow line here yet');
   const ground = await tileHeights(z, x, y);
@@ -311,9 +313,10 @@ class GroundSnow {
     if (!map || !this.wanted || !navigator.onLine || savedOnlyActive()) return;
     const day = this.dayNow(), at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
     const reach = (edge: number, middle: number) => Math.min(REACH, Math.max(0, Math.abs(edge - middle)));
-    const far = wideOver(at), near = map.getZoom() >= NEAR_ZOOM;
-    // The middle of the view first, then the squares around it.
-    const g = near ? linesOver(corner(c.lng), corner(c.lat), at).grid ?? far : far;
+    const near = map.getZoom() >= NEAR_ZOOM;
+    // The middle of the view first, then the squares around it. The wide lines wait for it, ready for zooming out.
+    const middle = near ? linesOver(corner(c.lng), corner(c.lat), at) : null;
+    const far = !middle || middle.final ? wideOver(at) : wideKnown(at), g = middle?.grid ?? far;
     const squares = !near ? [] : squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at);
     if ((far || squares.some((q) => q.grid)) && (day !== this.day || worked > this.drawnOf || (this.missed && this.due))) this.point(map, day);
     const line = g && (g !== far || inWide(c.lng, c.lat)) ? lineOn(g, c.lng, c.lat) : NaN;

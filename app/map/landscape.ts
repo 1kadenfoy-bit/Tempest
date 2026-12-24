@@ -15,7 +15,7 @@ import { treelineAt, type Season } from '../../core/landscape/regions';
 import type { TreeTile } from '../../core/trees/trees';
 import { savedOnlyActive } from '../data/connection';
 import { tileHeights, type Heights } from './elevation';
-import { CROP_SLOT, groundPalette, SLOTS } from './landscape-colours';
+import { CROP_SLOT, groundPalette, SLOTS, woodsPalette } from './landscape-colours';
 import type { LandscapeAnswer, LandscapeAsk } from './landscape-worker';
 import { L } from './layer-ids';
 import { mapTheme } from './map-theme';
@@ -46,15 +46,16 @@ async function ask(what: Unsent<LandscapeAsk>): Promise<LandscapeAnswer> {
   const id = ++asked, n = 2 ** what.z, lat = latOf((what.y + 0.5) / n), lon = lonOf((what.x + 0.5) / n);
   return new Promise((done, failed) => {
     waiting.set(id, { done, failed });
-    worker!.postMessage({ ...what, id, regions: regionsUrl(), heights, heightsSide: HEIGHTS_SIDE, treeline: treelineAt(lat, lon) } satisfies LandscapeAsk & { id: number });
+    worker!.postMessage({ ...what, id, regions: regionsUrl(), heights, heightsSide: heightsSide(what.z), treeline: treelineAt(lat, lon) } satisfies LandscapeAsk & { id: number });
   });
 }
 
 /** Subalpine larches: the southern Rockies, the Purcells and the Cascades. */
 const larchesAt = (lat: number, lon: number) => lat < 51.8 && lon > -121 && lon < -113.5;
 
-/** Heights are read from terrain pieces of this zoom, some 25 m a pixel here, and handed on this fine. */
-const HEIGHTS_ZOOM = 11, HEIGHTS_SIDE = 64;
+/** Heights are read from terrain pieces of this zoom, some 25 m a pixel here, and handed on this fine; pieces of wide country finer, as mountains are small there. */
+const HEIGHTS_ZOOM = 11, HEIGHTS_SIDE = 64, HEIGHTS_SIDE_WIDE = 256, WIDE_ZOOM = 10;
+const heightsSide = (z: number) => (z < WIDE_ZOOM ? HEIGHTS_SIDE_WIDE : HEIGHTS_SIDE);
 const pieces = new Map<string, Promise<Heights | null>>();
 async function heightsOver(z: number, x: number, y: number): Promise<Float32Array | null> {
   const up = Math.max(0, z - HEIGHTS_ZOOM), k = 2 ** up, tz = z - up, tx = Math.floor(x / k), ty = Math.floor(y / k), key = `${tz}/${tx}/${ty}`;
@@ -65,8 +66,8 @@ async function heightsOver(z: number, x: number, y: number): Promise<Float32Arra
   if (pieces.size > 4) pieces.delete(pieces.keys().next().value!);
   const from = await p.catch(() => null);
   if (!from) return null;
-  const out = new Float32Array(HEIGHTS_SIDE * HEIGHTS_SIDE), w = from.width / k, x0 = (x - tx * k) * w, y0 = (y - ty * k) * w;
-  for (let j = 0; j < HEIGHTS_SIDE; j++) for (let i = 0; i < HEIGHTS_SIDE; i++) out[j * HEIGHTS_SIDE + i] = from.data[Math.floor(y0 + ((j + 0.5) / HEIGHTS_SIDE) * w) * from.width + Math.floor(x0 + ((i + 0.5) / HEIGHTS_SIDE) * w)]!;
+  const side = heightsSide(z), out = new Float32Array(side * side), w = from.width / k, x0 = (x - tx * k) * w, y0 = (y - ty * k) * w;
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) out[j * side + i] = from.data[Math.floor(y0 + ((j + 0.5) / side) * w) * from.width + Math.floor(x0 + ((i + 0.5) / side) * w)]!;
   return out;
 }
 
@@ -95,6 +96,7 @@ class GroundCover {
   private map: MapLibreMap | null = null;
   private wanted = true;
   private palette: Uint8Array | null = null;
+  private treetops: Uint8Array | null = null;
   private said = '';
   private timer = 0;
   private version = 0;
@@ -125,10 +127,10 @@ class GroundCover {
   /** The ground and the treetops of a piece are made in one go: the first of the two asked for leaves the other's here. */
   private readonly made = new Map<string, { by: string; both: Promise<LandscapeAnswer> }>();
   private piece(key: string, kind: string, z: number, x: number, y: number): Promise<LandscapeAnswer> {
-    const had = this.made.get(key), palette = this.palette;
+    const had = this.made.get(key), { palette, treetops } = this;
     if (had && had.by !== kind) { this.made.delete(key); return had.both; }
-    if (!palette) return Promise.reject(new Error('no colours for the ground yet'));
-    const both = ask({ what: 'ground', z, x, y, palette, slots: SLOTS, cropSlot: CROP_SLOT, side: TILE_PX });
+    if (!palette || !treetops) return Promise.reject(new Error('no colours for the ground yet'));
+    const both = ask({ what: 'ground', z, x, y, palette, treetops, slots: SLOTS, cropSlot: CROP_SLOT, side: TILE_PX });
     this.made.set(key, { by: kind, both });
     both.catch(() => this.made.delete(key));
     if (this.made.size > MOST_WAITING) this.made.delete(this.made.keys().next().value!);
@@ -152,6 +154,7 @@ class GroundCover {
     this.said = key;
     this.missed = 0;
     this.palette = palette;
+    this.treetops = woodsPalette(theme, palette);
     this.made.clear();
     this.version++;
     for (const [id, kind] of [[SOURCE, 'ground'], [WOODS_SOURCE, 'woods']] as const) {
