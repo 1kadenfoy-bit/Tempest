@@ -500,6 +500,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   const total = r.points.at(-1)!.d || 1;
   scroller.append(canvas);
   card.append(scroller);
+  const caption = el('div', 'chart-caption along-caption', ch.caption);
   const scrollKey = `${r.name}|${leave.lng.toFixed(4)},${leave.lat.toFixed(4)}`;
   let scale = 0;
   const paint = () => {
@@ -512,6 +513,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     const HH = TOPROOM + H + AXIS + ROW;
     canvas.style.width = `${W}px`;
     canvas.style.height = `${HH}px`;
+    caption.textContent = W > view ? `${ch.caption} · swipe sideways for the rest` : ch.caption;
     const ctx = fitCanvas(canvas, W, HH);
     if (!ctx) return;
     if (!scale) scroller.scrollLeft = alongScroll?.route === scrollKey ? alongScroll.m * pxPerM : r.startAt ? leave.d * pxPerM - view / 2 : 0;
@@ -632,6 +634,6 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   // The chart scrolls on its own: the sheet and the time line stay put.
   scroller.addEventListener('pointerdown', (e) => e.stopPropagation());
   if (ch.row) card.append(el('div', 'along-row-label', `${ch.row.label}${ch.row.cells.length ? '' : ': none published on this route'}`));
-  card.append(el('div', 'chart-caption along-caption', `${ch.caption} · swipe sideways for the rest`));
+  card.append(caption);
   return card;
 }

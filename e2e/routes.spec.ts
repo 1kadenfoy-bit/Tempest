@@ -396,7 +396,9 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
 // Kaden, Dec 22 2026: with no route picked, the charts run peak ← pin → base.
 test.describe('no route picked', () => {
   // Mt Seymour area, where the recorded weather holds the pin's forecast.
-  test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 } });
+  // On a narrower phone: the card is wider since Dec 23 2026 (Kaden: the always-3D mockup's scheme), and
+  // at 390 px this route now fits on it whole, with nothing to scroll.
+  test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 }, viewport: { width: 350, height: 844 } });
 
   test('along the route: opens on the pin, the peak one way and the valley the other', async ({ page }) => {
     await page.goto('/?insets=47,34');

@@ -232,7 +232,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
 
   const go = el('div', 'route-actions trip-go');
   const dayName = v.day ? new Date(`${v.day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) : '';
-  const saveWords = mine.state === 'done' ? '' : !v.day ? (kept ? 'Saved' : 'Save') : mine.state === 'none' || !mine.planned ? `Save for ${dayName}` : mine.planned === v.day && !mine.changed ? `Saved for ${dayName}` : `Move to ${dayName}`;
+  const saveWords = mine.state === 'done' ? (mine.changed ? 'Save changes' : '') : !v.day ? (kept ? 'Saved' : 'Save') : mine.state === 'none' || !mine.planned ? `Save for ${dayName}` : mine.planned === v.day && !mine.changed ? `Saved for ${dayName}` : `Move to ${dayName}`;
   if (saveWords) {
     const words = mine.changed && mine.planned === v.day ? 'Save changes' : saveWords;
     const b = button('route-action', words, () => calls.save());

@@ -464,7 +464,7 @@ export function setupRoutes(opts: {
   function mineView(r: Route): MineView {
     const h = r.base.hike ? book.hikes.find((x) => x.id === r.base.hike) : undefined;
     const p = h?.plan, now = today();
-    const moved = Boolean(p && p.day === plan.day && (p.start !== plan.start || p.pace !== plan.pace));
+    const moved = Boolean(p && !h?.done && p.day === plan.day && (p.start !== plan.start || p.pace !== plan.pace));
     return { state: !h ? 'none' : h.done ? 'done' : 'saved', changed: r.changed || moved, name: h?.name ?? r.name, done: h?.done ?? '', today: now, note: h?.note ?? '', problem: my.problem, planned: p?.day ?? '', past: Boolean(p && p.day < now) };
   }
 
