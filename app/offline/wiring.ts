@@ -158,7 +158,7 @@ export function drawSavedOutlines() {
   const src = S.map.getSource('saved-areas') as GeoJSONSource | undefined;
   if (src) { src.setData(data); return; }
   S.map.addSource('saved-areas', { type: 'geojson', data });
-  S.map.addLayer({ id: 'saved-areas', type: 'line', source: 'saved-areas', paint: { 'line-color': colorToken('ink-2', S.settings.theme()), 'line-width': 1.5, 'line-dasharray': [3, 2] } });
+  S.map.addLayer({ id: 'saved-areas', type: 'line', source: 'saved-areas', paint: { 'line-color': colorToken('ink-2', S.settings.theme()), 'line-width': 1.5, 'line-dasharray': [3, 2] } }, S.map.getLayer('route-casing') ? 'route-casing' : undefined);
 }
 
 /** Theme changed: the outlines follow. */

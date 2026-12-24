@@ -205,13 +205,14 @@ export function bars(start: Date, end: Date, binHours: number, settings: Record<
   const bins = timeBins(ser.times, start, end, binHours).map((b) => {
     const v = b.idx.map((i) => uvShown(s, i, clear, fix)).filter((x): x is number => x !== null);
     const c = b.idx.map((i) => uvShown(s, i, true, fix)).filter((x): x is number => x !== null);
-    const hi = v.length ? Math.max(...v) : 0;
+    if (!v.length) return { start: b.start, end: b.end, lo: NaN, hi: NaN, label: '', colorLo: '', colorHi: '' };
+    const hi = Math.max(...v);
     const ghost = c.length ? Math.max(...c) : undefined;
     return { start: b.start, end: b.end, lo: 0, hi: hi < 0.05 ? 0 : hi, label: hi < 0.05 ? '' : formatUvIndex(hi), colorLo: shade(hi), colorHi: shade(hi), ...(ghost !== undefined && ghost >= 0.05 && !clear ? { ghost } : {}) };
   });
   if (!bins.length) return null;
   return {
-    bins, min: 0, max: Math.max(3, ...bins.map((b) => Math.max(b.hi, b.ghost ?? 0))) * 1.08, empty: 'No UV through this window',
+    bins, min: 0, max: Math.max(3, ...bins.filter((b) => Number.isFinite(b.hi)).map((b) => Math.max(b.hi, ('ghost' in b ? b.ghost : 0) ?? 0))) * 1.08,
     caption: binHours === 1 ? 'Each bar: UV in that hour' + (clear ? '' : ' · dashed box = what a clear sky would give') : `Each bar: highest UV in ${binHours} h` + (clear ? '' : ' · dashed box = clear sky'),
   };
 }
@@ -344,24 +345,23 @@ function along(route: RouteInUse, settings: Record<string, string | boolean>): A
   const s = sunState();
   if (!s.series) return null;
   const ground = s.adjust?.ground ?? null;
-  const at = (p: RouteInUse['points'][number], clear: boolean) => {
+  const at = (p: RouteInUse['points'][number]) => {
     const i = uvIndexAt(s.series, p.t);
-    const v = uvValue(s.series, i, clear);
+    const v = uvValue(s.series, i, false);
     if (v === null) return NaN;
     if (!correctedOn(settings)) return v;
     return breakdown(v, ground === null ? null : p.e - ground, snowOn(s, p.t)?.share ?? null).total;
   };
   const bars = stretches(route).map((x) => {
-    const hi = Math.max(0, ...x.points.map((p) => at(p, false)).filter(Number.isFinite));
-    const ghost = Math.max(0, ...x.points.map((p) => at(p, true)).filter(Number.isFinite));
-    return { from: x.from, to: x.to, lo: 0, hi: hi < 0.05 ? 0 : hi, whisker: ghost >= 0.05 && ghost > hi ? ghost : undefined, label: hi < 0.05 ? '' : formatUvIndex(hi), colorLo: shade(hi), colorHi: shade(hi) };
+    const hi = Math.max(0, ...x.points.map((p) => at(p)).filter(Number.isFinite));
+    return { from: x.from, to: x.to, hi, label: hi < 0.05 ? '' : formatUvIndex(hi), color: hi < 0.05 ? undefined : shade(hi) };
   });
   const top = Math.max(...bars.map((b) => b.hi));
   const lo = Math.min(...bars.map((b) => b.hi));
   return {
     value: top < 0.05 ? 'No UV along the route' : `UV ${formatUvIndex(lo)} to ${formatUvIndex(top)}`,
-    bars, min: 0, max: Math.max(3, ...bars.map((b) => Math.max(b.hi, b.whisker ?? 0))) * 1.08,
-    caption: `Each bar: highest UV on ${ALONG_BIN_M} m of the route when you are there${correctedOn(settings) ? ', corrected for height and snow' : ''} · whisker = clear sky`,
+    bars,
+    caption: `Each ${ALONG_BIN_M} m of the route, when you are there${correctedOn(settings) ? ' · corrected for height and snow' : ''}`,
   };
 }
 

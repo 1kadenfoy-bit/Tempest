@@ -1,7 +1,9 @@
 // The card's bar chart (Kaden, Dec 15 2026, Round 5 of the card redesign; drawn
 // cleaner Dec 23 2026), the same way for every layer: one bar per bar size, a
 // small gap between bars, the low-to-high span coloured from the layer's ramp,
-// a pale tick for the average, and the bar's number written over it. The bar
+// a pale tick for the average, and the bar's number written over it. Where the
+// forecast has a bar with nothing in it, a small flat one lies at the bottom
+// (Kaden, Dec 24 2026: no words, "just display bars at the very bottom"). The bar
 // the cursor is in stands on a soft column with its number bold; bars in the
 // past fade. Under the bars runs the time line, with a mark at each midnight.
 import type { Bars } from '../../layers/contract';
@@ -18,6 +20,8 @@ const GAP = 7;
 const STRIP = 7;
 /** A bar is never thinner than this, so a steady value still shows. */
 const THINNEST = 8;
+/** The height of a bar with nothing in it: the value is there, and it is zero. */
+export const ZERO = 3;
 
 /** A bar's rounded corners, true at any size. */
 const barRadius = (bw: number, bh: number) => Math.min(5, bw / 3, bh / 2);
@@ -71,15 +75,6 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
     ctx.restore();
   }
 
-  if (b.empty && b.bins.every((q) => !(q.hi > b.min))) {
-    ctx.fillStyle = ink3;
-    ctx.font = canvasFont(500, 14, 'body');
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    // Over what is coming, right of the needle (a sixth of the way in).
-    ctx.fillText(b.empty, Math.min(w * 0.58, w - ctx.measureText(b.empty).width / 2 - 12), (top + bottom) / 2);
-  }
-
   b.bins.forEach((bin, k) => {
     const x0 = x(bin.start), x1 = x(bin.end);
     const slot = x1 - x0;
@@ -112,8 +107,11 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
       ctx.restore();
     }
     let barTop = y(bin.hi);
-    // A bar with no value yet (a radar frame still loading) is drawn empty.
-    const empty = !Number.isFinite(bin.hi) || !Number.isFinite(bin.lo) || (bin.hi <= b.min && bin.lo <= b.min);
+    // A bar with no value yet (a radar frame still loading) is left out.
+    const missing = !Number.isFinite(bin.hi) || !Number.isFinite(bin.lo);
+    const zero = !missing && bin.hi <= b.min && bin.lo <= b.min;
+    const empty = missing || zero;
+    if (zero) drawZero(ctx, bx, bottom, bw);
     if (!empty) {
       let y0 = y(bin.lo), y1 = y(bin.hi);
       if (y0 - y1 < THINNEST) {
@@ -178,7 +176,7 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
       ctx.restore();
     }
     const a = b.arrows?.[k];
-    if (a !== undefined && Number.isFinite(a)) drawArrow(ctx, bx + bw / 2, 7, a, current ? ink : ink3);
+    if (a !== undefined && Number.isFinite(a)) drawArrow(ctx, bx + bw / 2, 7, a, current ? ink : ink3, 5, css('--card'));
     ctx.globalAlpha = 1;
   });
 }
@@ -196,25 +194,38 @@ export function barsKey(key: NonNullable<Bars['key']>): HTMLElement {
   return row;
 }
 
-/** A small arrow pointing where the wind blows (it comes from `from` degrees). */
-export function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, from: number, color: string, len = 5) {
+/** A bar with nothing in it: the forecast (or the radar) has been here and says zero. */
+export function drawZero(ctx: CanvasRenderingContext2D, x: number, bottom: number, width: number): void {
+  ctx.fillStyle = css('--stroke-strong');
+  ctx.beginPath();
+  ctx.roundRect(x, bottom - ZERO, width, ZERO, ZERO / 2);
+  ctx.fill();
+}
+
+/** A small arrow pointing where the wind blows (it comes from `from` degrees), with an edge in another colour so it shows on any ground. */
+export function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, from: number, color: string, len = 5, edge?: string) {
   const a = ((from + 180) * Math.PI) / 180;
   const ux = Math.sin(a), uy = -Math.cos(a);
   const tx = cx + ux * len, ty = cy + uy * len;
+  const shaft = new Path2D(), tip = new Path2D();
+  shaft.moveTo(cx - ux * len, cy - uy * len);
+  shaft.lineTo(tx - ux * 2, ty - uy * 2);
+  tip.moveTo(tx, ty);
+  tip.lineTo(tx - ux * 4 - uy * 3, ty - uy * 4 + ux * 3);
+  tip.lineTo(tx - ux * 4 + uy * 3, ty - uy * 4 - ux * 3);
+  tip.closePath();
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  if (edge) {
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 4.8;
+    ctx.stroke(shaft);
+    ctx.lineWidth = 3.2;
+    ctx.stroke(tip);
+  }
+  ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = 1.6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx - ux * len, cy - uy * len);
-  ctx.lineTo(tx - ux * 2, ty - uy * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(tx, ty);
-  ctx.lineTo(tx - ux * 4 - uy * 3, ty - uy * 4 + ux * 3);
-  ctx.lineTo(tx - ux * 4 + uy * 3, ty - uy * 4 - ux * 3);
-  ctx.closePath();
-  ctx.fill();
+  ctx.stroke(shaft);
+  ctx.fill(tip);
   ctx.restore();
 }

@@ -9,7 +9,7 @@
 // adds its own fragment shader's main() and one on/off choice (feels-like,
 // gusts).
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
-import { DrapeRevision, tileMatrix } from './terrain-drape';
+import { DrapeRevision, sameNumbers, tileMatrix } from './terrain-drape';
 import { GridSurface, frameTarget, type DrawTarget } from './surface';
 import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY, type RGBA } from '../webgl';
 import { GLSL_MASK, MASK_UNIFORMS, MaskTexture, type MaskData } from './source-mask';
@@ -148,9 +148,9 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
   private _visible: boolean;
   private _choice = false;
   get visible(): boolean { return this._visible; }
-  set visible(v: boolean) { if (v !== this._visible) { this._visible = v; this.drape.changed(this.map); } }
+  set visible(v: boolean) { if (v !== this._visible) { this._visible = v; this.changed(); } }
   protected get choice(): boolean { return this._choice; }
-  protected set choice(v: boolean) { if (v !== this._choice) { this._choice = v; this.drape.changed(this.map); } }
+  protected set choice(v: boolean) { if (v !== this._choice) { this._choice = v; this.changed(); } }
 
   constructor(readonly id: string, private style: ProfileStyle, private spec: ProfileLayerSpec) {
     this._visible = spec.visible;
@@ -161,6 +161,9 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
+    // Nothing drawn before is on this drawing surface.
+    this.cur = [];
+    this.prev = [];
     this.surface.onAdd(g);
     this.strip = stripTexture(g, this.strip, [this.style.strip]);
     this.uploadDem();
@@ -180,8 +183,14 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
 
   get elevationKey(): string | null { return this.dem?.key ?? null; }
 
+  /** Whether it has all it needs to draw. */
+  private get draws(): boolean { return this._visible && this.cur.length > 0 && this.dem !== null; }
+  private changed(): void { this.drape.changed(this.map, this.draws); }
+
   /** Keep the elevation mosaic (demChannels numbers per texel) and upload it. */
   protected storeDem(m: ElevationMosaic): void {
+    const had = this.dem;
+    if (this.demTex && had && had.key === m.key && had.width === m.width && had.height === m.height && sameNumbers(had.merc, m.merc) && sameNumbers(had.data, m.data)) return;
     this.dem = m;
     this.uploadDem();
   }
@@ -190,7 +199,7 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
     const g = this.gl, m = this.dem;
     if (!g || !m) return;
     this.demTex = floatTexture(g, this.demTex, this.spec.demChannels, m.width, m.height, m.data);
-    this.drape.changed(this.map);
+    this.changed();
   }
 
   /** Show these profiles everywhere (one source); the previous ones blend into them when the lattice is the same. */
@@ -207,9 +216,14 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
   setParts(parts: ProfilePart<L>[], mask: MaskData | null): void {
     const g = this.gl;
     if (!g) return;
+    const sameLattice = (a: L, b: L) => sameNumbers(a.lons, b.lons) && sameNumbers(a.lats, b.lats);
+    // The map asks again while it moves; the same weather once more is no change.
+    if (parts.length === this.cur.length && this.mask.same(mask) && parts.every((p, i) => {
+      const c = this.cur[i]!;
+      return c.key === p.key && c.index === p.index && c.lattice.levels === p.lattice.levels && sameLattice(c.lattice, p.lattice) && sameNumbers(c.lattice.data, p.lattice.data);
+    })) return;
     for (const p of this.prev) g.deleteTexture(p.tex);
     this.prev = [];
-    const sameLattice = (a: L, b: L) => a.lons.join() === b.lons.join() && a.lats.join() === b.lats.join();
     const next = parts.map((p) => ({ ...p, tex: floatTexture(g, null, this.spec.profileChannels, p.lattice.levels + 1, p.lattice.lons.length * p.lattice.lats.length, p.lattice.data) }));
     for (const old of this.cur) {
       if (next.some((n) => n.key === old.key && sameLattice(n.lattice, old.lattice))) this.prev.push(old);
@@ -218,7 +232,7 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
     this.cur = next;
     this.mask.set(mask);
     this.fadeStart = performance.now();
-    this.drape.changed(this.map);
+    this.changed();
   }
 
   /** Whether anything is drawn (for tests). */

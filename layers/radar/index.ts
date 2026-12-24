@@ -159,7 +159,6 @@ export function radarBars(pin: PinData, start: Date, end: Date, shown: RadarShow
   if (!bins.length) return null;
   return {
     bins, min: 0, max: Math.max(1, ...bins.map((x) => (Number.isFinite(x.hi) ? x.hi : 0))) * 1.05,
-    empty: 'Nothing seen through this window',
     caption: `Each bar: one radar frame (${STEP_MIN} min) · ${snow ? 'cm/h' : 'mm/h'} · colour = type`,
   };
 }

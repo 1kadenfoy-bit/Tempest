@@ -93,7 +93,7 @@ function bars(start: Date, end: Date, binHours: number): Bars | null {
   });
   if (!bins.length) return null;
   return {
-    bins, min: 0, max: 1, stripColor: inCloud, empty: 'Clear through this window',
+    bins, min: 0, max: 1, stripColor: inCloud,
     key: [{ color: low, text: 'Low' }, { color: mid, text: 'Middle' }, { color: high, text: 'High' }, { color: inCloud, text: 'Pin in cloud', strip: true }],
     caption: `Each bar: ${binHours} h, % of the sky covered, split by height`,
   };
@@ -197,14 +197,14 @@ function along(route: RouteInUse): AlongChart | null {
     const within = all.filter((d, k) => d[0] && d[0].base <= x.points[k]!.e + 1 && d[0].cover >= 0.5).length;
     inside += within; n += all.length;
     const cover = all.length ? Math.max(...all.map((d) => 1 - d.reduce((c, y) => c * (1 - y.cover), 1))) : NaN;
-    const color = within * 2 > all.length ? CLOUD_COLORS.inCloud : CLOUD_COLORS.mid;
-    return { from: x.from, to: x.to, lo: 0, hi: cover, label: Number.isFinite(cover) ? String(Math.round(cover * 100)) : '', colorLo: color, colorHi: color };
+    const color = within * 2 > all.length ? CLOUD_COLORS.inCloud : cover >= 0.05 ? CLOUD_COLORS.mid : undefined;
+    return { from: x.from, to: x.to, label: Number.isFinite(cover) ? String(Math.round(cover * 100)) : '', color };
   });
   if (!n) return null;
   return {
     value: inside ? `In cloud for ${formatPercent((inside / n) * 100)} of the route` : 'Below or between the clouds',
-    bars, min: 0, max: 1.05,
-    caption: `Each bar: % of the sky covered above you on ${ALONG_BIN_M} m of the route when you are there · yellow = you are in cloud`,
+    bars,
+    caption: `Each ${ALONG_BIN_M} m: % of the sky covered above you when you are there · yellow = you are in cloud`,
   };
 }
 

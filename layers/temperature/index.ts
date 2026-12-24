@@ -316,18 +316,17 @@ function weekDay(pin: PinData, dayStart: Date, dayEnd: Date): string | null {
 function along(pin: PinData, route: RouteInUse): AlongChart | null {
   const s = pin.series;
   if (!s) return null;
-  const bars = stretches(route).map((x) => {
+  const all = stretches(route).map((x) => {
     const v = spread(x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? NaN : tempAt(s, i, p.e); }));
-    return { from: x.from, to: x.to, lo: v.lo, hi: v.hi, avg: v.avg, label: Number.isFinite(v.avg) ? formatDegrees(v.avg, false) : '', colorLo: Number.isFinite(v.lo) ? color(v.lo) : '', colorHi: Number.isFinite(v.hi) ? color(v.hi) : '' };
+    return { from: x.from, to: x.to, lo: v.lo, hi: v.hi, label: Number.isFinite(v.avg) ? formatDegrees(v.avg, false) : '', color: Number.isFinite(v.avg) ? color(v.avg) : undefined };
   });
-  const all = bars.filter((b) => Number.isFinite(b.lo));
-  if (!all.length) return null;
-  const lo = Math.min(...all.map((b) => b.lo)), hi = Math.max(...all.map((b) => b.hi));
-  const pad = Math.max(2, (6 - (hi - lo)) / 2);
+  const bars = all.filter((b) => Number.isFinite(b.lo));
+  if (!bars.length) return null;
+  const lo = Math.min(...bars.map((b) => b.lo)), hi = Math.max(...bars.map((b) => b.hi));
   return {
     value: `${formatDegrees(lo, false)} to ${formatDegrees(hi, false)}`,
-    bars, min: Math.min(lo - pad, -1), max: Math.max(hi + pad, 1), guide: 0,
-    caption: `Each bar: ${ALONG_BIN_M} m of the route, coldest to warmest spot when you are there · white tick = average`,
+    bars,
+    caption: `Each ${ALONG_BIN_M} m of the route, when you are there`,
   };
 }
 

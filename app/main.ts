@@ -12,7 +12,7 @@ import { S, app, $ } from './state';
 import { MemoryStore } from '../core/store/memory-store';
 import { TimeCursor } from '../core/time/cursor';
 import type { PointSeries } from '../core/vocabulary';
-import { freezingAt } from '../core/temperature/profile';
+import { drapeSeparator } from '../render/grid-gl/terrain-drape';
 import type { LayerSlots, PinData } from '../layers/contract';
 import * as precip from '../layers/precipitation';
 import { map as mapLayer } from '../layers/map';
@@ -573,6 +573,7 @@ S.map.on('load', () => {
   applyTerrainPrefs();
   // Under the hillshade and contours, so the terrain reads through at any rate.
   const underShading = map.getLayer('hillshade') ? 'hillshade' : firstLabel;
+  map.addLayer(drapeSeparator('under-weather'), underShading);
   map.addLayer(precipLayer, underShading);
   map.addLayer(tempLayer, underShading);
   map.addLayer(windLayer, underShading);

@@ -355,6 +355,7 @@ export function settingsNote(): string {
  */
 function along(route: RouteInUse): AlongChart | null {
   const bars: AlongChart['bars'] = [];
+  const levels: number[] = [];
   const spans: NonNullable<AlongChart['spans']> = [];
   const cells: NonNullable<AlongChart['row']>['cells'] = [];
   for (const x of stretches(route)) {
@@ -364,7 +365,8 @@ function along(route: RouteInUse): AlongChart | null {
     const d = here?.bulletin ? dayAt(here.bulletin, mid.t, pastHere(here.bulletin)) : null;
     const r: Rating | null = d?.kind === 'day' ? d.day.ratings[band] : d?.kind === 'seasonal' ? d.rating : null;
     const n = r ? LEVELS[r.value] : undefined;
-    if (r) bars.push({ from: x.from, to: x.to, lo: 0, hi: n ?? 0.5, label: '', inside: n === undefined ? '–' : String(n), ink: inkOn(r.value), colorLo: DANGER_COLOURS[r.value], colorHi: DANGER_COLOURS[r.value] });
+    if (n !== undefined) levels.push(n);
+    if (r) bars.push({ from: x.from, to: x.to, label: '', inside: n === undefined ? '–' : String(n), ink: inkOn(r.value), color: DANGER_COLOURS[r.value] });
     const last = spans.at(-1);
     const name = bandName(here?.bulletin, band);
     if (last && last.label === name) last.to = x.to; else spans.push({ from: x.from, to: x.to, label: name });
@@ -376,12 +378,11 @@ function along(route: RouteInUse): AlongChart | null {
     if (ates) cells.push({ from: x.from, to: x.to, color: ATES_COLOURS[ates], name: ATES_CLASSES[ates].name });
   }
   if (!bars.length) return null;
-  const levels = bars.map((b) => b.hi).filter((v) => v >= 1);
   return {
     value: levels.length ? `danger ${Math.min(...levels)} to ${Math.max(...levels)}` : 'no rating',
-    bars, min: 0, max: 5.4, spans,
+    bars, spans,
     row: { label: 'Terrain (ATES), as published', cells },
-    caption: `Each bar: ${ALONG_BIN_M} m of the route, the rating as issued for its band on the day you are there`,
+    caption: `Each ${ALONG_BIN_M} m: the rating as issued for its band on the day you are there`,
   };
 }
 

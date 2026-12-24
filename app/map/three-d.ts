@@ -19,6 +19,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { FAR, LEANING } from '../../core/geo/leaning-view';
 import type { Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
+import { DrapeKeeper, keepDrapes, layerTypes } from './drape-keeper';
 import { TERRAIN_3D_SOURCE } from './terrain';
 import { FLAT_FROM } from './globe';
 
@@ -168,11 +169,14 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
   };
   map.on('move', sync);
 
+  const keeper = new DrapeKeeper(layerTypes(map), TERRAIN_3D_SOURCE);
   /** Raises the ground, or lets it go, for the zoom the map is at. */
   const raise = () => {
     const from = map.getTerrain() ? RAISED_UNTIL : RAISED_FROM;
     const want = state.terrain && map.getZoom() >= from && Boolean(map.getSource(TERRAIN_3D_SOURCE));
-    if (want !== Boolean(map.getTerrain())) map.setTerrain(want ? { source: TERRAIN_3D_SOURCE, exaggeration: EXAGGERATION } : null);
+    if (want === Boolean(map.getTerrain())) return;
+    map.setTerrain(want ? { source: TERRAIN_3D_SOURCE, exaggeration: EXAGGERATION } : null);
+    if (want) keepDrapes(map, keeper);
   };
   map.on('moveend', raise);
 
@@ -183,8 +187,11 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
 
   const buildings = (on: boolean) => {
     if (on && !map.getLayer(BUILDINGS_LAYER)) {
-      // Under the labels.
-      const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+      // Over every line on the ground and under the labels. Lines on both sides of the buildings would be painted onto
+      // the ground in two rounds, each with its own texture for every piece of it.
+      const layers = map.getStyle().layers;
+      const lastLine = layers.map((l) => l.type).lastIndexOf('line');
+      const firstLabel = layers.slice(lastLine + 1).find((l) => l.type === 'symbol')?.id;
       map.addLayer({
         id: BUILDINGS_LAYER,
         type: 'fill-extrusion',
@@ -210,9 +217,9 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
       if (next.terrain !== was) {
         gestures(next.terrain);
         // The lean first, so the ground rises into the view it is seen from.
-        const keeper = new LeanKeeper();
+        const leans = new LeanKeeper();
         map.setTransformCameraUpdate(next.terrain ? (camera) => {
-          const pitch = keeper.next(camera.zoom, camera.pitch);
+          const pitch = leans.next(camera.zoom, camera.pitch);
           drawFar(camera, map.getCanvas().clientHeight);
           return { pitch };
         } : null);

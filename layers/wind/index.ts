@@ -229,11 +229,11 @@ function legend(doc: Document): HTMLElement {
   return el;
 }
 
-/** Along the route (Round 9): the wind at each point's height when the walker gets there. Drawn like the card's wind bars (Kaden, Dec 16 2026): lull to gust per stretch, average tick, no whisker, arrows downwind. */
+/** Along the route (Round 9): the wind at each point's height when the walker gets there. */
 function along(pin: PinData, route: RouteInUse): AlongChart | null {
   const s = pin.series;
   if (!s) return null;
-  const bars = stretches(route).map((x) => {
+  const all = stretches(route).map((x) => {
     const w = x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? null : windAt(s, i, p.e, groundAt(pin, i)); }).filter((v): v is NonNullable<typeof v> => v !== null);
     const sp = spread(w.map((v) => v.speed));
     const gust = Math.max(...w.map((v) => v.gust).filter(Number.isFinite));
@@ -242,15 +242,15 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
     for (const v of w) { const a = (v.dir * Math.PI) / 180; u += Math.sin(a) * v.speed; vv += Math.cos(a) * v.speed; }
     const dir = (Math.atan2(u, vv) * 180) / Math.PI;
     const hi = Number.isFinite(gust) ? Math.max(gust, sp.hi) : sp.hi;
-    return { from: x.from, to: x.to, lo: sp.lo, hi, avg: sp.avg, arrow: w.length ? (dir + 360) % 360 : undefined, label: Number.isFinite(sp.avg) ? formatSpeed(sp.avg, false) : '', colorLo: Number.isFinite(sp.lo) ? color(sp.lo) : '', colorHi: Number.isFinite(hi) ? color(hi) : '' };
+    return { from: x.from, to: x.to, lo: sp.lo, hi, arrow: w.length ? (dir + 360) % 360 : undefined, label: Number.isFinite(sp.avg) ? formatSpeed(sp.avg, false) : '', color: Number.isFinite(sp.avg) ? color(sp.avg) : undefined };
   });
-  const ok = bars.filter((b) => Number.isFinite(b.hi));
-  if (!ok.length) return null;
-  const lo = Math.min(...ok.map((b) => b.lo)), hi = Math.max(...ok.map((b) => b.hi));
+  const bars = all.filter((b) => Number.isFinite(b.hi));
+  if (!bars.length) return null;
+  const lo = Math.min(...bars.map((b) => b.lo)), hi = Math.max(...bars.map((b) => b.hi));
   return {
     value: `${formatSpeed(lo, false)} to ${formatSpeed(hi)} · lull to gust`,
-    bars, min: 0, max: Math.max(20, hi * 1.1),
-    caption: `Each bar: ${ALONG_BIN_M} m of the route when you are there, lull to gust · tick = average · arrows = where it blows`,
+    bars,
+    caption: `Each ${ALONG_BIN_M} m of the route, when you are there: the average, and where it blows`,
   };
 }
 

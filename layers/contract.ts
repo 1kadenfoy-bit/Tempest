@@ -136,8 +136,6 @@ export interface Bars {
   guide?: number | undefined;
   /** Arrows over the bars, degrees the wind comes from; one per bin (NaN for none). */
   arrows?: number[] | undefined;
-  /** Said on the chart when no bar has a height ("Dry through this window"). */
-  empty?: string | undefined;
   /** A thin strip under the bars, in this colour where a bin's `strip` is over 0. */
   stripColor?: string | undefined;
   /** What the parts' colours and the strip mean, over the caption. */
@@ -147,27 +145,24 @@ export interface Bars {
 }
 
 /**
- * The layer's value along the route in use (Kaden, Dec 15 2026, Round 9): X is
- * distance, Y the layer's value, bars in the layer's own style. It scrolls
- * sideways on its own, apart from time.
+ * The layer's value along the route in use (Kaden, Dec 15 2026, Round 9),
+ * drawn inside the ground the route crosses, stretch by stretch (Dec 24 2026).
+ * It scrolls sideways on its own, apart from time.
  */
 export interface AlongChart {
   /** The span in words, beside the title ("−4° to 4°"). */
   value: string;
   bars: {
-    from: number; to: number; lo: number; hi: number;
-    avg?: number | undefined;
-    /** A whisker above the bar (wind: the gust). */
-    whisker?: number | undefined;
-    /** The direction the wind comes from (an arrow over the bar points downwind). */
+    from: number; to: number;
+    /** The number over the stretch; empty for none. */
+    label: string;
+    /** The value's colour; none where there is nothing to colour (dry, no sun). */
+    color?: string | undefined;
+    /** The direction the wind comes from (an arrow over the number points downwind). */
     arrow?: number | undefined;
-    label: string; colorLo: string; colorHi: string;
-    /** Written inside the bar (avalanche: the rating). */
+    /** Written inside the ground (avalanche: the rating), in `ink`. */
     inside?: string | undefined; ink?: string | undefined;
   }[];
-  min: number;
-  max: number;
-  guide?: number | undefined;
   /** Bands named across the top (avalanche: the elevation bands), by distance. */
   spans?: { from: number; to: number; label: string }[] | undefined;
   /** A row of coloured cells under the axis (avalanche: the ATES rating), by distance; none where nothing is published. */

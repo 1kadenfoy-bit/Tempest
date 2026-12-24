@@ -9,9 +9,15 @@ import { canvasBox, canvasFont, css, el } from './dom';
 
 type Of<K extends Card['kind']> = Extract<Card, { kind: K }>;
 
+/** A fixed time to count the clouds' pattern from. */
+const SINCE = Date.UTC(2026, 0, 1);
 /** Heights up to here take most of the picture; the high thin clouds above are pressed together (m). */
 const KNEE = 6000;
 const KNEE_AT = 0.8;
+/** The night-blue sky, from its top to the ground, the ground's dark face and the line along its top: the route's picture has them too. */
+export const SKY = ['rgb(22,31,43)', 'rgb(46,65,84)'] as const;
+export const GROUND = '#1E2826';
+export const RIDGE = 'rgba(214,224,234,0.85)';
 /** The heights named up the side. */
 const MARKS = [2000, 4000, 6000, 9000];
 
@@ -37,8 +43,11 @@ function at(list: readonly number[], p: number): number {
   return list[i]! * (1 - (x - i)) + list[i + 1]! * (x - i);
 }
 
-/** The sky with its clouds, painted small and stretched smoothly: `cover(x, z)` is the share of sky at a place along the bottom and a height. */
-function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: number, unitPx: number, cover: (x: number, z: number) => number): void {
+/**
+ * The sky with its clouds, painted small and stretched smoothly: `cover(x, z)` is the share of sky at a place along
+ * the bottom and a height. `shift` moves the clouds' lumps along (px), so a picture that slides carries them with it.
+ */
+function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: number, unitPx: number, cover: (x: number, z: number) => number, shift = 0): void {
   const W = Math.max(2, Math.round(w / 1.5)), HH = Math.max(2, Math.round(h / 1.5));
   const small = document.createElement('canvas');
   small.width = W; small.height = HH;
@@ -54,7 +63,7 @@ function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: numb
       const v = cover((i + 0.5) / W, z);
       let a = 0, light = 0;
       if (v > 0.02) {
-        const px = (i * 1.5) / unitPx, py = (j * 1.5) / unitPx;
+        const px = (i * 1.5 + shift) / unitPx, py = (j * 1.5) / unitPx;
         const n = high > 0.5 ? lumps(px * 0.35, py * 2.4 + 40) : lumps(px, py * 1.3);
         const need = 0.5 - 0.17 * Math.log(Math.min(0.999, v * 1.04) / Math.max(0.001, 1 - v * 1.04)) / 1.702;
         a = Math.min(1, Math.max(0, (n - need) / 0.12 + 0.5)) * Math.min(1, v / 0.3) * (1 - 0.6 * high);
@@ -73,7 +82,7 @@ function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: numb
 }
 
 /** Words on the picture, with a dark halo so they read over cloud. */
-function words(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, weight = 600, size = 12): void {
+export function words(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, weight = 600, size = 12): void {
   ctx.font = canvasFont(weight, size, 'body');
   ctx.lineJoin = 'round';
   ctx.lineWidth = 3.5;
@@ -111,7 +120,8 @@ export function renderCloudHeights(c: Of<'cloud-heights'>): HTMLElement {
       const a = c.steps[k]!, b = c.steps[k + 1] ?? a;
       const f = b === a ? 0 : (t - a.time.getTime()) / (b.time.getTime() - a.time.getTime());
       return at(a.cover, z / c.top) * (1 - f) + at(b.cover, z / c.top) * f;
-    });
+      // The lumps belong to their hour, so the picture only slides as time moves (Kaden, Dec 24 2026).
+    }, ((t0 - SINCE) / span) * w);
     heightMarks(ctx, w, h, c.top);
     if (c.pin !== null) {
       const y = Math.round(h * (1 - riseOf(c.pin, c.top))) + 0.5;
@@ -147,10 +157,10 @@ export function renderCloudSide(c: Of<'cloud-side'>): HTMLElement {
       const g = c.ground;
       const line = () => g.forEach((z, k) => { const x = (k / (g.length - 1)) * w, y = h * (1 - riseOf(Math.max(0, z), c.top)); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
       ctx.beginPath(); line(); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
-      ctx.fillStyle = '#1E2826';
+      ctx.fillStyle = GROUND;
       ctx.fill();
       ctx.beginPath(); line();
-      ctx.strokeStyle = 'rgba(214,224,234,0.85)';
+      ctx.strokeStyle = RIDGE;
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
