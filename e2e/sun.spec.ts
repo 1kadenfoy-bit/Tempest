@@ -55,8 +55,9 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   // Kaden's Round 5 board, second pass (Dec 15 2026): card up is the sum and the sky only; sunrise and
   // sunset sit beside the big number ("Sun"), the moon's phase under the sky.
   const titles = await d.locator('.card-title').allTextContents();
-  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
-  expect(titles).toEqual(['Sun and moon in the sky']);
+  // Titles are in sentence case since Dec 23 2026, and the source line and buttons at the end are a card
+  // with a title too (Kaden: the always-3D mockup's scheme).
+  expect(titles).toEqual(['Sun and moon in the sky', 'Where it comes from']);
   // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM (the place's clock).
   const facts = page.locator('#facts .hero-fact');
   await expect(facts.locator('.hero-fact-label')).toHaveText(['Clear sky', 'Sun']);

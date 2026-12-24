@@ -119,16 +119,16 @@ const sizeText = (s: { min: string; max: string }) => { const a = String(Number(
 export function renderProblem(c: Extract<Card, { kind: 'avy-problem' }>): HTMLElement {
   const card = el('div', 'card card-avy-problem');
   const h = el('div', 'avy-problem-head');
-  h.append(el('span', 'card-title', `PROBLEM ${c.number}`), el('span', 'avy-problem-title', c.name));
+  h.append(el('span', 'card-title', `Problem ${c.number}`), el('span', 'avy-problem-title', c.name));
   const grid = el('div', 'avy-q-grid');
   // The issuer's own scales where it has them (the US centres), else Avalanche Canada's.
   const chances = c.likelihoodScale ?? CHANCES;
   const sizes = c.sizeScale ?? SIZES;
   grid.append(
-    tile('WHAT ELEVATION?', mountain(c.elevations, c.slopes)),
-    tile('WHICH SLOPES?', rose(c.slopes, c.aspects)),
-    tile('CHANCES OF AVALANCHES?', scale(chances.map((x) => x.word), chancesOn(c.likelihood, chances))),
-    tile('EXPECTED SIZE?', scale(sizes.map((x) => `${x.n} ${x.word}`), sizesOn(c.size, sizes.map((x) => x.n)), c.size ? sizeText(c.size) : undefined)),
+    tile('What elevation?', mountain(c.elevations, c.slopes)),
+    tile('Which slopes?', rose(c.slopes, c.aspects)),
+    tile('Chances of avalanches?', scale(chances.map((x) => x.word), chancesOn(c.likelihood, chances))),
+    tile('Expected size?', scale(sizes.map((x) => `${x.n} ${x.word}`), sizesOn(c.size, sizes.map((x) => x.n)), c.size ? sizeText(c.size) : undefined)),
   );
   card.append(h, grid);
   if (c.html.trim()) card.append(issuedHtml(c.html));

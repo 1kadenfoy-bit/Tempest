@@ -11,9 +11,14 @@ const SIZE = 256;
 /** The crowns: the forest's own green, darker. */
 const CROWN: Record<Theme, readonly [number, number, number]> = { dark: [24, 46, 36], light: [74, 116, 82] };
 const PATTERN = (theme: Theme) => `trees-${theme}`;
-/** The share of the forest the crowns cover, and how soft their edges are (both on the 0 to 1 noise). */
-const COVER = 0.56;
-const EDGE = 0.1;
+/** Crowns to a pattern, and their radius in its pixels, the smallest and the largest. */
+const CROWNS = 1800;
+const RADIUS = [2.2, 5.2] as const;
+/** The pixels over which a crown's edge fades. */
+const EDGE = 1.6;
+/** Thicker stands to a pattern, and how far each reaches in pixels. */
+const STANDS = 9;
+const STAND_REACH = 46;
 
 /** A small seeded random generator, so the pattern is the same on every device. */
 function rng(seed: number) {
@@ -21,29 +26,32 @@ function rng(seed: number) {
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 }
 
-/** Smooth random heights, 0 to 1, that join up at the edges: `cells` lumps to a side. */
-function lumps(cells: number, seed: number): (x: number, y: number) => number {
-  const r = rng(seed);
-  const at = Float32Array.from({ length: cells * cells }, r);
-  const ease = (t: number) => t * t * (3 - 2 * t);
-  return (x, y) => {
-    const u = (x / SIZE) * cells, v = (y / SIZE) * cells;
-    const i = Math.floor(u), j = Math.floor(v), a = ease(u - i), b = ease(v - j);
-    const g = (p: number, q: number) => at[((q % cells) + cells) % cells * cells + (((p % cells) + cells) % cells)]!;
-    return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
-  };
+/** The shorter way between two places on an axis that joins up with itself. */
+const apart = (a: number, b: number) => { const d = Math.abs(a - b) % SIZE; return Math.min(d, SIZE - d); };
+
+/** How much of each pixel a crown covers, 0 to 1: round crowns of several sizes, close together in the stands and loose between them. */
+export function crownCover(): Float32Array {
+  const r = rng(11);
+  const stands = Array.from({ length: STANDS }, () => [r() * SIZE, r() * SIZE] as const);
+  const cover = new Float32Array(SIZE * SIZE);
+  for (let k = 0; k < CROWNS; k++) {
+    const x = r() * SIZE, y = r() * SIZE, size = r(), keep = r();
+    const thick = Math.max(...stands.map(([sx, sy]) => Math.exp(-((apart(x, sx) ** 2 + apart(y, sy) ** 2) / STAND_REACH ** 2))));
+    if (keep > 0.3 + 0.7 * thick) continue;
+    const radius = RADIUS[0] + (RADIUS[1] - RADIUS[0]) * size * size;
+    const reach = Math.ceil(radius + EDGE);
+    for (let j = Math.floor(y) - reach; j <= y + reach; j++) for (let i = Math.floor(x) - reach; i <= x + reach; i++) {
+      const at = ((j + SIZE) % SIZE) * SIZE + ((i + SIZE) % SIZE);
+      cover[at] = Math.max(cover[at]!, Math.min(1, Math.max(0, (radius + EDGE / 2 - Math.hypot(i - x, j - y)) / EDGE)));
+    }
+  }
+  return cover;
 }
 
 function treeImage(theme: Theme): ImageData {
-  const fine = lumps(44, 11), stands = lumps(8, 29);
   const [r, g, b] = CROWN[theme];
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    // Crowns, thicker in some stands and thinner in others.
-    const h = 0.55 * fine(x, y) + 0.45 * stands(x, y);
-    const a = Math.min(1, Math.max(0, (h - (1 - COVER) + EDGE) / (2 * EDGE)));
-    data.set([r, g, b, 255 * a], (y * SIZE + x) * 4);
-  }
+  crownCover().forEach((a, k) => data.set([r, g, b, 255 * a], k * 4));
   return new ImageData(data, SIZE, SIZE);
 }
 

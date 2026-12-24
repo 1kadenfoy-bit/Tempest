@@ -1,5 +1,5 @@
 // Area: shared
-import { expect, pickLayer, test } from './fixtures';
+import { expect, openFind, pickLayer, test } from './fixtures';
 
 // The page's content policy (tools/vite-plugin-content-policy.ts): the browser
 // refuses to run anything but the app's own files, and the app itself never
@@ -11,10 +11,14 @@ test('content policy: every layer works under it, and a script slipped into the 
   page.on('console', (m) => { if (/content security policy/i.test(m.text())) refused.push(m.text()); });
   await page.goto('/?insets=47,34');
   await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 60_000 });
-  for (const name of ['Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Sun', 'Clouds', 'Routes', 'Precipitation']) {
+  for (const name of ['Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Sun', 'Clouds', 'Precipitation']) {
     await pickLayer(page, name);
     await page.waitForTimeout(1500);
   }
+  // Routes is the Find and Trips tabs since Dec 23, 2026 (Kaden: "make the route layer the same as the trip section").
+  await openFind(page);
+  await page.waitForTimeout(1500);
+  for (const tab of ['#tab-trips', '#tab-map']) { await page.click(tab); await page.waitForTimeout(1500); }
   expect(refused).toEqual([]);
 
   // What a source's text would look like had it got past the app's own cleaning.

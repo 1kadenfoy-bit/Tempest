@@ -647,7 +647,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
         b.addEventListener('click', () => openPhoto(r, i));
         grid.append(b);
       });
-      body.append(section(`PHOTOS · ${r.images.length}`, grid));
+      body.append(section(`Photos · ${r.images.length}`, grid));
     }
     const link = el('a', 'link-row avy-link');
     link.href = r.link;

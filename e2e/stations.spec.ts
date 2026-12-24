@@ -317,7 +317,8 @@ test('home stations are orange-yellow and say so; US airports and industry stati
   const mine = page.locator('[data-station="home-stations:AV321"]');
   await expect(mine).toHaveAttribute('aria-label', 'Home weather station Innisfil, 229 m, air 3\u00b0', { timeout: 30_000 });
   const ring = (m: typeof mine) => m.locator('.station-dot').evaluate((e) => getComputedStyle(e).borderTopColor);
-  expect(await ring(mine)).toBe('rgb(245, 184, 61)');
+  // The warning colour of the always-3D mockup's scheme (Kaden, Dec 23 2026; before, rgb(245, 184, 61)).
+  expect(await ring(mine)).toBe('rgb(246, 184, 102)');
   const airport = page.locator('[data-station="nws-stations:KBUF"]');
   await expect(airport).toBeVisible();
   expect(await ring(airport)).not.toBe(await ring(mine));

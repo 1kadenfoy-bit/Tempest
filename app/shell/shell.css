@@ -110,8 +110,6 @@ body[data-sheet-dragging] .map-legend { opacity: var(--thumbs-fade, 1); transiti
   transition: opacity 200ms ease; pointer-events: none;
 }
 .map-side > * { pointer-events: auto; }
-.map-side-button { width: 48px; height: 48px; margin-right: 4px; }
-.map-side-button svg { width: 23px; height: 23px; }
 .height-rail {
   position: relative; flex: 1 1 0; min-height: 0; max-height: 184px; width: 48px; margin-top: 8px;
   touch-action: none; cursor: grab;

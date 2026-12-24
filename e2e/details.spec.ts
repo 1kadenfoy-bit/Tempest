@@ -56,7 +56,7 @@ test('temperature details: the standard cards in order, and settings remembered'
   await expect(how.locator('.method-terms dt').first().locator('.katex-html')).toHaveText('T');
   await expect(how.locator('.method-sources li').first()).toBeVisible();
   // Kaden, Dec 20 2026 (Weather rule 10): the wind chill part is now the Simple model's, among four.
-  await expect(how).toContainText('Feels-like, Simple model: wind chill'.toUpperCase());
+  await expect(how).toContainText('Feels-like, Simple model: wind chill');
   await expect(how).toContainText('HSDA');
   await page.screenshot({ path: 'test-results/screens/temperature-method.png' });
   await how.getByRole('button', { name: 'Close' }).click();

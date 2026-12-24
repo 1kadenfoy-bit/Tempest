@@ -106,8 +106,8 @@ test('every layer’s source menu lists all its sources, grouped by whether they
     if (layer === 'Temperature') { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/model-menu.png` }); }
     await close();
   }
-  for (const [layer, sources] of [['Air quality', ['ECCC RAQDPS (FireWork)', 'CAMS global']], ['Radar', ['ECCC radar']], ['Avalanche', ['Avalanche Canada']], ['Routes', ['Protomaps']]] as const) {
-    // Routes in place of Map: Kaden removed the Map layer on Dec 12, 2026 (Routes shows the same map).
+  for (const [layer, sources] of [['Air quality', ['ECCC RAQDPS (FireWork)', 'CAMS global']], ['Radar', ['ECCC radar']], ['Avalanche', ['Avalanche Canada']]] as const) {
+    // Routes is the Find and Trips tabs since Dec 23, 2026 (Kaden), which show the map alone: no weather source to pick.
     await page.click('#layer-button');
     await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: layer }).last().click();
     const { rows, titles } = await menu('Source');
