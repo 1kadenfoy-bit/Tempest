@@ -92,8 +92,9 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await page.goto(HOME);
   await settled(page);
 
-  // The last spot tapped is (330, 400), not (250, 330): since the peaks' tags use the map's whole width (Kaden, Dec 24
-  // 2026: no round buttons down the side), Suicide Bluff's tag can stand there, and a tap on a tag takes the peak.
+  // The last spot tapped is (60, 180), clear of the map options button at the right (Kaden, Dec 24 2026: back above the
+  // locate button) and of the peaks' tags, where a tap takes the peak. It is more than one model cell from your location:
+  // nearer, your location's forecast stands in until the spot's own comes (Kaden, Dec 21 2026).
 
   // The answers reached slowly, one step at a time. (Precipitation for the
   // dropped pin: the recorded set holds the point forecast for your location
@@ -105,10 +106,13 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await pickLayer(page, 'Precipitation');
   await settled(page);
   expect(await steady(page), 'precipitation again').toEqual(rainAtYou);
-  await page.mouse.click(330, 400);
+  await page.mouse.click(60, 180);
   await settled(page);
   const rainThere = await steady(page);
   expect(rainThere.place, 'the tap moved the pin').not.toBe(rainAtYou.place);
+  // Your location's measured snow stays there, also where ECCC's measurements do not answer (none is recorded here).
+  expect(rainAtYou.before, 'measured at your location').toMatch(/snow/);
+  expect(rainThere.before, 'not your location’s measurement').toBe('Dry');
   await page.click('#locate');
   await settled(page);
   expect(await steady(page), 'back at your location').toEqual(rainAtYou);
@@ -126,7 +130,7 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await page.mouse.click(120, 300);
   // Not (300, 420): the locate button floats there (Kaden, Dec 23 2026: the always-3D mockup's scheme).
   await page.mouse.click(180, 420);
-  await page.mouse.click(330, 400);
+  await page.mouse.click(60, 180);
   await settled(page);
   expect(await steady(page), 'the last tapped place').toEqual(rainThere);
 
