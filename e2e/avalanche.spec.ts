@@ -374,7 +374,8 @@ test('avalanche: conditions reports, fatal incidents and a warning area, as on A
   const details = page.locator('.details');
   await expect(details.locator('.card-link').first()).toContainText('Special Public Avalanche Warning in effect here until');
   await expect(details.getByRole('link', { name: 'Read the warning ↗' })).toHaveAttribute('href', 'https://avalanche.ca/spaw');
-  await details.locator('.card-link').first().scrollIntoViewIfNeeded();
+  // The card is drawn again as each answer comes in (Dec 24 2026: twice within 20 ms), so the scroll takes the newest one.
+  await expect(() => details.locator('.card-link').first().scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass({ timeout: 15_000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/warning-card.png` });
 
