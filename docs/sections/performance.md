@@ -118,6 +118,15 @@ on to. Run one at a time: the process figures add up every browser on the
 machine. The first measurements and what was fixed are in
 `docs/reports/performance/memory-dec-11.md`.
 
+On GitHub's free Mac (M1, the iPhone 12's chip family, with real graphics):
+Actions, "Mac speed", Run workflow, or `gh api -X POST
+repos/1kadenfoy-bit/tempest/actions/workflows/mac-speed.yml/dispatches -f ref=main
+-f 'inputs[versions]=main <preview> <preview> main'`. The numbers are in the run's
+log. Use it to compare two versions in the same run, not to predict a phone's
+frame rate: the same version (commit 3daf11b, Dec 11) panned at 18 to 34 fps on
+Kaden's iPhone 12 and 12 to 16 on the Mac, and the Mac itself drifts, so measure
+each version twice, there and back. It says nothing about heat or a phone's memory.
+
 ## Its files
 
 The exact list is `performance` in `docs/sections/sections.json`.
@@ -127,6 +136,7 @@ The exact list is `performance` in `docs/sections/sections.json`.
 | The `?perf` test mode (the tour, the feature check, the results card) | `app/perf/` |
 | The stopwatch (core, no UI; on only with `?perf`) | `core/perf/` |
 | Build-machine tour, feature-by-feature runs, profiles | `tools/perf/` |
+| The same tour on GitHub's free Mac | `tools/mac-speed/`, `.github/workflows/mac-speed.yml` |
 | The lasting check (a browser test with budgets) | `e2e/perf.spec.ts` |
 | Reports | `docs/reports/performance/` |
 

@@ -17,3 +17,4 @@ recorded/*/fill/
 # Recorded weather's answer files live in GitHub release files (recorded/<set>/bodies.json names them; npm run weather:get fetches them)
 recorded/*/bodies*.bin
 .cache/
+mac-speed-out/

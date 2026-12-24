@@ -205,6 +205,8 @@
         "app/perf/**",
         "core/perf/**",
         "tools/perf/**",
+        "tools/mac-speed/**",
+        ".github/workflows/mac-speed.yml",
         "docs/reports/performance/**",
         "docs/handoffs/performance/**",
         "docs/wishes/performance.md"
