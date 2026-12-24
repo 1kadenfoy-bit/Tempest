@@ -135,6 +135,9 @@ async function shoot(page: Page, o: { globe: boolean; layer: string; view: View;
   await page.evaluate((fills) => {
     const m = (window as unknown as Win).tempestMap;
     for (const l of m.getStyle().layers) if (l.type !== 'background' && !fills.includes(l.id)) m.setLayoutProperty(l.id, 'visibility', 'none');
+    // Over the dark grey the ground had until Dec 23 2026. Kaden's natural ground ("make the map like the mock up")
+    // is lighter, too near the snow's violet to tell wet from dry by the same measure (WET, below).
+    m.setPaintProperty('background', 'background-color', '#1f1f1f');
   }, fills);
   const colours = await coloursAt(page, o.places);
   await page.evaluate((fills) => {
