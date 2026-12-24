@@ -78,4 +78,41 @@ test('the hike card in Find and the trip page move and scroll from anywhere', as
     await expect.poll(() => scrolled(page), `scrolled from ${part}`).toBeGreaterThan(before + 60);
     expect(await page.locator('.day-chart').getAttribute('aria-valuenow'), 'the dot stays').toBe(dot);
   }
+
+  // Again and again, a tremble the other way first, after a finger whose lift never came because the page was drawn
+  // again under it (Kaden, Dec 24 2026: "after my first scroll up and down on this page it's really hard to scroll again").
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] });
+  // A finger at the top whose lift never reaches the card: sent by hand, as this browser always delivers it.
+  await page.locator('.sheet-scroll').evaluate((e) => { e.scrollTop = 0; });
+  await page.waitForTimeout(300);
+  await page.locator('.day-cards').first().evaluate((e) => {
+    e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 77, clientX: 195, clientY: 300 }));
+  });
+  // The next one starts part way down the page, and lower on the screen than the first.
+  const from = await page.locator('.sheet-scroll').evaluate((e) => { e.scrollTop = 200; return e.scrollTop; });
+  await touch('touchStart', 700);
+  for (let k = 1; k <= 8; k++) await touch('touchMove', 700 - k * 25);
+  await page.waitForTimeout(80);
+  await touch('touchEnd');
+  await expect.poll(() => scrolled(page), 'the scroll after the page was drawn again').toBeGreaterThan(from + 100);
+  await page.locator('.sheet-scroll').evaluate((e) => { e.scrollTop = 0; });
+  for (let round = 0; round < 4; round++) {
+    await expect.poll(() => scrolled(page)).toBe(0);
+    await page.waitForTimeout(300);
+    const y = 700;
+    await touch('touchStart', y);
+    await touch('touchMove', y + 2);
+    for (let k = 1; k <= 10; k++) await touch('touchMove', y - k * 30);
+    await page.waitForTimeout(80);
+    await touch('touchEnd');
+    await expect.poll(() => scrolled(page), `scroll ${round + 1}`).toBeGreaterThan(150);
+    await expect(sheet(page)).toHaveAttribute('data-sheet', 'up');
+    // The back button is still there to press, over the page.
+    expect(await page.evaluate(() => { const b = document.querySelector('#trip-back')!.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button')?.id; })).toBe('trip-back');
+    await touch('touchStart', 300);
+    for (let k = 1; k <= 10; k++) await touch('touchMove', 300 + k * 45);
+    await page.waitForTimeout(80);
+    await touch('touchEnd');
+  }
 });
