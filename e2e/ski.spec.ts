@@ -1,5 +1,5 @@
 // Area: maps
-import { expect, test, type Page, reportDir } from './fixtures';
+import { expect, test, type Page, reportDir, openMapOptions } from './fixtures';
 
 // Ski resorts (Maps rule 42; Kaden, Dec 22, 2026: "For ski resort I pick A").
 // The resorts are the app's own files (public/ski/), so the real ones are read.
@@ -28,7 +28,7 @@ const inResort = (page: Page) => page.evaluate(() => {
 });
 
 async function toggle(page: Page, on: boolean) {
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const sw = page.getByRole('dialog', { name: 'Map' }).getByRole('button', { name: 'Ski resorts' });
   await sw.click();
   await expect(sw).toHaveAttribute('aria-pressed', String(on));

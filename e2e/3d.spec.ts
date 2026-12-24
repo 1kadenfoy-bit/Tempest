@@ -1,5 +1,5 @@
 // Area: maps
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Page, openMapOptions } from './fixtures';
 
 // 3D terrain, the compass and 3D buildings. Nothing here waits for the
 // forecast: the lean and the draped layers work without it. Screenshots go to test-results/screens/3d-*.png.
@@ -47,7 +47,7 @@ async function settle(page: Page) {
 const mapPanel = (page: Page) => page.locator('.panel[data-open="true"][aria-label="Map options"]');
 /** Press a button in the map panel, then close it. */
 async function toggle(page: Page, name: string) {
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = mapPanel(page);
   await expect(panel).toBeVisible();
   await panel.getByRole('button', { name, exact: true }).click();
@@ -66,7 +66,7 @@ test('always 3D: the map leans, the compass turns it north up, then looks straig
 
   await expect(page.locator('body')).toHaveAttribute('data-terrain3d', 'true');
   expect(await onMap(page, (m) => m.getTerrain())).not.toBeNull();
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = mapPanel(page);
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('button', { name: /^(2D|3D terrain)$/ })).toHaveCount(0);
@@ -103,7 +103,7 @@ test('without a graphics chip the map stays flat, and the rest of the app is the
   await expect(page.locator('body')).toHaveAttribute('data-terrain3d', 'false');
   expect(await onMap(page, (m) => m.getTerrain())).toBeNull();
   await expect(page.locator('#reset-view')).toBeHidden();
-  await expect(page.locator('#map-layers')).toBeVisible();
+  await expect(page.locator('#layer-button')).toBeVisible();
 });
 
 test('3D buildings: downtown Vancouver, raised by height', async ({ page }) => {
@@ -271,7 +271,7 @@ test('sun on the globe: the night side darkens zoomed out; close in the wash is 
   await page.screenshot({ path: 'test-results/screens/3d-globe-night.png' });
 
   // The sun switch off: no night anywhere.
-  await page.click('#map-layers');
+  await openMapOptions(page);
   await expect(mapPanel(page)).toBeVisible();
   await page.click('#sun-switch');
   await page.keyboard.press('Escape');

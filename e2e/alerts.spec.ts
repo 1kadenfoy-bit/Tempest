@@ -1,6 +1,6 @@
 // Area: interface
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext } from './fixtures';
+import { expect, test, type BrowserContext, openSettings } from './fixtures';
 
 // M9 alerts: the badge and panel with ECCC's alerts stubbed from saved real
 // answers (the live alerts change by the hour). Does not wait for the pin's
@@ -40,11 +40,12 @@ test('alerts at the pin: badge with the count, panel with one row per alert as i
   await page.goto('/?insets=47,34');
   const badge = page.locator('#alert-badge');
   await expect(badge).toBeVisible({ timeout: 45_000 });
-  await expect(badge).toHaveText('2');
-  // The badge is a round map button at the right, in the column under the layer pill (Kaden, Dec 23 2026:
-  // the bell can go "however you want"; before, it was 44 px at the left of the top bar).
+  // The alert is on the map in its own words, the most severe one with how many more there are, under the layer pill
+  // (Kaden, Dec 24 2026: "Alerts should be on the main page"; before, a round button with only the count).
+  await expect(badge.locator('.alert-words')).toHaveText('snowfall warning');
+  await expect(badge.locator('.alert-count')).toHaveText('+1');
   const b = (await badge.boundingBox())!;
-  expect(b).toMatchObject({ x: 390 - 12 - 56, width: 56, height: 56 });
+  expect(b).toMatchObject({ x: 12, y: 55 + 56 + 8, height: 44 });
   // The pin's point, without shapes.
   const q = new URL(asked[0]!).searchParams;
   expect(q.get('bbox')).toBe('-122.94810,49.38990,-122.94790,49.39010');
@@ -80,12 +81,11 @@ test('no alerts at the pin: no badge on the map, and a panel that says so', asyn
   await expect(page.locator('body')).toHaveAttribute('data-alerts', '0', { timeout: 45_000 });
   await expect.poll(() => asked.length).toBeGreaterThan(0);
   const badge = page.locator('#alert-badge');
-  // The bell is on the map only when there is something to tell; the row in the Layers window is always
-  // there (Kaden, Dec 23 2026: "you can change that around however you want").
+  // It is on the map only when there is something to tell; the row in Settings is always there
+  // (Kaden, Dec 24 2026: alerts belong on the main page, not in the Layers window).
   await expect(badge).toHaveAttribute('data-count', '0');
   await expect(badge).toBeHidden();
-  await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Layers' }).locator('#open-notices').click();
+  await (await openSettings(page)).locator('#open-notices').click();
   const panel = page.getByRole('dialog', { name: 'Notification Centre' });
   await expect(panel.locator('.alert-none')).toHaveText('No alerts in force at the pin.');
   await expect(panel.locator('.alert-source')).toContainText('Environment and Climate Change Canada');

@@ -1,5 +1,5 @@
 // Area: performance
-import { expect, pickLayer, test, type Page } from './fixtures';
+import { expect, pickLayer, test, type Page, openMapOptions } from './fixtures';
 
 // The lasting speed checks (Performance section, docs/wishes/performance.md).
 // GitHub's machines draw the map in software, many times slower than a phone,
@@ -159,7 +159,7 @@ test('the work a tap starts stays short', async ({ page }) => {
   await timed('layer menu', () => page.click('#layer-button'));
   await timed('switch to Temperature', () => page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Temperature' }).last().click());
   await settled(page);
-  await timed('map panel', () => page.click('#map-layers'));
+  await timed('map panel', () => openMapOptions(page));
   await page.keyboard.press('Escape');
   await expect(page.locator('.panel')).toHaveCount(0);
   await timed('sheet up', () => page.click('#sheet-handle'));

@@ -1,6 +1,6 @@
 // Area: weather, effects
 import type { Page } from '@playwright/test';
-import { expect, pickLayer, test } from './fixtures';
+import { expect, pickLayer, test, openMapOptions } from './fixtures';
 import { YOU, dragChart, jump, settled, steady } from './readings';
 
 // The weather's own drawing on MapLibre's globe (docs/tasks/globe.md, task 3).
@@ -274,7 +274,7 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
   await page.goto('/?insets=47,34&globe');
   await settled(page);
   // Clouds on (map panel), then the Wind layer, which turns the streaks on by itself (Effects rule 6).
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = page.locator('.panel[data-open="true"][aria-label="Map options"]');
   await panel.getByRole('button', { name: 'Clouds', exact: true }).click();
   await page.keyboard.press('Escape');

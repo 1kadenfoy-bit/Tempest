@@ -1,6 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page, reportDir } from './fixtures';
+import { expect, test, type BrowserContext, type Page, reportDir, openMapOptions } from './fixtures';
 
 // The weather stations overlay: the switch, markers over the layer, and a
 // station's panel. Station answers are stubbed from saved real ones (ECCC,
@@ -103,7 +103,7 @@ async function started(page: Page, in3d = false) {
 }
 
 async function switchOn(page: Page) {
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = page.getByRole('dialog', { name: 'Map' });
   const sw = panel.getByRole('button', { name: 'Weather stations' });
   await expect(sw).toHaveAttribute('aria-pressed', 'false');
@@ -203,7 +203,7 @@ test('weather stations offline: the switch says it needs a connection', async ({
   await stub(context);
   await started(page);
   await context.setOffline(true);
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = page.getByRole('dialog', { name: 'Map' });
   await expect(panel.getByRole('button', { name: 'Weather stations' })).toBeDisabled();
   await expect(panel.locator('.toggle-note')).toHaveText('Needs a connection');
