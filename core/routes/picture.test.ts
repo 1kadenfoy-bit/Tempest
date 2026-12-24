@@ -8,9 +8,9 @@ const cone = (top = 900): Ground => ({
   width: N, height: N, cell: CELL,
   data: Float32Array.from({ length: N * N }, (_, k) => Math.max(0, top - Math.hypot((k % N) - 120, Math.floor(k / N) - 120) * 18)),
 });
-const palette: Palette = { forest: [40, 90, 60], treeline: [100, 120, 70], alpine: [140, 135, 130], snow: [245, 248, 250], water: [180, 205, 225], sky: [210, 225, 240], haze: [240, 244, 248] };
+const palette: Palette = { forest: [40, 90, 60], treeline: [100, 120, 70], alpine: [140, 135, 130], snow: [245, 248, 250], water: [180, 205, 225], town: [200, 200, 200], sky: [210, 225, 240], haze: [240, 244, 248] };
 const upFromSouth = Array.from({ length: 41 }, (_, i) => ({ x: 120, y: 160 - i }));
-const scene = (over: Partial<Scene> = {}): Scene => ({ ground: cone(), route: upFromSouth, forestTop: 500, alpineFrom: 700, snowFrom: null, palette, ...over });
+const scene = (over: Partial<Scene> = {}): Scene => ({ ground: cone(), route: upFromSouth, forestTop: 500, alpineFrom: 700, snowFrom: null, town: null, water: null, palette, ...over });
 const at = (p: { pixels: Uint8ClampedArray }, w: number, x: number, y: number) => [...p.pixels.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
 
 describe('the picture of a hike', () => {
@@ -55,6 +55,19 @@ describe('the picture of a hike', () => {
     };
     expect(Math.min(...top(600))).toBeGreaterThan(Math.min(...top(null)) + 30);
     expect(top(5000)).toEqual(top(null));
+  });
+
+  it('paints a town in its own colour, not as forest', () => {
+    const w = 60, foot = (town: Scene['town']) => { const p = hikePicture(scene({ town }), w, 70); return at(p, w, 30, 66); };
+    const [r, g, b] = foot(new Uint8Array(N * N).fill(255)), wild = foot(null);
+    expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!)).toBeLessThan(12);
+    expect(wild[1]! - wild[0]!).toBeGreaterThan(15);
+  });
+
+  it('paints water where the map has it, though the heights there are not level', () => {
+    const w = 60, p = hikePicture(scene({ water: new Uint8Array(N * N).fill(255) }), w, 70);
+    const [r, , b] = at(p, w, 30, 66);
+    expect(b! - r!).toBeGreaterThan(20);
   });
 
   it('draws a flat loop without a high point', () => {

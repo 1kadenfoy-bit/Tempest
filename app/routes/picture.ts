@@ -9,7 +9,8 @@ import type { LngLat } from '../../core/routes/join';
 import { hikePicture, type Palette, type Rgb } from '../../core/routes/picture';
 import { elevationMosaic } from '../map/elevation';
 import { groundSnow } from '../map/snow';
-import { TERRAIN } from '../map/terrain-colours';
+import { TERRAIN, TOWN } from '../map/terrain-colours';
+import { townAndWater } from '../map/town-tiles';
 import { skyFor } from '../map/atmosphere';
 import { css, el } from '../shell/dom';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -30,7 +31,7 @@ function palette(theme: Theme): Palette {
   const ground = (hex: string): Rgb => { const k = theme === 'dark' ? 0.72 : 1; const c = rgb(hex); return [c[0] * k, c[1] * k, c[2] * k]; };
   return {
     forest: ground(TERRAIN.forest.colour), treeline: ground(TERRAIN.treeline.colour), alpine: ground(TERRAIN.alpine.colour),
-    snow: ground('#F4F8FB'), water: ground(colorToken('water', 'light')), sky: rgb(sky['sky-color']), haze: rgb(sky['horizon-color']),
+    snow: ground('#F4F8FB'), water: ground(colorToken('water', 'light')), town: ground(TOWN.light.works), sky: rgb(sky['sky-color']), haze: rgb(sky['horizon-color']),
   };
 }
 
@@ -38,7 +39,19 @@ interface Ask { key: string; line: readonly LngLat[]; theme: Theme; width: numbe
 
 const kept = new Map<string, Ask>();
 const waiting: Ask[] = [];
+const askOf = new WeakMap<Element, Ask>();
 let drawing = false;
+
+/** A picture is drawn when its card is on screen or about to slide in. */
+const near = new IntersectionObserver((seen) => {
+  for (const s of seen) {
+    const a = askOf.get(s.target);
+    if (!s.isIntersecting || !a) continue;
+    near.unobserve(s.target);
+    if (!a.done && !waiting.includes(a)) waiting.push(a);
+  }
+  void work();
+}, { rootMargin: '300px' });
 
 /** The route's outline, north up, until its mountain is drawn. */
 function outline(a: Ask): void {
@@ -89,11 +102,15 @@ async function draw(a: Ask): Promise<void> {
   const m = await elevationMosaic([lng - half / kx, lat - half / 111.32, lng + half / kx, lat + half / 111.32], zoom);
   const [x0, y0, x1, y1] = m.merc;
   const bands = bandsAt(lat, lng);
+  const cell = metresPerPoint(Math.log2(m.width / 512 / (x1 - x0)), lat);
+  // A picture without its towns and lakes is still the hike's mountain.
+  const land = await townAndWater(m.merc, m.width, m.height, cell).catch(() => null);
   const got = hikePicture({
-    ground: { width: m.width, height: m.height, data: m.data, cell: metresPerPoint(Math.log2(m.width / 512 / (x1 - x0)), lat) },
+    ground: { width: m.width, height: m.height, data: m.data, cell },
     route: line.map(([x, y]) => ({ x: ((mercX(x) - x0) / (x1 - x0)) * m.width - 0.5, y: ((mercY(y) - y0) / (y1 - y0)) * m.height - 0.5 })),
     forestTop: bands.alpineBottom - 150, alpineFrom: bands.alpineBottom,
     snowFrom: groundSnow.now(),
+    town: land?.town ?? null, water: land?.water ?? null,
     palette: palette(a.theme),
   }, a.width, a.height);
   const g = a.canvas.getContext('2d')!;
@@ -124,7 +141,7 @@ export function pictureOf(line: readonly LngLat[], theme: Theme, width: number, 
   if (have) {
     kept.delete(key);
     kept.set(key, have);
-    if (!have.done && !waiting.includes(have)) { waiting.push(have); setTimeout(() => void work()); }
+    if (!have.done) near.observe(have.canvas);
     return have.canvas;
   }
   const canvas = el('canvas', 'hike-picture');
@@ -134,9 +151,8 @@ export function pictureOf(line: readonly LngLat[], theme: Theme, width: number, 
   const ask: Ask = { key, line, theme, width: canvas.width, height: canvas.height, canvas, done: false };
   outline(ask);
   kept.set(key, ask);
-  waiting.push(ask);
+  askOf.set(canvas, ask);
+  near.observe(canvas);
   while (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-  // Its card is on the page by the next turn.
-  setTimeout(() => void work());
   return canvas;
 }

@@ -3,7 +3,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import { fromVectorTileJs, type VectorTileFeatureLike } from '@maplibre/vt-pbf';
 import { PbfReader } from 'pbf';
 import { describe, expect, it } from 'vitest';
-import { CELLS, builtUp, coverMask, townLand } from './town-filter';
+import { CELLS, builtUp, coverMask, townLand, townOutlines } from './town-filter';
 
 const EXTENT = 4096;
 type Shape = [kind: string, west: number, north: number, east: number, south: number];
@@ -38,6 +38,13 @@ describe('towns on the map', () => {
     // Zoom 13: a piece is about 3 km across in BC.
     const land = piece('landuse', [['residential', 0.1, 0.1, 0.3, 0.3], ['park', 0.31, 0.15, 0.36, 0.25], ['park', 0.7, 0.7, 0.9, 0.9]]);
     expect(kinds(townLand(land, none(), 13, 2803), 'landuse')).toEqual(['residential', 'park']);
+  });
+
+  it('tells the blocks from the greens for the pictures of the hikes', () => {
+    const { blocks, greens } = townOutlines(piece('landuse', [['residential', 0, 0, 0.5, 0.5], ['park', 0.1, 0.1, 0.2, 0.2], ['farmland', 0.6, 0.6, 1, 1]]));
+    expect([blocks.length, greens.length]).toEqual([1, 1]);
+    expect(townOutlines(piece('water', [['ocean', 0, 0, 1, 1]])).water.length).toBe(1);
+    expect(blocks[0]![0]!.some((p) => p.x === 0.5 && p.y === 0.5)).toBe(true);
   });
 
   it('a piece with no town in it gives nothing', () => {

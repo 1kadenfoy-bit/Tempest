@@ -56,6 +56,16 @@ export function builtUp(data: ArrayBuffer): { data: ArrayBuffer; outlines: Outli
   return { data: piece('landcover', layer.extent, kept), outlines };
 }
 
+/** The blocks, the greens and the water of a piece, as outlines 0 to 1 across it. */
+export function townOutlines(data: ArrayBuffer): { blocks: Outlines[]; greens: Outlines[]; water: Outlines[] } {
+  const of = (name: string, keep: (kind: string) => boolean): Outlines[] => {
+    const layer = layerOf(data, name);
+    return !layer ? [] : pick(layer, (kind) => keep(String(kind))).map((f) => f.loadGeometry().map((ring) => ring.map((p) => ({ x: p.x / layer.extent, y: p.y / layer.extent }))));
+  };
+  return { blocks: of('landuse', (k) => TERRAIN.urban.kinds.includes(k)), greens: of('landuse', (k) => GREENS.includes(k)), water: of('water', () => true) };
+}
+const GREENS = ['park', 'garden', 'cemetery', 'nature_reserve', 'golf_course', ...TERRAIN.forest.kinds];
+
 /** A park this close to a block is a town's park (m). */
 const BESIDE_M = 250;
 const EARTH_M = 40_075_017;

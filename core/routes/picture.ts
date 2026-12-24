@@ -10,7 +10,7 @@ export interface Ground { width: number; height: number; data: ArrayLike<number>
 export type Rgb = readonly [number, number, number];
 
 export interface Palette {
-  forest: Rgb; treeline: Rgb; alpine: Rgb; snow: Rgb; water: Rgb;
+  forest: Rgb; treeline: Rgb; alpine: Rgb; snow: Rgb; water: Rgb; town: Rgb;
   /** The sky overhead and at the horizon; the far ground fades into the second. */
   sky: Rgb; haze: Rgb;
 }
@@ -24,6 +24,10 @@ export interface Scene {
   alpineFrom: number;
   /** Snow lies above this height; null for none. */
   snowFrom: number | null;
+  /** How much of each cell of the ground is town, 0 to 255; null for none. */
+  town: ArrayLike<number> | null;
+  /** The same for water; null where only the heights can tell. */
+  water: ArrayLike<number> | null;
   palette: Palette;
 }
 
@@ -90,8 +94,9 @@ function eyeFor(s: Scene, back: number): Eye {
 function groundColour(s: Scene, x: number, y: number, z: number, steep: number, fine: number): Rgb {
   // Further off single trees run together: the grain fades to its middle.
   const p = s.palette, g = s.ground, n = 0.5 + (grain(Math.round(x), Math.round(y)) - 0.5) * fine;
+  const ix = Math.round(x), iy = Math.round(y), cell = clamp(iy, 0, g.height - 1) * g.width + clamp(ix, 0, g.width - 1);
+  if (s.water && s.water[cell]! > 127) return p.water;
   // Level to the decimetre all round is water.
-  const ix = Math.round(x), iy = Math.round(y);
   if (steep < 0.004 && ix > 1 && iy > 1 && ix < g.width - 2 && iy < g.height - 2) {
     const h = g.data[iy * g.width + ix]!;
     if ([-2, 2, -2 * g.width, 2 * g.width].every((d) => Math.abs(g.data[iy * g.width + ix + d]! - h) < 0.1)) return p.water;
@@ -99,10 +104,13 @@ function groundColour(s: Scene, x: number, y: number, z: number, steep: number, 
   // The edge of the trees wanders up the gullies and down the ribs, and thins out tree by tree.
   const wander = Math.sin(x * 0.21 + 1.7 * Math.sin(y * 0.13)) + Math.sin(y * 0.17 + 1.3 * Math.sin(x * 0.11));
   const edge = (n - 0.5) * 260 + wander * 45;
+  // Town: lighter and darker blocks, no trees.
+  const town = s.town ? s.town[cell]! / 255 : 0;
   let c: Rgb = mix(p.forest, p.treeline, smooth(s.forestTop - 60, s.forestTop + 120, z + edge));
   c = mix(c, p.alpine, Math.max(smooth(s.alpineFrom - 80, s.alpineFrom + 140, z + edge), smooth(0.9, 1.3, steep)));
   // Trees: darker and lighter crowns.
   if (z < s.alpineFrom) c = mix(c, [18, 30, 38], (0.16 + 0.34 * n) * (1 - smooth(s.forestTop - 120, s.alpineFrom, z)));
+  if (town) c = mix(c, mix(p.town, [18, 30, 38], 0.14 * n), town);
   if (s.snowFrom !== null) {
     // Lies on the open ground, thins out under trees and slides off the steepest rock.
     const open = smooth(s.forestTop - 220, s.alpineFrom + 60, z + edge);

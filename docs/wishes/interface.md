@@ -128,6 +128,7 @@ From the always-3D mockup (Design canvas, Dec 23 2026) and Kaden's answers the s
 67. (Dec 23) **A hike opens a trip page**: the days side by side, **Your day** (the walk drawn as a mountain over the clock, coloured by the chosen layer), the time you leave, **Check first**, the stops with their arrival times, the route itself, then saving, marking as done and How it's calculated. A saved trip keeps its day and its start.
 68. (Dec 23) **Trips** shows the next trip as a big picture, then the other saved hikes, the completed ones, and the backup.
 69. (Dec 23, our choice, not Kaden's words) Parts of the mockup's trip section that have **no data behind them** in the app are left out: who is coming, dogs, the drive, roads, the watch and Ask.
+70. (Dec 24) **The card scrolls and moves with a finger started anywhere on it**, buttons and charts too. The first direction decides: up and down moves or scrolls the card, sideways moves a chart's time or slides a row. At the top of the page, pulling down lowers the card. (Kaden: "scrolling up and down on the card can be impossible")
 
 ## Avalanche accuracy (Dec 18)
 
