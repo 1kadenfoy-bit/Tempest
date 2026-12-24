@@ -13,18 +13,16 @@ permissions:
   contents: read
 
 jobs:
+  # Two Macs, each measuring every version one after the other, in opposite
+  # order: GitHub has few of these Macs, and one run is never enough.
   speed:
-    name: ${{ matrix.label }}
+    name: ${{ matrix.order }}
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { label: dec11-webkit, on: webkit, path: /Tempest/, commit: 3daf11b93ffd7b18e353b3a33ea43d72be864698 }
-          - { label: main-webkit, on: webkit, path: /Tempest/ }
-          - { label: newlook-webkit, on: webkit, path: /Tempest/preview/project-thread-10h4ib/ }
-          - { label: newlook-chromium, on: chromium, path: /Tempest/preview/project-thread-10h4ib/ }
+        order: [dec11 newlook main, main newlook dec11]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,19 +32,25 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install ${{ matrix.on }}
+      - run: npx playwright install webkit
       - uses: actions/checkout@v7
-        if: matrix.commit
         with:
-          ref: ${{ matrix.commit }}
+          ref: 3daf11b93ffd7b18e353b3a33ea43d72be864698
           path: old
           persist-credentials: false
-      - if: matrix.commit
-        working-directory: old
+      - working-directory: old
         run: npm ci && BASE_PATH=/Tempest/ npx vite build
-      - run: node tools/mac-speed/run.mjs --on=${{ matrix.on }} --label=${{ matrix.label }} --path=${{ matrix.path }} ${{ matrix.commit && '--dist=old/dist' || '' }}
+      - run: |
+          for v in ${{ matrix.order }}; do
+            case $v in
+              dec11) a="--path=/Tempest/ --dist=old/dist" ;;
+              main) a="--path=/Tempest/" ;;
+              newlook) a="--path=/Tempest/preview/project-thread-10h4ib/" ;;
+            esac
+            node tools/mac-speed/run.mjs --on=webkit --label=$v $a
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ${{ matrix.label }}
+          name: speed-${{ strategy.job-index }}
           path: mac-speed-out/

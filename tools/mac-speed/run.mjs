@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { extname, join, normalize } from 'node:path';
 import { Readable } from 'node:stream';
 import { chromium, webkit } from '@playwright/test';
+import { KADEN } from '../perf/kaden-setup.mjs';
 
 const arg = (k, d = '') => process.argv.find((x) => x.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const SITE = 'https://1kadenfoy-bit.github.io', path = arg('path', '/Tempest/'), dist = arg('dist'), on = arg('on', 'webkit'), label = arg('label', on);
@@ -57,6 +58,8 @@ if (on === 'simulator') {
   const b = await (on === 'webkit' ? webkit.launch() : chromium.launch(mac ? { channel: 'chromium', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] } : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }));
   // The size and sharpness of the iPhone 12's Safari, as in docs/reports/performance/data.
   const c = await b.newContext({ viewport: { width: 390, height: 699 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, timezoneId: 'America/Vancouver' });
+  // The phone's own settings on Dec 11 (3D, stations and peaks on).
+  await c.addInitScript((k) => { if (!localStorage.getItem('tempest.prefs.v1')) localStorage.setItem('tempest.prefs.v1', JSON.stringify(k)); }, { ...KADEN, stations: true, mapSettings: { ...KADEN.mapSettings, peaks: true } });
   const p = await c.newPage();
   p.on('pageerror', (e) => console.log('page error', e.message.slice(0, 200)));
   await p.goto(url, { waitUntil: 'commit' });
