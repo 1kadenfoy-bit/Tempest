@@ -14,10 +14,14 @@ export type SheetState = 'tucked' | 'collapsed' | 'up';
 const MAP_BOTTOM = 286;
 /** The tucked card's handle, a small pill over the tab bar (px). */
 const TUCKED_HANDLE = 24;
+/** The buttons at the top of the screen reach this far down on a phone with a notch (px). */
+const TOP_BUTTONS = 119;
 
 export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s: SheetState) => void) {
   const scroll = sheet.querySelector<HTMLElement>('.sheet-scroll')!;
   const scrubber = sheet.querySelector<HTMLElement>('.sheet-scrubber')!;
+  /** The positions the page shown has: a tab's own page may have only one. */
+  let allowed: readonly SheetState[] = ['tucked', 'collapsed', 'up'];
   /** An element that measures a length from the style sheet. */
   const probeOf = (length: string) => {
     const p = document.createElement('div');
@@ -32,9 +36,9 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
 
   /** The visible part of the sheet in each lower position, in px. */
   const visibleHeights = () => {
-    // Measured from the sheet's top (its scrolling part fills it): card down is the
-    // scrubber, the top of card up (Kaden's Round 5 board, Dec 15 2026).
-    const top = scrubber.offsetTop + scrubber.offsetHeight;
+    // Measured from the sheet's top: card down is the scrubber, the top of card up
+    // (Kaden's Round 5 board, Dec 15 2026).
+    const top = scrubber.getBoundingClientRect().top + scroll.scrollTop - sheet.getBoundingClientRect().top + scrubber.offsetHeight;
     return { collapsed: Math.round(top + tabs.offsetHeight), tucked: Math.round(TUCKED_HANDLE + tabs.offsetHeight) };
   };
   // While a text field is being typed in, the phone's keyboard shrinks the visible area. The sheet
@@ -48,6 +52,7 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   /** How far down to move the sheet for a position, from the screen's real height. */
   const offsetFor = (s: SheetState) => {
     if (s === 'up') return 0;
+    if (!allowed.includes(s)) return offsetFor(allowed.includes('collapsed') ? 'collapsed' : 'up');
     const v = visibleHeights();
     const sheetTop = parseFloat(getComputedStyle(sheet).top) || 0;
     const screenH = screenHeight();
@@ -67,7 +72,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     root.style.setProperty('--sheet-collapsed-px', `${v.collapsed}px`);
     root.style.setProperty('--sheet-visible', `${state === 'tucked' ? v.tucked : v.collapsed}px`);
   };
-  const set = (s: SheetState) => {
+  const set = (to: SheetState) => {
+    const s = allowed.includes(to) ? to : allowed.at(-1)!;
     state = s;
     sheet.dataset.state = s;
     document.body.dataset.sheet = s;
@@ -149,14 +155,14 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     if (!moved) { place(); return; }
     const o: Record<SheetState, number> = { up: 0, collapsed: offsetFor('collapsed'), tucked: offsetFor('tucked') };
     const offset = Math.min(o.tucked, Math.max(0, startOffset + (e.clientY - startY)));
-    const order: SheetState[] = ['up', 'collapsed', 'tucked'];
+    const order = (['up', 'collapsed', 'tucked'] as const).filter((s) => allowed.includes(s));
     let next: SheetState;
     if (Math.abs(velocity) > 0.5) {
       // A flick moves one position in its direction.
-      const from = order.indexOf(state);
-      next = order[Math.min(2, Math.max(0, from + (velocity > 0 ? 1 : -1)))]!;
+      const from = order.indexOf(state as (typeof order)[number]);
+      next = order[Math.min(order.length - 1, Math.max(0, from + (velocity > 0 ? 1 : -1)))]!;
     } else {
-      next = order.reduce((best, s) => (Math.abs(o[s] - offset) < Math.abs(o[best] - offset) ? s : best), 'up' as SheetState);
+      next = order.reduce<SheetState>((best, s) => (Math.abs(o[s] - offset) < Math.abs(o[best] - offset) ? s : best), order[0]!);
     }
     set(next);
   };
@@ -168,9 +174,20 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     if (moved) return;
     set(state === 'collapsed' ? 'up' : 'collapsed');
   });
+  // Scrolled, a page runs under its own handle, which is out of the way until the top comes back.
+  const scrolled = () => {
+    sheet.dataset.scrolled = String(scroll.scrollTop > 6);
+    // The page has come up under the buttons at the top of the screen.
+    document.body.dataset.pageAtTop = String(state === 'up' && scrubber.getBoundingClientRect().top < TOP_BUTTONS);
+  };
+  scroll.addEventListener('scroll', scrolled, { passive: true });
   return {
     set,
     get: () => state,
+    /** The positions the page now shown has, and the one it starts in. */
+    allow(states: readonly SheetState[], start: SheetState) { allowed = states; set(start); scroll.scrollTop = 0; },
+    /** How much of the screen's bottom the sheet covers: as it stands, or as the card for a page that hides the map when up. */
+    covered: (hides: boolean) => (hides && state === 'up' ? visibleHeights().collapsed : Math.max(0, screenHeight() - (parseFloat(getComputedStyle(sheet).top) || 0) - offsetFor(state))),
     /** Visible height of the collapsed sheet. */
     collapsedHeight: () => visibleHeights().collapsed,
     /**

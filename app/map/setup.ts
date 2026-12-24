@@ -10,6 +10,7 @@ import { applyMapSettings } from './map-settings';
 import { registerWaterImages } from './water';
 import { registerTreeImages } from './trees';
 import { groundSnow } from './snow';
+import { viewOf, type Spot } from '../../core/geo/route-view';
 import { refreshBloom, setupBloom } from './bloom';
 import { showShape, startDrawing } from './draw-shape';
 import { applyBaseTheme, topoStyle } from './style';
@@ -80,12 +81,41 @@ function foldCredits(map: MapLibreMap): void {
   const box = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
   map.once('load', () => setTimeout(() => box?.classList.remove('maplibregl-compact-show'), 5000));
 }
-export const fitPadding = () => {
-  // A card of its own (Routes) sets the view's bottom; the weather card keeps the v8 card's, so the
-  // centre does not move as the Round 5 card grows and shrinks (Dec 15 2026).
+/** The part of the screen the map's middle sits in the middle of: what the card and the buttons at the top leave free. */
+function freeMap(): { top: number; bottom: number; left: number; right: number } {
   const sheet = S.sheet;
-  S.map.setPadding({ top: 0, bottom: sheet ? (S.active.ownCard ? sheet.collapsedHeight() : sheet.mapBottom()) : 320, left: 0, right: 0 });
+  // The weather card keeps the v8 card's height, so the centre does not move as the card grows and shrinks (Dec 15 2026).
+  if (!S.active.ownCard) return { top: 0, bottom: sheet ? sheet.mapBottom() : 320, left: 0, right: 0 };
+  const bar = document.querySelector('.topbar')!.getBoundingClientRect();
+  // Pulled up, Find's list hides the map; a trip's page and Trips keep it above them.
+  return { top: Math.round(bar.bottom), bottom: sheet ? Math.round(sheet.covered(document.body.dataset.page === 'find')) : 320, left: 0, right: 0 };
+}
+let fitting = false;
+export const fitPadding = () => {
+  const want = freeMap(), now = S.map.getPadding();
+  if ((Object.keys(want) as (keyof typeof want)[]).every((k) => want[k] === (now[k] ?? 0))) return;
+  // Setting it stops a flight part way: it waits for the map to arrive.
+  if (S.map.isMoving()) {
+    if (!fitting) { fitting = true; S.map.once('moveend', () => { fitting = false; fitPadding(); }); }
+    return;
+  }
+  S.map.setPadding(want);
 };
+
+/** Brings places into the free part of the map, looking in a direction with a share of the zoom's own lean. */
+export function lookAt(points: Spot[], look: { bearing: number; lean: number; around: { x: number; top: number; bottom: number }; from: number; to: number }): void {
+  const padding = freeMap(), box = S.map.getContainer();
+  const width = box.clientWidth, height = box.clientHeight;
+  const middle = { x: width / 2, y: (padding.top + height - padding.bottom) / 2 };
+  const bar = Math.max(padding.top, ...['.topbar', '.under-pill'].map((q) => document.querySelector(q)!.getBoundingClientRect().bottom));
+  const y0 = bar + look.around.top, x0 = Math.min(look.around.x, middle.x - 40);
+  const free = { x0, x1: width - x0, y0, y1: Math.max(y0 + 40, height - padding.bottom - look.around.bottom) };
+  const lean = (zoom: number) => (threeDHere() ? leanAt(zoom) * look.lean : 0);
+  const view = viewOf(points, { width, height, fieldOfView: S.map.getVerticalFieldOfView(), free, middle }, threeDHere() ? look.bearing : 0, lean, look);
+  // The heights are true to the ground, which the map raises by itself.
+  const to = { ...view, padding };
+  if (S.mapReady) S.map.easeTo({ ...to, duration: 900 }); else S.map.jumpTo(to);
+}
 
 // Terrain switches: the map's settings decide (app/map/map-settings.ts), including the panel's hillshade and contour switches.
 export const applyTerrainPrefs = () => applyMapSettings(S.map);

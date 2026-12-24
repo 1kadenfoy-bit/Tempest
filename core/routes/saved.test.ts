@@ -7,7 +7,7 @@ const samples = Array.from({ length: 101 }, (_, i) => ({ lng: -123 + i * 0.00027
 const hike = (over: Partial<SavedHike> = {}): SavedHike => ({
   id: 'a', name: 'Made-up Ridge', activity: 'hike', shape: 'out-and-back', via: '', edited: false,
   line: [[-123, 50], [-122.97255, 50]], out: null, stops: null, asDrawn: false, fromStart: true,
-  places: [{ name: 'Made-up Peak', kind: 'peak', lng: -122.9726, lat: 50 }], samples, savedAt: 1000, changedAt: 1000, done: null, note: '', ground: null, ...over,
+  places: [{ name: 'Made-up Peak', kind: 'peak', lng: -122.9726, lat: 50 }], samples, savedAt: 1000, changedAt: 1000, done: null, note: '', ground: null, plan: null, ...over,
 });
 
 describe('my hikes', () => {

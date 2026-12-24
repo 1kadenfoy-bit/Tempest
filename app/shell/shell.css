@@ -81,19 +81,22 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .model-chevron { display: flex; margin-left: 2px; }
 .run-age { max-width: 100%; font: var(--type-caption); line-height: 17px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .run-age[data-stale='true'] { color: var(--warning); }
-body[data-weather='recorded'] .run-age::after { content: ' · recorded'; }
+body[data-weather='recorded'] #run-age::after { content: ' · recorded'; }
 .run-age[data-preview]::after { content: ' · ' attr(data-preview) ' preview'; }
 
-/* What the map's colours mean, under the layer pill. */
-.map-legend {
+/* Under the layer pill: what the map's colours mean, and the trip whose line lies under the weather. */
+.under-pill {
   position: fixed; z-index: 2; left: var(--screen-edge); top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
   /* Clear of the round buttons on the right. */
   max-width: calc(100% - 2 * var(--screen-edge) - 58px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
+}
+.map-legend {
   padding: 7px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float);
   transition: opacity 200ms ease; pointer-events: none;
 }
 .map-legend:not(:has(.legend-row > :not(:empty))) { display: none; }
-body[data-sheet='up'] .map-legend { opacity: 0; }
+body[data-sheet='up'] .map-legend, body[data-sheet='up'] .trip-chip { opacity: 0; pointer-events: none; }
 body[data-sheet-dragging] .map-legend { opacity: var(--thumbs-fade, 1); transition: none; }
 .legend-row { display: flex; flex-direction: column; gap: 6px; }
 
@@ -130,6 +133,53 @@ body[data-sheet-dragging] .map-legend { opacity: var(--thumbs-fade, 1); transiti
 body[data-sheet='up'] .map-side { opacity: 0; pointer-events: none; }
 body[data-sheet='up'] .map-side > * { pointer-events: none; }
 body[data-sheet-dragging] .map-side { opacity: var(--thumbs-fade, 1); transition: none; }
+
+/* ── The pages of the Find and Trips tabs, and a trip's own page (app/routes/routes.css has what is on them). ── */
+.topbar > .find-pill, #find-view, #trip-back { display: none; }
+body[data-page='find'] .topbar > .topbar-main:not(.find-pill), body[data-page='trip'] .topbar-main, body[data-page='draw'] .topbar-main, body[data-page='trips'] .topbar { display: none; }
+body[data-page='find'] .find-pill { display: flex; padding: 0 18px 0 22px; text-align: left; }
+body[data-page='find'] #find-view, body[data-page='trip'] #trip-back { display: flex; }
+/* The compass gives its place to the list button, and hangs under it. */
+body[data-page='find'] #reset-view { position: absolute; right: 4px; top: calc(var(--topbar-h) + 8px); width: 48px; height: 48px; }
+body[data-page='find'][data-sheet='up'] #reset-view { display: none; }
+body[data-page='trip'] .topbar, body[data-page='draw'] .topbar { justify-content: space-between; }
+body[data-page='draw'] #reset-view { margin-left: auto; }
+body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) :is(.map-side, .under-pill, .pin:not(.peak-tag)) { display: none; }
+/* The tab bar stays over a tab's own page, and leaves a drawing the whole screen. */
+body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'] .tabs { opacity: 1; transform: none; pointer-events: auto; }
+body[data-page='draw'] { --tabs-space: var(--bottom-inset); }
+body[data-page='draw'] .tabs { display: none; }
+/* Find's list covers the map up to the top of the screen. */
+body[data-page='find'] .sheet-page { top: calc(-1 * var(--sheet-up-top)); border-radius: 0; }
+body[data-page='find'] .sheet-scroll { padding-bottom: calc(var(--tabs-space) + 16px); }
+/* Trips and a trip's page: the map stays above, and the page slides up over it when it is scrolled. */
+body[data-page='trips'] .sheet { --sheet-up-top: 300px; }
+body[data-page='trip'] .sheet { --sheet-up-top: 46lvh; }
+.sheet-content { display: contents; }
+body:is([data-page='trips'], [data-page='trip']) .sheet-scroll { top: calc(-1 * var(--sheet-up-top)); padding: var(--sheet-up-top) 0 0; pointer-events: none; }
+body:is([data-page='trips'], [data-page='trip']) .sheet-content {
+  display: block; position: relative; min-height: 100%; padding: var(--handle-h) var(--screen-edge) calc(var(--bottom-inset) + 24px);
+  border-radius: var(--radius-sheet-top) var(--radius-sheet-top) 0 0;
+}
+body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] { pointer-events: none; }
+body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] .sheet-content { background: var(--page); pointer-events: auto; }
+body[data-page='trips'] .sheet-content { padding-bottom: calc(var(--tabs-space) + 16px); }
+body:is([data-page='trips'], [data-page='trip']) .sheet-page, body:is([data-page='trips'], [data-page='trip']) .sheet-handle::after { display: none; }
+body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] .sheet-scrubber { padding: 4px 0 0; }
+body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] .sheet-scrubber::before { opacity: 0; }
+body[data-page='trips'] .sheet-handle, body[data-page='trip'] .sheet[data-scrolled='true'] .sheet-handle { visibility: hidden; }
+
+/* A page scrolled up to the top of the screen gets a band there, so its words do not run under the back button and the clock. */
+body:is([data-page='trips'], [data-page='trip'])::after {
+  content: ''; position: fixed; z-index: 2; left: 0; right: 0; top: 0; height: calc(var(--topbar-top) + var(--topbar-h) + 6px);
+  background: var(--page); opacity: 0; pointer-events: none; transition: opacity 160ms ease;
+}
+body[data-page='trips']::after { height: var(--safe-top); }
+body[data-page-at-top='true']:is([data-page='trips'], [data-page='trip'])::after { opacity: 1; }
+
+/* There the trip is named beside the back button. */
+.trip-title { display: none; }
+body[data-page='trip'][data-page-at-top='true'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Round buttons on the map */
 .thumbs {
@@ -268,7 +318,7 @@ body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: no
 body[data-own-card='true'] .layer-card, body[data-own-card='true'] .layer-card-more { display: flex; }
 .layer-card-more { display: none; }
 .sheet:not([data-state='up']):not([data-dragging]) .layer-card-more { visibility: hidden; }
-body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; }
+body[data-own-card='true'] .sheet-scrubber > :not(.layer-card), body[data-own-card='true'] .details { display: none; }
 
 /* The card's first row: how much time a bar holds, the model, now and play. */
 .time-row { height: 36px; display: flex; align-items: center; gap: 8px; }

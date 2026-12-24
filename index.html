@@ -24,8 +24,18 @@
           <span class="layer-stack" data-icon="layers" aria-hidden="true"></span>
         </button>
       </div>
+      <button class="topbar-main find-pill" id="find-button" aria-haspopup="dialog" aria-label="Filter the hikes">
+        <span class="layer-words"><span class="layer-name" id="find-title">All hikes</span><span class="run-age route-count-text" id="find-count" role="status"></span></span>
+        <span class="layer-stack" data-icon="options" aria-hidden="true"></span>
+      </button>
+      <button class="thumb" id="find-view"></button>
+      <button class="thumb" id="trip-back" aria-label="Close the route" data-icon="back"></button>
+      <span class="trip-title" id="trip-title" aria-hidden="true"></span>
     </header>
-    <div class="map-legend"><div class="legend-row" id="legend-row"></div></div>
+    <div class="under-pill">
+      <div class="map-legend"><div class="legend-row" id="legend-row"></div></div>
+      <div class="trip-chip" id="trip-chip" hidden></div>
+    </div>
 
     <div class="map-side">
       <button class="thumb map-side-button" id="zoom-out"></button>
@@ -41,7 +51,7 @@
     <section class="sheet" id="sheet" aria-label="Details for the pin" data-state="collapsed">
       <div class="sheet-page"></div>
       <button class="sheet-handle" id="sheet-handle" aria-label="Pull up for details"><span></span></button>
-      <div class="sheet-scroll" id="sheet-scroll">
+      <div class="sheet-scroll" id="sheet-scroll"><div class="sheet-content">
         <div class="sheet-scrubber">
           <div class="layer-card" id="layer-card"></div>
           <div class="time-row">
@@ -98,7 +108,7 @@
         </div>
         <div class="layer-card-more" id="layer-card-more"></div>
         <div class="details"></div>
-      </div>
+      </div></div>
     </section>
 
     <nav class="tabs" aria-label="Map, find a trip, your trips">

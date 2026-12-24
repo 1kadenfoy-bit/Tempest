@@ -66,6 +66,9 @@ class GroundSnow {
   private seq = 0;
   private timer = 0;
 
+  /** The line the map shows now (m; −Infinity: snow all the way down), or null for no snow. */
+  now(): number | null { return this.wanted ? this.line : null; }
+
   /** Adds the layer over the ground's colours and under its cliffs, water, shading and weather. */
   attach(map: MapLibreMap): void {
     if (!threeDHere()) return;
