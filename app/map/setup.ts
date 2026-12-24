@@ -165,7 +165,7 @@ export function recolourMap(t: Theme): void {
 
 /**
  * The condition layer shown changed. The satellite ground belongs to the layers
- * of the map only (Routes): it comes and goes with them. Before the map is
+ * of the map only (the plain Map, Find and Trips): it comes and goes with them. Before the map is
  * ready only the choice is noted; the map's settings are applied once it is.
  */
 export function showMapFor(layer: Pick<LayerSlots, 'id' | 'mapOnly'>): void {

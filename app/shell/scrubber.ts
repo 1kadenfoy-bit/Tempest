@@ -186,6 +186,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     const peek = layer?.peek?.(start, end) ?? null;
     $('card-peek').hidden = !peek;
     $('chart-block').hidden = Boolean(peek);
+    // A picture as tall as the screen is for card up (sheet.ts, shell.css).
+    $('card-peek').dataset.tall = String(Boolean(peek?.classList.contains('picture')));
     if (peek) $('card-peek').replaceChildren(peek);
 
     // Summary
@@ -351,10 +353,10 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
    * drag moves the cursor; a tap still reaches the chart (a grid cell's value), and up and down
    * still scroll the card.
    */
-  function dragTime(el: HTMLElement) {
+  function dragTime(el: HTMLElement, when: () => boolean = () => true) {
     let x0 = 0, i0 = 0, down = false, moved = false;
     el.style.touchAction = 'pan-y';
-    el.addEventListener('pointerdown', (e) => { down = true; moved = false; x0 = e.clientX; i0 = cursor.index; });
+    el.addEventListener('pointerdown', (e) => { down = when(); moved = false; x0 = e.clientX; i0 = cursor.index; });
     el.addEventListener('pointermove', (e) => {
       if (!down) return;
       const dx = e.clientX - x0;
@@ -420,6 +422,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     stopPlay();
     cursor.setTime(new Date(day.dataset.at));
   };
+  // Card down's own chart (the Summary's picture) drags time as the others do; a table of days is tapped.
+  dragTime($('card-peek'), () => !layer?.daily);
   $('card-peek').addEventListener('click', pickDay);
   $('card-peek').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pickDay(e); });
 

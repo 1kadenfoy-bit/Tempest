@@ -36,8 +36,9 @@ test('search: type a name, pick the peak, the pin moves there and takes its name
   await expect(button).toBeVisible({ timeout: 45_000 });
   // A round button beside the Map, Find and Trips bar, in reach of the thumb (Kaden, Dec 23 2026: the
   // always-3D mockup's scheme; it sat above locate from Nov 20, interface rule 8).
-  const b = (await button.boundingBox())!;
-  const tabs = (await page.locator('#tab-trips').boundingBox())!;
+  // Both read in one look: since Dec 24 2026 the row rides on the card (Kaden: "weather card should be at bottom"),
+  // which is still finding its height as the app opens.
+  const [b, tabs] = await page.evaluate(() => ['#search-button', '#tab-trips'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })) as [DOMRect, DOMRect];
   expect(b.x).toBeGreaterThan(tabs.x + tabs.width);
   expect(Math.abs(b.y + b.height / 2 - (tabs.y + tabs.height / 2))).toBeLessThanOrEqual(1);
   expect(b.width).toBeGreaterThanOrEqual(56);

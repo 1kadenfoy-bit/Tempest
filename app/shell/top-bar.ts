@@ -52,17 +52,16 @@ export function renderLegend() {
   renderScaleStrip();
 }
 
-/** The layer's colours in small, at the end of the layer pill. */
+/** The layer's colours in small, on the card. */
 function renderScaleStrip(): void {
   const scale = S.active.scale?.() ?? null, strip = $('scale-strip');
   if (!scale) { strip.replaceChildren(); openLegend(false); return; }
-  strip.dataset.bars = String(scale.bars.length);
-  const ends = el('span', 'scale-ends');
-  ends.append(el('span', '', scale.low), el('span', '', scale.high));
-  strip.replaceChildren(...scale.bars.map((b) => { const bar = el('span', 'scale-bar'); bar.style.background = b; return bar; }), ends);
+  const bars = el('span', 'scale-bars');
+  bars.append(...scale.bars.map((b) => { const bar = el('span', 'scale-bar'); bar.style.background = b; return bar; }));
+  strip.replaceChildren(el('span', '', scale.low), bars, el('span', '', scale.high));
 }
 
-/** The whole legend under the pill, while it is asked for. */
+/** The whole legend in the strip's place, while it is asked for. */
 function openLegend(open: boolean): void {
   $('map-legend').hidden = !open;
   $('scale-strip').setAttribute('aria-expanded', String(open));
@@ -327,7 +326,8 @@ cloudsThumb.addEventListener('click', () => app.setLayerSetting(clouds, 'through
 syncCloudsThumb();
 // The Layers window: grows from the layer pill; built layers only. A layer with a card of
 // its own (Routes) is the Find and Trips tabs.
-$('scale-strip').addEventListener('click', () => openLegend($('map-legend').hasAttribute('hidden')));
+$('scale-strip').addEventListener('click', () => openLegend(true));
+$('map-legend').addEventListener('click', () => openLegend(false));
 const layerBtn = $('layer-button');
 // A sideways swipe over the pill goes to the next layer of the Layers window, or the one before; the row goes round.
 const SWIPE_PX = 36;

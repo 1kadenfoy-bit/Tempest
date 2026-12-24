@@ -52,13 +52,15 @@ test('home: shell sits where the v8 template puts it', async ({ page }) => {
   // of buttons above it (Kaden: "this card should be at the very bottom", "there should be less buttons on the main page").
   // Layer pill: 12 from the sides, 8 below the 47 px status bar, 56 tall.
   expect(await box(page, '.topbar')).toMatchObject({ x: 12, y: 55, width: 366, height: 56 });
-  // Card down: the time, the place, the big number with two facts, and the bars with their line, from edge to edge.
-  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 312);
+  // Card down: the time, the place, the big number with two facts, the thin line of the layer's colours, and the bars with
+  // their line, from edge to edge. 18 px taller since the colours came from the pill to the card (Kaden, Dec 24 2026:
+  // "I don't like the location of the gradient indicator").
+  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 330);
   expect(await box(page, '#sheet')).toMatchObject({ x: 0, width: 390 });
   // The row above it: Map, Find and Trips at the left, search and your location at the right, 10 above the card.
-  await expect.poll(async () => { const l = await box(page, '#locate'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 322);
-  expect(await box(page, '#locate')).toMatchObject({ x: 390 - 12 - 48, width: 48, height: 48 });
-  expect(await box(page, '#search-button')).toMatchObject({ x: 390 - 12 - 48 - 8 - 48, width: 48, height: 48 });
+  await expect.poll(async () => { const l = await box(page, '#locate'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 340);
+  expect(await box(page, '#locate')).toMatchObject({ x: 390 - 12 - 56, width: 56, height: 56 });
+  expect(await box(page, '#search-button')).toMatchObject({ x: 390 - 12 - 56 - 8 - 56, width: 56, height: 56 });
   // Map options are in the Layers window here, not on the map.
   await expect(page.locator('#map-layers')).toBeHidden();
   // The pin's label is the value and the name; the height is on the card and the height tag
@@ -157,6 +159,9 @@ test('a sideways swipe on the layer pill goes to the next layer and back', async
   await expect(page.locator('#layer-name')).toHaveText('Temperature');
   await swipe(90);
   await expect(page.locator('#layer-name')).toHaveText('Precipitation');
+  // The plain map comes before Precipitation (Kaden, Dec 24 2026: a map with no weather, as a layer of its own).
+  await swipe(90);
+  await expect(page.locator('#layer-name')).toHaveText('Map');
   // The row goes round, and a swipe opens nothing.
   await swipe(90);
   await expect(page.locator('#layer-name')).toHaveText('Summary');

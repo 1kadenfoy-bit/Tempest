@@ -7,7 +7,7 @@ the old wording moves to "Changed".
 
 ## Views
 
-1. The map is always in 3D: there is no 2D | 3D switch. The compass turns the map north up; a second tap looks straight down. (Nov 20, 2026: opens in 3D; always since Dec 23)
+1. The map is always in 3D: there is no 2D | 3D switch. The compass shows only when there is something to put right: it turns a turned map north up, and leans back a map that looks straight down. Two fingers tilt the map to look straight down. (Nov 20, 2026: opens in 3D; always since Dec 23; Dec 24)
 25. The map is a globe: zoom out to see the whole Earth and look anywhere in the world. Areas keep their true size and shape, never stretched. BC keeps all its detail. The map comes from Protomaps' map for the whole globe, BC included. Plan: docs/tasks/globe.md. (Dec 3, 2026)
 26. With day/night sync on, the day, dusk, night and mountain shadows still show under a weather layer. (Dec 3, 2026)
 27. The sun, the night and the mountain shadows work anywhere on the globe; zoomed out, the night side of the Earth darkens along the real line between day and night. (Dec 3, 2026)
@@ -39,7 +39,7 @@ the old wording moves to "Changed".
 11. The Map options panel has Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. Light, buildings and clouds: day/night sync, 3D buildings, clouds. Ground, on Find and Trips only: Terrain or Satellite (one at a time). (Nov 22, 2026; Dec 22; Dec 23)
 12. Day and night with shadows: the sun lights the terrain and the map darkens at night, following the time scrubber. (Nov 20, 2026; the cast shadows are done, see rule 20)
 13. The rain/snow line and freezing line hold still when zooming, like contour lines (built Dec 22: Weather rule 20). (Nov 20, 2026)
-39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on Find and Trips only, where no weather covers the map. (Dec 22, 2026; Dec 23)
+39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on Find, Trips and the plain Map layer only, where no weather covers the map. (Dec 22, 2026; Dec 23, Dec 24)
 40. Regional and municipal boundaries are easy to see on every layer: regional ones a heavier long dash and dot, municipal ones a thinner short dash, both neutral, with a soft edge. (Dec 22, 2026)
 41. 3D buildings show from well further out (about zoom 11.5; they began at 14), drawn taller while far away and at their true height close in. (Dec 22, 2026)
 42. Ski resorts (Map panel switch): runs are drawn as wide as they are on the ground, green, blue and black by difficulty, black with a yellow dash for experts; lifts are obvious, red with their towers and name. Inside a resort the trails and small roads step aside and the contour lines fade. A tap on a lift shows its length, climb and top; a tap on a resort's name its lifts, heights and the colour key. Every downhill resort in the world. (Dec 22, 2026: "For ski resort I pick A") A lift has one name, the English one, never a second name after it. (Dec 24, 2026: "too much text")
@@ -85,6 +85,8 @@ the old wording moves to "Changed".
 
 ## Changed
 
+- Rule 1 said: "The compass turns the map north up; a second tap looks straight down." until Dec 24, 2026 (Kaden: fewer buttons on the map, so the compass goes once north is up).
+- Rule 39 was: "The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on Find and Trips only, where no weather covers the map. (Dec 22, 2026; Dec 23)" until Dec 24, 2026 (the plain Map layer has no weather either).
 - Rule 32 was: "Find and Trips show the map alone, with no weather over it: there is no separate Map layer. (Kaden, Dec 12, 2026: "the route layer is all that's needed"; tabs since Dec 23)" until Dec 24, 2026 (Kaden: a plain map with no weather, as its own layer).
 - Rule 42 was: "Ski resorts (Map panel switch): runs are drawn as wide as they are on the ground, green, blue and black by difficulty, black with a yellow dash for experts; lifts are obvious, red with their towers and name. Inside a resort the trails and small roads step aside and the contour lines fade. A tap on a lift shows its length, climb and top; a tap on a resort's name its lifts, heights and the colour key. Every downhill resort in the world. (Dec 22, 2026: "For ski resort I pick A")" until Dec 24, 2026 (Kaden: one name for each lift).
 - Rule 46 was: "The mountains look like the always-3D mockup's: green forest with the grain of trees, rock above it, snow above the day's snow line, and ridge behind ridge fading into the distance. The snow line is the app's own estimate from the models' snow depth, and How it's calculated on the map options says so. (Kaden, Dec 23, 2026: "Yes make the map like the mock up")" until Dec 24, 2026 (Kaden: see farther).
