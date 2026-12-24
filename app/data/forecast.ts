@@ -79,10 +79,8 @@ export function shownBox(): Box {
   const c = m.getCanvas();
   const r = c.getBoundingClientRect();
   const top = Math.max(0, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? r.top) - r.top);
-  // Above the sheet and the map's credits just above it (the border's labels use the same room).
-  const credits = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
-  const creditsTop = credits && credits.height ? credits.top - r.top : Infinity;
-  const bottom = Math.max(top + 1, Math.min(c.clientHeight - (m.getPadding().bottom ?? 0), creditsTop));
+  // Above the card (the border's labels use the same room).
+  const bottom = Math.max(top + 1, c.clientHeight - (m.getPadding().bottom ?? 0));
   if (leansOver(m)) {
     const [w, south, e, north] = groundBetween(m, top, bottom);
     return boxOfBounds({ getWest: () => w, getEast: () => e, getSouth: () => south, getNorth: () => north });

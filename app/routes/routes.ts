@@ -1061,10 +1061,13 @@ export function setupRoutes(opts: {
     void show(b.name, [...b.line, ...back.way.slice(1)], b.places, b.asDrawn, ++seq, b.via, b.fromStart, 'loop', b);
   }
 
+  /** The day and start a trip opens with until others are chosen. */
+  const freshPlan = (): TripPlan => ({ start: LEAVE, pace: 'moderate', day: firstDay(LEAVE) });
+
   const startBusy = (name: string) => {
     leaveList();
     putAway();
-    plan = { start: LEAVE, pace: 'moderate', day: firstDay(LEAVE) };
+    plan = freshPlan();
     busyName = name;
     mode = 'busy';
     turn('up');
@@ -1256,6 +1259,7 @@ export function setupRoutes(opts: {
     const name = edit?.route.name ?? OWN_NAME;
     const base: Base = { name, line: all, places: [...(was?.places ?? []), ...placesIn(map)], asDrawn: !edit, via: '', fromStart: edit !== null, stops, edited: edit !== null && name !== OWN_NAME, ...(was?.hike ? { hike: was.hike } : {}) };
     const mine = ++seq;
+    if (!edit) plan = freshPlan();
     mode = 'busy';
     busyName = name;
     shapeNote = '';
