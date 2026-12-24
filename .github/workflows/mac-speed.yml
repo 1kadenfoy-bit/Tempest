@@ -13,8 +13,9 @@ permissions:
   contents: read
 
 jobs:
-  # Two Macs, each measuring every version one after the other, in opposite
-  # order: GitHub has few of these Macs, and one run is never enough.
+  # One Mac, the versions one after the other and back again, so a Mac that
+  # speeds up or slows down on the way does not favour one of them. GitHub has
+  # few of these Macs: a job that waits 15 minutes for one is cancelled.
   speed:
     name: ${{ matrix.order }}
     runs-on: macos-26
@@ -22,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        order: [dec11 newlook main, main newlook dec11]
+        order: [newlook main main newlook]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,13 +42,15 @@ jobs:
       - working-directory: old
         run: npm ci && BASE_PATH=/Tempest/ npx vite build
       - run: |
+          n=0
           for v in ${{ matrix.order }}; do
+            n=$((n+1))
             case $v in
               dec11) a="--path=/Tempest/ --dist=old/dist" ;;
               main) a="--path=/Tempest/" ;;
               newlook) a="--path=/Tempest/preview/project-thread-10h4ib/" ;;
             esac
-            node tools/mac-speed/run.mjs --on=webkit --label=$v $a
+            node tools/mac-speed/run.mjs --on=webkit --label=$n-$v $a
           done
       - uses: actions/upload-artifact@v7
         if: always()
