@@ -70,7 +70,7 @@ the old wording moves to "Changed".
 ## Like the mockup (Dec 23)
 
 46. The mountains look like the always-3D mockup's: green forest with the grain of trees, rock above it, snow above the day's snow line, and ridge behind ridge fading into the distance. The snow line is the app's own estimate from the models' snow depth, and How it's calculated on the map options says so. (Kaden, Dec 23, 2026: "Yes make the map like the mock up")
-47. On the layers whose value depends on height, up to three peaks in view show their own value, and a height tag at the right gives the pin's place higher or lower. (Dec 23, 2026)
+47. On the layers whose value depends on height, up to three peaks in view show their own value, and a height tag at the right gives the pin's place higher or lower. A peak's tag never stands on a ski resort's name, so a tap there opens the resort. (Dec 23, 2026)
 48. A zoom-out button goes from the mountain to the region around it, and back to exactly where the map was. (Dec 23, 2026)
 49. **Towns look like towns.** Built-up ground is one quiet grey (cream in light), out to the edges of the blocks and the streets between them, never forest; parks, playing fields and woods inside a town keep their own green; streets are clearer than the ground they cross; shops and offices have no icons. (Kaden, Dec 24, 2026: "The maps look okay in forests but cities need to be improved")
 50. 3D buildings are on unless switched off, coloured by height. (Dec 24, 2026, our choice for rule 49; they were off until then)

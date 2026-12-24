@@ -120,6 +120,10 @@ async function shoot(page: Page, o: { globe: boolean; layer: string; view: View;
   const projection = await page.evaluate(() => JSON.stringify((window as unknown as Win).tempestMap.getProjection()?.type ?? 'mercator'));
   expect(projection.includes('vertical-perspective'), `the projection ${projection}`).toBe(o.globe);
   await expect(page.locator('body')).toHaveAttribute('data-terrain3d', String(Boolean(o.terrain)));
+  // Read through the field of view the limit below (WET) was measured with. Since Dec 23 2026 the ground in 3D is seen
+  // through a wider one (Kaden: "make the map like the mock up"). Measured in both on Dec 24, the squares sit within 1 to
+  // 2 px of their places either way; the blur in a dry square's middle is 74 at most here and up to 78 in the wider one.
+  if (o.terrain) await page.evaluate(() => (window as unknown as Win).tempestMap.setVerticalFieldOfView(36.87));
   if (o.layer !== 'Precipitation') await pickLayer(page, o.layer);
   // Ahead in time first, then the view: the order e2e/consistency.spec.ts takes, so the recorded weather holds it.
   if (o.ahead) await dragChart(page, o.ahead);

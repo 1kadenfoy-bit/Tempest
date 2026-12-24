@@ -17,6 +17,8 @@ const MOST = 3;
 /** A tag's height with its stalk, and the least space between two (px). */
 const TAG_TALL = 58;
 const GAP = 6;
+/** A name on the map to keep clear of: its text's size, and where it breaks into another line (px). */
+const NAME_TEXT = 13, NAME_WIDE = 104;
 /** Closer to the pin than this, the pin's own tag names the peak (m). */
 const PIN_HAS_IT = 250;
 /** A peak is seen when the ground at its spot on the picture is its own: this near it (m), or this share of its distance. */
@@ -28,6 +30,8 @@ export interface PeakOptions {
   /** The layer's value at a peak, or null where it has none: then the map names the peak as usual. */
   value(p: { lng: number; lat: number; height: number }): TagValue | null;
   pin(): { lng: number; lat: number } | null;
+  /** Names on the map that open something when tapped: a tag never stands on one, or it would take the tap. */
+  keepClear(): { name: string; lng: number; lat: number }[];
   pick(p: { lng: number; lat: number; name: string }): void;
 }
 
@@ -63,6 +67,12 @@ export function setupPeaks(map: MapLibreMap, opts: PeakOptions) {
     const area = free();
     const own = document.querySelector('.pin-readout')?.getBoundingClientRect();
     const taken: Box[] = own?.width ? [{ x0: own.left, y0: own.top, x1: own.right, y1: own.bottom + 26 }] : [];
+    pen.font = canvasFont(500, NAME_TEXT, 'body');
+    for (const n of opts.keepClear()) {
+      const at = map.project([n.lng, n.lat]), long = pen.measureText(n.name).width;
+      const half = Math.min(long, NAME_WIDE) / 2 + 4, tall = (Math.ceil(long / NAME_WIDE) * NAME_TEXT * 1.2) / 2 + 4;
+      taken.push({ x0: at.x - half, y0: at.y - tall, x1: at.x + half, y1: at.y + tall });
+    }
     const far = (p: PeakInView) => (pin ? metresApart(pin, p) : 0);
     const inView = (p: PeakInView) => p.x > area.x0 && p.x < area.x1 && p.y - TAG_TALL > area.y0 && p.y < area.y1 && far(p) > PIN_HAS_IT;
     const seen = (p: PeakInView) => metresApart(map.unproject([p.x, p.y]), p) < Math.max(SEEN, SEEN_SHARE * far(p));

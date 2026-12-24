@@ -31,6 +31,8 @@ import { setClearing } from './clearing';
 /** Resorts are read and drawn from here. */
 const FETCH_ZOOM = 8.5;
 const RUN_ZOOM = 9.5;
+/** Closer than this the lifts are named, not the resort. */
+const NAMES_UNTIL = 13;
 /** Squares held in memory. */
 const MAX_HELD = 12;
 const FRESH_MS = 30 * 24 * 3_600_000;
@@ -46,7 +48,8 @@ interface Held { features: Feature[]; areas: Area[]; lifts: { row: LiftRow; line
 
 const only = (k: Props['k']): FilterSpecification => ['==', ['get', 'k'], k];
 
-export function setupSki(map: MapLibreMap) {
+/** `changed`: other resorts are named on the map, or none are. */
+export function setupSki(map: MapLibreMap, changed: () => void) {
   let index: Set<string> | null = null;
   let indexAsked: Promise<void> | null = null;
   const held = new Map<string, Held>();
@@ -153,6 +156,7 @@ export function setupSki(map: MapLibreMap) {
       cleared = key;
       setClearing(areas.flatMap((a) => a.rings));
       map.refreshTiles('protomaps');
+      changed();
     }
     const c = map.getCenter();
     const inside = map.getZoom() >= 11 && areas.some(({ box }) => c.lng > box[0] && c.lng < box[2] && c.lat > box[1] && c.lat < box[3]);
@@ -207,7 +211,7 @@ export function setupSki(map: MapLibreMap) {
       paint: { 'text-color': SKI_EDGE },
     });
     map.addLayer({
-      ...src, id: 'ski-names', type: 'symbol', minzoom: FETCH_ZOOM, maxzoom: 13, filter: only('name'),
+      ...src, id: 'ski-names', type: 'symbol', minzoom: FETCH_ZOOM, maxzoom: NAMES_UNTIL, filter: only('name'),
       layout: { ...hidden, 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': 13, 'text-max-width': 8, 'symbol-sort-key': ['get', 'g'] },
       paint: { 'text-color': RUN_COLOURS.advanced, 'text-halo-color': SKI_EDGE, 'text-halo-width': 2 },
     });
@@ -304,5 +308,12 @@ export function setupSki(map: MapLibreMap) {
     return true;
   }
 
-  return { addLayers, tapped };
+  /** The resorts' names on the map at this zoom, and where they stand. */
+  function names(): { name: string; lng: number; lat: number }[] {
+    const zoom = map.getZoom();
+    if (!on() || zoom < FETCH_ZOOM || zoom >= NAMES_UNTIL) return [];
+    return [...held.values()].flatMap((h) => h.areas).filter((a) => a.row[0]).map(({ row }) => ({ name: row[0], lng: row[1], lat: row[2] }));
+  }
+
+  return { addLayers, tapped, names };
 }

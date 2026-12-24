@@ -16,9 +16,10 @@ async function swipe(page: Page, from: { x: number; y: number }, dx: number, dy:
   await cdp.detach();
 }
 const middle = async (page: Page, what: string) => {
-  const b = await page.locator(what).first().boundingBox();
-  if (!b) throw new Error(`${what} is not on the screen`);
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  // The page may be drawn again just then, and the part be gone for a moment.
+  let b: { x: number; y: number; width: number; height: number } | null = null;
+  await expect.poll(async () => { b = await page.locator(what).first().boundingBox(); return b !== null; }, `${what} on the screen`).toBe(true);
+  return { x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 };
 };
 const sheet = (page: Page) => page.locator('body');
 const scrolled = (page: Page) => page.locator('.sheet-scroll').evaluate((e) => e.scrollTop);

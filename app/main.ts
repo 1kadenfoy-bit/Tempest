@@ -361,6 +361,7 @@ const heightRail = setupHeightRail($('height-rail'), {
 const peaks = setupPeaks(S.map, {
   value: (p) => { const w = S.active.tag && weatherAt(p.lng, p.lat, p.height); return w ? S.active.tag!(w.value, w.second) : null; },
   pin: () => S.pin.get(),
+  keepClear: () => ski.names(),
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
 });
 onDrawnWeather(() => peaks.weather());
@@ -441,7 +442,7 @@ const tabs = setupTabs((to, from) => {
 });
 
 // Ski resorts: runs, lifts and their panels (app/map/ski.ts).
-const ski = setupSki(S.map);
+const ski = setupSki(S.map, () => peaks.again());
 
 // The locate button, the place line and the map panel (app/map).
 setupMapControls();

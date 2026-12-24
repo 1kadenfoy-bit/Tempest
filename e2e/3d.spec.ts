@@ -15,6 +15,7 @@ type MapHandle = {
   getBearing(): number;
   getZoom(): number;
   getLayer(id: string): { implementation?: Record<string, unknown> } | undefined;
+  getLayoutProperty(layer: string, name: string): unknown;
   jumpTo(o: object): void;
   triggerRepaint(): void;
   isMoving(): boolean;
@@ -111,8 +112,14 @@ test('3D buildings: downtown Vancouver, raised by height', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?insets=47,34&3d');
   await mapReady(page);
+  // On from the start, and the switch hides and shows them (Kaden, Dec 24 2026: "cities need to be improved"; Maps rule 50).
+  // Until then they were off, and this test switched them on.
+  const shown = () => onMap(page, (m) => Boolean(m.getLayer('buildings-3d')) && m.getLayoutProperty('buildings-3d', 'visibility') !== 'none');
+  expect(await shown()).toBe(true);
   await toggle(page, '3D buildings');
-  expect(await onMap(page, (m) => Boolean(m.getLayer('buildings-3d')))).toBe(true);
+  expect(await shown()).toBe(false);
+  await toggle(page, '3D buildings');
+  expect(await shown()).toBe(true);
   await onMap(page, (m) => m.jumpTo({ center: [-123.1195, 49.2835], zoom: 15.5, pitch: 60, bearing: -30 }));
   await settle(page);
   const n = await onMap(page, (m) => m.queryRenderedFeatures({ layers: ['buildings-3d'] }).length);
