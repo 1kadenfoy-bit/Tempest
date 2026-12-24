@@ -87,7 +87,8 @@ body[data-weather='recorded'] .run-age::after { content: ' · recorded'; }
 /* What the map's colours mean, under the layer pill. */
 .map-legend {
   position: fixed; z-index: 2; left: var(--screen-edge); top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
-  max-width: calc(100% - 2 * var(--screen-edge));
+  /* Clear of the round buttons on the right. */
+  max-width: calc(100% - 2 * var(--screen-edge) - 58px);
   padding: 7px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float);
   transition: opacity 200ms ease; pointer-events: none;
 }
@@ -96,12 +97,46 @@ body[data-sheet='up'] .map-legend { opacity: 0; }
 body[data-sheet-dragging] .map-legend { opacity: var(--thumbs-fade, 1); transition: none; }
 .legend-row { display: flex; flex-direction: column; gap: 6px; }
 
+/* Down the right side, under the compass: the zoom-out button, the bell while there is something to say,
+   and the height tag on its ruler with what room is left. */
+.map-side {
+  position: fixed; z-index: 2; right: var(--screen-edge);
+  top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
+  bottom: calc(var(--sheet-visible) + 12px + var(--thumb) + 14px);
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  transition: opacity 200ms ease; pointer-events: none;
+}
+.map-side > * { pointer-events: auto; }
+.map-side-button { width: 48px; height: 48px; margin-right: 4px; }
+.map-side-button svg { width: 23px; height: 23px; }
+.height-rail {
+  position: relative; flex: 1 1 0; min-height: 0; max-height: 184px; width: 48px; margin-top: 8px;
+  touch-action: none; cursor: grab;
+}
+.height-rail[data-room='false'] { visibility: hidden; }
+.rail-track { position: absolute; right: 7px; top: 14px; bottom: 14px; width: 8px; border-radius: 4px; background: var(--surface); box-shadow: var(--shadow-float); }
+.rail-track span { position: absolute; left: 0; right: 0; height: 1.5px; margin-top: -0.75px; background: var(--ink-3); }
+/* Both stand on the ruler, whose own ends are 14 px in from the box. */
+.rail-marks { position: absolute; left: 0; right: 0; top: 14px; bottom: 14px; }
+.rail-tag, .rail-zero { position: absolute; transform: translateY(-50%); white-space: nowrap; font: 700 15px var(--font-number); }
+.rail-tag {
+  right: 0; height: 32px; padding: 0 11px; border-radius: 16px; display: flex; align-items: center;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float);
+}
+/* 44 px to the finger. */
+.rail-tag::before { content: ''; position: absolute; inset: -7px -6px; }
+.rail-tag[data-picked='true'] { background: var(--accent-fill); color: var(--on-fill); }
+.rail-zero { right: 22px; height: 24px; padding: 0 9px; border-radius: 12px; line-height: 24px; font-size: 13px; color: var(--ink-2); background: var(--surface); box-shadow: var(--shadow-small); }
+body[data-sheet='up'] .map-side { opacity: 0; pointer-events: none; }
+body[data-sheet='up'] .map-side > * { pointer-events: none; }
+body[data-sheet-dragging] .map-side { opacity: var(--thumbs-fade, 1); transition: none; }
+
 /* Round buttons on the map */
 .thumbs {
   position: fixed; z-index: 2;
   right: var(--screen-edge);
   bottom: calc(var(--sheet-visible) + 12px);
-  display: flex; flex-direction: column; gap: 10px;
+  display: flex; gap: 10px;
   transition: opacity 200ms ease, bottom 320ms var(--ease);
   /* Only the buttons take taps: the gaps between them belong to the map. */
   pointer-events: none;
@@ -112,8 +147,6 @@ body[data-sheet-dragging] .map-legend { opacity: var(--thumbs-fade, 1); transiti
   background: var(--surface); box-shadow: var(--shadow-float);
   display: flex; align-items: center; justify-content: center;
 }
-/* Beside the map button, not above it: with the compass showing in 3D the column has no room for a fifth. */
-#clouds-through { position: absolute; right: calc(100% + 10px); bottom: 0; }
 #clouds-through[aria-pressed='true'], #ates-toggle[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
 .thumb[data-busy='true'] svg { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
@@ -149,16 +182,24 @@ body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: no
   position: absolute; inset: 0; border-radius: 50%;
   background: var(--on-fill); border: 3px solid var(--on-data); box-shadow: var(--shadow-small);
 }
+/* A tag: the value on its colour, then the name. The pin's own is ringed; the peaks in view wear plain ones. */
 .pin-readout {
   position: absolute; left: -13px; bottom: 26px;
-  height: 36px; padding: 0 14px; border-radius: 18px;
+  height: 34px; padding: 0 5px; border-radius: 17px;
   background: var(--surface); box-shadow: 0 0 0 2px var(--accent), var(--shadow-float);
-  display: flex; align-items: center; gap: 6px;
-  font: 500 14px var(--font-body); white-space: nowrap; pointer-events: none;
+  display: flex; align-items: center;
+  font: 600 14px var(--font-body); white-space: nowrap; pointer-events: none;
 }
-.pin-readout .muted { color: var(--ink-3); }
-.pin-readout .pin-name { color: var(--ink); font-weight: 600; }
-.pin-readout strong { font: 700 16px var(--font-number); letter-spacing: -0.01em; color: var(--ink); }
+.peak-tag .pin-readout { box-shadow: var(--shadow-float); pointer-events: auto; }
+/* 44 px to the finger, and the peak under it. */
+.peak-tag .pin-readout::after { content: ''; position: absolute; inset: -5px 0 -32px; }
+.readout-text { display: flex; align-items: center; }
+.value-chip {
+  flex: 0 0 auto; min-width: 32px; height: 24px; padding: 0 8px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--fill-control); color: var(--ink); font: 700 14px var(--font-number);
+}
+.pin-name { max-width: 190px; padding: 0 9px 0 8px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
 
 /* ── The card over the map, and the page it is pulled up into. ── */
 .sheet {
@@ -347,7 +388,7 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
 .week { display: none; }
 
 /* Legends */
-.legend { display: flex; align-items: center; gap: 12px; font: 600 13px var(--font-number); color: var(--ink); white-space: nowrap; }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; font: 600 13px var(--font-number); color: var(--ink); white-space: nowrap; }
 .ski-key { flex-wrap: wrap; justify-content: flex-start; gap: 10px 16px; font: var(--type-secondary); color: var(--ink); }
 .ski-swatch { flex: 0 0 auto; width: 20px; height: 8px; border-radius: 3px; box-shadow: 0 0 0 1px var(--stroke-strong); }
 .legend-item { display: flex; align-items: center; gap: 6px; }
@@ -548,7 +589,7 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card) { display: none; 
 .maplibregl-ctrl-attrib { font-size: 11px; }
 .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--surface); color: var(--ink-2); }
 /* Open, it stops short of the round buttons on its right. */
-.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib { box-sizing: border-box; max-width: calc(100vw - var(--thumb) - 3 * var(--screen-edge)); }
+.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib { box-sizing: border-box; max-width: calc(100vw - 2 * var(--thumb) - 4 * var(--screen-edge)); }
 .maplibregl-ctrl-attrib a { color: var(--ink-2); }
 
 /* Rows with an icon: settings, saved areas, notices. */
@@ -638,17 +679,9 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
 
 /* ── Warnings (M9): the button on the map while something is in force or unread, and the Notification Centre.
    The alert colours are ECCC's own, set per row from the adapter's data. ── */
-.alert-badge {
-  position: fixed; z-index: 2; right: calc(var(--screen-edge) + 4px); top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
-  width: 48px; height: 48px; border-radius: 50%;
-  background: var(--surface); box-shadow: var(--shadow-float);
-  display: flex; align-items: center; justify-content: center; color: var(--ink);
-  transition: opacity 200ms ease;
-}
+.alert-badge { position: relative; color: var(--ink); }
 /* At rest there is nothing on the map; the Layers window opens the Notification Centre. */
-.alert-badge:not([data-unread='true'])[data-count='0'], .alert-badge:not([data-unread='true']):not([data-count]) { visibility: hidden; }
-body[data-sheet='up'] .alert-badge { opacity: 0; pointer-events: none; }
-body[data-sheet-dragging] .alert-badge { opacity: var(--thumbs-fade, 1); transition: none; }
+.alert-badge:not([data-unread='true'])[data-count='0'], .alert-badge:not([data-unread='true']):not([data-count]) { display: none; }
 /* A bell for the app's own news, the warning triangle in the warning colour while an alert is in force. */
 .alert-icon { display: none; }
 .alert-badge[data-count]:not([data-count='0']) { color: var(--warning); }

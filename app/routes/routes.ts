@@ -5,8 +5,9 @@
 // show it. The start time is the app's one time cursor: the card's − and + step
 // it, as the time bar would.
 import type { Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
+import { onScreen } from '../map/on-screen';
 import type { TimeCursor } from '../../core/time/cursor';
-import { mercX, mercY } from '../../core/geo/mercator';
+import { mercX, mercY, metresPerPoint } from '../../core/geo/mercator';
 import { addedAtEnd, cutTo, insertedAt, isClosed, lineOf, moved, removed, spotOn, stopsAlong, type Join, type Stops } from '../../core/routes/edit';
 import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
 import { ANY, isAny, listTrails, nameMatches, parsePlaces, parseStarts, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
@@ -303,7 +304,7 @@ export function setupRoutes(opts: {
       if (!trailsFailed) void loadTrails();
       return { kind: 'browse', ...find, ...browse, items: [], count: trailsFailed ? 'No list' : 'Reading the trails…', empty: trailsFailed ? 'The list of trails could not be read. You can still tap a trail on the map.' : '' };
     }
-    const b = map.getBounds();
+    const b = onScreen(map);
     const c = map.getCenter();
     const ask = { ...browse, view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as [number, number, number, number], centre: [c.lng, c.lat] as LngLat, climbOf: (t: TrailEntry) => measured.get(t.id)?.up };
     const items = listTrails(trails, ask);
@@ -812,8 +813,7 @@ export function setupRoutes(opts: {
 
   /** How far a tap may land from a trail and still be put on it: about 30 screen pixels, at least 25 m. */
   function snapMetres(at: LngLat): number {
-    const perPixel = (40_075_016 * Math.cos((at[1] * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
-    return Math.max(25, 30 * perPixel);
+    return Math.max(25, 30 * metresPerPoint(map.getZoom(), at[1]));
   }
 
   /**

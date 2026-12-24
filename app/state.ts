@@ -102,6 +102,8 @@ export interface AppCalls {
   setLayerSetting(l: LayerSlots, key: string, v: string | boolean): void;
   setActive(l: LayerSlots): void;
   pinData(): PinData;
+  /** The height the weather is read at over the pin (m): its ground, or the one picked on the height tag; null until known. */
+  pinHeight(): number | null;
   seriesIndex(): number;
   showLayer(): void;
   renderLegend(): void;

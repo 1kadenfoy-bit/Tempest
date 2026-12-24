@@ -8,44 +8,46 @@ import { S, app, $ } from '../state';
 import { maplibregl } from './maplibre';
 import { applyMapSettings } from './map-settings';
 import { registerWaterImages } from './water';
+import { registerTreeImages } from './trees';
+import { groundSnow } from './snow';
 import { refreshBloom, setupBloom } from './bloom';
 import { showShape, startDrawing } from './draw-shape';
-import { applyBaseTheme, applyIconGrey, topoStyle } from './style';
-import { setMapLayer } from './grey-map';
+import { applyBaseTheme, topoStyle } from './style';
+import { setMapLayer } from './map-layer';
 import { applyTerrainTheme } from './terrain';
-import { hasBuildingHeights, TILT } from './three-d';
+import { hasBuildingHeights, leanAt, MAX_LEAN, threeDHere } from './three-d';
 import { globeProjection, minZoomFor } from './globe';
 import { mapPanelBody } from '../shell/map-panel';
 import { closePanel, isOpenFrom, openPanel } from '../shell/panel';
-import { icons } from '../shell/icons';
 import { savePrefs } from '../shell/prefs';
 import { savedOnlyActive } from '../data/connection';
 import { offlineGroup } from '../offline/offline-panel';
 import { openSaveBox, openSavedList } from '../offline/wiring';
 import type { Theme } from '../theme/tokens';
+import type { LayerSlots } from '../../layers/contract';
 
 /** North Shore, the start region on every design screen. */
 export const NORTH_SHORE: [number, number] = [-123.02, 49.38];
 
-/** Whether the base map carries building heights (3D buildings need them). */
-export const buildingsOk = () => hasBuildingHeights(S.basemap.manifest.vector_layers);
+/** The zoom a place is shown at. Leaning in, the view reaches far past its middle, so it starts one step closer than on the flat map. */
+export const startZoom = () => (threeDHere() ? 12 : 11);
 
-/** A layer was picked while the map was being built. */
-let lateLook = false;
+/** Whether the base map carries building heights (3D buildings need them). */
+const buildingsOk = () => hasBuildingHeights(S.basemap.manifest.vector_layers);
+
+/** The map in 3D, with the buildings raised where they are switched on (app/map/three-d.ts). */
+export const applyThreeD = () => S.threeD.apply({ terrain: threeDHere(), buildings: threeDHere() && buildingsOk() && S.prefs.buildings3d });
+
 /** The map over the base map, centred on the last pin (or the North Shore). */
 export function createMap(): MapLibreMap {
-  // The style is built for the layer noted so far.
-  lateLook = false;
   const map = new maplibregl.Map({
   container: 'map',
   // MapLibre's globe (app/map/globe.ts; ?flat for the flat map).
   style: { ...topoStyle(S.basemap.source, S.settings.theme()), ...globeProjection() },
   center: S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
-  zoom: 11,
-  // Start tilted when a 3D switch is on, so 3D is what you see on opening.
-  pitch: S.prefs.terrain3d || (buildingsOk() && S.prefs.buildings3d) ? TILT : 0,
-  // Tilt far enough in 3D for the sky and haze to show (app/map/atmosphere.ts).
-  maxPitch: 80,
+  zoom: startZoom(),
+  pitch: threeDHere() ? leanAt(startZoom()) : 0,
+  maxPitch: MAX_LEAN,
   minZoom: minZoomFor(),
   maxZoom: 16,
   // No bounds: the whole Earth (Maps rule 25). The weather stays over BC until task 8 (app/weather/fills.ts).
@@ -57,19 +59,26 @@ export function createMap(): MapLibreMap {
   // levels instead of five holds fewer of them at once.
   pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
   maxTileCacheZoomLevels: 2,
-  pitchWithRotate: false,
   dragRotate: false,
 });
 map.touchZoomRotate.disableRotation();
 map.touchPitch.disable();
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+foldCredits(map);
 registerWaterImages(map);
-// The base map's icons come in colour: grey them once loaded, if the map is grey (a cheap check at each rest).
-map.on('idle', () => void applyIconGrey(map, S.settings.theme()));
+registerTreeImages(map);
 // A hook for tests of the drawing tool until the save card calls it (docs/plans/offline-save.md).
 (window as unknown as { tempestDraw: { startDrawing: typeof startDrawing; showShape: typeof showShape } }).tempestDraw = { startDrawing, showShape };
 (window as unknown as { tempestMap: typeof map }).tempestMap = map;
   return map;
+}
+/**
+ * The map's credits stand open when the app opens and fold to their "i" five seconds after the map is drawn, or as
+ * soon as it is moved, as OpenStreetMap's attribution guidelines allow. A tap on the "i" opens them again.
+ */
+function foldCredits(map: MapLibreMap): void {
+  const box = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+  map.once('load', () => setTimeout(() => box?.classList.remove('maplibregl-compact-show'), 5000));
 }
 export const fitPadding = () => {
   // A card of its own (Routes) sets the view's bottom; the weather card keeps the v8 card's, so the
@@ -103,7 +112,7 @@ export function locate(fly: boolean) {
       const { longitude: lng, latitude: lat } = pos.coords;
       S.pin.set({ lng, lat, kind: 'you', name: null });
       app.rememberPin({ lng, lat, name: null });
-      if (fly) S.map.easeTo({ center: [lng, lat] as LngLatLike, zoom: Math.max(S.map.getZoom(), 11), duration: 600 });
+      if (fly) S.map.easeTo({ center: [lng, lat] as LngLatLike, zoom: Math.max(S.map.getZoom(), startZoom()), duration: 600 });
       else S.map.jumpTo({ center: [lng, lat] });
     },
     () => {
@@ -114,32 +123,22 @@ export function locate(fly: boolean) {
   );
 }
 
-/** Theme changed: the base map, terrain and 3D buildings follow. `sprite` false: the grey map turned on or off, the icons stay. */
-export function recolourMap(t: Theme, sprite = true): void {
-  applyBaseTheme(S.map, t, sprite);
-  // The icons: at once; a new theme's sprite is greyed once it has loaded (the map's next rest).
-  if (!sprite) void applyIconGrey(S.map, t);
+/** Theme changed: the base map, terrain and 3D buildings follow. */
+export function recolourMap(t: Theme): void {
+  applyBaseTheme(S.map, t);
   applyTerrainTheme(S.map, t);
   S.threeD.applyTheme(t);
+  groundSnow.draw();
   refreshBloom();
 }
 
 /**
- * The condition layer shown changed: the map turns grey under any layer but
- * Map, and back to its own colours on Map (app/map/grey-map.ts). Before the
- * map exists only the choice is noted, so the style is built grey or not.
+ * The condition layer shown changed. The satellite ground belongs to the layers
+ * of the map only (Routes): it comes and goes with them. Before the map is
+ * ready only the choice is noted; the map's settings are applied once it is.
  */
-export function showMapFor(layerId: string): void {
-  const changed = setMapLayer(layerId);
-  // A layer picked while the map was still being built: recoloured once it is ready.
-  if (changed && !S.mapReady) lateLook = true;
-  // The satellite ground is the Routes layer's alone: it comes and goes with it.
-  if (changed && S.mapReady) { applyMapSettings(S.map); recolourMap(S.settings.theme(), false); }
-}
-
-/** The map is ready: its colours follow a layer picked while it was being built. */
-export function catchUpLook(): void {
-  if (lateLook) { applyMapSettings(S.map); recolourMap(S.settings.theme(), false); }
+export function showMapFor(layer: Pick<LayerSlots, 'id' | 'mapOnly'>): void {
+  if (setMapLayer(layer.id, Boolean(layer.mapOnly)) && S.mapReady) applyMapSettings(S.map);
 }
 
 /** The locate button, the place line and the map panel. */
@@ -159,7 +158,7 @@ $('map-layers').addEventListener('click', () => {
     title: 'Map options',
     caption: '',
     body: mapPanelBody({
-      hillshade: S.prefs.hillshade, contours: S.prefs.contours, terrain3d: S.prefs.terrain3d, buildings3d: buildingsOk() ? S.prefs.buildings3d : undefined,
+      hillshade: S.prefs.hillshade, contours: S.prefs.contours, buildings3d: threeDHere() && buildingsOk() ? S.prefs.buildings3d : undefined,
       stations: S.prefs.stations, cameras: S.prefs.cameras, stationsOffline: !navigator.onLine || savedOnlyActive(),
     }, (s) => {
       if (s.stations !== S.prefs.stations) S.stations.setEnabled(s.stations);
@@ -168,11 +167,10 @@ $('map-layers').addEventListener('click', () => {
       S.prefs.cameras = s.cameras;
       S.prefs.hillshade = s.hillshade;
       S.prefs.contours = s.contours;
-      S.prefs.terrain3d = s.terrain3d ?? false;
       S.prefs.buildings3d = s.buildings3d ?? false;
       savePrefs(S.prefs);
       applyTerrainPrefs();
-      S.threeD.apply({ terrain: S.prefs.terrain3d, buildings: buildingsOk() && S.prefs.buildings3d }, true);
+      applyThreeD();
     }, offlineGroup(S.savedAreas, {
       choose: () => {
         closePanel();

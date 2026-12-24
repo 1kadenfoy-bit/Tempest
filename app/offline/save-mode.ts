@@ -22,7 +22,6 @@ export interface SaveLayer {
 }
 
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const DOWNLOAD = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
 const CLOSE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 /** A box bigger than this would take too long and too much space on a phone. */
@@ -51,7 +50,6 @@ export function openSaveMode(map: MapLibreMap, opts: {
     <div class="save-box"><span class="save-handle" data-c="nw"></span><span class="save-handle" data-c="ne"></span><span class="save-handle" data-c="sw"></span><span class="save-handle" data-c="se"></span></div>
     <div class="save-panel" role="dialog" aria-label="Save for offline">
       <div class="panel-header">
-        <span class="panel-icon">${DOWNLOAD}</span>
         <span class="panel-titles"><span class="panel-title">Save for offline</span><span class="panel-caption save-area-size"></span></span>
         <button class="panel-close save-close" aria-label="Close">${CLOSE}</button>
       </div>

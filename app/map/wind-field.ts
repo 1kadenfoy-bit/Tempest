@@ -3,7 +3,7 @@
 // positions for the 3D streaks. Both follow core/wind/wind.ts: profiles blended between nodes,
 // then read at the ground height, over the model's own ground.
 import { cellOf } from '../../core/temperature/toposcale';
-import { gustAt, smoothGround, toUV, windAtHeight, type WindProfile } from '../../core/wind/wind';
+import { gustAt, smoothGround, terrainWind, toUV, windAtHeight, type WindProfile } from '../../core/wind/wind';
 import { PROFILE_LEVELS } from '../../core/vocabulary';
 import type { WindLattice } from '../../render/grid-gl/terrain-wind-layer';
 import type { NodeData } from '../data/profile-source';
@@ -75,21 +75,32 @@ function blend(grid: NodeData, profiles: WindProfile[], lat: number, lon: number
   return { gh, u, v, u10: mix((p) => p.u10), v10: mix((p) => p.v10), speed10: mix((p) => p.speed10), gust10: mix((p) => p.gust10) };
 }
 
+/** The wind at one place standing `height` metres high: the nodes' profiles blended there, over the model's own ground. Null outside the terrain picture. */
+export function windAtPlace(grid: NodeData, profiles: WindProfile[], m: Mosaic, ground: Float32Array, lng: number, lat: number, height: number): { speed: number; gust: number } | null {
+  const px = Math.floor(((mercX(lng) - m.merc[0]) / (m.merc[2] - m.merc[0])) * m.width);
+  const py = Math.floor(((mercY(lat) - m.merc[1]) / (m.merc[3] - m.merc[1])) * m.height);
+  if (px < 0 || py < 0 || px >= m.width || py >= m.height) return null;
+  const { speed, gust } = terrainWind(blend(grid, profiles, lat, lng), Math.max(0, height), ground[py * m.width + px]!);
+  return { speed, gust };
+}
+
 /** A screen grid cell's place, gust and direction, for the In view line. */
 export interface ScreenWindCell { lon: number; lat: number; gust: number; dir: number }
 
 /**
- * The wind on a grid over the screen (one value per `step` pixels). `unproject`
- * turns a screen point into its place.
+ * The wind on a grid over the screen (one value per `step` pixels). `placeUnder`
+ * turns a screen point into its place, or null where the screen shows the sky.
  */
-function screenWindUntimed(grid: NodeData, profiles: WindProfile[], m: Mosaic, ground: Float32Array, width: number, height: number, unproject: (x: number, y: number) => { lng: number; lat: number }, step = 24): ScreenWindCell[] {
+function screenWindUntimed(grid: NodeData, profiles: WindProfile[], m: Mosaic, ground: Float32Array, width: number, height: number, placeUnder: (x: number, y: number) => { lng: number; lat: number } | null, step = 24): ScreenWindCell[] {
   const cols = Math.ceil(width / step) + 1, rows = Math.ceil(height / step) + 1;
   const cells: ScreenWindCell[] = [];
   const lon0 = grid.lons[0]!, lon1 = grid.lons[grid.lons.length - 1]!, lat0 = grid.lats[0]!, lat1 = grid.lats[grid.lats.length - 1]!;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = (c + 0.5) * step, y = (r + 0.5) * step;
-      const { lng, lat } = unproject(x, y);
+      const place = placeUnder(x, y);
+      if (!place) continue;
+      const { lng, lat } = place;
       if (lng < lon0 || lng > lon1 || lat < lat0 || lat > lat1) continue;
       const px = Math.floor(((mercX(lng) - m.merc[0]) / (m.merc[2] - m.merc[0])) * m.width);
       const py = Math.floor(((mercY(lat) - m.merc[1]) / (m.merc[3] - m.merc[1])) * m.height);

@@ -84,8 +84,8 @@ class MapSun {
     const satellite = map.getLayer(SATELLITE_LAYER) && map.getLayoutProperty(SATELLITE_LAYER, 'visibility') === 'visible' ? SATELLITE_LAYER : null;
     const c = map.getCenter();
     const { azimuth, altitude } = sunPosition(this.time(), c.lat, c.lng);
-    // The sky follows the sun only while the sun switch is on; otherwise it is the plain day sky.
-    applySky(map, this.on ? altitude : null);
+    // The sky follows the sun only while the sun switch is on; otherwise it follows the app's look.
+    applySky(map, this.on ? altitude : null, theme);
     // Water: its blue and shine follow the sun's height while the sun switch is on; over the satellite picture it is only tinted.
     applyWater(map, theme, this.on ? altitude : null, Boolean(satellite));
     const set = (paint: Paint) => { for (const [k, v] of Object.entries(paint)) map.setPaintProperty('hillshade', k as 'hillshade-method', v as never); };

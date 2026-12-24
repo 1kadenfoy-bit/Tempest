@@ -67,6 +67,10 @@ export interface Readout {
   note?: string | undefined;
   /** Muted words after the place and height: "0 °C at 1,150 m". */
   extra?: string | undefined;
+  /** The value as its tag on the map says it ("−1°"), where that is shorter. */
+  short?: string | undefined;
+  /** The value's own colour on the layer's scale, for its tag on the map; none where the value has none. */
+  color?: string | undefined;
 }
 
 /**
@@ -215,8 +219,6 @@ export interface LayerSlots extends DetailSlots {
    * still moves the one time cursor (the sun and the night follow it).
    */
   mapOnly?: boolean | undefined;
-  /** The map keeps its own colours under it (clouds, Kaden's Round 10 board), instead of the grey map the coloured layers draw on. */
-  mapColours?: boolean | undefined;
   /**
    * Time behaviour of an observed layer with its own frames (radar): the
    * cursor steps through the frames instead of the forecast, the chart spans
@@ -248,6 +250,14 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /**
+   * The value depends on height as well as place (temperature, wind, rain or
+   * snow): the map offers other heights over the pin, and names the peaks in
+   * view with their own value.
+   */
+  byHeight?: boolean | undefined;
+  /** How a value of the layer reads on a tag on the map ("−7°"), with its colour on the layer's scale. `second` is the other number the layer keeps for a place: the snow part, the gust. */
+  tag?(value: number, second?: number): { text: string; color?: string | undefined };
   /** The layer's chart along the route in use (Round 9); the shell draws it in card up. */
   along?(pin: PinData, route: RouteInUse, settings: Record<string, string | boolean>): AlongChart | null;
   /**

@@ -3,6 +3,7 @@
 // the pin's series along it, live or from a saved area. Moved out of
 // app/main.ts; it reads and sets the shared state in app/state.ts.
 import { clockNow } from './api-cache';
+import { groundBetween, leansOver, onScreen } from '../map/on-screen';
 import { S, app, $ } from '../state';
 import type { LayerSlots } from '../../layers/contract';
 import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
@@ -63,7 +64,7 @@ export const modelsFor = (l: LayerSlots, chain: readonly ModelId[] = S.viewChain
  * when the view goes round the Earth (the globe zoomed out).
  */
 export function viewBox(): Box {
-  return boxOfBounds(S.map.getBounds());
+  return boxOfBounds(onScreen(S.map));
 }
 
 /**
@@ -73,7 +74,7 @@ export function viewBox(): Box {
  */
 export function shownBox(): Box {
   const m = S.map;
-  const all = m.getBounds();
+  const all = onScreen(m);
   if (all.getEast() - all.getWest() >= 359) return boxOfBounds(all);
   const c = m.getCanvas();
   const r = c.getBoundingClientRect();
@@ -82,6 +83,10 @@ export function shownBox(): Box {
   const credits = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
   const creditsTop = credits && credits.height ? credits.top - r.top : Infinity;
   const bottom = Math.max(top + 1, Math.min(c.clientHeight - (m.getPadding().bottom ?? 0), creditsTop));
+  if (leansOver(m)) {
+    const [w, south, e, north] = groundBetween(m, top, bottom);
+    return boxOfBounds({ getWest: () => w, getEast: () => e, getSouth: () => south, getNorth: () => north });
+  }
   const lats = (y: number) => [0, c.clientWidth / 2, c.clientWidth].map((x) => m.unproject([x, y]).lat).filter(Number.isFinite);
   const north = Math.max(...lats(top)), south = Math.min(...lats(bottom));
   if (!Number.isFinite(north) || !Number.isFinite(south) || south >= north) return boxOfBounds(all);

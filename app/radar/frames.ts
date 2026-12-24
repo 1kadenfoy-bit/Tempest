@@ -5,6 +5,7 @@
 // nothing is drawn and the grey map shows. Moved out of app/main.ts; it reads the shared
 // state in app/state.ts.
 import { S, app } from '../state';
+import { onScreen } from '../map/on-screen';
 import type { LayerSlots, RadarAtPin, RadarPoint } from '../../layers/contract';
 import { radarLayer, shownOf, type RadarShown } from '../../layers/radar';
 import { COVERAGE, PRODUCTS, fetchFrames, radarAt, source as radarSource, tileUrl as radarTileUrl } from '../../adapters/eccc-radar/radar';
@@ -28,7 +29,7 @@ export const radarPoints = new Map<string, RadarPoint | 'error'>();
 export let radarPinTimer = 0;
 export let radarRetried = '';
 /** Whether the radar's area reaches the screen: where it does not, nothing is asked or drawn. */
-export const radarHere = (): boolean => !S.map || touches(radarSource.area, boxOfBounds(S.map.getBounds()));
+export const radarHere = (): boolean => !S.map || touches(radarSource.area, boxOfBounds(onScreen(S.map)));
 /** Whether the radar's area holds the pin. */
 const radarAtPin = (p: { lat: number; lng: number }): boolean => areaContains(radarSource.area, p.lng, p.lat);
 /** What the screen reached the last time the frames were asked for. */

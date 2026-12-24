@@ -349,10 +349,14 @@ export const temperature: LayerSlots = {
     const fl = v.freezing[i];
     return {
       value: formatTemp(t),
+      short: formatDegrees(t, false),
       note: Number.isFinite(f) ? `feels ${formatTempNumber(f)}` : undefined,
       extra: fl !== null && fl !== undefined ? `${formatTemp(0)} at ${formatElevation(Math.max(0, Math.round(fl / 10) * 10))}` : undefined,
+      color: color(t),
     };
   },
+  byHeight: true,
+  tag: (t) => ({ text: formatDegrees(t, false), color: color(t) }),
   summary,
   drawChart,
   bars,

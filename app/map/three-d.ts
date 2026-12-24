@@ -1,28 +1,48 @@
-// 3D terrain and 3D buildings, the two switches at the end of the map panel's
-// TERRAIN group (docs/spikes/3d-terrain.md).
+// The map in 3D (Maps section): the ground raised at its true height, the lean
+// that goes with each zoom, the gestures, the compass, and 3D buildings
+// (docs/spikes/3d-terrain.md).
 //
-// 3D terrain raises the map on the same Mapterhorn tiles the hillshade uses,
-// at true height. The weather fills drape over it (render/grid-gl/terrain-drape.ts),
-// as do the hillshade, contours and the snow or freezing line. 3D buildings
-// raise the base map's building footprints by their stored heights.
+// The map is always in 3D. Over a whole region it lies nearly flat; coming
+// closer it leans in, until it looks along the mountains with the sky behind
+// them. Two fingers moving up or down lean it more or less, twisting turns it,
+// and what a person chose stays while zooming.
 //
-// Tilting and turning the map are allowed only while one of the two is on:
-// two fingers moving up or down tilt, twisting turns. A round button at the
-// top right, beside the layer's name, shown only while the map is tilted or
-// turned, points north and brings the map back flat and north up.
+// The ground is raised on the same Mapterhorn tiles the hillshade uses. The
+// weather fills drape over it (render/grid-gl/terrain-drape.ts), as do the
+// hillshade, contours and the snow or freezing line. 3D buildings raise the
+// base map's building footprints by their stored heights.
+//
+// The round compass beside the layer's name turns north up; with north up it
+// looks straight down, and from there it leans back in.
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { FAR, LEANING } from '../../core/geo/leaning-view';
 import { colorToken, type Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
 import { mix } from './style';
-import { greyMapOn, greyOf } from './grey-map';
 import { TERRAIN_3D_SOURCE } from './terrain';
+import { FLAT_FROM } from './globe';
 
 export interface ThreeDState { terrain: boolean; buildings: boolean }
 
 /** True height. The mountains here need no help, and the fills' heights stay honest to the eye. */
 const EXAGGERATION = 1;
-/** Tilt given when a switch is turned on, so the change shows at once. */
-export const TILT = 55;
+/**
+ * The lean at each zoom, in degrees from straight down: none over a continent, a relief map over a region, along the
+ * mountains close in. Leaning less from further out also keeps the far ground, and the memory it takes, in bounds.
+ */
+const LEANS: readonly [zoom: number, degrees: number][] = [[5, 0], [8, 38], [10, 56], [11.5, 71], [12, 74], [14, 70], [16, 60]];
+/** How far past the lean of its zoom two fingers can take the map. */
+const MOST_LEAN = 1.1;
+/** The most the map leans at all: past it the ground is only a line under the sky. */
+export const MAX_LEAN = 80;
+/** How much of the scene a tall phone screen takes in, top to bottom, in degrees. The library's own 37 cuts off the horizon. */
+const FIELD_OF_VIEW = 52;
+/**
+ * The ground is raised from this zoom. Further out a mountain is a few pixels tall, and each raised piece of ground
+ * costs a picture of its own in memory. It is let go again a little further out, so a view on the edge does not flicker.
+ */
+const RAISED_FROM = 8;
+const RAISED_UNTIL = 7.5;
 /**
  * From this zoom buildings are raised (Kaden, Dec 22 2026: he never saw them, they began at zoom 14). The base map holds
  * the largest from zoom 11 and more with each zoom, most of them by 14.
@@ -35,6 +55,75 @@ const raised = (metres: unknown) => ['interpolate', ['linear'], ['zoom'], ...HEI
 const DEFAULT_HEIGHT_M = 6;
 const BUILDINGS_LAYER = 'buildings-3d';
 
+/** The names browsers give a graphics driver that is really the processor. */
+const NO_CHIP = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+
+/** The graphics driver's name, or '' where the browser keeps it to itself. */
+function graphicsName(): string {
+  const g = document.createElement('canvas').getContext('webgl2');
+  if (!g) return '';
+  const unmasked = g.getExtension('WEBGL_debug_renderer_info');
+  const name = String(g.getParameter(unmasked ? unmasked.UNMASKED_RENDERER_WEBGL : g.RENDERER) ?? '');
+  g.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+}
+
+/**
+ * Whether the map is in 3D here. On a machine without a graphics chip one leaning frame takes from a second to a
+ * minute, so there the map stays flat and everything else works the same. `?3d` on the address draws it in 3D anyway.
+ */
+export function drawsIn3d(search: string, graphics: string): boolean {
+  return new URLSearchParams(search).has('3d') || !NO_CHIP.test(graphics);
+}
+let here: boolean | null = null;
+/** The answer for this device, asked for once. */
+export const threeDHere = (): boolean => (here ??= drawsIn3d(location.search, graphicsName()));
+
+/** The lean of a zoom, in degrees. */
+export function leanAt(zoom: number): number {
+  const next = LEANS.findIndex(([z]) => z >= zoom);
+  if (next === 0) return LEANS[0]![1];
+  if (next < 0) return LEANS.at(-1)![1];
+  const [z0, a] = LEANS[next - 1]!, [z1, b] = LEANS[next]!;
+  return a + ((b - a) * (zoom - z0)) / (z1 - z0);
+}
+
+/**
+ * Keeps the lean while the map zooms. The map asks before each change of its camera: a change that leaves the lean as
+ * it was keeps its share of the zoom's own lean, so the map tips up coming closer and lies down going away; a change
+ * of the lean itself (two fingers, the compass, a view put back) becomes the new share.
+ */
+export class LeanKeeper {
+  private share = 1;
+  private asked = NaN;
+  private given = NaN;
+
+  next(zoom: number, asked: number): number {
+    const same = (a: number) => Math.abs(asked - a) < 0.01;
+    const own = leanAt(zoom);
+    if (!same(this.asked) && !same(this.given) && own > 1) this.share = Math.min(MOST_LEAN, asked / own);
+    this.asked = asked;
+    this.given = Math.min(MAX_LEAN, own * this.share);
+    return this.given;
+  }
+}
+
+/** The library's camera, as handed to the app before each change: how far it draws can be set on it. */
+interface Camera { zoom: number; pitch: number; cameraToCenterDistance?: number; overrideNearFarZ?(near: number, far: number): void; clearNearFarZOverride?(): void }
+
+/**
+ * Draws the ground as far ahead as the app loads weather for (FAR), so ridge stands behind ridge into the haze. The
+ * library ends the ground a little past the middle of the map when a card pushes that middle up the screen, as it
+ * counts the horizon from the middle of the whole screen. Its own distance stays wherever this cannot be set.
+ */
+function drawFar(next: Camera, height: number): void {
+  const middle = next.cameraToCenterDistance;
+  if (!middle || !next.overrideNearFarZ || !next.clearNearFarZOverride) return;
+  // The near limit is the library's own; the far one is a little past FAR, for valleys below the middle's height.
+  if (next.pitch >= LEANING && next.zoom >= FLAT_FROM) next.overrideNearFarZ(height / 50, (FAR + 0.5) * middle);
+  else next.clearNearFarZOverride();
+}
+
 interface VectorLayerMeta { id?: unknown; fields?: Record<string, unknown> }
 
 /** The base map holds building footprints with heights (Protomaps `buildings` layer, `height` field). */
@@ -45,47 +134,46 @@ export function hasBuildingHeights(vectorLayers: unknown[] | undefined): boolean
   }));
 }
 
-/** Flat and north up: the 2D overlays (wind flow) line up with the map only then. */
-export function isFlat(map: MapLibreMap): boolean {
-  return map.getPitch() < 0.5 && Math.abs(map.getBearing()) < 0.5;
-}
+const northUp = (map: MapLibreMap) => Math.abs(map.getBearing()) < 0.5;
+const straightDown = (map: MapLibreMap) => map.getPitch() < 0.5;
 
 /** Raised buildings: neutral, from the ground and ink tokens (colour is for data). */
-const buildingColour = (theme: Theme) => {
-  const c = mix(colorToken('map-ground', theme), colorToken('ink', theme), theme === 'dark' ? 0.22 : 0.16);
-  return greyMapOn() ? greyOf(c) : c;
-};
+const buildingColour = (theme: Theme) => mix(colorToken('map-ground', theme), colorToken('ink', theme), theme === 'dark' ? 0.22 : 0.16);
 
-export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => Theme, onFlatChange: (flat: boolean) => void) {
-  const reset = document.createElement('button');
-  reset.className = 'thumb';
-  reset.id = 'reset-view';
-  reset.setAttribute('aria-label', 'Back to flat, north up');
-  reset.innerHTML = icons.compass;
-  reset.style.display = 'none';
-  bar.append(reset);
-  reset.addEventListener('click', () => map.easeTo({ pitch: 0, bearing: 0, duration: 500 }));
-
-  let flat = isFlat(map);
+export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => Theme) {
+  const compass = document.createElement('button');
+  compass.className = 'thumb';
+  compass.id = 'reset-view';
+  compass.innerHTML = icons.compass;
+  compass.hidden = true;
+  bar.append(compass);
+  compass.addEventListener('click', () => {
+    if (!northUp(map)) map.easeTo({ bearing: 0, duration: 500 });
+    else map.easeTo({ pitch: straightDown(map) ? leanAt(map.getZoom()) : 0, duration: 700 });
+  });
+  const needle = compass.querySelector('svg')!;
+  /** The library's own field of view, for the flat map. */
+  const flatView = map.getVerticalFieldOfView();
   const sync = () => {
-    const now = isFlat(map);
-    reset.style.display = now ? 'none' : '';
-    reset.querySelector('svg')?.style.setProperty('transform', `rotate(${-map.getBearing()}deg)`);
-    document.body.dataset.tilted = String(!now);
-    if (now !== flat) { flat = now; onFlatChange(flat); }
+    const words = !northUp(map) ? 'Turn north up' : straightDown(map) ? 'Lean the map back' : 'Look straight down';
+    if (compass.getAttribute('aria-label') !== words) compass.setAttribute('aria-label', words);
+    needle.style.transform = `rotate(${-map.getBearing()}deg)`;
+    document.body.dataset.tilted = String(!(northUp(map) && straightDown(map)));
   };
   map.on('move', sync);
 
+  let state: ThreeDState = { terrain: false, buildings: false };
+  /** Raises the ground, or lets it go, for the zoom the map is at. */
+  const raise = () => {
+    const from = map.getTerrain() ? RAISED_UNTIL : RAISED_FROM;
+    const want = state.terrain && map.getZoom() >= from && Boolean(map.getSource(TERRAIN_3D_SOURCE));
+    if (want !== Boolean(map.getTerrain())) map.setTerrain(want ? { source: TERRAIN_3D_SOURCE, exaggeration: EXAGGERATION } : null);
+  };
+  map.on('moveend', raise);
+
   const gestures = (on: boolean) => {
-    if (on) {
-      map.touchPitch.enable();
-      map.touchZoomRotate.enableRotation();
-      map.dragRotate.enable();
-    } else {
-      map.touchPitch.disable();
-      map.touchZoomRotate.disableRotation();
-      map.dragRotate.disable();
-    }
+    for (const h of [map.touchPitch, map.dragRotate]) if (on) h.enable(); else h.disable();
+    if (on) map.touchZoomRotate.enableRotation(); else map.touchZoomRotate.disableRotation();
   };
 
   const buildings = (on: boolean) => {
@@ -109,26 +197,32 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
     if (map.getLayer(BUILDINGS_LAYER)) map.setLayoutProperty(BUILDINGS_LAYER, 'visibility', on ? 'visible' : 'none');
   };
 
-  let state: ThreeDState = { terrain: false, buildings: false };
   return {
-    /** Apply the switches. `animate` tilts on turning one on, and flattens on turning both off. */
-    apply(next: ThreeDState, animate: boolean) {
-      const wasOn = state.terrain || state.buildings;
-      const on = next.terrain || next.buildings;
-      const terrainOn = next.terrain && Boolean(map.getSource(TERRAIN_3D_SOURCE));
-      if (terrainOn !== Boolean(map.getTerrain())) {
-        map.setTerrain(terrainOn ? { source: TERRAIN_3D_SOURCE, exaggeration: EXAGGERATION } : null);
-      }
-      buildings(next.buildings);
-      gestures(on);
+    /** Draw the map this way: `terrain` false is the flat map of a machine without a graphics chip, and the speed check's comparison. */
+    apply(next: ThreeDState) {
+      const was = state.terrain;
       state = { ...next };
+      if (next.terrain !== was) {
+        gestures(next.terrain);
+        // The lean first, so the ground rises into the view it is seen from.
+        const keeper = new LeanKeeper();
+        map.setTransformCameraUpdate(next.terrain ? (camera) => {
+          const pitch = keeper.next(camera.zoom, camera.pitch);
+          drawFar(camera, map.getCanvas().clientHeight);
+          return { pitch };
+        } : null);
+        map.setVerticalFieldOfView(next.terrain ? FIELD_OF_VIEW : flatView);
+        map.jumpTo(next.terrain ? { pitch: leanAt(map.getZoom()) } : { pitch: 0, bearing: 0 });
+      }
+      raise();
+      buildings(next.buildings);
+      compass.hidden = !next.terrain;
       document.body.dataset.terrain3d = String(next.terrain);
-      if (animate && on && !wasOn && isFlat(map)) map.easeTo({ pitch: TILT, duration: 800 });
-      if (!on && !isFlat(map)) map.easeTo({ pitch: 0, bearing: 0, duration: animate ? 500 : 0 });
       sync();
     },
-    flat: () => flat,
-    /** Recolour the raised buildings for a theme (and for the grey map turning on or off). */
+    /** Whether the map is drawn in 3D now. */
+    on: () => state.terrain,
+    /** Recolour the raised buildings for a theme. */
     applyTheme(t: Theme) {
       if (map.getLayer(BUILDINGS_LAYER)) map.setPaintProperty(BUILDINGS_LAYER, 'fill-extrusion-color', buildingColour(t));
     },

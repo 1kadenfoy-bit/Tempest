@@ -12,6 +12,7 @@ import { S, app, $ } from './state';
 import { MemoryStore } from '../core/store/memory-store';
 import { TimeCursor } from '../core/time/cursor';
 import type { PointSeries } from '../core/vocabulary';
+import { freezingAt } from '../core/temperature/profile';
 import type { LayerSlots, PinData } from '../layers/contract';
 import * as precip from '../layers/precipitation';
 import { precipitation } from '../layers/precipitation';
@@ -34,15 +35,20 @@ import { savedOnlyActive } from './data/connection';
 import { handOutside, leaveSeries, loadPinGround, loadRun, loadSeries, mapTime, pastMoved, rebuildTimeline, runFor, seriesRetry, viewSettled } from './data/forecast';
 import { loadPinSky } from './data/pin-sky';
 import { MODELS as MODEL_SPECS, modelForMapModel, type ModelId } from '../adapters/openmeteo-maps/models';
-import { MAP_LAYER_ID } from './map/grey-map';
+import { MAP_LAYER_ID } from './map/map-layer';
 import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
+import { groundSnow } from './map/snow';
 import { setupThreeD } from './map/three-d';
-import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolourMap, setupMapControls, catchUpLook, showMapFor } from './map/setup';
+import { setupHeightRail } from './map/height-rail';
+import { setupPeaks } from './map/peaks';
+import { setupZoomOut } from './map/zoom-out';
+import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, locate, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
-import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
+import { weatherAt } from './weather/at-place';
+import { addFreezingLineLayers, onDrawnWeather, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
 import { el } from './shell/dom';
 import { hydrateIcons } from './shell/icons';
@@ -134,10 +140,7 @@ const LAYERS: LayerSlots[] = [routesLayer, precipitation, temperature, wind, rad
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names; a phone that last showed the Map layer opens on Routes. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id) ?? (id === MAP_LAYER_ID ? routesLayer : precipitation);
-/** The map's look for a layer: its own colours under a layer of the map only (Routes) or one drawn over them (Clouds), grey under the weather. */
-const mapLook = (l: LayerSlots) => (l.mapOnly || l.mapColours ? MAP_LAYER_ID : l.id);
-// The map is built grey under any condition layer but Routes (app/map/grey-map.ts).
-showMapFor(mapLook(savedLayer(S.prefs.layer)));
+showMapFor(savedLayer(S.prefs.layer));
 S.map = createMap();
 
 // Weather stations: an overlay over every layer (map panel), online only.
@@ -178,7 +181,7 @@ S.sun = setupSun(S.map, {
 
 // The forecast's clouds: their own layer, and the map panel's switch over any other (Kaden, Dec 22 2026). Online only.
 S.clouds = setupClouds(S.map, {
-  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: p.elevation } : null; },
+  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: pinHeight() } : null; },
   timeline: () => S.timeline,
   pinTimeline: () => S.pinTimeline,
   run: (m) => runFor(m as ModelId, true),
@@ -190,7 +193,7 @@ S.clouds = setupClouds(S.map, {
 // The app still opens on precipitation.
 S.layers = LAYERS;
 S.active = savedLayer(S.prefs.layer);
-showMapFor(mapLook(S.active));
+showMapFor(S.active);
 /** The Wind animation is on while the Wind layer is shown (Kaden, Nov 27), and only there: it has no button (Dec 22). */
 function holdWindAnimation() { features.hold('wind', S.active.id === 'wind' ? true : null); }
 holdWindAnimation();
@@ -204,7 +207,7 @@ setupSaveEngine();
 
 // The calls the parts make on each other (app/state.ts).
 Object.assign(app, {
-  settingsFor, setLayerSetting, setActive, pinData, seriesIndex, renderReadout, rememberPin,
+  settingsFor, setLayerSetting, setActive, pinData, pinHeight, seriesIndex, renderReadout, rememberPin,
   showLayer, renderLegend, renderRunAge,
   scheduleDetails, renderDetails,
   refreshSummary, loadSummarySeries, summaryWants,
@@ -219,8 +222,13 @@ function settingsFor(l: LayerSlots): Record<string, string | boolean> {
   return Object.fromEntries(l.settings.map((x) => [x.key, saved[x.key] ?? x.default]));
 }
 
+/** The height the weather is read at: the pin's ground, or the one picked on the height tag where the layer offers other heights. */
+function pinHeight(): number | null {
+  return (S.active.byHeight ? S.pin?.picked() : null) ?? S.pin?.get()?.elevation ?? null;
+}
+
 function pinData(): PinData {
-  return { series: S.series, elevation: S.pin?.get()?.elevation ?? null, observed: S.observed, ground: S.pinGround.values, radar: radarPinData(), sky: S.pinSky };
+  return { series: S.series, elevation: pinHeight(), observed: S.observed, ground: S.pinGround.values, radar: radarPinData(), sky: S.pinSky };
 }
 
 showLayer();
@@ -243,12 +251,21 @@ function renderReadout() {
   const p = S.pin.get();
   const outside = p && !S.active.frames && !S.active.mapOnly && !S.active.ownData ? handOutside(S.active, p.lng, p.lat) : null;
   // No longer asked for (the service refused, Data rule 1): no spinning wheel; the time line says why.
+  if (p) renderPlaceLine(p);
+  heightRail.draw();
   S.pin.setReadout(outside ? { value: `Outside ${MODEL_SPECS[outside].label}` } : seriesRetry.stopped && !S.series && r.value === '…' ? { value: '' } : r);
   // The run the readout and chart read at the cursor, for tests (e2e/new-run.spec.ts: never two runs at once).
   const t = S.cursor.time?.getTime();
   const seg = t === undefined ? undefined : S.series?.segments?.find((x) => x.kind === 'forecast' && x.from.getTime() <= t && t <= x.to.getTime());
   document.body.dataset.seriesRun = seg ? `${seg.model}@${seg.run.toISOString()}` : '';
   scheduleDetails();
+}
+
+/** The card's own words for the place: its name on one line, the height its weather is read at in front of the time. */
+function renderPlaceLine(p: PinState) {
+  const label = pinLabel(p).long, height = pinHeight();
+  $('place-text').replaceChildren(el('span', 'place-name', label), ...(height === null ? [] : [el('span', 'place-dot', ' · '), el('span', 'place-height', formatElevation(height))]));
+  $('place-line').setAttribute('aria-label', `Centre the map on ${label}`);
 }
 
 /** Index into the pin's series for the cursor's step. */
@@ -261,9 +278,7 @@ function seriesIndex(): number {
 // Radar's pictures and the weather fills.
 setupRadar();
 setupFills();
-// 3D terrain and buildings. Nothing needs to know when the map goes flat now
-// that the wind's flat flow is gone (Kaden, Nov 27: the 3D streaks only).
-S.threeD = setupThreeD(S.map, document.querySelector<HTMLElement>('.topbar')!, () => S.settings.theme(), () => {});
+S.threeD = setupThreeD(S.map, document.querySelector<HTMLElement>('.topbar')!, () => S.settings.theme());
 // The avalanche layer's regions, report pins and panels (online only).
 S.avy = setupAvalanche(S.map, {
   theme: () => S.settings.theme(),
@@ -306,10 +321,6 @@ const renderPlace = (p: PinState) => {
   const zone = zoneAt(p.lat, p.lng);
   if (zone) setTimeZone(zone);
   setAvalanchePin(p.lng, p.lat);
-  const label = pinLabel(p).long;
-  // The name on its own line, its height at the start of the next, before the time.
-  $('place-text').replaceChildren(el('span', 'place-name', label), ...(p.elevation === null ? [] : [el('span', 'place-dot', ' · '), el('span', 'place-height', formatElevation(p.elevation))]));
-  $('place-line').setAttribute('aria-label', `Centre the map on ${label}`);
   document.body.dataset.pin = p.elevation === null ? 'pending' : 'ready';
   const where = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
   if (where !== lastPlace) leaveSeries(p.lat, p.lng);
@@ -320,6 +331,7 @@ const renderPlace = (p: PinState) => {
   // A new place: fetch its series, at once for a single tap, once the pin settles for several in a row.
   if (where !== lastPlace) {
     lastPlace = where;
+    peaks.again();
     alertsAt(p.lat, p.lng);
     pastMoved();
     S.air.pinMoved();
@@ -334,6 +346,25 @@ const renderPlace = (p: PinState) => {
   }
 };
 S.pin = createPin(S.map, renderPlace);
+
+// The map's right side: the zoom-out button, and the height the weather is read at.
+setupZoomOut(S.map, $('zoom-out'), {
+  middle: () => { const p = S.pin.get(); return p ? [p.lng, p.lat] : S.map.getCenter().toArray(); },
+  close: startZoom,
+});
+const heightRail = setupHeightRail($('height-rail'), {
+  pin: () => { const p = S.pin.get(); return p ? { lng: p.lng, lat: p.lat, ground: p.elevation, picked: S.pin.picked() } : null; },
+  offered: () => Boolean(S.active.byHeight),
+  pick: (height) => S.pin.pick(height),
+  zero: () => { const i = seriesIndex(); return S.series && i >= 0 ? freezingAt(S.series, i) : null; },
+});
+// The peaks in view, each with its own value.
+const peaks = setupPeaks(S.map, {
+  value: (p) => { const w = S.active.tag && weatherAt(p.lng, p.lat, p.height); return w ? S.active.tag!(w.value, w.second) : null; },
+  pin: () => S.pin.get(),
+  pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
+});
+onDrawnWeather(() => peaks.weather());
 function rememberPin(p: { lng: number; lat: number; name: string | null }) {
   S.prefs.lastPin = { lng: p.lng, lat: p.lat, label: p.name ?? '' };
   savePrefs(S.prefs);
@@ -379,6 +410,8 @@ S.map.on('click', (e) => {
   if (document.body.dataset.saving === 'true') return;
   // A tap on a weather station opens it; the pin stays.
   if (S.stations.hit(e.originalEvent.target)) return;
+  // A tap on a peak's tag puts the pin on it.
+  if (peaks.hit(e.originalEvent.target)) return;
   // So does a tap on a camera.
   if (S.cameras.hit(e.originalEvent.target)) return;
   // Air quality: a tap on a fire opens it; the pin stays.
@@ -438,8 +471,7 @@ function setActive(l: LayerSlots) {
   S.active = l;
   // The last layer's source border goes; the new layer draws its own (Dec 5).
   clearBorder(S.map);
-  // The map turns grey under a condition layer, and back to its colours on Map.
-  showMapFor(mapLook(l));
+  showMapFor(l);
   routesPart.shown(l === routesLayer);
   holdWindAnimation();
   syncStreaks();
@@ -502,6 +534,7 @@ S.map.on('load', () => {
   const map = S.map;
   const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
   addTerrain(map, firstLabel, S.settings.theme());
+  groundSnow.attach(map);
   applyTerrainPrefs();
   // Under the hillshade and contours, so the terrain reads through at any rate.
   const underShading = map.getLayer('hillshade') ? 'hillshade' : firstLabel;
@@ -521,7 +554,7 @@ S.map.on('load', () => {
   routesPart.addLayers(firstLabel, S.settings.theme());
   routesPart.shown(S.active === routesLayer);
   if (S.active.ownData) void updateFills();
-  S.threeD.apply({ terrain: S.prefs.terrain3d, buildings: buildingsOk() && S.prefs.buildings3d }, false);
+  applyThreeD();
   radarBefore(firstLabel);
   // The forecast's clouds, under the labels; then the 3D wind streaks (the Wind layer holds them on), from Effects.
   S.clouds.addLayers(firstLabel);
@@ -532,7 +565,6 @@ S.map.on('load', () => {
   features.onChange((id) => { if (id === 'clouds') { syncCloudsThumb(); void updateFills(); } if (id === 'wind') syncStreaks(); });
   onForecastWind((w) => effects.setForecastWind(w));
   S.mapReady = true;
-  catchUpLook();
   void loadRadarFrames();
   drawSavedOutlines();
   fitPadding();

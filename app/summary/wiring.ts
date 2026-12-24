@@ -120,7 +120,7 @@ export function retrySummary(key: string): boolean {
 
 /** The pin as the Summary's sections read it: its own series, height, observations and ground. */
 export function summaryPin(): PinData {
-  return { series: summarySeries, elevation: S.pin.get()?.elevation ?? null, observed: S.observed, ground: S.pinGround.values };
+  return { series: summarySeries, elevation: app.pinHeight(), observed: S.observed, ground: S.pinGround.values };
 }
 
 /** A section's state in plain words ('' when it can be drawn). */

@@ -5,7 +5,6 @@
 // Equations are typeset with KaTeX (Kaden, Dec 15 2026, Round 9: they should look like
 // typeset maths), loaded only when the panel first opens.
 import type { LayerSlots, MethodPart } from '../../layers/contract';
-import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 
 /** Text with `_{…}` and `^{…}` turned into subscripts and superscripts. */

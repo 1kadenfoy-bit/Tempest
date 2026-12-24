@@ -68,7 +68,7 @@ export function readout(): Readout {
   const i = airIndex(s.series, s.cursor);
   const v = airValue(s.series, i);
   if (v === null) return { value: s.problem ?? (s.series ? '–' : '…') };
-  return { value: formatConcentration(v), note: `${what(s)} · ${s.source.short} ${s.source.gridKm} km` };
+  return { value: formatConcentration(v), note: `${what(s)} · ${s.source.short} ${s.source.gridKm} km`, color: v < PM25_STOPS[0]!.value ? undefined : airColor(v) };
 }
 
 export function summary(start: Date, end: Date): WindowSummary {

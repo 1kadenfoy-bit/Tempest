@@ -10,6 +10,7 @@
 // heights come from where the trees stop, for the way it faces
 // (core/avalanche/treeline.ts), once that file has loaded.
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen } from '../map/on-screen';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { latOf, lonOf } from '../../core/geo/mercator';
 import { DANGER_COLOURS, dayAt, type Band, type Bulletin, type ForecastRegion } from '../../core/avalanche/danger';
@@ -90,7 +91,7 @@ export function setupSlopes(map: MapLibreMap) {
     if (busy) { again = true; return; }
     busy = true;
     try {
-      const b = map.getBounds();
+      const b = onScreen(map);
       const w = b.getEast() - b.getWest(), h = b.getNorth() - b.getSouth();
       const bbox: [number, number, number, number] = [b.getWest() - w * 0.15, b.getSouth() - h * 0.15, b.getEast() + w * 0.15, b.getNorth() + h * 0.15];
       const m = await elevationMosaic(bbox, map.getZoom(), mosaic);

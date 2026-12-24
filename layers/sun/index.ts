@@ -98,6 +98,7 @@ export function readout(settings: Record<string, string | boolean>): Readout {
   return {
     value: `UV ${formatUvIndex(v)} · ${uvCategory(v).name}`,
     note: `${fix ? 'corrected' : 'model'}${other !== null ? ` · ${fix ? 'model' : 'corrected'} ${formatUvIndex(other)}` : ''} · ${clear ? 'clear sky' : 'with clouds'} · ${s.source?.short ?? 'GFS'} ${s.source?.gridKm ?? 13} km`,
+    color: v < UV_STOPS[0]!.value ? undefined : uvColor(v),
   };
 }
 

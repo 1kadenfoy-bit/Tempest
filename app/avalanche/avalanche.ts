@@ -15,6 +15,7 @@
 // drawn and the grey map shows. The two sources' regions and bulletins are
 // held side by side in one set (US region ids carry a "us-" prefix).
 import './avalanche.css';
+import { onScreen } from '../map/on-screen';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
   ARCHIVE_ZONE, DANGER_COLOURS, archiveDates, avalancheData, firstForecastDay, localDate, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAt, setAvalancheData,
@@ -45,7 +46,6 @@ import { SLOPES_FROM_ZOOM, setupSlopes } from './slopes';
 const FORECAST_TTL = 30 * 60_000;
 const REPORTS_TTL = 10 * 60_000;
 
-const NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/></svg>';
 // A conditions report's pin (a guide's report): a neutral mountain with a flag, so it reads apart from a field report.
 const MCR_GLYPH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20 10 8l3.5 6 2-3L21 20z"/><path d="M10 8V3.5l4 1.5-4 1.5"/></svg>';
 // The report pin: a neutral note mark (not a danger colour).
@@ -463,11 +463,11 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Whether Avalanche Canada's area reaches the screen or holds the pin: only then are its bulletins asked for. */
   function canadaHere(): boolean {
     const pin = avalanchePin();
-    return touches(forecastSource.area, boxOfBounds(map.getBounds())) || (!!pin && areaContains(forecastSource.area, pin.lon, pin.lat));
+    return touches(forecastSource.area, boxOfBounds(onScreen(map))) || (!!pin && areaContains(forecastSource.area, pin.lon, pin.lat));
   }
   /** Whether either source's area reaches the screen or holds the pin. */
   function forecastsHere(): boolean {
-    const here = canadaHere() || us.here(boxOfBounds(map.getBounds()), avalanchePin());
+    const here = canadaHere() || us.here(boxOfBounds(onScreen(map)), avalanchePin());
     setAvalancheOutside(!here);
     return here;
   }
@@ -499,7 +499,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     if (!forecastsHere()) return;
     void loadTreeline();
     if (canadaHere()) void loadForecasts();
-    void us.load(boxOfBounds(map.getBounds()), avalanchePin(), online());
+    void us.load(boxOfBounds(onScreen(map)), avalanchePin(), online());
   }
 
   /** The layer is on screen (or not), at this cursor time. */
@@ -514,7 +514,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     }
     // Asked only where Canada or the US is on screen.
     loadAll();
-    if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); else showMarkers([]);
+    if (touches(minSource.area, boxOfBounds(onScreen(map)))) void loadReports(); else showMarkers([]);
     paint();
   }
 
@@ -686,9 +686,9 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   }
 
   /** Ask again now (a tap on the top bar's line after a failure). */
-  const retry = () => { reports = null; us.retry(); if (canadaHere()) void loadForecasts(true); void us.load(boxOfBounds(map.getBounds()), avalanchePin(), online()); void loadReports(); ates.retry(); };
+  const retry = () => { reports = null; us.retry(); if (canadaHere()) void loadForecasts(true); void us.load(boxOfBounds(onScreen(map)), avalanchePin(), online()); void loadReports(); ates.retry(); };
   const needsRetry = () => !avalancheData() || showingKept || us.data().kept;
-  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The past days from the archive: the card is up, or the time is before today. */ history: () => { void loadHistory(true); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { loadAll(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { loadAll(); if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); paint(); }, close: closePanel };
+  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The past days from the archive: the card is up, or the time is before today. */ history: () => { void loadHistory(true); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { loadAll(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { loadAll(); if (touches(minSource.area, boxOfBounds(onScreen(map)))) void loadReports(); paint(); }, close: closePanel };
 }
 
 /** A polygon's bounding box, [west, south, east, north]. */

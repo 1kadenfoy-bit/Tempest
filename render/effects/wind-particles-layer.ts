@@ -7,14 +7,14 @@
 // nothing allocated per frame, and no redraw requested at all while paused or
 // while the page is hidden.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
+import { cameraOf, groundTop, LEANING, placeAt, type LeaningCamera } from '../../core/geo/leaning-view';
+import { mercX, mercY } from '../../core/geo/mercator';
 import { HeightGrid } from './height-grid';
 import { linkProgram } from '../webgl';
 import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, projectFor3D, scaleZ, setGlobeUniforms } from '../globe';
 import { ParticleSim, TRAIL_POINTS, VERTEX_FLOATS, VERTS_PER_SEGMENT, type ParticleLook, type ParticleView, type WindFn } from './particles';
 
 const MAX_PARTICLES = 4000;
-/** Ground farther than this many screen widths from the middle is too far away to fill with streaks. */
-const REACH_WIDTHS = 6;
 /** How far past the usable screen the terrain picture reaches, as a share of the view. */
 const OVERSCAN = 0.15;
 /** Metres around the equator, for turning mercator units into metres. */
@@ -109,7 +109,8 @@ export class WindParticlesLayer implements CustomLayerInterface {
   private work = 0;
   /** Frames moved so far: counts up while the streaks animate, stands still while paused (for tests). */
   frames = 0;
-  /** Top of the usable screen (CSS pixels from the top): below the sky, and not too far away to matter. */
+  /** The camera as last moved, and the top of the usable screen (CSS pixels): below the sky, and not too far away to matter. */
+  private camera: LeaningCamera | null = null;
   private topPx = 0;
   private view: ParticleView = {
     matrix: new Float32Array(16),
@@ -167,46 +168,31 @@ export class WindParticlesLayer implements CustomLayerInterface {
   private updateTop(): void {
     const map = this.map;
     if (!map) return;
-    const canvas = map.getCanvas();
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    const c = map.getCenter();
-    const cx = (c.lng + 180) / 360;
-    const cy = (1 - Math.asinh(Math.tan((c.lat * Math.PI) / 180)) / Math.PI) / 2;
-    const reach = (REACH_WIDTHS * w) / (512 * 2 ** map.getZoom());
-    let top = h * 0.9;
-    for (let k = 0; k <= 30; k++) {
-      const sy = (k / 30) * h;
-      const p = map.unproject([w / 2, sy]);
-      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
-      const mx = (p.lng + 180) / 360;
-      const my = (1 - Math.asinh(Math.tan((p.lat * Math.PI) / 180)) / Math.PI) / 2;
-      if (Math.hypot(mx - cx, my - cy) <= reach) { top = sy; break; }
-    }
-    this.topPx = top;
-    this.view.topNdcY = 1 - (2 * top) / h;
+    this.camera = cameraOf(map);
+    this.topPx = groundTop(this.camera);
+    this.view.topNdcY = 1 - (2 * this.topPx) / this.camera.height;
+  }
+
+  /** The mercator position under a point of the usable screen: the map's own answer looking down, as it knows the globe. */
+  private under(x: number, y: number): [number, number] {
+    const c = this.camera!;
+    const p = (c.pitch >= LEANING && placeAt(c, x, y)) || this.map!.unproject([x, y]);
+    return [mercX(p.lng), mercY(p.lat)];
   }
 
   /** A mercator position under a random point of the usable screen. */
   private spawnOnScreen(out: Float64Array): void {
-    const map = this.map!;
-    const canvas = map.getCanvas();
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    const p = map.unproject([Math.random() * w, this.topPx + Math.random() * (h - this.topPx)]);
-    out[0] = (p.lng + 180) / 360;
-    out[1] = (1 - Math.asinh(Math.tan((p.lat * Math.PI) / 180)) / Math.PI) / 2;
+    const { width, height } = this.camera!;
+    [out[0], out[1]] = this.under(Math.random() * width, this.topPx + Math.random() * (height - this.topPx));
   }
 
   private viewBox(over: number): [number, number, number, number] {
-    const map = this.map!;
-    const canvas = map.getCanvas();
     // The corners of the usable screen and the middle of its top edge, so a tilted view's far land counts.
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
     this.updateTop();
+    const { width: w, height: h } = this.camera!;
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
     for (const [sx, sy] of [[0, this.topPx], [w, this.topPx], [0, h], [w, h], [w / 2, this.topPx]] as const) {
-      const p = map.unproject([sx, sy]);
-      const mx = (p.lng + 180) / 360;
-      const my = (1 - Math.asinh(Math.tan((p.lat * Math.PI) / 180)) / Math.PI) / 2;
+      const [mx, my] = this.under(sx, sy);
       x0 = Math.min(x0, mx); x1 = Math.max(x1, mx); y0 = Math.min(y0, my); y1 = Math.max(y1, my);
     }
     const dx = (x1 - x0) * over, dy = (y1 - y0) * over;

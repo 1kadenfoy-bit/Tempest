@@ -13,6 +13,7 @@
 // one request to the point service (its map files, every third hour for two
 // days, when that does not answer).
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen, placesUnder } from '../map/on-screen';
 import { cloudVariables, fetchCloudAir, fetchCloudPointApi, fetchCloudPointFiles } from '../../adapters/openmeteo-maps/cloud-air';
 import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
@@ -81,7 +82,7 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
 
   /** The box to read: the screen and a margin, snapped outward; a tilted view's far distance is cut at four screen widths. */
   function boxInView(): Box {
-    const b = map.getBounds(), c = map.getCenter();
+    const b = onScreen(map), c = map.getCenter();
     const canvas = map.getCanvas();
     const wide = Math.min(360, (canvas.clientWidth / (512 * 2 ** map.getZoom())) * 360);
     const reach = wide * 2.2, tall = reach * Math.max(1, canvas.clientHeight / canvas.clientWidth) * Math.cos((c.lat * Math.PI) / 180);
@@ -205,11 +206,12 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     const best: { score: number; name: Name; x: number; y: number }[] = [];
     const pin = opts.pin();
     const at = pin ? map.project([pin.lon, pin.lat]) : null;
+    const placeUnder = placesUnder(map);
     for (let a = 0; a < 9; a++) {
       for (let b = 0; b < 12; b++) {
         const x = ((a + 0.5) / 9) * W, y = ((b + 0.5) / 12) * H;
-        const p = map.unproject([x, y]);
-        const cell = cellAt(shown.air, p.lng, p.lat);
+        const p = placeUnder(x, y);
+        const cell = p && cellAt(shown.air, p.lng, p.lat);
         if (!cell) continue;
         const decks = decksOf(columnAt(shown.air, ...cell), groundOf(ground, p.lng, p.lat));
         n++;

@@ -99,7 +99,7 @@ export function readout(t: Date | null, s: Record<string, string | boolean>): Re
   const shown = shownAt(here.bulletin, t, bandChoice(s), pastHere(here.bulletin));
   if (!shown) return { value: 'No forecast', note: 'for this day' };
   // A band named only when the rating belongs to one (a seasonal bulletin covers all three).
-  return { value: ratingLabel(shown.rating), note: shown.band ? bandName(here.bulletin, shown.band) : undefined };
+  return { value: ratingLabel(shown.rating), note: shown.band ? bandName(here.bulletin, shown.band) : undefined, color: DANGER_COLOURS[shown.rating.value] };
 }
 
 /** Day blocks across the window: three rows (alpine on top), each day in its issued colour; days with no forecast left empty. */

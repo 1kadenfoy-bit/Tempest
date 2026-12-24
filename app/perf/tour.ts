@@ -261,12 +261,11 @@ export async function runTour(run: Runner): Promise<void> {
   // A pin on Whistler's peak, then down in the village, then back on the peak (Kaden, Dec 10, rule 16).
   await run.step('Pins at Whistler', 'BC', (r) => pinDrops(run, r));
 
-  // Tilt into 3D and turn, then back to flat. With 3D off in the map panel,
-  // it is switched on for this step only and switched back off after.
+  // Lean further and turn, then back. Where the map is flat (no graphics
+  // chip), 3D is switched on for this step only.
   await run.step('Tilt 3D', 'BC', async (r) => {
-    const was = { terrain: S.prefs.terrain3d, buildings: S.prefs.buildings3d };
-    const turnedOn = !was.terrain && !was.buildings;
-    if (turnedOn) S.threeD.apply({ terrain: true, buildings: false }, false);
+    const turnedOn = !S.threeD.on();
+    if (turnedOn) S.threeD.apply({ terrain: true, buildings: false });
     r.data.switchedOnForTest = turnedOn;
     rec.start();
     await move(S, { pitch: 55, bearing: 30, duration: 1500 });
@@ -277,7 +276,7 @@ export async function runTour(run: Runner): Promise<void> {
     await move(S, { pitch: home.pitch, bearing: home.bearing, duration: 1000 });
     r.data.flatten = rec.stop();
     r.frames = tilted;
-    if (turnedOn) S.threeD.apply({ terrain: false, buildings: false }, false);
+    if (turnedOn) S.threeD.apply({ terrain: false, buildings: false });
     await settled(S, state, 10_000);
   });
 

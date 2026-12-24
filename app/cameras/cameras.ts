@@ -12,6 +12,7 @@
 // A moved map keeps the markers it has. Online only: without signal (or with
 // "Saved data only") they go.
 import './cameras.css';
+import { onScreen } from '../map/on-screen';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
 import { CAMERA_SETTINGS, type CameraSetting, type CameraSite } from '../../core/cameras/cameras';
@@ -107,7 +108,7 @@ export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
     if (!enabled) { clear(); status('off'); return; }
     if (!navigator.onLine || opts.savedOnly()) { clear(); status('offline'); return; }
     if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
-    const b = map.getBounds();
+    const b = onScreen(map);
     const screen = boxOfBounds(b);
     // Each list by itself: one that cannot be reached leaves the others' markers.
     const asks: Promise<readonly CameraSite[]>[] = [];

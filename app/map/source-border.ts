@@ -10,6 +10,7 @@
 // regions. It only draws over the map: safety
 // data underneath is never recoloured or changed.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen } from './on-screen';
 import { borderLines, holds, type BorderPiece } from '../../core/sources/plan';
 import type { Area, Box } from '../../core/sources/area';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -145,7 +146,7 @@ export function clearBorder(map: MapLibreMap): void {
  */
 let coverageKey = '';
 export function setCoverageBorder(map: MapLibreMap, area: Area, inside: string, outside: string): void {
-  const b = map.getBounds();
+  const b = onScreen(map);
   const w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
   // Asked at every frame and cursor step: worked out again only when the view or the area changes.
   const key = `${area.name}|${area.rings.length}|${[w, s, e, n].map((x) => x.toFixed(4)).join()}|${inside}|${outside}`;

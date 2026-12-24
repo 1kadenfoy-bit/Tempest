@@ -12,6 +12,7 @@
 // A tap on a lift shows its length, climb and top; a tap on a resort's name
 // its lifts, heights and what the colours mean.
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen } from './on-screen';
 import {
   EXPERT_STRIPE, GRADES, LIFT_COLOUR, RUN_COLOURS, SKI_EDGE, SNOW_COLOUR, cellsFor, liftKind, towers, unpackLine,
   type AreaRow, type Lngs, type LiftRow, type SkiCell, type SkiIndex,
@@ -23,7 +24,6 @@ import { savedOnlyActive } from '../data/connection';
 import { openPanel } from '../shell/panel';
 import { anchorAt } from '../avalanche/dom';
 import { el } from '../shell/dom';
-import { icons } from '../shell/icons';
 import { L } from './layer-ids';
 import { mapSettings } from './map-settings';
 import { setClearing } from './clearing';
@@ -118,7 +118,7 @@ export function setupSki(map: MapLibreMap) {
 
   function wanted(): string[] {
     if (!index || map.getZoom() < FETCH_ZOOM) return [];
-    const b = map.getBounds();
+    const b = onScreen(map);
     return cellsFor([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).filter((c) => index!.has(c)).slice(0, MAX_HELD);
   }
 

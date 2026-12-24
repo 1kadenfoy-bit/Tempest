@@ -16,6 +16,7 @@
 //
 // No v8 design exists for this: the panels reuse the avalanche panels' parts.
 import type { Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
+import { onScreen } from '../map/on-screen';
 import {
   ATES_BOUNDARY_COLOUR, ATES_CLASSES, ATES_COLOURS, ATES_PATH_COLOUR, ATES_ROUTE_COLOUR, ATES_ZONE_OPACITY, POINT_NAMES,
   areasInView, atesFeatures, setAtesAreasHeld, atesLabel, indexAreaAt, pointImage, ratingsIn,
@@ -40,8 +41,6 @@ const MAX_IN_MEMORY = 12;
 /** A kept file is reused this long without asking again (ratings change rarely). */
 const FRESH_MS = 30 * 24 * 3_600_000;
 
-const TERRAIN = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 19.5 7-12 4 6.5 2.5-3.5 5.5 9z"/><path d="M6 13.5h7.5M4.5 16.5h15"/></svg>';
-const POINT = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 /** The round button's icon: a mountain split into bands of terrain. */
 export const ATES_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 19.5 7-12 4 6.5 2.5-3.5 5.5 9z"/><path d="M6 13.5h7.5M4.5 16.5h15"/></svg>';
 
@@ -225,7 +224,7 @@ export function setupAtes(map: MapLibreMap, opts: AtesOptions) {
   /** The areas on screen, from FETCH_ZOOM: ask for the nearest few not yet held. */
   function want() {
     if (!opts.shown() || !index || map.getZoom() < FETCH_ZOOM) { queue = []; return; }
-    const b = map.getBounds();
+    const b = onScreen(map);
     const c = map.getCenter();
     const inView = areasInView(index, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], [c.lng, c.lat]).slice(0, MAX_AT_ONCE);
     for (const a of inView) if (areas.has(a.id)) { const v = areas.get(a.id)!; areas.delete(a.id); areas.set(a.id, v); }
@@ -427,7 +426,7 @@ export function setupAtes(map: MapLibreMap, opts: AtesOptions) {
     if (!index) return indexLoading ? 'Loading areas…' : 'Areas unavailable';
     if (map.getZoom() < FETCH_ZOOM) return 'Zoom in for zones';
     if (loadingId !== null) return `Loading ${index.find((a) => a.id === loadingId)?.name ?? 'area'}…`;
-    const b = map.getBounds();
+    const b = onScreen(map);
     const inView = areasInView(index, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
     if (!inView.length) return 'No rated area here';
     const miss = inView.slice(0, MAX_AT_ONCE).find((a) => failed.has(a.id));

@@ -22,6 +22,7 @@
 // box snapped to whole degrees and kept in memory, ECCC's hours asked again
 // every 10 minutes, the AQHI every 15, the fires every 30.
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen } from '../map/on-screen';
 import { TypedRateLayer } from '../../render/grid-gl/typed-rate-layer';
 import { airDrawField, airRenderStyle } from '../../layers/air-quality';
 import { airState, setAirState, type AirSource } from '../../core/air/state';
@@ -81,7 +82,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   /** Auto, or the source picked by hand. */
   const auto = () => opts.sourceId() !== 'cams' && opts.sourceId() !== 'eccc';
   /** Whether ECCC's smoke forecast reaches the screen at all. */
-  const ecccReaches = () => touches(raqdps.source.area, boxOfBounds(map.getBounds())) && !!raqdps.boxFor(viewBox(), LIMIT);
+  const ecccReaches = () => touches(raqdps.source.area, boxOfBounds(onScreen(map))) && !!raqdps.boxFor(viewBox(), LIMIT);
   /** The source whose hours the cursor steps through: the one picked, or with Auto RAQDPS wherever it reaches the screen. */
   const chosen = (): AirSourceId => (opts.sourceId() === 'cams' || (auto() && !ecccReaches()) ? 'cams' : 'eccc');
   /** The source read at a place: Auto picks the one there. */
@@ -156,7 +157,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   }
   /** How much of the screen RAQDPS covers where the app reads it (by hand, the top bar says when the view reaches past it). */
   const coverageOf = () => {
-    const [w, s, e, n] = boxOfBounds(map.getBounds());
+    const [w, s, e, n] = boxOfBounds(onScreen(map));
     const inside = w >= LIMIT[0] && e <= LIMIT[2] && s >= LIMIT[1] && n <= LIMIT[3];
     return inside ? coverage(raqdps.source.area, [w, s, e, n]) : 0;
   };
@@ -176,7 +177,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   };
 
   function viewBox(margin = 0.25): [number, number, number, number] {
-    const b = map.getBounds();
+    const b = onScreen(map);
     const px = (b.getEast() - b.getWest()) * margin, py = (b.getNorth() - b.getSouth()) * margin;
     return [b.getWest() - px, b.getSouth() - py, b.getEast() + px, b.getNorth() + py];
   }
@@ -261,7 +262,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
     document.body.dataset.airFill = parts.length ? 'ready' : 'none';
     document.body.dataset.airSources = parts.map((x) => x.id).join(',');
     // In view: the cells on screen, each from the source that draws it.
-    const b = map.getBounds();
+    const b = onScreen(map);
     const cells: { lon: number; lat: number; value: number }[] = [];
     for (const { id, field } of parts) {
       const v = field.values.pm2_5_smoke ?? field.values.pm2_5;
@@ -363,7 +364,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   function sync() {
     const s = opts.settings();
     const p = opts.pin();
-    fires.update(active && s.fires !== false, s.perimeters !== false, cursor, touches(firesSource.area, boxOfBounds(map.getBounds())));
+    fires.update(active && s.fires !== false, s.perimeters !== false, cursor, touches(firesSource.area, boxOfBounds(onScreen(map))));
     setAirState({ firesShown: s.fires !== false, firesCovered: !p || areaContains(firesSource.area, p.lon, p.lat) });
   }
 

@@ -38,6 +38,13 @@ export function pinShare(s: PointSeries, i: number, ground: number): number {
   return shareAtHeight(s, i, ground) ?? snowShare(s.values.precipitation?.[i] ?? 0, s.values.snowfall_water_equivalent?.[i] ?? 0);
 }
 
+/** How a rate (mm/h) reads with the part of it that is snow: "2.4 mm/h snow" in the map's colour, or "Dry". */
+export function rateTag(rate: number, share: number): { text: string; color?: string } {
+  if (rate < PRECIP_CUTOFF) return { text: 'Dry' };
+  const type = typeFromShare(share);
+  return { text: `${formatRate(rate)} ${type}`, color: precipColour(type, rate) };
+}
+
 /** Readout's bold value for the step at index i: "2.4 mm/h snow", or "Dry". */
 export function readoutValue(s: PointSeries | null, i: number, ground = 0): string {
   if (!s) return '…';
@@ -45,7 +52,7 @@ export function readoutValue(s: PointSeries | null, i: number, ground = 0): stri
   const mm = p[i];
   if (mm === undefined || Number.isNaN(mm)) return '–';
   if (mm < PRECIP_CUTOFF) return 'Dry';
-  return `${formatRate(mm / s.stepHours)} ${typeFromShare(pinShare(s, i, ground))}`;
+  return rateTag(mm / s.stepHours, pinShare(s, i, ground)).text;
 }
 
 /** Totals as rain and snow, one part each: ["4 mm rain", "12 cm snow"], or ["Dry"]. Mixed hours are split between them. */
@@ -260,8 +267,17 @@ export const precipitation: LayerSlots = {
   legend,
   readout: (pin, i) => {
     const sl = pin.series && i >= 0 ? snowLines(pin.series)[i] : undefined;
-    return { value: readoutValue(pin.series, i, Math.max(0, pin.elevation ?? 0)), extra: sl !== undefined && sl !== null ? `snow line ${formatElevation(Math.round(sl / 10) * 10)}` : undefined };
+    const s = pin.series, ground = Math.max(0, pin.elevation ?? 0);
+    const mm = s && i >= 0 ? s.values.precipitation?.[i] : undefined;
+    return {
+      value: readoutValue(s, i, ground),
+      extra: sl !== undefined && sl !== null ? `snow line ${formatElevation(Math.round(sl / 10) * 10)}` : undefined,
+      color: s && mm !== undefined && Number.isFinite(mm) ? rateTag(mm / s.stepHours, pinShare(s, i, ground)).color : undefined,
+    };
   },
+  byHeight: true,
+  // The second number is the snow part, in the same mm/h.
+  tag: (rate, snow = 0) => rateTag(rate, rate > 0 ? snow / rate : 0),
   // Totals use what was observed where it covers the hours.
   summary: (pin, start, cursor, end, set) => ({
     kind: 'split',

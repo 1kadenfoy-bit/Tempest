@@ -4,7 +4,7 @@
 import { S } from '../state';
 import { tuning } from './tuning';
 import type { Theme } from '../theme/tokens';
-import { onWeatherCover, weatherCover } from './grey-map';
+import { onWeatherCover, weatherCover } from './map-layer';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { MapGlow } from './glow';
 import { paceFrames } from './frame-pace';

@@ -12,6 +12,9 @@ export const icons = {
   tabMap: svg(24, '<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.500zM9 4v13.500M15 6.500V20"/>'),
   tabFind: svg(24, '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M7.8 17.2c3.200-1.200 1.200-4.700 4.200-5.700s1.800-3.600 4.200-4.700"/>'),
   tabTrips: svg(24, '<path d="M2.500 19.500 9 7l4 7 2-3 6.500 8.500zM9 7V3l4 1.500L9 6"/>'),
+  // The zoom-out button: the whole region, and back.
+  zoomOut: svg(24, '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M7.800 10.500h5.400"/>'),
+  zoomIn: svg(24, '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M7.800 10.500h5.400M10.500 7.800v5.400"/>'),
   options: svg(24, '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.600"/><circle cx="8" cy="16" r="2.600"/>'),
   list: svg(22, '<path d="M8 6h13M8 12h13M8 18h13M3.500 6h.01M3.500 12h.01M3.500 18h.01"/>'),
   back: svg(24, '<path d="m15 5-7 7 7 7"/>', 2),

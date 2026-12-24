@@ -79,13 +79,13 @@ function held(name: string, id: 'clouds' | 'wind' | 'snowLine' | 'freezingLine',
   };
 }
 
-/** 3D as the map panel sets it, without saving. */
+/** The 3D ground and buildings, switched for the moment (not saved). */
 const threeD = { terrain: false, buildings: false };
 function three(name: string, key: 'terrain' | 'buildings', views: View[]): Feature {
   return {
     name, views, canAdd: true,
     on: () => threeD[key],
-    set: (S, on) => { threeD[key] = on; S.threeD.apply({ ...threeD }, false); },
+    set: (S, on) => { threeD[key] = on; S.threeD.apply({ ...threeD }); },
   };
 }
 
@@ -167,7 +167,7 @@ async function measure(run: Runner, f: Feature, view: View, glowOff: boolean): P
 export async function runFeatures(run: Runner): Promise<void> {
   const { S, state } = run;
   const home = { center: S.map.getCenter(), zoom: S.map.getZoom(), pitch: S.map.getPitch(), bearing: S.map.getBearing() };
-  threeD.terrain = S.prefs.terrain3d;
+  threeD.terrain = S.threeD.on();
   threeD.buildings = S.prefs.buildings3d;
   const rows: FeatureRow[] = [];
   run.result.features = rows;
