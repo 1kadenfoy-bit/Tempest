@@ -72,7 +72,7 @@ const data = await Promise.race([finished, new Promise((r) => setTimeout(() => r
 clearTimeout(halfway);
 writeFileSync(join(out, `${label}.json`), JSON.stringify({ label, on, path, ...data }));
 console.log(`== ${label}`, data.fail ?? '', JSON.stringify(data.marks), data.errors?.join(' | '));
-for (const s of data.tour?.steps ?? []) console.log(s.name.padEnd(28), s.frames ? `${s.frames.fps} fps, slowest 1% ${s.frames.low1}, worst ${s.frames.worstMs} ms, code ${s.frames.frameCpuMs?.median ?? '-'} ms` : '', /Draw|Yard/.test(s.name) ? s.notes.join('; ') : '');
+for (const s of data.tour?.steps ?? []) console.log(s.name.padEnd(28), s.frames ? `${s.frames.fps} fps, slowest 1% ${s.frames.low1}, worst ${s.frames.worstMs} ms, code ${s.frames.frameCpuMs?.median ?? '-'} ms` : '', /Draw|Yard/.test(s.name) ? s.notes.join('; ') : '', (s.timings ?? []).filter((x) => x.kind === 'busy').slice(0, 3).map((x) => `${x.name} ${x.totalMs} ms`).join(', '));
 for (const v of data.views ?? []) console.log(JSON.stringify(v));
 await shot().then(close).catch(() => undefined);
 process.exit(0);

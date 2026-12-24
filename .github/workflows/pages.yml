@@ -6,7 +6,7 @@ name: Publish to GitHub Pages
 # branch. Skips while the repository is private.
 on:
   push:
-    branches: [main, 'claude/**', '!claude/project-thread-rkpozg']
+    branches: [main, 'claude/**']
   workflow_dispatch:
 
 # Building installs and runs outside libraries, so it may only read; publishing is allowed in the job "publish" alone.

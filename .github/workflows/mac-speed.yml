@@ -1,31 +1,27 @@
 name: Mac speed
 
-# The app's own speed test (?perf) on GitHub's free Apple silicon Mac (M1),
-# tools/mac-speed/. "dec11" is the version Kaden's iPhone 12 was measured with
-# on Dec 11 (docs/reports/performance/data), so the Mac can be held against
-# the phone.
+# Measures versions of the app against each other with its own speed test
+# (?perf) on GitHub's free Apple silicon Mac (M1), which draws with a real
+# graphics chip (tools/mac-speed/, docs/sections/performance.md). Started by hand.
+# GitHub has few of these Macs: a job that waits 15 minutes for one is cancelled.
 on:
-  push:
-    branches: [claude/project-thread-rkpozg]
   workflow_dispatch:
+    inputs:
+      versions:
+        description: "What to measure, in order: main, or a preview's name. There and back again is fairest, as the Mac's own speed drifts."
+        default: main project-thread-10h4ib project-thread-10h4ib main
+      mac:
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
 
 permissions:
   contents: read
 
 jobs:
-  # One Mac, the versions one after the other and back again, so a Mac that
-  # speeds up or slows down on the way does not favour one of them. GitHub has
-  # few of these Macs: a job that waits 15 minutes for one is cancelled.
   speed:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        # Both kinds, as either may be out of free machines.
-        os: [macos-15, macos-26]
-        order: [newlook main main newlook]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,26 +32,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install webkit
-      - uses: actions/checkout@v7
-        with:
-          ref: 3daf11b93ffd7b18e353b3a33ea43d72be864698
-          path: old
-          persist-credentials: false
-      - working-directory: old
-        run: npm ci && BASE_PATH=/Tempest/ npx vite build
-      - run: |
+      - name: Speed test
+        env:
+          VERSIONS: ${{ inputs.versions }}
+        run: |
           n=0
-          for v in ${{ matrix.order }}; do
+          for v in $VERSIONS; do
             n=$((n+1))
-            case $v in
-              dec11) a="--path=/Tempest/ --dist=old/dist" ;;
-              main) a="--path=/Tempest/" ;;
-              newlook) a="--path=/Tempest/preview/project-thread-10h4ib/" ;;
-            esac
-            node tools/mac-speed/run.mjs --on=webkit --label=$n-$v $a
+            if [ "$v" = main ]; then p=/Tempest/; else p="/Tempest/preview/$v/"; fi
+            node tools/mac-speed/run.mjs --on=webkit --label="$n-$v" --path="$p"
           done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: speed-${{ strategy.job-index }}
+          name: mac-speed
           path: mac-speed-out/
