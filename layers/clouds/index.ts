@@ -5,7 +5,7 @@
 // provider. The map's drawing is render/effects/cloud-volume-layer.ts.
 import { CLOUD_COLORS, coverAtHeight, decksOf, FORM, skyWord, split, type Deck } from '../../core/clouds/clouds';
 import { cloudState, hoursInCloud, pinSkies, skyIndexAt, type PinSky } from '../../core/clouds/state';
-import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import { stretches } from '../../core/routes/along';
 import type { RouteInUse } from '../../core/routes/weather';
 import { timeBins } from '../../core/time/bins';
 import { formatDistance, formatElevation, formatElevationNumber, formatPercent, formatTimeRange } from '../../core/units/format';
@@ -180,7 +180,7 @@ function inView(): string | null {
 
 function footer(): string[] {
   const s = cloudState();
-  return [...(s.source ? [`Clouds: worked out from ${s.source.label}’s humidity by height · ${s.source.gridKm} km cells`] : []), 'Single clouds’ outlines are a pattern, not a forecast'];
+  return [...(s.source ? [`Clouds from ${s.source.label}’s humidity by height · ${s.source.gridKm} km`] : []), 'Single clouds’ outlines are a pattern, not a forecast'];
 }
 
 /** Along the route: the lowest cloud above the walker, and where the walker is inside it. */
@@ -204,7 +204,7 @@ function along(route: RouteInUse): AlongChart | null {
   return {
     value: inside ? `In cloud for ${formatPercent((inside / n) * 100)} of the route` : 'Below or between the clouds',
     bars,
-    caption: `Each ${ALONG_BIN_M} m: % of the sky covered above you when you are there · yellow = you are in cloud`,
+    caption: '% of the sky covered when you are there · yellow = you are in cloud',
   };
 }
 

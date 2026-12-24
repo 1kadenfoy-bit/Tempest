@@ -18,7 +18,7 @@ import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView, type PinValues as TempPinValues } from './details';
 import { method, sources } from './method';
 import { stepAt, tempAt, type RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import { spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 
 export { temperatureRenderStyle } from './fill';
@@ -326,7 +326,7 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
   return {
     value: `${formatDegrees(lo, false)} to ${formatDegrees(hi, false)}`,
     bars,
-    caption: `Each ${ALONG_BIN_M} m of the route, when you are there`,
+    caption: 'The temperature when you are there',
   };
 }
 

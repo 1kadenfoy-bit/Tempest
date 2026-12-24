@@ -79,7 +79,8 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
     const x0 = x(bin.start), x1 = x(bin.end);
     const slot = x1 - x0;
     const gap = Math.max(3, slot * 0.18);
-    const bw = slot - gap;
+    // A last short stretch still gets a sliver.
+    const bw = Math.max(1, slot - gap);
     const bx = x0 + gap / 2;
     if (bx + bw < 0 || bx > w) return;
     const past = bin.end <= now;
@@ -147,7 +148,7 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
       ctx.strokeStyle = ink;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(bx + 0.5, y1 + 0.5, bw - 1, y0 - y1 - 1, barRadius(bw, y0 - y1));
+      ctx.roundRect(bx + 0.5, y1 + 0.5, Math.max(0.5, bw - 1), y0 - y1 - 1, barRadius(bw, y0 - y1));
       ctx.stroke();
       ctx.restore();
       // The average, where the bar is tall enough for its place in it to say something.

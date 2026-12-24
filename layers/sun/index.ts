@@ -8,6 +8,7 @@
 import { moonAltitude, moonDay, moonPhase, sunAltitude, sunDay, SUN_HORIZON } from '../../core/sun/astro';
 import { UV_STOPS, uvCategory, uvPosition } from '../../core/sun/uv';
 import { pinBreakdown, snowOn, sunState, uvIndexAt, uvShown, uvValue, type SunState } from '../../core/sun/state';
+import { lightSpans, type Light } from '../../core/sun/shade';
 import { dayStart } from '../../core/time/window';
 import { formatClock, formatCursorTime, formatTimeRange, formatUvIndex } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
@@ -15,7 +16,7 @@ import type { Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Settin
 import { timeBins } from '../../core/time/bins';
 import { uvColor, uvGradient } from './fill';
 import type { RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import { stretches } from '../../core/routes/along';
 import { breakdown } from '../../core/sun/correction';
 import type { AlongChart } from '../contract';
 import { method, sources } from './method';
@@ -213,7 +214,7 @@ export function bars(start: Date, end: Date, binHours: number, settings: Record<
   if (!bins.length) return null;
   return {
     bins, min: 0, max: Math.max(3, ...bins.filter((b) => Number.isFinite(b.hi)).map((b) => Math.max(b.hi, ('ghost' in b ? b.ghost : 0) ?? 0))) * 1.08,
-    caption: binHours === 1 ? 'Each bar: UV in that hour' + (clear ? '' : ' · dashed box = what a clear sky would give') : `Each bar: highest UV in ${binHours} h` + (clear ? '' : ' · dashed box = clear sky'),
+    caption: `Each bar: highest UV in ${binHours} h${clear ? '' : ' · dashed box = clear sky'}`,
   };
 }
 
@@ -290,7 +291,39 @@ function skyCard(t: Date, lat: number, lon: number): Card {
   };
 }
 
-/** The snow around the pin, as a sentence's end. */
+const LIGHT = { sun: 'sun', trees: 'partial', mountain: 'shade', building: 'shade', down: 'shade' } as const satisfies Record<Light, 'sun' | 'partial' | 'shade'>;
+const LIGHT_NAME = { sun: 'Full sun', partial: 'Partial shade', shade: 'Full shade' } as const;
+/** Times to a row before the rest are left to the strip. */
+const MOST_TIMES = 3;
+
+/** Sun or shade at the pin, from sunrise to sunset (Kaden, Dec 24 2026). */
+function shadeCard(s: SunState, t: Date, lat: number, lon: number): Card | null {
+  const title = 'Sun or shade here';
+  if (!s.around) return { kind: 'status', icon: 'info', text: 'Working out what shades the pin…' };
+  if (s.around === 'unknown') return null;
+  const { sun: d } = dayAt(t, lat, lon);
+  if (!d.rise || !d.set || d.set <= d.rise) return null;
+  const spans = lightSpans(d.rise, d.set, lat, lon, s.around).filter((x) => x.light !== 'down');
+  if (!spans.length) return null;
+  const at = spans.find((x) => t >= x.from && t < x.to);
+  const by = { sun: '', trees: ', in the forest', mountain: ', behind the mountain', building: ', behind a building', down: '' };
+  const kinds = (['sun', 'partial', 'shade'] as const).filter((k) => spans.some((x) => LIGHT[x.light] === k));
+  // The same kind of shade from two things is one stretch on the strip.
+  const joined = spans.reduce<{ from: Date; to: Date; light: 'sun' | 'partial' | 'shade' }[]>((out, x) => {
+    const last = out.at(-1), light = LIGHT[x.light];
+    if (last?.light === light) last.to = x.to; else out.push({ from: x.from, to: x.to, light });
+    return out;
+  }, []);
+  return {
+    kind: 'shade', title, now: at ? `${LIGHT_NAME[LIGHT[at.light]]}${by[at.light]}` : 'Sun down',
+    start: new Date(d.rise.getTime() - 30 * 60_000), end: new Date(d.set.getTime() + 30 * 60_000), cursor: t, spans: joined, sunColor: UV_STOPS[2]!.color,
+    totals: kinds.map((k) => {
+      const own = joined.filter((x) => x.light === k), longest = [...own].sort((a, b) => b.to.getTime() - b.from.getTime() - (a.to.getTime() - a.from.getTime())).slice(0, MOST_TIMES);
+      return { light: k, label: LIGHT_NAME[k], text: own.filter((x) => longest.includes(x)).map((x) => `${formatClock(x.from)} – ${formatClock(x.to)}`).join(', ') };
+    }),
+    note: 'If the sky is clear',
+  };
+}
 
 /** The pin's corrected UV, one factor at a time (Kaden, Dec 13, 2026). */
 export function details(ctx: DetailContext): Card[] {
@@ -311,6 +344,8 @@ export function details(ctx: DetailContext): Card[] {
   } else if (v === null && !isDark(t, p.lat, p.lon)) {
     cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No UV value for ${formatCursorTime(t)}` : 'Loading the UV at the pin…') });
   }
+  const shade = shadeCard(s, t, p.lat, p.lon);
+  if (shade) cards.push(shade);
   cards.push(skyCard(t, p.lat, p.lon));
   return cards;
 }
@@ -328,8 +363,8 @@ export function inView(nameAt: (lon: number, lat: number) => string | null): str
 export function footer(now = new Date()): string[] {
   const s = sunState();
   const lines: string[] = [];
-  if (s.source) lines.push(`UV: ${s.source.label} · ${s.source.gridKm} km cells${s.run ? ` · ${formatRunAge(s.run, now)}` : ''}`);
-  lines.push('Sun and moon: worked out on the phone, for a flat horizon');
+  if (s.source) lines.push(`UV: ${s.source.label} · ${s.source.gridKm} km${s.run ? ` · ${formatRunAge(s.run, now)}` : ''}`);
+  lines.push('Sun, moon and shade worked out on the phone');
   return lines;
 }
 
@@ -361,7 +396,7 @@ function along(route: RouteInUse, settings: Record<string, string | boolean>): A
   return {
     value: top < 0.05 ? 'No UV along the route' : `UV ${formatUvIndex(lo)} to ${formatUvIndex(top)}`,
     bars,
-    caption: `Each ${ALONG_BIN_M} m of the route, when you are there${correctedOn(settings) ? ' · corrected for height and snow' : ''}`,
+    caption: 'The highest UV when you are there',
   };
 }
 

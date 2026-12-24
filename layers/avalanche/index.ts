@@ -11,7 +11,7 @@ import { bandAtHeight, bandHeightsFor, bandHeightsSource } from '../../core/aval
 import { pinFacingAt } from '../../core/avalanche/treeline';
 import { ATES_COLOURS, ATES_CLASSES, ATES_ORDER, atesRatingAt, type AtesRating } from '../../core/avalanche/ates';
 import type { RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import { stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { formatDateTime, formatElevation, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import type { Card, DetailContext, Fact, Hero, LayerSlots, PinData, Readout, Setting, WindowSummary } from '../contract';
@@ -301,7 +301,7 @@ export function details(ctx: DetailContext): Card[] {
   // A US bulletin read from the centre's list only: its problems come with the full forecast, or are on the centre's page.
   if (b.detailed === false) {
     cards.push(archived
-      ? { kind: 'status', icon: 'info', text: 'This day’s avalanche problems are on the centre’s page', note: 'avalanche.org gives past days’ ratings and bottom line here; the full bulletin link below opens the rest.' }
+      ? { kind: 'status', icon: 'info', text: 'This day’s avalanche problems are on the centre’s page', note: 'Open the full bulletin below' }
       : { kind: 'status', icon: 'info', text: 'Loading the avalanche problems…' });
   }
   if (b.travelAdvice.length) cards.push({ kind: 'issued', title: 'Terrain and travel advice', items: b.travelAdvice });
@@ -326,8 +326,8 @@ export function details(ctx: DetailContext): Card[] {
       kind: 'status', icon: 'info',
       text: `Bands ${trees ? 'here' : 'on the map'}: below treeline under ${formatElevation(Math.round(h.treeline / 10) * 10)}, alpine above ${formatElevation(Math.round(h.alpine / 10) * 10)}`,
       note: trees
-        ? `Approximate. ${b.owner} publishes no set heights for its bands here, which are defined by trees: these are where the forest thins out and where the trees stop around here, on slopes facing the pin’s way, from satellite tree cover (ESA WorldCover). They stay the same all winter.`
-        : 'Approximate. Avalanche Canada gives the bands no fixed heights; these come from the typical treeline in this part of BC.',
+        ? 'Estimated from where the trees stop here (satellite tree cover)'
+        : 'Estimated from the usual treeline in this part of BC',
     });
   }
   return cards;
@@ -382,7 +382,7 @@ function along(route: RouteInUse): AlongChart | null {
     value: levels.length ? `danger ${Math.min(...levels)} to ${Math.max(...levels)}` : 'no rating',
     bars, spans,
     row: { label: 'Terrain (ATES), as published', cells },
-    caption: `Each ${ALONG_BIN_M} m: the rating as issued for its band on the day you are there`,
+    caption: 'The rating as issued for its band, the day you are there',
   };
 }
 

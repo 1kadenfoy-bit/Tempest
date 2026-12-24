@@ -11,7 +11,7 @@ import { timeBins } from '../../core/time/bins';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
 import { WIND_RANGE, windGradient, windRamp } from './fill';
 import { stepAt, windAt, type RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import { spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { method, sources } from './method';
 
@@ -250,7 +250,7 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
   return {
     value: `${formatSpeed(lo, false)} to ${formatSpeed(hi)} · lull to gust`,
     bars,
-    caption: `Each ${ALONG_BIN_M} m of the route, when you are there: the average, and where it blows`,
+    caption: 'The average when you are there · arrows = where it blows',
   };
 }
 

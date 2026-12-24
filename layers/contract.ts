@@ -389,6 +389,18 @@ export type Card =
     }
   | {
       /**
+       * Sun or shade at the pin through its day (Kaden, Dec 24 2026): `now` in
+       * words, then the day as one strip, tall in the sun, half as tall in
+       * partial shade and a line in full shade; the times of each below it.
+       */
+      kind: 'shade'; title: string; now: string; note?: string | undefined;
+      start: Date; end: Date; cursor: Date;
+      spans: { from: Date; to: Date; light: 'sun' | 'partial' | 'shade' }[];
+      totals: { light: 'sun' | 'partial' | 'shade'; label: string; text: string }[];
+      sunColor: string;
+    }
+  | {
+      /**
        * The danger table as Avalanche Canada lays it out (Kaden, Dec 14–15
        * 2026): a row per band with the bulletin's days as columns. Colours and words as issued.
        */

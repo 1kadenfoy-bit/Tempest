@@ -286,7 +286,7 @@ export function renderHeightBars(c: Extract<Card, { kind: 'height-bars' }>, star
       const span = end.getTime() - start.getTime();
       const slot = ((c.binHours * H) / span) * w;
       const gap = Math.max(3, slot * 0.18);
-      const bw = slot - gap;
+      const bw = Math.max(1, slot - gap);
       const base = h - 2;
       const ink = css('--ink'), ink3 = css('--ink-3');
       ctx.strokeStyle = css('--stroke-strong');
@@ -412,6 +412,40 @@ export function renderSky(c: Extract<Card, { kind: 'sky' }>): HTMLElement {
   (sunItem.firstChild as HTMLElement).style.background = c.sunColor;
   key.append(sunItem, item('sky-swatch-moon', c.key.moon));
   card.append(key);
+  return card;
+}
+
+/** Sun or shade at a place through its day: the taller and stronger the strip, the more sun reaches it. */
+export function renderShade(c: Extract<Card, { kind: 'shade' }>): HTMLElement {
+  const card = el('div', 'card card-shade');
+  card.append(head(c.title, c.now));
+  const span = c.end.getTime() - c.start.getTime();
+  const TALL = 34, share = { sun: 1, partial: 0.5, shade: 0.12 } as const;
+  const paint = (ctx: CanvasRenderingContext2D, light: 'sun' | 'partial' | 'shade') => { ctx.fillStyle = light === 'shade' ? css('--ink-3') : c.sunColor; ctx.globalAlpha = light === 'partial' ? 0.55 : 1; };
+  card.append(canvasBox('card-canvas shade-canvas', TALL + 14, (ctx, w) => {
+    const x = (t: Date) => ((t.getTime() - c.start.getTime()) / span) * w, base = TALL + 10;
+    ctx.strokeStyle = css('--stroke-strong');
+    ctx.beginPath(); ctx.moveTo(0, base + 0.5); ctx.lineTo(w, base + 0.5); ctx.stroke();
+    for (const s of c.spans) {
+      const x0 = x(s.from), width = Math.max(1, x(s.to) - x0 - 1.5), tall = TALL * share[s.light];
+      paint(ctx, s.light);
+      ctx.beginPath(); ctx.roundRect(x0, base - tall, width, tall, Math.min(4, width / 2, tall / 2)); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (c.cursor < c.start || c.cursor > c.end) return;
+    ctx.fillStyle = css('--accent');
+    ctx.fillRect(x(c.cursor) - 0.75, 2, 1.5, base - 2);
+    ctx.beginPath(); ctx.arc(x(c.cursor), base, 4.5, 0, Math.PI * 2); ctx.fill();
+  }), axis(c.start, c.end, 0, 0));
+  const rows = el('div', 'shade-rows');
+  for (const t of c.totals) {
+    const row = el('div', 'shade-row');
+    const chip = canvasBox('shade-chip', 14, (ctx, w, h) => { const tall = h * share[t.light]; paint(ctx, t.light); ctx.beginPath(); ctx.roundRect(0, h - tall, w, tall, Math.min(3, tall / 2)); ctx.fill(); });
+    row.append(chip, el('span', 'shade-label', t.label), el('span', 'shade-times', t.text));
+    rows.append(row);
+  }
+  card.append(rows);
+  if (c.note) card.append(el('div', 'chart-caption', c.note));
   return card;
 }
 

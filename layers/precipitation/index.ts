@@ -14,7 +14,7 @@ import { timeBins } from '../../core/time/bins';
 import { observedAt, withObserved, type Observed } from './observed';
 import { precipColour, precipGradient, precipRamp, PRECIP_TYPES } from '../../core/precip/colours';
 import { fallAt, stepsAround, type RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, stretches } from '../../core/routes/along';
+import { stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { method, sources } from './method';
 
@@ -237,7 +237,7 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
   return {
     value: top <= 0 ? 'Dry along the route' : snowFrom !== null ? `snow above ${formatElevation(Math.round(snowFrom / 50) * 50)}` : 'rain',
     bars,
-    caption: `Each ${ALONG_BIN_M} m: what falls in the 3 h around when you are there · snow cm, rain mm`,
+    caption: 'What falls in the 3 h around you · snow cm, rain mm',
   };
 }
 

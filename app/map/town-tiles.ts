@@ -10,6 +10,9 @@ const KEPT = 9;
 
 let pieces: Basemap | null = null;
 
+/** A piece of the base map as it is drawn, for anything that asks what the map shows at a place. */
+export const mapPiece = (z: number, x: number, y: number): Promise<ArrayBuffer> => (pieces ? pieces.tile(z, x, y) : Promise.reject(new Error('no map yet')));
+
 /** Lets MapLibre ask for `town://z/x/y` and `town-ground://z/x/y`. Safe to call again. */
 export function ensureTownProtocols(basemap: Basemap): void {
   if (pieces) return;

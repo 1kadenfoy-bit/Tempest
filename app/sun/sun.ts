@@ -39,6 +39,7 @@ import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { failureReason } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import { setupPinArrows } from './pin-arrows';
+import { surroundingsOf } from './surroundings';
 import './sun.css';
 
 export interface SunOptions {
@@ -194,10 +195,26 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
   let pinKey = '';
   let pinSeq = 0;
 
+  let aroundKey = '';
+  /** What shades the pin, once for each place. It needs no forecast, so it comes also when the UV does not. */
+  async function loadAround(p: { lat: number; lon: number }) {
+    const key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+    if (key === aroundKey) return;
+    aroundKey = key;
+    setSunState({ around: null });
+    const around = await surroundingsOf(p.lon, p.lat).catch((err: unknown) => { console.warn('no skyline at the pin', err); return 'unknown' as const; });
+    if (key !== aroundKey) return;
+    // Asked again next time: the heights may only have been out of reach.
+    if (around === 'unknown') aroundKey = '';
+    setSunState({ around });
+    opts.onData();
+  }
+
   async function loadPin(force = false) {
     const p = opts.pin();
     if (!p) return;
     setSunState({ pin: { lat: p.lat, lon: p.lon }, source: SOURCE });
+    void loadAround(p);
     if (!online()) { setSunState({ series: null, problem: 'The UV needs a connection' }); opts.onData(); return; }
     const r = await loadRun();
     if (!r) { setSunState({ series: null, problem: failure ? `GFS did not answer (${failure})` : 'Finding the GFS run…' }); opts.onData(); return; }

@@ -119,10 +119,10 @@ export function radarDetails(ctx: DetailContext): Card[] {
   const point = r && typeof r.point === 'object' ? r.point : null;
   // Round 5 (Kaden, Dec 15 2026): what the frame shows and how old it is moved up beside the big word.
   const cards: Card[] = [];
-  if (point?.covered === false) cards.push({ kind: 'status', icon: 'info', text: 'The pin is outside radar range', note: 'Grey areas on the map are beyond the radars’ reach: no radar there is not the same as dry.' });
+  if (point?.covered === false) cards.push({ kind: 'status', icon: 'info', text: 'The pin is outside radar range', note: 'Grey on the map: no radar there' });
   cards.push({
     kind: 'status', icon: 'info', text: 'Radar can miss mountain weather',
-    note: 'Beams pass over deep valleys and are blocked by ridges, so “nothing seen” is not proof of dry weather, and low snow can be missed. The grey veil shows only where the radars’ range ends.',
+    note: 'Ridges block its beams, so an empty map is not proof of dry weather',
   });
   return cards;
 }
