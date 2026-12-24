@@ -40,7 +40,7 @@ function lookNow(): TreeLook {
   return {
     forest: rgb(terrainColour('forest', theme)), treeline: rgb(terrainColour('treeline', theme)),
     snow: SNOW[theme].split(',').map((v) => Number(v) / 255) as [number, number, number],
-    snowLine: groundSnow.shownLine,
+    snowLine: groundSnow.now(),
     // East and south, as map positions run.
     light: [Math.sin(a) * Math.cos(h), -Math.cos(a) * Math.cos(h), Math.sin(h)],
     night: sun ? rgb(sun.wash.colour) : [0, 0, 0], nightShare: sun?.wash.strength ?? 0,
@@ -97,7 +97,7 @@ export function setupTrees3d(map: MapLibreMap, beforeId: string | undefined): vo
     layer?.setVisible(on);
     if (!on) crowns();
     // Nothing is fetched until the map is close enough to show a tree.
-    if (!on || map.getZoom() < 12.5) return;
+    if (!on || map.getZoom() < 11.5) return;
     if (!asked) {
       asked = true;
       void file('index.json').then((r) => r.json()).then((list: { zoom: number; tiles: string[] }) => {

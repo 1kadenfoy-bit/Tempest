@@ -10,12 +10,14 @@ export const MAP_METHOD: MethodPage = {
     {
       title: 'Snow on the ground',
       when: 'the app’s own estimate',
-      equations: [R`z_{\text{snow}} = \underset{z}{\arg\min}\ \bigl(n_{\text{white below}} + n_{\text{bare above}}\bigr)`],
+      equations: [R`z_{\text{snow}} = \underset{z}{\arg\min}\ \bigl(w_{\text{white below}} + w_{\text{bare above}}\bigr)`, R`w_{\text{square}} = \tfrac{1}{n} \qquad w_{\text{station}} = 0.3\, e^{-(d/40\,\text{km})^2}`],
       terms: [
-        { symbol: R`z_{\text{snow}}`, meaning: 'The height the mountains are drawn white from, softened over 250 m either way' },
-        { symbol: 'n', meaning: 'Forecast squares on the wrong side of the line. A square is white with 5 cm of snow or more' },
+        { symbol: R`z_{\text{snow}}`, meaning: 'The height the mountains are drawn white from, softened over 150 m either way' },
+        { symbol: 'w', meaning: 'The weight of everything on the wrong side of the line. A forecast square or a station is white with 5 cm of snow or more' },
+        { symbol: 'n', meaning: 'Forecast squares within 25 km' },
+        { symbol: 'd', meaning: 'How far off a weather station that measures snow is, up to 90 km. For days to come it counts half as much for each day ahead' },
       ],
-      note: 'The forecast gives one snow depth for each square, 2.5 km wide or more, for the day on the time line. One line stands for the country around the middle of the map, so shaded and windy slopes can differ. It is a picture, not a measurement: the weather stations measure.',
+      note: 'The forecast gives one snow depth for each square, 2.5 km wide or more, for the day on the time line. The line is worked out every quarter of a degree (18 to 28 km here) and blended between, so shaded and windy slopes can differ. Checked against 83 BC stations on December 24, 2026, each left out in turn, it told snow from bare ground at about 19 in 20. It is a picture, not a measurement.',
     },
     {
       title: '3D trees',
@@ -24,7 +26,7 @@ export const MAP_METHOD: MethodPage = {
       terms: [
         { symbol: 'n', meaning: 'Trees drawn, of the N the survey saw there' },
         { symbol: 'p_0', meaning: '11 points in open forest, up to 20 in thick forest' },
-        { symbol: 'p', meaning: 'How tall a 20 m tree is on the screen, in points. Below 3 none are drawn' },
+        { symbol: 'p', meaning: 'How tall a 20 m tree is on the screen, in points. Below 1.2 none are drawn' },
       ],
       note: 'Each tree is a high spot in a map of tree heights, about 1 m sharp, that Meta and the World Resources Institute worked out from satellite pictures. It misses trees standing under or close against a taller one, so where it shows forest of 12 m or more, the app adds trees in the gaps; their exact places are not measured. The shape and width are the app’s own.',
     },

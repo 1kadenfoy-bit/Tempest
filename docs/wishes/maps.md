@@ -69,7 +69,7 @@ the old wording moves to "Changed".
 
 ## Like the mockup (Dec 23)
 
-46. The mountains look like the always-3D mockup's: green forest with the grain of trees, rock above it, snow above the day's snow line, and ridge behind ridge fading into the distance. The snow line is the app's own estimate from the models' snow depth, and How it's calculated on the map options says so. (Kaden, Dec 23, 2026: "Yes make the map like the mock up")
+46. The mountains look like the always-3D mockup's: green forest with the grain of trees, rock above it, snow above the day's snow line, and ridge behind ridge fading into the distance. The snow line is the app's own estimate (rule 55), and How it's calculated on the map options says so. (Kaden, Dec 23, 2026: "Yes make the map like the mock up")
 47. On the layers whose value depends on height, up to three peaks in view show their own value, and a height tag at the right gives the pin's place higher or lower. A peak's tag never stands on a ski resort's name, so a tap there opens the resort. (Dec 23, 2026)
 48. A zoom-out button goes from the mountain to the region around it, and back to exactly where the map was. (Dec 23, 2026)
 49. **Towns look like towns.** Built-up ground is one quiet grey (cream in light), out to the edges of the blocks and the streets between them, never forest; parks, playing fields and woods inside a town keep their own green; streets are clearer than the ground they cross; shops and offices have no icons. (Kaden, Dec 24, 2026: "The maps look okay in forests but cities need to be improved")
@@ -81,6 +81,8 @@ the old wording moves to "Changed".
 
 53. Close in around The Black Tusk, single 3D trees stand where a satellite survey saw them, as tall as it measured: many in the forest, fewer toward the treeline, none on lakes or lava. They show the day's snow, and are part see-through under a weather layer and with a hike on the map. "3D trees (Black Tusk)" in Map options switches them off. (Dec 24, 2026, a trial after Kaden asked "How hard would it be to make actual trees?"; it becomes a rule, or goes, when he has tried it. On the first look: "I like the look of this!!!!")
 54. The forest in the valleys is thick: where the survey shows tall, unbroken forest, trees fill the gaps between those it saw one by one. (Kaden, Dec 24, 2026: "Can we make the forest more dense at the valleys?")
+55. The ground has the colour it likely has that day: forest green, and white wherever snow lies. Where the white begins comes from the models' snow depth and the weather stations nearby that measure snow, and differs from valley to valley. (Kaden, Dec 24, 2026: "where ever there is snow on the ground and like it to be white. Figuring out this transition should be done in a somewhat accurate manner")
+56. The 3D trees show from far off, about 20 km, and clearings in the forest show as clearings. (Kaden, Dec 24, 2026: "I'd like the trees to be visible from an even farther distance")
 
 ## Changed
 

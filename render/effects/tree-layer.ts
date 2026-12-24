@@ -35,6 +35,11 @@ export interface TreeLook {
 const TIERS_FROM = 14, BRANCHES_FROM = 42;
 /** The height picture's side in pixels. */
 const HEIGHTS_PX = 1024;
+/**
+ * Trees at least this tall on screen read the ground from a picture of their own: one picture of all the country out
+ * to the far trees would be too coarse for those close by, which would float over gullies.
+ */
+const NEAR_FROM = 6;
 /** While the map moves, the ground under the trees is read again after this many frames. */
 const REREAD_FRAMES = 12;
 /** Ground heights the squares on screen may have, in metres, for telling which are in view. */
@@ -42,7 +47,7 @@ const LOWEST_M = -50, HIGHEST_M = 4300;
 /** From a square's middle to its furthest corner, on steep ground, in half sides. */
 const REACH = 1.7;
 /** The snow line's soft edge, as on the ground (app/map/snow.ts). */
-const SNOW_EDGE_M = 250;
+const SNOW_EDGE_M = 150;
 
 const VERT = `#version 300 es
 precision highp float;
@@ -87,10 +92,10 @@ void main() {
   float away = length(vec3((where - u_eye.xy) / u_unit, ground - u_eye.z));
   float points = ${TYPICAL_M.toFixed(1)} * u_points / max(away, 1.0);
   float share = points <= ${NONE_BELOW.toFixed(1)} ? 0.0 : min(1.0, pow(points / u_all, 1.6));
-  float grown = clamp((share - float(gl_InstanceID) / u_total) / max(0.15 * share, 0.001), 0.0, 1.0) * smoothstep(${NONE_BELOW.toFixed(1)}, ${(NONE_BELOW + 2).toFixed(1)}, points);
+  float grown = clamp((share - float(gl_InstanceID) / u_total) / max(0.15 * share, 0.001), 0.0, 1.0) * smoothstep(${NONE_BELOW.toFixed(1)}, ${(NONE_BELOW + 1).toFixed(1)}, points);
   if (grown <= 0.0 || ground <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  // Fewer trees stand for all of them, so each is wider.
-  float wide = (0.7 + 0.13 * tall) * (0.8 + 0.4 * hash(id)) * min(2.1, inversesqrt(share));
+  // Fewer trees stand for all of them, so each is wider: far off, where no single tree can be told apart, as wide as a clump.
+  float wide = (0.7 + 0.13 * tall) * (0.8 + 0.4 * hash(id)) * min(mix(4.0, 2.1, smoothstep(2.5, 7.0, points)), inversesqrt(share));
   float turn = hash(id + 3.0) * 6.2832, c = cos(turn), s = sin(turn);
   mat2 spin = mat2(c, s, -s, c);
   vec2 out2 = spin * a_shape.xy * wide * grown;
@@ -163,7 +168,9 @@ const MODELS = [
 ] as const;
 
 interface Held { x: number; y: number; tile: TreeTile; buffer: WebGLBuffer | null }
-interface Piece { held: Held; start: number; total: number; count: number; model: number; x: number; y: number }
+interface Piece { held: Held; start: number; total: number; count: number; model: number; x: number; y: number; far: boolean }
+/** A picture of the ground's height, and what it covers (mercator), or null when it must be drawn again. */
+interface Heights { texture: WebGLTexture; box: [number, number, number, number] | null; age: number }
 
 export class TreeLayer implements CustomLayerInterface {
   readonly id = 'trees-3d';
@@ -174,10 +181,8 @@ export class TreeLayer implements CustomLayerInterface {
   private gl: WebGL2RenderingContext | null = null;
   private program: { program: WebGLProgram; loc: Uniforms } | null = null;
   private models: { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; vertices: number }[] = [];
-  private heights: WebGLTexture | null = null;
-  /** What the height picture covers (mercator), or null when it must be drawn again. */
-  private box: [number, number, number, number] | null = null;
-  private sinceRead = 0;
+  /** The ground under the trees close by, and under the far ones. */
+  private heights: Heights[] = [];
   /** The ground's height in the middle of each square, as far as asked for. */
   private grounds = new Map<string, number>();
   private held = new Map<string, Held>();
@@ -197,7 +202,7 @@ export class TreeLayer implements CustomLayerInterface {
     this.map?.triggerRepaint();
   }
   /** The ground changed (a sharper piece of it arrived): its height is read again. */
-  groundChanged(): void { this.box = null; this.grounds.clear(); if (this.visible && this.held.size) this.map?.triggerRepaint(); }
+  groundChanged(): void { for (const h of this.heights) h.box = null; this.grounds.clear(); if (this.visible && this.held.size) this.map?.triggerRepaint(); }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     const g = gl as WebGL2RenderingContext;
@@ -207,11 +212,14 @@ export class TreeLayer implements CustomLayerInterface {
     const whole = g.getExtension('EXT_color_buffer_float');
     if (!whole && !g.getExtension('EXT_color_buffer_half_float')) return;
     this.program = linkProgram(g, VERT, FRAG, UNIFORMS, 'trees');
-    this.heights = g.createTexture();
-    g.bindTexture(g.TEXTURE_2D, this.heights);
-    g.texStorage2D(g.TEXTURE_2D, 1, whole ? g.R32F : g.R16F, HEIGHTS_PX, HEIGHTS_PX);
-    for (const p of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, p, g.NEAREST);
-    for (const p of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, p, g.CLAMP_TO_EDGE);
+    this.heights = [0, 1].map(() => {
+      const texture = g.createTexture()!;
+      g.bindTexture(g.TEXTURE_2D, texture);
+      g.texStorage2D(g.TEXTURE_2D, 1, whole ? g.R32F : g.R16F, HEIGHTS_PX, HEIGHTS_PX);
+      for (const p of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, p, g.NEAREST);
+      for (const p of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, p, g.CLAMP_TO_EDGE);
+      return { texture, box: null, age: 0 };
+    });
     this.models = MODELS.map((data) => {
       const vao = g.createVertexArray()!, vbo = g.createBuffer()!;
       g.bindVertexArray(vao);
@@ -223,7 +231,6 @@ export class TreeLayer implements CustomLayerInterface {
       return { vao, vbo, vertices: data.length / VERTEX_FLOATS };
     });
     g.bindVertexArray(null);
-    this.box = null;
     for (const h of this.held.values()) h.buffer = null;
   }
 
@@ -231,12 +238,13 @@ export class TreeLayer implements CustomLayerInterface {
     const g = this.gl;
     if (g) {
       if (this.program) g.deleteProgram(this.program.program);
-      if (this.heights) g.deleteTexture(this.heights);
+      for (const h of this.heights) g.deleteTexture(h.texture);
       for (const m of this.models) { g.deleteVertexArray(m.vao); g.deleteBuffer(m.vbo); }
       for (const h of this.held.values()) { if (h.buffer) g.deleteBuffer(h.buffer); h.buffer = null; }
     }
-    this.map = this.gl = this.program = this.heights = null;
+    this.map = this.gl = this.program = null;
     this.models = [];
+    this.heights = [];
   }
 
   /** The flat map's matrix, taking offsets off the map's middle: small numbers keep their precision on the chip. */
@@ -282,7 +290,7 @@ export class TreeLayer implements CustomLayerInterface {
       const tall = (TYPICAL_M * points) / Math.max(1, flat, middle);
       const share = shareAt((TYPICAL_M * points) / Math.max(1, flat, middle - REACH * half), s.count);
       if (share === 0 || !inView(x, y)) continue;
-      this.pieces.push({ held, start: s.start, total: s.count, count: Math.ceil(s.count * share), model: tall >= BRANCHES_FROM ? 2 : tall >= TIERS_FROM ? 1 : 0, x, y });
+      this.pieces.push({ held, start: s.start, total: s.count, count: Math.ceil(s.count * share), model: tall >= BRANCHES_FROM ? 2 : tall >= TIERS_FROM ? 1 : 0, x, y, far: tall < NEAR_FROM });
     }
   }
 
@@ -296,20 +304,24 @@ export class TreeLayer implements CustomLayerInterface {
     this.choose(map, cam);
     if (!this.pieces.length) return;
     const side = 1 / 2 ** this.zoom / SQUARES;
-    const xs = this.pieces.map((p) => p.x + cam.cx), ys = this.pieces.map((p) => p.y + cam.cy);
-    const box: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + side, Math.max(...ys) + side];
-    const same = this.box?.every((v, i) => Math.abs(v - box[i]!) < side / 100);
     const moving = map.isMoving();
-    if (same && !(moving && ++this.sinceRead >= REREAD_FRAMES)) return;
-    this.box = box;
-    this.sinceRead = 0;
-    options.renderTerrainHeightMap({ texture: this.heights!, width: HEIGHTS_PX, height: HEIGHTS_PX, bounds: box });
+    for (const [i, h] of this.heights.entries()) {
+      const under = this.pieces.filter((p) => p.far === (i === 1));
+      if (!under.length) continue;
+      const xs = under.map((p) => p.x + cam.cx), ys = under.map((p) => p.y + cam.cy);
+      const box: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + side, Math.max(...ys) + side];
+      const same = h.box?.every((v, k) => Math.abs(v - box[k]!) < side / 100);
+      if (same && !(moving && ++h.age >= REREAD_FRAMES)) continue;
+      h.box = box;
+      h.age = 0;
+      options.renderTerrainHeightMap({ texture: h.texture, width: HEIGHTS_PX, height: HEIGHTS_PX, bounds: box });
+    }
   }
 
   render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     const g = this.gl, map = this.map, look = this.look;
     this.drawn = 0;
-    if (!g || !map || !this.program || !look || !this.pieces.length || !this.box) return;
+    if (!g || !map || !this.program || !look || !this.pieces.length) return;
     const cam = this.camera(map, options);
     const { program, loc } = this.program;
     g.useProgram(program);
@@ -318,8 +330,6 @@ export class TreeLayer implements CustomLayerInterface {
     g.uniform1f(loc.u_unit!, 1 / cam.metres);
     g.uniform1f(loc.u_points!, cam.points);
     g.uniform3f(loc.u_eye!, ...cam.eye);
-    g.uniform4f(loc.u_heightsBox!, this.box[0] - cam.cx, this.box[1] - cam.cy, this.box[2] - this.box[0], this.box[3] - this.box[1]);
-    bindTexture(g, 0, this.heights, loc.u_heights);
     g.uniform3f(loc.u_forest!, ...look.forest);
     g.uniform3f(loc.u_treeline!, ...look.treeline);
     g.uniform3f(loc.u_snow!, ...look.snow);
@@ -333,16 +343,25 @@ export class TreeLayer implements CustomLayerInterface {
     if (look.solid < 1) {
       // See-through trees: only the nearest at each point is coloured, or a thick forest would turn solid again.
       g.colorMask(false, false, false, false);
-      this.draw(g, loc);
+      this.draw(g, loc, cam);
       g.colorMask(true, true, true, true);
     }
-    this.draw(g, loc);
+    this.draw(g, loc, cam);
     this.drawn = this.pieces.reduce((s, p) => s + p.count, 0);
     g.bindVertexArray(null);
   }
 
-  private draw(g: WebGL2RenderingContext, loc: Uniforms): void {
-    for (const p of this.pieces) {
+  private draw(g: WebGL2RenderingContext, loc: Uniforms, cam: ReturnType<TreeLayer['camera']>): void {
+    for (const [i, h] of this.heights.entries()) {
+      if (!h.box) continue;
+      g.uniform4f(loc.u_heightsBox!, h.box[0] - cam.cx, h.box[1] - cam.cy, h.box[2] - h.box[0], h.box[3] - h.box[1]);
+      bindTexture(g, 0, h.texture, loc.u_heights);
+      this.drawPieces(g, loc, this.pieces.filter((p) => p.far === (i === 1)));
+    }
+  }
+
+  private drawPieces(g: WebGL2RenderingContext, loc: Uniforms, pieces: readonly Piece[]): void {
+    for (const p of pieces) {
       const model = this.models[p.model]!;
       g.bindVertexArray(model.vao);
       if (!p.held.buffer) {

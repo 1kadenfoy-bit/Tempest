@@ -29,7 +29,7 @@ export function readTreeTile(file: ArrayBuffer): TreeTile {
 /** The tree sizes on screen are told by: a tree this tall. */
 export const TYPICAL_M = 20;
 /** Points tall on screen: all trees of an open forest are drawn from here, and none below the second. */
-export const ALL_FROM = 11, NONE_BELOW = 3;
+export const ALL_FROM = 11, NONE_BELOW = 1.2;
 /** Trees in a square (about 15 ha here) up to which a forest counts as open. */
 const OPEN = 3500;
 /**

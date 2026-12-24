@@ -35,6 +35,7 @@
         "tools/build-trees.mjs",
         "public/trees/**",
         "core/trees/**",
+        "core/snow/**",
         "tools/build-terrain-tiles.mjs",
         "tools/lib/mvt.mjs",
         "tools/lib/geometry.mjs",
