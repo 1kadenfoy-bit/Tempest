@@ -86,6 +86,8 @@ test('Clouds: the card at the pin shows cover, heights and when the pin is in cl
   // A solid sheet 500 m deep, resting on the pin's own ground.
   await expect(page.locator('#sheet')).toContainText('Stratus1,300 to 1,800 m');
   // A day on, the low cloud is gone.
+  // The card has finished sliding up first: a slow machine is still moving it here, and the drag would miss the chart.
+  await page.locator('#sheet').evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)));
   const c = (await page.locator('#chart').boundingBox())!;
   await page.mouse.move(c.x + c.width * 0.85, c.y + 30);
   await page.mouse.down();

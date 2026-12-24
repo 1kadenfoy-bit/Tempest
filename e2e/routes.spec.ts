@@ -331,10 +331,11 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
     }
     return [...seen.values()].sort((a, b) => a.n - b.n);
   });
-  // Polled until they stay put (the map may already be at rest, and then no idle follows).
+  // Polled until they stay put (the map may already be at rest, and then no idle follows). Never read while the map is
+  // still moving to the route: a slow machine can draw nothing new for a second, and the points then only look still.
   const settled = async (least: number) => {
     let last = '';
-    await expect.poll(async () => { const d = await dots(); const now = JSON.stringify(d); const same = now === last && d.length >= least; last = now; return same; }, { timeout: 30_000, intervals: [400] }).toBe(true);
+    await expect.poll(async () => { const moving = await page.evaluate(() => (window as unknown as { tempestMap: { isMoving(): boolean } }).tempestMap.isMoving()); const d = await dots(); const now = moving ? 'moving' : JSON.stringify(d); const same = !moving && now === last && d.length >= least; last = now; return same; }, { timeout: 30_000, intervals: [400] }).toBe(true);
     return dots();
   };
   const drag = async (from: Dot, to: { x: number; y: number }) => {
@@ -344,13 +345,6 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
     await page.mouse.up();
   };
 
-  // What the map did from here on, told when a tap misses its point.
-  await page.evaluate(() => {
-    type Heard = { on(e: string, f: (x: { point?: { x: number; y: number } }) => void): void; getCenter(): { lng: number; lat: number }; getZoom(): number };
-    const w = window as unknown as { tempestMap: Heard; heard: string[] }, m = w.tempestMap;
-    w.heard = [];
-    for (const e of ['movestart', 'moveend', 'mousedown', 'click']) m.on(e, (x) => { const c = m.getCenter(); w.heard.push([Math.round(performance.now()), e, x.point ? `${Math.round(x.point.x)},${Math.round(x.point.y)}` : '', c.lng.toFixed(5), c.lat.toFixed(5), m.getZoom().toFixed(2)].join(' ')); });
-  });
   await page.getByRole('button', { name: 'Edit the route' }).click();
   await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake Trail');
   await expect(card.locator('.route-meta')).toHaveText('Editing, out and back');
@@ -364,12 +358,7 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
   // The last point picked and taken away: the route ends a stretch earlier.
   const last = all[all.length - 1]!;
   await page.mouse.click(last.x, last.y);
-  const picked = `Point ${all.length} of ${all.length}: tap where it should go.`;
-  if (!(await expect(card.locator('.route-hint')).toHaveText(picked, { timeout: 10_000 }).then(() => true, () => false))) {
-    const heard = await page.evaluate((p) => ({ at: Math.round(performance.now()), under: document.elementFromPoint(p.x, p.y)?.outerHTML.slice(0, 120), heard: (window as unknown as { heard: string[] }).heard }), last);
-    console.log('the tap missed the last point:', JSON.stringify({ measured: all, now: await dots(), undo: await card.getByRole('button', { name: 'Undo' }).isEnabled(), ...heard }));
-  }
-  await expect(card.locator('.route-hint')).toHaveText(picked);
+  await expect(card.locator('.route-hint')).toHaveText(`Point ${all.length} of ${all.length}: tap where it should go.`);
   await card.getByRole('button', { name: 'Remove the point' }).click();
   await expect.poll(km).toBeLessThan(kmBefore * 0.95);
   await expect.poll(async () => (await dots()).length).toBe(all.length - 1);
