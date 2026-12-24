@@ -221,8 +221,9 @@ test('a hike over several trails: found by its place, with its trails named, and
   await camps.click();
   expect(await names()).toContain('Taylor Meadows Campground');
 
-  // The chart can show the slope, coloured where it is steep (Kaden, Dec 13).
-  await more.getByRole('radio', { name: 'Slope' }).click();
+  // The chart can show the slope, coloured where it is steep (Kaden, Dec 13). Its layers are a drop-down menu, not a row of
+  // chips that slides, since Dec 24 2026 (Kaden's comment on the new look; Interface rule 67).
+  await more.getByRole('combobox').selectOption({ label: 'Slope' });
   await expect(more.locator('.day-legend')).toContainText('40%+');
 
   // One way, then a loop back by other trails (past Garibaldi Lake), then out and back again (Kaden, Dec 13).
@@ -407,7 +408,8 @@ test.describe('no route picked', () => {
     await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: upTo(360_000) });
     await page.click('#sheet-handle');
     const card = page.locator('.along-route');
-    await expect(card.locator('.along-sub')).toContainText('Nearest peak ← pin → valley');
+    // In words since Dec 24 2026 (Kaden: the route's graphs are drawn like the clouds' view, which names its ends).
+    await expect(card.locator('.along-sub')).toContainText('Nearest peak, pin, valley');
     // The card is drawn again as answers come in, so the scroll may need another go.
     await expect(() => card.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass();
     const scroller = card.locator('.along-scroll');
