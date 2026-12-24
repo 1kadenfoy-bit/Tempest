@@ -27,6 +27,8 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   const card = page.locator('#layer-card'), more = page.locator('#layer-card-more');
   await trips(page);
   await expect(card.locator('.route-hint')).toContainText('Save a hike in Find');
+  // The tab bar stays on this page, so there is always a way back to the map.
+  await expect(page.locator('#tab-map')).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: `${reportDir('my-hikes')}/empty.png` });
   await card.getByRole('button', { name: 'Find a hike' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-page', 'find');

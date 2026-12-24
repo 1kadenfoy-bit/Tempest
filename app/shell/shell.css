@@ -144,7 +144,7 @@ body[data-page='trip'] .topbar, body[data-page='draw'] .topbar { justify-content
 body[data-page='draw'] #reset-view { margin-left: auto; }
 body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) :is(.map-side, .under-pill, .pin:not(.peak-tag)) { display: none; }
 /* The tab bar stays over a tab's own page, and leaves a drawing the whole screen. */
-body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'] .tabs { opacity: 1; transform: none; pointer-events: auto; }
+body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'][data-sheet] .tabs { opacity: 1; transform: none; pointer-events: auto; }
 body[data-page='draw'] { --tabs-space: var(--bottom-inset); }
 body[data-page='draw'] .tabs { display: none; }
 /* Find's list covers the map up to the top of the screen. */
