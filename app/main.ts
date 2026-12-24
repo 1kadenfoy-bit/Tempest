@@ -46,7 +46,7 @@ import { groundSnow } from './map/snow';
 import { groundCover } from './map/landscape';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
 import { setupPeaks } from './map/peaks';
-import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, locate, lookAt, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
+import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, lookAt, openView, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { weatherAt } from './weather/at-place';
 import { addFreezingLineLayers, onDrawnWeather, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
@@ -632,7 +632,7 @@ S.map.on('load', () => {
   void loadRadarFrames();
   drawSavedOutlines();
   fitPadding();
-  locate(false);
+  openView();
   // Auto by area (task 6): the models for the screen, then their runs; chosen again each time the map comes to rest.
   viewSettled();
   map.on('moveend', () => viewSettled());
