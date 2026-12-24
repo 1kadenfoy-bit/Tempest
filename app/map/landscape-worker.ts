@@ -6,7 +6,7 @@ import { PbfReader } from 'pbf';
 import { landCoverAt } from '../../adapters/nrcan-landcover/landcover';
 import { latOf, lonOf } from '../../core/geo/mercator';
 import { COVER, cropAt, MIX_M, patch, plantsIn, wander } from '../../core/landscape/plants';
-import { COAST, DRY, MOUNTAINS, PRAIRIE, readRegions, regionShares, REGIONS, type RegionGrid, type Season } from '../../core/landscape/regions';
+import { COAST, DRY, MOUNTAINS, PRAIRIE, readRegions, regionShares, REGIONS, type RegionGrid, type Season, treelineAt } from '../../core/landscape/regions';
 import type { TreeTile } from '../../core/trees/trees';
 
 interface Place { z: number; x: number; y: number; regions: string; heights: Float32Array | null; heightsSide: number; treeline: number }
@@ -15,7 +15,8 @@ export type LandscapeAsk = Place & (
   | { what: 'plants'; small: boolean; season: Season; most: number; larches: boolean; map: ArrayBuffer | null }
   /** Colours as groundPalette (app/map/landscape-colours.ts) lists them. */
   | { what: 'ground'; palette: Uint8Array; slots: number; cropSlot: number; side: number });
-export interface LandscapeAnswer { id: number; plants?: TreeTile; ground?: Uint8ClampedArray; error?: string }
+/** `woods`: the forest alone, as its treetops look from far off, to lie over the snow. */
+export interface LandscapeAnswer { id: number; plants?: TreeTile; ground?: Uint8ClampedArray; woods?: Uint8ClampedArray; error?: string }
 
 const EARTH_M = 40_075_016.686;
 let regions: Promise<RegionGrid> | null = null;
@@ -40,6 +41,20 @@ const cornersOf = (p: Place, g: RegionGrid) => [0, 1, 2, 3].map((k) => {
   regionShares(g, lonOf((p.x + (k & 1)) / n), latOf((p.y + (k >> 1)) / n), shares);
   return shares;
 });
+
+/** A piece out here covers many landscapes: their shares, and the treeline, are looked up at this many places across it. */
+const WIDE_ZOOM = 9, WIDE_PARTS = 16;
+/** Each landscape's share, and the treeline (m), at even places over a piece: `parts` + 1 each way, rows from the north. */
+function sharesOn(p: Place, g: RegionGrid): { parts: number; shares: Float32Array[]; treelines: Float32Array } {
+  const parts = p.z < WIDE_ZOOM ? WIDE_PARTS : 1, side = parts + 1, n = 2 ** p.z, treelines = new Float32Array(side * side);
+  const shares = Array.from({ length: side * side }, (_, k) => {
+    const lon = lonOf((p.x + (k % side) / parts) / n), lat = latOf((p.y + Math.floor(k / side) / parts) / n), out = new Float32Array(REGIONS);
+    regionShares(g, lon, lat, out);
+    treelines[k] = parts === 1 ? p.treeline : treelineAt(lat, lon);
+    return out;
+  });
+  return { parts, shares, treelines };
+}
 
 const BLOCKED_SIDE = 256;
 /** How wide a strip is kept clear of trees along each kind of line (m). */
@@ -115,6 +130,11 @@ function builtUp(cover: Uint8Array, side: number, rim: number): Float32Array | n
   return out;
 }
 
+/** How much of the ground treetops hide, seen from far off. The rest shows what lies under them: snow, or their own ground. */
+const TREETOPS: Partial<Record<number, number>> = { [COVER.needle]: 0.78, [COVER.taiga]: 0.55, [COVER.mixed]: 0.62, [COVER.leaf]: 0.42 };
+/** Past this many metres a pixel the ground's patches are finer than the picture. */
+const PATCHY_M = 150;
+
 /** No lake lies on ground steeper than this: there the land cover took a cliff's shadow for water. */
 const LAKE_SLOPE = 0.15;
 function steepAt(a: Place, u: number, v: number, metres: number): boolean {
@@ -124,45 +144,49 @@ function steepAt(a: Place, u: number, v: number, metres: number): boolean {
   return Math.hypot(h[k + 1]! - h[k - 1]!, h[k + n]! - h[k - n]!) > (LAKE_SLOPE * 2 * metres) / n;
 }
 
-async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<Uint8ClampedArray> {
+async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: Uint8ClampedArray; woods: Uint8ClampedArray }> {
   const { side, palette } = a, n = 2 ** a.z, metres = (EARTH_M * Math.cos((latOf((a.y + 0.5) / n) * Math.PI) / 180)) / n / side;
   const rim = Math.max(1, Math.round(TOWN_M / metres)), wide = side + 2 * rim;
   const [g, cover] = await Promise.all([regionsFrom(a.regions), coverOn(a, side, rim)]);
-  const corners = cornersOf(a, g), town = builtUp(cover, side, rim), out = new Uint8ClampedArray(side * side * 4), share = new Float32Array(REGIONS);
+  const { parts, shares, treelines } = sharesOn(a, g), town = builtUp(cover, side, rim), out = new Uint8ClampedArray(side * side * 4), woods = new Uint8ClampedArray(side * side * 4), share = new Float32Array(REGIONS);
   for (let j = 0; j < side; j++) {
-    const v = (j + 0.5) / side, lat = latOf((a.y + v) / n);
+    const v = (j + 0.5) / side, lat = latOf((a.y + v) / n), down = Math.floor(v * parts), fv = v * parts - down;
     for (let i = 0; i < side; i++) {
       const k = j * side + i, seen = cover[(j + rim) * wide + i + rim]!;
       if (!seen) continue;
       const c = seen === COVER.water && steepAt(a, i / side, j / side, metres * side) ? COVER.bare : seen;
       const u = (i + 0.5) / side, height = a.heights ? a.heights[Math.floor(v * a.heightsSide) * a.heightsSide + Math.floor(u * a.heightsSide)]! : 0;
-      for (let r = 1; r < REGIONS; r++) share[r] = (corners[0]![r]! * (1 - u) + corners[1]![r]! * u) * (1 - v) + (corners[2]![r]! * (1 - u) + corners[3]![r]! * u) * v;
+      const along = Math.floor(u * parts), fu = u * parts - along, q = down * (parts + 1) + along, treeline = treelines[q]!;
+      const [nw, ne, sw, se] = [shares[q]!, shares[q + 1]!, shares[q + parts + 1]!, shares[q + parts + 2]!];
+      for (let r = 1; r < REGIONS; r++) share[r] = (nw[r]! * (1 - fu) + ne[r]! * fu) * (1 - fv) + (sw[r]! * (1 - fu) + se[r]! * fu) * fv;
       // As the plants do, the ground changes gradually with height, its borders wandering.
       const here = height + wander(lonOf((a.x + u) / n), lat), up = share[DRY]! * Math.min(1, Math.max(0, (here - DRY_BELOW_M) / (2 * MIX_M) + 0.5));
       share[MOUNTAINS]! += up; share[DRY]! -= up;
-      let red = 0, green = 0, blue = 0, sum = 0;
+      let red = 0, green = 0, blue = 0, sum = 0, bare = 0;
       for (let r = 1; r < REGIONS; r++) {
         const s = share[r]!;
         if (s <= 0) continue;
         const at = (r * a.slots + (c === COVER.crops && r === PRAIRIE ? a.cropSlot + cropAt(lonOf((a.x + u) / n), lat) : c)) * 3;
         // Near the treeline the meadows show between the trees.
-        const open = c === COVER.needle && (r === MOUNTAINS || r === COAST) ? 0.5 * Math.min(1, Math.max(0, (here - a.treeline + 500) / 500)) : c === COVER.town ? 1 - PAVED * Math.min(1, town![k]! * 1.2) : 0, also = (r * a.slots + COVER.grass) * 3;
+        const open = c === COVER.needle && (r === MOUNTAINS || r === COAST) ? 0.5 * Math.min(1, Math.max(0, (here - treeline + 500) / 500)) : c === COVER.town ? 1 - PAVED * Math.min(1, town![k]! * 1.2) : 0, also = (r * a.slots + COVER.grass) * 3;
         const mixed = (q: number) => palette[at + q]! * (1 - open) + palette[also + q]! * open;
-        red += s * mixed(0); green += s * mixed(1); blue += s * mixed(2); sum += s;
+        red += s * mixed(0); green += s * mixed(1); blue += s * mixed(2); sum += s; bare += s * open;
       }
       if (sum <= 0) continue;
       // No ground is one flat colour: lighter and darker patches, the same wherever the pieces are cut.
-      const x = ((a.x + u) / n) * PATCHES, y = ((a.y + v) / n) * PATCHES, tone = c === COVER.water || c === COVER.ice ? 1 / sum : (0.88 + 0.16 * patch(x, y) + 0.08 * patch(x * 3.1, y * 3.1)) / sum;
+      const x = ((a.x + u) / n) * PATCHES, y = ((a.y + v) / n) * PATCHES, tone = c === COVER.water || c === COVER.ice || metres > PATCHY_M ? 1 / sum : (0.88 + 0.16 * patch(x, y) + 0.08 * patch(x * 3.1, y * 3.1)) / sum;
       out[k * 4] = red * tone; out[k * 4 + 1] = green * tone; out[k * 4 + 2] = blue * tone; out[k * 4 + 3] = 255;
+      const tops = TREETOPS[c];
+      if (tops) { for (let q = 0; q < 3; q++) woods[k * 4 + q] = out[k * 4 + q]!; woods[k * 4 + 3] = 255 * tops * (1 - bare / sum); }
     }
   }
-  return out;
+  return { ground: out, woods };
 }
 
 self.onmessage = async (e: MessageEvent<LandscapeAsk & { id: number }>) => {
   const { id } = e.data, reply = (a: Omit<LandscapeAnswer, 'id'>, give: Transferable[] = []) => (self as unknown as Worker).postMessage({ id, ...a }, give);
   try {
     if (e.data.what === 'plants') { const p = await plants(e.data); reply({ plants: p }, [p.data.buffer]); }
-    else { const p = await ground(e.data); reply({ ground: p }, [p.buffer]); }
+    else { const p = await ground(e.data); reply(p, [p.ground.buffer, p.woods.buffer]); }
   } catch (err) { reply({ error: String(err) }); }
 };

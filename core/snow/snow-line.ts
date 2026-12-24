@@ -83,6 +83,34 @@ export function snowLineAt(lat: number, lon: number, cells: SnowCells | null, st
 /** Snow lines (m) on an even grid of places, rows south to north; NaN where none is known. */
 export interface LineGrid { west: number; south: number; step: number; nx: number; ny: number; lines: Float32Array }
 
+/** A regular grid of forecast squares, rows south to north, `step` degrees apart both ways. */
+export interface WideCells { west: number; south: number; step: number; nx: number; ny: number; heights: Float32Array; depths: Float32Array }
+
+/**
+ * The lines over a whole country, for the map seen from far off: from the forecast alone, a place on every second
+ * square each way, each from the squares within CELLS_KM of it as close in (always the nearest nine at least).
+ */
+export function wideLines(c: WideCells): LineGrid {
+  const nx = Math.floor((c.nx - 1) / 2) + 1, ny = Math.floor((c.ny - 1) / 2) + 1, lines = new Float32Array(nx * ny);
+  const south = c.south + c.step / 2, west = c.west + c.step / 2;
+  for (let j = 0; j < ny; j++) {
+    const lat = south + 2 * j * c.step, kx = 111.32 * Math.cos((lat * Math.PI) / 180), up = Math.max(1, Math.floor(CELLS_KM / 111.32 / c.step)), along = Math.max(1, Math.floor(CELLS_KM / kx / c.step));
+    for (let i = 0; i < nx; i++) {
+      const marks: { height: number; white: boolean; weight: number }[] = [];
+      let low = Infinity, high = -Infinity;
+      for (let y = Math.max(0, 2 * j - up); y <= Math.min(c.ny - 1, 2 * j + up); y++) for (let x = Math.max(0, 2 * i - along); x <= Math.min(c.nx - 1, 2 * i + along); x++) {
+        const h = c.heights[y * c.nx + x]!, d = c.depths[y * c.nx + x]!;
+        if (!Number.isFinite(h) || !Number.isFinite(d)) continue;
+        marks.push({ height: h, white: d >= SNOW_MIN_DEPTH, weight: 1 });
+        low = Math.min(low, h); high = Math.max(high, h);
+      }
+      const line = splitHeight(marks);
+      lines[j * nx + i] = line === null ? NaN : Math.min(high + CLEAR_M, Math.max(low - CLEAR_M, line));
+    }
+  }
+  return { west, south, step: 2 * c.step, nx, ny, lines };
+}
+
 /** The line at a place, blended between the grid's four around it; NaN where none is known. */
 export function lineOn(g: LineGrid, lon: number, lat: number): number {
   const x = Math.min(g.nx - 1, Math.max(0, (lon - g.west) / g.step)), y = Math.min(g.ny - 1, Math.max(0, (lat - g.south) / g.step));

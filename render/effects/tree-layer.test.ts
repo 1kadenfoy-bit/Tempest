@@ -1,6 +1,6 @@
 // Area: effects
 import { describe, expect, it } from 'vitest';
-import { eyeOf } from './tree-layer';
+import { eyeOf, serves } from './tree-layer';
 import { FORMS, treeModel, VERTEX_FLOATS } from './plant-models';
 
 describe('tree layer', () => {
@@ -33,5 +33,15 @@ describe('tree layer', () => {
         }
       });
     }
+  });
+});
+
+describe('the picture of the ground under the trees', () => {
+  it('is kept while it covers the trees in view without much waste', () => {
+    const had = [0.1, 0.1, 0.2, 0.2];
+    expect(serves(had, had)).toBe(true);
+    expect(serves(had, [0.11, 0.1, 0.2, 0.19])).toBe(true);
+    expect(serves(had, [0.11, 0.1, 0.21, 0.2])).toBe(false);
+    expect(serves(had, [0.1, 0.1, 0.14, 0.2])).toBe(false);
   });
 });

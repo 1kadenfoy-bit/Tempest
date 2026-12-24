@@ -6,6 +6,7 @@
 // and drawn on a grid of a tenth of a degree (public/landscape/regions.bin,
 // tools/build-landscapes.mjs). What stands on the ground inside an area comes
 // from the land cover map (core/landscape/plants.ts).
+import { bandsAt } from '../elevation/bands';
 
 /** In the grid's own numbers; 0 is nowhere (the open sea, and countries without a land cover map yet). */
 export const COAST = 1, DRY = 2, MOUNTAINS = 3, NORTH = 4, LEAFY = 5, PRAIRIE = 6, ARCTIC = 7;
@@ -51,6 +52,9 @@ export function regionShares(g: RegionGrid, lon: number, lat: number, out: Float
   for (let r = 1; r < REGIONS; r++) out[r]! /= sum;
   return true;
 }
+
+/** Where the trees stop (m): the app's typical figures for the western mountains; further east the land cover alone tells. */
+export const treelineAt = (lat: number, lon: number): number => (lon < -113 ? bandsAt(lat, lon).alpineBottom : 9000);
 
 /** The landscape a place has most of, or 0. */
 export function regionAt(g: RegionGrid, lon: number, lat: number): number {

@@ -19,14 +19,14 @@
 import type { ExpressionSpecification, Map as MapLibreMap, RasterDEMTileSource } from 'maplibre-gl';
 import { S } from '../state';
 import { cellKeys, fetchCell, fetchIndex, type RelayStation } from '../../adapters/station-relay/relay';
-import { CELLS_KM, STATIONS_REACH_KM, lineOn, readingFor, snowLineAt, type LineGrid, type SnowCells, type SnowReading } from '../../core/snow/snow-line';
+import { CELLS_KM, STATIONS_REACH_KM, lineOn, readingFor, snowLineAt, wideLines, type LineGrid, type SnowCells, type SnowReading } from '../../core/snow/snow-line';
 import { mapTheme } from './map-theme';
 import { dayKey } from '../../core/sun/state';
 import type { GridRequest } from '../../core/geo/grid-request';
 import type { Season } from '../../core/landscape/regions';
 import type { Theme } from '../theme/tokens';
 import { savedOnlyActive } from '../data/connection';
-import { heightsOn, snowDepths } from '../weather/snow-depth';
+import { heightsOn, snowDepths, wideSnowDepths } from '../weather/snow-depth';
 import { elevationMosaic, tileHeights } from './elevation';
 import { latOf } from '../../core/geo/mercator';
 import { L } from './layer-ids';
@@ -40,9 +40,13 @@ export const SNOW: Record<Theme, string> = { light: '244, 248, 251', dark: '206,
 const FULL = 0.92;
 /** The line's soft edge, in metres either side: patches below it, bare ground above it. */
 export const SNOW_EDGE_M = 150;
-/** Fades in over a zoom: further out the country is too wide to work out. */
-const FROM_ZOOM = 7;
-const FULL_ZOOM = 8;
+/**
+ * From this zoom the lines are worked out valley by valley. Further out, and until those are there, one coarser grid of
+ * them over all of Canada draws the same snow (Kaden, Dec 24 2026: "If it's white from snow it should stay that").
+ */
+const NEAR_ZOOM = 8;
+/** That grid: its box (degrees), its squares, about GFS's own, and the terrain its heights are averaged over. */
+const WIDE: [number, number, number, number] = [-142, 40, -51, 84], WIDE_STEP = 0.2, WIDE_KM = 13;
 const SETTLE_MS = 300;
 /** Pieces that failed are asked for again after this, then twice as long each time, and past the second not until the map moves. */
 const RETRY_MS = 4000, RETRY_MOST_MS = 60_000;
@@ -138,6 +142,14 @@ function squaresIn(west: number, south: number, east: number, north: number, day
   return out;
 }
 
+/** Those of them already worked out, asking for none: from far off there are hundreds. */
+function squaresKept(west: number, south: number, east: number, north: number, day: Date): Square[] {
+  const key = dayKey(day);
+  return [...kept].filter(([k, q]) => k.startsWith(`${key}|`) && q.grid && q.grid.west < east && q.grid.west + BLOCK > west && q.grid.south < north && q.grid.south + BLOCK > south).map(([, q]) => q);
+}
+const squareCount = (west: number, south: number, east: number, north: number) =>
+  Math.ceil((north - corner(south)) / BLOCK) * Math.ceil((east - corner(west)) / BLOCK);
+
 /** The forecast is read for one square at a time, in the order asked: the middle of the view first. */
 let turn: Promise<unknown> = Promise.resolve();
 function inTurn<T>(read: () => Promise<T>): Promise<T> {
@@ -170,6 +182,26 @@ async function work(west: number, south: number, day: Date, guess: (g: LineGrid 
   return grid({ lat, lon, heights: heightsOn(ground, req, CELL_KM), depths: snow.depths }, stations);
 }
 
+/** The lines over all of Canada, by day: the newest day's alone is kept. */
+let wide: { day: string; made: Promise<void>; grid: LineGrid | null } | null = null;
+function wideOver(day: Date): LineGrid | null {
+  const key = dayKey(day);
+  if (wide?.day !== key) {
+    const fresh = wide = { day: key, grid: null as LineGrid | null, made: Promise.resolve() };
+    fresh.made = (async () => {
+      const [w, s, e, n] = WIDE, nx = Math.round((e - w) / WIDE_STEP), ny = Math.round((n - s) / WIDE_STEP);
+      const req: GridRequest = { bbox: WIDE, nx, ny, key: 'snow|wide', shift: 0, spacing: WIDE_STEP };
+      const [depths, ground] = await Promise.all([wideSnowDepths(day, req), elevationMosaic(WIDE, 4)]);
+      if (!depths?.length) throw new Error('no snow depths for the country');
+      fresh.grid = wideLines({ west: w, south: s, step: WIDE_STEP, nx, ny, heights: heightsOn(ground, req, WIDE_KM), depths });
+      worked++;
+      onWorked();
+    })().catch((err) => { console.warn('no snow line from far off', err); setTimeout(() => { if (wide === fresh) wide = null; onWorked(); }, AGAIN_MS); });
+  }
+  return wide.grid;
+}
+const inWide = (lon: number, lat: number) => lon >= WIDE[0] && lon <= WIDE[2] && lat >= WIDE[1] && lat <= WIDE[3];
+
 const corner = (v: number) => Math.floor(v / BLOCK) * BLOCK;
 const lonOf = (x: number) => x * 360 - 180;
 
@@ -179,13 +211,15 @@ const lonOf = (x: number) => x * 360 - 180;
 async function tile(z: number, x: number, y: number, day: Date): Promise<ImageBitmap> {
   const n = 2 ** z, west = lonOf(x / n), east = lonOf((x + 1) / n), north = latOf(y / n), south = latOf((y + 1) / n);
   // Never waited for: the map counts as loading until its tiles are there, and a slow forecast would hold it up.
-  const grids = squaresIn(west, south, east, north, day).map((q) => q.grid);
-  if (grids.some((g) => !g)) throw new Error('No snow line here yet');
+  const far = wideOver(day);
+  const grids = (z < NEAR_ZOOM ? squaresKept(west, south, east, north, day) : squaresIn(west, south, east, north, day)).flatMap((q) => q?.grid ?? []);
+  if (!far && (z < NEAR_ZOOM || grids.length < squareCount(west, south, east, north))) throw new Error('No snow line here yet');
   const ground = await tileHeights(z, x, y);
   if (!ground) throw new Error('No ground here');
   const lineAt = (lon: number, lat: number) => {
-    const g = grids.find((k) => k!.west === corner(lon) && k!.south === corner(lat)) ?? grids[0]!;
-    return lineOn(g!, lon, lat);
+    // On a piece's own edge the next square may not be among them.
+    const g = grids.find((k) => k.west === corner(lon) && k.south === corner(lat)) ?? (far ? null : grids[0]);
+    return g ? lineOn(g, lon, lat) : far && inWide(lon, lat) ? lineOn(far, lon, lat) : NaN;
   };
   // The line bends so slowly that a few places across a tile hold it.
   const parts = 8, side = parts + 1, lines = new Float32Array(side * side);
@@ -274,14 +308,15 @@ class GroundSnow {
   /** The day's lines over the view, then the ground drawn from them, and the line in the middle of the view. */
   private update(): void {
     const map = this.map;
-    if (!map || !this.wanted || map.getZoom() < FROM_ZOOM || !navigator.onLine || savedOnlyActive()) return;
+    if (!map || !this.wanted || !navigator.onLine || savedOnlyActive()) return;
     const day = this.dayNow(), at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
     const reach = (edge: number, middle: number) => Math.min(REACH, Math.max(0, Math.abs(edge - middle)));
+    const far = wideOver(at), near = map.getZoom() >= NEAR_ZOOM;
     // The middle of the view first, then the squares around it.
-    const g = linesOver(corner(c.lng), corner(c.lat), at).grid;
-    const squares = squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at);
-    if (squares.some((q) => q.grid) && (day !== this.day || worked > this.drawnOf || (this.missed && this.due))) this.point(map, day);
-    const line = g ? lineOn(g, c.lng, c.lat) : NaN;
+    const g = near ? linesOver(corner(c.lng), corner(c.lat), at).grid ?? far : far;
+    const squares = !near ? [] : squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at);
+    if ((far || squares.some((q) => q.grid)) && (day !== this.day || worked > this.drawnOf || (this.missed && this.due))) this.point(map, day);
+    const line = g && (g !== far || inWide(c.lng, c.lat)) ? lineOn(g, c.lng, c.lat) : NaN;
     this.line = Number.isFinite(line) ? Math.round(line) : null;
     this.draw();
   }
@@ -295,11 +330,11 @@ class GroundSnow {
     const tiles = [`${PROTOCOL}://${new Date(day).getTime()}/{z}/{x}/{y}?${++this.asked}`];
     const source = map.getSource(SOURCE) as RasterDEMTileSource | undefined;
     if (source) { source.setTiles(tiles); return; }
-    map.addSource(SOURCE, { type: 'raster-dem', tiles, encoding: 'terrarium', tileSize: 512, minzoom: FROM_ZOOM, maxzoom: MAX_ZOOM });
+    map.addSource(SOURCE, { type: 'raster-dem', tiles, encoding: 'terrarium', tileSize: 512, maxzoom: MAX_ZOOM });
     map.addLayer({
-      id: L.snow, type: 'color-relief', source: SOURCE, minzoom: FROM_ZOOM, layout: { visibility: 'none' },
-      paint: { 'color-relief-color': snowRamp(mapTheme(), pickedSeason()), 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, FULL_ZOOM, 1] },
-    }, L.cliffs);
+      id: L.snow, type: 'color-relief', source: SOURCE, layout: { visibility: 'none' },
+      paint: { 'color-relief-color': snowRamp(mapTheme(), pickedSeason()) },
+    }, map.getLayer(L.woods) ? L.woods : L.cliffs);
   }
 
   /** Draws the snow as it stands: after a change of the line, of the theme, or of the switch. */

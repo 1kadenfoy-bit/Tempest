@@ -62,6 +62,13 @@ export function snowDepths(t: Date, req: GridRequest): Promise<SnowDepths | null
   return p;
 }
 
+/** GFS's own depths alone, over a grid for the day holding t: one small read for a whole country. Null when it does not answer. */
+export async function wideSnowDepths(t: Date, req: GridRequest): Promise<Float32Array | null> {
+  const run = await farRun(), step = run && noonStep(run, t);
+  if (!run || !step) return null;
+  return Float32Array.from((await uv.fetchSnowField(run, step, req)).values.snow_depth ?? []);
+}
+
 async function read(t: Date, req: GridRequest): Promise<SnowDepths | null> {
   const [near, far] = await Promise.all([nearRun(), farRun()]);
   let depths: Float32Array | null = null;
