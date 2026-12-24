@@ -197,6 +197,10 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     // Towns, over the woods and the snow: streets are cleared, and the trees stop at the edge of town.
     { id: 'town_ground', type: 'fill', source: TOWN_GROUND_SOURCE, 'source-layer': 'landcover', paint: { 'fill-color': TOWN[theme].ground, 'fill-opacity': opacity } } as LayerSpecification,
     feather('feather_town', TOWN_GROUND_SOURCE, 'landcover', true, TOWN[theme].ground),
+    // The blocks of a town, grown across the streets between them.
+    { id: 'town_streets', type: 'line', source: 'protomaps', 'source-layer': 'landuse', minzoom: TOWN_MINZOOM, filter: ['in', ['get', 'kind'], ['literal', STREET_KINDS]], layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN[theme].ground, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 10, STREETS_M / 50, 20, (STREETS_M / 50) * 1024] } } as LayerSpecification,
+    // Downtown, many blocks are mapped by their buildings alone: the ground around those is town too.
+    { id: 'town_yards', type: 'line', source: 'protomaps', 'source-layer': 'buildings', minzoom: 13, layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN[theme].ground, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 13, (YARDS_M / 50) * 8, 20, (YARDS_M / 50) * 1024] } } as LayerSpecification,
     { ...fill('terrain_urban', ['urban']), paint: { 'fill-color': townExpression(theme, false) as never, 'fill-opacity': opacity } } as LayerSpecification,
     { id: 'town_land', type: 'fill', source: TOWN_SOURCE, 'source-layer': 'landuse', minzoom: TOWN_MINZOOM, paint: { 'fill-color': townExpression(theme, true) as never, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], TOWN_MINZOOM, 0, TOWN_MINZOOM + 0.5, 1] } } as LayerSpecification,
     treeLayer(L.trees[2], TOWN_SOURCE, 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme));
@@ -227,6 +231,11 @@ const TOWN_GROUND_SOURCE = 'town-ground';
 const TOWN_SOURCE = 'town';
 /** Parks and streets of shops are too small to see further out. */
 const TOWN_MINZOOM = 10;
+/** How far the blocks are grown together, both sides counted (m); a screen pixel is about 50 m at zoom 10 in BC. */
+const STREETS_M = 110;
+const YARDS_M = 70;
+/** The blocks with streets between them. A quarry or a dam stands alone. */
+const STREET_KINDS = ['residential', 'commercial', 'retail', 'industrial', 'school', 'university', 'college', 'hospital', 'construction', 'brownfield', 'pedestrian', 'railway'];
 /**
  * The zones and glaciers are cut into map tiles up to this zoom and enlarged
  * beyond it. Their shapes are simplified to 120-300 m, so deeper pieces add

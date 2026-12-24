@@ -28,6 +28,15 @@ describe('the trails file', () => {
   });
 });
 
+describe('city streets', () => {
+  // Kaden, Dec 24 2026: "cities need to be improved". Find offered Dunsmuir Street as a hike.
+  it('are not offered as hikes, but typing the name finds them', () => {
+    const town = parseTrails({ version: 1, trails: [['Dunsmuir Street', 900, 0, [-123.0, 50.0, -122.99, 50.0]], ['Seaside Greenway', 900, 0, [-123.0, 50.0, -122.99, 50.0]]] });
+    expect(listTrails(town, ask()).map((t) => t.name)).toEqual(['Seaside Greenway']);
+    expect(listTrails(town, ask({ query: 'dunsmuir' })).map((t) => t.name)).toEqual(['Dunsmuir Street']);
+  });
+});
+
 describe('search', () => {
   it('finds names by the start of each word, without accents or case', () => {
     expect(nameMatches('gar lake', 'Garibaldi Lake Trail')).toBe(true);

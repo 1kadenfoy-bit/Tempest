@@ -1,10 +1,9 @@
 // The built-up land and what is in it, as two sources of their own over the
 // base map's pieces (app/map/town-filter.ts says why). The base map reads each
-// piece once for all who ask (app/map/basemap-router.ts), and a piece without
-// town is answered without reading it at all.
+// piece once for all who ask (app/map/basemap-router.ts).
 import type { Basemap } from './basemap-router';
 import { maplibregl } from './maplibre';
-import { LAND_COVER_ZOOM, TOWN_GROUND_PROTOCOL, TOWN_PROTOCOL, builtUp, townLand, townMask, type Outlines } from './town-filter';
+import { LAND_COVER_ZOOM, TOWN_GROUND_PROTOCOL, TOWN_PROTOCOL, builtUp, coverMask, townLand, type Outlines } from './town-filter';
 
 /** Land cover pieces whose outlines are kept: the four a view can touch, and the next ones over. */
 const KEPT = 9;
@@ -38,8 +37,7 @@ export function ensureTownProtocols(basemap: Basemap): void {
   });
   maplibregl.addProtocol(TOWN_PROTOCOL, async (params, abort) => {
     const [z, x, y] = place(params.url);
-    const mask = townMask(await outlinesFor(z, x, y), z, x, y);
-    if (!mask) return { data: new ArrayBuffer(0) };
-    return { data: townLand(await basemap.tile(z, x, y, abort.signal), mask) };
+    const [outlines, data] = await Promise.all([outlinesFor(z, x, y), basemap.tile(z, x, y, abort.signal)]);
+    return { data: townLand(data, coverMask(outlines, z, x, y), z, y) };
   });
 }

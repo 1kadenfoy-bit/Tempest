@@ -107,6 +107,13 @@ export function nameMatches(query: string, name: string): boolean {
   return words.every((w) => have.some((h) => h.startsWith(w)));
 }
 
+/**
+ * City streets with a walking or cycling lane are in the map's data as trails. They are not offered as hikes
+ * (Kaden, Dec 24 2026: "cities need to be improved"); typing the name still finds one.
+ */
+const STREET = /\b(Street|Avenue|Boulevard|Bikeway|Bike Route|Viaduct|Highway|Mall|Crescent|Drive)$/;
+export const isStreet = (t: Pick<TrailEntry, 'name' | 'place'>): boolean => !t.place && STREET.test(t.name);
+
 /** How far the trail's nearest point is from a place, metres. */
 export function distanceTo(t: TrailEntry, p: LngLat): number {
   let best = Infinity;
@@ -137,7 +144,7 @@ export interface ListAsk {
 export function listTrails(all: readonly TrailEntry[], ask: ListAsk, max = 50): TrailEntry[] {
   const typed = fold(ask.query).length > 0;
   const kept = all.filter((t) => {
-    if (typed ? !nameMatches(ask.query, t.name) : !touches(t.bbox, ask.view)) return false;
+    if (typed ? !nameMatches(ask.query, t.name) : isStreet(t) || !touches(t.bbox, ask.view)) return false;
     const trip = tripMetres(t);
     if (trip < ask.length[0] || trip > ask.length[1]) return false;
     if (ask.activity === 'camp' ? !t.camp && t.place !== 'hut' : ask.activity !== 'any' && t.place !== ask.activity) return false;

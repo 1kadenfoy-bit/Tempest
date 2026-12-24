@@ -3,14 +3,17 @@
 //
 // BC's zones are drawn for the whole province, cities included, so Vancouver
 // was forest with streets through it (Kaden, Dec 24 2026: "cities need to be
-// improved"). The base map's world land cover knows the built-up land, in
-// pieces down to zoom 7. It is drawn as town ground over the zones, and what
-// OpenStreetMap maps inside it (parks, woods, fields, shopping streets) is
-// drawn on top. Outside towns nothing changes, so a provincial park is not
-// turned into a lawn.
+// improved"). Two things in the base map know the built-up land: the world
+// land cover, whole but rough (pieces down to zoom 7), and the blocks
+// OpenStreetMap maps (homes, shops, industry), exact but with gaps for the
+// streets. Together they are drawn as town ground over the zones, and what
+// lies inside or right beside them (parks, woods, fields) is drawn on top.
+// Away from towns nothing changes, so a provincial park is not turned into a
+// lawn.
 import { VectorTile, type VectorTileLayer } from '@mapbox/vector-tile';
 import { fromVectorTileJs, type VectorTileFeatureLike } from '@maplibre/vt-pbf';
 import { PbfReader } from 'pbf';
+import { TERRAIN } from './terrain-colours';
 
 /** The land cover's last zoom. */
 export const LAND_COVER_ZOOM = 7;
@@ -53,15 +56,18 @@ export function builtUp(data: ArrayBuffer): { data: ArrayBuffer; outlines: Outli
   return { data: piece('landcover', layer.extent, kept), outlines };
 }
 
+/** A park this close to a block is a town's park (m). */
+const BESIDE_M = 250;
+const EARTH_M = 40_075_017;
+
 /** Cells to a side of a piece's town mask. */
 export const CELLS = 32;
 
-/** Which cells of a piece are town, row by row from its north-west corner; null when none is. */
-export function townMask(outlines: Outlines, z: number, x: number, y: number): Uint8Array | null {
+/** Which cells of a piece the land cover calls town, row by row from its north-west corner. */
+export function coverMask(outlines: Outlines, z: number, x: number, y: number): Uint8Array {
   const pieces = 2 ** (z - LAND_COVER_ZOOM);
   const left = (x % pieces) / pieces, top = (y % pieces) / pieces;
   const mask = new Uint8Array(CELLS * CELLS);
-  let any = false;
   for (let row = 0; row < CELLS; row++) {
     const v = top + (row + 0.5) / CELLS / pieces;
     const crossings: number[] = [];
@@ -71,16 +77,30 @@ export function townMask(outlines: Outlines, z: number, x: number, y: number): U
     }
     for (let col = 0; col < CELLS; col++) {
       const u = left + (col + 0.5) / CELLS / pieces;
-      if (crossings.reduce((n, c) => n + (c > u ? 1 : 0), 0) % 2) { mask[row * CELLS + col] = 1; any = true; }
+      if (crossings.reduce((n, c) => n + (c > u ? 1 : 0), 0) % 2) mask[row * CELLS + col] = 1;
     }
   }
-  return any ? mask : null;
+  return mask;
 }
 
-/** The land use of a piece whose middle is in town. */
-export function townLand(data: ArrayBuffer, mask: Uint8Array): ArrayBuffer {
+/** Marks the cells of a piece's built-up blocks, and those within `reach` cells of one. */
+export function markBlocks(mask: Uint8Array, blocks: Point[][], extent: number, reach: number): void {
+  for (const ring of blocks) {
+    const xs = ring.map((p) => (p.x / extent) * CELLS), ys = ring.map((p) => (p.y / extent) * CELLS);
+    // The box around a block: blocks are small, and a cell too many at a corner is still beside it.
+    const from = (v: number[]) => Math.max(0, Math.floor(Math.min(...v)) - reach), to = (v: number[]) => Math.min(CELLS - 1, Math.floor(Math.max(...v)) + reach);
+    for (let j = from(ys); j <= to(ys); j++) mask.fill(1, j * CELLS + from(xs), Math.max(j * CELLS + from(xs), j * CELLS + to(xs) + 1));
+  }
+}
+
+/** The land use of a piece that is in or beside a town, by where its middle lies; `mask` comes with the land cover's part and gains the blocks'. */
+export function townLand(data: ArrayBuffer, mask: Uint8Array, z: number, y: number): ArrayBuffer {
   const layer = layerOf(data, 'landuse');
   if (!layer) return EMPTY();
+  const metres = EARTH_M / 2 ** z / Math.cosh(Math.PI * (1 - (2 * (y + 0.5)) / 2 ** z)) / CELLS;
+  const blocks = pick(layer, (kind) => TERRAIN.urban.kinds.includes(String(kind))).flatMap((f) => f.loadGeometry().slice(0, 1));
+  markBlocks(mask, blocks, layer.extent, Math.round(BESIDE_M / metres));
+  if (!mask.includes(1)) return EMPTY();
   const cell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor((v / layer.extent) * CELLS)));
   return piece('landuse', layer.extent, pick(layer, (_kind, rings) => {
     const outer = rings[0];
