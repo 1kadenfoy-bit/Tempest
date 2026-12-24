@@ -14,6 +14,7 @@
 // without a graphics chip has no time for.
 import type { ExpressionSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { S } from '../state';
+import { mapTheme } from './map-theme';
 import { snowLine } from '../../core/sun/correction';
 import { dayKey } from '../../core/sun/state';
 import type { GridRequest } from '../../core/geo/grid-request';
@@ -75,7 +76,7 @@ class GroundSnow {
     this.map = map;
     map.addLayer({
       id: L.snow, type: 'color-relief', source: 'terrain-dem', minzoom: FROM_ZOOM, layout: { visibility: 'none' },
-      paint: { 'color-relief-color': snowRamp(0, S.settings.theme()), 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, FULL_ZOOM, 1] },
+      paint: { 'color-relief-color': snowRamp(0, mapTheme()), 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, FULL_ZOOM, 1] },
     }, L.cliffs);
     const later = () => { clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.update(), SETTLE_MS); };
     map.on('moveend', later);
@@ -114,7 +115,7 @@ class GroundSnow {
     const map = this.map;
     if (!map?.getLayer(L.snow)) return;
     const on = this.wanted && this.line !== null;
-    if (on) map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(this.line!, S.settings.theme()));
+    if (on) map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(this.line!, mapTheme()));
     map.setLayoutProperty(L.snow, 'visibility', on ? 'visible' : 'none');
     document.body.dataset.snowLine = on ? String(this.line) : '';
   }

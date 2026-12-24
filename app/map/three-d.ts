@@ -16,7 +16,7 @@
 // Dec 24 2026: "there should be less buttons on the main page"): it turns north
 // up, and leans a flat map back in.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { FAR, LEANING } from '../../core/geo/leaning-view';
+import { DRAWN_FAR, LEANING } from '../../core/geo/leaning-view';
 import type { Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
 import { DrapeKeeper, keepDrapes, layerTypes } from './drape-keeper';
@@ -113,15 +113,15 @@ export class LeanKeeper {
 interface Camera { zoom: number; pitch: number; cameraToCenterDistance?: number; overrideNearFarZ?(near: number, far: number): void; clearNearFarZOverride?(): void }
 
 /**
- * Draws the ground as far ahead as the app loads weather for (FAR), so ridge stands behind ridge into the haze. The
+ * Draws the ground far ahead (DRAWN_FAR), so ridge stands behind ridge into the haze. The
  * library ends the ground a little past the middle of the map when a card pushes that middle up the screen, as it
  * counts the horizon from the middle of the whole screen. Its own distance stays wherever this cannot be set.
  */
 function drawFar(next: Camera, height: number): void {
   const middle = next.cameraToCenterDistance;
   if (!middle || !next.overrideNearFarZ || !next.clearNearFarZOverride) return;
-  // The near limit is the library's own; the far one is a little past FAR, for valleys below the middle's height.
-  if (next.pitch >= LEANING && next.zoom >= FLAT_FROM) next.overrideNearFarZ(height / 50, (FAR + 0.5) * middle);
+  // The near limit is the library's own; the far one is a little past DRAWN_FAR, for valleys below the middle's height.
+  if (next.pitch >= LEANING && next.zoom >= FLAT_FROM) next.overrideNearFarZ(height / 50, (DRAWN_FAR + 0.5) * middle);
   else next.clearNearFarZOverride();
 }
 

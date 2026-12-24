@@ -20,6 +20,7 @@ import { S } from '../state';
 import { colorToken, type Theme } from '../theme/tokens';
 import { mix } from './style-mix';
 import { mapWater } from './style';
+import { mapTheme } from './map-theme';
 import { applySky } from './atmosphere';
 import { applyWater } from './water';
 import { castShadows } from './shadows';
@@ -79,8 +80,7 @@ class MapSun {
   update(): void {
     const map = this.map;
     if (!map || !map.getLayer('hillshade')) return;
-    // Pages without the app's settings (the effects and phone test pages) use the dark theme.
-    const theme: Theme = S.settings?.theme() ?? 'dark';
+    const theme: Theme = mapTheme();
     const satellite = map.getLayer(SATELLITE_LAYER) && map.getLayoutProperty(SATELLITE_LAYER, 'visibility') === 'visible' ? SATELLITE_LAYER : null;
     const c = map.getCenter();
     const { azimuth, altitude } = sunPosition(this.time(), c.lat, c.lng);

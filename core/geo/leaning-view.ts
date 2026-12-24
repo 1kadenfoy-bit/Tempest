@@ -50,7 +50,13 @@ export function cameraOf(map: MapView): LeaningCamera {
  * that many times smaller, a strip of a few points under the horizon and mostly haze. Past it, each point of screen
  * would ask for kilometres of weather.
  */
-export const FAR = 2;
+export const FAR = 2.5;
+/**
+ * How far ahead the ground itself is drawn (Kaden, Dec 24 2026: "Can we make the map have a longer view? Like see
+ * farther?"). Far ground comes in a few coarse pieces, so twice the distance is two pieces more; the weather's detail
+ * is shared out over all the ground it is read for, so it stops at FAR, where the haze has taken most of its colour.
+ */
+export const DRAWN_FAR = 4;
 /** From this lean the horizon can come on screen; under it the map library's own answers hold. */
 export const LEANING = 45;
 const RAD = Math.PI / 180;

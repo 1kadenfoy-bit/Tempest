@@ -13,6 +13,7 @@ import { groundSnow } from './snow';
 import { viewOf, type Spot } from '../../core/geo/route-view';
 import { refreshBloom, setupBloom } from './bloom';
 import { showShape, startDrawing } from './draw-shape';
+import { mapTheme } from './map-theme';
 import { applyBaseTheme, topoStyle } from './style';
 import { setMapLayer } from './map-layer';
 import { applyTerrainTheme } from './terrain';
@@ -44,7 +45,7 @@ export function createMap(): MapLibreMap {
   const map = new maplibregl.Map({
   container: 'map',
   // MapLibre's globe (app/map/globe.ts; ?flat for the flat map).
-  style: { ...topoStyle(S.basemap.source, S.settings.theme()), ...globeProjection() },
+  style: { ...topoStyle(S.basemap.source, mapTheme()), ...globeProjection() },
   center: S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
   zoom: startZoom(),
   pitch: threeDHere() ? leanAt(startZoom()) : 0,

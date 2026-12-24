@@ -44,6 +44,7 @@ import { steadyLinesFor } from './steady-lines';
 import { features } from '../shell/feature-switches';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
 import { colorToken, type Theme } from '../theme/tokens';
+import { mapTheme } from '../map/map-theme';
 import { hideRadar, showRadarFrame } from '../radar/frames';
 import { maskAt, nodePlan, regionBoxes, type NodeAsk, type SourceMask } from '../../core/sources/plan';
 import { areaOf, setShownPlan, sideLabel, viewPlan, type PlanSource, type ViewPlan } from './source-plan';
@@ -945,7 +946,7 @@ export function recolourFills(t: Theme): void {
 }
 
 export function addFreezingLineLayers(beforeId?: string) {
-  const c = linePaint(S.settings.theme());
+  const c = linePaint(mapTheme());
   // The snow line is solid, the freezing line dashed, so two lines in view stay apart.
   for (const [id, dash] of [['freezing-line', [3, 2.5]], ['snow-line', [1, 0]]] as const) {
     S.map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -957,7 +958,7 @@ export function addFreezingLineLayers(beforeId?: string) {
     });
   }
   // The labelled border where the source changes (Dec 5), over the weather, under the map's labels.
-  addBorderLayers(S.map, S.settings.theme(), beforeId);
+  addBorderLayers(S.map, mapTheme(), beforeId);
   // A tap on a line button redraws at once (the switches only remember on or off).
   features.onChange((id) => { if (id === 'freezingLine' || id === 'snowLine') void updateLines(); });
 }
