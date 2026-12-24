@@ -41,7 +41,7 @@ function dayRow(label: string, value: string, colour: string | null): HTMLElemen
   return r;
 }
 
-const cm = (x: number) => (x >= 0.5 ? formatCm(x) : 'None');
+const cm = (x: number) => formatCm(x >= 0.5 ? x : 0);
 const snowColour = (x: number) => (x >= 0.5 ? precipColour('snow', Math.max(0.3, x / 6)) : null);
 
 function dayCard(v: TripView, d: DayView, calls: PageCalls): HTMLElement {
@@ -56,7 +56,7 @@ function dayCard(v: TripView, d: DayView, calls: PageCalls): HTMLElement {
     smallMountain(v, d.start),
     dayRow('Feels like', formatDegrees(w.at.feels, false), tempColour(w.at.feels)),
     dayRow('Wind', formatSpeed(w.at.wind), windColour(w.at.wind)),
-    wet ? dayRow('Rain', w.rainMm >= 0.5 ? formatMm(w.rainMm) : 'None', w.rainMm >= 0.5 ? precipColour('rain', Math.max(0.3, w.rainMm / 6)) : null)
+    wet ? dayRow('Rain', formatMm(w.rainMm >= 0.5 ? w.rainMm : 0), w.rainMm >= 0.5 ? precipColour('rain', Math.max(0.3, w.rainMm / 6)) : null)
       : dayRow('New snow', cm(w.newSnowCm), snowColour(w.newSnowCm)),
     ...(w.at.inCloud === null ? [] : [dayRow('High up', w.at.inCloud ? 'In cloud' : 'Clear', cloudColour(w.at.inCloud))]),
     ...(v.rated ? [dayRow('Avalanche', d.danger?.words ?? 'Not rated yet', d.danger?.colour ?? null)] : []),
@@ -83,7 +83,7 @@ function cellsFor(v: TripView, look: DayLook, i: number, at: AtPoint | null, ste
     cell('Feels like', formatDegrees(at.feels, false), '', tempColour(at.feels)),
     cell(`Wind, ${compass(at.dir)}`, formatSpeed(at.wind, false), unitLabel('speed'), windColour(at.wind)),
   ];
-  if (look === 'precipitation') out.push(falling ? cell(f.share > 0.5 ? 'Snowing' : 'Raining', f.share > 0.5 ? formatCm(f.snowCm) : formatMm(f.rainMm), '', precipColour(f.type, f.mm / Math.max(1, s.stepHours))) : cell('Falling', 'Dry', '', null));
+  if (look === 'precipitation') out.push(falling ? cell(f.share > 0.5 ? 'Snowing' : 'Raining', f.share > 0.5 ? formatCm(f.snowCm) : formatMm(f.rainMm), '', precipColour(f.type, f.mm / Math.max(1, s.stepHours))) : cell('Rain', formatMm(0), '', null));
   else if (at.inCloud !== null) out.push(at.inCloud ? cell('Cloud', 'In it', '', cloudColour(true)) : cell('Cloud base', at.cloudBase === null ? 'None' : formatElevationNumber(at.cloudBase), at.cloudBase === null ? '' : unitLabel('elevation'), cloudColour(false)));
   out.push(slope);
   return out;
@@ -147,9 +147,16 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   // Your day.
   const looks = LOOKS.filter(([id]) => (id === 'avalanche' ? chosen?.danger : id === 'slope' || v.weather));
   let look = looks.some(([id]) => id === wanted) ? wanted : v.weather ? 'temperature' : 'slope';
-  const chips = el('div', 'look-chips');
-  chips.setAttribute('role', 'radiogroup');
-  chips.setAttribute('aria-label', 'Colour the mountain by');
+  // What colours the mountain, in the phone's own menu (Kaden, Dec 24 2026: "a drop down menu instead of a swipe to the side").
+  const menu = el('label', 'look-menu');
+  const picked = el('span', 'look-menu-now');
+  const list = el('select');
+  list.setAttribute('aria-label', 'Colour the mountain by');
+  for (const [id, words] of looks) list.append(Object.assign(el('option', '', words), { value: id }));
+  list.addEventListener('change', () => { look = wanted = list.value as DayLook; colour(); follow(); });
+  const down = el('span', 'look-menu-down');
+  down.innerHTML = icons.chevron;
+  menu.append(picked, down, list);
   const legend = el('div', 'legend day-legend');
   const cells = el('div', 'stats day-cells');
   const aside = el('span', 'trip-part-aside route-readout');
@@ -167,14 +174,10 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   };
   const chart = dayChart(v, (h, done) => { dot = h; follow(); calls.dot(h, done); });
   const colour = () => {
-    chips.replaceChildren(...looks.map(([id, words, icon]) => {
-      const b = button('look-chip', '', () => { look = wanted = id; colour(); follow(); });
-      b.innerHTML = icons[icon];
-      b.append(el('span', '', words));
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(id === look));
-      return b;
-    }));
+    const [, words, icon] = looks.find(([id]) => id === look)!;
+    picked.innerHTML = icons[icon];
+    picked.append(el('span', '', words));
+    list.value = look;
     legend.replaceChildren(...chartLegend(v, look).map(([c, words]) => {
       const k = el('span', 'legend-item');
       const sw = el('i', 'swatch');
@@ -262,7 +265,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   const heights = r.refining ? 'Reading the finest heights for this route…' : r.ground ? groundText(r.ground) : 'From the map’s own terrain. The finest heights need a connection.';
   routeCard.append(change, el('h3', 'group-title', 'Stops to show'), toggles, el('h3', 'group-title', 'Heights'), el('p', 'route-note route-ground', heights));
 
-  const day = section('Your day', '', chips, chartCard, leave, pace);
+  const day = section('Your day', '', menu, chartCard, leave, pace);
   day.querySelector('.trip-part-head')!.append(aside);
   more.replaceChildren(
     ...(v.waiting ? [el('p', 'route-hint trip-waiting', v.waiting)] : []),

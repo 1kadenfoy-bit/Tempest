@@ -9,10 +9,11 @@ import { freezingAt } from '../../core/temperature/profile';
 import { grades } from '../../core/routes/route';
 import { fallAt, stepAt, tempAt, windAt } from '../../core/routes/weather';
 import { sampleAt } from '../../core/routes/day';
-import { formatClock, formatDegrees, formatHourOfDay, formatSpeed } from '../../core/units/format';
+import { formatClock, formatDegrees, formatElevation, formatHourOfDay, formatSpeed } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import tokens from '../../design/tokens.json';
 import { canvasBox, canvasFont, css, el } from '../shell/dom';
+import { smoothLine, type Point } from '../shell/smooth';
 import { SLOPE_FROM, SLOPE_STOPS, slopeColour, themeNow } from './slope';
 import type { TripView } from './views';
 
@@ -150,24 +151,28 @@ export function dayChart(v: TripView, move: (hours: number, done: boolean) => vo
     } else g.drawImage(inside(w), 0, TOP, w, BASE - TOP);
     g.restore();
 
-    // The freezing level, where it crosses the mountain's heights.
+    // The freezing level, where it crosses the mountain's heights; its name goes on last, over everything.
+    let freezing: (Point & { z: number })[] = [];
     const s = v.weather?.series;
     if (look === 'temperature' && s) {
       g.setLineDash([3, 4]);
       g.lineWidth = 1.5;
       g.strokeStyle = css('--ink-2');
-      g.beginPath();
-      let on = false;
+      const level: (Point & { z: number })[] = [];
       for (let i = 0; i < s.times.length; i++) {
-        const t = s.times[i]!.getTime();
-        if (t < from - 6 * HOUR || t > to + 6 * HOUR) continue;
-        const z = freezingAt(s, i), zy = z === null ? NaN : y(z);
-        if (!(zy > TOP && zy < BASE)) { on = false; continue; }
-        if (on) g.lineTo(x(t), zy); else g.moveTo(x(t), zy);
-        on = true;
+        const t = s.times[i]!.getTime(), z = freezingAt(s, i);
+        if (t >= from - 6 * HOUR && t <= to + 6 * HOUR && z !== null) level.push({ x: x(t), y: y(z), z });
       }
+      g.save();
+      g.beginPath();
+      g.rect(0, TOP, w, BASE - TOP);
+      g.clip();
+      g.beginPath();
+      smoothLine(g, level);
       g.stroke();
+      g.restore();
       g.setLineDash([]);
+      freezing = level;
     }
 
     // The way walked by the dot's time, and the way still to go.
@@ -182,6 +187,21 @@ export function dayChart(v: TripView, move: (hours: number, done: boolean) => vo
       part.forEach((i, k) => (k || part[0]! >= now ? g.lineTo(px(i), py(i)) : g.moveTo(px(i), py(i))));
       if (part.length && part.at(-1)! <= now) g.lineTo(dx, dy);
       g.stroke();
+    }
+
+    // What the dashed line is, at the side of the chart the walk is furthest below.
+    const named = freezing.filter((p) => p.x > 8 && p.x < w - 8 && p.y > TOP + 4 && p.y < BASE - 6);
+    const end = [named[0], named.at(-1)].reduce((a, b) => (a && b && Math.abs(b.x - dx) > Math.abs(a.x - dx) ? b : a));
+    if (end) {
+      const left = end.x < w / 2, above = end.y > TOP + 22;
+      g.font = canvasFont(600, 12, 'body');
+      g.textAlign = left ? 'left' : 'right';
+      g.lineWidth = 3;
+      g.strokeStyle = css('--card');
+      g.fillStyle = css('--ink-2');
+      const words = `Freezing level ${formatElevation(Math.round(end.z / 50) * 50)}`, at = [left ? 10 : w - 10, end.y + (above ? -7 : 16)] as const;
+      g.strokeText(words, ...at);
+      g.fillText(words, ...at);
     }
 
     // The hours.

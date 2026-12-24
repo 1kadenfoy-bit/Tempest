@@ -235,7 +235,7 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
   });
   const top = Math.max(...bars.map((b) => b.amount));
   return {
-    value: top <= 0 ? 'Dry along the route' : snowFrom !== null ? `snow above ${formatElevation(Math.round(snowFrom / 50) * 50)}` : 'rain',
+    value: top <= 0 ? formatMm(0) : snowFrom !== null ? `snow above ${formatElevation(Math.round(snowFrom / 50) * 50)}` : 'rain',
     bars,
     caption: 'What falls in the 3 h around you · snow cm, rain mm',
   };

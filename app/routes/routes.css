@@ -118,10 +118,10 @@ body[data-page='trip'] .sheet[data-state='up'] :is(.route-head, .route-stats) { 
 .trip-part-title { margin: 0; font: 700 21px var(--font-display); line-height: 26px; letter-spacing: -0.015em; }
 .trip-part-aside { font: var(--type-secondary); color: var(--ink-3); white-space: nowrap; }
 
-.day-cards, .look-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--screen-edge)); padding: 4px var(--screen-edge); scrollbar-width: none; touch-action: pan-x; }
+.day-cards { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--screen-edge)); padding: 4px var(--screen-edge); scrollbar-width: none; touch-action: pan-x; }
 /* Card down, a finger going up or down on them moves the card; pulled up, it scrolls the page. */
-.sheet[data-state='up'] :is(.day-cards, .look-chips) { touch-action: pan-x pan-y; }
-.day-cards::-webkit-scrollbar, .look-chips::-webkit-scrollbar { display: none; }
+.sheet[data-state='up'] .day-cards { touch-action: pan-x pan-y; }
+.day-cards::-webkit-scrollbar { display: none; }
 .day-card { flex: 0 0 112px; padding: 12px; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .day-card[aria-pressed='true'] { box-shadow: 0 0 0 2.5px var(--ink), var(--shadow-card); }
 .day-name { font: 700 17px var(--font-display); line-height: 20px; }
@@ -132,9 +132,13 @@ body[data-page='trip'] .sheet[data-state='up'] :is(.route-head, .route-stats) { 
 .day-value { display: flex; align-items: center; gap: 6px; font: 700 15px var(--font-number); line-height: 20px; }
 .swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 4px; background: var(--fill-control); }
 
-.look-chip { flex: 0 0 auto; height: 44px; padding: 0 16px 0 12px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 7px; font: 600 15px var(--font-body); white-space: nowrap; }
-.look-chip svg { width: 20px; height: 20px; }
-.look-chip[aria-checked='true'] { background: var(--ink); color: var(--on-ink); }
+.look-menu { position: relative; align-self: flex-start; height: 44px; padding: 0 12px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 6px; font: 600 15px var(--font-body); white-space: nowrap; }
+.look-menu-now, .look-menu-down { display: flex; align-items: center; gap: 7px; }
+.look-menu svg { width: 20px; height: 20px; }
+.look-menu-down svg { width: 16px; height: 16px; color: var(--ink-3); }
+/* The phone's own menu opens from a tap anywhere on the pill. 16 px keeps Safari from zooming in on it. */
+.look-menu select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.look-menu:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .day-card-chart { padding: 0 0 16px; overflow: hidden; }
 .day-chart { touch-action: pan-y; cursor: ew-resize; }
 .day-canvas { display: block; width: 100%; }

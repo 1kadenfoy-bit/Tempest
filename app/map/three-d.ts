@@ -22,6 +22,7 @@ import { icons } from '../shell/icons';
 import { DrapeKeeper, keepDrapes, layerTypes } from './drape-keeper';
 import { TERRAIN_3D_SOURCE } from './terrain';
 import { FLAT_FROM } from './globe';
+import { addWindowImages, wallPattern } from './windows';
 
 export interface ThreeDState { terrain: boolean; buildings: boolean }
 
@@ -55,6 +56,12 @@ const raised = (metres: unknown) => ['interpolate', ['linear'], ['zoom'], ...HEI
 /** Footprints the source gives no height: about two storeys. */
 const DEFAULT_HEIGHT_M = 6;
 const BUILDINGS_LAYER = 'buildings-3d';
+/** From this zoom the walls have windows (app/map/windows.ts) and the roofs are a layer of their own over them. */
+const WINDOWS_FROM = 15;
+const WALLS_LAYER = 'buildings-walls';
+const ROOFS_LAYER = 'buildings-roofs';
+const HEIGHT = ['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M];
+const BASE = ['coalesce', ['get', 'min_height'], 0];
 
 /** The names browsers give a graphics driver that is really the processor. */
 const NO_CHIP = /swiftshader|llvmpipe|softpipe|software|basic render/i;
@@ -192,21 +199,22 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
       const layers = map.getStyle().layers;
       const lastLine = layers.map((l) => l.type).lastIndexOf('line');
       const firstLabel = layers.slice(lastLine + 1).find((l) => l.type === 'symbol')?.id;
+      addWindowImages(map);
+      const shape = { type: 'fill-extrusion', source: 'protomaps', 'source-layer': 'buildings' } as const;
       map.addLayer({
-        id: BUILDINGS_LAYER,
-        type: 'fill-extrusion',
-        source: 'protomaps',
-        'source-layer': 'buildings',
-        minzoom: BUILDINGS_MINZOOM,
-        paint: {
-          'fill-extrusion-color': buildingColour(theme()),
-          'fill-extrusion-height': raised(['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M]),
-          'fill-extrusion-base': raised(['coalesce', ['get', 'min_height'], 0]),
-          'fill-extrusion-opacity': 1,
-        },
+        ...shape, id: BUILDINGS_LAYER, minzoom: BUILDINGS_MINZOOM, maxzoom: WINDOWS_FROM,
+        paint: { 'fill-extrusion-color': buildingColour(theme()), 'fill-extrusion-height': raised(HEIGHT), 'fill-extrusion-base': raised(BASE), 'fill-extrusion-opacity': 1 },
+      }, firstLabel);
+      map.addLayer({
+        ...shape, id: WALLS_LAYER, minzoom: WINDOWS_FROM,
+        paint: { 'fill-extrusion-pattern': wallPattern(HEIGHT, theme()), 'fill-extrusion-height': HEIGHT as never, 'fill-extrusion-base': BASE as never },
+      }, firstLabel);
+      map.addLayer({
+        ...shape, id: ROOFS_LAYER, minzoom: WINDOWS_FROM,
+        paint: { 'fill-extrusion-color': buildingColour(theme()), 'fill-extrusion-height': HEIGHT as never, 'fill-extrusion-base': HEIGHT as never },
       }, firstLabel);
     }
-    if (map.getLayer(BUILDINGS_LAYER)) map.setLayoutProperty(BUILDINGS_LAYER, 'visibility', on ? 'visible' : 'none');
+    for (const id of [BUILDINGS_LAYER, WALLS_LAYER, ROOFS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   };
 
   return {
@@ -235,7 +243,8 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
     on: () => state.terrain,
     /** Recolour the raised buildings for a theme. */
     applyTheme(t: Theme) {
-      if (map.getLayer(BUILDINGS_LAYER)) map.setPaintProperty(BUILDINGS_LAYER, 'fill-extrusion-color', buildingColour(t));
+      for (const id of [BUILDINGS_LAYER, ROOFS_LAYER]) if (map.getLayer(id)) map.setPaintProperty(id, 'fill-extrusion-color', buildingColour(t));
+      if (map.getLayer(WALLS_LAYER)) map.setPaintProperty(WALLS_LAYER, 'fill-extrusion-pattern', wallPattern(HEIGHT, t));
     },
   };
 }
