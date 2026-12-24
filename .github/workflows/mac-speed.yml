@@ -1,6 +1,9 @@
 name: Mac speed
 
-# Which graphics a browser gets on GitHub's free Apple silicon Mac.
+# The app's own speed test (?perf) on GitHub's free Apple silicon Mac (M1),
+# tools/mac-speed/. "dec11" is the version Kaden's iPhone 12 was measured with
+# on Dec 11 (docs/reports/performance/data), so the Mac can be held against
+# the phone.
 on:
   push:
     branches: [claude/project-thread-rkpozg]
@@ -10,13 +13,18 @@ permissions:
   contents: read
 
 jobs:
-  probe:
-    runs-on: ${{ matrix.os }}
+  speed:
+    name: ${{ matrix.label }}
+    runs-on: macos-26
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        include:
+          - { label: dec11-webkit, on: webkit, path: /Tempest/, commit: 3daf11b93ffd7b18e353b3a33ea43d72be864698 }
+          - { label: main-webkit, on: webkit, path: /Tempest/ }
+          - { label: newlook-webkit, on: webkit, path: /Tempest/preview/project-thread-10h4ib/ }
+          - { label: newlook-chromium, on: chromium, path: /Tempest/preview/project-thread-10h4ib/ }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,13 +33,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; system_profiler SPDisplaysDataType
       - run: npm ci
-      - run: npx playwright install chromium webkit
-      - run: node tools/mac-speed/probe.mjs
+      - run: npx playwright install ${{ matrix.on }}
+      - uses: actions/checkout@v7
+        if: matrix.commit
+        with:
+          ref: ${{ matrix.commit }}
+          path: old
+          persist-credentials: false
+      - if: matrix.commit
+        working-directory: old
+        run: npm ci && BASE_PATH=/Tempest/ npx vite build
+      - run: node tools/mac-speed/run.mjs --on=${{ matrix.on }} --label=${{ matrix.label }} --path=${{ matrix.path }} ${{ matrix.commit && '--dist=old/dist' || '' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: probe-${{ matrix.os }}
+          name: ${{ matrix.label }}
           path: mac-speed-out/
-          if-no-files-found: ignore
