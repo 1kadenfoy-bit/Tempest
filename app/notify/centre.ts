@@ -77,13 +77,12 @@ function body(): HTMLElement {
   return wrap;
 }
 
-/** Open the Notification Centre from a button; `shape` is what the window grows from when that is bigger. */
-export function openNotices(origin: HTMLElement, shape?: HTMLElement): void {
+/** Open the Notification Centre from a button. */
+function openNotices(origin: HTMLElement): void {
   const b = body();
   markAllRead();
   openPanel({
     origin,
-    ...(shape ? { shape } : {}),
     title: 'Notification Centre',
     caption: 'Weather alerts, then the app’s own',
     body: b,

@@ -7,8 +7,8 @@ the old wording moves to "Changed".
 
 ## Top bar
 
-1. (Nov 20, changed Dec 23 and 24) The warning icon is the **Notification Centre**. A warning in force stands on the map itself, under the layer pill, **in words**: a warning icon, what is warned of and how many more ("Snowfall warning +1"). A bell is there while a notice is unread. **Alerts and notices** is also a row in Settings, not in the Layers window.
-2. (Nov 20, changed Dec 23 and 24) The **layer pill** at the top names the layer it is on. Below the name: how old the data is, and when the next update should arrive. The run number is dropped. Layers we can refresh whenever show when the next refresh will happen. A tap opens the Layers window; a **sideways swipe** goes to the next layer or the one before. The **colour bar is in the pill**, small, with its lowest and highest value.
+1. (Nov 20, changed Dec 23 and 24) The **Notification Centre** is the round button **at the left of the layer pill**, always there on the Map tab: a bell, or a warning triangle with a count while weather alerts are in force at the pin. A dot says a notice of the app's own is unread.
+2. (Nov 20, changed Dec 23 and 24) The **layer pill** at the top names the layer it is on. Below the name: how old the data is, and when the next update should arrive. The run number is dropped. Layers we can refresh whenever show when the next refresh will happen. A tap opens the Layers window; a **sideways swipe** goes to the next layer or the one before. The colours of the layer are not in the pill: they are on the card (rule 79).
 3. (Nov 20, changed Dec 23 and 24) The **source button** is on the card beside the bar sizes, always shown, even with only one source. It lists the sources that can be used for the layer. On the pin's forecast it **names the source in use** ("HRDPS"), with Auto too.
 4. (Nov 20, widened Nov 21 and Dec 3) The source list **always has Auto** as its first choice, even for layers with one source today. Auto works three ways: (1) it picks the best model for each time (high resolution first, lower resolution once the high resolution ones stop predicting); (2) it picks the best model for the area being looked at, anywhere in the world (docs/tasks/globe.md); (3) it uses every source that has good data for the area, so two avalanche forecasts that cover different regions would both show.
 5. (Nov 20) Where it makes sense to combine sources, the list lets him choose one, neither or both (for example a Canadian and an American avalanche source).
@@ -18,7 +18,7 @@ the old wording moves to "Changed".
 
 ## Map buttons
 
-8. (Nov 20, changed Dec 23 and 24) **Search** is the round button beside the Map, Find and Trips bar. **Map options** is a row in the Layers window on the Map tab, and a round button on Find, on a trip and while drawing; it opens a panel with **On the map** (toggle tiles: Trails, huts and campsites; Peaks; Contour lines; Small roads; Ski resorts; Park boundaries; Regional boundaries; Municipal boundaries; Weather stations; Rain/snow line; Freezing line) and **Light, buildings and clouds** (rule 27). There is no 2D | 3D switch: the map is always in 3D (Maps rule 1). **Ground** (Terrain | Satellite) is there only on Find and Trips, where no weather covers the map (rule 26).
+8. (Nov 20, changed Dec 23 and 24) **Search** is the round button **at the right of the layer pill** (and of Find's own pill). **Map options** is the round button **above the locate button**; it opens a panel with **On the map** (toggle tiles: Trails, huts and campsites; Peaks; Contour lines; Small roads; Ski resorts; Park boundaries; Regional boundaries; Municipal boundaries; Weather stations; Rain/snow line; Freezing line) and **Light, buildings and clouds** (rule 27). There is no 2D | 3D switch: the map is always in 3D (Maps rule 1). **Ground** (Terrain | Satellite) is there only on Find and Trips, where no weather covers the map (rule 26).
 8a. (Nov 20, changed Dec 23) A **Sync map day/night time** toggle: the map's sun and shadows follow the time scrubber. It works on Terrain and on Satellite. The panel remembers its choices. Nothing in the panel appears or disappears when a button is pressed.
 
 ## Pin
@@ -64,7 +64,7 @@ the old wording moves to "Changed".
 
 24. (Nov 22) While tracing the area, **two fingers move and zoom the map**; one finger draws.
 25. (Nov 22) The Save for offline card **starts partly up from the bottom**, like the weather card (not all the way down): it shows the title, the area and map size, the time strip, and a **Save data button at the bottom**. The button is there once the area is drawn and layers chosen. **Redraw removes the current tracing**.
-26. (Nov 22, changed Dec 23) Ground has **Terrain and Satellite**, on Find and Trips only (no weather layer shows the picture). The **phone tests button and feature are gone**.
+26. (Nov 22, changed Dec 23 and 24) Ground has **Terrain and Satellite**, on Find, Trips and the plain Map layer only (no weather layer shows the picture). The **phone tests button and feature are gone**.
 27. (Nov 22, changed Dec 22) The map options have a section for light, buildings and clouds: **Sync map day/night time**, 3D buildings and Clouds (the forecast's clouds, over any layer: Weather rule 21). The wind streaks have no button: they come with the Wind layer (Effects rule 6).
 28. (Nov 22) The settings window's buttons have **icons**.
 
@@ -106,7 +106,7 @@ From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), bu
 
 49. (Dec 15) **Chart time axes** have a label every 6 hours, and the day with its date at midnight ("Wed 16"). Temperature bars that meet share their boundary hour, so neighbouring bars overlap rather than float apart. The freezing line's label sits on top of everything in the height grid.
 50. (Dec 15) **The layer menu**: every tile in its own layer's colours (Routes too), a distinct colour per layer, a simple Sun icon, and a **Summary** tile last. Press-and-hold on the map does nothing now; the summary window is gone.
-51. (Dec 15, changed Dec 23) **The Summary layer**: three big numbers at the top (Temperature, Precipitation with the freezing level under it, Wind), then a section per layer drawn by that layer itself (its value and its own bars; Avalanche its danger table). No chart and no map colours of its own: the map in its own colours with the pin.
+51. (Dec 15, changed Dec 24) **The Summary layer is one picture** (Kaden picked the first of five designs): three numbers at the top (temperature, what falls in the next 24 hours, wind), then the sky, temperature, freezing level against the pin's height, rain and snow, wind and the avalanche danger, one under the other on one time line, so an hour is read straight down. The avalanche danger is shown for each height as issued, with who issued it and when. Under the picture: sunrise, sunset, the day's top UV and the AQHI. Dragging sideways on the picture moves the time. Choosing the Summary opens the card; pulled down, it is the three numbers over the map. No map colours of its own.
 52. (Dec 15) **Radar** has its own bars, one per radar frame from ECCC's rate at the pin, no bar-size picker; the now line sits near the right with past frames to its left (radar has no forecast). No "no elevation chart" note.
 53. (Dec 15) **Wind**'s direction is drawn as an arrow icon, never a text arrow.
 54. (Dec 15, changed Dec 24) **Avalanche**: moving the pin or tapping the map never pulls the card up. The danger table shows, card down too, the past three days as issued (from Avalanche Canada's archive, dimmed) before the forecast days. The mountain at the top right is three separate bands with gaps, the rating inside each. Where two forecast regions meet, each region's colour sits on its own side of the line; band edges are smooth.
@@ -141,17 +141,25 @@ From the always-3D mockup (Design canvas, Dec 23 2026) and Kaden's answers the s
 
 Kaden: "comments could apply to multiple parts so make sure when you read the comment you determine every element it applies to."
 
-71. (Dec 24) **As few buttons on the map as possible.** No height slider and no button for the whole region.
+71. (Dec 24) **As few buttons on the map as possible.** No height slider and no button for the whole region. The ones that stay on the main page: notifications, layers and search along the top, map options and locate at the lower right.
 72. (Dec 24) **No "Dry", "None" or "Nothing seen" written over a graph**: a time with nothing has a small bar at zero.
 73. (Dec 24) **Wind arrows have an outline** wherever they are drawn over bars, so they can be read on white.
 74. (Dec 24) **The cloud height graph only slides** as the time moves; its shape and scale stay the same.
 75. (Dec 24) **Lines on graphs of height over time are rounded**, not angular.
 76. (Dec 24) **Few words on a card.** The air quality card says only what is needed.
 77. (Dec 24) **Sun and shade**: the Sun card shows when the pin is in the sun, in partial shade (forest) and in full shade (behind a mountain), through the day. It does not count clouds.
-78. (Dec 24) **Summary** is to be designed again after looking at how weather services, outdoor ones most, sum up a forecast. Five designs are drawn; Kaden picks.
+78. (Dec 24) **Summary**: designed again after looking at how weather services, outdoor ones most, sum up a forecast. Five designs were drawn; Kaden picked "One picture" (rule 51).
+79. (Dec 24) **The colours of the layer are one thin line on the card**, between the big number and its bars, with the lowest and highest value at its ends. A tap opens the full scale. (Kaden: "I don't like the location of the gradient indicator", when it was in the layer pill)
+80. (Dec 24) **A page scrolls every time**, however often and wherever the finger starts. The compass is not over the trip page. (Kaden: "After my first scroll up and down on this page it's really hard to scroll again")
 
 ## Changed
 
+- Rule 1 was: "(Nov 20, changed Dec 23 and 24) The warning icon is the **Notification Centre**. A warning in force stands on the map itself, under the layer pill, **in words**: a warning icon, what is warned of and how many more ("Snowfall warning +1"). A bell is there while a notice is unread. **Alerts and notices** is also a row in Settings, not in the Layers window." for part of Dec 24, 2026 (Kaden: "Move the notification icon back to the left of the layer selection").
+- Rule 8 began: "**Search** is the round button beside the Map, Find and Trips bar. **Map options** is a row in the Layers window on the Map tab, and a round button on Find, on a trip and while drawing" for part of Dec 24, 2026 (Kaden: "Move the search to the right of the layer selection. Add the map selection back (above the locate button)").
+- Rule 2 ended: "The **colour bar is in the pill**, small, with its lowest and highest value." for part of Dec 24, 2026 (Kaden did not like it there; rule 79).
+- Rule 51 was: "(Dec 15, changed Dec 23) **The Summary layer**: three big numbers at the top (Temperature, Precipitation with the freezing level under it, Wind), then a section per layer drawn by that layer itself (its value and its own bars; Avalanche its danger table). No chart and no map colours of its own: the map in its own colours with the pin." until Dec 24, 2026 (Kaden picked one picture for all of it).
+- Rule 78 was: "(Dec 24) **Summary** is to be designed again after looking at how weather services, outdoor ones most, sum up a forecast. Five designs are drawn; Kaden picks." until later on Dec 24, 2026.
+- Rule 26 was: "(Nov 22, changed Dec 23) Ground has **Terrain and Satellite**, on Find and Trips only (no weather layer shows the picture). The **phone tests button and feature are gone**." until Dec 24, 2026 (the plain Map layer has no weather either).
 - Rule 1 was: "(Nov 20, changed Dec 23) The warning icon is the **Notification Centre**. It is on the map, under the layer pill, only when there is something to tell: a warning icon with a count while a warning is in force, a bell while a notice is unread. **Alerts and notices** is always a row in the Layers window." until Dec 24, 2026 (Kaden: alerts belong on the main page, not in the Layers window).
 - Rule 2 was: "(Nov 20, changed Dec 23) The **layer pill** at the top names the layer it is on. Below the name: how old the data is, and when the next update should arrive. The run number is dropped. Layers we can refresh whenever show when the next refresh will happen. A tap opens the Layers window; a **sideways swipe** goes to the next layer or the one before." until Dec 24, 2026 (Kaden: the colour bar on the map takes space; move it or make it much less visible).
 - Rule 3 was: "(Nov 20, changed Dec 23) The **source button** (the model, "Auto") is on the card beside the bar sizes, always shown, even with only one source. It lists the sources that can be used for the layer." until Dec 24, 2026 (Kaden: the pin's forecast should say which source it uses).

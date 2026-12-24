@@ -402,8 +402,8 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
     /** The time line's cursor time moved without a fill update (the readout reads it). */
     setCursor(t: Date | null) { cursor = t; setAirState({ cursor: t }); },
     pinMoved() { if (active) { void loadPin(); void loadAqhi(); } },
-    /** The forecast summary shows this layer's strip while another layer is on the map: load the pin's values anyway. */
-    async forSummary() { await loadTimes(); await loadPin(); },
+    /** The Summary shows the AQHI and no smoke values, which are a question to ECCC for each hour. */
+    forSummary: () => loadAqhi(),
     tapped: (point: { x: number; y: number }) => fires.tapped(point),
     recolour: (t: Theme) => fires.recolour(t),
     /** A setting or the source changed: the hours, the fill and the pin follow. */

@@ -1,11 +1,10 @@
 // Area: interface
 import { expect, pickLayer, test, type Page, reportDir } from './fixtures';
 
-// The Summary layer (Kaden, Dec 15 2026, Rounds 7–9): last in the layer menu,
-// it took the place of press-and-hold and the forecast summary window (whose
-// tests these replace). Three big numbers (temperature, precipitation with the
-// freezing level under it, wind), then a section per layer, each with that
-// layer's own chart; no chart and no map colours of its own.
+// The Summary layer: three big numbers, then one picture of the sky,
+// temperature, freezing level, rain and snow, wind and avalanche danger on one
+// time line (Kaden, Dec 24 2026: the first of five designs). Until then these
+// tests checked a section per layer (Kaden, Dec 15 2026, Rounds 7–9).
 
 // Mt Seymour area, where the v8 screens place "You · 1,180 m". On recorded weather.
 test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 }, permissions: ['geolocation'] });
@@ -22,7 +21,7 @@ async function ready(page: Page) {
   await page.waitForFunction(() => document.body.dataset.idle === 'true');
 }
 
-test('Summary: three big numbers, the wind section in card down, every section in card up', async ({ page }) => {
+test('Summary: opens as one picture; dragging it moves the time; lowered, it is three numbers over the map', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(HOME);
@@ -31,19 +30,48 @@ test('Summary: three big numbers, the wind section in card down, every section i
   await expect(page.locator('body')).toHaveAttribute('data-summary', 'ready', { timeout: 90_000 });
   const trio = page.locator('#hero-trio .trio-cell');
   await expect(trio).toHaveCount(3);
-  await expect(trio.locator('.trio-label')).toHaveText(['Temperature', 'Precipitation', 'Wind']);
+  await expect(trio.locator('.trio-label')).toHaveText(['Temperature', 'Next 24 h', 'Wind']);
   await expect(trio.nth(0).locator('.trio-unit')).toHaveText('°C');
-  await expect(trio.nth(1).locator('.hero-chip')).toContainText(/^Freezing [\d,]+ m$/);
-  // No chart of its own: card down is the wind section.
+
+  // The card is up, with the picture under the numbers.
+  await expect(page.locator('body')).toHaveAttribute('data-sheet', 'up');
   await expect(page.locator('#chart-block')).toBeHidden();
-  await expect(page.locator('#card-peek .layer-section')).toHaveAttribute('data-layer', 'wind');
-  await page.screenshot({ path: `${SHOTS}/01-summary-down.png` });
-  await page.click('#sheet-handle');
+  const picture = page.locator('#card-peek .picture canvas');
+  await expect(picture).toBeVisible();
+  await expect(picture).toHaveAttribute('aria-label', /^Temperature .+, rain and snow .+, wind .+/);
+  // Who issued the avalanche danger, and when.
+  await expect(page.locator('#card-peek .danger-note')).toContainText(/ · issued .+ · valid to /, { timeout: 60_000 });
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
-  const ids = await page.locator('.details .layer-section').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.layer));
-  expect(ids).toEqual(['precipitation', 'sun', 'avalanche', 'air-quality']);
-  await expect(page.locator('#summary-open')).toHaveCount(0);
-  await page.screenshot({ path: `${SHOTS}/02-summary-up.png`, fullPage: true });
+  await expect(page.locator('.details .card-title')).toHaveText(['Sun and air', 'Where it comes from']);
+  // The AQHI as issued, on the card and not past its edge.
+  const aqhi = page.locator('.details .stat', { hasText: 'AQHI' });
+  await expect(aqhi.locator('.stat-value')).toHaveText(/^(\d+\+?|–)$/);
+  expect(await aqhi.locator('.stat-value').evaluate((e) => e.scrollWidth <= e.parentElement!.clientWidth)).toBe(true);
+  await page.screenshot({ path: `${SHOTS}/01-summary-up.png` });
+
+  const time = page.locator('#cursor-time');
+  const before = await time.textContent();
+  await page.evaluate(() => Promise.all(document.querySelector('#sheet')!.getAnimations().map((a) => a.finished)));
+  const box = (await picture.boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + 120);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 220, box.y + 122, { steps: 8 });
+  await page.mouse.up();
+  await expect(time).not.toHaveText(before!);
+
+  // Lowered: the numbers stay, the picture goes, and most of the map shows.
+  await page.click('#sheet-handle');
+  await expect(page.locator('body')).toHaveAttribute('data-sheet', 'collapsed');
+  await expect(trio.nth(2)).toBeVisible();
+  await expect(picture).toBeHidden();
+  await expect.poll(async () => (await page.locator('#sheet').boundingBox())!.y).toBeGreaterThan(844 / 2);
+  await page.screenshot({ path: `${SHOTS}/02-summary-down.png` });
+
+  // The next layer has its own card down, also when the Summary was left with the card up.
+  await page.click('#sheet-handle');
+  await pickLayer(page, 'Wind');
+  await expect(page.locator('body')).toHaveAttribute('data-sheet', 'collapsed');
+  await expect(page.locator('#chart-block')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

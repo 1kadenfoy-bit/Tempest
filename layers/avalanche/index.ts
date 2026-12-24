@@ -191,7 +191,7 @@ function dangerTable(b: NonNullable<ReturnType<typeof bulletinAt>>['bulletin'], 
   const firstForecast = past.length;
   return {
     kind: 'danger-table', title: 'Danger by elevation', meta: 'as issued',
-    days: all.map((x, k) => ({ label: weekdayOf(x.day.date), current: current === null ? k === firstForecast : x.day.date === current, past: x.past, at: dayTime(x.day.date, b.timeZone) })),
+    days: all.map((x, k) => ({ label: weekdayOf(x.day.date), current: current === null ? k === firstForecast : x.day.date === current, past: x.past, at: dayTime(x.day.date, b.timeZone), from: new Date(dayTime(x.day.date, b.timeZone, new Date(0)).getTime() - 12 * 3_600_000) })),
     rows: BANDS.map((k) => ({ band: bandName(b, k), cells: all.map((x) => cell(x.day.ratings[k])) })),
   };
 }
@@ -259,8 +259,7 @@ export function peek(ctx: DetailContext): Card | null {
   const d = dayAt(b, ctx.cursor, pastHere(b));
   const table = dangerTable(b, d.kind === 'day' ? d.day.date : null);
   if (!table || table.kind !== 'danger-table') return null;
-  const older = pastHere(b).length ? ' · tap a day for its bulletin' : '';
-  return { ...table, title: '', meta: undefined, note: `${b.owner} · issued ${formatDateTime(b.issued, b.timeZone)} · valid to ${formatDateTime(b.validUntil, b.timeZone)}${older}` };
+  return { ...table, title: '', meta: undefined, hint: pastHere(b).length ? 'tap a day for its bulletin' : undefined, note: `${b.owner} · issued ${formatDateTime(b.issued, b.timeZone)} · valid to ${formatDateTime(b.validUntil, b.timeZone)}` };
 }
 
 /**

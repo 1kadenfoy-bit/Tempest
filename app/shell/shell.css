@@ -16,7 +16,7 @@
   --topbar-h: 56px;
   --sheet-up-top: calc(var(--topbar-top) + var(--topbar-h) + 16px);
   /* The row of buttons over the card: Map, Find, Trips, search and locate. */
-  --row-h: 48px;
+  --row-h: var(--thumb);
   --row-gap: 10px;
   /* Where the row stands on a page with no card (Trips, Find's list), and the room it takes there. */
   --tabs-bottom: max(calc(var(--safe-bottom) - 12px), 12px);
@@ -24,7 +24,7 @@
   /* What the card adds at its foot, so its last line clears the phone's home bar. */
   --card-foot: max(calc(var(--safe-bottom) - 12px), 0px);
   --handle-h: 20px;
-  --sheet-visible: calc(290px + var(--card-foot));
+  --sheet-visible: calc(308px + var(--card-foot));
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -34,7 +34,7 @@
    hides overflow, which slid the sheet off screen with no way back. */
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { position: fixed; inset: 0; }
-html { background: var(--map-ground); touch-action: manipulation; }
+html { background: var(--map-ground); touch-action: pan-x pan-y; }
 body {
   background: var(--map-ground);
   color: var(--ink);
@@ -59,7 +59,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* ── The top: the layer pill, and round buttons beside it only when there is something to say. ── */
+/* ── The top: notifications, the layer pill and the place search (Kaden, Dec 24 2026). ── */
 .topbar {
   position: fixed; z-index: 3;
   left: var(--screen-edge); right: var(--screen-edge);
@@ -91,27 +91,26 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 body[data-weather='recorded'] #run-age::after { content: ' · recorded'; }
 .run-age[data-preview]::after { content: ' · ' attr(data-preview) ' preview'; }
 
-/* What the map's colours mean (Kaden, Dec 24 2026: the bars "take up space … much more inconspicuous", with "some form
-   of indicator"): a thin strip at the end of the layer pill. A tap opens the whole scale under it. */
+/* What the map's colours mean (Kaden, Dec 24 2026: "much more inconspicuous", with "some form of indicator", and not in
+   the layer pill): one thin line on the card between the value and its bars. A tap opens the whole scale in its place. */
 .scale-strip {
-  flex: 0 0 auto; align-self: stretch; min-width: var(--touch-min); padding: 0 18px 0 8px;
-  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  position: relative; height: 14px; margin: -3px 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
+  font: var(--type-micro); line-height: 14px; color: var(--ink-3); white-space: nowrap;
 }
-.scale-strip:empty { display: none; }
-.scale-strip:empty + *, .topbar-main:has(.scale-strip:empty) .layer-title { padding-right: 18px; }
-.scale-bar { display: block; width: 76px; height: 5px; border-radius: 3px; }
-.scale-strip[data-bars='3'] { gap: 2px; }
-.scale-strip[data-bars='3'] .scale-bar { height: 4px; border-radius: 2px; }
-.scale-ends { display: flex; justify-content: space-between; margin-top: 1px; font: var(--type-micro); line-height: 13px; color: var(--ink-3); white-space: nowrap; }
+.scale-strip::after { content: ''; position: absolute; inset: -8px 0; }
+.scale-strip:empty, .scale-strip[aria-expanded='true'] { display: none; }
+.scale-bars { display: flex; flex-direction: column; gap: 1px; }
+.scale-bar { display: block; height: 5px; border-radius: 3px; }
+.scale-bar:not(:only-child) { height: 3px; border-radius: 2px; }
 
-/* Under the layer pill: weather alerts at the pin, the whole colour scale while it is asked for, and the trip whose line lies under the weather. */
+/* Under the layer pill: the trip whose line lies under the weather. */
 .under-pill {
   position: fixed; z-index: 2; left: var(--screen-edge); top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
   /* Clear of the compass on the right. */
   max-width: calc(100% - 2 * var(--screen-edge) - 56px);
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
 }
-.map-legend { padding: 9px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float); transition: opacity 200ms ease; }
+.map-legend { cursor: pointer; }
 .map-legend:not(:has(.legend-row > :not(:empty))) { display: none; }
 body[data-sheet='up'] .under-pill { opacity: 0; }
 body[data-sheet='up'] .under-pill > * { pointer-events: none; }
@@ -125,13 +124,14 @@ body[data-page='find'] .find-pill { display: flex; padding: 0 18px 0 22px; text-
 body[data-page='find'] #find-view, body[data-page='trip'] #trip-back { display: flex; }
 /* The compass hangs under the pill, only while the map is turned or lies flat. */
 #reset-view { position: absolute; right: 0; top: calc(var(--topbar-h) + 8px); width: 48px; height: 48px; }
-body[data-sheet='up']:not([data-page='trip'], [data-page='trips']) #reset-view { display: none; }
+body[data-sheet='up']:not([data-page='trip'], [data-page='trips']) #reset-view, body[data-page-at-top='true'] #reset-view { display: none; }
 body[data-page='trip'] .topbar, body[data-page='draw'] .topbar { justify-content: space-between; }
 body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) :is(.under-pill, .pin:not(.peak-tag)) { display: none; }
 /* The row stands at the bottom of a tab's own page, and leaves a drawing its locate button alone. */
 body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'][data-sheet] .tabs { opacity: 1; bottom: var(--tabs-bottom); }
 body[data-page='find'][data-sheet='up'] .tabs > *, body[data-page='trips'][data-sheet] .tabs > * { pointer-events: auto; }
-body[data-page='draw'] :is(.tab-bar, #search-button) { display: none; }
+body[data-page='draw'] :is(.tab-bar, #search-button), body[data-page='trip'][data-sheet='up'] #search-button { display: none; }
+body:is([data-page='find'], [data-page='trip'], [data-page='draw']) #alert-badge { display: none; }
 /* Find's list covers the map up to the top of the screen. */
 body[data-page='find'] .sheet-page { top: calc(-1 * var(--sheet-up-top)); border-radius: 0; }
 body[data-page='find'] .sheet-scroll { padding-bottom: calc(var(--tabs-space) + 16px); }
@@ -145,6 +145,8 @@ body:is([data-page='trips'], [data-page='trip']) .sheet-content {
   border-radius: var(--radius-sheet-top) var(--radius-sheet-top) 0 0;
 }
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] { pointer-events: none; }
+/* Scrolled up, the whole page takes the finger; at its top, the map above it does. */
+body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'][data-scrolled='true'] .sheet-scroll { pointer-events: auto; }
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] .sheet-content { background: var(--page); pointer-events: auto; }
 body[data-page='trips'] .sheet-content { padding-bottom: calc(var(--tabs-space) + 16px); }
 body:is([data-page='trips'], [data-page='trip']) .sheet-page, body:is([data-page='trips'], [data-page='trip']) .sheet-handle::after { display: none; }
@@ -164,7 +166,7 @@ body[data-page-at-top='true']:is([data-page='trips'], [data-page='trip'])::after
 .trip-title { display: none; }
 body[data-page='trip'][data-page-at-top='true'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Round buttons on the map, over the row: a layer's own switches (the clouds, the terrain ratings), and the map options on Find and a trip. */
+/* Round buttons on the map, over the row: the map options above the locate button, and a layer's own switches (the clouds, the terrain ratings) beside them. */
 .thumbs {
   position: fixed; z-index: 2;
   right: var(--screen-edge);
@@ -176,8 +178,6 @@ body[data-page='trip'][data-page-at-top='true'] .trip-title { display: block; fl
 }
 .thumbs > * { pointer-events: auto; }
 .thumbs > .thumb { width: var(--row-h); height: var(--row-h); }
-/* On the Map tab the options are in the Layers window. */
-body:not([data-page='find'], [data-page='trip'], [data-page='draw']) #map-layers { display: none; }
 .thumb {
   flex: 0 0 auto; width: var(--thumb); height: var(--thumb); border-radius: 50%;
   background: var(--surface); box-shadow: var(--shadow-float);
@@ -192,7 +192,7 @@ body[data-sheet='up'] .thumbs > * { pointer-events: none; }
 body[data-sheet-dragging] .thumbs { opacity: var(--thumbs-fade, 1); transition: none; }
 body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
 
-/* ── The row over the card: Map, Find, Trips, and the place search and locate beside them. It rides on the card. ── */
+/* ── The row over the card: Map, Find, Trips, and locate at the right. It rides on the card. ── */
 .tabs {
   position: fixed; z-index: 2; left: var(--screen-edge); right: var(--screen-edge);
   bottom: calc(var(--sheet-visible) + var(--row-gap)); height: var(--row-h);
@@ -731,22 +731,15 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
   pointer-events: none;
 }
 
-/* ── Warnings (M9): on the map while something is in force or unread (Kaden, Dec 24 2026: "alerts should go on the main
-   page"), and the Notification Centre. The alert colours are ECCC's own, set per row from the adapter's data. ── */
-.alert-badge {
-  position: relative; max-width: 100%; height: var(--touch-min); padding: 0 16px 0 12px; border-radius: 22px;
-  display: flex; align-items: center; gap: 8px; background: var(--surface); box-shadow: var(--shadow-float);
-  color: var(--ink); font: 600 15px var(--font-body); pointer-events: auto;
-}
-.alert-badge:not([data-unread='true'])[data-count='0'], .alert-badge:not([data-unread='true']):not([data-count]) { display: none; }
-/* A bell for the app's own news, the warning triangle in the warning colour while an alert is in force. */
+/* ── Warnings (M9): the button at the left of the layer pill (Kaden, Dec 24 2026), and the Notification Centre. The alert
+   colours are ECCC's own, set per row from the adapter's data. ── */
+.alert-badge { position: relative; gap: 3px; }
+/* A bell for the app's own news, the warning triangle and a count in the warning colour while alerts are in force. */
 .alert-icon { display: none; }
-.alert-badge[data-count]:not([data-count='0']) :is(.alert-icon, .alert-count) { color: var(--warning); }
+.alert-badge[data-count]:not([data-count='0']) { color: var(--warning); }
 .alert-badge[data-count]:not([data-count='0']) .alert-icon { display: flex; }
 .alert-badge[data-count]:not([data-count='0']) .alert-bell { display: none; }
 .alert-bell { display: flex; }
-.alert-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.alert-words::first-letter { text-transform: uppercase; }
 .alert-count { flex: 0 0 auto; font: 700 14px var(--font-number); }
 .alert-count:empty { display: none; }
 .alert-none { font: var(--type-secondary); color: var(--ink-2); line-height: 20px; padding: 14px 0; }
@@ -1019,13 +1012,8 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-savin
 .card-link { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .card-link-note { font: var(--type-caption); color: var(--ink-3); }
 
-/* The Summary's sections (Kaden, Dec 15 2026, Round 8): each layer's name and value over its own chart. */
-.layer-section { display: flex; flex-direction: column; gap: 8px; }
-.layer-section-title { display: inline-flex; align-items: center; gap: 8px; }
-.layer-section-dot { width: 11px; height: 11px; border-radius: 4px; flex: 0 0 auto; }
-.layer-section-value { font: 700 16px var(--font-number); color: var(--ink); }
-.layer-section-chart { width: 100%; display: block; }
-.layer-section-status { font: var(--type-caption); color: var(--ink-3); padding: 18px 0; text-align: center; }
+/* The Summary's picture shows as the card is pulled up; card down is its three numbers over the map. */
+.sheet:not([data-state='up'], [data-dragging]) .card-peek[data-tall='true'] { visibility: hidden; }
 
 /* Along the route (Kaden, Dec 15 2026, Round 9): scrolls sideways on its own. */
 .along-route { display: flex; flex-direction: column; gap: 8px; }

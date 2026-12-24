@@ -514,6 +514,8 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (key === 'feels') void loadPinSky();
 }
 
+/** The card went up for the Summary, whose picture is card up; it comes down again with the next layer. */
+let raisedForSummary = false;
 /** Show another condition layer (from the layer menu). */
 function setActive(l: LayerSlots) {
   if (l === S.active) return;
@@ -541,6 +543,8 @@ function setActive(l: LayerSlots) {
   void loadPinSky();
   S.scrubber.setStatus('');
   void loadRadarFrames();
+  if (l.combines && S.sheet?.get() === 'collapsed') { raisedForSummary = true; S.sheet.set('up'); }
+  else if (!l.combines && raisedForSummary) { raisedForSummary = false; if (S.sheet?.get() === 'up') S.sheet.set('collapsed'); }
   if (l.combines || l.ownCard) void loadSummarySeries();
 }
 

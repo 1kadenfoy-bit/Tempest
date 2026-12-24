@@ -57,7 +57,8 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   const titles = await d.locator('.card-title').allTextContents();
   // Titles are in sentence case since Dec 23 2026, and the source line and buttons at the end are a card
   // with a title too (Kaden: the always-3D mockup's scheme).
-  expect(titles).toEqual(['Sun and moon in the sky', 'Where it comes from']);
+  // Kaden, Dec 24 2026: a card for when the pin is in sun, partial shade or full shade.
+  expect(titles).toEqual(['Sun or shade here', 'Sun and moon in the sky', 'Where it comes from']);
   // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM (the place's clock).
   const facts = page.locator('#facts .hero-fact');
   await expect(facts.locator('.hero-fact-label')).toHaveText(['Clear sky', 'Sun']);
@@ -71,7 +72,8 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   // Kaden, Dec 13, 2026: the "Higher up and on snow" warning gave way to the corrected UV and its breakdown,
   // which show only with UV (the recorded weather has no GFS files); at night there is no breakdown.
   await expect(d).not.toContainText('PREDICTED UV');
-  await expect(d.locator('.details-footer')).toContainText('Sun and moon: worked out on the phone');
+  // Kaden, Dec 24 2026: the shade is worked out on the phone too, and the line says so.
+  await expect(d.locator('.details-footer')).toContainText('Sun, moon and shade worked out on the phone');
   await page.screenshot({ path: `${SHOTS}/night-details.png` });
   await page.click('#sheet-handle');
 

@@ -57,7 +57,7 @@ async function toggle(page: Page, name: string) {
 
 // The 2D and 3D switch is gone, and the map leans with the zoom (Kaden, Dec 23 2026: the map is always in 3D, like the mockup). This test
 // used to press the switch. On a machine without a graphics chip the map stays flat; `?3d` draws it in 3D there.
-test('always 3D: the map leans, the compass turns it north up, then looks straight down', async ({ page }) => {
+test('always 3D: the map leans, the compass turns it north up, and leans it back from straight down', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -83,14 +83,14 @@ test('always 3D: the map leans, the compass turns it north up, then looks straig
   // limit; it is taken everywhere else.
   if (!process.env.CI) await page.screenshot({ path: 'test-results/screens/3d-terrain.png' });
 
-  // The compass: north up first, then straight down, then leaning again.
+  // The compass turns the map north up and is then gone (Kaden, Dec 24 2026: fewer buttons on the map). Until then it
+  // stayed, and a second press looked straight down. Straight down, it is there to lean the map back.
   const compass = page.locator('#reset-view');
   await expect(compass).toHaveAttribute('aria-label', 'Turn north up');
   await compass.click();
   await page.waitForFunction(() => { const m = (window as unknown as Win).tempestMap; return m.getBearing() === 0 && m.getPitch() > 30; });
-  await expect(compass).toHaveAttribute('aria-label', 'Look straight down');
-  await compass.click();
-  await page.waitForFunction(() => (window as unknown as Win).tempestMap.getPitch() < 1);
+  await expect(compass).toBeHidden();
+  await onMap(page, (m) => m.jumpTo({ pitch: 0 }));
   await expect(compass).toHaveAttribute('aria-label', 'Lean the map back');
   await compass.click();
   await page.waitForFunction(() => (window as unknown as Win).tempestMap.getPitch() > 30);
@@ -122,7 +122,8 @@ test('3D buildings: downtown Vancouver, raised by height', async ({ page }) => {
   expect(await shown()).toBe(true);
   await onMap(page, (m) => m.jumpTo({ center: [-123.1195, 49.2835], zoom: 15.5, pitch: 60, bearing: -30 }));
   await settle(page);
-  const n = await onMap(page, (m) => m.queryRenderedFeatures({ layers: ['buildings-3d'] }).length);
+  // From zoom 15 the walls, which have windows, are a layer of their own (Kaden, Dec 24 2026: more real buildings, with windows).
+  const n = await onMap(page, (m) => m.queryRenderedFeatures({ layers: ['buildings-walls'] }).length);
   expect(n).toBeGreaterThan(20);
   await page.screenshot({ path: 'test-results/screens/3d-buildings.png' });
   // Also from much further out (Kaden, Dec 22 2026: "make them visible at a higher height"; they began at zoom 14).

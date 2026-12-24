@@ -1,22 +1,25 @@
 // The Summary layer (Kaden, Dec 15 2026, Rounds 7–9): everything at the pin
-// in one card, in place of the press-and-hold summary window. Three big
-// numbers (temperature, precipitation with the freezing level under it, wind),
-// then a section per layer drawn by that layer itself: its value now over its
-// own bar chart (Avalanche: its danger table). No chart and no map colours of
-// its own; the map is the grey base map with the pin.
+// in one card. Three big numbers (temperature, what falls in the next 24
+// hours, wind), then one picture of the sky, temperature, freezing level, rain
+// and snow, wind and avalanche danger on one time line (Kaden, Dec 24 2026:
+// the first of five designs; app/summary/picture.ts), and the day's sun, UV and
+// air. No map colours of its own.
 //
-// The sections are other layers' own slots, so this lives with the app's parts
+// The numbers are other layers' own slots, so this lives with the app's parts
 // (which hold every layer), not in layers/: a layer never imports another.
-import type { Card, DetailContext, Hero, LayerSlots, MethodPart, PinData, Readout } from '../../layers/contract';
-import { summaryPin, summaryShownLayers, summaryStatus } from './wiring';
+import type { Card, DetailContext, Hero, LayerSlots, MethodPart, PinData } from '../../layers/contract';
+import { sunDay } from '../../core/sun/astro';
+import { dayStart } from '../../core/time/window';
+import { formatClock, formatHourOfDay, unitLabel } from '../../core/units/format';
+import { pictureCard } from './picture';
+import { summaryPin, summaryPlace, summaryStatus } from './wiring';
 
 export const SUMMARY_ID = 'summary';
 
 /** The three big numbers, in this order. */
 const TRIO = ['temperature', 'precipitation', 'wind'] as const;
-/** Card down: wind. Card up adds the rest, in the board's order. */
-const PEEK = 'wind';
-const SECTIONS = ['precipitation', 'sun', 'avalanche', 'air-quality'] as const;
+/** The other layers it reads. */
+const ALSO = ['clouds', 'sun', 'avalanche', 'air-quality'] as const;
 
 const R = String.raw;
 
@@ -29,7 +32,16 @@ const SUMMARY_METHOD: readonly MethodPart[] = [
       { symbol: 'p_{t}', meaning: 'Each hour’s rain and melted snow at the pin, from the Precipitation layer' },
       { symbol: 't_{0}', meaning: 'The time shown on the time bar' },
     ],
-    note: 'Where snow falls, the big number is the snow in centimetres (the Precipitation layer’s snow ratio); otherwise the rain in millimetres. The freezing level under it is the Temperature layer’s, at the time shown.',
+    note: 'Where snow falls, the big number is the snow in centimetres (the Precipitation layer’s snow ratio); otherwise the rain in millimetres. Under it is the first hour with something in it.',
+  },
+  {
+    title: 'The sky over each bar',
+    equations: [R`C = 1 - \prod_{k} (1 - c_{k})`],
+    terms: [
+      { symbol: 'C', meaning: 'Share of the sky covered, in the bar’s middle hour' },
+      { symbol: 'c_{k}', meaning: 'Cover of each cloud over the pin, from the model’s humidity by height, as the Clouds layer reads it' },
+    ],
+    note: 'A cloud beside the sun or the moon from 32% covered, a cloud alone from 88%. Where something falls, the bar shows that instead. Only the air up to about 4 km is read here, so thin high cloud is left out; the Clouds layer has it.',
   },
   {
     title: 'Everything else',
@@ -43,6 +55,9 @@ export interface SummaryDeps {
   layers(): readonly LayerSlots[];
   settingsFor(l: LayerSlots): Record<string, string | boolean>;
 }
+
+/** "3 PM". */
+const hourName = (t: Date) => { const h = Math.round(formatHourOfDay(t)) % 24; return `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`; };
 
 /** The first number in a phrase and what follows it ("37 cm · 2 mm" → 37, "cm"). */
 function split(text: string): { value: string; unit: string } {
@@ -73,11 +88,10 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
       const l = byId(id);
       if (!l) continue;
       if (id === 'precipitation') {
-        // What falls in the next 24 hours, with the freezing level under it (Kaden, Dec 15 2026, Round 9).
+        // What falls in the next 24 hours, and when it starts (Kaden, Dec 24 2026; the freezing level has its own lane in the picture).
         const next = l.facts?.(pin, i, pin.series.times[0]!, pin.series.times[0]!, deps.settingsFor(l)).find((f) => f.label === 'Next 24 h')?.value ?? '–';
-        const freezing = byId('temperature')?.facts?.(pin, i, pin.series.times[0]!, pin.series.times[0]!, {}).find((f) => f.label === 'Freezing level')?.value;
         const n = next === 'Dry' ? { value: '0', unit: 'mm' } : split(next);
-        cells.push({ label: 'Precipitation', value: n.value, unit: n.unit, chip: freezing ? { text: `Freezing ${freezing}`, color: `var(--layer-${id})` } : undefined });
+        cells.push({ label: 'Next 24 h', value: n.value, unit: n.unit, chip: next === 'Dry' ? undefined : firstFall(pin, i) });
         continue;
       }
       const h = heroOf(id, pin, i);
@@ -86,21 +100,59 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     return { value: '', unit: '', trio: cells };
   }
 
-  /** One layer's section: its value now, over its own bars (or its own card down). */
-  function section(id: string, ctx: DetailContext): Card | null {
-    const l = byId(id);
-    if (!l || !summaryShownLayers().includes(l)) return null;
-    const { pin, i } = pinNow();
-    const settings = deps.settingsFor(l);
-    const status = summaryStatus(l);
-    const r: Readout = status ? { value: '' } : l.readout(pin, i, settings);
-    const value = [r.value, r.note].filter(Boolean).join(' · ');
-    const base = { kind: 'layer-section' as const, layer: l.id, title: l.title, value, color: `var(--layer-${l.id})`, cursor: ctx.cursor };
-    if (status) return { ...base, status };
-    if (l.peek) return { ...base, card: l.peek({ ...ctx, pin, index: i, settings }) };
-    const bin = Number(settings.bin) || 3;
-    const bars = l.bars?.(pin, ctx.start, ctx.end, bin, settings) ?? null;
-    return bars ? { ...base, bars } : { ...base, status: 'No chart for this window' };
+  /** What falls at step k, from the Precipitation layer's own words. */
+  function fallsAt(pin: PinData, k: number): { form: 'rain' | 'mixed' | 'snow'; name: string; color: string } | null {
+    const chip = heroOf('precipitation', pin, k)?.chip;
+    const form = ({ Rain: 'rain', Mixed: 'mixed', Snow: 'snow' } as const)[chip?.text ?? ''];
+    return chip && form ? { form, name: chip.text, color: chip.color } : null;
+  }
+
+  /** "Rain from 3 PM": the first hour of the next 24 with something in it. */
+  function firstFall(pin: PinData, i: number): { text: string; color: string } | undefined {
+    const times = pin.series!.times, until = times[i]!.getTime() + 24 * 3_600_000;
+    for (let k = i; k < times.length && times[k]!.getTime() <= until; k++) {
+      const f = fallsAt(pin, k);
+      if (f) return { text: k === i ? `${f.name} now` : `${f.name} from ${hourName(times[k]!)}`, color: f.color };
+    }
+    return undefined;
+  }
+
+  /** The picture, or why there is none yet. */
+  function picture(ctx: DetailContext): Card {
+    const { pin, i } = pinNow(), place = summaryPlace(), t = byId('temperature')!;
+    const status = summaryStatus(t);
+    if (status || !pin.series || !place) return { kind: 'status', icon: 'info', text: status || 'Loading the pin’s forecast…' };
+    const binHours = ctx.binHours ?? 3;
+    const barsOf = (id: string) => { const l = byId(id); return l?.bars?.(pin, ctx.start, ctx.end, binHours, deps.settingsFor(l)) ?? null; };
+    const avy = byId('avalanche'), danger = avy?.peek?.({ ...ctx, pin, index: i, settings: deps.settingsFor(avy) }) ?? null;
+    return pictureCard({
+      series: pin.series, lat: place.lat, lng: place.lng, ground: Math.max(0, pin.elevation ?? 0),
+      start: ctx.start, end: ctx.end, cursor: ctx.cursor, now: ctx.now, binHours,
+      temperature: barsOf('temperature'), precipitation: barsOf('precipitation'), wind: barsOf('wind'),
+      fallsAt: (k) => fallsAt(pin, k)?.form ?? null,
+      danger: danger?.kind === 'danger-table' ? danger : null,
+      units: { temperature: unitLabel('temp'), precipitation: `${unitLabel('rain')} · ${unitLabel('snow')}`, wind: unitLabel('speed') },
+    });
+  }
+
+  /** The day's sun, UV and air, under the picture. */
+  function today(ctx: DetailContext): Card | null {
+    const place = summaryPlace();
+    if (!place) return null;
+    const day = dayStart(ctx.cursor), { rise, set } = sunDay(day, place.lat, place.lng);
+    const { pin, i } = pinNow(), uvLayer = byId('sun'), air = byId('air-quality');
+    const uv = uvLayer?.bars?.(pin, day, new Date(day.getTime() + 24 * 3_600_000), 3, deps.settingsFor(uvLayer))?.bins.filter((b) => Number.isFinite(b.hi)) ?? [];
+    const most = uv.length ? uv.reduce((a, b) => (b.hi > a.hi ? b : a)) : null;
+    // "2 · Low risk": the number, and what ECCC calls it under it.
+    const [aqhi, risk] = (air?.facts?.(pin, i, ctx.start, ctx.end, deps.settingsFor(air)).find((f) => f.label === 'AQHI')?.value ?? '–').split(' · ');
+    return {
+      kind: 'stats', title: 'Sun and air', stats: [
+        { label: 'Sunrise', value: rise ? formatClock(rise) : '–' },
+        { label: 'Sunset', value: set ? formatClock(set) : '–' },
+        { label: 'Top UV', value: most ? most.label || '0' : '–' },
+        { label: 'AQHI', value: aqhi ?? '–', sub: risk },
+      ],
+    };
   }
 
   return {
@@ -112,7 +164,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     saveNeeds: [],
     combines: true,
     ownData: true,
-    chartLabel: 'The Summary has no chart of its own: each layer’s section has its chart.',
+    chartLabel: 'The sky, temperature, freezing level, rain and snow, wind and avalanche danger on one time line.',
     legend: (doc) => doc.createElement('div'),
     readout: () => {
       const h = trio();
@@ -122,22 +174,19 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     },
     hero: () => trio(),
     facts: () => [],
-    peek: (ctx) => section(PEEK, ctx),
+    peek: (ctx) => picture(ctx),
     summary: () => ({ kind: 'whole', lines: [], label: '' }),
     drawChart: (ctx) => ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height),
-    details: (ctx) => [
-      ...SECTIONS.map((id) => section(id, ctx)).filter((c): c is Card => Boolean(c)),
-      { kind: 'status', icon: 'info', text: 'Each section comes from its own layer’s source and run.' },
-    ],
+    details: (ctx) => [today(ctx)].filter((c): c is Card => Boolean(c)),
     inView: () => null,
     footer: () => [],
     settings: [],
     method: SUMMARY_METHOD,
-    // Every section is its layer's own numbers, so its sources are theirs.
+    // Every number is its layer's own, so its sources are theirs.
     get methodSources() {
-      return [...new Set([...TRIO, ...SECTIONS].flatMap((id) => byId(id)?.methodSources ?? []))];
+      return [...new Set([...TRIO, ...ALSO].flatMap((id) => byId(id)?.methodSources ?? []))];
     },
-    settingsNote: 'The Summary shows temperature, precipitation and wind at the pin, then wind, precipitation, sun, avalanche and air quality, each from its own layer. Their settings are the layers’ own.',
+    settingsNote: 'The Summary shows temperature, precipitation, wind, the freezing level, the avalanche danger as issued, the sun and the air at the pin, each from its own layer. Their settings are the layers’ own.',
   };
 }
 

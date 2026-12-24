@@ -92,6 +92,9 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await page.goto(HOME);
   await settled(page);
 
+  // The last spot tapped is (330, 400), not (250, 330): since the peaks' tags use the map's whole width (Kaden, Dec 24
+  // 2026: no round buttons down the side), Suicide Bluff's tag can stand there, and a tap on a tag takes the peak.
+
   // The answers reached slowly, one step at a time. (Precipitation for the
   // dropped pin: the recorded set holds the point forecast for your location
   // only, and precipitation reads the map files elsewhere.)
@@ -102,7 +105,7 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await pickLayer(page, 'Precipitation');
   await settled(page);
   expect(await steady(page), 'precipitation again').toEqual(rainAtYou);
-  await page.mouse.click(250, 330);
+  await page.mouse.click(330, 400);
   await settled(page);
   const rainThere = await steady(page);
   expect(rainThere.place, 'the tap moved the pin').not.toBe(rainAtYou.place);
@@ -123,7 +126,7 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await page.mouse.click(120, 300);
   // Not (300, 420): the locate button floats there (Kaden, Dec 23 2026: the always-3D mockup's scheme).
   await page.mouse.click(180, 420);
-  await page.mouse.click(250, 330);
+  await page.mouse.click(330, 400);
   await settled(page);
   expect(await steady(page), 'the last tapped place').toEqual(rainThere);
 

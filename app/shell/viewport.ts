@@ -24,12 +24,9 @@ export function setupViewport(doc: Document): void {
   addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
   doc.addEventListener('focusin', () => requestAnimationFrame(() => { if (scrollX || scrollY) scrollTo(0, 0); }));
 
-  // Safari's page pinch gesture.
+  // Safari's page pinch gesture. Other browsers are told by touch-action on the page (shell.css): a listener for
+  // moving fingers here would make every scroll wait for the app.
   const block = (e: Event) => e.preventDefault();
   doc.addEventListener('gesturestart', block);
   doc.addEventListener('gesturechange', block);
-  // Two-finger moves anywhere but the map.
-  doc.addEventListener('touchmove', (e) => {
-    if (e.touches.length > 1 && !(e.target as HTMLElement).closest('.maplibregl-canvas-container')) e.preventDefault();
-  }, { passive: false });
 }
