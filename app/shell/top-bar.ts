@@ -17,7 +17,6 @@ import { sun } from '../../layers/sun';
 import { features } from './feature-switches';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
-import { openMapOptions } from '../map/setup';
 import { setupNotifications } from '../notify/centre';
 import { allModels, checkAllRuns, mapTime, shownBox, tooOld, viewBox } from '../data/forecast';
 import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
@@ -366,7 +365,6 @@ layerBtn.addEventListener('click', (e) => {
     title: 'Layers',
     caption: '',
     body: layerMenuBody(S.layers.filter((l) => !l.ownCard), S.active.id, (l) => { closePanel(); app.setActive(l); }, [
-      { id: 'open-map-options', icon: icons.options, title: 'Map options', note: 'Trails, peaks, stations, cameras, light and more', onPick: () => openMapOptions(layerBtn, shape) },
       { id: 'open-settings', icon: icons.gear, title: 'Settings', note: 'Units, time, light or dark, saved data', onPick: () => S.settings.open(layerBtn, shape) },
     ]),
   });

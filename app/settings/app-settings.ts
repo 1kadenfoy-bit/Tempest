@@ -4,8 +4,6 @@
 // The shell passes what to redraw; this file never reaches into the map.
 import { setShowUtc, setUnitSystem, type UnitSystem } from '../../core/units/format';
 import { closePanel, openPanel } from '../shell/panel';
-import { alertsSummary } from '../alerts/alerts';
-import { openNotices } from '../notify/centre';
 import { S } from '../state';
 import { afterSavedChange } from '../offline/wiring';
 import { openSaveCard } from '../shell/save-card';
@@ -75,7 +73,6 @@ export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSett
           hooks.savePrefs();
           showTheme();
         },
-        notices: { text: alertsSummary().text, open: () => openNotices(origin, shape) },
         saved: {
           areas: S.savedAreas,
           canSave: navigator.onLine && !!S.run && !S.usingSaved,

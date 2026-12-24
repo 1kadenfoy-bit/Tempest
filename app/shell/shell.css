@@ -59,7 +59,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* ── The top: the layer pill, and round buttons beside it only when there is something to say. ── */
+/* ── The top: notifications, the layer pill and the place search (Kaden, Dec 24 2026). ── */
 .topbar {
   position: fixed; z-index: 3;
   left: var(--screen-edge); right: var(--screen-edge);
@@ -103,7 +103,7 @@ body[data-weather='recorded'] #run-age::after { content: ' · recorded'; }
 .scale-bar { display: block; height: 5px; border-radius: 3px; }
 .scale-bar:not(:only-child) { height: 3px; border-radius: 2px; }
 
-/* Under the layer pill: weather alerts at the pin, and the trip whose line lies under the weather. */
+/* Under the layer pill: the trip whose line lies under the weather. */
 .under-pill {
   position: fixed; z-index: 2; left: var(--screen-edge); top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
   /* Clear of the compass on the right. */
@@ -130,7 +130,8 @@ body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page=
 /* The row stands at the bottom of a tab's own page, and leaves a drawing its locate button alone. */
 body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'][data-sheet] .tabs { opacity: 1; bottom: var(--tabs-bottom); }
 body[data-page='find'][data-sheet='up'] .tabs > *, body[data-page='trips'][data-sheet] .tabs > * { pointer-events: auto; }
-body[data-page='draw'] :is(.tab-bar, #search-button) { display: none; }
+body[data-page='draw'] :is(.tab-bar, #search-button), body[data-page='trip'][data-sheet='up'] #search-button { display: none; }
+body:is([data-page='find'], [data-page='trip'], [data-page='draw']) #alert-badge { display: none; }
 /* Find's list covers the map up to the top of the screen. */
 body[data-page='find'] .sheet-page { top: calc(-1 * var(--sheet-up-top)); border-radius: 0; }
 body[data-page='find'] .sheet-scroll { padding-bottom: calc(var(--tabs-space) + 16px); }
@@ -165,7 +166,7 @@ body[data-page-at-top='true']:is([data-page='trips'], [data-page='trip'])::after
 .trip-title { display: none; }
 body[data-page='trip'][data-page-at-top='true'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Round buttons on the map, over the row: a layer's own switches (the clouds, the terrain ratings), and the map options on Find and a trip. */
+/* Round buttons on the map, over the row: the map options above the locate button, and a layer's own switches (the clouds, the terrain ratings) beside them. */
 .thumbs {
   position: fixed; z-index: 2;
   right: var(--screen-edge);
@@ -177,8 +178,6 @@ body[data-page='trip'][data-page-at-top='true'] .trip-title { display: block; fl
 }
 .thumbs > * { pointer-events: auto; }
 .thumbs > .thumb { width: var(--row-h); height: var(--row-h); }
-/* On the Map tab the options are in the Layers window. */
-body:not([data-page='find'], [data-page='trip'], [data-page='draw']) #map-layers { display: none; }
 .thumb {
   flex: 0 0 auto; width: var(--thumb); height: var(--thumb); border-radius: 50%;
   background: var(--surface); box-shadow: var(--shadow-float);
@@ -193,7 +192,7 @@ body[data-sheet='up'] .thumbs > * { pointer-events: none; }
 body[data-sheet-dragging] .thumbs { opacity: var(--thumbs-fade, 1); transition: none; }
 body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
 
-/* ── The row over the card: Map, Find, Trips, and the place search and locate beside them. It rides on the card. ── */
+/* ── The row over the card: Map, Find, Trips, and locate at the right. It rides on the card. ── */
 .tabs {
   position: fixed; z-index: 2; left: var(--screen-edge); right: var(--screen-edge);
   bottom: calc(var(--sheet-visible) + var(--row-gap)); height: var(--row-h);
@@ -732,22 +731,15 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
   pointer-events: none;
 }
 
-/* ── Warnings (M9): on the map while something is in force or unread (Kaden, Dec 24 2026: "alerts should go on the main
-   page"), and the Notification Centre. The alert colours are ECCC's own, set per row from the adapter's data. ── */
-.alert-badge {
-  position: relative; max-width: 100%; height: var(--touch-min); padding: 0 16px 0 12px; border-radius: 22px;
-  display: flex; align-items: center; gap: 8px; background: var(--surface); box-shadow: var(--shadow-float);
-  color: var(--ink); font: 600 15px var(--font-body); pointer-events: auto;
-}
-.alert-badge:not([data-unread='true'])[data-count='0'], .alert-badge:not([data-unread='true']):not([data-count]) { display: none; }
-/* A bell for the app's own news, the warning triangle in the warning colour while an alert is in force. */
+/* ── Warnings (M9): the button at the left of the layer pill (Kaden, Dec 24 2026), and the Notification Centre. The alert
+   colours are ECCC's own, set per row from the adapter's data. ── */
+.alert-badge { position: relative; gap: 3px; }
+/* A bell for the app's own news, the warning triangle and a count in the warning colour while alerts are in force. */
 .alert-icon { display: none; }
-.alert-badge[data-count]:not([data-count='0']) :is(.alert-icon, .alert-count) { color: var(--warning); }
+.alert-badge[data-count]:not([data-count='0']) { color: var(--warning); }
 .alert-badge[data-count]:not([data-count='0']) .alert-icon { display: flex; }
 .alert-badge[data-count]:not([data-count='0']) .alert-bell { display: none; }
 .alert-bell { display: flex; }
-.alert-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.alert-words::first-letter { text-transform: uppercase; }
 .alert-count { flex: 0 0 auto; font: 700 14px var(--font-number); }
 .alert-count:empty { display: none; }
 .alert-none { font: var(--type-secondary); color: var(--ink-2); line-height: 20px; padding: 14px 0; }

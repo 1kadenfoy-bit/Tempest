@@ -181,15 +181,13 @@ $('place-line').addEventListener('click', () => {
   const p = S.pin.get();
   if (p) S.map.easeTo({ center: [p.lng, p.lat], duration: 500 });
 });
-// The map options' own button is on Find and a trip's page; on the Map tab they open from the Layers window.
 $('map-layers').addEventListener('click', () => { if (isOpenFrom($('map-layers'))) closePanel(); else openMapOptions($('map-layers')); });
 }
 
-/** The map options, from the button given; `shape` is what the window grows from when that is bigger. */
-export function openMapOptions(origin: HTMLElement, shape?: HTMLElement): void {
+/** The map options, from the button given. */
+function openMapOptions(origin: HTMLElement): void {
   openPanel({
     origin,
-    ...(shape ? { shape } : {}),
     title: 'Map options',
     caption: '',
     body: mapPanelBody({

@@ -50,19 +50,24 @@ test('home: shell sits where the v8 template puts it', async ({ page }) => {
   // Positions follow the always-3D mockup since Dec 23 2026 (Kaden: "make the current app have the same
   // scheme"): everything floats 12 px from the edges. Since Dec 24 2026 the card is at the very bottom with one row
   // of buttons above it (Kaden: "this card should be at the very bottom", "there should be less buttons on the main page").
-  // Layer pill: 12 from the sides, 8 below the 47 px status bar, 56 tall.
+  // The top row: 12 from the sides, 8 below the 47 px status bar, 56 tall: notifications, the layer pill, search
+  // (Kaden, Dec 24 2026: "Move the notification icon back to the left of the layer selection. Move the search to the right").
   expect(await box(page, '.topbar')).toMatchObject({ x: 12, y: 55, width: 366, height: 56 });
   // Card down: the time, the place, the big number with two facts, the thin line of the layer's colours, and the bars with
   // their line, from edge to edge. 18 px taller since the colours came from the pill to the card (Kaden, Dec 24 2026:
   // "I don't like the location of the gradient indicator").
   await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 330);
   expect(await box(page, '#sheet')).toMatchObject({ x: 0, width: 390 });
-  // The row above it: Map, Find and Trips at the left, search and your location at the right, 10 above the card.
+  expect(await box(page, '#alert-badge')).toMatchObject({ x: 12, y: 55, width: 56, height: 56 });
+  expect(await box(page, '.layer-title')).toMatchObject({ x: 12 + 56 + 8, y: 55, width: 366 - 2 * 64, height: 56 });
+  expect(await box(page, '#search-button')).toMatchObject({ x: 390 - 12 - 56, y: 55, width: 56, height: 56 });
+  // The row above it: Map, Find and Trips at the left, your location at the right, 10 above the card.
   await expect.poll(async () => { const l = await box(page, '#locate'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 340);
   expect(await box(page, '#locate')).toMatchObject({ x: 390 - 12 - 56, width: 56, height: 56 });
-  expect(await box(page, '#search-button')).toMatchObject({ x: 390 - 12 - 56 - 8 - 56, width: 56, height: 56 });
-  // Map options are in the Layers window here, not on the map.
-  await expect(page.locator('#map-layers')).toBeHidden();
+  // Map options right above it (Kaden, Dec 24 2026: "Add the map selection back (above the locate button)").
+  const [options, locate] = [await box(page, '#map-layers'), await box(page, '#locate')];
+  expect(options).toMatchObject({ x: locate.x, width: 56, height: 56 });
+  expect(Math.round(locate.y - options.y - options.height)).toBe(10);
   // The pin's label is the value and the name; the height is on the card and the height tag
   // (Kaden, Dec 23 2026: "make the current app have the same scheme" as the always-3D mockup).
   await expect(page.locator('.pin-readout .value-chip')).not.toBeEmpty();

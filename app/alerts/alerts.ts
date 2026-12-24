@@ -9,7 +9,7 @@
 // Online only, asked on open and when the pin settles somewhere new; one
 // answer per place is kept for five minutes. Without signal (or with "Saved
 // data only") nothing is asked: the last answer for the place stays, with its
-// age; with no answer at all the badge stays hidden.
+// age; with no answer at all the button is a plain bell.
 import { currentAlerts, isFresh, placeFor, type IssuedAlert } from '../../core/alerts/alerts';
 import { savedOnlyActive } from '../data/connection';
 import { formatCursorTime, placeTimeZone, formatRelative, formatWhen } from '../../core/units/format';
@@ -77,13 +77,9 @@ function render(): void {
   if (!badge) return;
   const s = shown();
   const n = s?.list.length ?? 0;
-  // On the map only while an alert is in force or a notice is unread (Kaden, Dec 24 2026: "alerts should go on the
-  // main page"); Settings opens the same list any time.
-  badge.hidden = false;
+  // At the left of the layer pill: a warning triangle with how many alerts are in force, else a bell for the app's own news.
   badge.dataset.count = String(n);
-  // The most severe one's own title, as issued, and how many more; with none, the button is there for the app's own news.
-  badge.querySelector('.alert-words')!.textContent = n ? s!.list[0]!.title : 'New notice';
-  badge.querySelector('.alert-count')!.textContent = n > 1 ? `+${n - 1}` : '';
+  badge.querySelector('.alert-count')!.textContent = n ? String(n) : '';
   const outside = !!place && !covered(place);
   badge.setAttribute('aria-label', outside ? 'Weather alerts: not covered at the pin'
     : n ? `${n} weather ${n === 1 ? 'alert' : 'alerts'} at the pin` : 'Weather alerts: none at the pin');

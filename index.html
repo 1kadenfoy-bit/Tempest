@@ -17,6 +17,7 @@
     <div id="map" aria-label="Map"></div>
 
     <header class="topbar" aria-label="Layer">
+      <button class="thumb alert-badge" id="alert-badge" aria-haspopup="dialog" aria-expanded="false" aria-label="Notification Centre"><span class="alert-bell" data-icon="bell"></span><span class="alert-icon"></span><span class="alert-count"></span></button>
       <div class="topbar-main">
         <button class="layer-title" id="layer-button" aria-haspopup="dialog" aria-expanded="false">
           <span class="layer-disc" id="layer-disc" aria-hidden="true"></span>
@@ -27,12 +28,12 @@
         <span class="layer-words"><span class="layer-name" id="find-title">All hikes</span><span class="run-age route-count-text" id="find-count" role="status"></span></span>
         <span class="layer-stack" data-icon="options" aria-hidden="true"></span>
       </button>
+      <button class="thumb" id="search-button" data-panel-anchor="top" aria-haspopup="dialog" aria-expanded="false" aria-label="Search for a place"></button>
       <button class="thumb" id="find-view"></button>
       <button class="thumb" id="trip-back" aria-label="Close the route" data-icon="back"></button>
       <span class="trip-title" id="trip-title" aria-hidden="true"></span>
     </header>
     <div class="under-pill">
-      <button class="alert-badge" id="alert-badge" hidden aria-haspopup="dialog" aria-expanded="false" aria-label="Notification Centre"><span class="alert-bell" data-icon="bell"></span><span class="alert-icon"></span><span class="alert-words"></span><span class="alert-count"></span></button>
       <div class="trip-chip" id="trip-chip" hidden></div>
     </div>
 
@@ -111,7 +112,6 @@
         <button class="tab" id="tab-find">Find</button>
         <button class="tab" id="tab-trips">Trips</button>
       </div>
-      <button class="thumb" id="search-button" data-panel-anchor="top" aria-haspopup="dialog" aria-expanded="false" aria-label="Search for a place"></button>
       <button class="thumb" id="locate" aria-label="Go to my location" data-icon="locate"></button>
     </nav>
 
