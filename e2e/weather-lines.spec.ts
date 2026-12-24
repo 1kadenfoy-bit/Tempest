@@ -71,7 +71,8 @@ test('the freezing and rain/snow lines show on every layer', async ({ page }) =>
     await pickLayer(page, name);
     await both(name);
   }
-  // Off again: gone at once.
+  // Off again: gone at once. The Summary opens with the card up, over the map options button (Kaden, Dec 24 2026).
+  await page.click('#sheet-handle');
   await openMapOptions(page);
   for (const id of ['freezingLine', 'snowLine']) await page.locator(`.toggle-tile[data-feature="${id}"]`).click();
   await expect.poll(async () => (await line(page, 'freezing-line')).length + (await line(page, 'snow-line')).length).toBe(0);
