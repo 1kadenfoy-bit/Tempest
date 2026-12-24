@@ -1,0 +1,49 @@
+name: Mac speed
+
+# Measures versions of the app against each other with its own speed test
+# (?perf) on GitHub's free Apple silicon Mac (M1), which draws with a real
+# graphics chip (tools/mac-speed/, docs/sections/performance.md). Started by hand.
+# GitHub has few of these Macs: a job that waits 15 minutes for one is cancelled.
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "What to measure, in order: main, or a preview's name. There and back again is fairest, as the Mac's own speed drifts."
+        default: main project-thread-10h4ib project-thread-10h4ib main
+      mac:
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
+
+permissions:
+  contents: read
+
+jobs:
+  speed:
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install webkit
+      - name: Speed test
+        env:
+          VERSIONS: ${{ inputs.versions }}
+        run: |
+          n=0
+          for v in $VERSIONS; do
+            n=$((n+1))
+            if [ "$v" = main ]; then p=/Tempest/; else p="/Tempest/preview/$v/"; fi
+            node tools/mac-speed/run.mjs --on=webkit --label="$n-$v" --path="$p"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac-speed
+          path: mac-speed-out/
