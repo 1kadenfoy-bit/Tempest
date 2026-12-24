@@ -61,7 +61,7 @@ if (on === 'simulator') {
   // The phone's own settings on Dec 11 (3D, stations and peaks on).
   await c.addInitScript((k) => { if (!localStorage.getItem('tempest.prefs.v1')) localStorage.setItem('tempest.prefs.v1', JSON.stringify(k)); }, { ...KADEN, stations: true, mapSettings: { ...KADEN.mapSettings, peaks: true } });
   const p = await c.newPage();
-  p.on('pageerror', (e) => console.log('page error', e.message.slice(0, 200)));
+  p.on('pageerror', (e) => console.log('page error', e.message.slice(0, 200), /ResizeObserver/.test(e.message) ? '' : (e.stack ?? '').slice(0, 1500)));
   await p.goto(url, { waitUntil: 'commit' });
   shot = () => p.screenshot({ path: `${out}/${label}.png` });
   close = () => b.close();
@@ -72,7 +72,9 @@ const data = await Promise.race([finished, new Promise((r) => setTimeout(() => r
 clearTimeout(halfway);
 writeFileSync(join(out, `${label}.json`), JSON.stringify({ label, on, path, ...data }));
 console.log(`== ${label}`, data.fail ?? '', JSON.stringify(data.marks), data.errors?.join(' | '));
-for (const s of data.tour?.steps ?? []) console.log(s.name.padEnd(28), s.frames ? `${s.frames.fps} fps, slowest 1% ${s.frames.low1}, worst ${s.frames.worstMs} ms, code ${s.frames.frameCpuMs?.median ?? '-'} ms` : '', /Draw|Yard/.test(s.name) ? s.notes.join('; ') : '', (s.timings ?? []).filter((x) => x.kind === 'busy').slice(0, 3).map((x) => `${x.name} ${x.totalMs} ms`).join(', '));
+for (const s of data.tour?.steps ?? []) console.log(s.name.padEnd(28), s.frames ? `${s.frames.fps} fps, slowest 1% ${s.frames.low1}, worst ${s.frames.worstMs} ms, code ${s.frames.frameCpuMs?.median ?? '-'} ms` : '', /Draw|Yard/.test(s.name) ? s.notes.join('; ') : '');
+// Where each part's time went: the step's name, how often, in all, and the longest.
+for (const s of data.tour?.steps ?? []) for (const x of (s.timings ?? []).filter((t) => t.kind === 'busy').slice(0, 8)) console.log(`busy ${s.name}: ${x.name} ×${x.count}, ${x.totalMs} ms, worst ${x.maxMs} ms`);
 for (const v of data.views ?? []) console.log(JSON.stringify(v));
 await shot().then(close).catch(() => undefined);
 process.exit(0);
