@@ -19,7 +19,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { DRAWN_FAR, LEANING } from '../../core/geo/leaning-view';
 import type { Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
-import { DrapeKeeper, keepDrapes, layerTypes } from './drape-keeper';
+import { DrapeKeeper, halveDrapes, keepDrapes, layerTypes } from './drape-keeper';
 import { TERRAIN_3D_SOURCE } from './terrain';
 import { FLAT_FROM } from './globe';
 import { addWindowImages, wallPattern } from './windows';
@@ -183,7 +183,7 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
     const want = state.terrain && map.getZoom() >= from && Boolean(map.getSource(TERRAIN_3D_SOURCE));
     if (want === Boolean(map.getTerrain())) return;
     map.setTerrain(want ? { source: TERRAIN_3D_SOURCE, exaggeration: EXAGGERATION } : null);
-    if (want) keepDrapes(map, keeper);
+    if (want) { halveDrapes(map); keepDrapes(map, keeper); }
   };
   map.on('moveend', raise);
 

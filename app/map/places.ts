@@ -11,6 +11,7 @@ import type { Map as MapLibreMap, LayerSpecification } from 'maplibre-gl';
 import { colorToken, type Theme } from '../theme/tokens';
 import { formatElevation, unitSystem, type UnitSystem } from '../../core/units/format';
 import { mix } from './style';
+import { overGround } from './drape-keeper';
 import { L } from './layer-ids';
 import { IN_RESORT } from './clearing';
 import { applyMapSettings, mapSettings } from './map-settings';
@@ -157,7 +158,8 @@ export function setPeakHeights(map: MapLibreMap, on: boolean): void {
 export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, theme: Theme): void {
   const col = trailColours(theme);
   const roads = { type: 'line', source: 'protomaps', 'source-layer': 'roads' } as const;
-  const add = (l: LayerSpecification) => { if (!map.getLayer(l.id)) map.addLayer(l, beforeLayerId); };
+  // Names and marks go over every line: one between them would split the painted ground in two (app/map/drape-keeper.ts).
+  const add = (l: LayerSpecification) => { if (!map.getLayer(l.id)) map.addLayer(l, l.type === 'symbol' ? overGround(map, beforeLayerId) : beforeLayerId); };
   if (!map.hasImage(HUT_ICON)) map.addImage(HUT_ICON, hutImage(colorToken('ink', theme)), { pixelRatio: 2 });
   add({
     ...roads, id: TRACKS, minzoom: 12,

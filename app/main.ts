@@ -40,6 +40,7 @@ import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
+import { L } from './map/layer-ids';
 import { setupTrees3d } from './map/trees-3d';
 import { groundSnow } from './map/snow';
 import { groundCover } from './map/landscape';
@@ -598,7 +599,7 @@ S.map.on('load', () => {
   applyTerrainPrefs();
   // Under the hillshade and contours, so the terrain reads through at any rate.
   const underShading = map.getLayer('hillshade') ? 'hillshade' : firstLabel;
-  map.addLayer(drapeSeparator('under-weather'), underShading);
+  map.addLayer(drapeSeparator(L.underWeather), underShading);
   map.addLayer(precipLayer, underShading);
   map.addLayer(tempLayer, underShading);
   map.addLayer(windLayer, underShading);

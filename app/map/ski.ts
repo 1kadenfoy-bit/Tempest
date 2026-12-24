@@ -24,6 +24,7 @@ import { savedOnlyActive } from '../data/connection';
 import { openPanel } from '../shell/panel';
 import { anchorAt } from '../avalanche/dom';
 import { el } from '../shell/dom';
+import { overGround } from './drape-keeper';
 import { L } from './layer-ids';
 import { mapSettings } from './map-settings';
 import { setClearing } from './clearing';
@@ -197,7 +198,9 @@ export function setupSki(map: MapLibreMap, changed: () => void) {
     map.addLayer({ ...src, id: 'ski-lift-edge', type: 'line', minzoom: RUN_ZOOM, filter: only('lift'), layout: round, paint: { 'line-color': SKI_EDGE } }, lines);
     map.addLayer({ ...src, id: L.skiLifts, type: 'line', minzoom: RUN_ZOOM, filter: only('lift'), layout: round, paint: { 'line-color': LIFT_COLOUR } }, lines);
     map.addLayer({ ...src, id: 'ski-tower', type: 'line', minzoom: 12.6, filter: only('tower'), layout: hidden, paint: { 'line-color': LIFT_COLOUR, 'line-width': byZoom(12.6, 1.4, 15, 3) } }, lines);
-    map.addLayer({ ...src, id: 'ski-station', type: 'circle', minzoom: RUN_ZOOM, filter: only('station'), layout: hidden, paint: { 'circle-color': SKI_EDGE, 'circle-radius': byZoom(10, 1.6, 12, 3.4, 15, 7), 'circle-stroke-color': LIFT_COLOUR, 'circle-stroke-width': byZoom(10, 1.2, 15, 3) } }, lines);
+    // Marks and names go over every line on the ground (app/map/drape-keeper.ts).
+    const labels = overGround(map, lines);
+    map.addLayer({ ...src, id: 'ski-station', type: 'circle', minzoom: RUN_ZOOM, filter: only('station'), layout: hidden, paint: { 'circle-color': SKI_EDGE, 'circle-radius': byZoom(10, 1.6, 12, 3.4, 15, 7), 'circle-stroke-color': LIFT_COLOUR, 'circle-stroke-width': byZoom(10, 1.2, 15, 3) } }, labels);
     map.addLayer({
       ...src, id: 'ski-run-names', type: 'symbol', minzoom: 13.6, filter: ['all', only('run'), ['!=', ['get', 'n'], '']] as FilterSpecification,
       layout: { ...hidden, 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': 12, 'symbol-spacing': 280 },

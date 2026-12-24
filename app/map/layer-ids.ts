@@ -2,6 +2,8 @@
 // and the code that adds the layers (places.ts, terrain.ts, style.ts) agree.
 export const L = {
   hillshade: 'hillshade',
+  // draws nothing: keeps the weather's painted ground apart from the base map's (render/grid-gl/terrain-drape.ts)
+  underWeather: 'under-weather',
   contours: 'contour-lines',
   // ground colours
   groundColour: ['terrain_under', 'zone_forest', 'zone_parkland', 'zone_alpine', 'feather_zone_forest', 'feather_zone_parkland', 'feather_zone_alpine', 'terrain_over', 'feather_osm', 'terrain_urban', 'glaciers-fill'],
