@@ -31,6 +31,12 @@ describe('trees', () => {
     expect(shareAt(NONE_BELOW)).toBe(0);
   });
 
+  it('draws a smaller part of a thick forest from a distance, and all of it close by', () => {
+    expect(shareAt(8, 9000)).toBeLessThan(shareAt(8, 3000));
+    expect(9000 * shareAt(8, 9000)).toBeGreaterThan(3000 * shareAt(8, 3000));
+    expect(shareAt(20, 9000)).toBe(1);
+  });
+
   it('every built file is whole and listed, with trees of a believable height', () => {
     const { tiles } = JSON.parse(readFileSync('public/trees/index.json', 'utf8')) as { tiles: string[] };
     expect(readdirSync('public/trees').filter((f) => f.endsWith('.bin')).sort()).toEqual(tiles.map((t) => `${t}.bin`).sort());

@@ -79,7 +79,8 @@ the old wording moves to "Changed".
 
 ## Trial (not agreed yet)
 
-53. Close in around The Black Tusk, single 3D trees stand where a satellite survey saw them, as tall as it measured: many in the forest, fewer toward the treeline, none on lakes or lava. They show the day's snow, and are part see-through under a weather layer and with a hike on the map. "3D trees (Black Tusk)" in Map options switches them off. (Dec 24, 2026, a trial after Kaden asked "How hard would it be to make actual trees?"; it becomes a rule, or goes, when he has tried it)
+53. Close in around The Black Tusk, single 3D trees stand where a satellite survey saw them, as tall as it measured: many in the forest, fewer toward the treeline, none on lakes or lava. They show the day's snow, and are part see-through under a weather layer and with a hike on the map. "3D trees (Black Tusk)" in Map options switches them off. (Dec 24, 2026, a trial after Kaden asked "How hard would it be to make actual trees?"; it becomes a rule, or goes, when he has tried it. On the first look: "I like the look of this!!!!")
+54. The forest in the valleys is thick: where the survey shows tall, unbroken forest, trees fill the gaps between those it saw one by one. (Kaden, Dec 24, 2026: "Can we make the forest more dense at the valleys?")
 
 ## Changed
 

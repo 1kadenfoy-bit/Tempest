@@ -28,11 +28,18 @@ export function readTreeTile(file: ArrayBuffer): TreeTile {
 
 /** The tree sizes on screen are told by: a tree this tall. */
 export const TYPICAL_M = 20;
-/** Points tall on screen: all trees are drawn from here, and none below the second. */
+/** Points tall on screen: all trees of an open forest are drawn from here, and none below the second. */
 export const ALL_FROM = 11, NONE_BELOW = 3;
+/** Trees in a square (about 15 ha here) up to which a forest counts as open. */
+const OPEN = 3500;
+/**
+ * Points tall on screen from which all of a square's trees are drawn. A thick forest covers the ground with a part of
+ * its trees, so it waits until they stand closer: twice the trees is not twice the drawing.
+ */
+export const allFrom = (count: number): number => ALL_FROM * Math.min(1.8, Math.max(1, Math.sqrt(count / OPEN)));
 
 /**
  * The share of trees drawn where a typical tree is `points` tall on screen: as many to a piece of screen however far
  * off they are, since past a point more trees only make the same green.
  */
-export const shareAt = (points: number): number => (points <= NONE_BELOW ? 0 : Math.min(1, (points / ALL_FROM) ** 1.6));
+export const shareAt = (points: number, count = 0): number => (points <= NONE_BELOW ? 0 : Math.min(1, (points / allFrom(count)) ** 1.6));

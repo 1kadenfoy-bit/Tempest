@@ -11,8 +11,8 @@
 // The ground's height comes from the map (renderTerrainHeightMap): a picture
 // of the raised ground exactly as drawn, so no tree floats or sinks.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
-import { ALL_FROM, NONE_BELOW, shareAt, SQUARES, TREE_BYTES, TYPICAL_M, type TreeTile } from '../../core/trees/trees';
-import { mercX, mercY } from '../../core/geo/mercator';
+import { allFrom, NONE_BELOW, shareAt, SQUARES, TREE_BYTES, TYPICAL_M, type TreeTile } from '../../core/trees/trees';
+import { latOf, mercX, mercY } from '../../core/geo/mercator';
 import { isGlobe, metresPerUnitAt } from '../globe';
 import { bindTexture, linkProgram, type Uniforms } from '../webgl';
 
@@ -32,13 +32,15 @@ export interface TreeLook {
 }
 
 /** Points tall on screen from which a tree gets its branches, and its trunk with more of them. */
-const TIERS_FROM = 14, BRANCHES_FROM = 34;
+const TIERS_FROM = 14, BRANCHES_FROM = 42;
 /** The height picture's side in pixels. */
 const HEIGHTS_PX = 1024;
 /** While the map moves, the ground under the trees is read again after this many frames. */
 const REREAD_FRAMES = 12;
 /** Ground heights the squares on screen may have, in metres, for telling which are in view. */
 const LOWEST_M = -50, HIGHEST_M = 4300;
+/** From a square's middle to its furthest corner, on steep ground, in half sides. */
+const REACH = 1.7;
 /** The snow line's soft edge, as on the ground (app/map/snow.ts). */
 const SNOW_EDGE_M = 250;
 
@@ -53,6 +55,7 @@ uniform vec2 u_corner;      // the square's corner, off the middle
 uniform float u_side;
 uniform float u_unit;       // mercator units to a metre
 uniform float u_total;      // trees in the square
+uniform float u_all;        // points tall on screen from which all are drawn
 uniform float u_points;     // points on screen to a metre, one metre away
 uniform vec4 u_heightsBox;  // corner off the middle, and size
 uniform vec3 u_eye;         // off the middle, height in metres
@@ -83,11 +86,11 @@ void main() {
   // How big a typical tree is on screen here, and with it how many of them are drawn.
   float away = length(vec3((where - u_eye.xy) / u_unit, ground - u_eye.z));
   float points = ${TYPICAL_M.toFixed(1)} * u_points / max(away, 1.0);
-  float share = points <= ${NONE_BELOW.toFixed(1)} ? 0.0 : min(1.0, pow(points / ${ALL_FROM.toFixed(1)}, 1.6));
+  float share = points <= ${NONE_BELOW.toFixed(1)} ? 0.0 : min(1.0, pow(points / u_all, 1.6));
   float grown = clamp((share - float(gl_InstanceID) / u_total) / max(0.15 * share, 0.001), 0.0, 1.0) * smoothstep(${NONE_BELOW.toFixed(1)}, ${(NONE_BELOW + 2).toFixed(1)}, points);
   if (grown <= 0.0 || ground <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // Fewer trees stand for all of them, so each is wider.
-  float wide = (0.7 + 0.13 * tall) * (0.8 + 0.4 * hash(id)) * min(1.7, inversesqrt(share));
+  float wide = (0.7 + 0.13 * tall) * (0.8 + 0.4 * hash(id)) * min(2.1, inversesqrt(share));
   float turn = hash(id + 3.0) * 6.2832, c = cos(turn), s = sin(turn);
   mat2 spin = mat2(c, s, -s, c);
   vec2 out2 = spin * a_shape.xy * wide * grown;
@@ -132,7 +135,7 @@ void main() {
   outColor = vec4(min(colour, 1.0) * u_solid, u_solid);
 }`;
 
-const UNIFORMS = ['u_matrix', 'u_corner', 'u_side', 'u_unit', 'u_total', 'u_points', 'u_heightsBox', 'u_eye', 'u_heights', 'u_forest', 'u_treeline', 'u_snow', 'u_snowLine', 'u_light', 'u_night', 'u_solid'];
+const UNIFORMS = ['u_matrix', 'u_corner', 'u_side', 'u_unit', 'u_total', 'u_all', 'u_points', 'u_heightsBox', 'u_eye', 'u_heights', 'u_forest', 'u_treeline', 'u_snow', 'u_snowLine', 'u_light', 'u_night', 'u_solid'];
 
 /** A model of one tree: skirts of branches, each a cone, and a trunk. `skirts`: bottom, top and radius of each, 0 to 1. */
 export function treeModel(sides: number, skirts: readonly (readonly [bottom: number, top: number, radius: number])[], trunk: boolean): Float32Array {
@@ -154,9 +157,9 @@ export function treeModel(sides: number, skirts: readonly (readonly [bottom: num
 }
 const VERTEX_FLOATS = 8;
 const MODELS = [
-  treeModel(4, [[0.02, 1, 0.9]], false),
-  treeModel(5, [[0.06, 0.62, 1], [0.42, 1, 0.66]], false),
-  treeModel(7, [[0.1, 0.45, 1], [0.27, 0.64, 0.82], [0.46, 0.82, 0.61], [0.66, 1, 0.38]], true),
+  treeModel(3, [[0.02, 1, 1]], false),
+  treeModel(4, [[0.06, 0.62, 1], [0.42, 1, 0.66]], false),
+  treeModel(6, [[0.1, 0.45, 1], [0.27, 0.64, 0.82], [0.46, 0.82, 0.61], [0.66, 1, 0.38]], true),
 ] as const;
 
 interface Held { x: number; y: number; tile: TreeTile; buffer: WebGLBuffer | null }
@@ -175,6 +178,8 @@ export class TreeLayer implements CustomLayerInterface {
   /** What the height picture covers (mercator), or null when it must be drawn again. */
   private box: [number, number, number, number] | null = null;
   private sinceRead = 0;
+  /** The ground's height in the middle of each square, as far as asked for. */
+  private grounds = new Map<string, number>();
   private held = new Map<string, Held>();
   private pieces: Piece[] = [];
   private look: TreeLook | null = null;
@@ -192,7 +197,7 @@ export class TreeLayer implements CustomLayerInterface {
     this.map?.triggerRepaint();
   }
   /** The ground changed (a sharper piece of it arrived): its height is read again. */
-  groundChanged(): void { this.box = null; if (this.visible && this.held.size) this.map?.triggerRepaint(); }
+  groundChanged(): void { this.box = null; this.grounds.clear(); if (this.visible && this.held.size) this.map?.triggerRepaint(); }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     const g = gl as WebGL2RenderingContext;
@@ -247,7 +252,7 @@ export class TreeLayer implements CustomLayerInterface {
   }
 
   /** The squares in view, near enough to show their trees. */
-  private choose(cam: ReturnType<TreeLayer['camera']>): void {
+  private choose(map: MapLibreMap, cam: ReturnType<TreeLayer['camera']>): void {
     this.pieces = [];
     const { matrix: m, eye, metres, points } = cam;
     const n = 2 ** this.zoom, side = 1 / n / SQUARES;
@@ -265,9 +270,17 @@ export class TreeLayer implements CustomLayerInterface {
     for (const held of this.held.values()) for (const s of held.tile.squares) {
       const x = (held.x + s.column / SQUARES) / n - cam.cx, y = (held.y + s.row / SQUARES) / n - cam.cy;
       const dx = Math.max(x - eye[0], 0, eye[0] - x - side) * metres, dy = Math.max(y - eye[1], 0, eye[1] - y - side) * metres;
-      // Its nearest tree may be as close as this, whatever the ground's height.
-      const tall = (TYPICAL_M * points) / Math.max(1, Math.hypot(dx, dy));
-      const share = shareAt(tall);
+      // From its middle, as high as the ground is there; its nearest tree is at most half a square closer.
+      const key = `${held.x}/${held.y}/${s.column}/${s.row}`;
+      let ground = this.grounds.get(key);
+      if (ground === undefined) {
+        ground = map.queryTerrainElevation([((x + cam.cx + side / 2) * 360) - 180, latOf(y + cam.cy + side / 2)]) ?? undefined;
+        if (ground !== undefined) this.grounds.set(key, ground);
+      }
+      const flat = Math.hypot(dx, dy), half = side * metres * 0.5;
+      const middle = ground === undefined ? flat : Math.hypot((x - eye[0]) * metres + half, (y - eye[1]) * metres + half, ground - eye[2]);
+      const tall = (TYPICAL_M * points) / Math.max(1, flat, middle);
+      const share = shareAt((TYPICAL_M * points) / Math.max(1, flat, middle - REACH * half), s.count);
       if (share === 0 || !inView(x, y)) continue;
       this.pieces.push({ held, start: s.start, total: s.count, count: Math.ceil(s.count * share), model: tall >= BRANCHES_FROM ? 2 : tall >= TIERS_FROM ? 1 : 0, x, y });
     }
@@ -280,7 +293,7 @@ export class TreeLayer implements CustomLayerInterface {
     // Curved ground is only drawn from far off, where no tree shows.
     if (!map || !this.program || !this.visible || !this.look || !options.renderTerrainHeightMap || (isGlobe(options) && options.defaultProjectionData.projectionTransition > 0)) return;
     const cam = this.camera(map, options);
-    this.choose(cam);
+    this.choose(map, cam);
     if (!this.pieces.length) return;
     const side = 1 / 2 ** this.zoom / SQUARES;
     const xs = this.pieces.map((p) => p.x + cam.cx), ys = this.pieces.map((p) => p.y + cam.cy);
@@ -341,6 +354,7 @@ export class TreeLayer implements CustomLayerInterface {
       g.vertexAttribPointer(2, 3, g.UNSIGNED_BYTE, false, TREE_BYTES, p.start);
       g.uniform2f(loc.u_corner!, p.x, p.y);
       g.uniform1f(loc.u_total!, p.total);
+      g.uniform1f(loc.u_all!, allFrom(p.total));
       g.drawArraysInstanced(g.TRIANGLES, 0, model.vertices, p.count);
     }
   }

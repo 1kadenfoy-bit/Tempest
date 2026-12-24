@@ -7,8 +7,13 @@
 // ground here, worked out by Meta and the World Resources Institute from
 // satellite pictures. Each tree top is a spot higher than everything around it;
 // the taller the tree, the wider the look around, since tall trees stand
-// further apart. Trees standing under or against a taller one are not seen, so
-// a thick forest has more trees in life than here.
+// further apart.
+//
+// Trees standing under or against a taller one are not seen, so a thick forest
+// came out thinner than it is (Kaden, Dec 24 2026: "Can we make the forest more
+// dense at the valleys?"). Where the survey shows tall forest and no tree top is
+// near, a tree is added, a little lower than the forest measured there. These
+// stand where there is forest, but their exact places are the app's own.
 //
 // Source: Meta and World Resources Institute (WRI) 2026, High Resolution Canopy
 // Height Maps version 2 (CHMv2), CC BY 4.0. Source imagery © 2016 Vantor.
@@ -135,6 +140,34 @@ function tops(raw, side) {
   return found;
 }
 
+/** Forest at least this tall is filled in: the valleys' forest. The low, open forest near the treeline stays as it was seen. */
+const FILL_FROM = 12;
+/** The least space between a filled-in tree and any other, in pixels of about 0.8 m. */
+const FILL_SPACE = 5.6;
+
+/** Trees for the gaps between the tops in tall forest, as [x, y, height]. */
+function between(raw, side, found) {
+  const n = side - 2 * MARGIN, box = Math.ceil(FILL_SPACE), across = Math.ceil(n / box), boxes = Array.from({ length: across * across }, () => []);
+  const put = (t) => boxes[Math.floor(t[1] / box) * across + Math.floor(t[0] / box)].push(t);
+  found.forEach(put);
+  const added = [];
+  // Many tries at random places: evenly spread with no pattern. Eight to a box leaves few gaps.
+  for (let k = across * across * 8; k > 0; k--) {
+    const x = Math.floor(random() * n), y = Math.floor(random() * n), h = raw[(y + MARGIN) * side + x + MARGIN];
+    if (h < FILL_FROM) continue;
+    const bx = Math.floor(x / box), by = Math.floor(y / box);
+    let free = true;
+    for (let j = Math.max(0, by - 1); j <= Math.min(across - 1, by + 1) && free; j++) for (let i = Math.max(0, bx - 1); i <= Math.min(across - 1, bx + 1); i++) {
+      if (boxes[j * across + i].some((t) => (t[0] - x) ** 2 + (t[1] - y) ** 2 < FILL_SPACE ** 2)) { free = false; break; }
+    }
+    if (!free) continue;
+    const tree = [x, y, h * (0.7 + 0.25 * random())];
+    put(tree);
+    added.push(tree);
+  }
+  return added;
+}
+
 let seed = 7;
 const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 const shuffled = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
@@ -145,12 +178,14 @@ const n = 2 ** Z;
 const [x0, x1] = [BOX[0], BOX[2]].map((lon) => Math.floor(mercX(lon) * n));
 const [y0, y1] = [BOX[3], BOX[1]].map((lat) => Math.floor(mercY(lat) * n));
 const names = [];
-let total = 0, size = 0;
+let total = 0, filled = 0, size = 0;
 for (let ty = y0; ty <= y1; ty++) {
   const row = await Promise.all(Array.from({ length: x1 - x0 + 1 }, (_, i) => heights((x0 + i) * TILE_PX - MARGIN, ty * TILE_PX - MARGIN, TILE_PX + 2 * MARGIN)));
   row.forEach((raw, i) => {
     const cell = TILE_PX / CELLS, cells = Array.from({ length: CELLS * CELLS }, () => []);
-    for (const [x, y, h] of tops(raw, TILE_PX + 2 * MARGIN)) cells[Math.floor(y / cell) * CELLS + Math.floor(x / cell)].push([x % cell, y % cell, h]);
+    const seen = tops(raw, TILE_PX + 2 * MARGIN), extra = between(raw, TILE_PX + 2 * MARGIN, seen);
+    filled += extra.length;
+    for (const [x, y, h] of [...seen, ...extra]) cells[Math.floor(y / cell) * CELLS + Math.floor(x / cell)].push([x % cell, y % cell, h]);
     const count = cells.reduce((s, c) => s + c.length, 0);
     if (!count) return;
     const out = Buffer.alloc(cells.length * 4 + count * 3);
@@ -173,4 +208,4 @@ for (let ty = y0; ty <= y1; ty++) {
   console.error(`row ${ty - y0 + 1} of ${y1 - y0 + 1}`);
 }
 writeFileSync(`${OUT}/index.json`, `${JSON.stringify({ zoom: Z, tiles: names })}\n`);
-console.error(`${total} trees in ${names.length} tiles, ${(size / 1e6).toFixed(1)} MB`);
+console.error(`${total} trees (${filled} filled in) in ${names.length} tiles, ${(size / 1e6).toFixed(1)} MB`);
