@@ -421,6 +421,10 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card), body[data-own-ca
   background: var(--accent); border: 3px solid var(--on-fill); box-shadow: var(--shadow-small); pointer-events: none;
 }
 .chart-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: var(--type-caption); color: var(--ink-2); pointer-events: none; }
+.chart-status[data-over='true']:not(:empty) {
+  inset: 0 0 auto; width: fit-content; max-width: 100%; margin: 0 auto; padding: 2px 10px; box-sizing: border-box; text-align: center; font: var(--type-micro);
+  border-radius: var(--radius-chart-and-time-track); background: var(--surface); box-shadow: var(--shadow-small);
+}
 .chart-axis { position: relative; height: 16px; font: var(--type-micro); line-height: 16px; color: var(--ink-3); }
 .chart-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .chart-axis span[data-day='true'] { color: var(--ink); font-weight: 700; }

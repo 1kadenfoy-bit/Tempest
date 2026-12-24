@@ -323,10 +323,10 @@ export function renderSky(c: Extract<Card, { kind: 'sky' }>): HTMLElement {
   card.append(head(c.title, c.meta));
   const n = c.sun.length;
   const end = new Date(c.start.getTime() + (n - 1) * c.stepMinutes * 60_000);
-  const canvas = canvasBox('card-canvas sky-canvas', 120, (ctx, w, h) => {
+  const canvas = canvasBox('card-canvas sky-canvas', 134, (ctx, w, h) => {
     const sunC = c.sunColor;
     const moonC = css('--ink'), ink3 = css('--ink-3'), stroke = css('--stroke');
-    const hz = h - 30;
+    const hz = h - 44;
     const top = 8;
     const maxAlt = Math.max(20, ...c.sun, ...c.moon) * 1.1;
     const x = (k: number) => (k / (n - 1)) * w;
@@ -391,13 +391,13 @@ export function renderSky(c: Extract<Card, { kind: 'sky' }>): HTMLElement {
         ctx.beginPath(); ctx.arc(cx, y(sa), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
     }
-    // Rise and set times on the horizon.
+    // Rise and set times under the horizon: the sun's, then the moon's below, so the two never overlap (near a full moon they come within the hour).
     ctx.font = canvasFont(700, 12); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (const m of c.marks) {
       const k = (m.time.getTime() - c.start.getTime()) / (c.stepMinutes * 60_000);
       if (k < 0 || k > n - 1) continue;
       ctx.fillStyle = m.body === 'sun' ? moonC : ink3;
-      ctx.fillText(m.text, Math.min(w - 22, Math.max(22, x(k))), hz + 3);
+      ctx.fillText(m.text, Math.min(w - 22, Math.max(22, x(k))), hz + (m.body === 'sun' ? 3 : 18));
     }
   });
   card.append(canvas, axis(c.start, end, 0, 0));

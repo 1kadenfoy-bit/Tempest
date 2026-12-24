@@ -137,6 +137,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     }));
     $('hero-mountain').replaceChildren(...(hero?.mountain ? [mountainSvg(hero.mountain)] : []));
     $('hero').dataset.empty = String(!hero);
+    // With a chart drawn, a message sits at its top on its own ground; on an empty one it stands in the middle.
+    $('chart-status').dataset.over = String(Boolean(hero));
     // A word in place of a number ("Nothing seen") is set smaller, so it fits beside the facts.
     $('hero').dataset.word = String(Boolean(hero && !/\d/.test(hero.value)));
   };
