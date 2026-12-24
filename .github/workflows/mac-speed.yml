@@ -15,7 +15,7 @@ on:
         default: ""
       mac:
         type: choice
-        options: [macos-26, macos-15]
+        options: [macos-26, macos-15, ubuntu-latest]
         default: macos-26
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install webkit
+      - run: npx playwright install --with-deps webkit
       - name: Look
         if: inputs.look != ''
         env:
