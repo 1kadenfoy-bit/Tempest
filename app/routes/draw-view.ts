@@ -18,7 +18,7 @@ export function statRow(items: readonly (readonly [string, string])[]): HTMLElem
 export function drawDrawing(box: HTMLElement, v: DrawView, calls: PageCalls): void {
   const head = el('div', 'route-head');
   const titles = el('div', 'route-titles');
-  titles.append(el('div', 'route-name', v.edit?.name ?? 'Draw a route'), el('div', 'route-meta', v.edit ? `Editing · ${SHAPE_LABEL[v.edit.shape]}` : 'Your route'));
+  titles.append(el('div', 'route-name', v.edit?.name ?? 'Draw a route'), el('div', 'route-meta', v.edit ? `Editing, ${SHAPE_LABEL[v.edit.shape].toLowerCase()}` : 'Your route'));
   head.append(titles, iconButton('route-close', 'close', v.edit ? 'Stop editing' : 'Stop drawing', () => calls.drawCancel()));
   const how = choice('route-shapes', 'Between points', [['trails', 'Follow trails'], ['straight', 'Straight lines']] as const, v.follow ? 'trails' : 'straight', (to) => calls.drawFollow(to === 'trails'));
   const line = v.stats ? statRow([['Distance', v.stats.distance], ['Up', v.stats.up], ['Down', v.stats.down], ['Time', v.stats.time]]) : el('div', 'route-draw-line', v.line);

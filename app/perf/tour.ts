@@ -55,7 +55,7 @@ async function pinDrops(run: Runner, r: StepResult): Promise<void> {
     const forecast = markAfter(t0, ['data-series'], () => document.body.dataset.series === 'ready', 60_000);
     S.pin.set({ lng: p.lng, lat: p.lat, kind: 'dropped', name: null });
     const [shownMs, forecastMs] = await Promise.all([shown, forecast]);
-    drops.push({ where, shownMs: shownMs === null ? null : Math.round(shownMs), forecastMs: forecastMs === null ? null : Math.round(forecastMs), readout: document.querySelector('.readout-text')?.textContent?.trim() ?? '' });
+    drops.push({ where, shownMs: shownMs === null ? null : Math.round(shownMs), forecastMs: forecastMs === null ? null : Math.round(forecastMs), readout: document.querySelector('.pin-readout')?.textContent?.trim() ?? '' });
     await sleep(1500);
   }
   r.frames = run.rec.stop();
@@ -321,13 +321,13 @@ export async function runTour(run: Runner): Promise<void> {
   });
 
   // Every layer, through the layer menu, then back.
-  await run.step('Switch layers', 'BC', (r) => switchLayers(run, r, [...S.layers.filter((l) => l !== homeLayer), homeLayer]));
+  await run.step('Switch layers', 'BC', (r) => switchLayers(run, r, [...S.layers.filter((l) => l !== homeLayer && !l.mapOnly), homeLayer]));
 
   // Open and close each panel; time from the tap to the first frame after it.
   await run.step('Panels', 'BC', async (r) => {
     const taps: Record<string, unknown>[] = [];
     rec.start();
-    for (const id of ['layer-button', 'model-pill', 'settings-button', 'map-layers', 'search-button', 'window-button']) {
+    for (const id of ['layer-button', 'model-pill', 'map-layers', 'search-button', 'window-button']) {
       const open = await tap(document.getElementById(id));
       await sleep(700);
       const close = await tap(document.querySelector<HTMLElement>('.panel .panel-close'));

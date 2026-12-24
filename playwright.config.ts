@@ -20,6 +20,8 @@ export default defineConfig({
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: true,
+    // The app follows the phone's light or dark setting until one is chosen (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+    colorScheme: 'dark',
     // Kaden's phone is in BC; GitHub's machines are on UTC. Pages run in BC's
     // time zone so a mistake that only shows there shows here too.
     timezoneId: 'America/Vancouver',

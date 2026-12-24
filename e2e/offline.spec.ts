@@ -85,7 +85,7 @@ test('a saved area works with no signal, for every layer, past HRDPS', async ({ 
   await page.screenshot({ path: 'test-results/screens/m8-offline-precip.png' });
 
   // Temperature and wind, offline: a fill, a readout and a chart.
-  for (const [name, value] of [['Temperature', /^(−)?\d+ °C$/], ['Wind', /^\d+ km\/h$/]] as const) {
+  for (const [name, value] of [['Temperature', /^(−)?\d+°$/], ['Wind', /^\d+ km\/h$/]] as const) {
     await page.evaluate(() => { delete document.body.dataset.fill; });
     await pickLayer(page, name);
     await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: 60_000 });

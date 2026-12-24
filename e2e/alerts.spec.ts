@@ -41,9 +41,10 @@ test('alerts at the pin: badge with the count, panel with one row per alert as i
   const badge = page.locator('#alert-badge');
   await expect(badge).toBeVisible({ timeout: 45_000 });
   await expect(badge).toHaveText('2');
-  // The badge is a 44 px round button at the left of the top bar.
+  // The badge is a round map button at the right, in the column under the layer pill (Kaden, Dec 23 2026:
+  // the bell can go "however you want"; before, it was 44 px at the left of the top bar).
   const b = (await badge.boundingBox())!;
-  expect(b).toMatchObject({ x: 16, width: 44, height: 44 });
+  expect(b).toMatchObject({ x: 390 - 12 - 56, width: 56, height: 56 });
   // The pin's point, without shapes.
   const q = new URL(asked[0]!).searchParams;
   expect(q.get('bbox')).toBe('-122.94810,49.38990,-122.94790,49.39010');
@@ -73,16 +74,18 @@ test('alerts at the pin: badge with the count, panel with one row per alert as i
   await page.screenshot({ path: 'test-results/screens/m9-alerts.png' });
 });
 
-test('no alerts at the pin: a plain badge with no count, and a panel that says so', async ({ page, context }) => {
+test('no alerts at the pin: no badge on the map, and a panel that says so', async ({ page, context }) => {
   const asked = await stub(context, fixture('north-shore-2026-11-17.json'));
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-alerts', '0', { timeout: 45_000 });
   await expect.poll(() => asked.length).toBeGreaterThan(0);
   const badge = page.locator('#alert-badge');
-  await expect(badge).toBeVisible();
+  // The bell is on the map only when there is something to tell; the row in the Layers window is always
+  // there (Kaden, Dec 23 2026: "you can change that around however you want").
   await expect(badge).toHaveAttribute('data-count', '0');
-  await expect(badge.locator('.alert-count')).toBeHidden();
-  await badge.click();
+  await expect(badge).toBeHidden();
+  await page.click('#layer-button');
+  await page.getByRole('dialog', { name: 'Layers' }).locator('#open-notices').click();
   const panel = page.getByRole('dialog', { name: 'Notification Centre' });
   await expect(panel.locator('.alert-none')).toHaveText('No alerts in force at the pin.');
   await expect(panel.locator('.alert-source')).toContainText('Environment and Climate Change Canada');

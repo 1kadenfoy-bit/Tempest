@@ -7,6 +7,8 @@ import { expect, test } from './fixtures';
 
 type W = { tempestMap: { jumpTo(o: unknown): void; project(c: [number, number]): { x: number; y: number }; getCanvas(): HTMLCanvasElement }; said: string[] };
 
+// The pin's label has no unit letter (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+
 /** Every different thing the pin says from now on: "wheel", or its value. */
 const listen = (page: Page) => page.evaluate(() => {
   const w = window as unknown as W;
@@ -44,7 +46,7 @@ test('a tap next door keeps a value on the pin; a tap farther off never shows th
   await page.evaluate(() => (window as unknown as W).tempestMap.jumpTo({ center: [-123.0, 49.43], zoom: 11 }));
   const value = page.locator('.readout-text strong');
   await tap(page, [-123.01, 49.42]);
-  await expect(value).toHaveText('−10 °C', { timeout: 30_000 });
+  await expect(value).toHaveText('−10°', { timeout: 30_000 });
   await expect(page.locator('body')).toHaveAttribute('data-series-complete', 'true', { timeout: 30_000 });
 
   // About 600 m away, inside one 2.5 km model cell: once the height is read, the value stays through the request.
@@ -54,11 +56,11 @@ test('a tap next door keeps a value on the pin; a tap farther off never shows th
   await expect.poll(() => answered, { timeout: 20_000 }).toBeGreaterThan(before);
   await expect(page.locator('body')).toHaveAttribute('data-series-complete', 'true', { timeout: 30_000 });
   const near = await said(page);
-  expect(near.join(' ')).toMatch(/^(wheel )?−10 °C$/);
+  expect(near.join(' ')).toMatch(/^(wheel )?−10°$/);
 
   // About 7 km away, where it is 10°: the wheel, then its own value, and never the last place's.
   await listen(page);
   await tap(page, [-123.0, 49.48]);
-  await expect(value).toHaveText('10 °C', { timeout: 30_000 });
-  expect(await said(page)).toEqual(['wheel', '10 °C']);
+  await expect(value).toHaveText('10°', { timeout: 30_000 });
+  expect(await said(page)).toEqual(['wheel', '10°']);
 });

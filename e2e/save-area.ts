@@ -1,7 +1,7 @@
 // Saving an area as a finger does, and what the app then keeps on the phone:
 // shared by the tests that save (e2e/offline.spec.ts, e2e/save-interrupted.spec.ts,
 // e2e/update.spec.ts).
-import { expect, type Page } from './fixtures';
+import { expect, openSettings, type Page } from './fixtures';
 
 /** What the app keeps on the phone for saved areas: its files and the saved map pieces' addresses. */
 export async function stored(page: Page) {
@@ -42,7 +42,7 @@ export async function mapUnder(page: Page, at: [number, number]) {
  * `beforeSave` runs just before the press.
  */
 export async function startSaving(page: Page, beforeSave?: () => Promise<void>) {
-  await page.click('#settings-button');
+  await openSettings(page);
   await page.locator('#save-data').click();
   const card = page.locator('.ofl-card');
   await expect(card).toBeVisible();

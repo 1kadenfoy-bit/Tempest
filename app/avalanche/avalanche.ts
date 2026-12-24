@@ -12,7 +12,7 @@
 // Each source is asked only where its declared area (Canada for Avalanche
 // Canada, the US for the US centres through avalanche.org, app/avalanche/us.ts)
 // reaches the screen (globe task 10): elsewhere nothing is asked, nothing is
-// drawn and the grey map shows. The two sources' regions and bulletins are
+// drawn and the plain map shows. The two sources' regions and bulletins are
 // held side by side in one set (US region ids carry a "us-" prefix).
 import './avalanche.css';
 import { onScreen } from '../map/on-screen';

@@ -23,7 +23,8 @@ test('model menu: only fitting models, info card, switching changes everything t
   // Kaden, Dec 18 2026: HRDPS West added at his request, so Auto and eleven models (ten before).
   await expect(menu.locator('.model-row .model-name')).toHaveCount(12);
   await expect(menu.locator('.model-row[data-source="hrdps-west"]')).toHaveAttribute('data-group', 'covers');
-  await expect(menu.locator('.group-title')).toHaveText(['COVERS THIS VIEW', 'ELSEWHERE']);
+  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+  await expect(menu.locator('.group-title')).toHaveText(['Covers this view', 'Elsewhere']);
   await expect(menu.locator('.model-row[data-source="icon-d2"]')).toHaveAttribute('data-group', 'elsewhere');
   await expect(menu.locator('.model-row[aria-pressed="true"] .model-name')).toHaveText('Auto');
   await page.screenshot({ path: 'test-results/screens/m6-model-menu.png' });
@@ -67,7 +68,7 @@ test('model menu: only fitting models, info card, switching changes everything t
   // Temperature: ECMWF IFS has no height data. Before Dec 5 it was not offered; now every model is
   // listed (Kaden, Dec 5), and its row says it shows no terrain detail.
   await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
+  await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Temperature' }).click();
   await page.click('#model-pill');
   await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row .model-name')).toHaveCount(12); // eleven models since Dec 18 (Kaden)
   await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="ecmwf"] .model-grid')).toContainText('no terrain detail');

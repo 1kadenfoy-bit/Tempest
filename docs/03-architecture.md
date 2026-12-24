@@ -123,7 +123,7 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 - **Missing pressure levels.** The US and European models lack the lowest levels (ICON-D2 has five of the app's 14). `fillLevels` (`core/temperature/profile.ts`) fills them from the levels a model has, linear in the logarithm of pressure, before the temperature is read at the terrain; a step with fewer than four levels stays empty.
 - **Weather colours** cover the whole screen since task 8, from the models Auto picks there.
 
-**Layers outside their area** (Dec 4, globe task 10). A source is asked only where its declared area (`source.area`, task 2) reaches the screen, or holds the pin for a thing read at the pin. Elsewhere nothing is asked, nothing is drawn, and the grey map shows. `boxOfBounds` (`core/sources/area.ts`) turns the screen into a box (west past east across the 180° line, the whole width on the globe) and `touches` / `areaContains` test it; each layer's own wiring does the asking, so layers still never see a provider.
+**Layers outside their area** (Dec 4, globe task 10). A source is asked only where its declared area (`source.area`, task 2) reaches the screen, or holds the pin for a thing read at the pin. Elsewhere nothing is asked, nothing is drawn, and the map shows without weather. `boxOfBounds` (`core/sources/area.ts`) turns the screen into a box (west past east across the 180° line, the whole width on the globe) and `touches` / `areaContains` test it; each layer's own wiring does the asking, so layers still never see a provider.
 
 | Source (area) | Asked when | Elsewhere |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 | Weather stations: ECCC's and Avalanche Canada's (Canada) | the screen touches Canada; ECCC's by whole-degree cells its area touches | no Canadian markers |
 | Weather stations: the other networks (`app/stations/networks.ts`) | the screen touches the network's area; the station helper's index says which 5° cells hold stations | no markers |
 | Observed past rain, ECCC HRDPA (Canada) | the pin is in Canada | **the scrubber's past:** the 48 hours before the model's first hour exist only where observed rain does, so outside Canada the scrubber starts at the model's first hour (`observedHere`, `pastMoved` in `app/data/forecast.ts`; `data-past-steps`) |
-| Satellite picture (EOX, the world) | on the Routes layer, with Satellite picked | covers the world |
+| Satellite picture (EOX, the world) | on Find and Trips, with Satellite picked | covers the world |
 
 Safety data inside the areas is unchanged: as issued, with source, issue time and link. Layer tiles are never greyed out (Interface rule 34). Not changed: ECCC's smoke map is still asked only inside the BC box `LIMIT` in `app/air/air.ts` (BC and its neighbours), narrower than its declared area.
 

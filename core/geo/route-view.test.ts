@@ -35,6 +35,19 @@ describe('where to stand to see a route', () => {
     expect(0.07 / (top.lat - bottom.lat)).toBeGreaterThan(0.9);
   });
 
+  it('brings the points to the free part when the map keeps its middle elsewhere', () => {
+    // The map's own middle is lower on the screen than the middle of the free part.
+    const middle = { x: 195, y: 340 };
+    const v = viewOf(route, { ...screen, middle }, 0, () => 60, zooms);
+    const [w, s, e, n] = groundInView({ ...camera(v), middle }, 118, 402);
+    for (const p of route) {
+      expect(p.lng > w && p.lng < e).toBe(true);
+      expect(p.lat > s && p.lat < n).toBe(true);
+    }
+    // The map's middle is then nearer than the route.
+    expect(v.center[1]).toBeLessThan(49.93);
+  });
+
   it('stays within the zooms it is given', () => {
     expect(viewOf([route[0]!], screen, 0, () => 0, { from: 5, to: 12 }).zoom).toBeCloseTo(12);
     expect(viewOf([{ lng: -170, lat: 60 }, { lng: 170, lat: -60 }], screen, 0, () => 0, zooms).zoom).toBeCloseTo(5);

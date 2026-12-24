@@ -1,9 +1,8 @@
 // Area: maps
 import { expect, test, type Page } from './fixtures';
 
-// 3D terrain and 3D buildings (map panel, TERRAIN group). Nothing here waits
-// for the forecast: the switches, the tilt and the draped layers work without
-// it. Screenshots go to test-results/screens/3d-*.png.
+// 3D terrain, the compass and 3D buildings. Nothing here waits for the
+// forecast: the lean and the draped layers work without it. Screenshots go to test-results/screens/3d-*.png.
 //
 // TEMPEST_3D_MEASURE=1 also runs the frame-time measurement for
 // docs/spikes/3d-terrain.md (slow under the software GPU).
@@ -44,8 +43,8 @@ async function settle(page: Page) {
   await page.waitForTimeout(800);
 }
 // The open map panel (a closing one can still be in the page for a moment).
-const mapPanel = (page: Page) => page.locator('.panel[data-open="true"][aria-label="Map"]');
-/** Press a button in the map panel, then close it. 3D on is the View switch's "3D" (named "3D terrain"), off is its "2D". */
+const mapPanel = (page: Page) => page.locator('.panel[data-open="true"][aria-label="Map options"]');
+/** Press a button in the map panel, then close it. */
 async function toggle(page: Page, name: string) {
   await page.click('#map-layers');
   const panel = mapPanel(page);
@@ -55,68 +54,63 @@ async function toggle(page: Page, name: string) {
   await expect(panel).toBeHidden();
 }
 
-test('3D terrain: switch, tilt, back to flat, remembered', async ({ page }) => {
+// The 2D and 3D switch is gone, and the map leans with the zoom (Kaden, Dec 23 2026: the map is always in 3D, like the mockup). This test
+// used to press the switch. On a machine without a graphics chip the map stays flat; `?3d` draws it in 3D there.
+test('always 3D: the map leans, the compass turns it north up, then looks straight down', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?insets=47,34');
+  await page.goto('/?insets=47,34&3d');
   await mapReady(page);
 
-  // Off by default: flat, no terrain, no north button.
-  expect(await onMap(page, (m) => m.getTerrain())).toBeNull();
-  await expect(page.locator('#reset-view')).toBeHidden();
+  await expect(page.locator('body')).toHaveAttribute('data-terrain3d', 'true');
+  expect(await onMap(page, (m) => m.getTerrain())).not.toBeNull();
   await page.click('#map-layers');
   const panel = mapPanel(page);
-  await expect(panel.getByRole('button', { name: '3D terrain' })).toHaveAttribute('aria-pressed', 'false');
-  // 3D buildings is greyed out in 2D (Kaden's interface rule 8a, Nov 20).
-  await expect(panel.getByRole('button', { name: '3D buildings' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(panel.getByRole('button', { name: '3D buildings' })).toBeDisabled();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^(2D|3D terrain)$/ })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: '3D buildings' })).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
-  await toggle(page, '3D terrain');
-  await expect(page.locator('body')).toHaveAttribute('data-terrain3d', 'true');
-  expect(await onMap(page, (m) => m.getTerrain())).not.toBeNull();
-  // Turning it on tilts the map, and the north button appears.
-  await page.waitForFunction(() => (window as unknown as Win).tempestMap.getPitch() > 50);
-  await expect(page.locator('#reset-view')).toBeVisible();
-  await expect(page.locator('body')).toHaveAttribute('data-tilted', 'true');
-
-  // Mt Seymour from the south-west, turned, with the precipitation fill (if any falls) draped.
-  await onMap(page, (m) => m.jumpTo({ center: [-122.96, 49.37], zoom: 11.6, pitch: 60, bearing: 35 }));
+  // Closer in the map leans more; the lean asked for outright is kept.
+  await onMap(page, (m) => m.jumpTo({ center: [-122.96, 49.37], zoom: 11.6, bearing: 35 }));
   await settle(page);
+  expect(await onMap(page, (m) => m.getPitch())).toBeGreaterThan(30);
   // A reference picture only (no check reads it). Under GitHub's software GPU
   // one tilted frame takes about a minute, which pushed this test past its
   // limit; it is taken everywhere else.
   if (!process.env.CI) await page.screenshot({ path: 'test-results/screens/3d-terrain.png' });
 
-  // The north button brings it back flat and north up.
-  await page.click('#reset-view');
-  await page.waitForFunction(() => { const m = (window as unknown as Win).tempestMap; return m.getPitch() === 0 && m.getBearing() === 0; });
-  await expect(page.locator('#reset-view')).toBeHidden();
+  // The compass: north up first, then straight down, then leaning again.
+  const compass = page.locator('#reset-view');
+  await expect(compass).toHaveAttribute('aria-label', 'Turn north up');
+  await compass.click();
+  await page.waitForFunction(() => { const m = (window as unknown as Win).tempestMap; return m.getBearing() === 0 && m.getPitch() > 30; });
+  await expect(compass).toHaveAttribute('aria-label', 'Look straight down');
+  await compass.click();
+  await page.waitForFunction(() => (window as unknown as Win).tempestMap.getPitch() < 1);
+  await expect(compass).toHaveAttribute('aria-label', 'Lean the map back');
+  await compass.click();
+  await page.waitForFunction(() => (window as unknown as Win).tempestMap.getPitch() > 30);
+  expect(errors).toEqual([]);
+});
 
-  // Remembered.
-  await page.reload();
+test('without a graphics chip the map stays flat, and the rest of the app is the same', async ({ page }) => {
+  await page.goto('/?insets=47,34');
   await mapReady(page);
-  expect(await onMap(page, (m) => m.getTerrain())).not.toBeNull();
-
-  // Off again (the View switch's 2D): no terrain, flat.
-  await onMap(page, (m) => m.jumpTo({ pitch: 40 }));
-  await toggle(page, '2D');
   await expect(page.locator('body')).toHaveAttribute('data-terrain3d', 'false');
   expect(await onMap(page, (m) => m.getTerrain())).toBeNull();
-  await page.waitForFunction(() => (window as unknown as Win).tempestMap.getPitch() === 0);
-  expect(errors).toEqual([]);
+  await expect(page.locator('#reset-view')).toBeHidden();
+  await expect(page.locator('#map-layers')).toBeVisible();
 });
 
 test('3D buildings: downtown Vancouver, raised by height', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?insets=47,34');
+  await page.goto('/?insets=47,34&3d');
   await mapReady(page);
-  // Buildings are a 3D option: 3D first (Kaden's interface rule 8a, Nov 20).
-  await toggle(page, '3D terrain');
   await toggle(page, '3D buildings');
   expect(await onMap(page, (m) => Boolean(m.getLayer('buildings-3d')))).toBe(true);
   await onMap(page, (m) => m.jumpTo({ center: [-123.1195, 49.2835], zoom: 15.5, pitch: 60, bearing: -30 }));
@@ -140,16 +134,14 @@ test('report: temperature fill on 3D terrain, and frame times', async ({ page })
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'temperature' }));
   });
-  await page.goto('/?insets=47,34');
+  await page.goto('/?insets=47,34&3d');
   await mapReady(page);
   await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: 300_000 });
   const results: Record<string, unknown> = {};
   await onMap(page, (m) => m.jumpTo({ center: [-122.96, 49.37], zoom: 11.6 }));
   await settle(page);
-  results['flat, turning'] = await measureAt(page, 'turn', 0);
-  results['flat, fill changing'] = await measureAt(page, 'fill', 0);
-  await toggle(page, '3D terrain');
-  await settle(page);
+  results['straight down, turning'] = await measureAt(page, 'turn', 0);
+  results['straight down, fill changing'] = await measureAt(page, 'fill', 0);
   results['3D 55°, turning'] = await measureAt(page, 'turn', 55);
   results['3D 55°, fill changing'] = await measureAt(page, 'fill', 55);
 

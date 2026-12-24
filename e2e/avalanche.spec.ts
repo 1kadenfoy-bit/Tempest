@@ -66,7 +66,7 @@ async function pickAvalanche(page: Page) {
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-pin', /pending|ready/, { timeout: 45_000 });
   await page.click('#layer-button');
-  const menu = page.getByRole('dialog', { name: 'Condition layer' });
+  const menu = page.getByRole('dialog', { name: 'Layers' });
   await menu.getByRole('button', { name: 'Avalanche' }).click();
   await expect(page.locator('#layer-name')).toHaveText('Avalanche');
   await expect(page.locator('body')).toHaveAttribute('data-avalanche-map', 'ready', { timeout: 30_000 });
@@ -195,7 +195,9 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   await page.waitForTimeout(800);
   // Highest band today: Considerable.
   expect(await regionValue(page, -123.08, 49.6)).toBe('considerable');
-  await expect(page.locator('.readout-text')).toContainText('Considerable (3)');
+  // The pin names the rating; its number is in the card's danger table, checked below (Kaden,
+  // Dec 23 2026: the always-3D mockup's scheme).
+  await expect(page.locator('.pin-readout')).toContainText('Considerable');
   // The region's forecast fills the card, the danger table first (Kaden, Dec 15 2026: no window over the map).
   const box = (await page.locator('#map').boundingBox())!;
   const at = await page.evaluate(() => { const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap; return m.project([-123.3, 49.75]); });
@@ -413,9 +415,10 @@ test('avalanche: light theme and 3D terrain', async ({ page, context }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('avy-seeded')) return;
     sessionStorage.setItem('avy-seeded', '1');
-    localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'avalanche', theme: 'light', terrain3d: true }));
+    localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'avalanche', theme: 'light' }));
   });
-  await page.goto('/?insets=47,34');
+  // `?3d` draws the ground in 3D on a machine without a graphics chip (Kaden, Dec 23 2026: the map is always in 3D).
+  await page.goto('/?insets=47,34&3d');
   await expect(page.locator('#layer-name')).toHaveText('Avalanche');
   await expect(page.locator('body')).toHaveAttribute('data-avalanche-map', 'ready', { timeout: 45_000 });
   await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-123.1, 49.5], zoom: 9.5, pitch: 55, bearing: 20 }));

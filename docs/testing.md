@@ -53,9 +53,9 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 
 | File | Area | Min | What it checks |
 | --- | --- | --- | --- |
-| `3d.spec.ts` | maps | 1.3 | 3D terrain on and off, 3D buildings, the night side of the globe |
+| `3d.spec.ts` | maps | 1.3 | The map is always in 3D and its compass; flat only where there is no graphics chip; 3D buildings, the night side of the globe |
 | `air-quality.spec.ts` | weather | 0.9 | Air quality from CAMS and ECCC as issued, with fires, the source menu and the save panel |
-| `alerts.spec.ts` | interface | 0.2 | Weather alerts at the pin: the badge, its count and the panel |
+| `alerts.spec.ts` | interface | 0.2 | Weather alerts at the pin: the bell and its count, only when there is one; the window |
 | `ates.spec.ts` | weather | 0.5 | Avalanche terrain ratings: the button, outlines, zones, taps, light theme and 3D |
 | `auto-area.spec.ts` | data | 0.4 | Auto picks the models for the area on screen (the Alps, Colorado, the globe) |
 | `avalanche.spec.ts` | weather | 1.5 | Avalanche regions and danger as issued, reports, light theme, saved-only mode, where forecasts end |
@@ -71,6 +71,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `kept-pieces.spec.ts` | data | 1.3 | The next hours are there before the slider reaches them; reopening the app downloads no weather or terrain twice; a changed file is read afresh |
 | `layers-area.spec.ts` | weather | 0.5 | Outside BC and Canada no Canadian source is asked; crossing the border |
 | `models.spec.ts` | data | 0.3 | The model menu and falling back from a missing model |
+| `my-hikes.spec.ts` | maps | 1.5 | The Trips tab: saving a hike with its day and start, marking it done and back, backup and restore |
 | `new-run.spec.ts` | data | 0.6 | A new run arriving while the app is open never mixes two runs |
 | `offline.spec.ts` | data | 2.5 | A saved area works with no signal, for every layer |
 | `perf.spec.ts` | performance | 1.8 | At rest the app does no work; memory does not grow; taps start short work |
@@ -78,10 +79,11 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `place-clock.spec.ts` | interface | 0.1 | The clock follows the place (Zurich time abroad, nothing changes in BC) |
 | `radar.spec.ts` | weather | 0.4 | Radar frames on the one cursor, the loop, the pin's value, the network's edge |
 | `requests.spec.ts` | data | 1.7 | A session, then an hour untouched, stays within each server's budget |
+| `routes.spec.ts` | maps | 4 | The Find tab, its filter window, a trip's page, drawing and editing a route, where its heights come from |
 | `save-interrupted.spec.ts` | data | 2.3 | Closing the app mid-save leaves nothing half saved |
 | `search.spec.ts` | maps | 0.4 | Place search in BC and worldwide, no results, no connection |
 | `settings.spec.ts` | interface | 0.6 | Units, theme, credits, save for offline, UTC times |
-| `shell.spec.ts` | interface | 1.6 | The screen matches the v8 template (pixel pictures); the one cursor |
+| `shell.spec.ts` | interface | 1.6 | Where everything sits (pixel pictures); the swipe between layers; the one cursor |
 | `signal.spec.ts` | data | 0.4 | The signal drops mid-load and comes back |
 | `cameras.spec.ts` | weather | 0.5 | Cameras: the switch, markers that never cover each other, a resort camera opening its own picture in the panel, a highway camera's pictures, a missing picture, cameras in the US and the Alps from the copied lists, Japan's pictures by their time, a panorama, offline |
 | `stations.spec.ts` | weather | 1.1 | Weather stations: markers, panels, units, offline; the US, Alps and BC snow networks |
@@ -90,6 +92,14 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal, and takes over only once the app has finished opening |
 | `weather-lines.spec.ts` | weather | 2 | The freezing and rain/snow lines show on every layer and stay put while zooming |
 | `wind.spec.ts` | weather | 1.7 | Wind: fill, streaks, readout, chart, cards; a missing piece is asked again |
+
+**Flat or in 3D in the tests** (Dec 23). The app is always in 3D (Maps rule 1),
+except on a machine that draws without a graphics chip, where it stays flat:
+that is most test machines, so most files check the flat map. `?3d` in the
+address asks for the 3D map there; the files that check something in 3D use it
+(`3d`, `globe`, `ates`, `avalanche`, `stations`). The page also says what is
+hard to read from a picture: `data-snow-line` (the day's snow line in metres),
+`data-peak-tags` (peaks wearing a value) and `data-hike-pins` (hikes on the map).
 
 Locally, `npm run check:section -- <area>` runs last time's failures first,
 then the area's tests and those of every other area whose files changed.
@@ -688,7 +698,7 @@ and `offline` is the map and the weather loading and drawing in software.
 - **Runs after a red run are longer:** the failed tests run first, and then
   again with the rest of their files.
 - **The map panel picture** (`shell pixels › map panel`) now also waits for
-  the fonts (and, until the tile moved to the Routes layer on Dec 22, for
+  the fonts (and, until the tile left the weather layers on Dec 22, for
   Satellite to stop saying "Loading…"), as well as
   the panel's animations. The Nov 27 failure could not be reproduced (6 of 6 pass
   here, also with the processor 8 times slower and with the satellite picture

@@ -225,7 +225,7 @@ test('air quality: ECCC (recorded Nov 18 answer), AQHI as issued, source menu, s
 
   // The layer menu lists Air quality.
   await page.click('#layer-button');
-  const menu = page.getByRole('dialog', { name: 'Condition layer' });
+  const menu = page.getByRole('dialog', { name: 'Layers' });
   await expect(menu.getByRole('button', { name: 'Air quality' })).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/layer-menu.png` });

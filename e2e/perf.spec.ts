@@ -157,7 +157,7 @@ test('the work a tap starts stays short', async ({ page }) => {
     taps[label] = await page.evaluate(() => Math.max(0, ...(window as unknown as { taps: { ms: number }[] }).taps.map((t) => t.ms)));
   };
   await timed('layer menu', () => page.click('#layer-button'));
-  await timed('switch to Temperature', () => page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).last().click());
+  await timed('switch to Temperature', () => page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Temperature' }).last().click());
   await settled(page);
   await timed('map panel', () => page.click('#map-layers'));
   await page.keyboard.press('Escape');

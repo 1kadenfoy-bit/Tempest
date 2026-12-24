@@ -34,12 +34,13 @@ test('search: type a name, pick the peak, the pin moves there and takes its name
   await page.goto('/?insets=47,34');
   const button = page.locator('#search-button');
   await expect(button).toBeVisible({ timeout: 45_000 });
-  // A round map button above locate (Kaden's interface rule 8, Nov 20), lined up with it.
+  // A round button beside the Map, Find and Trips bar, in reach of the thumb (Kaden, Dec 23 2026: the
+  // always-3D mockup's scheme; it sat above locate from Nov 20, interface rule 8).
   const b = (await button.boundingBox())!;
-  const loc = (await page.locator('#locate').boundingBox())!;
-  expect(b.x).toBe(loc.x);
-  expect(b.width).toBe(loc.width);
-  expect(b.y).toBeLessThan(loc.y);
+  const tabs = (await page.locator('#tab-trips').boundingBox())!;
+  expect(b.x).toBeGreaterThan(tabs.x + tabs.width);
+  expect(Math.abs(b.y + b.height / 2 - (tabs.y + tabs.height / 2))).toBeLessThanOrEqual(1);
+  expect(b.width).toBeGreaterThanOrEqual(56);
   await page.waitForFunction(() => document.body.dataset.idle === 'true', null, { timeout: 45_000 });
 
   await button.click();

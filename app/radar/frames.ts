@@ -2,7 +2,7 @@
 // 6 minutes), the cursor's frame as ECCC's own picture, and what that frame
 // shows at the pin. Online only. ECCC's composite is asked only where its
 // declared area reaches the screen (globe task 10): elsewhere nothing is asked,
-// nothing is drawn and the grey map shows. Moved out of app/main.ts; it reads the shared
+// nothing is drawn and the plain map shows. Moved out of app/main.ts; it reads the shared
 // state in app/state.ts.
 import { S, app } from '../state';
 import { onScreen } from '../map/on-screen';

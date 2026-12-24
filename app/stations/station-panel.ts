@@ -95,7 +95,7 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   };
   renderLatest(p.latest);
 
-  const chartGroup = group(`PAST ${CHART_HOURS} H, AS MEASURED`);
+  const chartGroup = group(`Past ${CHART_HOURS} h, as measured`);
   const status = el('p', 'panel-note station-chart-status', `Loading the past ${CHART_HOURS} hours…`);
   chartGroup.append(status);
 

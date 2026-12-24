@@ -7,9 +7,9 @@ the old wording moves to "Changed".
 
 ## Views
 
-1. The map opens in 3D by default. (Nov 20, 2026)
+1. The map is always in 3D: there is no 2D | 3D switch. The compass turns the map north up; a second tap looks straight down. (Nov 20, 2026: opens in 3D; always since Dec 23)
 25. The map is a globe: zoom out to see the whole Earth and look anywhere in the world. Areas keep their true size and shape, never stretched. BC keeps all its detail. The map comes from Protomaps' map for the whole globe, BC included. Plan: docs/tasks/globe.md. (Dec 3, 2026)
-26. With day/night sync on, the day, dusk, night and mountain shadows still show under a condition layer, over the grey map. (Dec 3, 2026)
+26. With day/night sync on, the day, dusk, night and mountain shadows still show under a weather layer. (Dec 3, 2026)
 27. The sun, the night and the mountain shadows work anywhere on the globe; zoomed out, the night side of the Earth darkens along the real line between day and night. (Dec 3, 2026)
 
 ## Colours and look
@@ -21,7 +21,7 @@ the old wording moves to "Changed".
 7. Never assume a terrain type. Terrain colours come only from real data, and where there is no data the ground stays plain. (Nov 20, 2026)
 8. The three zones come from the BC government's biogeoclimatic (BEC) map: alpine, parkland (the treeline mix) and forest, as issued. (Nov 20, 2026)
 10. Natural terrain types (forest, treeline, alpine and the rest) blend smoothly into each other along their edges, with rounded, not sharp, corners, so the map looks natural; urban areas stay crisp. (Nov 20, 2026)
-14. Lakes, rivers and the sea are a clear blue, not black, on the Map layer. Under any other condition layer they are a grey blue (rule 24). (Nov 20, 2026; grey blue under a layer from Dec 3)
+14. Lakes, rivers and the sea are a clear blue, not black, under every layer. (Nov 20, 2026)
 15. Glaciers come from the BC government's outlines, with rounded edges, not from OpenStreetMap. (Nov 20, 2026)
 16. Roads are drawn a bit narrower than Protomaps draws them (about 30% less). (Nov 21, 2026)
 17. Water gets a sun glint and sheen like the video (Geographical Adventures). No glare or shine ever washes the map out or makes labels or the map hard to read; the shine is on water only. (Nov 22, 2026)
@@ -31,15 +31,15 @@ the old wording moves to "Changed".
 21. There is no tuning panel or Tune button on the map page any more (removed Nov 27, 2026). The look it settled stays fixed (rule 23), and what its switches did (satellite, sun and shadows, overlays) is in the map panel.
 22. The map is shown in 2D while a shape is drawn for offline saving (the tilt comes back afterwards). One finger draws, two fingers pan and zoom. (Nov 22, 2026)
 23. The map's settings (until Kaden changes them): haze 0.85, relief strength 1.2, shadow and light tint 0.55, mountain shadows 0.65, bloom 0.65. (Nov 22, 2026)
-24. Every combination (dark or light theme; day/night sync off, by day, at dusk or at night; the Map layer or another condition layer) keeps the desired look, and the map's details stay easy to read. Under a condition layer other than Map, the map is grey (terrain colours, roads, labels and the satellite picture), with water a grey blue, so the layer's colours are the only colour on screen and gaps in its data show; the relief shading stays, in grey. The Map layer shows the map in its own colours. The glow is only a hint on the light theme and is softened under a condition layer; the night is a clear blue dusk on both themes. (Nov 27, 2026; grey map from Dec 3)
-29. The glow is drawn under the pin's label: the label stays the plain dark chip whatever is behind it (it used to pick up a faint tint over bright map). Kaden chose this with performance fix 1, which draws the glow on the graphics chip: "I notice almost no difference." (Dec 11, 2026)
+24. Every combination (dark or light theme; day/night sync off, by day, at dusk or at night; any layer or none) keeps the desired look, and the map's details stay easy to read. The map keeps its **own natural colours under every weather layer**, with the weather's colour drawn over them; the grey map is gone. The glow is only a hint on the light theme and is softened under a weather layer; the night is a clear blue dusk on both themes. (Nov 27, 2026; natural under every layer from Dec 23)
+29. The glow is drawn under the pin's label: the label stays plain whatever is behind it (it used to pick up a faint tint over bright map). Kaden chose this with performance fix 1, which draws the glow on the graphics chip: "I notice almost no difference." (Dec 11, 2026)
 
 ## The Map panel
 
-11. The Map panel has three parts. View: a 2D | 3D switch. Ground, on the Routes layer only: Terrain or Satellite (one at a time). Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. 3D animations: day/night sync, 3D buildings, clouds. (Nov 22, 2026; Dec 22)
+11. The Map options panel has Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. 3D animations: day/night sync, 3D buildings, clouds. Ground, on Find and Trips only: Terrain or Satellite (one at a time). (Nov 22, 2026; Dec 22; Dec 23)
 12. Day and night with shadows: the sun lights the terrain and the map darkens at night, following the time scrubber. (Nov 20, 2026; the cast shadows are done, see rule 20)
 13. The rain/snow line and freezing line hold still when zooming, like contour lines (built Dec 22: Weather rule 20). (Nov 20, 2026)
-39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on the Routes layer only, the one layer that shows it. (Dec 22, 2026)
+39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on Find and Trips only, where no weather covers the map. (Dec 22, 2026; Dec 23)
 40. Regional and municipal boundaries are easy to see on every layer: regional ones a heavier long dash and dot, municipal ones a thinner short dash, both neutral, with a soft edge. (Dec 22, 2026)
 41. 3D buildings show from well further out (about zoom 11.5; they began at 14), drawn taller while far away and at their true height close in. (Dec 22, 2026)
 42. Ski resorts (Map panel switch): runs are drawn as wide as they are on the ground, green, blue and black by difficulty, black with a yellow dash for experts; lifts are obvious, red with their towers and name. Inside a resort the trails and small roads step aside and the contour lines fade. A tap on a lift shows its length, climb and top; a tap on a resort's name its lifts, heights and the colour key. Every downhill resort in the world. (Dec 22, 2026: "For ski resort I pick A")
@@ -53,22 +53,40 @@ the old wording moves to "Changed".
 
 ## Routes
 
-30. A Routes layer, like AllTrails or Garmin: not weather. All the route parts live in the layer's card at the bottom. Picking or making a route shows a summary: the route highlighted on the map, an elevation graph of the whole trip with arrival times at the key points (from a pace estimate), and a card per key point. A route-shape picture stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026, concept E on the mockup board)
-31. The card opens on a search bar that looks up all hikes, then filters for length, climb and activity, then a list of the routes in the map area, closest first, each with its shape. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; built Dec 12)
-32. The Routes layer is the one layer of the map alone: there is no separate Map layer. (Kaden, Dec 12, 2026: "the route layer is all that's needed")
+30. Hikes, like AllTrails or Garmin, live in the Find and Trips tabs. Picking or making a route opens its trip page (Interface rule 67): the route highlighted on the map, the walk drawn over the clock with arrival times at the stops (from a pace estimate), and the route's own numbers. A 3D picture of the mountain, drawn from the real terrain, stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026; Dec 23)
+31. Find has a filter window: a search that looks up all hikes, where to (peak, lake, hut or camp), length and climb. The list is the hikes near the middle of the map, closest first. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; Dec 23)
+32. Find and Trips show the map alone, with no weather over it: there is no separate Map layer. (Kaden, Dec 12, 2026: "the route layer is all that's needed"; tabs since Dec 23)
 33. Drawing with Follow trails puts each point on the trail, so the route never has short pieces off the trail, and it finds a way along the trails between points rather than giving up. The route's distance, climb, descent and time show live while drawing. (Kaden, Dec 12, 2026)
 34. The search finds hikes, not only single trails: most hikes use several trails named differently, so a hike to a place (a peak, lake, hut or campsite) is listed by the place's name with the trails it follows. (Kaden, Dec 12, 2026)
-35. The route's points include peaks, campsites, water sources, the highest point and the lowest point, and each kind can be switched on or off in the card. (Kaden, Dec 12, 2026)
+35. The route's stops include peaks, campsites, water sources, the highest point and the lowest point, and each kind can be switched on or off on the trip page. (Kaden, Dec 12, 2026)
 36. A route can be made out and back, one way, or a loop that comes back by other trails. (Kaden, Dec 13, 2026)
 37. The elevation graph shows the slope along the route, redder the steeper it gets. (Kaden, Dec 13, 2026)
 38. The length and climb filters are two-sided sliders; the two ends cannot pass each other. (Kaden, Dec 13, 2026)
-41. A route can be changed after it is picked: a pencil on its card, beside the close button. (Kaden, Dec 22, 2026)
+41. A route can be changed after it is picked: Edit on its trip page. (Kaden, Dec 22, 2026)
 43. Any route, drawn and edited ones too, can be saved for later ("like a favourites, or bucket list"). (Kaden, Dec 22, 2026)
 44. There is a list of completed hikes. (Kaden, Dec 22, 2026)
 45. The map and a picked route use the finest ground there is, everywhere in the world: detailed government surveys where they exist, and elsewhere a worldwide model. Recording a hike with the watch is not a way to fill gaps: the app is for planning trips not yet done. (Kaden, Dec 22 to 23, 2026)
 
+## Like the mockup (Dec 23)
+
+46. The mountains look like the always-3D mockup's: green forest with the grain of trees, rock above it, snow above the day's snow line, and ridge behind ridge fading into the distance. The snow line is the app's own estimate from the models' snow depth, and How it's calculated on the map options says so. (Kaden, Dec 23, 2026: "Yes make the map like the mock up")
+47. On the layers whose value depends on height, up to three peaks in view show their own value, and a height tag at the right gives the pin's place higher or lower. (Dec 23, 2026)
+48. A zoom-out button goes from the mountain to the region around it, and back to exactly where the map was. (Dec 23, 2026)
+
 ## Changed
 
+- Rule 1 was: "The map opens in 3D by default. (Nov 20, 2026)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").
+- Rule 26 was: "With day/night sync on, the day, dusk, night and mountain shadows still show under a condition layer, over the grey map. (Dec 3, 2026)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").
+- Rule 14 was: "Lakes, rivers and the sea are a clear blue, not black, on the Map layer. Under any other condition layer they are a grey blue (rule 24). (Nov 20, 2026; grey blue under a layer from Dec 3)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").
+- Rule 24 was: "Every combination (dark or light theme; day/night sync off, by day, at dusk or at night; the Map layer or another condition layer) keeps the desired look, and the map's details stay easy to read. Under a condition layer other than Map, the map is grey (terrain colours, roads, labels and the satellite picture), with water a grey blue, so the layer's colours are the only colour on screen and gaps in its data show; the relief shading stays, in grey. The Map layer shows the map in its own colours. The glow is only a hint on the light theme and is softened under a condition layer; the night is a clear blue dusk on both themes. (Nov 27, 2026; grey map from Dec 3)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").
+- Rule 29 was: "The glow is drawn under the pin's label: the label stays the plain dark chip whatever is behind it (it used to pick up a faint tint over bright map). Kaden chose this with performance fix 1, which draws the glow on the graphics chip: "I notice almost no difference." (Dec 11, 2026)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").
+- Rule 11 was: "The Map panel has three parts. View: a 2D | 3D switch. Ground, on the Routes layer only: Terrain or Satellite (one at a time). Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. 3D animations: day/night sync, 3D buildings, clouds. (Nov 22, 2026; Dec 22)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").
+- Rule 39 was: "The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on the Routes layer only, the one layer that shows it. (Dec 22, 2026)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").
+- Rule 30 was: "A Routes layer, like AllTrails or Garmin: not weather. All the route parts live in the layer's card at the bottom. Picking or making a route shows a summary: the route highlighted on the map, an elevation graph of the whole trip with arrival times at the key points (from a pace estimate), and a card per key point. A route-shape picture stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026, concept E on the mockup board)" until Dec 23, 2026 (Kaden: "You can make the route layer the same as the trip section").
+- Rule 31 was: "The card opens on a search bar that looks up all hikes, then filters for length, climb and activity, then a list of the routes in the map area, closest first, each with its shape. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; built Dec 12)" until Dec 23, 2026 (Kaden: "You can make the route layer the same as the trip section").
+- Rule 32 was: "The Routes layer is the one layer of the map alone: there is no separate Map layer. (Kaden, Dec 12, 2026: "the route layer is all that's needed")" until Dec 23, 2026 (Kaden: "You can make the route layer the same as the trip section").
+- Rule 35 was: "The route's points include peaks, campsites, water sources, the highest point and the lowest point, and each kind can be switched on or off in the card. (Kaden, Dec 12, 2026)" until Dec 23, 2026 (Kaden: "You can make the route layer the same as the trip section").
+- Rule 41 was: "A route can be changed after it is picked: a pencil on its card, beside the close button. (Kaden, Dec 22, 2026)" until Dec 23, 2026 (Kaden: "You can make the route layer the same as the trip section").
 - Rule 11 offered Terrain or Satellite on every layer, until Dec 22, 2026 (Kaden: Satellite is only ever used on Routes).
 
 - Rule 31 said "Still to come: search all hikes, a list of the routes in the map area with filters for length, elevation and activity (hiking, skiing, camping, canoe and kayak), and a pencil to draw your own route (concept D)." until Dec 12, 2026 (built). Skiing and canoe/kayak are not offered: the map's trail data does not say which trails are ski tours or paddling routes. The pencil sits beside the search in the card rather than on the map, where it met the map's buttons.

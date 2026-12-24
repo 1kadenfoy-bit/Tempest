@@ -13,7 +13,7 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
 
   // The menu grows from the layer name and lists only built layers.
   await page.click('#layer-button');
-  const menu = page.getByRole('dialog', { name: 'Condition layer' });
+  const menu = page.getByRole('dialog', { name: 'Layers' });
   await expect(menu).toBeVisible();
   // Map first, the map alone (Kaden's interface rule 33, Dec 3). Routes after it:
   // Kaden asked for the Routes layer on Dec 12, 2026 (Maps rule 30), so the list gained it.
@@ -21,7 +21,8 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   // Kaden asked for the Sun layer on Dec 12, 2026, so the list gained it at the end.
   // Kaden, Dec 15 2026 (Rounds 7–9): Summary is a layer, last in the menu.
   // Kaden, Dec 22 2026: Clouds is a layer of its own, after Radar.
-  await expect(menu.locator('.layer-tile')).toHaveText(['Routes', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']);
+  // Kaden, Dec 23 2026: "You can make the route layer the same as the trip section": Routes is the Find and Trips tabs.
+  await expect(menu.locator('.layer-tile')).toHaveText(['Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']);
   await expect(menu.getByRole('button', { name: 'Precipitation' })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Temperature' }).click();
 
@@ -30,9 +31,10 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   // map files answer, hour by hour: slower, same numbers.
   await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: upTo(180_000) });
   await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: upTo(360_000) });
-  await expect(page.locator('.readout-text strong')).toHaveText(/^(−)?\d+ °C$/);
-  // The pin shows only name · value · elevation (Kaden's interface rule, Nov 21).
-  await expect(page.locator('.readout-text .muted')).toHaveText(/^[\d,]+ m$/);
+  await expect(page.locator('.readout-text strong')).toHaveText(/^(−)?\d+°$/);
+  // The pin shows only its value and its name; the height is on the card and the height tag (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+  await expect(page.locator('.readout-text > *:not(.value-chip):not(.pin-name)')).toHaveCount(0);
+  await expect(page.locator('#place-text')).toHaveText(/ · [\d,]+ m/);
   await expect(page.locator('#summary-before')).toHaveText(/^High [+−]?\d+° · Low [+−]?\d+°$/);
   await expect(page.locator('#legend-row')).toContainText('20 °C');
   // The next 24 h's high and low beside the big number (Kaden's Round 5 board, second pass, Dec 15 2026:

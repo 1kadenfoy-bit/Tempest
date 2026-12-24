@@ -94,8 +94,9 @@ async function apart(page: Page, sources: string[]) {
   for (const a of added) for (const b of at) if (a.id !== b.id) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} and ${b.id}`).toBeGreaterThan(36);
 }
 
-async function started(page: Page) {
-  await page.goto('/?insets=47,34');
+/** `in3d`: `?3d` draws the ground in 3D on a machine without a graphics chip (Kaden, Dec 23 2026: the map is always in 3D). */
+async function started(page: Page, in3d = false) {
+  await page.goto(`/?insets=47,34${in3d ? '&3d' : ''}`);
   await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 45_000 });
   // Howe Sound to Whistler: the North Shore, Sea to Sky and their stations.
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.9], zoom: 8.8 }));
@@ -182,15 +183,15 @@ test('weather stations: switch on, markers with measured values, tap one for its
 test('weather stations: wind layer labels with arrows, units follow the setting; light theme and 3D terrain', async ({ page, context }) => {
   test.skip(LIVE, 'stubbed only');
   await stub(context);
-  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'wind', units: 'imperial', theme: 'light', terrain3d: true })));
-  await started(page);
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'wind', units: 'imperial', theme: 'light' })));
+  await started(page, true);
   const marker = page.locator('[data-station="eccc-swob:10459NN"]'); // Howe Sound - Pam Rocks
   await expect(marker).toBeVisible({ timeout: 30_000 });
   await expect(marker).toHaveAttribute('data-arrow', 'true');
   await expect(marker.locator('.station-value')).toHaveText(/^\d+$/);
   await expect(marker).toHaveAttribute('aria-label', /wind \d+ mph from/);
   // Light theme: the markers take the light tokens (dark ink on white).
-  expect(await marker.locator('.station-dot').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(20, 24, 29)');
+  expect(await marker.locator('.station-dot').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(14, 27, 36)');
   // 3D terrain: tilted, the markers stand on the ground (MapLibre raises them with the terrain).
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.75], zoom: 9.5, pitch: 55 }));
   await page.waitForFunction(() => document.body.dataset.stations !== 'loading', undefined, { timeout: 60_000 });

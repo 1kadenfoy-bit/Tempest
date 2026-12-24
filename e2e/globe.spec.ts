@@ -73,17 +73,6 @@ async function coloursAt(page: Page, places: [number, number][]): Promise<(RGB |
   }, { png, places });
 }
 
-/** Turn 3D terrain on from the map panel. */
-async function terrainOn(page: Page) {
-  await page.click('#map-layers');
-  const panel = page.locator('.panel[data-open="true"][aria-label="Map"]');
-  await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: '3D terrain', exact: true }).click();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-  await expect(page.locator('body')).toHaveAttribute('data-terrain3d', 'true');
-}
-
 /**
  * A checkerboard of rain over a box: squares of `cols` × `rows`, rain in
  * every other one (6 mm/h, snow in the north half), none in the rest. Painted
@@ -124,12 +113,13 @@ async function paintChecker(page: Page, c: Checker) {
  */
 async function shoot(page: Page, o: { globe: boolean; layer: string; view: View; places: [number, number][]; ahead?: number; terrain?: boolean; checker?: Checker }): Promise<Shot> {
   // The globe is on for everyone since task 5 (Maps rule 25); `?flat` draws the flat map to compare.
-  await page.goto(`/?insets=47,34${o.globe ? '' : '&flat'}`);
+  // `?3d` draws the ground in 3D on a machine without a graphics chip (Kaden, Dec 23 2026: the map is always in 3D, like the mockup).
+  await page.goto(`/?insets=47,34${o.globe ? '' : '&flat'}${o.terrain ? '&3d' : ''}`);
   await settled(page);
   // The globe's projection blends 'vertical-perspective' (the ball) into 'mercator' (flat).
   const projection = await page.evaluate(() => JSON.stringify((window as unknown as Win).tempestMap.getProjection()?.type ?? 'mercator'));
   expect(projection.includes('vertical-perspective'), `the projection ${projection}`).toBe(o.globe);
-  if (o.terrain) await terrainOn(page);
+  await expect(page.locator('body')).toHaveAttribute('data-terrain3d', String(Boolean(o.terrain)));
   if (o.layer !== 'Precipitation') await pickLayer(page, o.layer);
   // Ahead in time first, then the view: the order e2e/consistency.spec.ts takes, so the recorded weather holds it.
   if (o.ahead) await dragChart(page, o.ahead);
@@ -224,7 +214,7 @@ test('globe, 2D: temperature zoomed in sits where the flat map puts it, on the b
     const view: View = { center: [YOU.longitude, YOU.latitude], zoom };
     const flat = await shoot(page, { globe: false, layer: 'Temperature', view, places });
     const globe = await shoot(page, { globe: true, layer: 'Temperature', view, places });
-    expect(flat.readout, 'a temperature under the pin').toMatch(/°C/);
+    expect(flat.readout, 'a temperature under the pin').toMatch(/°/);
     compare(flat, globe, 30, 24);
   }
   expect(errors).toEqual([]);
@@ -274,7 +264,7 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
   await settled(page);
   // Clouds on (map panel), then the Wind layer, which turns the streaks on by itself (Effects rule 6).
   await page.click('#map-layers');
-  const panel = page.locator('.panel[data-open="true"][aria-label="Map"]');
+  const panel = page.locator('.panel[data-open="true"][aria-label="Map options"]');
   await panel.getByRole('button', { name: 'Clouds', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();

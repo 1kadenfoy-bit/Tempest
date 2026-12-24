@@ -47,17 +47,22 @@ test('home: shell sits where the v8 template puts it', async ({ page }) => {
   await page.goto(HOME);
   await ready(page);
 
-  // Top bar: 16 from the sides, 8 below the 47 px status bar, 56 tall.
-  expect(await box(page, '.topbar')).toMatchObject({ x: 16, y: 55, width: 358, height: 56 });
-  // Sheet: collapsed to 388 px including the 34 px bottom inset. Kaden's Round 5 board (Dec 15 2026): card
-  // down holds the time, the place and bar size, the big number with two facts, and the bars with their line.
-  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 388);
-  // Thumb buttons: 56 px, 16 from the right, stacked 16 above the sheet.
-  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 404);
+  // Positions follow the always-3D mockup since Dec 23 2026 (Kaden: "make the current app have the same
+  // scheme"): everything floats 12 px from the edges, and the card sits over the Map, Find, Trips bar.
+  // Layer pill: 12 from the sides, 8 below the 47 px status bar, 56 tall.
+  expect(await box(page, '.topbar')).toMatchObject({ x: 12, y: 55, width: 366, height: 56 });
+  // Tab bar: its bottom edge 22 above the screen's.
+  await expect.poll(async () => { const t = await box(page, '#search-button'); return Math.round(t.y + t.height); }, { timeout: 5_000 }).toBe(844 - 22);
+  // Card down: the time, the place, the big number with two facts, and the bars with their line.
+  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 384);
+  // Thumb buttons: 56 px, side by side, 12 from the right and 12 above the card.
+  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 396);
   const layers = await box(page, '#map-layers');
-  expect(layers).toMatchObject({ x: 390 - 16 - 56, width: 56, height: 56 });
-  // Pin and readout describe your location with its elevation.
-  await expect(page.locator('.pin-readout')).toContainText(/[\d,]+ m/);
+  expect(layers).toMatchObject({ x: 390 - 12 - 56, width: 56, height: 56 });
+  expect(await box(page, '#locate')).toMatchObject({ x: 390 - 12 - 56 - 10 - 56, width: 56, height: 56 });
+  // The pin's label is the value and the name; the height is on the card and the height tag
+  // (Kaden, Dec 23 2026: "make the current app have the same scheme" as the always-3D mockup).
+  await expect(page.locator('.pin-readout .value-chip')).not.toBeEmpty();
   await expect(page.locator('.pin-readout')).not.toContainText('You');
   // The readout stays inside the screen.
   const r = await box(page, '.pin-readout');
@@ -86,78 +91,72 @@ test('precipitation: top bar, readout, summary and fills', async ({ page }) => {
   await page.screenshot({ path: 'test-results/screens/m2-home.png' });
 });
 
-// The map's own colours and the grey map (Kaden's interface rule 33, maps rules 14, 24 and 26; Dec 3).
-// Kaden, Dec 12 2026: the Map layer is gone ("the route layer is all that's needed"), so the
-// Routes layer, the one layer of the map alone, carries these checks; it has its card in place of the time bar.
-test('the Routes layer shows the map in its own colours; every other layer turns the map grey', async ({ page }) => {
+// The map's own colours. "Yes make the map like the mock up" (Kaden, Dec 23 2026): the ground keeps its natural
+// colours under every layer. This test used to check that every layer but Routes turned the map grey, and that Routes
+// was the first tile; Routes is now the Find and Trips tabs, which show the map with no weather on it.
+test('the ground keeps its natural colours under the weather; Find shows it with no weather', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(HOME);
   await mapReady(page);
-  // The app still opens on precipitation, with the map grey and the water a grey blue.
   await expect(page.locator('#layer-name')).toHaveText('Precipitation');
   const paint = () => page.evaluate(() => {
     const m = (window as unknown as { tempestMap: { getPaintProperty(l: string, p: string): unknown } }).tempestMap;
-    return { forest: String(m.getPaintProperty('zone_forest', 'fill-color')), water: String(m.getPaintProperty('water', 'fill-color')), relief: String(m.getPaintProperty('hillshade', 'hillshade-shadow-color')) };
+    return { forest: String(m.getPaintProperty('zone_forest', 'fill-color')), water: String(m.getPaintProperty('water', 'fill-color')) };
   });
-  const isGrey = (c: string) => {
-    if (c.startsWith('#')) return c.slice(1, 3) === c.slice(3, 5) && c.slice(3, 5) === c.slice(5, 7);
-    const n = (c.match(/[\d.]+/g) ?? []).map(Number);
-    return n[0] === n[1] && n[1] === n[2];
+  const rgb = (c: string) => (c.startsWith('#') ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : (c.match(/[\d.]+/g) ?? []).map(Number));
+  const natural = async () => {
+    const { forest, water } = await paint();
+    expect(rgb(forest)[1], `green forest: ${forest}`).toBeGreaterThan(rgb(forest)[0]! + 20);
+    expect(rgb(water)[2], `blue water: ${water}`).toBeGreaterThan(rgb(water)[0]! + 20);
   };
-  const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-  const grey = await paint();
-  expect(isGrey(grey.forest)).toBe(true);
-  expect(isGrey(grey.relief)).toBe(true);
-  const [wr, , wb] = rgb(grey.water);
-  expect(wb).toBeGreaterThan(wr!);
+  await natural();
 
-  // Routes is the first tile, with its icon.
+  // The Layers window lists the weather layers, each with its icon, and not the map alone.
   await page.click('#layer-button');
-  const menu = page.getByRole('dialog', { name: 'Condition layer' });
-  await expect(menu.locator('.layer-tile').first()).toHaveText('Routes');
+  const menu = page.getByRole('dialog', { name: 'Layers' });
+  await expect(menu.locator('.layer-tile').first()).toHaveText('Precipitation');
   await expect(menu.locator('.layer-tile').first().locator('svg')).toHaveCount(1);
-  await menu.locator('.layer-tile').first().click();
-  await expect(page.locator('#layer-name')).toHaveText('Routes');
-  await expect(page.locator('body')).toHaveAttribute('data-layer', 'routes');
-
-  // The map's own colours come back: green forest, clear blue water.
-  await expect.poll(async () => isGrey((await paint()).forest)).toBe(false);
-  const colour = await paint();
-  const [fr, fg] = rgb(colour.forest);
-  expect(fg).toBeGreaterThan(fr! + 20);
-  expect(rgb(colour.water)[2]! - rgb(colour.water)[0]!).toBeGreaterThan(wb! - wr!);
-
-  // The pin: place · elevation, no value.
-  await expect(page.locator('.readout-text strong')).toHaveCount(0);
-  await expect(page.locator('.readout-text')).toHaveText(/^.+ · [\d,]+ m$/);
-  // The top bar: how old the map is, and the source button lists Auto and the map's source.
-  await expect(page.locator('#run-age')).toHaveText(/^Map data/);
-  await expect(page.locator('#model-pill')).toHaveText('Auto');
-  await page.click('#model-pill');
-  const source = page.getByRole('dialog', { name: 'Source' });
-  await expect(source.locator('.model-row .model-name')).toHaveText(['Auto', 'Protomaps']);
+  await expect(menu.getByRole('button', { name: 'Routes' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(source).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
 
-  // No model hand-overs, and the route card stands in for the time bar (its start time
-  // moves the one time cursor: e2e/routes.spec.ts).
-  await expect(page.locator('#chart-seams span')).toHaveCount(0);
+  await page.click('#tab-find');
+  await expect(page.locator('body')).toHaveAttribute('data-layer', 'routes');
+  await natural();
+  // The weather fills step aside: nothing of the precipitation layer is drawn, and the hikes stand in for the time bar.
+  expect(await page.evaluate(() => document.body.dataset.fill)).toBe('');
   await expect(page.locator('#chart')).toBeHidden();
   await expect(page.locator('#layer-card')).toBeVisible();
 
-  // The weather fills step aside: nothing of the precipitation layer is drawn.
-  expect(await page.evaluate(() => document.body.dataset.fill)).toBe('');
-
-  // Back to a condition layer: grey again. The choice is remembered.
+  // Back on the Map tab the layer is the one that was there; opening the app again starts on it too.
+  await page.click('#tab-map');
+  await expect(page.locator('#layer-name')).toHaveText('Precipitation');
+  await page.click('#tab-find');
   await page.reload();
   await mapReady(page);
-  await expect(page.locator('#layer-name')).toHaveText('Routes');
-  expect(isGrey((await paint()).forest)).toBe(false);
-  await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
-  await expect.poll(async () => isGrey((await paint()).forest)).toBe(true);
+  await expect(page.locator('#layer-name')).toHaveText('Precipitation');
   expect(errors).toEqual([]);
+});
+
+test('a sideways swipe on the layer pill goes to the next layer and back', async ({ page }) => {
+  await page.goto(HOME);
+  await mapReady(page);
+  const swipe = async (dx: number) => {
+    const b = await box(page, '#layer-button');
+    await page.mouse.move(b.x + b.width / 2, b.y + 28);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + dx, b.y + 28, { steps: 4 });
+    await page.mouse.up();
+  };
+  await swipe(-90);
+  await expect(page.locator('#layer-name')).toHaveText('Temperature');
+  await swipe(90);
+  await expect(page.locator('#layer-name')).toHaveText('Precipitation');
+  // The row goes round, and a swipe opens nothing.
+  await swipe(90);
+  await expect(page.locator('#layer-name')).toHaveText('Summary');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('one cursor: drag the chart, Now, play', async ({ page }) => {
@@ -222,8 +221,8 @@ test('map panel grows from its button, switches terrain, and remembers', async (
   await page.screenshot({ path: 'test-results/screens/m1-map-panel.png' });
 
   const vis = () => onMap(page, (m) => m.getLayoutProperty('hillshade', 'visibility'));
-  // Terrain and Satellite are on the Routes layer only, and Saved data wall, Water, Trees and Wind are gone (Kaden, Dec 22 2026: his
-  // word). This test used to expect Terrain here; the Routes test below checks it now.
+  // Terrain and Satellite are on the map with no weather only, and Saved data wall, Water, Trees and Wind are gone (Kaden, Dec 22 2026: his
+  // word). This test used to expect Terrain here; the Satellite test below checks it now.
   for (const name of ['Terrain', 'Satellite', 'Saved data wall', 'Water', 'Trees', 'Wind']) await expect(panel.getByRole('button', { name, exact: true })).toHaveCount(0);
   expect(await vis()).toBe('visible');
   // An overlay switch: Contour lines off.
@@ -246,7 +245,8 @@ test('map panel grows from its button, switches terrain, and remembers', async (
   await expect(panel).toBeHidden();
 });
 
-test('Satellite is a choice on the Routes layer only (Kaden, Dec 22 2026)', async ({ page }) => {
+// The map with no weather is the Find tab since Dec 23 2026 (Kaden: Routes becomes the Find and Trips tabs).
+test('Satellite is a choice on the map with no weather only (Kaden, Dec 22 2026)', async ({ page }) => {
   // EOX's tile service is answered here, so the tests ask it for nothing.
   const asked: string[] = [];
   const onePixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -254,11 +254,7 @@ test('Satellite is a choice on the Routes layer only (Kaden, Dec 22 2026)', asyn
   await page.goto(HOME);
   await mapReady(page);
   const shown = () => onMap(page, (m) => m.getLayoutProperty('satellite-ground', 'visibility'));
-  const layer = async (name: string) => {
-    await page.click('#layer-button');
-    await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).click();
-  };
-  await layer('Routes');
+  await page.click('#tab-find');
   await page.click('#map-layers');
   const panel = page.getByRole('dialog', { name: 'Map' });
   await expect(panel.getByRole('button', { name: 'Terrain', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -268,10 +264,10 @@ test('Satellite is a choice on the Routes layer only (Kaden, Dec 22 2026)', asyn
   await expect.poll(() => asked.length).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  // Another layer goes back to the grey map; Routes brings the picture back.
-  await layer('Temperature');
+  // The Map tab goes back to the drawn ground; Find brings the picture back.
+  await page.click('#tab-map');
   await expect.poll(shown).toBe('none');
-  await layer('Routes');
+  await page.click('#tab-find');
   await expect.poll(shown).toBe('visible');
 });
 
@@ -306,10 +302,12 @@ test('sheet tucks away to its handle and comes back', async ({ page }) => {
   await page.mouse.move(h.x + h.width / 2, h.y + 320, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'tucked');
-  // Only the handle shows (21 px and 8 px of room) above the 34 px bottom inset (waits for the slide to finish).
-  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 63);
+  // Only the handle shows, above the tab bar, which stays (Kaden, Dec 23 2026: the always-3D mockup's
+  // scheme; waits for the slide to finish).
+  await expect.poll(async () => Math.round((await box(page, '#sheet')).y), { timeout: 5_000 }).toBe(844 - 118);
+  await expect(page.locator('#tab-map')).toBeInViewport({ ratio: 1 });
   // Thumb buttons follow the sheet down.
-  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 63 - 16);
+  await expect.poll(async () => { const l = await box(page, '#map-layers'); return Math.round(l.y + l.height); }, { timeout: 5_000 }).toBe(844 - 118 - 12);
   await page.screenshot({ path: 'test-results/screens/m1-sheet-tucked.png' });
   await page.click('#sheet-handle');
   await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'collapsed');
@@ -360,7 +358,8 @@ test.describe('without location permission', () => {
     await ready(page);
     await expect(page.locator('#place-text')).toContainText('Last pin used');
     // The pin names a place or the ground (rule 9), not "Last pin"; the sheet's place line carries the label.
-    await expect(page.locator('.pin-readout')).toContainText(/[\d,]+ m/);
+    await expect(page.locator('.pin-readout .value-chip')).not.toBeEmpty();
+    await expect(page.locator('.pin-readout')).not.toContainText('Last pin');
   });
 });
 

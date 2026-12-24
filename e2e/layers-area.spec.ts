@@ -100,7 +100,7 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
   // The layer tiles are never greyed out (Interface rule 34).
   await page.locator('#sheet-handle').click();
   await page.click('#layer-button');
-  const tiles = page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button');
+  const tiles = page.getByRole('dialog', { name: 'Layers' }).getByRole('button');
   for (const t of await tiles.all()) await expect(t).toBeEnabled();
   await page.keyboard.press('Escape');
 

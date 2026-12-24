@@ -83,12 +83,13 @@ test('every layer’s source menu lists all its sources, grouped by whether they
   for (const layer of ['Precipitation', 'Temperature', 'Wind']) {
     if (layer !== 'Precipitation') {
       await page.click('#layer-button');
-      await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: layer }).last().click();
+      await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: layer }).last().click();
     }
     const { rows, titles } = await menu('Model');
     expect(rows[0]!.name).toBe('Auto');
     expect(new Set(rows.slice(1).map((r) => r.name))).toEqual(new Set(ALL));
-    expect(titles).toEqual(['COVERS THIS VIEW', 'ELSEWHERE']);
+    // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+    expect(titles).toEqual(['Covers this view', 'Elsewhere']);
     // Over Squamish: Canada's models cover the view; the Alps' do not.
     expect(rows.find((r) => r.name === 'HRDPS')!.group).toBe('covers');
     expect(rows.find((r) => r.name === 'ICON-D2')!.group).toBe('elsewhere');
@@ -108,10 +109,11 @@ test('every layer’s source menu lists all its sources, grouped by whether they
   for (const [layer, sources] of [['Air quality', ['ECCC RAQDPS (FireWork)', 'CAMS global']], ['Radar', ['ECCC radar']], ['Avalanche', ['Avalanche Canada']], ['Routes', ['Protomaps']]] as const) {
     // Routes in place of Map: Kaden removed the Map layer on Dec 12, 2026 (Routes shows the same map).
     await page.click('#layer-button');
-    await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: layer }).last().click();
+    await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: layer }).last().click();
     const { rows, titles } = await menu('Source');
     expect(rows.map((r) => r.name)).toEqual(['Auto', ...sources]);
-    expect(titles[0]).toBe('COVERS THIS VIEW');
+    // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+    expect(titles[0]).toBe('Covers this view');
     await close();
   }
 });
@@ -144,7 +146,8 @@ test('a pin on the open sea reads sea level, and its value, instead of waiting',
   await openAt(page, { latitude: 36, longitude: -142 }, 'temperature');
   const readout = page.locator('.pin-readout');
   await expect(readout).toHaveAttribute('data-loading', 'false', { timeout: upTo(90_000) });
-  await expect(readout).toContainText('0 m');
+  // The height is on the card, not on the label (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+  await expect(page.locator('#place-text')).toHaveText(/ · 0 m/);
   await expect(readout).toContainText('°');
   await page.screenshot({ path: `${SHOTS}/pin-on-the-sea.png` });
 });

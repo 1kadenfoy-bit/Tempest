@@ -76,6 +76,14 @@ describe('hikes over several trails', () => {
     expect(withHikes[0]!.place).toBeNull();
   });
 
+  it('filters by where to: a peak, a lake, or a camp, which a hut is too', () => {
+    const all = parseTrails({ ...file, hikes: (['peak', 'lake', 'hut'] as const).map((kind) => [`To a ${kind}`, 4000, kind, [], [-123.0, 50.0, -122.97, 50.03]]) });
+    const to = (activity: ListAsk['activity']) => listTrails(all, ask({ activity })).map((t) => t.name);
+    expect(to('peak')).toEqual(['To a peak']);
+    expect(to('lake')).toEqual(['To a lake']);
+    expect(to('camp')).toEqual(['To a hut', 'Garibaldi Lake Trail']);
+  });
+
   it('lists hikes before single trails, and finds them by name', () => {
     expect(hikeNames(ask())[0]).toBe('The Black Tusk');
     expect(hikeNames(ask({ query: 'tusk' }))).toEqual(['The Black Tusk']);

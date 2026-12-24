@@ -77,7 +77,7 @@ test('across the 180° line: wind and rain are drawn in two pieces, either side 
   await expect.poll(async () => meets((await shown(page, 'wind-ground')).boxes), { timeout: 90_000 }).toBe(true);
   // Rain too (the map files, the same pieces).
   await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Precipitation' }).last().click();
+  await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Precipitation' }).last().click();
   await expect.poll(async () => meets((await shown(page, 'precip-grid')).boxes), { timeout: 90_000 }).toBe(true);
   expect((await shown(page, 'wind-ground')).showing).toBe(false);
 });

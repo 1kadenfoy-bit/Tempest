@@ -1,7 +1,7 @@
 // "How it's calculated" (Kaden, Dec 13 2026): a grow panel listing what the
 // app does with its sources' numbers, one part per thing it shows: a title, the
 // equations, each term named, and a short note. Every page and window with a
-// calculation on it ends with the button (Kaden, Dec 24 2026). A layer gives its
+// calculation on it ends with the button (Kaden, Dec 23 2026). A layer gives its
 // own words (`method` in layers/contract.ts), a window's are in its area's
 // method.ts; this draws them. From inside a window the page turns over it.
 // Equations are typeset with KaTeX (Kaden, Dec 15 2026, Round 9: they should look like

@@ -45,13 +45,14 @@ async function stub(context: BrowserContext) {
   return kmz;
 }
 
-async function open(page: Page, prefs: Record<string, unknown> = { layer: 'avalanche' }) {
+/** `in3d`: `?3d` draws the ground in 3D on a machine without a graphics chip (Kaden, Dec 23 2026: the map is always in 3D). */
+async function open(page: Page, prefs: Record<string, unknown> = { layer: 'avalanche' }, in3d = false) {
   await page.addInitScript((p) => {
     if (sessionStorage.getItem('ates-seeded')) return;
     sessionStorage.setItem('ates-seeded', '1');
     localStorage.setItem('tempest.prefs.v1', JSON.stringify(p));
   }, prefs);
-  await page.goto('/?insets=47,34');
+  await page.goto(`/?insets=47,34${in3d ? '&3d' : ''}`);
   await expect(page.locator('#layer-name')).toHaveText('Avalanche');
   await expect(page.locator('body')).toHaveAttribute('data-avalanche-map', 'ready', { timeout: 45_000 });
   // The app flies to the phone's location first; jumping before that ends would be undone.
@@ -166,7 +167,8 @@ test('ATES: the round button, outlines, zones on demand, taps', async ({ page, c
   const point = page.getByRole('dialog', { name: 'Decision Point' });
   await expect(point).toBeVisible();
   await expect(point.locator('.panel-caption')).toHaveText('Decision point in Longworth');
-  await expect(point).toContainText('CONCERN');
+  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+  await expect(point).toContainText('Concern');
   await expect(point).toContainText('Regroup, assess conditions, and reassess trip plans.');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/decision-point.png` });
@@ -187,7 +189,7 @@ test('ATES: the round button, outlines, zones on demand, taps', async ({ page, c
 
 test('ATES: hidden with other layers; light theme and 3D drape', async ({ page, context }) => {
   await stub(context);
-  await open(page, { layer: 'avalanche', theme: 'light', terrain3d: true, layerSettings: { avalanche: { ates: true } } });
+  await open(page, { layer: 'avalanche', theme: 'light', layerSettings: { avalanche: { ates: true } } }, true);
   await expect(page.locator('#ates-toggle')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('body')).toHaveAttribute('data-ates-index', /^\d{3}$/);
   const said: string[] = [];
@@ -206,7 +208,7 @@ test('ATES: hidden with other layers; light theme and 3D drape', async ({ page, 
 
   // Another layer: the button and the terrain ratings go away.
   await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
+  await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Temperature' }).click();
   await expect(page.locator('#ates-toggle')).toBeHidden();
   await expect(page.locator('body')).toHaveAttribute('data-ates', 'off');
 });

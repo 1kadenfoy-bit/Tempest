@@ -2,30 +2,36 @@
 // My hikes (Kaden, Dec 22 2026): a route is saved for later with the bookmark,
 // or marked as done; both lists stay on the phone, open again with the heights
 // kept with them, and go to a backup file and back.
+//
+// Since Dec 23 2026 they are the Trips tab (Kaden: "You can make the route layer the same as the trip section" of the
+// always-3D mockup): one page with the next trip as a big picture, then the other saved ones, the completed ones and the
+// backup, where there were three tabs on the route card. What the tests check is the same; the places changed.
 import { readFileSync } from 'node:fs';
-import { expect, pickLayer, reportDir, test, type Page } from './fixtures';
+import { expect, findHike, openFind, reportDir, test, type Page } from './fixtures';
 
 test.use({ geolocation: { latitude: 49.955, longitude: -123.08 }, permissions: ['geolocation'] });
 
 async function openRoutes(page: Page) {
   await page.goto('/?insets=47,34');
   await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
-  await pickLayer(page, 'Routes');
+  await openFind(page);
 }
 const made = (page: Page) => page.waitForFunction(() => !!document.body.dataset.route, null, { timeout: 90_000 });
-const tab = (page: Page, name: RegExp) => page.locator('#layer-card').getByRole('radio', { name });
+const trips = async (page: Page) => { await page.click('#tab-trips'); await expect(page.locator('body')).toHaveAttribute('data-page', 'trips'); };
+/** A part of the Trips tab ("Saved", "Completed", "Backup"), or of a trip's page. */
+const part = (page: Page, title: string) => page.locator('.trip-part', { has: page.getByRole('heading', { name: title, exact: true }) });
 
 test('save a hike, open it again, mark it as done, and take it off the list and back', async ({ page }) => {
   test.setTimeout(240_000);
   await openRoutes(page);
   const card = page.locator('#layer-card'), more = page.locator('#layer-card-more');
-  await tab(page, /^Saved/).click();
-  await expect(card.locator('.route-hint')).toContainText('tap the bookmark');
+  await trips(page);
+  await expect(card.locator('.route-hint')).toContainText('Save a hike in Find');
   await page.screenshot({ path: `${reportDir('my-hikes')}/empty.png` });
-  await tab(page, /^Find/).click();
+  await card.getByRole('button', { name: 'Find a hike' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-page', 'find');
 
-  await page.getByRole('searchbox', { name: 'Search all hikes' }).fill('garibaldi lake trail');
-  await card.locator('.route-item').first().click();
+  await findHike(page, 'garibaldi lake trail');
   await made(page);
   const said = () => page.evaluate(() => document.body.dataset.route!);
   const before = await said();
@@ -34,62 +40,60 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   await expect(card.getByRole('button', { name: /^Saved\./ })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: `${reportDir('my-hikes')}/route-saved.png` });
 
-  // After the app is opened again, it is on the saved list, and opens with the same numbers though no terrain can be read.
+  // After the app is opened again, it is the next trip, and opens with the same numbers though no terrain can be read.
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
-  await expect(tab(page, /^Saved 1$/)).toBeVisible();
   await page.route(/mapterhorn/, (r) => r.abort());
-  await tab(page, /^Saved/).click();
-  await expect(card.locator('.route-item')).toHaveCount(1);
-  await expect(card.locator('.route-item-meta')).toContainText('Out and back · Saved ');
+  await trips(page);
+  await expect(card.locator('.trip-hero')).toHaveCount(1);
+  await expect(card.locator('.trip-hero .route-item-name')).toHaveText('Garibaldi Lake Trail');
   await page.screenshot({ path: `${reportDir('my-hikes')}/saved.png` });
-  await card.locator('.route-item').click();
+  await card.locator('.trip-hero').click();
   await made(page);
   expect(await said()).toBe(before);
   expect(await card.locator('.route-stats').innerText()).toBe(stats);
   await page.unroute(/mapterhorn/);
 
   // A name and a note of its own.
-  await page.click('#sheet-handle');
   await more.getByLabel('Name').fill('Lake with Sam');
   await more.getByLabel('Note').fill('Go early, the lot fills up');
   await more.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(card.locator('.route-meta')).toHaveText('Hike · Out and back · Completed');
+  await expect(card.locator('.route-meta')).toHaveText('Hike, out and back, completed');
   await expect(card.locator('.route-name')).toHaveText('Lake with Sam');
   await expect(more.getByLabel('Note')).toHaveValue('Go early, the lot fills up');
   await more.getByLabel('Done on').fill('2026-07-04');
   await more.getByLabel('Done on').blur();
   await page.screenshot({ path: `${reportDir('my-hikes')}/completed-route.png` });
-  await page.click('#sheet-handle');
-  await card.getByRole('button', { name: 'Close the route' }).click();
-  await expect(tab(page, /^Saved$/)).toBeVisible();
-  await tab(page, /^Completed 1$/).click();
-  await expect(card.locator('.route-item-meta')).toHaveText('Out and back · Jul 4, 2026');
-  await expect(card.locator('.route-item-name')).toHaveText('Lake with Sam');
+  await page.getByRole('button', { name: 'Close the route' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-page', 'trips');
+  await expect(card.locator('.trip-hero')).toHaveCount(0);
+  const completed = part(page, 'Completed').locator('.route-item');
+  await expect(completed.locator('.trip-row-day')).toHaveText('Jul 4, 2026');
+  await expect(completed.locator('.route-item-name')).toHaveText('Lake with Sam');
   await page.screenshot({ path: `${reportDir('my-hikes')}/completed.png` });
 
   // Changed after it was kept: the change is kept only when asked.
-  await card.locator('.route-item').click();
-  await page.click('#sheet-handle');
+  await completed.click();
   await more.getByRole('radio', { name: 'One way' }).click();
-  await expect(card.locator('.route-meta')).toHaveText('Hike · One way · Completed');
+  await expect(card.locator('.route-meta')).toHaveText('Hike, one way, completed');
   await more.getByRole('button', { name: 'Save changes' }).click();
   await expect(more.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
-  // Done again: a second one on the saved list.
+  // Done again: a second one, saved for later.
   await more.getByRole('button', { name: 'Do it again' }).click();
-  await expect(tab(page, /^Saved 1$/)).toHaveAttribute('aria-checked', 'true');
-  await expect(card.locator('.route-item-meta')).toContainText('One way · Saved ');
+  await expect(page.locator('body')).toHaveAttribute('data-page', 'trips');
+  await expect(card.locator('.trip-hero .route-item-name')).toHaveText('Lake with Sam');
+  await expect(completed).toHaveCount(1);
 
   // Removed, with a way back.
-  await page.click('#sheet-handle');
-  await card.locator('.route-item').click();
+  await card.locator('.trip-hero').click();
+  await expect(card.locator('.route-meta')).toHaveText('Hike, one way');
   await card.getByRole('button', { name: /^Saved\./ }).click();
   await expect(card.locator('.route-said')).toContainText('Removed Lake with Sam.');
-  await expect(card.locator('.route-item')).toHaveCount(0);
+  await expect(card.locator('.trip-hero')).toHaveCount(0);
   await card.getByRole('button', { name: 'Undo' }).click();
-  await expect(card.locator('.route-item')).toHaveCount(1);
+  await expect(card.locator('.trip-hero')).toHaveCount(1);
 
-  // One hike in the file goes bad: the card says so, and the others still show.
+  // One hike in the file goes bad: the page says so, and the others still show.
   await page.evaluate(async () => {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('tempest-hikes');
     const file = await dir.getFileHandle('hikes.json');
@@ -101,24 +105,50 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   });
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
-  await tab(page, /^Saved/).click();
+  await trips(page);
   await expect(card.locator('.route-said')).toHaveText('1 hike could not be read. The others are here.');
-  await expect(card.locator('.route-item')).toHaveCount(1);
+  await expect(card.locator('.trip-hero')).toHaveCount(1);
+  await expect(completed).toHaveCount(1);
+});
+
+test('a planned trip keeps its day and start, and the soonest one leads the page', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openRoutes(page);
+  const card = page.locator('#layer-card'), more = page.locator('#layer-card-more');
+  await findHike(page, 'garibaldi lake trail');
+  await made(page);
+  await more.getByRole('button', { name: 'Start later' }).click();
+  const start = await more.locator('.route-start-time').innerText();
+  const day = more.locator('.day-card').nth(1);
+  await day.click();
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
+  await more.getByRole('button', { name: /^Save for / }).click();
+  await expect(more.getByRole('button', { name: /^Saved for / })).toBeDisabled();
+  // Another day is offered as a move, not taken by itself.
+  await more.locator('.day-card').nth(0).click();
+  await expect(more.getByRole('button', { name: /^Move to / })).toBeEnabled();
+
+  await page.reload();
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await trips(page);
+  await expect(card.locator('.trip-hero-when')).toContainText(/tomorrow|in \d+ days?/i);
+  await card.locator('.trip-hero').click();
+  await made(page);
+  await expect(more.locator('.route-start-time')).toHaveText(start);
+  await expect(more.locator('.day-card').nth(1)).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a backup goes to a file and comes back on a phone without the hikes', async ({ page }) => {
   test.setTimeout(240_000);
   await openRoutes(page);
   const card = page.locator('#layer-card'), more = page.locator('#layer-card-more');
-  await page.getByRole('searchbox', { name: 'Search all hikes' }).fill('garibaldi lake trail');
-  await card.locator('.route-item').first().click();
+  await findHike(page, 'garibaldi lake trail');
   await made(page);
   await card.getByRole('button', { name: 'Save the route' }).click();
   await expect(card.getByRole('button', { name: /^Saved\./ })).toBeVisible();
-  await card.getByRole('button', { name: 'Close the route' }).click();
-  await tab(page, /^Saved 1$/).click();
-  await page.click('#sheet-handle');
-  await expect(more.locator('.route-note')).toHaveText('Not backed up yet. Your hikes are only on this phone.');
+  await page.getByRole('button', { name: 'Close the route' }).click();
+  await trips(page);
+  await expect(more.locator('.route-note')).toHaveText('Not backed up yet. Your trips are only on this phone.');
   await page.screenshot({ path: `${reportDir('my-hikes')}/backup.png` });
   const file = page.waitForEvent('download');
   await more.getByRole('button', { name: 'Back up' }).click();
@@ -137,14 +167,14 @@ test('a backup goes to a file and comes back on a phone without the hikes', asyn
   });
   await page.reload();
   await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
-  await tab(page, /^Saved$/).click();
-  await expect(card.getByText('Your hikes could not be read from this phone.')).toBeVisible();
+  await trips(page);
+  await expect(card.getByText('Your trips could not be read from this phone.')).toBeVisible();
   // Something else is refused.
-  await card.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
+  await more.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
   await expect(card.locator('.route-said')).toHaveText('That file is not a Tempest backup.');
-  await card.getByLabel('Backup file').setInputFiles(path);
+  await more.getByLabel('Backup file').setInputFiles(path);
   await expect(card.locator('.route-said')).toHaveText('1 hike added.');
-  await expect(card.locator('.route-item-name')).toHaveText('Garibaldi Lake Trail');
+  await expect(card.locator('.trip-hero .route-item-name')).toHaveText('Garibaldi Lake Trail');
   // The one that could not be read is still there.
   const kept = await page.evaluate(async () => {
     const names: string[] = [];

@@ -17,5 +17,6 @@ describe('map settings from a link', () => {
 
   it('opens with trails, huts, camps and peaks on, and sun and ski lifts off', () => {
     expect(DEFAULT_MAP_SETTINGS).toMatchObject({ ground: 'shaded', trails: true, huts: true, camps: true, peaks: true, sun: false, skiLifts: false });
+    expect(DEFAULT_MAP_SETTINGS).toMatchObject({ snow: true });
   });
 });

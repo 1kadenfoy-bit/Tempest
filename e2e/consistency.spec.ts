@@ -1,6 +1,6 @@
 // Area: data
 import type { Page } from '@playwright/test';
-import { expect, pickLayer, test } from './fixtures';
+import { expect, openSettings, pickLayer, test } from './fixtures';
 import { HOME, YOU, dragChart, jump, readings, settled, steady, type MapHandle } from './readings';
 import { useRecordedWeather } from './recorded';
 
@@ -139,7 +139,7 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
 
 // Opens Save for offline and reads its day marks: the labels and where each sits on the strip.
 async function saveCardDays(page: Page) {
-  await page.click('#settings-button');
+  await openSettings(page);
   await page.locator('#save-data').click();
   await expect(page.locator('.ofl-card')).toBeVisible();
   const marks = page.locator('.ofl-days span');

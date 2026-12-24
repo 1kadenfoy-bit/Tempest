@@ -233,16 +233,16 @@ body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: no
   background: var(--on-fill); border: 3px solid var(--on-data); box-shadow: var(--shadow-small);
 }
 /* A tag: the value on its colour, then the name. The pin's own is ringed; the peaks in view wear plain ones. */
-.pin-readout {
+.pin-readout, .peak-label {
   position: absolute; left: -13px; bottom: 26px;
   height: 34px; padding: 0 5px; border-radius: 17px;
   background: var(--surface); box-shadow: 0 0 0 2px var(--accent), var(--shadow-float);
   display: flex; align-items: center;
   font: 600 14px var(--font-body); white-space: nowrap; pointer-events: none;
 }
-.peak-tag .pin-readout { box-shadow: var(--shadow-float); pointer-events: auto; }
+.peak-label { box-shadow: var(--shadow-float); pointer-events: auto; }
 /* 44 px to the finger, and the peak under it. */
-.peak-tag .pin-readout::after { content: ''; position: absolute; inset: -5px 0 -32px; }
+.peak-label::after { content: ''; position: absolute; inset: -5px 0 -32px; }
 .readout-text { display: flex; align-items: center; }
 .value-chip {
   flex: 0 0 auto; min-width: 32px; height: 24px; padding: 0 8px; border-radius: 12px;
