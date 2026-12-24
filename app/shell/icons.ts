@@ -84,6 +84,7 @@ export const icons = {
   mapFreezing: svg(22, '<path d="M3 15.5h18" stroke-dasharray="3 2.6"/><path d="M12 3.5v9M8.1 5.8l7.8 4.4M15.9 5.8l-7.8 4.4"/>'),
   mapDayNight: svg(22, '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>'),
   mapBuildings: svg(22, '<path d="M5 20V9.5l5-2L15 9.5V20M15 20v-7.5l4-1.5V20M3 20h18M8 12.5h4M8 16h4"/>'),
+  mapTree: svg(22, '<path d="M12 3.5 7.5 9.5h2L6 14.5h2.2L5 18.5h14l-3.2-4H18l-3.5-5h2zM12 18.5V21"/>'),
   mapCloud: svg(22, '<path d="M7.5 18.5a4 4 0 0 1-.6-7.95A6 6 0 0 1 18.2 9.4 4.6 4.6 0 0 1 17.5 18.5z"/>'),
   info: svg(20, '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="0.6" fill="currentColor"/>'),
   'pin-small': svg(14, '<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', 2),

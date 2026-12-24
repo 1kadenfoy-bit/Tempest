@@ -140,7 +140,8 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
   const animGrid = document.createElement('div');
   animGrid.className = 'toggle-grid';
   const buildings = state.buildings3d === undefined ? [] : [tile('3D buildings', state.buildings3d, (on) => { state.buildings3d = on; onChange({ ...state }); }, false, icons.mapBuildings)];
-  animGrid.append(sun, ...buildings, ...ANIM_FEATURES.map(featureTile));
+  const trees = threeDHere() ? [one('3D trees (Black Tusk)', 'trees3d', icons.mapTree)] : [];
+  animGrid.append(sun, ...buildings, ...trees, ...ANIM_FEATURES.map(featureTile));
 
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';

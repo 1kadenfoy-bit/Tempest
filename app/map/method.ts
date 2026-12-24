@@ -18,6 +18,16 @@ export const MAP_METHOD: MethodPage = {
       note: 'The forecast gives one snow depth for each square, 2.5 km wide or more, for the day on the time line. One line stands for the country around the middle of the map, so shaded and windy slopes can differ. It is a picture, not a measurement: the weather stations measure.',
     },
     {
+      title: '3D trees',
+      when: 'around The Black Tusk',
+      equations: [R`n = N \min\!\left(1, \left(\tfrac{p}{11}\right)^{1.6}\right)`],
+      terms: [
+        { symbol: 'n', meaning: 'Trees drawn, of the N the survey saw there' },
+        { symbol: 'p', meaning: 'How tall a 20 m tree is on the screen, in points. Below 3 none are drawn' },
+      ],
+      note: 'Each tree is a high spot in a map of tree heights, about 1 m sharp, that Meta and the World Resources Institute worked out from satellite pictures. Trees standing under or close against a taller one are missed. The shape and width are the app’s own.',
+    },
+    {
       title: 'Freezing line and rain/snow line',
       equations: [R`T(z) = 0\,^{\circ}\text{C}`, R`T_{w}(z) = 1\,^{\circ}\text{C}`],
       terms: [
@@ -42,5 +52,5 @@ export const MAP_METHOD: MethodPage = {
       ],
     },
   ],
-  methodSources: ['Ground heights: Mapterhorn', 'Snow depth: HRDPS (Environment and Climate Change Canada), GFS (NOAA)', 'Sun: the usual low-precision solar position formulas, good to about 0.01°'],
+  methodSources: ['Ground heights: Mapterhorn', 'Tree heights: Meta and World Resources Institute, CHMv2', 'Snow depth: HRDPS (Environment and Climate Change Canada), GFS (NOAA)', 'Sun: the usual low-precision solar position formulas, good to about 0.01°'],
 };

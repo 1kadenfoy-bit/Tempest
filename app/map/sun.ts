@@ -39,6 +39,11 @@ const NIGHT_LAYER = 'sun-night';
 
 type Listener = (on: boolean) => void;
 
+/** The night wash: on the dark theme the dark water token; on light a deep blue-grey, lighter, because a heavy dark wash over a light map only turns it to grey fog. */
+const nightWash = (theme: Theme) => (theme === 'dark'
+  ? { colour: colorToken('water', 'dark'), strongest: NIGHT_OPACITY }
+  : { colour: mix(colorToken('ink', 'light'), mapWater('dark'), 0.45), strongest: NIGHT_OPACITY_LIGHT });
+
 class MapSun {
   private on = false;
   private map: MapLibreMap | null = null;
@@ -76,6 +81,14 @@ class MapSun {
   /** The time being looked at: the cursor's, or now. */
   private time(): Date { return S.cursor?.time ?? new Date(); }
 
+  /** The light over the middle of the map, for what stands on the ground: the sun and the night wash; null with the switch off. */
+  light(): { azimuth: number; altitude: number; wash: { colour: string; strength: number } } | null {
+    if (!this.on || !this.map) return null;
+    const c = this.map.getCenter(), { azimuth, altitude } = sunPosition(this.time(), c.lat, c.lng);
+    const { colour, strongest } = nightWash(S.settings.theme());
+    return { azimuth, altitude, wash: { colour, strength: strongest * nightAmount(altitude) } };
+  }
+
   update(): void {
     const map = this.map;
     if (!map || !map.getLayer('hillshade')) return;
@@ -104,9 +117,7 @@ class MapSun {
     const night = nightAmount(altitude);
     setSat(satelliteLook(night));
     map.setLayoutProperty(NIGHT_LAYER, 'visibility', 'visible');
-    // The night wash: on the dark theme the dark water token; on light a deep blue-grey, lighter, because a heavy dark wash over a light map only turns it to grey fog.
-    const colour = theme === 'dark' ? colorToken('water', 'dark') : mix(colorToken('ink', 'light'), mapWater('dark'), 0.45);
-    const strongest = theme === 'dark' ? NIGHT_OPACITY : NIGHT_OPACITY_LIGHT;
+    const { colour, strongest } = nightWash(theme);
     map.setPaintProperty(NIGHT_LAYER, 'background-color', colour);
     map.setPaintProperty(NIGHT_LAYER, 'background-opacity', strongest * night);
     // Zoomed out: the same night, but each place's own (the globe's line between day and night).

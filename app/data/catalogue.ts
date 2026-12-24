@@ -88,6 +88,13 @@ export const OTHER_SOURCES: readonly SourceEntry[] = [
     link: 'https://esa-worldcover.org',
   },
   {
+    // Each tree's place and height for the 3D trees around The Black Tusk (public/trees, tools/build-trees.mjs).
+    id: 'meta-canopy-height', name: 'Meta and WRI tree heights (3D trees, The Black Tusk)', kind: 'terrain-zones', variables: ['tree heights'], area: BC,
+    time: { kind: 'fixed' }, gridKm: 0.001, offline: false,
+    licence: 'CC BY 4.0', attribution: 'Meta and World Resources Institute (WRI) 2026, High Resolution Canopy Height Maps version 2 (CHMv2); source imagery © 2016 Vantor',
+    link: 'https://registry.opendata.aws/dataforgood-fb-forestsv2/',
+  },
+  {
     // Runs, lifts and resorts for the Ski resorts switch (public/ski/, tools/build-ski.mjs).
     id: 'openskimap', name: 'OpenSkiMap ski resorts', kind: 'basemap', variables: ['ski runs', 'ski lifts'], area: WORLD,
     time: { kind: 'fixed' }, gridKm: null, offline: true,

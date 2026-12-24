@@ -5,6 +5,7 @@
 // so nothing doubles where they meet.
 import type { LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { Theme } from '../theme/tokens';
+import { L } from './layer-ids';
 
 /** The pattern's side in pixels, drawn for a phone's double sharpness. It repeats without a seam. */
 const SIZE = 256;
@@ -64,6 +65,13 @@ export function registerTreeImages(map: MapLibreMap): void {
 
 /** How strongly the crowns show, by zoom: none over a region, where they would only be noise. */
 const SHOWS = ['interpolate', ['linear'], ['zoom'], 8.5, 0, 10.5, 0.8, 14, 0.6];
+/** And where 3D trees stand on it (app/map/trees-3d.ts): fading as they rise, or each tree would have a flat double. */
+const SHOWS_UNDER_TREES = ['interpolate', ['linear'], ['zoom'], 8.5, 0, 10.5, 0.8, 12.5, 0.7, 14, 0.25, 15, 0];
+
+/** The pattern steps back for the 3D trees in view, or comes back without them. */
+export function crownsUnderTrees(map: MapLibreMap, standing: boolean): void {
+  for (const id of L.trees) if (map.getLayer(id)) map.setPaintProperty(id, 'fill-opacity', (standing ? SHOWS_UNDER_TREES : SHOWS) as never);
+}
 
 /** The grain over a forest shape. */
 export const treeLayer = (id: string, source: string, sourceLayer: string, filter: unknown, theme: Theme): LayerSpecification => ({

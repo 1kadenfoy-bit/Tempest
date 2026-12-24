@@ -77,6 +77,10 @@ the old wording moves to "Changed".
 51. City streets with a walking or cycling lane are not offered as hikes in Find; typing a street's name still finds it. (Dec 24, 2026, our choice for rule 49)
 52. The ground never turns to plain haze close in, however high the ground is. (Kaden, Dec 24, 2026: "Zooming in close the map bugs out and goes all white")
 
+## Trial (not agreed yet)
+
+53. Close in around The Black Tusk, single 3D trees stand where a satellite survey saw them, as tall as it measured: many in the forest, fewer toward the treeline, none on lakes or lava. They show the day's snow, and are part see-through under a weather layer and with a hike on the map. "3D trees (Black Tusk)" in Map options switches them off. (Dec 24, 2026, a trial after Kaden asked "How hard would it be to make actual trees?"; it becomes a rule, or goes, when he has tried it)
+
 ## Changed
 
 - Rule 1 was: "The map opens in 3D by default. (Nov 20, 2026)" until Dec 23, 2026 (Kaden: "Yes make the map like the mock up").

@@ -39,6 +39,7 @@ import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
+import { setupTrees3d } from './map/trees-3d';
 import { groundSnow } from './map/snow';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
 import { setupHeightRail } from './map/height-rail';
@@ -604,6 +605,7 @@ S.map.on('load', () => {
   if (S.active.ownData) void updateFills();
   applyThreeD();
   radarBefore(firstLabel);
+  setupTrees3d(map, firstLabel);
   // The forecast's clouds, under the labels; then the 3D wind streaks (the Wind layer holds them on), from Effects.
   S.clouds.addLayers(firstLabel);
   syncCloudsThumb();

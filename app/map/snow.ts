@@ -25,7 +25,7 @@ import { L } from './layer-ids';
 import { threeDHere } from './three-d';
 
 /** Snow in daylight, and as it looks on the dark map. */
-const SNOW: Record<Theme, string> = { light: '244, 248, 251', dark: '206, 219, 230' };
+export const SNOW: Record<Theme, string> = { light: '244, 248, 251', dark: '206, 219, 230' };
 /** How white full snow is: a little ground still shows through. */
 const FULL = 0.9;
 /** The line's soft edge, in metres either side: patches below it, bare ground above it. */
@@ -108,6 +108,9 @@ class GroundSnow {
     this.line = next;
     this.draw();
   }
+
+  /** The line as drawn (m; −Infinity: white all the way down), or null while no snow is. */
+  get shownLine(): number | null { return this.wanted ? this.line : null; }
 
   /** Draws the line as it stands: after a change of it, of the theme, or of the switch. */
   draw(): void {

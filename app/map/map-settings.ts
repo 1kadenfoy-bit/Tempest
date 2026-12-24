@@ -8,6 +8,7 @@
 //   Overlays   trails, huts, campsites, peaks, contour lines, small roads,
 //              ski resorts (drawn by app/map/ski.ts), boundaries, snow on the
 //              ground (app/map/snow.ts)
+//   Trees      each tree standing, around The Black Tusk (app/map/trees-3d.ts)
 //   Sun        the sun-lit relief and night tint (app/map/sun.ts)
 //
 // Until the panel is wired, a link can set them: ?map=ground:satellite,trails:off,sun:on
@@ -37,6 +38,8 @@ export interface MapSettings {
   contours: boolean;
   /** The mountains white above the day's snow line (app/map/snow.ts). */
   snow: boolean;
+  /** Trees standing in the forest close in, where the app has them (app/map/trees-3d.ts). */
+  trees3d: boolean;
   /** Forest roads and other minor roads. */
   smallRoads: boolean;
   skiLifts: boolean;
@@ -54,6 +57,7 @@ export const DEFAULT_MAP_SETTINGS: MapSettings = {
   peaks: true, peakHeights: true,
   contours: true,
   snow: true,
+  trees3d: true,
   smallRoads: true,
   skiLifts: false,
   parkBoundaries: false, regionBoundaries: true, municipalBoundaries: true,
