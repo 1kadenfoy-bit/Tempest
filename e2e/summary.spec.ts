@@ -43,6 +43,10 @@ test('Summary: opens as one picture; dragging it moves the time; lowered, it is 
   await expect(page.locator('#card-peek .danger-note')).toContainText(/ · issued .+ · valid to /, { timeout: 60_000 });
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
   await expect(page.locator('.details .card-title')).toHaveText(['Sun and air', 'Where it comes from']);
+  // The AQHI as issued, on the card and not past its edge.
+  const aqhi = page.locator('.details .stat', { hasText: 'AQHI' });
+  await expect(aqhi.locator('.stat-value')).toHaveText(/^(\d+\+?|–)$/);
+  expect(await aqhi.locator('.stat-value').evaluate((e) => e.scrollWidth <= e.parentElement!.clientWidth)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/01-summary-up.png` });
 
   const time = page.locator('#cursor-time');

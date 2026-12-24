@@ -55,8 +55,7 @@ export async function loadSummarySeries() {
   if (!isOn()) return;
   const shown = summaryShown();
   if (shown.includes(avalanche)) S.avy.load();
-  // Air quality is on the pulled-up card only, and its pin series is an hour-by-hour
-  // question each: asked once the card is up, not on every pin move (Data rule 1, the server budget).
+  // The AQHI is on the pulled-up card only: asked once the card is up, not on every pin move (Data rule 1, the server budget).
   if (shown.includes(airQuality) && S.active.combines && S.sheet?.get() === 'up') void S.air.forSummary();
   if (shown.includes(sun) && S.active !== sun) void S.sun.forSummary();
   if (!needsSeries(shown)) { refreshSummary(); return; }
