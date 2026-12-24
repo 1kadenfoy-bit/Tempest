@@ -57,11 +57,11 @@ export function openSaveMode(map: MapLibreMap, opts: {
       </div>
       <div class="panel-body">
         <div class="group">
-          <span class="group-title">LAYERS</span>
+          <span class="group-title">Layers</span>
           <div class="save-layers"></div>
         </div>
         <div class="group">
-          <span class="group-title">TIME WINDOW</span>
+          <span class="group-title">Time window</span>
           <div class="segmented save-window"><button data-h="24" aria-pressed="false">24 h</button><button data-h="48" aria-pressed="true">48 h</button><button data-h="72" aria-pressed="false">3 days</button><button data-h="end" aria-pressed="false">Model end</button></div>
         </div>
         <div class="save-map-line"><span>Map and terrain, finest detail</span><span class="save-map-size"></span></div>

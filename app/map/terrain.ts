@@ -55,7 +55,7 @@ export const TERRAIN_3D_SOURCE = 'terrain-3d';
 export function terrainPaint(theme: Theme): { hillshade: Record<string, unknown>; contours: Record<string, string> } {
   return {
     hillshade: plainHillshade(theme),
-    contours: { 'line-color': colorToken('stroke-strong', theme) },
+    contours: { 'line-color': colorToken('contour', theme) },
   };
 }
 

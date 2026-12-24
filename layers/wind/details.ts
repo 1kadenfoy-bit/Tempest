@@ -17,7 +17,7 @@ const color = (s: number) => { const [r, g, b] = rampColor(ramp, s); return `rgb
 
 /** The settings, labelled in the units chosen in app settings (read when the panel opens). Thresholds stay km/h underneath. */
 export const settings = (): Setting[] => [
-  { key: 'map', title: 'MAP SHOWS', kind: 'segmented', options: [{ value: 'speed', label: 'Speed' }, { value: 'gusts', label: 'Gusts' }], default: 'speed' },
+  { key: 'map', title: 'Map shows', kind: 'segmented', options: [{ value: 'speed', label: 'Speed' }, { value: 'gusts', label: 'Gusts' }], default: 'speed' },
 ];
 export const settingsNote = (): string => `Wind at the terrain, from 10 m wind and pressure levels. Colours stop at ${formatSpeed(60)}; readouts always show the real value.`;
 
@@ -59,7 +59,7 @@ function heightTime(ctx: DetailContext, ground: (i: number) => number): Card | n
   });
   const [min, max] = WIND_RANGE;
   return {
-    kind: 'height-time', title: 'HEIGHT × TIME', times: bins.map((b) => b.start), binHours, heights: g.heights, cursor: ctx.cursor,
+    kind: 'height-time', title: 'Height × time', times: bins.map((b) => b.start), binHours, heights: g.heights, cursor: ctx.cursor,
     cells, pinRow: g.pinRow, arrows,
     legend: { gradient: windGradient(), unit: unitLabel('speed'), ticks: [0, 10, 25, 40, 60].map((x) => ({ at: (x - min) / (max - min), text: x === 60 ? `${formatSpeed(x, false)}+` : formatSpeed(x, false) })) },
   };

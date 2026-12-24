@@ -1,6 +1,6 @@
 // The point details (Round 5 board, Dec 15 2026): the active layer's parts
-// under the card, the legend, the footer with the source and its run, and
-// the layer's settings panel. Drawn when the sheet is
+// under the card, each on its own card, the last one saying where it comes
+// from, and the layer's settings panel. Drawn when the sheet is
 // pulled up and kept fresh while it is. Moved out of app/main.ts; it reads the
 // shared state in app/state.ts.
 import { sidesOnScreen } from '../map/source-border';
@@ -58,15 +58,13 @@ function renderDetailsUntimed() {
   const route = routeInUse();
   const along = route && S.active.along ? S.active.along(ctx.pin, route, ctx.settings) : null;
   if (route && along) nodes.push(renderCard({ kind: 'along-route', chart: along, route }, bands, start, end));
-  // The legend (what the map's colours mean) under the layer's parts (Round 5 board, Dec 15 2026).
-  // One scale only: a height × time grid that draws the scale under itself takes its place.
-  const legendRow = $('legend-row');
-  legendRow.hidden = nodes.some((n) => n.querySelector('.grid-legend'));
-  nodes.push(legendRow);
-  // The footer (Round 5 board): one source line (model and grid, run and its age), the layer's own
-  // short notes, and How it's calculated and Layer settings on the right.
+  // The last card: one source line (model and grid, run and its age), the layer's own
+  // short notes, then How it's calculated and Layer settings.
   const foot = document.createElement('div');
-  foot.className = 'details-footer';
+  foot.className = 'card details-footer';
+  const title = document.createElement('span');
+  title.className = 'card-title';
+  title.textContent = 'Where it comes from';
   const lines = document.createElement('div');
   lines.className = 'footer-lines';
   // The pin's models and run (task 6: the best models at the pin). Where they differ from the map's, the card names them all.
@@ -112,11 +110,11 @@ function renderDetailsUntimed() {
   const btn = document.createElement('button');
   btn.className = 'link-button';
   btn.id = 'layer-settings';
-  btn.innerHTML = `${icons.gear}<span>Layer settings</span>`;
+  btn.innerHTML = `${icons.options}<span>Layer settings</span>`;
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.addEventListener('click', () => openLayerSettings(btn));
   actions.append(btn);
-  foot.append(lines, actions);
+  foot.append(title, lines, actions);
   nodes.push(foot);
   box.replaceChildren(...nodes);
   document.body.dataset.details = 'ready';
@@ -169,7 +167,7 @@ export function openLayerSettings(origin: HTMLElement) {
   note.className = 'panel-note';
   note.textContent = layer.settingsNote;
   body.append(note);
-  openPanel({ origin, icon: icons.gear, title: `${layer.title} settings`, caption: 'Remembered on this phone', body });
+  openPanel({ origin, title: `${layer.title} settings`, caption: 'Remembered on this phone', body });
 }
 
 // Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.

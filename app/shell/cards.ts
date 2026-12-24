@@ -7,7 +7,7 @@ import type { BandsInfo, Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { icons } from './icons';
-import { canvasBox, css, el } from './dom';
+import { canvasBox, canvasFont, css, el } from './dom';
 import { renderAlongRoute, renderDangerTable, renderLayerSection, renderHeightBars, renderHeightTime, renderSky, renderSum } from './cards-grid';
 import { renderIssued, renderLink, renderProblem } from './cards-avalanche';
 
@@ -28,11 +28,11 @@ function heightRange(bands: BandsInfo, you: number, extra: number[]): [number, n
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, align: CanvasTextAlign, color: string, bold = false) {
-  ctx.font = `${bold ? 600 : 400} 12px Inter, system-ui, sans-serif`;
+  ctx.font = canvasFont(bold ? 700 : 500, 12, 'body');
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 3;
-  ctx.strokeStyle = css('--sheet');
+  ctx.strokeStyle = css('--card');
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
@@ -97,16 +97,16 @@ function drawElevationTime(c: Extract<Card, { kind: 'elevation-time' }>, bands: 
       const mx = x(c.marker.time);
       const my = y(c.you.elevation);
       ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '600 12px Inter, system-ui, sans-serif';
+      ctx.font = canvasFont(700, 12, 'body');
       const tw = ctx.measureText(c.marker.text).width + 12;
       const bx = Math.min(w - tw - 2, Math.max(2, mx - tw / 2));
-      ctx.fillStyle = css('--sheet');
+      ctx.fillStyle = css('--card');
       ctx.beginPath(); ctx.roundRect(bx, my - 24, tw, 18, 4); ctx.fill();
       ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(c.marker.text, bx + 6, my - 15);
     }
     // Time axis: midnights and noons, as the chart.
-    ctx.fillStyle = ink2; ctx.font = '400 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = ink2; ctx.font = canvasFont(500, 12, 'body'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     const every = span <= 24 * H ? 3 * H : span <= 72 * H ? 6 * H : 12 * H;
     let t = dayStart(start).getTime();
     while (t < start.getTime()) t += every;
@@ -132,11 +132,11 @@ function drawValueElevation(c: Extract<Card, { kind: 'value-elevation' }>, bands
     const y = (z: number) => bottom - ((z - lo) / (hi - lo)) * (bottom - top);
     const ink = css('--ink');
     const ink2 = css('--ink-2');
-    ctx.fillStyle = css('--card');
+    ctx.fillStyle = css('--fill-control');
     ctx.fillRect(left, top, right - left, bottom - top);
     // Bands: names at the left, between their edges.
     const approx = bands.approximate ? ' ≈' : '';
-    ctx.fillStyle = ink2; ctx.font = '400 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = ink2; ctx.font = canvasFont(500, 12, 'body'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     const mid = (a: number, b: number) => y((Math.max(a, lo) + Math.min(b, hi)) / 2);
     ctx.fillText('Alpine', left - 8, mid(bands.alpineBottom, hi));
     const midY = mid(bands.valleyTop, bands.alpineBottom);
@@ -162,15 +162,15 @@ function drawValueElevation(c: Extract<Card, { kind: 'value-elevation' }>, bands
     // You
     const yx = x(c.you.value), yy = y(c.you.elevation);
     ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(yx, yy, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = css('--sheet'); ctx.lineWidth = 2; ctx.stroke();
-    ctx.font = '600 12px Inter, system-ui, sans-serif';
+    ctx.strokeStyle = css('--card'); ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = canvasFont(700, 12, 'body');
     const tw = ctx.measureText(c.you.label).width + 12;
     const bx = yx + tw + 10 > right ? yx - tw - 10 : yx + 10;
-    ctx.fillStyle = css('--sheet');
+    ctx.fillStyle = css('--card');
     ctx.beginPath(); ctx.roundRect(bx, yy - 9, tw, 18, 4); ctx.fill();
     ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.fillText(c.you.label, bx + 6, yy);
     // Value axis
-    ctx.fillStyle = ink2; ctx.font = '400 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = ink2; ctx.font = canvasFont(500, 12, 'body'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     const step = vmax - vmin > 30 ? 10 : 5;
     for (let v = vmin; v <= vmax; v += step) {
       const text = v === vmax ? `${v < 0 ? '−' : ''}${Math.abs(v)} ${c.unit}` : `${v < 0 ? '−' : ''}${Math.abs(v)}`;

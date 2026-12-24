@@ -346,7 +346,7 @@ export function setupAtes(map: MapLibreMap, opts: AtesOptions) {
       counts.append(row);
     }
     const g = el('div', 'group avy-section');
-    g.append(el('span', 'group-title', 'TERRAIN RATINGS'), counts);
+    g.append(el('span', 'group-title', 'Terrain ratings'), counts);
     body.append(g);
     const zoom = el('button', 'secondary-button ates-zoom', 'Zoom in to see the zones');
     zoom.type = 'button';
@@ -361,7 +361,7 @@ export function setupAtes(map: MapLibreMap, opts: AtesOptions) {
       }
     });
     body.append(zoom, tripLink(), sourceNote(a.id));
-    openPanel({ origin, icon: TERRAIN, title: a.name, caption: 'Avalanche terrain ratings (ATES) area', body, onClose: () => origin.remove() });
+    openPanel({ origin, title: a.name, caption: 'Avalanche terrain ratings (ATES) area', body, onClose: () => origin.remove() });
     document.body.dataset.atesPanel = 'area';
   }
 
@@ -387,16 +387,16 @@ export function setupAtes(map: MapLibreMap, opts: AtesOptions) {
       const g = el('div', 'group avy-section');
       const ul = el('ul', 'avy-text');
       for (const item of part.items) ul.append(el('li', '', item));
-      g.append(el('span', 'group-title', part.heading.toUpperCase()), ul);
+      g.append(el('span', 'group-title', part.heading), ul);
       body.append(g);
     }
     if (!parts.length && p.description.trim() && p.description.trim() !== p.name.trim()) {
       const g = el('div', 'group avy-section');
-      g.append(el('span', 'group-title', p.kind === 'zone' || p.kind === 'rated-line' ? 'WHAT THE CLASS MEANS' : 'DESCRIPTION'), el('p', 'avy-text', p.description.trim()));
+      g.append(el('span', 'group-title', p.kind === 'zone' || p.kind === 'rated-line' ? 'What the class means' : 'Description'), el('p', 'avy-text', p.description.trim()));
       body.append(g);
     }
     body.append(tripLink(), sourceNote(p.areaId));
-    openPanel({ origin, icon: p.kind === 'point' ? POINT : TERRAIN, title, caption, body, onClose: () => origin.remove() });
+    openPanel({ origin, title, caption, body, onClose: () => origin.remove() });
     document.body.dataset.atesPanel = p.kind;
   }
 

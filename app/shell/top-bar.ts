@@ -1,6 +1,7 @@
-// The top bar (Interface section): the layer name and its menu, the model or
-// source button and its menus, the run's age, and the legend row. Moved out
-// of app/main.ts; it reads the shared state in app/state.ts.
+// The layer pill at the top (Interface section): the layer's disc, name and the
+// run's age, the Layers window it opens, the legend under it, and the model or
+// source button on the card with its menus. Moved out of app/main.ts; it reads
+// the shared state in app/state.ts.
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
@@ -15,13 +16,14 @@ import { sun } from '../../layers/sun';
 import { features } from './feature-switches';
 import { savedOnlyActive } from '../data/connection';
 import { mapSettings, type MapSettings } from '../map/map-settings';
-import { setupNotifications } from '../notify/centre';
+import { alertsSummary } from '../alerts/alerts';
+import { openNotices, setupNotifications } from '../notify/centre';
 import { allModels, checkAllRuns, mapTime, shownBox, tooOld, viewBox } from '../data/forecast';
 import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
 import { touches } from '../../core/sources/area';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
-import { icons } from './icons';
+import { icons, type IconName } from './icons';
 import { renderCard } from './cards';
 import { bandsAt } from '../../core/elevation/bands';
 import { layerMenuBody } from './layer-menu';
@@ -87,6 +89,9 @@ function peekCard(start: Date, end: Date): HTMLElement | null {
 /** Point the shell's slots at the active layer. */
 export function showLayer() {
   $('layer-name').textContent = S.active.title;
+  const disc = $('layer-disc');
+  disc.style.background = `var(--layer-${S.active.id}, var(--layer-neutral))`;
+  disc.innerHTML = icons[`layer-${S.active.id}` as IconName] ?? '';
   renderLegend();
   syncAtesThumb();
   if (S.mapReady) syncCloudsThumb();
@@ -240,7 +245,7 @@ export function modelFacts(m: ModelId) {
   return { latest: `${hour}Z · ${age} h`, next: left >= 0 ? `≈ ${Math.max(1, left)} h` : `late ≈ ${-left} h` };
 }
 export function openModelInfo(spec: (typeof REGISTRY)[ModelId]) {
-  openPanel({ origin: modelBtn(), icon: icons.info, title: spec.label, caption: spec.fullName, body: modelInfoBody(spec, modelFacts(spec.id)) });
+  openPanel({ origin: modelBtn(), title: spec.label, caption: spec.fullName, body: modelInfoBody(spec, modelFacts(spec.id)) });
 }
 
 /** Wires the buttons once the map, the pin and the safety layers exist (after the 3D switches, so the thumb buttons keep their order). */
@@ -277,7 +282,8 @@ cloudsThumb.innerHTML = icons.cloudThrough;
 document.querySelector<HTMLElement>('.thumbs')!.prepend(cloudsThumb);
 cloudsThumb.addEventListener('click', () => app.setLayerSetting(clouds, 'through', app.settingsFor(clouds).through !== true));
 syncCloudsThumb();
-// Layer menu (03-LayerMenu): grows from the layer name; built layers only.
+// The Layers window: grows from the layer pill; built layers only. The layers of the map
+// alone (Routes) are the Find and Trips tabs.
 const layerBtn = $('layer-button');
 layerBtn.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#run-age') && S.active.frames && radarError) { void app.loadRadarFrames(true); return; }
@@ -287,15 +293,17 @@ layerBtn.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#run-age') && document.body.dataset.run === 'error') { void app.loadRun(); return; }
   if (isOpenFrom(layerBtn)) { closePanel(); return; }
   app.warmLayers();
+  const shape = layerBtn.closest<HTMLElement>('.topbar-main') ?? layerBtn;
+  const alerts = alertsSummary();
   openPanel({
     origin: layerBtn,
-    icon: icons.chevronUp,
-    iconAfterTitle: true,
-    // The layer button sits inside the top bar with the source button: the window grows from the whole bar.
-    shape: layerBtn.closest<HTMLElement>('.topbar-main') ?? layerBtn,
-    title: 'Condition layer',
-    caption: 'One condition layer at a time',
-    body: layerMenuBody(S.layers, S.active.id, (l) => { closePanel(); app.setActive(l); }),
+    shape,
+    title: 'Layers',
+    caption: '',
+    body: layerMenuBody(S.layers.filter((l) => !l.mapOnly), S.active.id, (l) => { closePanel(); app.setActive(l); }, [
+      { id: 'open-notices', icon: icons.bell, title: 'Alerts and notices', note: alerts.text, count: alerts.count ? String(alerts.count) : '', onPick: () => openNotices(layerBtn, shape) },
+      { id: 'open-settings', icon: icons.gear, title: 'Settings', note: 'Units, time, light or dark, saved data', onPick: () => S.settings.open(layerBtn, shape) },
+    ]),
   });
 });
 
@@ -304,13 +312,6 @@ mapSettings.onChange(() => { if (S.active.mapOnly) { showLayer(); renderRunAge()
 // The status line follows the connection coming and going.
 window.addEventListener('online', () => renderRunAge());
 window.addEventListener('offline', () => renderRunAge());
-// App settings (the gear at the top right): grows from its own button.
-const settingsBtn = $('settings-button');
-settingsBtn.addEventListener('click', () => {
-  if (isOpenFrom(settingsBtn)) { closePanel(); return; }
-  S.settings.open(settingsBtn);
-});
-
 modelBtn().addEventListener('click', () => {
   if (isOpenFrom(modelBtn())) { closePanel(); return; }
   const layer = S.active;
@@ -319,11 +320,11 @@ modelBtn().addEventListener('click', () => {
     const at = S.pin?.get();
     const line = at ? S.avy.ageLine(at.lng, at.lat).text : '';
     const rows = AVALANCHE_SOURCES.map((src, i) => ({ ...src, current: i === 0 && !autoOn('avalanche'), age: line.startsWith(`${src.label} · issued `) ? line.slice(src.label.length + 10).replace(' · expired', ', expired') : 'as issued', elsewhere: !touches(avalancheArea, viewBox()) }));
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(rows, (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(rows, (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
   if (layer.id === airQuality.id) {
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(S.air.sourceRows().map((r) => ({ ...r, current: r.current && !autoOn(layer.id) })), (id) => {
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(S.air.sourceRows().map((r) => ({ ...r, current: r.current && !autoOn(layer.id) })), (id) => {
       closePanel();
       rememberSource(layer.id, id);
       S.air.changed();
@@ -343,14 +344,14 @@ modelBtn().addEventListener('click', () => {
   if (layer.mapOnly) {
     // The Map layer: Auto, then the source of the ground shown (Interface rules 3 and 4; no v8 design, the radar menu's form).
     const src = mapSource();
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id) },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
   if (layer === sun) {
     // The UV: one model, listed so the button always has a menu (the radar menu's form; no v8 design).
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: 'gfs-uv', label: 'NOAA GFS', detail: 'UV index with clouds and clear sky · 13 km · 16 days', age: S.sun.ageLine().text, current: !autoOn(layer.id) },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); }), 'The only model in the app’s set that forecasts the UV. Sun and moon times are worked out on the phone.') });
     return;
@@ -358,7 +359,7 @@ modelBtn().addEventListener('click', () => {
   if (layer.frames) {
     // Observed data: one source, listed so the button always has a menu.
     const newest = radarFrames[radarFrames.length - 1];
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: 'eccc-radar', label: 'ECCC radar', detail: 'Observed rain and snow · new picture every 6 min', age: newest ? formatMinutesAgo(newest, new Date()) : 'not loaded', current: !autoOn(layer.id), elsewhere: !radarHere() },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); })) });
     return;
@@ -388,7 +389,7 @@ modelBtn().addEventListener('click', () => {
     void app.loadSeries();
   };
   const body = modelMenuBody(rowsNow(true), choice === AUTO, pick, openModelInfo);
-  openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">M</span>', title: 'Model', caption: `For this layer · ${layer.title}`, body });
+  openPanel({ origin: modelBtn(), title: 'Model', caption: `For this layer · ${layer.title}`, body });
   // Each model's newest run, so every row shows its age (one small request per model not asked yet).
   void checkAllRuns().then(() => {
     if (!body.isConnected) return;

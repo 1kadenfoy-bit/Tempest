@@ -44,6 +44,7 @@ import { applyTerrainPrefs, buildingsOk, createMap, fitPadding, locate, recolour
 import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { addFreezingLineLayers, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
+import { el } from './shell/dom';
 import { hydrateIcons } from './shell/icons';
 import { applyInsetOverride } from './shell/insets';
 import { namedPlaceAt } from './map/places';
@@ -262,7 +263,7 @@ setupRadar();
 setupFills();
 // 3D terrain and buildings. Nothing needs to know when the map goes flat now
 // that the wind's flat flow is gone (Kaden, Nov 27: the 3D streaks only).
-S.threeD = setupThreeD(S.map, document.querySelector<HTMLElement>('.thumbs')!, () => S.settings.theme(), () => {});
+S.threeD = setupThreeD(S.map, document.querySelector<HTMLElement>('.topbar')!, () => S.settings.theme(), () => {});
 // The avalanche layer's regions, report pins and panels (online only).
 S.avy = setupAvalanche(S.map, {
   theme: () => S.settings.theme(),
@@ -306,8 +307,8 @@ const renderPlace = (p: PinState) => {
   if (zone) setTimeZone(zone);
   setAvalanchePin(p.lng, p.lat);
   const label = pinLabel(p).long;
-  const text = p.elevation === null ? label : `${label} · ${formatElevation(p.elevation)}`;
-  $('place-text').textContent = text;
+  // The name on its own line, its height at the start of the next, before the time.
+  $('place-text').replaceChildren(el('span', 'place-name', label), ...(p.elevation === null ? [] : [el('span', 'place-dot', ' · '), el('span', 'place-height', formatElevation(p.elevation))]));
   $('place-line').setAttribute('aria-label', `Centre the map on ${label}`);
   document.body.dataset.pin = p.elevation === null ? 'pending' : 'ready';
   const where = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;

@@ -1,5 +1,6 @@
-// The bottom sheet has three positions: tucked away (only the handle shows,
-// so the map is clear), collapsed (the scrubber), and pulled up (details).
+// The card over the map has three positions: tucked away (only the handle shows,
+// so the map is clear), collapsed (floating over the tab bar), and pulled up,
+// where it is the first card of a page (the always-3D mockup's look, Kaden, Dec 23 2026).
 // Drag between them, or tap the handle: tucked → collapsed → up → collapsed.
 //
 // Positions are measured against the visible screen (innerHeight), not the
@@ -11,24 +12,30 @@ export type SheetState = 'tucked' | 'collapsed' | 'up';
 
 /** The map's view ends this far above the screen's bottom inset (px): the v8 card's height. */
 const MAP_BOTTOM = 286;
+/** The tucked card's handle, a small pill over the tab bar (px). */
+const TUCKED_HANDLE = 24;
 
 export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s: SheetState) => void) {
   const scroll = sheet.querySelector<HTMLElement>('.sheet-scroll')!;
   const scrubber = sheet.querySelector<HTMLElement>('.sheet-scrubber')!;
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;height:var(--bottom-inset)';
-  document.body.append(probe);
+  /** An element that measures a length from the style sheet. */
+  const probeOf = (length: string) => {
+    const p = document.createElement('div');
+    p.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;height:${length}`;
+    document.body.append(p);
+    return p;
+  };
+  const probe = probeOf('var(--bottom-inset)');
+  /** The tab bar's room at the bottom of the screen, up to the card. */
+  const tabs = probeOf('var(--tabs-space)');
   const root = document.documentElement;
 
   /** The visible part of the sheet in each lower position, in px. */
   const visibleHeights = () => {
-    const inset = probe.offsetHeight;
-    const handleH = handle.offsetHeight;
-    // Measured from the sheet's top (the sheet is the scrubber's offset parent): card down is the
+    // Measured from the sheet's top (its scrolling part fills it): card down is the
     // scrubber, the top of card up (Kaden's Round 5 board, Dec 15 2026).
     const top = scrubber.offsetTop + scrubber.offsetHeight;
-    // v8 leaves 9 px of room under the legend (320 px tall at one line).
-    return { collapsed: Math.round(top + 9 + inset), tucked: Math.round(handleH + 8 + inset) };
+    return { collapsed: Math.round(top + tabs.offsetHeight), tucked: Math.round(TUCKED_HANDLE + tabs.offsetHeight) };
   };
   // While a text field is being typed in, the phone's keyboard shrinks the visible area. The sheet
   // must leave that alone (Kaden, Nov 21): it keeps the height it had before the keyboard came up.
@@ -90,6 +97,7 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     const v = visibleHeights();
     const progress = Math.min(1, Math.max(0, (visible - v.collapsed) / Math.max(1, offsetFor('collapsed') - offsetFor('up'))));
     document.body.dataset.sheetDragging = 'true';
+    sheet.style.setProperty('--drag-rise', String(progress));
     root.style.setProperty('--sheet-visible', `${visible}px`);
     root.style.setProperty('--thumbs-fade', String(1 - Math.min(1, progress * 2.5)));
   };
@@ -100,7 +108,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   const onDown = (e: PointerEvent) => {
     // When pulled up, only the handle drags; the details scroll.
     if (state === 'up' && !handle.contains(e.target as Node)) return;
-    if ((e.target as HTMLElement).closest('button:not(.sheet-handle)')) return;
+    // The place line is most of the card's header: it takes the drag too, and still a tap.
+    if ((e.target as HTMLElement).closest('button:not(.sheet-handle):not(.place)')) return;
     // A drag that starts on the chart or the week strip moves time, never the
     // sheet, however the finger drifts (Kaden, Nov 16).
     if ((e.target as HTMLElement).closest('.chart, .week')) return;

@@ -120,7 +120,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   // Say it plainly, so an empty chart never looks like one still loading.
   if (!bars) {
     ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--ink-2').trim();
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // Left of the needle, which sits mid-chart.

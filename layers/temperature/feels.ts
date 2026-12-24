@@ -11,7 +11,7 @@ import { temperatureRamp } from './fill';
 export const FEELS_KEY = 'feels';
 
 export const feelsSetting: Setting = {
-  key: FEELS_KEY, title: 'FEELS-LIKE MODEL', kind: 'segmented', default: 'simple',
+  key: FEELS_KEY, title: 'Feels-like model', kind: 'segmented', default: 'simple',
   options: FEELS_MODELS.map((m) => ({ value: m, label: MODEL_INFO[m].label })),
 };
 
@@ -102,13 +102,13 @@ export function feelsCard(model: FeelsModel, x: FeelsInput | null): Card | null 
   if (!parts) {
     const info = MODEL_INFO[model];
     return {
-      kind: 'sum', title: 'FEELS LIKE', picker: picker(model),
+      kind: 'sum', title: 'Feels like', picker: picker(model),
       message: `${info.label} works ${info.range === '10° and below' ? 'at 10 °C and colder' : 'from 10 to 50 °C'}. It is ${formatTemp(x.t)} here. ${OTHER[model]}`,
     };
   }
   const [w, h, s] = roundedParts(parts.total, parts.air, [parts.wind, parts.humidity, parts.sky]);
   return {
-    kind: 'sum', title: 'FEELS LIKE', picker: picker(model),
+    kind: 'sum', title: 'Feels like', picker: picker(model),
     total: { label: 'Feels like', text: formatDegrees(parts.total, false), color: rgba(parts.total) },
     base: { label: 'Air', text: formatDegrees(parts.air, false), color: rgba(parts.air) },
     factors: [{ label: 'Wind', text: signed(w!) }, { label: 'Humidity', text: signed(h!) }, { label: 'Sky', text: signed(s ?? null) }],

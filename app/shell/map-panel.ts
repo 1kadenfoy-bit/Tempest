@@ -150,7 +150,7 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     cameras,
     ...LINE_FEATURES.map(featureTile),
   );
-  const overlays = section('OVERLAYS', grid);
+  const overlays = section('On the map', grid);
   if (state.stationsOffline) {
     const note = document.createElement('span');
     note.className = 'toggle-note';
@@ -172,6 +172,6 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
 
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
-  wrap.append(section('VIEW', view), ...(S.active.mapOnly ? [section('GROUND', ground)] : []), overlays, section('3D ANIMATIONS', animGrid));
+  wrap.append(section('View', view), ...(S.active.mapOnly ? [section('Ground', ground)] : []), overlays, section('3D animations', animGrid));
   return wrap;
 }

@@ -118,7 +118,6 @@ export async function openSavedList() {
   const st = await storageState();
   openPanel({
     origin: $('map-layers'),
-    icon: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
     title: 'Saved areas',
     caption: 'For use with no signal',
     body: savedAreasBody(S.savedAreas, { savedOnly: S.prefs.savedOnly, online: !S.usingSaved && !!S.run, ...st }, {

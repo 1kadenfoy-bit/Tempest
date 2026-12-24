@@ -6,8 +6,18 @@ export const icons = {
   locate: svg(24, '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/>'),
   layers: svg(24, '<path d="m12 3.5 8 4.5-8 4.5-8-4.5 8-4.5z"/><path d="m4 12 8 4.5 8-4.5"/><path d="m4 16 8 4.5 8-4.5"/>'),
   layersPanel: svg(22, '<path d="m12 3.5 8 4.5-8 4.5-8-4.5 8-4.5z"/><path d="m4 12 8 4.5 8-4.5"/><path d="m4 16 8 4.5 8-4.5"/>'),
-  // Reset to flat and north up: a compass needle, the north half filled.
-  compass: svg(24, '<path d="M12 3.5 15.5 12h-7L12 3.5z" fill="currentColor"/><path d="M8.5 12h7L12 20.5 8.5 12z"/>'),
+  // Reset to flat and north up: a compass needle, the north half in the accent (the always-3D mockup).
+  compass: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5 16 12H8z" style="fill:var(--accent)"/><path d="M8 12h8l-4 9.5z" fill="currentColor" opacity="0.6"/></svg>',
+  // The always-3D mockup's icons (Dec 23 2026): the tab bar, the map's options, lists and steps.
+  tabMap: svg(24, '<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.500zM9 4v13.500M15 6.500V20"/>'),
+  tabFind: svg(24, '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M7.8 17.2c3.200-1.200 1.200-4.700 4.200-5.700s1.800-3.600 4.200-4.700"/>'),
+  tabTrips: svg(24, '<path d="M2.500 19.500 9 7l4 7 2-3 6.500 8.500zM9 7V3l4 1.500L9 6"/>'),
+  options: svg(24, '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.600"/><circle cx="8" cy="16" r="2.600"/>'),
+  list: svg(22, '<path d="M8 6h13M8 12h13M8 18h13M3.500 6h.01M3.500 12h.01M3.500 18h.01"/>'),
+  back: svg(24, '<path d="m15 5-7 7 7 7"/>', 2),
+  forward: svg(18, '<path d="m9 5 7 7-7 7"/>', 2),
+  plus: svg(20, '<path d="M12 5v14M5 12h14"/>', 2),
+  minus: svg(20, '<path d="M5 12h14"/>', 2),
   close: svg(22, '<path d="M6 6l12 12M18 6 6 18"/>'),
   check: svg(16, '<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4),
   play: svg(20, '<path d="M8 5.5v13l11-6.5-11-6.5z"/>', 0, 'currentColor'),

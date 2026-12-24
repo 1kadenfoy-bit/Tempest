@@ -78,7 +78,7 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   const measured = el('div', 'group station-latest');
   const values = el('div');
   const renderLatest = (o: StationObservation | null) => {
-    measured.replaceChildren(el('span', 'group-title', 'LATEST MEASURED'));
+    measured.replaceChildren(el('span', 'group-title', 'Latest measured'));
     values.replaceChildren();
     if (!o) {
       measured.append(el('p', 'panel-note', 'No recent readings from this station.'));
@@ -176,7 +176,7 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
   if (temp.length) {
     let lo = Math.min(...temp.map((b) => b.lo)), hi = Math.max(...temp.map((b) => b.hi));
     if (hi - lo < 6) { const m = (hi + lo) / 2; hi = m + 3; lo = m - 3; }
-    chart('air', 'AIR', 'low to high · tick = average', { bins: temp, min: lo - 1, max: hi + 1, guide: 0 });
+    chart('air', 'Air', 'low to high · tick = average', { bins: temp, min: lo - 1, max: hi + 1, guide: 0 });
   }
 
   const arrows: number[] = [];
@@ -196,7 +196,7 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     arrows.push(!(avg >= 3) || (u === 0 && v === 0) ? NaN : ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360);
     return [{ start: b.start, end: b.end, lo, hi, avg: Number.isFinite(avg) ? avg : undefined, label: Number.isFinite(avg) ? formatSpeed(avg, false) : '', colorLo: rgb(rampColor(windRamp(), lo)), colorHi: rgb(rampColor(windRamp(), hi)) }];
   });
-  if (wind.length) chart('wind', 'WIND', `${unitLabel('speed')} · lull to gust · arrows = where it blows`, { bins: wind, min: 0, max: Math.max(20, ...wind.map((b) => b.hi)) * 1.05, arrows });
+  if (wind.length) chart('wind', 'Wind', `${unitLabel('speed')} · lull to gust · arrows = where it blows`, { bins: wind, min: 0, max: Math.max(20, ...wind.map((b) => b.hi)) * 1.05, arrows });
 
   const precip: Bin[] = bins.flatMap((b) => {
     const mm = b.idx.map((i) => obs[i]!.precip1h).filter((v): v is number => v !== null);
@@ -205,7 +205,7 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     const c = precipColour('rain', water / BIN_HOURS);
     return [{ start: b.start, end: b.end, lo: 0, hi: water < PRECIP_CUTOFF ? 0 : water, label: water < PRECIP_CUTOFF ? '' : formatMmNumber(water), colorLo: c, colorHi: c }];
   });
-  if (precip.length) chart('precip', 'PRECIPITATION', `${unitLabel('rain')} of water in ${BIN_HOURS} h`, { bins: precip, min: 0, max: Math.max(BIN_HOURS, ...precip.map((b) => b.hi)) * 1.05, empty: `Nothing measured in ${CHART_HOURS} h` });
+  if (precip.length) chart('precip', 'Precipitation', `${unitLabel('rain')} of water in ${BIN_HOURS} h`, { bins: precip, min: 0, max: Math.max(BIN_HOURS, ...precip.map((b) => b.hi)) * 1.05, empty: `Nothing measured in ${CHART_HOURS} h` });
 
   const depths = obs.flatMap((o) => (o.snowDepth === null ? [] : [o.snowDepth]));
   const snow: Bin[] = bins.flatMap((b) => {
@@ -216,7 +216,7 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
   if (snow.length) {
     const change = Math.round(depths[depths.length - 1]! - depths[0]!);
     const since = depths.length < 2 ? '' : change === 0 ? ' · no change' : ` · ${change > 0 ? '+' : '−'}${formatCm(Math.abs(change))}`;
-    chart('snow', 'SNOW DEPTH', `${unitLabel('snow')} on the ground${since}`, { bins: snow, min: 0, max: Math.max(10, ...snow.map((b) => b.hi)) * 1.05, empty: 'No snow on the ground' });
+    chart('snow', 'Snow depth', `${unitLabel('snow')} on the ground${since}`, { bins: snow, min: 0, max: Math.max(10, ...snow.map((b) => b.hi)) * 1.05, empty: 'No snow on the ground' });
   }
 
   /** Low-to-high bars in plain ink, for what no layer has a colour ramp for. */
@@ -227,9 +227,9 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     return [{ start: b.start, end: b.end, lo: Math.min(...v), hi: Math.max(...v), avg, label: label(avg), colorLo: css('--ink-3'), colorHi: css('--ink-3') }];
   });
   const humidity = plain((o) => o.humidity, (v) => String(Math.round(v)));
-  if (humidity.length) chart('humidity', 'HUMIDITY', '% · low to high · tick = average', { bins: humidity, min: 0, max: 105 });
+  if (humidity.length) chart('humidity', 'Humidity', '% · low to high · tick = average', { bins: humidity, min: 0, max: 105 });
   const sight = plain((o) => o.visibility, (v) => formatDistanceNumber(v));
-  if (sight.length) chart('visibility', 'VISIBILITY', `${unitLabel('distance')} · airports stop counting at ${formatDistanceNumber(10)} to ${formatDistance(24)}`, { bins: sight, min: 0, max: Math.max(10, ...sight.map((b) => b.hi)) * 1.05 });
+  if (sight.length) chart('visibility', 'Visibility', `${unitLabel('distance')} · airports stop counting at ${formatDistanceNumber(10)} to ${formatDistance(24)}`, { bins: sight, min: 0, max: Math.max(10, ...sight.map((b) => b.hi)) * 1.05 });
 
   return box;
 }

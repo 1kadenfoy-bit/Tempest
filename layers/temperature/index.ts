@@ -294,7 +294,7 @@ function legend(doc: Document): HTMLElement {
   const [min, max] = TEMP_RANGE;
   for (const v of [-20, -10, 0, 10, 20]) {
     const t = doc.createElement('span');
-    t.style.left = `${((v - min) / (max - min)) * 100}%`;
+    t.style.setProperty('--at', `${((v - min) / (max - min)) * 100}%`);
     t.textContent = v === 20 ? formatTemp(v) : formatTempNumber(v);
     ticks.append(t);
   }

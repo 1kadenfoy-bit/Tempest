@@ -97,7 +97,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   const idx = v.times.flatMap((t, i) => (x(t.getTime()) >= -barW && x(t.getTime()) <= w + barW && Number.isFinite(v.speed[i]) ? [i] : []));
   if (!idx.length) {
     ctx.fillStyle = cssVar(ctx, '--ink-2');
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('No forecast for these hours yet', w / 4, h / 2);
@@ -220,7 +220,7 @@ function legend(doc: Document): HTMLElement {
   const [min, max] = WIND_RANGE;
   for (const v of [0, 10, 25, 40, 60]) {
     const t = doc.createElement('span');
-    t.style.left = `${((v - min) / (max - min)) * 100}%`;
+    t.style.setProperty('--at', `${((v - min) / (max - min)) * 100}%`);
     t.textContent = v === 60 ? `${formatSpeed(v, false)}+ ${unitLabel('speed')}` : formatSpeed(v, false);
     ticks.append(t);
   }

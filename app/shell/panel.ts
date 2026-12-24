@@ -1,17 +1,14 @@
 // The grow panel: any control that opens something grows from its own
-// position into a rounded panel over a 35% scrim. One component serves the
-// map panel now and the menus and settings later.
+// position into a rounded panel over a dimmed map. One component serves every
+// window: a title, a round close button, and the window's parts on white cards.
 import { icons } from './icons';
 
 export interface PanelOptions {
   origin: HTMLElement;
-  icon: string;
   title: string;
   caption: string;
   body: HTMLElement;
   onClose?: () => void;
-  /** Show the icon small, after the title (menus that grow from a title, such as the layer menu). */
-  iconAfterTitle?: boolean;
   /** A button in the header, before Close (the map panel's settings gear). */
   headerAction?: HTMLElement;
   /**
@@ -74,19 +71,10 @@ export function openPanel(opts: PanelOptions): void {
   panel.setAttribute('aria-label', opts.title);
   panel.innerHTML = `
     <div class="panel-header">
-      <span class="panel-icon">${opts.icon}</span>
       <span class="panel-titles"><span class="panel-title"></span><span class="panel-caption"></span></span>
       <button class="panel-close" aria-label="Close">${icons.close}</button>
     </div>`;
   panel.querySelector('.panel-title')!.textContent = opts.title;
-  if (opts.iconAfterTitle) {
-    panel.querySelector('.panel-icon')!.remove();
-    const after = document.createElement('span');
-    after.className = 'panel-title-icon';
-    after.innerHTML = opts.icon;
-    panel.querySelector('.panel-title')!.append(after);
-    panel.querySelector('.panel-header')!.classList.add('panel-header-plain');
-  }
   panel.querySelector('.panel-caption')!.textContent = opts.caption;
   if (opts.headerAction) {
     opts.headerAction.classList.add('panel-action');
@@ -125,7 +113,7 @@ export function openPanel(opts: PanelOptions): void {
     const ms = GROW_MS;
     // The content keeps its final width while the box grows, so text does not re-wrap on the way.
     const kids = [...panel.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
-    kids.forEach((c) => { c.style.width = `${to.width - 2}px`; });
+    kids.forEach((c) => { c.style.width = `${to.width}px`; });
     panel.animate([box(from, rb), box(to, parseFloat(getComputedStyle(panel).borderRadius) || 28)], { duration: ms, easing: EASE })
       .finished.then(() => kids.forEach((c) => { c.style.width = ''; })).catch(() => undefined);
     const inner = [...panel.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
@@ -165,7 +153,7 @@ export function openPanel(opts: PanelOptions): void {
       const now = panel.getBoundingClientRect();
       const rb = originRadiusPx(shape, back);
       const ms = Math.round(GROW_MS * 0.8);
-      [...panel.children].forEach((c) => { (c as HTMLElement).style.width = `${now.width - 2}px`; (c as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(ms * 0.4, 300), fill: 'forwards' }); });
+      [...panel.children].forEach((c) => { (c as HTMLElement).style.width = `${now.width}px`; (c as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(ms * 0.4, 300), fill: 'forwards' }); });
       const shrink = panel.animate([box(now, parseFloat(getComputedStyle(panel).borderRadius) || 28), box(back, rb)], { duration: ms, easing: EASE, fill: 'forwards' });
       // A window that replaced this one on the same button keeps the button hidden.
       const done = () => { scrim.remove(); panel.remove(); if (current?.origin !== opts.origin) { shape.style.visibility = ''; opts.origin.focus({ preventScroll: true }); } };

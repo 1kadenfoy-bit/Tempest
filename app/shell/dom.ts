@@ -11,6 +11,14 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, 
 /** A design token's current value (a variable on the page, set by the theme), for drawing on canvas. */
 export const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+const families = new Map<string, string>();
+/** A font for words drawn on canvas, from the type tokens (they stay the same while the app runs). Numbers are the default: most of what a chart says. */
+export function canvasFont(weight: number, size: number, family: 'number' | 'body' | 'display' = 'number'): string {
+  let f = families.get(family);
+  if (!f) { f = css(`--font-${family}`) || 'sans-serif'; families.set(family, f); }
+  return `${weight} ${size}px ${f}`;
+}
+
 /**
  * Size a canvas's pixels to w × h on this screen (sharp at any pixel density)
  * and clear it. The context draws in screen points.

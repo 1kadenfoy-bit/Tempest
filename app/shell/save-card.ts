@@ -43,11 +43,11 @@ export function openSaveCard(onShowSaved: () => void): void {
     <p class="ofl-summary" role="status"></p>
     <div class="ofl-scroll">
       <div class="ofl-time">
-        <span class="group-title">TIME TO SAVE</span>
+        <span class="group-title">Time to save</span>
         <div class="ofl-axis"><div class="ofl-days"></div><div class="ofl-frame" data-part="move"><span class="ofl-grip" data-part="from"></span><span class="ofl-grip" data-part="to"></span></div></div>
         <p class="ofl-span panel-note"></p>
       </div>
-      <div class="ofl-layers"><span class="group-title">LAYERS</span><div class="ofl-rows"></div></div>
+      <div class="ofl-layers"><span class="group-title">Layers</span><div class="ofl-rows"></div></div>
     </div>
     `;
   document.body.append(card);

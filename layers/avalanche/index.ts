@@ -24,7 +24,7 @@ export const title = 'Avalanche';
 export const SETTINGS: Setting[] = [
   {
     // By height (Kaden, Dec 15 2026): each slope in its band's colour, the region outlined in its highest.
-    key: 'band', title: 'MAP COLOUR FROM', kind: 'segmented', default: 'slopes',
+    key: 'band', title: 'Map colour from', kind: 'segmented', default: 'slopes',
     options: [{ value: 'slopes', label: 'By height' }, { value: 'highest', label: 'Highest' }, { value: 'alp', label: 'Alpine' }, { value: 'tln', label: 'Treeline' }, { value: 'btl', label: 'Below' }],
   },
   { key: 'reports', title: 'Field reports (Mountain Information Network)', kind: 'toggle', default: true },
@@ -33,7 +33,7 @@ export const SETTINGS: Setting[] = [
   // This season's fatal avalanche incidents, as on Avalanche Canada's map (Kaden, Dec 18 2026).
   { key: 'incidents', title: 'Fatal incidents (this season)', kind: 'toggle', default: true },
   {
-    key: 'age', title: 'REPORTS FROM THE LAST', kind: 'segmented', default: '7',
+    key: 'age', title: 'Reports from the last', kind: 'segmented', default: '7',
     options: [{ value: '7', label: '7 days' }, { value: '14', label: '14 days' }, { value: '30', label: '30 days' }],
   },
   // Avalanche Canada's ATES areas (also the round button beside the map while this layer is shown).
@@ -63,8 +63,18 @@ export function legend(doc: Document): HTMLElement {
     s.append(sw, t);
     return s;
   };
-  const levels = (Object.keys(LEVELS) as DangerValue[]).map((v) => item(v, String(LEVELS[v]), v));
-  el.append(...levels, item('earlyseason', 'Early season', 'Early season or Spring'), item('norating', 'No rating', 'No rating'), item('none', 'None', 'No forecast'));
+  // The five levels side by side, each with its number on its colour.
+  const levels = doc.createElement('span');
+  levels.className = 'danger-levels';
+  for (const v of Object.keys(LEVELS) as DangerValue[]) {
+    const s = doc.createElement('span');
+    s.title = v;
+    s.textContent = String(LEVELS[v]);
+    s.style.background = DANGER_COLOURS[v];
+    s.style.color = inkOn(v);
+    levels.append(s);
+  }
+  el.append(levels, item('earlyseason', 'Early season', 'Early season or Spring'), item('norating', 'No rating', 'No rating'), item('none', 'None', 'No forecast'));
   return el;
 }
 
@@ -125,11 +135,11 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
     }
     flush(end.getTime());
   }
-  ctx.font = '400 11px Inter, system-ui, sans-serif';
+  ctx.font = `500 11px ${getComputedStyle(ctx.canvas).fontFamily}`;
   ctx.textBaseline = 'middle';
   if (!drawn) {
     ctx.fillStyle = css('--ink-2');
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.textAlign = 'center';
     ctx.fillText(!avalancheData() ? (avalancheOutside() ? 'No avalanche forecast here' : 'Loading the avalanche forecast…') : here ? 'No forecast for these days' : 'No avalanche forecast at the pin', w / 4, h / 2);
     return;
@@ -181,7 +191,7 @@ function dangerTable(b: NonNullable<ReturnType<typeof bulletinAt>>['bulletin'], 
   const all = [...past.map((x) => ({ day: x, past: true })), ...b.days.map((x) => ({ day: x, past: false }))];
   const firstForecast = past.length;
   return {
-    kind: 'danger-table', title: 'DANGER BY ELEVATION', meta: 'as issued',
+    kind: 'danger-table', title: 'Danger by elevation', meta: 'as issued',
     days: all.map((x, k) => ({ label: weekdayOf(x.day.date), current: current === null ? k === firstForecast : x.day.date === current, past: x.past, at: dayTime(x.day.date, b.timeZone) })),
     rows: BANDS.map((k) => ({ band: bandName(b, k), cells: all.map((x) => cell(x.day.ratings[k])) })),
   };
@@ -287,7 +297,7 @@ export function details(ctx: DetailContext): Card[] {
     const until = avalancheData()?.warnings?.expiry;
     cards.unshift({ kind: 'link', text: 'Read the warning ↗', href: 'https://avalanche.ca/spaw', note: `Special Public Avalanche Warning in effect here${until ? ` until ${formatDateTime(until, b.timeZone)}` : ''} · Avalanche Canada` });
   }
-  if (b.highlights.trim()) cards.push({ kind: 'issued', title: 'HIGHLIGHTS', meta: short, html: b.highlights });
+  if (b.highlights.trim()) cards.push({ kind: 'issued', title: 'Highlights', meta: short, html: b.highlights });
   b.problems.forEach((p, k) => cards.push({ kind: 'avy-problem', number: k + 1, name: p.name, elevations: p.elevations, aspects: p.aspects, slopes: p.slopes, likelihood: p.likelihood, size: p.size, html: p.html, ...(p.likelihoodScale ? { likelihoodScale: p.likelihoodScale } : {}), ...(p.sizeScale ? { sizeScale: p.sizeScale } : {}) }));
   // A US bulletin read from the centre's list only: its problems come with the full forecast, or are on the centre's page.
   if (b.detailed === false) {
@@ -295,10 +305,10 @@ export function details(ctx: DetailContext): Card[] {
       ? { kind: 'status', icon: 'info', text: 'This day’s avalanche problems are on the centre’s page', note: 'avalanche.org gives past days’ ratings and bottom line here; the full bulletin link below opens the rest.' }
       : { kind: 'status', icon: 'info', text: 'Loading the avalanche problems…' });
   }
-  if (b.travelAdvice.length) cards.push({ kind: 'issued', title: 'TERRAIN AND TRAVEL ADVICE', items: b.travelAdvice });
-  if (b.confidence) cards.push({ kind: 'issued', title: 'CONFIDENCE', meta: b.confidence.display, items: b.confidence.statements });
-  for (const x of b.summaries) cards.push({ kind: 'issued', title: x.title.toUpperCase(), html: x.html, folded: true });
-  for (const n of b.notifications) cards.push({ kind: 'issued', title: 'NOTICE', html: n });
+  if (b.travelAdvice.length) cards.push({ kind: 'issued', title: 'Terrain and travel advice', items: b.travelAdvice });
+  if (b.confidence) cards.push({ kind: 'issued', title: 'Confidence', meta: b.confidence.display, items: b.confidence.statements });
+  for (const x of b.summaries) cards.push({ kind: 'issued', title: x.title, html: x.html, folded: true });
+  for (const n of b.notifications) cards.push({ kind: 'issued', title: 'Notice', html: n });
   // US field reports (Kaden, Dec 18 2026): avalanche.org's observations service refuses other sites, so the centre's own page is linked.
   if (b.reportsUrl) {
     const page = /observation/i.test(b.reportsUrl);

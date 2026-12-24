@@ -40,7 +40,7 @@ function row(iconSvg: string, title: string, note: string, tag: 'button' | 'div'
 export function offlineGroup(areas: SavedArea[], h: OfflinePanelHandlers, canSave: boolean): HTMLElement {
   const group = document.createElement('div');
   group.className = 'group';
-  group.innerHTML = '<span class="group-title">OFFLINE</span>';
+  group.innerHTML = '<span class="group-title">Offline</span>';
   const save = row(DOWNLOAD, 'Save this area', canSave ? 'Choose the area, layers and a time window' : 'Needs a connection');
   (save as HTMLButtonElement).disabled = !canSave;
   save.addEventListener('click', () => h.choose());
@@ -90,7 +90,7 @@ export function savedAreasBody(areas: SavedArea[], state: { savedOnly: boolean; 
   wrap.className = 'panel-groups';
   const list = document.createElement('div');
   list.className = 'group';
-  list.innerHTML = '<span class="group-title">SAVED AREAS</span>';
+  list.innerHTML = '<span class="group-title">Saved areas</span>';
   if (!areas.length) {
     const empty = document.createElement('p');
     empty.className = 'panel-note';

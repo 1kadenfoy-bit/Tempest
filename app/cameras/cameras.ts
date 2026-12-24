@@ -82,7 +82,6 @@ export function setupCameras(map: MapLibreMap, opts: CamerasOptions) {
   function open(site: CameraSite, el: HTMLElement) {
     openPanel({
       origin: el,
-      icon: icons.mapCamera,
       title: site.name,
       caption: `${site.owner}${site.elevation !== null ? ` · ${formatElevation(site.elevation)}` : ''}`,
       body: cameraPanelBody({ site, pin: opts.pin(), now: new Date() }),

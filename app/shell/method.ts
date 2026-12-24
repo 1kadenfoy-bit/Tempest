@@ -40,7 +40,7 @@ function part(doc: Document, p: MethodPart, tex: Tex | null): HTMLElement {
   g.className = 'method-part';
   const head = doc.createElement('h3');
   head.className = 'group-title';
-  head.textContent = p.title.toUpperCase();
+  head.textContent = p.title;
   g.append(head);
   if (p.when) {
     const w = doc.createElement('span');
@@ -95,11 +95,11 @@ export async function openMethod(origin: HTMLElement, layer: LayerSlots): Promis
     g.className = 'method-part method-sources';
     const head = document.createElement('h3');
     head.className = 'group-title';
-    head.textContent = 'SOURCES';
+    head.textContent = 'Sources';
     const list = document.createElement('ul');
     for (const src of layer.methodSources) { const li = document.createElement('li'); li.textContent = src; list.append(li); }
     g.append(head, list);
     body.append(g);
   }
-  openPanel({ origin, icon: icons.info, title: 'How it’s calculated', caption: layer.title, body });
+  openPanel({ origin, title: 'How it’s calculated', caption: layer.title, body });
 }

@@ -77,7 +77,8 @@ function render(): void {
   if (!badge) return;
   const s = shown();
   const n = s?.list.length ?? 0;
-  // Always in the top bar (v8 01); the count and the warning colour only when alerts are in force.
+  // On the map only while an alert is in force or a notice is unread (the always-3D mockup, Kaden, Dec 23 2026);
+  // the Layers window opens the same list any time.
   badge.hidden = false;
   badge.dataset.count = String(n);
   badge.querySelector('.alert-count')!.textContent = n ? String(n) : '';
@@ -119,6 +120,15 @@ function row(a: IssuedAlert): HTMLElement {
   r.querySelector('.alert-times')!.textContent = `Issued ${formatCursorTime(a.issued, placeTimeZone())} · Expires ${formatCursorTime(a.expires, placeTimeZone())}`;
   r.querySelector<HTMLAnchorElement>('.alert-link')!.href = a.link;
   return r;
+}
+
+/** What the Layers window says beside its row: how many alerts are in force at the pin, or why none are known. */
+export function alertsSummary(): { count: number; text: string } {
+  if (place && !covered(place)) return { count: 0, text: 'Alerts cover Canada only' };
+  const s = shown();
+  if (!s) return { count: 0, text: !navigator.onLine || savedOnlyActive() ? 'Alerts need a connection' : 'Checking Environment Canada…' };
+  const n = s.list.length;
+  return { count: n, text: n ? `${n} weather ${n === 1 ? 'alert' : 'alerts'} at the pin` : 'No weather alerts at the pin' };
 }
 
 /** Panels showing the alerts section right now, each redrawn when the answer changes. */

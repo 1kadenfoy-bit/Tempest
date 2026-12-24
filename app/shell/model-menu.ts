@@ -1,7 +1,7 @@
 // The model menu (v8 04-ModelMenu) and the model info card (05-ModelInfo).
 // Grows from the model button. Lists every model the layer can show, in two
 // groups: those that cover the view and those elsewhere (Kaden, Dec 5; no v8
-// design for the groups: v8 04's rows under the same group titles). A model
+// design for the groups: rows on a card under each group's title). A model
 // without height data says "no terrain detail" on temperature and wind. The
 // choice is remembered per layer. The "Compare two models" button is left out
 // until the compare view is designed.
@@ -29,7 +29,7 @@ export function modelMenuBody(rows: ModelRow[], auto: boolean, onPick: (s: Model
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
   const first = document.createElement('div');
-  first.className = 'group';
+  first.className = 'row-card';
   const autoLine = document.createElement('div');
   autoLine.className = 'model-line';
   const autoRow = document.createElement('button');
@@ -41,7 +41,7 @@ export function modelMenuBody(rows: ModelRow[], auto: boolean, onPick: (s: Model
   autoLine.append(autoRow);
   first.append(autoLine);
   wrap.append(first);
-  for (const [elsewhere, title] of [[false, 'COVERS THIS VIEW'], [true, 'ELSEWHERE']] as const) {
+  for (const [elsewhere, title] of [[false, 'Covers this view'], [true, 'Elsewhere']] as const) {
     const inGroup = rows.filter((r) => r.elsewhere === elsewhere);
     if (!inGroup.length) continue;
     const g = document.createElement('div');
@@ -49,7 +49,9 @@ export function modelMenuBody(rows: ModelRow[], auto: boolean, onPick: (s: Model
     const t = document.createElement('span');
     t.className = 'group-title';
     t.textContent = title;
-    g.append(t);
+    const card = document.createElement('div');
+    card.className = 'row-card';
+    g.append(t, card);
     for (const r of inGroup) {
       const line = document.createElement('div');
       line.className = 'model-line';
@@ -70,7 +72,7 @@ export function modelMenuBody(rows: ModelRow[], auto: boolean, onPick: (s: Model
       info.innerHTML = icons.info;
       info.addEventListener('click', () => onInfo(r.spec));
       line.append(row, info);
-      g.append(line);
+      card.append(line);
     }
     wrap.append(g);
   }
@@ -122,7 +124,7 @@ export function modelInfoBody(spec: ModelSpec, facts: ModelFacts): HTMLElement {
     g.append(t, ul);
     return g;
   };
-  wrap.append(list('STRENGTHS', spec.strengths), list('CAUTIONS', spec.cautions), list('SOURCE', [spec.source], spec.link));
+  wrap.append(list('Strengths', spec.strengths), list('Cautions', spec.cautions), list('Source', [spec.source], spec.link));
   const note = document.createElement('p');
   note.className = 'panel-note';
   note.textContent = 'An accuracy score comes later, from the app’s own comparisons over a season.';
@@ -152,7 +154,7 @@ export function sourceMenuBody(rows: SourceRow[], onPick: (id: string) => void, 
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
   const g = document.createElement('div');
-  g.className = 'group';
+  g.className = 'row-card';
   // Auto is always the first choice, even with one source today: it uses every source with good data for the area.
   const autoLine = document.createElement('div');
   autoLine.className = 'model-line';
@@ -165,7 +167,7 @@ export function sourceMenuBody(rows: SourceRow[], onPick: (id: string) => void, 
   autoLine.append(autoRow);
   g.append(autoLine);
   wrap.append(g);
-  for (const [elsewhere, title] of [[false, 'COVERS THIS VIEW'], [true, 'ELSEWHERE']] as const) {
+  for (const [elsewhere, title] of [[false, 'Covers this view'], [true, 'Elsewhere']] as const) {
     const inGroup = rows.filter((r) => !!r.elsewhere === elsewhere);
     if (!inGroup.length) continue;
     const grp = document.createElement('div');
@@ -173,7 +175,9 @@ export function sourceMenuBody(rows: SourceRow[], onPick: (id: string) => void, 
     const t = document.createElement('span');
     t.className = 'group-title';
     t.textContent = title;
-    grp.append(t);
+    const card = document.createElement('div');
+    card.className = 'row-card';
+    grp.append(t, card);
     for (const r of inGroup) {
       const line = document.createElement('div');
       line.className = 'model-line';
@@ -188,7 +192,7 @@ export function sourceMenuBody(rows: SourceRow[], onPick: (id: string) => void, 
       row.dataset.group = elsewhere ? 'elsewhere' : 'covers';
       row.addEventListener('click', () => onPick(r.id));
       line.append(row);
-      grp.append(line);
+      card.append(line);
     }
     wrap.append(grp);
   }

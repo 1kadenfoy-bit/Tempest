@@ -1,7 +1,7 @@
-// The scrubber: the shell part of the collapsed sheet. One time cursor, one
-// window control (chart span and week box together), the chart frame with its
-// fixed needle and now line, the axis labels and the week strip. The layer
-// supplies only its chart drawing and its window summary.
+// The scrubber: the shell part of the card. One time cursor, one bar size,
+// the chart frame with its fixed needle, the dot on its time line and the now
+// tick, and the axis labels. The layer supplies only its chart drawing and its
+// window summary.
 import { TimeCursor } from '../../core/time/cursor';
 import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, OBSERVED_LOOKBACK, cardRange, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
@@ -66,7 +66,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     return o.includes(h) ? h : o.reduce((a, b) => (Math.abs(b - h) < Math.abs(a - h) ? b : a));
   };
   /** The bars that fit across the chart: every bar is the same width on every layer (Kaden, Dec 15 2026). */
-  const barCount = () => barsFor(chart.clientWidth || 358);
+  const barCount = () => barsFor(chart.clientWidth || 334);
   /** The chosen span: the bar size times the bars that fit. */
   const spanHours = () => binHours() * barCount();
   /** The chart's span: the bars' span, or an observed layer's own span. */
@@ -107,7 +107,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
     }
     const trio = hero?.trio ?? null;
-    $('hero').parentElement!.dataset.trio = String(Boolean(trio));
+    ($('hero').parentElement as HTMLElement).dataset.trio = String(Boolean(trio));
     $('hero-trio').replaceChildren(...(trio ?? []).map((x) => {
       const cell = document.createElement('div');
       cell.className = 'trio-cell';
@@ -258,6 +258,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       const label = formatAxisTime(new Date(tick));
       const span_ = document.createElement('span');
       span_.style.left = `${((tick - start.getTime()) / span) * 100}%`;
+      // The day's name at its midnight stands out from the hours.
+      span_.dataset.day = String(/^[^\d]/.test(label));
       span_.textContent = label;
       axis.append(span_);
     }

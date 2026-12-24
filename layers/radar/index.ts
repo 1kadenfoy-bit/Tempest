@@ -86,7 +86,7 @@ export function drawFrames(ctx: CanvasRenderingContext2D, w: number, h: number, 
   }
   if (!frames.length) {
     ctx.fillStyle = css.getPropertyValue('--ink-2').trim();
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(pin.radar?.point === 'offline' ? 'Radar needs a connection' : pin.radar?.point === 'outside' ? 'No radar here: outside the radars’ area' : 'Finding the radar frames…', w / 4, h / 2);
@@ -185,7 +185,7 @@ export function radarLegend(doc: Document, shown: RadarShown): HTMLElement {
 }
 
 const settings: Setting[] = [
-  { key: 'shown', title: 'SHOWN', kind: 'segmented', options: [{ value: 'type', label: 'Type' }, { value: 'rain', label: 'Rain rate' }, { value: 'snow', label: 'Snow rate' }], default: DEFAULT_SHOWN },
+  { key: 'shown', title: 'Shown', kind: 'segmented', options: [{ value: 'type', label: 'Type' }, { value: 'rain', label: 'Rain rate' }, { value: 'snow', label: 'Snow rate' }], default: DEFAULT_SHOWN },
   { key: 'coverage', title: 'Grey out beyond radar range', kind: 'toggle', default: true },
 ];
 

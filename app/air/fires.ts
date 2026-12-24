@@ -205,7 +205,7 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
     const dl = el('dl', 'avy-facts');
     for (const [k, v] of facts) dl.append(el('dt', '', k), el('dd', '', v));
     const g = el('div', 'group');
-    g.append(el('span', 'group-title', 'AS ISSUED BY BC WILDFIRE SERVICE'), dl);
+    g.append(el('span', 'group-title', 'As issued by BC Wildfire Service'), dl);
     body.append(g);
     if (f.url) {
       const link = el('a', 'link-row avy-link');
@@ -216,7 +216,7 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
       body.append(link);
     }
     body.append(el('p', 'panel-note', `${source.attribution}. ${source.terms} Fetched ${fetchedAt ? formatWhen(fetchedAt, now) : '–'}${kept ? ' (the copy kept on the phone)' : ''}.`));
-    openPanel({ origin, icon: ICON, title: fireTitle(f), caption: `Wildfire ${f.id} · as issued`, body, onClose: () => origin.remove() });
+    openPanel({ origin, title: fireTitle(f), caption: `Wildfire ${f.id} · as issued`, body, onClose: () => origin.remove() });
     document.body.dataset.airPanel = f.id;
   }
 

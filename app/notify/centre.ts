@@ -1,4 +1,5 @@
-// The Notification Centre: the bell's one panel. Weather alerts come first
+// The Notification Centre: one window, opened from the Layers window and from the
+// button that shows on the map while something is new. Weather alerts come first
 // (app/alerts draws that section, exactly as issued, through renderAlertsSection),
 // then the app's own notifications, newest first. The alert badge keeps its
 // meaning; unread app notifications add a small dot on the bell.
@@ -46,17 +47,17 @@ function body(): HTMLElement {
 
   const alerts = document.createElement('div');
   alerts.className = 'group';
-  alerts.innerHTML = '<span class="group-title">WEATHER ALERTS</span>';
+  alerts.innerHTML = '<span class="group-title">Weather alerts</span>';
   const slot = document.createElement('div');
-  slot.className = 'alerts-slot';
+  slot.className = 'alerts-slot row-card';
   alerts.append(slot);
   const stopAlerts = renderAlertsSection(slot);
 
   const mine = document.createElement('div');
   mine.className = 'group';
-  mine.innerHTML = '<span class="group-title">NOTIFICATIONS</span>';
+  mine.innerHTML = '<span class="group-title">Notifications</span>';
   const list = document.createElement('div');
-  list.className = 'notice-list';
+  list.className = 'notice-list row-card';
   const empty = document.createElement('p');
   empty.className = 'panel-note';
   empty.textContent = 'Nothing new.';
@@ -66,6 +67,7 @@ function body(): HTMLElement {
     const now = new Date();
     list.replaceChildren(...notifications().map((n) => row(n, now)));
     empty.hidden = list.children.length > 0;
+    list.hidden = !empty.hidden;
   };
   draw();
   const off = onNotificationsChange(() => { draw(); markAllRead(); });
@@ -75,12 +77,13 @@ function body(): HTMLElement {
   return wrap;
 }
 
-function open(bell: HTMLElement): void {
+/** Open the Notification Centre from a button; `shape` is what the window grows from when that is bigger. */
+export function openNotices(origin: HTMLElement, shape?: HTMLElement): void {
   const b = body();
   markAllRead();
   openPanel({
-    origin: bell,
-    icon: icons.bell,
+    origin,
+    ...(shape ? { shape } : {}),
     title: 'Notification Centre',
     caption: 'Weather alerts, then the app’s own',
     body: b,
@@ -93,5 +96,5 @@ export function setupNotifications(bell: HTMLElement): void {
   const syncDot = () => { bell.dataset.unread = String(unreadCount() > 0); };
   onNotificationsChange(syncDot);
   syncDot();
-  bell.addEventListener('click', () => { if (!isOpenFrom(bell)) open(bell); });
+  bell.addEventListener('click', () => { if (!isOpenFrom(bell)) openNotices(bell); });
 }

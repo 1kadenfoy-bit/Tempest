@@ -4,8 +4,8 @@
 // each height; the soft lumps are a pattern, as on the map.
 import type { Card } from '../../layers/contract';
 import { formatElevation } from '../../core/units/format';
-import { axis } from './cards-grid';
-import { canvasBox, el } from './dom';
+import { axis, timeDot } from './cards-grid';
+import { canvasBox, canvasFont, css, el } from './dom';
 
 type Of<K extends Card['kind']> = Extract<Card, { kind: K }>;
 
@@ -72,10 +72,9 @@ function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: numb
   ctx.drawImage(small, 0, 0, w, h);
 }
 
-const FONT = 'Inter, system-ui, sans-serif';
 /** Words on the picture, with a dark halo so they read over cloud. */
-function words(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, weight = 600, size = 11): void {
-  ctx.font = `${weight} ${size}px ${FONT}`;
+function words(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, weight = 600, size = 12): void {
+  ctx.font = canvasFont(weight, size, 'body');
   ctx.lineJoin = 'round';
   ctx.lineWidth = 3.5;
   ctx.strokeStyle = 'rgba(11,14,18,0.75)';
@@ -124,9 +123,11 @@ export function renderCloudHeights(c: Of<'cloud-heights'>): HTMLElement {
       ctx.textBaseline = 'middle';
       words(ctx, `Pin ${formatElevation(c.pin)}`, 8, y > h - 20 ? y - 10 : y + 11);
     }
+    // The time shown, with the time line's orange dot.
     const x = ((c.cursor.getTime() - t0) / span) * w;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(Math.round(x) - 1, 0, 2, h);
+    ctx.fillStyle = css('--on-fill');
+    ctx.fillRect(x - 0.75, 0, 1.5, h);
+    timeDot(ctx, x, 9);
   });
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Clouds over the pin by height, through time');
@@ -156,7 +157,7 @@ export function renderCloudSide(c: Of<'cloud-side'>): HTMLElement {
     heightMarks(ctx, w, h, c.top);
     ctx.textBaseline = 'middle';
     for (const l of c.labels) {
-      ctx.font = `600 11px ${FONT}`;
+      ctx.font = canvasFont(600, 12, 'body');
       const tw = Math.max(ctx.measureText(l.name).width, ctx.measureText(l.note).width);
       const x = Math.min(w - tw - 64, Math.max(8, l.at * w - tw / 2)), y = Math.min(h - 22, Math.max(12, h * (1 - riseOf(l.height, c.top))));
       words(ctx, l.name, x, y - 6);

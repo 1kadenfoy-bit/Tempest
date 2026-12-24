@@ -619,15 +619,15 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     }
     if (r.credentials) meta.append(el('span', '', r.credentials));
     body.append(meta);
-    if (r.html?.trim()) body.append(section(fatal ? 'DESCRIPTION' : 'CONDITIONS', issuedHtml(r.html)));
+    if (r.html?.trim()) body.append(section(fatal ? 'Description' : 'Conditions', issuedHtml(r.html)));
     if (r.facts?.length) {
       const dl = el('dl', 'avy-facts');
       for (const f of r.facts) { const row = el('div'); row.append(el('dt', '', f.label), el('dd', '', f.value)); dl.append(row); }
-      body.append(section('THE AVALANCHE', dl));
+      body.append(section('The avalanche', dl));
     }
     if (r.text.trim()) {
       const t = el('p', 'avy-observations', r.text);
-      body.append(section('OBSERVATIONS', t));
+      body.append(section('Observations', t));
     }
     if (r.images.length) {
       const grid = el('div', 'avy-photos');
@@ -658,7 +658,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     body.append(link, el('p', 'panel-note', fatal
       ? `${incidentSource.attribution}. Shown as written. Kept on the phone for use without signal.`
       : `${mcr ? mcrSource.attribution : minSource.attribution}. Shown as written; not checked by Avalanche Canada or Tempest. Kept on the phone for use without signal.`));
-    openPanel({ origin, icon: NOTE, title: r.title || (mcr ? 'Conditions report' : 'Field report'), caption: mcr ? 'Mountain Conditions Report' : fatal ? 'Fatal avalanche incident · this season' : 'Mountain Information Network report', body, onClose: () => origin.remove() });
+    openPanel({ origin, title: r.title || (mcr ? 'Conditions report' : 'Field report'), caption: mcr ? 'Mountain Conditions Report' : fatal ? 'Fatal avalanche incident · this season' : 'Mountain Information Network report', body, onClose: () => origin.remove() });
     document.body.dataset.avalanchePanel = 'report';
   }
 

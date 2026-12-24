@@ -7,9 +7,9 @@
 // raise the base map's building footprints by their stored heights.
 //
 // Tilting and turning the map are allowed only while one of the two is on:
-// two fingers moving up or down tilt, twisting turns. A round button above
-// the thumb buttons, shown only while the map is tilted or turned, points
-// north and brings the map back flat and north up.
+// two fingers moving up or down tilt, twisting turns. A round button at the
+// top right, beside the layer's name, shown only while the map is tilted or
+// turned, points north and brings the map back flat and north up.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { colorToken, type Theme } from '../theme/tokens';
 import { icons } from '../shell/icons';
@@ -56,14 +56,14 @@ const buildingColour = (theme: Theme) => {
   return greyMapOn() ? greyOf(c) : c;
 };
 
-export function setupThreeD(map: MapLibreMap, thumbs: HTMLElement, theme: () => Theme, onFlatChange: (flat: boolean) => void) {
+export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => Theme, onFlatChange: (flat: boolean) => void) {
   const reset = document.createElement('button');
   reset.className = 'thumb';
   reset.id = 'reset-view';
   reset.setAttribute('aria-label', 'Back to flat, north up');
   reset.innerHTML = icons.compass;
   reset.style.display = 'none';
-  thumbs.prepend(reset);
+  bar.append(reset);
   reset.addEventListener('click', () => map.easeTo({ pitch: 0, bearing: 0, duration: 500 }));
 
   let flat = isFlat(map);

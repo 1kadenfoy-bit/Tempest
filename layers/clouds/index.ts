@@ -103,7 +103,7 @@ function bars(start: Date, end: Date, binHours: number): Bars | null {
 function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--ink-2').trim();
-  ctx.font = '400 12px Inter, system-ui, sans-serif';
+  ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(cloudState().problem ?? 'Working out the clouds at the pin…', w / 2, h / 2);
@@ -154,18 +154,18 @@ function details(ctx: DetailContext): Card[] {
   const cards: Card[] = [];
   const from = ctx.start.getTime() - 6 * 3_600_000, to = ctx.end.getTime() + 6 * 3_600_000;
   const steps = s.air.times.flatMap((time, i) => (time.getTime() >= from && time.getTime() <= to ? [{ time, hours: s.air!.stepHours[i]!, cover: sampled(s.air!.columns[i]!) }] : []));
-  if (steps.length) cards.push({ kind: 'cloud-heights', title: 'CLOUD HEIGHTS', start: ctx.start, end: ctx.end, cursor: ctx.cursor, top: PICTURE_TOP, steps, pin });
+  if (steps.length) cards.push({ kind: 'cloud-heights', title: 'Cloud heights', start: ctx.start, end: ctx.end, cursor: ctx.cursor, top: PICTURE_TOP, steps, pin });
   if (s.slice) {
     const { columns, ground, halfKm } = s.slice;
     const over = (i: number) => (ground ? Math.max(0, ground[Math.round((i / Math.max(1, columns.length - 1)) * (ground.length - 1))]!) : 0);
     const far = formatDistance(halfKm, undefined, true);
     cards.push({
-      kind: 'cloud-side', title: 'SIDE VIEW', top: PICTURE_TOP, columns: columns.map(sampled), ground, pin,
+      kind: 'cloud-side', title: 'Side view', top: PICTURE_TOP, columns: columns.map(sampled), ground, pin,
       labels: sliceLabels(columns.map((c, i) => decksOf(c, over(i)))), ends: [`West, ${far}`, 'through the pin', `East, ${far}`],
     });
   }
   cards.push({
-    kind: 'cloud-list', title: 'CLOUDS HERE NOW', empty: 'No cloud over the pin at this hour',
+    kind: 'cloud-list', title: 'Clouds here now', empty: 'No cloud over the pin at this hour',
     rows: [...sky.decks].reverse().map((d) => ({ name: d.kind, form: FORM[d.kind], heights: range(d), cover: formatPercent(d.cover * 100), thickness: thick(d) })),
   });
   return cards;

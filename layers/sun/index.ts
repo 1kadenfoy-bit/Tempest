@@ -28,7 +28,7 @@ export const title = 'Sun';
 export const SETTINGS: Setting[] = [
   // Kaden, Dec 13, 2026: the map shows the model's UV or the corrected one (height and snow).
   {
-    key: 'uv', title: 'MAP SHOWS', kind: 'segmented', default: 'corrected',
+    key: 'uv', title: 'Map shows', kind: 'segmented', default: 'corrected',
     options: [{ value: 'corrected', label: 'Corrected UV' }, { value: 'model', label: 'Model UV' }],
   },
   {
@@ -58,7 +58,7 @@ export function legend(doc: Document): HTMLElement {
   ticks.className = 'legend-ticks';
   for (const v of [1, 3, 6, 8, 11]) {
     const t = doc.createElement('span');
-    t.style.left = `${uvPosition(v) * 100}%`;
+    t.style.setProperty('--at', `${uvPosition(v) * 100}%`);
     t.textContent = v === 11 ? '11+' : String(v);
     ticks.append(t);
   }
@@ -141,7 +141,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   const muted = css(ctx, '--ink-2', '#A9B1BA');
   if (!ser || !idx.length) {
     ctx.fillStyle = muted;
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(!ser ? (s.problem ?? 'Loading the UV at the pin…') : 'No UV for these hours', w / 4, h / 2);
@@ -177,7 +177,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   }
   ctx.stroke();
   ctx.strokeStyle = ctx.fillStyle = muted;
-  ctx.font = '400 11px Inter, system-ui, sans-serif';
+  ctx.font = `500 11px ${getComputedStyle(ctx.canvas).fontFamily}`;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
   ctx.setLineDash([3, 3]);
@@ -256,7 +256,7 @@ function sumCard(s: SunState, i: number, clear: boolean): Card | null {
   const sAdd = b.total - b.model - hAdd;
   const plus = (x: number) => `${x < 0 ? '−' : '+'}${formatUvIndex(Math.abs(x))}`;
   return {
-    kind: 'sum', title: 'CORRECTED UV',
+    kind: 'sum', title: 'Corrected UV',
     total: { label: 'Corrected', text: formatUvIndex(b.total), color: shade(b.total) },
     base: { label: s.source?.short ?? 'Model', text: formatUvIndex(b.model), color: shade(b.model) },
     factors: [{ label: 'Height', text: plus(hAdd) }, { label: 'Snow', text: plus(sAdd) }],
@@ -280,7 +280,7 @@ function skyCard(t: Date, lat: number, lon: number): Card {
   const sunAlt = times.map((x) => sunAltitude(x, lat, lon));
   const peak = sunAlt.reduce((a, v, k) => (v > sunAlt[a]! ? k : a), 0);
   return {
-    kind: 'sky', title: 'SUN AND MOON IN THE SKY', meta: 'height above the horizon',
+    kind: 'sky', title: 'Sun and moon in the sky', meta: 'height above the horizon',
     start, stepMinutes: step, cursor: t, sun: sunAlt, moon: times.map((x) => moonAltitude(x, lat, lon)),
     moonLit: ph.lit, waxing: ph.phase < 0.5,
     marks, sunColor: UV_STOPS[2]!.color,

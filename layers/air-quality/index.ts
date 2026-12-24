@@ -26,7 +26,7 @@ const NEAR_KM = 50;
 
 export const SETTINGS: Setting[] = [
   {
-    key: 'shown', title: 'MAP SHOWS', kind: 'segmented', default: 'smoke',
+    key: 'shown', title: 'Map shows', kind: 'segmented', default: 'smoke',
     options: [{ value: 'smoke', label: 'Wildfire smoke' }, { value: 'all', label: 'All PM2.5' }],
   },
   { key: 'fires', title: 'Wildfires (BC Wildfire Service)', kind: 'toggle', default: true },
@@ -51,9 +51,9 @@ export function legend(doc: Document): HTMLElement {
   const ticks = doc.createElement('span');
   ticks.className = 'legend-ticks';
   // The bar runs to ECCC's top step (500, where it saturates); the last label sits at 250.
-  for (const v of [1, 30, 60, 100, 250]) {
+  for (const v of [1, 30, 60, 250]) {
     const t = doc.createElement('span');
-    t.style.left = `${pm25Position(v) * 100}%`;
+    t.style.setProperty('--at', `${pm25Position(v) * 100}%`);
     t.textContent = String(v);
     ticks.append(t);
   }
@@ -154,7 +154,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   const idx = ser ? ser.times.flatMap((t, i) => (x(t.getTime()) >= -barW && x(t.getTime()) <= w + barW && airValue(ser, i) !== null ? [i] : [])) : [];
   if (!ser || !idx.length) {
     ctx.fillStyle = css(ctx, '--ink-2', '#A9B1BA');
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(!s.source || !ser ? (s.problem ?? 'Loading air quality at the pin…') : 'No values for these hours', w / 4, h / 2);
@@ -173,7 +173,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   }
   // Guides at ECCC's 30 and 60 µg/m³ steps, labelled, when the bars reach near them.
   ctx.strokeStyle = ctx.fillStyle = css(ctx, '--ink-2', '#A9B1BA');
-  ctx.font = '400 11px Inter, system-ui, sans-serif';
+  ctx.font = `500 11px ${getComputedStyle(ctx.canvas).fontFamily}`;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
   ctx.setLineDash([3, 3]);
@@ -192,7 +192,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   if (Math.max(...idx.map((i) => airValue(ser, i)!)) < PM25_STOPS[0]!.value) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.fillText(`All under 1 µg/m³`, w / 4, h / 2);
   }
 }

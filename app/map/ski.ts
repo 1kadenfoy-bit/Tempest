@@ -270,7 +270,7 @@ export function setupSki(map: MapLibreMap) {
     item('Easy', RUN_COLOURS.easy); item('Intermediate', RUN_COLOURS.intermediate); item('Advanced', RUN_COLOURS.advanced);
     item('Expert', RUN_COLOURS.expert, true); item('Not graded', RUN_COLOURS.unknown); item('Lift', LIFT_COLOUR);
     const g = el('div', 'group');
-    g.append(el('span', 'group-title', 'RUNS AND LIFTS'), box);
+    g.append(el('span', 'group-title', 'Runs and lifts'), box);
     return g;
   }
 
@@ -288,7 +288,7 @@ export function setupSki(map: MapLibreMap) {
       body.append(facts([['Length', formatDistance(length / 1000)], ['Climb', lo === null || hi === null ? '–' : formatElevation(hi - lo)], ['Top', hi === null ? '–' : formatElevation(hi)]]), note());
       const origin = anchorAt(r.left + point.x, r.top + point.y);
       pick(id);
-      openPanel({ origin, icon: icons.mapSki, title: name || liftKind(type), caption: [name ? liftKind(type) : 'Lift', area].filter(Boolean).join(' · '), body, onClose: () => { origin.remove(); if (picked === id) pick(null); } });
+      openPanel({ origin, title: name || liftKind(type), caption: [name ? liftKind(type) : 'Lift', area].filter(Boolean).join(' · '), body, onClose: () => { origin.remove(); if (picked === id) pick(null); } });
       document.body.dataset.skiPanel = 'lift';
       return true;
     }
@@ -299,7 +299,7 @@ export function setupSki(map: MapLibreMap) {
     const body = el('div', 'panel-groups ski-panel');
     body.append(facts([['Lifts', String(lifts)], ['Bottom to top', heights(lo, hi)]]), key(), note());
     const origin = anchorAt(r.left + point.x, r.top + point.y);
-    openPanel({ origin, icon: icons.mapSki, title: name, caption: 'Ski resort', body, onClose: () => origin.remove() });
+    openPanel({ origin, title: name, caption: 'Ski resort', body, onClose: () => origin.remove() });
     document.body.dataset.skiPanel = 'resort';
     return true;
   }

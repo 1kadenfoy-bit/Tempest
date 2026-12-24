@@ -295,7 +295,6 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const panel = stationPanelBody({ station, latest, pin: opts.pin(), now, notice: NOTICES[station.sourceId], home: isHome(station) });
     openPanel({
       origin: s.el,
-      icon: ICON,
       title: station.name,
       caption: `${station.provider}${station.elevation !== null ? ` · ${formatElevation(station.elevation)}` : ''}`,
       body: panel.body,

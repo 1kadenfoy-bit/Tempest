@@ -156,10 +156,8 @@ $('map-layers').addEventListener('click', () => {
   if (isOpenFrom($('map-layers'))) { closePanel(); return; }
   openPanel({
     origin: $('map-layers'),
-    icon: icons.layersPanel,
-    title: 'Map',
-    caption: 'Base map and terrain',
-    headerAction: S.settings.gear($('map-layers')),
+    title: 'Map options',
+    caption: '',
     body: mapPanelBody({
       hillshade: S.prefs.hillshade, contours: S.prefs.contours, terrain3d: S.prefs.terrain3d, buildings3d: buildingsOk() ? S.prefs.buildings3d : undefined,
       stations: S.prefs.stations, cameras: S.prefs.cameras, stationsOffline: !navigator.onLine || savedOnlyActive(),

@@ -1,20 +1,13 @@
 // Colours for the route's slope on the elevation graph (Kaden, Dec 13 2026:
 // "more red the steeper it gets"). Gentle ground keeps the graph's plain fill;
-// from 10 % it warms through yellow and orange to red at 40 % and steeper. The
-// colours are the warm ends of the data ramps in design/tokens.json (wind and
-// temperature), so no new colour is typed by hand; a slope ramp of its own in
-// the tokens is Kaden's call.
+// from 10 % it warms through yellow and orange to red at 40 % and steeper
+// (design/tokens.json, data.slope).
 import tokens from '../../design/tokens.json';
 import type { Theme } from '../theme/tokens';
 
 /** Grade (percent) at which the graph starts to colour, and each colour's grade. */
 export const SLOPE_FROM = 10;
-const STOPS: { at: number; dark: string; light: string }[] = [
-  { at: 10, dark: tokens.data.wind.dark[3]!, light: tokens.data.wind.light[3]! },
-  { at: 20, dark: tokens.data.temperature.dark[5]!, light: tokens.data.temperature.light[5]! },
-  { at: 30, dark: tokens.data.wind.dark[4]!, light: tokens.data.wind.light[4]! },
-  { at: 40, dark: tokens.data.wind.light[4]!, light: tokens.data.temperature.light[6]! },
-];
+const STOPS: { at: number; dark: string; light: string }[] = [10, 20, 30, 40].map((at, k) => ({ at, dark: tokens.data.slope.dark[k]!, light: tokens.data.slope.light[k]! }));
 export const SLOPE_STOPS = STOPS.map((s) => s.at);
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];

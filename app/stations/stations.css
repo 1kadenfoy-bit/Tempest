@@ -10,9 +10,9 @@
 }
 .station-dot {
   box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--surface); border: 2px solid var(--ink);
-  display: flex; align-items: center; justify-content: center; color: var(--ink);
-  box-shadow: 0 0 0 1px var(--surface);
+  background: var(--on-fill); border: 2.5px solid var(--on-data);
+  display: flex; align-items: center; justify-content: center; color: var(--on-data);
+  box-shadow: var(--shadow-small);
 }
 .station-marker[data-arrow='true'] .station-dot { width: 18px; height: 18px; border-width: 1.5px; }
 .station-dot svg { display: block; }
@@ -21,9 +21,9 @@
 .station-marker[data-home='true'] .station-dot { border-color: var(--warning); color: var(--warning); }
 .station-value {
   position: absolute; left: calc(50% + 11px); top: 50%; transform: translateY(-50%);
-  padding: 1px 4px; border-radius: var(--radius-chip);
-  background: var(--surface); color: var(--ink);
-  font: var(--type-micro); font-variant-numeric: tabular-nums; white-space: nowrap;
+  padding: 1px 7px; border-radius: 10px;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-small);
+  font: 700 14px var(--font-number); line-height: 18px; white-space: nowrap;
   pointer-events: none;
 }
 .station-marker[data-arrow='true'] .station-value { left: calc(50% + 13px); }
@@ -36,8 +36,9 @@
 .station-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .station-when[data-stale='true'] { color: var(--warning); }
 .station-chart { width: 100%; display: block; }
-.station-charts { display: flex; flex-direction: column; gap: 10px; }
-.station-chart-block { display: flex; flex-direction: column; gap: 4px; }
+.station-charts { display: flex; flex-direction: column; gap: 12px; }
+.station-chart-block { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-card); }
+.station-chart-block .group-title { padding: 0; }
 .station-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .station-chart-note { font: var(--type-caption); color: var(--ink-3); text-align: right; }
 .station-source a { color: var(--ink); }

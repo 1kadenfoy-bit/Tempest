@@ -62,7 +62,7 @@ export function wireSum(el: HTMLElement, c: Sum, layer: LayerSlots): void {
     pick.addEventListener('click', () => {
       if (isOpenFrom(pick)) { closePanel(); return; }
       openPanel({
-        origin: pick, icon: '<span class="panel-letter">F</span>', title: p.title, caption: `For the pin · ${layer.title}`,
+        origin: pick, title: p.title, caption: `For the pin · ${layer.title}`,
         body: pickerBody(p, (v) => { closePanel(); app.setLayerSetting(layer, p.key, v); }),
       });
     });
@@ -72,7 +72,7 @@ export function wireSum(el: HTMLElement, c: Sum, layer: LayerSlots): void {
     const i = c.activity.info;
     info.addEventListener('click', () => {
       if (isOpenFrom(info)) { closePanel(); return; }
-      openPanel({ origin: info, icon: icons.info, title: i.title, caption: i.caption, body: infoBody(i) });
+      openPanel({ origin: info, title: i.title, caption: i.caption, body: infoBody(i) });
     });
   }
 }

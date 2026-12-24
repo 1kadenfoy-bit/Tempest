@@ -5,8 +5,8 @@ import type { Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { barsFor } from '../../core/time/bins';
-import { drawArrow, drawBars } from './bars';
-import { canvasBox, css, el, fitCanvas } from './dom';
+import { drawArrow, drawBars, midnights } from './bars';
+import { canvasBox, canvasFont, css, el, fitCanvas } from './dom';
 import { icons } from './icons';
 import { formatCursorTime, formatDistance } from '../../core/units/format';
 
@@ -75,14 +75,16 @@ export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
   return card;
 }
 
-/** Time labels under a chart: the place's midnights and noons (6-hourly for short spans). */
+/** Time labels under a chart: the place's midnights and noons (3- or 6-hourly for short spans, if they fit). */
 export function axis(start: Date, end: Date, left: number, right: number): HTMLElement {
   const a = el('div', 'grid-axis');
   a.style.marginLeft = `${left}px`;
   a.style.marginRight = `${right}px`;
   const span = end.getTime() - start.getTime();
   const hours = span / H;
-  const every = hours <= 24 ? 3 : hours <= 72 ? 6 : 12;
+  // The room one label takes, on the card of a 390 px phone (334 px inside).
+  const room = 42 / (334 - left - right);
+  const every = [3, 6, 12, 24].find((e) => e / hours >= room) ?? 24;
   // Ticks on the place's midnight and every few hours after it.
   const d0 = dayStart(start).getTime();
   const t0 = d0 + Math.ceil((start.getTime() - d0) / (every * H)) * every * H;
@@ -91,6 +93,7 @@ export function axis(start: Date, end: Date, left: number, right: number): HTMLE
     if (at < 0.04 || at > 0.96) continue;
     const s = el('span', '', formatAxisTime(new Date(t)));
     s.style.left = `${at * 100}%`;
+    s.dataset.day = String(t === dayStart(new Date(t)).getTime());
     a.append(s);
   }
   return a;
@@ -116,9 +119,9 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
   const canvas = canvasBox('card-canvas grid-canvas', HEIGHT, (ctx, w, h) => {
     const cw = (w - LEFT) / cols;
     const rh = h / rows;
-    const ink = css('--ink') || '#F2F4F6';
-    const ink2 = css('--ink-2') || '#A9B2BC';
-    const sheet = css('--sheet') || '#11151A';
+    const ink = css('--ink'), ink3 = css('--ink-3'), card = css('--card');
+    // On the cells, whose colours are the same in both themes: a dark line with a pale edge.
+    const pale = css('--on-fill'), dark = css('--on-data');
     const gap = Math.min(2, cw * 0.12);
     const yOf = (r: number) => h - (r + 1) * rh;
     for (let r = 0; r < rows; r++) {
@@ -127,18 +130,17 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
         if (!cell || !cell.color) continue;
         ctx.fillStyle = cell.color;
         ctx.beginPath();
-        ctx.roundRect(LEFT + k * cw + gap / 2, yOf(r) + gap / 2, cw - gap, rh - gap, 2);
+        ctx.roundRect(LEFT + k * cw + gap / 2, yOf(r) + gap / 2, cw - gap, rh - gap, 3.5);
         ctx.fill();
       }
     }
     // Height labels: the top, the middle and the bottom rows, and the pin's.
-    ctx.font = '600 11px Inter, system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     const label = (r: number, name: string) => {
-      const y = Math.min(h - 8, Math.max(14, yOf(r) + rh / 2));
-      ctx.fillStyle = ink; ctx.font = '600 11px Inter, system-ui, sans-serif';
+      const y = Math.min(h - 13, Math.max(13, yOf(r) + rh / 2));
+      ctx.fillStyle = ink; ctx.font = canvasFont(700, 12, 'body');
       ctx.fillText(name, 0, y - 6);
-      ctx.fillStyle = ink2; ctx.font = '400 10px Inter, system-ui, sans-serif';
+      ctx.fillStyle = ink3; ctx.font = canvasFont(600, 12);
       ctx.fillText(formatElevation(c.heights[r]!), 0, y + 7);
     };
     const mid = Math.round((rows - 1) / 2);
@@ -152,11 +154,8 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
       const lo = c.heights[0]!, hi = c.heights[rows - 1]!;
       const yH = (z: number) => h - ((z - lo) / (hi - lo)) * (h - rh) - rh / 2;
       ctx.save();
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2;
       ctx.lineJoin = 'round';
-      ctx.shadowColor = 'rgba(0,0,0,0.6)';
-      ctx.shadowBlur = 2;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       let on = false;
       let lastX = 0, lastY = 0;
@@ -166,9 +165,10 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
         if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y);
         on = true; lastX = x; lastY = y;
       });
-      ctx.stroke();
+      ctx.strokeStyle = pale; ctx.lineWidth = 5; ctx.globalAlpha = 0.85; ctx.stroke();
+      ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.globalAlpha = 1; ctx.stroke();
       ctx.restore();
-      if (on || lastX) labels.push([line.label, Math.max(10, lastY - 10)]);
+      if (on || lastX) labels.push([line.label, Math.max(10, lastY - 14)]);
     }
     // Wind arrows, drawn after the cells so no cell covers them: every second column, at valley, mid and peak.
     if (c.arrows) {
@@ -177,36 +177,38 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
           const d = c.arrows[r]?.[k];
           if (d === undefined || !Number.isFinite(d)) continue;
           const cx = LEFT + (k + 1) * cw, cy = yOf(r) + rh / 2;
-          drawArrow(ctx, cx, cy, d, sheet, 7);
-          drawArrow(ctx, cx, cy, d, '#FFFFFF', 6);
+          drawArrow(ctx, cx, cy, d, dark, 7);
+          drawArrow(ctx, cx, cy, d, pale, 6);
         }
       }
     }
     // The pin's row, outlined.
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(LEFT - 3, yOf(c.pinRow) + 0.5, w - LEFT + 2, rh - 1, 4);
+    ctx.roundRect(LEFT - 1, yOf(c.pinRow), w - LEFT, rh, 5);
     ctx.stroke();
-    // The cursor.
+    // The time shown: a line with the orange dot at its top.
     const span = end.getTime() - start.getTime();
     const cx = LEFT + ((c.cursor.getTime() - start.getTime()) / span) * (w - LEFT);
     if (cx > LEFT && cx < w) {
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(Math.round(cx) - 1, 0, 2, h);
+      ctx.fillStyle = pale; ctx.globalAlpha = 0.85; ctx.fillRect(cx - 2, 0, 4, h); ctx.globalAlpha = 1;
+      ctx.fillStyle = dark; ctx.fillRect(cx - 0.75, 0, 1.5, h);
+      timeDot(ctx, cx, 7);
     }
     for (const [text, y] of labels) {
-      ctx.font = '600 11px Inter, system-ui, sans-serif';
+      ctx.font = canvasFont(700, 12, 'body');
       const tw = ctx.measureText(text).width;
-      const yy = Math.min(h - 10, Math.max(10, y));
-      ctx.fillStyle = sheet;
-      ctx.beginPath(); ctx.roundRect(w - tw - 14, yy - 9, tw + 12, 18, 9); ctx.fill();
-      ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText(text, w - 8, yy + 0.5); ctx.textAlign = 'left';
+      const yy = Math.min(h - 12, Math.max(12, y));
+      ctx.fillStyle = card;
+      ctx.beginPath(); ctx.roundRect(w - tw - 20, yy - 10, tw + 16, 20, 10); ctx.fill();
+      ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText(text, w - 12, yy + 0.5); ctx.textAlign = 'left';
     }
     if (picked) {
       const [r, k] = picked;
-      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2;
-      ctx.strokeRect(LEFT + k * cw + 1, yOf(r) + 1, cw - 2, rh - 2);
+      ctx.strokeStyle = pale; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(LEFT + k * cw, yOf(r), cw, rh, 4); ctx.stroke();
+      ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.stroke();
     }
   });
   canvas.addEventListener('click', (e) => {
@@ -233,12 +235,24 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>): HTM
     const bar = el('span', 'legend-bar legend-bar-wide');
     bar.style.background = c.legend.gradient;
     const ticks = el('span', 'legend-ticks');
-    for (const t of c.legend.ticks) { const s = el('span', '', t.text); s.style.left = `${t.at * 100}%`; ticks.append(s); }
+    for (const t of c.legend.ticks) { const s = el('span', '', t.text); s.style.setProperty('--at', `${t.at * 100}%`); ticks.append(s); }
     track.append(bar, ticks);
     lg.append(unit, track);
     card.append(lg);
   }
   return card;
+}
+
+/** The time shown, as on the card's own time line: an orange dot in a white ring. */
+export function timeDot(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.3)';
+  ctx.shadowBlur = 3;
+  ctx.fillStyle = css('--on-fill');
+  ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = css('--accent');
+  ctx.beginPath(); ctx.arc(x, y, 4.75, 0, Math.PI * 2); ctx.fill();
 }
 
 /** A small bar chart per height, sharing one scale, each row ending with its total from now. */
@@ -263,10 +277,11 @@ export function renderHeightBars(c: Extract<Card, { kind: 'height-bars' }>): HTM
       const gap = Math.max(3, slot * 0.18);
       const bw = slot - gap;
       const base = h - 2;
-      const ink = css('--ink') || '#F2F4F6';
-      const ink2 = css('--ink-2') || '#A9B2BC';
-      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      const ink = css('--ink'), ink3 = css('--ink-3');
+      ctx.strokeStyle = css('--stroke-strong');
       ctx.beginPath(); ctx.moveTo(0, base + 0.5); ctx.lineTo(w, base + 0.5); ctx.stroke();
+      ctx.strokeStyle = css('--stroke');
+      for (const m of midnights(start, end, w)) { ctx.beginPath(); ctx.moveTo(Math.round(m) + 0.5, 0); ctx.lineTo(Math.round(m) + 0.5, base); ctx.stroke(); }
       const span = end.getTime() - start.getTime();
       r.bars.forEach((b, k) => {
         const t = c.times[k]!;
@@ -277,17 +292,18 @@ export function renderHeightBars(c: Extract<Card, { kind: 'height-bars' }>): HTM
         const x = k * slot + gap / 2;
         ctx.globalAlpha = past ? 0.45 : 1;
         ctx.fillStyle = b.color;
-        ctx.beginPath(); ctx.roundRect(x, base - bh, bw, bh, 2); ctx.fill();
+        const round = Math.min(4, bw / 3, bh / 2);
+        ctx.beginPath(); ctx.roundRect(x, base - bh, bw, bh, [round, round, 0, 0]); ctx.fill();
         if (b.text) {
-          ctx.font = `${cur ? 700 : 500} ${cur ? 10 : 9}px Inter, system-ui, sans-serif`;
+          ctx.font = canvasFont(cur ? 700 : 600, 12);
           ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-          ctx.fillStyle = cur ? ink : ink2;
+          ctx.fillStyle = cur ? ink : ink3;
           ctx.fillText(b.text, x + bw / 2, base - bh - 2);
         }
         ctx.globalAlpha = 1;
       });
       const cx = ((c.cursor.getTime() - start.getTime()) / span) * w;
-      if (cx > 0 && cx < w) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(Math.round(cx) - 1, 0, 2, h); }
+      if (cx > 0 && cx < w) { ctx.fillStyle = css('--accent'); ctx.fillRect(cx - 1, 0, 2, base); }
     });
     row.append(top, cv);
     card.append(row);
@@ -304,23 +320,22 @@ export function renderSky(c: Extract<Card, { kind: 'sky' }>): HTMLElement {
   const end = new Date(c.start.getTime() + (n - 1) * c.stepMinutes * 60_000);
   const canvas = canvasBox('card-canvas sky-canvas', 120, (ctx, w, h) => {
     const sunC = c.sunColor;
-    const moonC = css('--ink') || '#F2F4F6';
-    const ink2 = css('--ink-2') || '#A9B2BC';
+    const moonC = css('--ink'), ink3 = css('--ink-3'), stroke = css('--stroke');
     const hz = h - 30;
     const top = 8;
     const maxAlt = Math.max(20, ...c.sun, ...c.moon) * 1.1;
     const x = (k: number) => (k / (n - 1)) * w;
     const y = (a: number) => hz - (a / maxAlt) * (hz - top);
     // Below the horizon: a darker band.
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(0, hz, w, h - hz - 14);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillStyle = css('--fill-control');
+    ctx.beginPath(); ctx.roundRect(0, hz, w, h - hz - 8, [0, 0, 8, 8]); ctx.fill();
+    ctx.strokeStyle = css('--stroke-strong');
     ctx.beginPath(); ctx.moveTo(0, hz + 0.5); ctx.lineTo(w, hz + 0.5); ctx.stroke();
     for (const g of [10, 20, 30, 40, 50, 60]) {
       if (g > maxAlt) break;
-      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.strokeStyle = stroke;
       ctx.beginPath(); ctx.moveTo(0, y(g) + 0.5); ctx.lineTo(w, y(g) + 0.5); ctx.stroke();
-      ctx.fillStyle = ink2; ctx.font = '400 9px Inter, system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillStyle = ink3; ctx.font = canvasFont(500, 11); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
       ctx.fillText(`${g}°`, w - 2, y(g) - 1);
     }
     const curve = (alt: number[], color: string, dash: number[], width: number) => {
@@ -346,34 +361,37 @@ export function renderSky(c: Extract<Card, { kind: 'sky' }>): HTMLElement {
     const ck = (c.cursor.getTime() - c.start.getTime()) / (c.stepMinutes * 60_000);
     if (ck >= 0 && ck <= n - 1) {
       const cx = x(ck);
-      ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      ctx.fillRect(Math.round(cx) - 0.75, top - 4, 1.5, hz - top + 4);
+      ctx.fillStyle = css('--accent');
+      ctx.fillRect(cx - 0.75, top - 4, 1.5, hz - top + 4);
       const at = (alt: number[]) => { const k0 = Math.floor(ck), t = ck - k0; return alt[k0]! * (1 - t) + (alt[Math.min(n - 1, k0 + 1)]! * t); };
       const ma = at(c.moon), sa = at(c.sun);
       if (ma > -2) {
         const my = y(ma);
-        ctx.fillStyle = '#3A434D'; ctx.beginPath(); ctx.arc(cx, my, 6, 0, Math.PI * 2); ctx.fill();
+        // The moon's own two tones, the same in both themes: its lit part pale, the rest dark, in a dark ring.
+        const lit = css('--on-fill'), unlit = css('--switch-off');
+        ctx.fillStyle = css('--on-data'); ctx.beginPath(); ctx.arc(cx, my, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = unlit; ctx.beginPath(); ctx.arc(cx, my, 6, 0, Math.PI * 2); ctx.fill();
         // The lit part: a half disc and an ellipse, on the right while growing.
         ctx.save(); ctx.beginPath(); ctx.arc(cx, my, 6, 0, Math.PI * 2); ctx.clip();
-        ctx.fillStyle = moonC;
+        ctx.fillStyle = lit;
         const side = c.waxing ? 1 : -1;
         ctx.beginPath(); ctx.arc(cx, my, 6, -Math.PI / 2, Math.PI / 2, side < 0); ctx.fill();
         const rx = Math.abs(1 - 2 * c.moonLit) * 6;
-        ctx.fillStyle = c.moonLit > 0.5 ? moonC : '#3A434D';
+        ctx.fillStyle = c.moonLit > 0.5 ? lit : unlit;
         ctx.beginPath(); ctx.ellipse(cx, my, rx, 6, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
       if (sa > -2) {
-        ctx.fillStyle = sunC; ctx.strokeStyle = '#11151A'; ctx.lineWidth = 1.5;
+        ctx.fillStyle = sunC; ctx.strokeStyle = css('--on-data'); ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(cx, y(sa), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
     }
     // Rise and set times on the horizon.
-    ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.font = canvasFont(700, 12); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (const m of c.marks) {
       const k = (m.time.getTime() - c.start.getTime()) / (c.stepMinutes * 60_000);
       if (k < 0 || k > n - 1) continue;
-      ctx.fillStyle = m.body === 'sun' ? sunC : moonC;
+      ctx.fillStyle = m.body === 'sun' ? moonC : ink3;
       ctx.fillText(m.text, Math.min(w - 22, Math.max(22, x(k))), hz + 3);
     }
   });
@@ -420,9 +438,9 @@ export function renderDangerTable(c: Extract<Card, { kind: 'danger-table' }>): H
   if (pastCount) {
     // Under the columns: which are past bulletins as issued, which the forecast.
     table.append(el('span'));
-    const past = el('span', 'danger-span', 'PAST, AS ISSUED');
+    const past = el('span', 'danger-span', 'Past, as issued');
     past.style.gridColumn = `span ${pastCount}`;
-    const next = el('span', 'danger-span first-forecast', 'FORECAST');
+    const next = el('span', 'danger-span first-forecast', 'Forecast');
     next.style.gridColumn = `span ${c.days.length - pastCount}`;
     table.append(past, next);
   }
@@ -444,13 +462,13 @@ export function renderLayerSection(c: Extract<Card, { kind: 'layer-section' }>, 
   const title = el('span', 'card-title layer-section-title');
   const dot = el('span', 'layer-section-dot');
   dot.style.background = c.color;
-  title.append(dot, c.title.toUpperCase());
+  title.append(dot, c.title);
   h.append(title, el('span', 'layer-section-value', c.value));
   card.append(h);
   if (c.card) card.append(inner(c.card));
   else if (c.bars) {
     const bars = c.bars;
-    card.append(canvasBox('card-canvas layer-section-chart', bars.arrows ? 112 : 96, (ctx, w, hh) => drawBars(ctx, w, hh, bars, start, end, c.cursor, new Date())), axis(start, end, 0, 0));
+    card.append(canvasBox('card-canvas layer-section-chart', bars.arrows ? 122 : 106, (ctx, w, hh) => drawBars(ctx, w, hh, bars, start, end, c.cursor, new Date())), axis(start, end, 0, 0));
   } else card.append(el('div', 'layer-section-status', c.status ?? ''));
   return card;
 }
@@ -470,7 +488,7 @@ let alongScroll: { route: string; m: number } | null = null;
 export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTMLElement {
   const card = el('div', 'card along-route');
   const h = el('div', 'card-head');
-  h.append(el('span', 'card-title', 'ALONG THE ROUTE'), el('span', 'along-value', c.chart.value));
+  h.append(el('span', 'card-title', 'Along the route'), el('span', 'along-value', c.chart.value));
   const r = c.route;
   const leave = r.points[r.startAt ?? 0]!;
   const sub = `${r.fallback ? 'Nearest peak ← pin → valley · no route picked' : r.name} · from ${formatCursorTime(leave.t)}`;
@@ -499,7 +517,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     if (!scale) scroller.scrollLeft = alongScroll?.route === scrollKey ? alongScroll.m * pxPerM : r.startAt ? leave.d * pxPerM - view / 2 : 0;
     scale = pxPerM;
     const x = (d: number) => d * pxPerM;
-    const ink = css('--ink'), ink2 = css('--ink-2'), ink3 = css('--ink-3'), sheet = css('--sheet');
+    const ink = css('--ink'), ink3 = css('--ink-3'), stroke = css('--stroke');
     ctx.clearRect(0, 0, W, HH);
     // The route's height profile, faint, behind the bars.
     const eLo = Math.min(...r.points.map((p) => p.e)), eHi = Math.max(...r.points.map((p) => p.e));
@@ -510,9 +528,11 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     for (const p of r.points) ctx.lineTo(x(p.d), ey(p.e));
     ctx.lineTo(x(total), TOPROOM + H);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillStyle = css('--fill-control');
+    ctx.globalAlpha = 0.6;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = css('--stroke-strong');
     ctx.stroke();
     ctx.restore();
     const top = TOPROOM + 16, bottom = TOPROOM + H - 4;
@@ -520,11 +540,11 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     const y = (v: number) => bottom - ((Math.min(Math.max(v, ch.min), ch.max) - ch.min) / range) * (bottom - top);
     if (ch.guide !== undefined && ch.guide > ch.min && ch.guide < ch.max) {
       ctx.save();
-      ctx.strokeStyle = ink2; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = ink3; ctx.globalAlpha = 0.7; ctx.setLineDash([2, 4]);
       ctx.beginPath(); ctx.moveTo(0, Math.round(y(ch.guide)) + 0.5); ctx.lineTo(W, Math.round(y(ch.guide)) + 0.5); ctx.stroke();
       ctx.restore();
     }
-    ctx.font = '500 9px Inter, system-ui, sans-serif';
+    ctx.font = canvasFont(600, 12);
     ctx.textAlign = 'center';
     for (const b of ch.bars) {
       if (!Number.isFinite(b.hi) || !b.colorLo || !b.colorHi) continue;
@@ -532,27 +552,30 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
       const gap = Math.max(3, slot * 0.18);
       const bx = x(b.from) + gap / 2, bw = slot - gap;
       let y1 = y(b.hi), y0 = y(Number.isFinite(b.lo) ? b.lo : b.hi);
-      if (y0 - y1 < 7) { const m = (y0 + y1) / 2; y1 = m - 3.5; y0 = m + 3.5; }
+      if (y0 - y1 < 8) { const m = (y0 + y1) / 2; y1 = m - 4; y0 = m + 4; }
       if (b.whisker !== undefined && Number.isFinite(b.whisker)) {
         const wy = y(b.whisker), cx = bx + bw / 2;
-        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5;
+        ctx.save(); ctx.strokeStyle = ink3; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(cx, y1); ctx.lineTo(cx, wy); ctx.moveTo(cx - 3, wy); ctx.lineTo(cx + 3, wy); ctx.stroke(); ctx.restore();
       }
       const g = ctx.createLinearGradient(0, y0, 0, y1);
       g.addColorStop(0, b.colorLo); g.addColorStop(1, b.colorHi);
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.roundRect(bx, y1, bw, y0 - y1, 3); ctx.fill();
-      if (b.avg !== undefined && Number.isFinite(b.avg)) {
-        const my = y(b.avg);
-        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = sheet; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.roundRect(bx + 1, my - 1.5, bw - 2, 3, 1.5); ctx.fill(); ctx.stroke();
+      const round = Math.min(5, bw / 3, (y0 - y1) / 2);
+      ctx.beginPath(); ctx.roundRect(bx, y1, bw, y0 - y1, round); ctx.fill();
+      ctx.save(); ctx.globalAlpha = 0.22; ctx.strokeStyle = ink; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(bx + 0.5, y1 + 0.5, bw - 1, y0 - y1 - 1, round); ctx.stroke(); ctx.restore();
+      if (b.avg !== undefined && Number.isFinite(b.avg) && y0 - y1 >= 14) {
+        const my = Math.min(y0 - 4, Math.max(y1 + 4, y(b.avg)));
+        ctx.fillStyle = css('--on-fill');
+        ctx.beginPath(); ctx.roundRect(bx + 3, my - 1, bw - 6, 2, 1); ctx.fill();
       }
       if (b.inside) {
-        ctx.fillStyle = b.ink ?? ink; ctx.font = '700 10px Inter, system-ui, sans-serif';
+        ctx.fillStyle = b.ink ?? ink; ctx.font = canvasFont(700, 13);
         ctx.fillText(b.inside, bx + bw / 2, y0 - 6);
-        ctx.font = '500 9px Inter, system-ui, sans-serif';
+        ctx.font = canvasFont(600, 12);
       } else {
-        ctx.fillStyle = ink2;
+        ctx.fillStyle = ink3;
         const labelY = Math.min(y1, b.whisker !== undefined && Number.isFinite(b.whisker) ? y(b.whisker) : y1) - 4;
         ctx.fillText(b.label, bx + bw / 2, labelY);
       }
@@ -560,16 +583,16 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     }
     // Bands named across the top (avalanche).
     if (ch.spans) {
-      ctx.textAlign = 'left'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
+      ctx.textAlign = 'left'; ctx.font = canvasFont(500, 11, 'body'); ctx.fillStyle = ink3;
       ch.spans.forEach((s, k) => {
         // A band's name only where its stretch is wide enough for it.
         if (ctx.measureText(s.label).width + 8 <= x(s.to) - x(s.from)) ctx.fillText(s.label, x(s.from) + 4, 11);
-        if (k) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x(s.from), 2); ctx.lineTo(x(s.from), TOPROOM + H); ctx.stroke(); ctx.restore(); }
+        if (k) { ctx.save(); ctx.strokeStyle = stroke; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(x(s.from), 2); ctx.lineTo(x(s.from), TOPROOM + H); ctx.stroke(); ctx.restore(); }
       });
     }
     // The axis: every kilometre, and the key points by name.
     const ay = TOPROOM + H;
-    ctx.textAlign = 'center'; ctx.font = '400 10px Inter, system-ui, sans-serif'; ctx.fillStyle = ink2;
+    ctx.textAlign = 'center'; ctx.font = canvasFont(500, 12); ctx.fillStyle = ink3;
     const stepKm = total > 20_000 ? 5 : total > 8_000 ? 2 : 1;
     for (let km = -Math.floor(leave.d / 1000 / stepKm) * stepKm; leave.d + km * 1000 <= total; km += stepKm) {
       const text = formatDistance(Math.abs(km));
@@ -577,7 +600,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
       // Centred on its place, kept inside the chart at both ends.
       ctx.fillText(text, Math.max(half + 3, Math.min(W - half - 3, x(leave.d + km * 1000))), ay + 12);
     }
-    ctx.font = '600 10px Inter, system-ui, sans-serif';
+    ctx.font = canvasFont(700, 12, 'body');
     let lastRight = -Infinity;
     for (const k of r.keys) {
       const p = r.points[k.i];
@@ -599,7 +622,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
       const ry = ay + AXIS;
       for (const cell of ch.row.cells) {
         ctx.fillStyle = cell.color;
-        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.strokeStyle = stroke;
         ctx.beginPath(); ctx.roundRect(x(cell.from) + 1, ry, x(cell.to) - x(cell.from) - 2, 14, 3); ctx.fill(); ctx.stroke();
       }
     }
