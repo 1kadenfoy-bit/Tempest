@@ -133,6 +133,8 @@ export function applyMapSettings(map: MapLibreMap): void {
   show(SATELLITE_LAYER, sat);
   // The water layers stay on over the satellite picture (tinted, with ripples and foam): app/map/water.ts.
   show('landcover', !sat);
+  // The map alone has no weather to keep apart from its ground: one set of painted pieces, not two.
+  show(L.underWeather, !mapAlone());
   // Trails, huts, camps
   show(L.trails, s.trails);
   show(L.trailsBase, s.trails);
