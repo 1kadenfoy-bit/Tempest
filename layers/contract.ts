@@ -192,7 +192,7 @@ export interface LayerSlots extends DetailSlots {
   /** What the chart shows, for screen readers. */
   chartLabel: string;
   legend(doc: Document): HTMLElement;
-  /** The same colours in small, for the strip in the layer pill; none for a layer that colours nothing. */
+  /** The same colours in small, for the thin scale on the card; none for a layer that colours nothing. */
   scale?(): ColourScale | null;
   readout(pin: PinData, i: number, settings: Record<string, string | boolean>): Readout;
   summary(pin: PinData, start: Date, cursor: Date, end: Date, settings: Record<string, string | boolean>): WindowSummary;
@@ -407,13 +407,34 @@ export type Card =
       kind: 'danger-table'; title: string; meta?: string | undefined;
       /** Past days (as issued then) come first, dimmed, before the forecast's days. */
       /** `at`: where a tap on the day moves the time (Kaden, Dec 18 2026: past days can be picked). */
-      days: { label: string; current: boolean; past?: boolean | undefined; at?: Date | undefined }[];
+      days: { label: string; current: boolean; past?: boolean | undefined; at?: Date | undefined; /** When the day begins where the bulletin was issued. */ from?: Date | undefined }[];
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
       /** A line under the table: who issued it, when, and until when. */
       note?: string | undefined;
+      /** What a tap does, said after the note where the table itself is shown. */
+      hint?: string | undefined;
     }
   | {
       kind: 'along-route'; chart: AlongChart; route: RouteInUse;
+    }
+  | {
+      /**
+       * The Summary's one picture (Kaden, Dec 24 2026): the sky, temperature,
+       * freezing level, rain and snow, wind and avalanche danger, one under
+       * the other on the card's time line.
+       */
+      kind: 'picture';
+      start: Date; end: Date; cursor: Date; now: Date; binHours: number;
+      /** The pin's height (m), against the freezing level. */
+      pin: number;
+      units: { temperature: string; precipitation: string; wind: string };
+      sky: { at: Date; form: 'sun' | 'moon' | 'sun-cloud' | 'moon-cloud' | 'cloud' | 'rain' | 'mixed' | 'snow' }[];
+      temperature: Bars | null;
+      freezing: { at: Date; height: number | null }[];
+      precipitation: Bars | null;
+      wind: Bars | null;
+      /** The danger table, as issued; none where there is no bulletin. */
+      danger: Extract<Card, { kind: 'danger-table' }> | null;
     }
   | {
       /**
@@ -442,19 +463,6 @@ export type Card =
       kind: 'cloud-list'; title: string;
       rows: { name: string; form: 'streaks' | 'dapples' | 'lumps' | 'sheet' | 'tower'; heights: string; cover: string; thickness: string }[];
       empty: string;
-    }
-  | {
-      /**
-       * One layer's part of the Summary (Kaden, Dec 15 2026, Round 8): the
-       * layer's name and value now over that layer's own bar chart, or its
-       * own card (Avalanche: the danger table).
-       */
-      kind: 'layer-section'; layer: string; title: string; value: string; color: string;
-      bars?: Bars | null | undefined;
-      card?: Card | null | undefined;
-      cursor: Date;
-      /** Said in place of the chart while the layer's data is on its way. */
-      status?: string | undefined;
     }
   | {
       /**

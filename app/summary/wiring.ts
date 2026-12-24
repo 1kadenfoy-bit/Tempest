@@ -19,7 +19,7 @@ import { retryDelay } from '../../core/time/retry';
 import { needsSeries, unionNeeds } from './choice';
 import { groundNear } from '../map/elevation';
 
-/** The layers the Summary reads: its three big numbers and its sections. */
+/** The layers the Summary reads: its three big numbers, its picture, and the sun and air. */
 const SHOWN = ['temperature', 'precipitation', 'wind', 'sun', 'avalanche', 'air-quality'];
 /** On while the Summary is shown, or a layer with its own card (Routes: each key point's weather). */
 const isOn = () => Boolean(S.active?.combines || S.active?.ownCard);
@@ -32,8 +32,7 @@ export function refreshSummary(): void {
   S.scrubber.refresh();
   app.scheduleDetails();
 }
-export const summaryShownLayers = (): LayerSlots[] => S.layers.filter((l) => SHOWN.includes(l.id));
-const summaryShown = summaryShownLayers;
+const summaryShown = (): LayerSlots[] => S.layers.filter((l) => SHOWN.includes(l.id));
 export const summaryWants = (l: LayerSlots) => isOn() && summaryShown().includes(l);
 /** Which models the Summary's series comes from, for the card's footer. */
 export function summaryModels(): string[] {
@@ -56,7 +55,7 @@ export async function loadSummarySeries() {
   if (!isOn()) return;
   const shown = summaryShown();
   if (shown.includes(avalanche)) S.avy.load();
-  // Air quality is a section of the pulled-up card only, and its pin series is an hour-by-hour
+  // Air quality is on the pulled-up card only, and its pin series is an hour-by-hour
   // question each: asked once the card is up, not on every pin move (Data rule 1, the server budget).
   if (shown.includes(airQuality) && S.active.combines && S.sheet?.get() === 'up') void S.air.forSummary();
   if (shown.includes(sun) && S.active !== sun) void S.sun.forSummary();
@@ -124,6 +123,9 @@ export function retrySummary(key: string): boolean {
 export function summaryPin(): PinData {
   return { series: summarySeries, elevation: app.pinHeight(), observed: S.observed, ground: S.pinGround.values };
 }
+
+/** Where the pin is. */
+export const summaryPlace = (): { lat: number; lng: number } | null => { const p = S.pin.get(); return p ? { lat: p.lat, lng: p.lng } : null; };
 
 /** The app's own name for the model a series comes from: its label has the service's. */
 const modelOf = (s: PointSeries): ModelId | undefined => (modelForMapModel(s.label.model)?.id ?? (s.label.model in REGISTRY ? s.label.model as ModelId : undefined));
