@@ -366,7 +366,7 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
   await page.mouse.click(last.x, last.y);
   const picked = `Point ${all.length} of ${all.length}: tap where it should go.`;
   if (!(await expect(card.locator('.route-hint')).toHaveText(picked, { timeout: 10_000 }).then(() => true, () => false))) {
-    const heard = await page.evaluate((p) => ({ now: Math.round(performance.now()), under: document.elementFromPoint(p.x, p.y)?.outerHTML.slice(0, 120), heard: (window as unknown as { heard: string[] }).heard }), last);
+    const heard = await page.evaluate((p) => ({ at: Math.round(performance.now()), under: document.elementFromPoint(p.x, p.y)?.outerHTML.slice(0, 120), heard: (window as unknown as { heard: string[] }).heard }), last);
     console.log('the tap missed the last point:', JSON.stringify({ measured: all, now: await dots(), undo: await card.getByRole('button', { name: 'Undo' }).isEnabled(), ...heard }));
   }
   await expect(card.locator('.route-hint')).toHaveText(picked);
