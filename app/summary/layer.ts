@@ -132,6 +132,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     inView: () => null,
     footer: () => [],
     settings: [],
+    byHeight: true,
     method: SUMMARY_METHOD,
     // Every section is its layer's own numbers, so its sources are theirs.
     get methodSources() {

@@ -491,7 +491,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   h.append(el('span', 'card-title', 'Along the route'), el('span', 'along-value', c.chart.value));
   const r = c.route;
   const leave = r.points[r.startAt ?? 0]!;
-  const sub = `${r.fallback ? 'Nearest peak ← pin → valley · no route picked' : r.name} · from ${formatCursorTime(leave.t)}`;
+  const sub = `${r.fallback ? 'Nearest peak ← pin → valley · no trip open' : r.name} · from ${formatCursorTime(leave.t)}`;
   card.append(h, el('div', 'along-sub', sub));
   const scroller = el('div', 'along-scroll');
   const canvas = el('canvas', 'along-canvas');

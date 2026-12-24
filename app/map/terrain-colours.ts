@@ -35,9 +35,12 @@ export const UNDER_ZONES: TerrainClass[] = ['forest', 'treeline'];
 /** Types made by nature: their edges are softened into each other. Urban stays crisp. */
 export const NATURAL: TerrainClass[] = (Object.keys(TERRAIN) as TerrainClass[]).filter((c) => TERRAIN[c].natural);
 
+/** How much lighter the light map's ground is than the dark one's: woods least, so a mountainside stays the green it is. */
+const LIGHTER = 0.35, WOODS_LIGHTER = 0.2;
+
 /** A class's colour for a theme: the dark hue as is, a lighter version of it on light. */
 export function terrainColour(c: TerrainClass, theme: Theme): string {
-  return theme === 'dark' ? TERRAIN[c].colour : mix(TERRAIN[c].colour, '#FFFFFF', 0.35);
+  return theme === 'dark' ? TERRAIN[c].colour : mix(TERRAIN[c].colour, '#FFFFFF', c === 'forest' || c === 'treeline' ? WOODS_LIGHTER : LIGHTER);
 }
 
 /** A MapLibre `match` on a feature's kind that gives each listed class its colour; other kinds are not matched. */

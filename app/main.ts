@@ -80,7 +80,7 @@ import { setupEffects } from './effects';
 import { features } from './shell/feature-switches';
 import { loadSummarySeries, refreshSummary, summaryWants, tripWaiting, tripWeather, weatherAtPlace } from './summary/wiring';
 import { bandAtHeight, bandHeightsFor } from '../core/avalanche/slopes';
-import { bandName, bulletinAt, DANGER_COLOURS, dayAt, historyAt, LEVELS } from '../core/avalanche/danger';
+import { bandName, bulletinAt, DANGER_COLOURS, dayAt, historyAt, LEVELS, plainName } from '../core/avalanche/danger';
 import { updateFallbackRoute } from './routes/default-route';
 import { setSummaryCursor, summaryLayer } from './summary/layer';
 
@@ -404,7 +404,7 @@ const routesPart = setupRoutes({
       at: (z, t) => {
         const day = dayAt(b, t, past);
         const r = day.kind === 'day' ? day.day.ratings[bandAtHeight(heights, z)] : day.kind === 'seasonal' ? day.rating : null;
-        return r ? { words: r.display.replace(/^\d - /, ''), colour: DANGER_COLOURS[r.value], level: LEVELS[r.value] ?? null } : null;
+        return r ? { words: plainName(r), colour: DANGER_COLOURS[r.value], level: LEVELS[r.value] ?? null } : null;
       },
       note: (z) => `${bandName(b, bandAtHeight(heights, z))}, ${AVALANCHE_SOURCES[0].label}`,
     };

@@ -19,6 +19,8 @@ import { windRamp } from '../../layers/wind/fill';
 import { canvasBox, css, el } from '../shell/dom';
 import { drawBars } from '../shell/bars';
 import { axis } from '../shell/cards-grid';
+import { howButton } from '../shell/method';
+import { STATION_METHOD } from './method';
 
 const H = 3_600_000;
 export const CHART_HOURS = 48;
@@ -109,6 +111,7 @@ export function stationPanelBody(p: PanelInput): StationPanel {
   if (p.home) body.append(el('p', 'panel-note station-home', 'Someone’s own weather station. Nobody checks where it stands, so trust it less than an official one.'));
   body.append(top, measured, chartGroup, source);
   if (!top.childElementCount) top.remove();
+  body.append(howButton(STATION_METHOD));
   body.dataset.series = 'loading';
 
   return {

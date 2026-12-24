@@ -9,11 +9,11 @@ import type { Theme } from '../theme/tokens';
 /** The pattern's side in pixels, drawn for a phone's double sharpness. It repeats without a seam. */
 const SIZE = 256;
 /** The crowns: the forest's own green, darker. */
-const CROWN: Record<Theme, readonly [number, number, number]> = { dark: [24, 46, 36], light: [70, 99, 82] };
+const CROWN: Record<Theme, readonly [number, number, number]> = { dark: [24, 46, 36], light: [74, 116, 82] };
 const PATTERN = (theme: Theme) => `trees-${theme}`;
 /** The share of the forest the crowns cover, and how soft their edges are (both on the 0 to 1 noise). */
-const COVER = 0.5;
-const EDGE = 0.16;
+const COVER = 0.56;
+const EDGE = 0.1;
 
 /** A small seeded random generator, so the pattern is the same on every device. */
 function rng(seed: number) {
@@ -35,12 +35,12 @@ function lumps(cells: number, seed: number): (x: number, y: number) => number {
 }
 
 function treeImage(theme: Theme): ImageData {
-  const fine = lumps(84, 11), stands = lumps(16, 29);
+  const fine = lumps(44, 11), stands = lumps(8, 29);
   const [r, g, b] = CROWN[theme];
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     // Crowns, thicker in some stands and thinner in others.
-    const h = 0.7 * fine(x, y) + 0.3 * stands(x, y);
+    const h = 0.55 * fine(x, y) + 0.45 * stands(x, y);
     const a = Math.min(1, Math.max(0, (h - (1 - COVER) + EDGE) / (2 * EDGE)));
     data.set([r, g, b, 255 * a], (y * SIZE + x) * 4);
   }
@@ -55,10 +55,10 @@ export function registerTreeImages(map: MapLibreMap): void {
 }
 
 /** How strongly the crowns show, by zoom: none over a region, where they would only be noise. */
-const SHOWS = ['interpolate', ['linear'], ['zoom'], 9, 0, 11, 0.42, 14, 0.34];
+const SHOWS = ['interpolate', ['linear'], ['zoom'], 8.5, 0, 10.5, 0.8, 14, 0.6];
 
 /** The grain over a forest shape. */
 export const treeLayer = (id: string, source: string, sourceLayer: string, filter: unknown, theme: Theme): LayerSpecification => ({
-  id, type: 'fill', source, 'source-layer': sourceLayer, minzoom: 9, filter,
+  id, type: 'fill', source, 'source-layer': sourceLayer, minzoom: 8.5, filter,
   paint: { 'fill-pattern': PATTERN(theme), 'fill-opacity': SHOWS },
 } as LayerSpecification);

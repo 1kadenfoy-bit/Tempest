@@ -9,6 +9,8 @@ import { mapSettings, type MapSettings } from '../map/map-settings';
 import { threeDHere } from '../map/three-d';
 import { S } from '../state';
 import { icons } from './icons';
+import { howButton } from './method';
+import { MAP_METHOD } from '../map/method';
 import { savePrefs } from './prefs';
 import { features, type FeatureId } from './feature-switches';
 
@@ -142,6 +144,6 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
 
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
-  wrap.append(...(S.active.mapOnly ? [section('Ground', ground)] : []), overlays, section('Light, buildings and clouds', animGrid));
+  wrap.append(...(S.active.mapOnly ? [section('Ground', ground)] : []), overlays, section('Light, buildings and clouds', animGrid), howButton(MAP_METHOD));
   return wrap;
 }

@@ -6,7 +6,7 @@ import { icons, type IconName } from '../shell/icons';
 import { closePanel, openPanel } from '../shell/panel';
 import { formatDistance, formatElevation } from '../../core/units/format';
 import { ACTIVITIES, clampRange, GAIN_SLIDER, isAny, LENGTH_SLIDER, type ActivityFilter, type Range, type Slider } from '../../core/routes/list';
-import { button, picture } from './parts';
+import { button, methodButton, picture } from './parts';
 import type { FilterView, HikeId, PageCalls } from './views';
 
 export interface FilterCalls {
@@ -107,8 +107,7 @@ export function openFilters(origin: HTMLElement, shape: HTMLElement, v: FilterVi
   const show = button('find-show', v.show, () => closePanel());
   const foot = el('div', 'find-foot');
   const reset = button('link-button', 'Clear filters', () => calls.reset());
-  const how = button('link-button', '', (b) => calls.method(b));
-  how.innerHTML = `${icons.info}<span>How it’s calculated</span>`;
+  const how = methodButton(calls);
   foot.append(reset, how);
   const credit = el('p', 'panel-note', 'Named hikes cover the Sea to Sky, the North Shore and Kootenay Pass. Trails from OpenStreetMap.');
   const filters = [what, ...sliders.map((x) => x.box), show, ownCard];

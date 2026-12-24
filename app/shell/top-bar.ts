@@ -30,6 +30,8 @@ import { layerMenuBody } from './layer-menu';
 import { mapAgeLine, mapSource } from './map-source';
 import { source as avalancheSource } from '../../adapters/avalanche-canada/forecasts';
 import { modelInfoBody, modelMenuBody, sourceMenuBody } from './model-menu';
+import { howButton } from './method';
+import { AUTO_METHOD } from '../data/method';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { savePrefs } from './prefs';
 
@@ -285,7 +287,29 @@ syncCloudsThumb();
 // The Layers window: grows from the layer pill; built layers only. The layers of the map
 // alone (Routes) are the Find and Trips tabs.
 const layerBtn = $('layer-button');
+// A sideways swipe over the pill goes to the next layer of the Layers window, or the one before; the row goes round.
+const SWIPE_PX = 36;
+let swipeFrom: { x: number; y: number } | null = null;
+let swiped = false;
+layerBtn.addEventListener('pointerdown', (e) => { swipeFrom = { x: e.clientX, y: e.clientY }; swiped = false; });
+layerBtn.addEventListener('pointercancel', () => { swipeFrom = null; });
+window.addEventListener('pointerup', (e) => {
+  const from = swipeFrom;
+  swipeFrom = null;
+  if (!from) return;
+  const dx = e.clientX - from.x;
+  if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(e.clientY - from.y)) return;
+  // The tap that ends a swipe is not a tap on the pill. One that never comes must not swallow the next.
+  swiped = true;
+  setTimeout(() => { swiped = false; }, 50);
+  const row = S.layers.filter((l) => !l.mapOnly), at = row.indexOf(S.active), step = dx < 0 ? 1 : -1;
+  if (at < 0) return;
+  closePanel();
+  app.setActive(row[(at + step + row.length) % row.length]!);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const part of layerBtn.children) part.animate([{ transform: `translateX(${24 * step}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+});
 layerBtn.addEventListener('click', (e) => {
+  if (swiped) return;
   if ((e.target as HTMLElement).closest('#run-age') && S.active.frames && radarError) { void app.loadRadarFrames(true); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === 'avalanche' && S.avy.needsRetry()) { S.avy.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === airQuality.id && S.air.needsRetry()) { S.air.retry(); return; }
@@ -388,12 +412,17 @@ modelBtn().addEventListener('click', () => {
     void app.updateFills();
     void app.loadSeries();
   };
-  const body = modelMenuBody(rowsNow(true), choice === AUTO, pick, openModelInfo);
+  const list = (checking: boolean) => {
+    const all = modelMenuBody(rowsNow(checking), choice === AUTO, pick, openModelInfo);
+    all.append(howButton(AUTO_METHOD));
+    return all;
+  };
+  const body = list(true);
   openPanel({ origin: modelBtn(), title: 'Model', caption: `For this layer · ${layer.title}`, body });
   // Each model's newest run, so every row shows its age (one small request per model not asked yet).
   void checkAllRuns().then(() => {
     if (!body.isConnected) return;
-    body.replaceWith(modelMenuBody(rowsNow(false), choice === AUTO, pick, openModelInfo));
+    body.replaceWith(list(false));
   });
 });
 }

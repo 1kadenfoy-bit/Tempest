@@ -69,7 +69,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   background: var(--surface); box-shadow: var(--shadow-float);
   display: flex; align-items: center;
 }
-.layer-title { flex: 1 1 0; min-width: 0; height: var(--topbar-h); padding: 0 18px 0 8px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: var(--radius-top-bar); }
+.layer-title { flex: 1 1 0; min-width: 0; height: var(--topbar-h); padding: 0 18px 0 8px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: var(--radius-top-bar); touch-action: pan-y; }
 .layer-disc {
   flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; color: var(--on-fill);
@@ -88,7 +88,7 @@ body[data-weather='recorded'] #run-age::after { content: ' · recorded'; }
 .under-pill {
   position: fixed; z-index: 2; left: var(--screen-edge); top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
   /* Clear of the round buttons on the right. */
-  max-width: calc(100% - 2 * var(--screen-edge) - 58px);
+  max-width: calc(100% - 2 * var(--screen-edge) - 66px);
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
 }
 .map-legend {
@@ -445,9 +445,9 @@ body[data-own-card='true'] .sheet-scrubber > :not(.layer-card), body[data-own-ca
 .legend-bar { width: 40px; height: 8px; border-radius: 4px; }
 .legend-range { color: var(--ink-3); }
 /* One continuous scale (temperature): unit, bar, ticks under it. */
-.legend-scale { justify-content: flex-start; gap: 12px; }
+.legend-scale { justify-content: flex-start; flex-wrap: nowrap; gap: 12px; }
 .legend-unit { flex: 0 0 auto; color: var(--ink-3); }
-.legend-track { position: relative; flex: 1 1 auto; width: 216px; height: 24px; }
+.legend-track { position: relative; flex: 0 1 216px; width: 216px; min-width: 140px; height: 24px; }
 .legend-bar-wide { position: absolute; left: 0; right: 0; top: 1px; width: auto; }
 .legend-ticks { position: absolute; left: 0; right: 0; top: 10px; height: 14px; }
 /* A number sits at its value (--at), and leans inward near the ends so it never runs past the bar. */
@@ -899,6 +899,10 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-savin
 .ofl-card:not([data-state='up']):not([data-dragging]) .ofl-layers { visibility: hidden; }
 
 /* How it's calculated (Kaden, Dec 13 2026): one part per thing the layer shows. */
+.how-button { align-self: flex-start; margin: 4px 0 0; }
+.panel-body[hidden] { display: none; }
+.panel-back { margin-left: -6px; }
+.method-part > .group-title { margin: 0; }
 .method-part { display: flex; flex-direction: column; gap: 8px; }
 .method-when { font: var(--type-caption); color: var(--ink-3); line-height: 17px; margin-top: -6px; padding: 0 4px; }
 .method-equations {

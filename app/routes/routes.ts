@@ -15,10 +15,10 @@ import { directionTo, type Spot } from '../../core/geo/route-view';
 import { addedAtEnd, cutTo, insertedAt, isClosed, lineOf, moved, removed, spotOn, stopsAlong, type Join, type Stops } from '../../core/routes/edit';
 import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
 import { ACTIVITIES, ANY, isAny, listTrails, parsePlaces, parseStarts, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
-import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Pace, type Place, type PointKind, type Shape } from '../../core/routes/route';
+import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Place, type PointKind, type Shape } from '../../core/routes/route';
 import { checksFor } from '../../core/routes/checks';
 import { highPoint, lightLeft, sampleAt, tripDay, type Walk } from '../../core/routes/day';
-import { formatCalendarDay, formatDegrees, formatDistance, formatDuration, formatElevation, formatIsoDay, formatRelative, formatSpeed } from '../../core/units/format';
+import { formatCalendarDay, formatDegrees, formatDistance, formatDuration, formatElevation, formatIsoDay, formatSpeed } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import type { Theme } from '../theme/tokens';
 import { doneOnes, emptyBook, hikeNumbers, isDay, MAX_FILE_BYTES, MAX_HIKES, MAX_NAME, MAX_NOTE, bookText, merged, nextTrip, NotKept, readBook, savedOnes, walked, withHike, withoutHike, type HikeBook, type SavedHike, type TripPlan } from '../../core/routes/saved';
@@ -41,6 +41,9 @@ import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
 import { drawTrip } from './trip-page';
 import { drawTrips } from './trips-view';
 import type { DangerAt, DayView, DrawView, FilterView, FindView, HikeCard, HikeId, MineView, PageCalls, PageView, TripRoute, TripRow, TripsView, TripView, ValueTag } from './views';
+
+/** "How it's calculated", the same page from Find, Trips and a trip. */
+const HOW = { ...routesLayer, title: 'Hikes and trips' };
 
 /** Ground height at a point from a terrain mosaic (rows north to south, Web Mercator), read between its pixels. */
 function heightsFrom(m: Mosaic): (lng: number, lat: number) => number {
@@ -72,13 +75,6 @@ async function heightsFor(line: readonly LngLat[], zoom = 12) {
 
 /** What a hike to a place is called. */
 const PLACE_HIKE: Record<NonNullable<TrailEntry['place']>, string> = { peak: 'Hike to a peak', lake: 'Hike to a lake', hut: 'Hike to a hut', camp: 'Hike to a camp' };
-
-/** A hike's trails, the first two by name: "Via A, B and 3 more". */
-function viaText(via: readonly string[]): string {
-  if (!via.length) return '';
-  const shown = via.slice(0, 2).join(', ');
-  return via.length > 2 ? `Via ${shown} and ${via.length - 2} more` : `Via ${shown}`;
-}
 
 /**
  * Heights are read for this many of the closest trails in the list, one at a
@@ -385,7 +381,7 @@ export function setupRoutes(opts: {
       reset: () => { browse.activity = 'any'; browse.length = ANY; browse.gain = ANY; again(); },
       open: (id) => open(id),
       draw: () => startDrawing(),
-      method: (o) => void openMethod(o, routesLayer),
+      method: (o) => void openMethod(o, HOW),
       closed: () => { filters = null; browse.query = ''; },
     });
   });
@@ -623,7 +619,6 @@ export function setupRoutes(opts: {
 
   const pinOf = (h: HikeCard, activity: PinHike['icon'], badge: PinHike['badge'] = null): PinHike => ({ id: h.id, name: h.name, line: h.line, icon: activity, badge });
   const tripPins = () => [...savedOnes(book), ...doneOnes(book)].map((h) => pinOf(rowOf(h), h.activity === 'ski' ? 'ski' : 'hike', h.done ? 'done' : null));
-  let wide = false;
   /** The hikes' pins and lines for the page shown: the closest ones on Find, my trips on Trips and on the Map tab far out. */
   function drawPins(found?: FindView) {
     const p = page();
@@ -729,7 +724,7 @@ export function setupRoutes(opts: {
     remove: () => void removeHike(),
     again: () => void hikeAgain(),
     field: (id, value) => void changeField(id, value),
-    method: (o) => void openMethod(o, routesLayer),
+    method: (o) => void openMethod(o, HOW),
     edit: () => startEditing(),
     drawFollow: (on) => { draw.follow = on; redraw(); },
     drawUndo: () => { const last = draw.past.pop(); if (last) { draw.note = ''; useStops(last); } },

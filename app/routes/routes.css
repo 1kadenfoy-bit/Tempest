@@ -4,7 +4,6 @@
 .layer-card-more:not(:empty) { margin-top: 12px; }
 .route-hint, .route-note { margin: 0; font: var(--type-secondary); line-height: 19px; color: var(--ink-3); }
 .route-problem { color: var(--warning); }
-.how-button { align-self: flex-start; margin: 4px 0 0; }
 .value-chip { height: 28px; border-radius: 14px; min-width: 40px; white-space: nowrap; }
 
 /* ── A hike's picture card: on Find over the map, and in its list. ── */

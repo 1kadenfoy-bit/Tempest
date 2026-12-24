@@ -12,8 +12,16 @@ import * as airQuality from '../../layers/air-quality/method';
 import * as clouds from '../../layers/clouds/method';
 import * as sun from '../../layers/sun/method';
 import * as routes from '../../layers/routes/method';
+import { STATION_METHOD } from '../stations/method';
+import { SAVE_METHOD } from '../offline/method';
+import { MAP_METHOD } from '../map/method';
+import { AUTO_METHOD } from '../data/method';
+import type { MethodPage } from './method';
 
-const pages = { temperature, precipitation, wind, radar, avalanche, airQuality, clouds, sun, routes };
+const window = (p: MethodPage) => ({ method: p.method ?? [], sources: p.methodSources ?? [] });
+
+const pages = { temperature, precipitation, wind, radar, avalanche, airQuality, clouds, sun, routes,
+  station: window(STATION_METHOD), save: window(SAVE_METHOD), map: window(MAP_METHOD), auto: window(AUTO_METHOD) };
 
 describe('How it’s calculated pages', () => {
   for (const [name, page] of Object.entries(pages)) {

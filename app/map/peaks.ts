@@ -61,7 +61,7 @@ export function setupPeaks(map: MapLibreMap, opts: PeakOptions) {
     stale = false;
     const pin = opts.pin();
     const area = free();
-    const own = document.querySelector('.pin-readout')?.getBoundingClientRect();
+    const own = document.querySelector('.pin:not(.peak-tag) .pin-readout')?.getBoundingClientRect();
     const taken: Box[] = own?.width ? [{ x0: own.left, y0: own.top, x1: own.right, y1: own.bottom + 26 }] : [];
     const far = (p: PeakInView) => (pin ? metresApart(pin, p) : 0);
     const inView = (p: PeakInView) => p.x > area.x0 && p.x < area.x1 && p.y - TAG_TALL > area.y0 && p.y < area.y1 && far(p) > PIN_HAS_IT;

@@ -4,7 +4,7 @@
 // issuer's: nothing here re-scores, recolours or summarises them. There is no
 // v8 design for this layer; it is built from the template's existing parts.
 import {
-  BANDS, DANGER_COLOURS, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, warnedAt, ratingLabel, shownAt, titleParts,
+  BANDS, DANGER_COLOURS, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, warnedAt, plainName, ratingLabel, shownAt, titleParts,
   type Band, type BandChoice, type Bulletin, type BulletinDay, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
 import { bandAtHeight, bandHeightsFor, bandHeightsSource } from '../../core/avalanche/slopes';
@@ -99,7 +99,7 @@ export function readout(t: Date | null, s: Record<string, string | boolean>): Re
   const shown = shownAt(here.bulletin, t, bandChoice(s), pastHere(here.bulletin));
   if (!shown) return { value: 'No forecast', note: 'for this day' };
   // A band named only when the rating belongs to one (a seasonal bulletin covers all three).
-  return { value: ratingLabel(shown.rating), note: shown.band ? bandName(here.bulletin, shown.band) : undefined, color: DANGER_COLOURS[shown.rating.value] };
+  return { value: ratingLabel(shown.rating), short: plainName(shown.rating), note: shown.band ? bandName(here.bulletin, shown.band) : undefined, color: DANGER_COLOURS[shown.rating.value] };
 }
 
 /** Day blocks across the window: three rows (alpine on top), each day in its issued colour; days with no forecast left empty. */
@@ -173,8 +173,6 @@ export function summary(cursor: Date, s: Record<string, string | boolean>): Wind
   };
 }
 
-/** The rating's name as issued, without the number it starts with ("1 - Low" is shown as 1 and Low). */
-const plainName = (r: Rating) => r.display.replace(/^\d\s*[-–]\s*/, '');
 
 /**
  * The danger table: a row per band, the past three days as issued then

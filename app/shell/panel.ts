@@ -29,7 +29,7 @@ const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 /** How long a window takes to grow out of its button (Kaden settled on 0.4 s, Nov 21). Closing takes 80% of it. */
 const GROW_MS = 400;
 
-let current: { close: (instant?: boolean) => void; origin: HTMLElement } | null = null;
+let current: { close: (instant?: boolean) => void; origin: HTMLElement; panel: HTMLElement } | null = null;
 
 export function isOpenFrom(origin: HTMLElement): boolean {
   return current?.origin === origin;
@@ -37,6 +37,44 @@ export function isOpenFrom(origin: HTMLElement): boolean {
 
 export function closePanel(): void {
   current?.close();
+}
+
+/**
+ * A page over the open window, for more about what it shows: the window keeps
+ * its size and place, and the back arrow returns to it as it was left.
+ */
+export function turnPage(title: string, caption: string, body: HTMLElement): void {
+  const panel = current?.panel;
+  if (!panel) return;
+  const header = panel.querySelector<HTMLElement>('.panel-header')!, first = panel.querySelector<HTMLElement>('.panel-body')!;
+  const names = [panel.querySelector('.panel-title')!, panel.querySelector('.panel-caption')!] as const;
+  const before = names.map((n) => n.textContent);
+  const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const height = panel.style.height;
+  panel.style.height = `${panel.getBoundingClientRect().height}px`;
+  const page = document.createElement('div');
+  page.className = 'panel-body';
+  page.append(body);
+  const back = document.createElement('button');
+  back.className = 'panel-action panel-back';
+  back.setAttribute('aria-label', 'Back');
+  back.innerHTML = icons.back;
+  back.addEventListener('click', () => {
+    page.remove();
+    back.remove();
+    first.hidden = false;
+    names.forEach((n, i) => { n.textContent = before[i]!; });
+    panel.style.height = height;
+    panel.setAttribute('aria-label', before[0]!);
+    from?.focus({ preventScroll: true });
+  });
+  first.hidden = true;
+  names[0].textContent = title;
+  names[1].textContent = caption;
+  panel.setAttribute('aria-label', title);
+  header.prepend(back);
+  panel.append(page);
+  back.focus({ preventScroll: true });
 }
 
 /** The button's corner radius in pixels: a round button's is half its size, and a button with no shape of its own is drawn as a pill. */
@@ -93,7 +131,8 @@ export function openPanel(opts: PanelOptions): void {
   // The map layers button asks for the bottom, so the panel opens the same wherever the sheet has put the button.
   else if (fromBottom || opts.origin.dataset.panelAnchor === 'bottom') panel.style.bottom = 'calc(var(--bottom-inset) + 16px)';
   else {
-    panel.style.top = `${r.top}px`;
+    // From a button half under the top of the screen, the window still opens clear of it.
+    panel.style.top = `max(calc(var(--safe-top) + 8px), ${r.top}px)`;
     // Never taller than the room below its top: it scrolls instead of running off the screen.
     const room = `min(100%, 100dvh) - var(--bottom-inset)`;
     panel.style.maxHeight = `min(calc(${room} - var(--safe-top) - 32px), calc(${room} - ${Math.round(r.top)}px - 16px))`;
@@ -169,6 +208,6 @@ export function openPanel(opts: PanelOptions): void {
   panel.querySelector('.panel-close')!.addEventListener('click', () => close());
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape') close(); }
   document.addEventListener('keydown', onKey);
-  current = { close, origin: opts.origin };
+  current = { close, origin: opts.origin, panel };
   (panel.querySelector('.panel-close') as HTMLElement).focus({ preventScroll: true });
 }

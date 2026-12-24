@@ -7,6 +7,8 @@ import { isExpired, lastHour, totalBytes, type SavedArea } from '../../core/offl
 import { formatRunAge } from '../../core/time/run-age';
 import { formatCursorTime, formatBytes } from '../../core/units/format';
 import { MODELS, modelForMapModel } from '../../adapters/openmeteo-maps/models';
+import { howButton } from '../shell/method';
+import { SAVE_METHOD } from './method';
 import type { SaveProgress } from './saved-areas';
 
 const icon = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -144,6 +146,6 @@ export function savedAreasBody(areas: SavedArea[], state: { savedOnly: boolean; 
   const settings = document.createElement('div');
   settings.className = 'group';
   settings.append(only, onlyNote, kept);
-  wrap.append(settings);
+  wrap.append(settings, howButton(SAVE_METHOD));
   return wrap;
 }

@@ -1,11 +1,17 @@
 // "How it's calculated" (Kaden, Dec 13 2026): a grow panel listing what the
-// app does with the model's numbers for the active layer, one part per thing
-// it shows: a title, the equations, each term named, and a short note. The
-// layer gives the words (`method` in layers/contract.ts); this draws them.
+// app does with its sources' numbers, one part per thing it shows: a title, the
+// equations, each term named, and a short note. Every page and window with a
+// calculation on it ends with the button (Kaden, Dec 24 2026). A layer gives its
+// own words (`method` in layers/contract.ts), a window's are in its area's
+// method.ts; this draws them. From inside a window the page turns over it.
 // Equations are typeset with KaTeX (Kaden, Dec 15 2026, Round 9: they should look like
 // typeset maths), loaded only when the panel first opens.
-import type { LayerSlots, MethodPart } from '../../layers/contract';
-import { closePanel, isOpenFrom, openPanel } from './panel';
+import type { MethodPart } from '../../layers/contract';
+import { icons } from './icons';
+import { closePanel, isOpenFrom, openPanel, turnPage } from './panel';
+
+/** What a "How it's calculated" page says, and what it is about (its title). A layer is one. */
+export interface MethodPage { title: string; method?: readonly MethodPart[] | undefined; methodSources?: readonly string[] | undefined }
 
 /** Text with `_{…}` and `^{…}` turned into subscripts and superscripts. */
 export function mathText(doc: Document, text: string): DocumentFragment {
@@ -78,8 +84,19 @@ function loadTex(): Promise<Tex | null> {
   return katex;
 }
 
-/** Open the layer's "How it's calculated" panel from its button (or close it, when open from there). */
-export async function openMethod(origin: HTMLElement, layer: LayerSlots): Promise<void> {
+/** The button that opens a page's "How it's calculated": the last thing on the page. */
+export function howButton(page: MethodPage): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'link-button how-button';
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.innerHTML = `${icons.info}<span>How it’s calculated</span>`;
+  b.addEventListener('click', () => void openMethod(b, page));
+  return b;
+}
+
+/** Open "How it's calculated" from its button (or close it, when open from there). */
+export async function openMethod(origin: HTMLElement, layer: MethodPage): Promise<void> {
   if (isOpenFrom(origin)) { closePanel(); return; }
   if (!layer.method?.length) return;
   const tex = await loadTex();
@@ -100,5 +117,6 @@ export async function openMethod(origin: HTMLElement, layer: LayerSlots): Promis
     g.append(head, list);
     body.append(g);
   }
-  openPanel({ origin, title: 'How it’s calculated', caption: layer.title, body });
+  if (origin.closest('.panel')) turnPage('How it’s calculated', layer.title, body);
+  else openPanel({ origin, title: 'How it’s calculated', caption: layer.title, body });
 }

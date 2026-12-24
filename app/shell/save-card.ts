@@ -14,6 +14,8 @@ import { modelsFor } from '../data/forecast';
 import { trackSave } from '../notify/track-save';
 import { S } from '../state';
 import { icons } from './icons';
+import { howButton } from './method';
+import { SAVE_METHOD } from '../offline/method';
 import { clampFrame, dragFrame, ringAreaKm2, type Frame } from './save-math';
 import { formatArea, formatBytes } from '../../core/units/format';
 import { showShape, startDrawing, type Drawing } from '../map/draw-shape';
@@ -50,6 +52,7 @@ export function openSaveCard(onShowSaved: () => void): void {
       <div class="ofl-layers"><span class="group-title">Layers</span><div class="ofl-rows"></div></div>
     </div>
     `;
+  card.querySelector('.ofl-scroll')!.append(howButton(SAVE_METHOD));
   document.body.append(card);
   // The Save button sits at the bottom of the screen whenever the card is showing, tucked away or not.
   const foot = document.createElement('div');

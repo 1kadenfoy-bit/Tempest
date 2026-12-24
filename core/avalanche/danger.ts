@@ -67,8 +67,11 @@ export function rating(value: string, display?: string | null): Rating {
 /** "Considerable (3)", or the issuer's words alone when it is not a level ("Early Season"). */
 export function ratingLabel(r: Rating): string {
   const n = LEVELS[r.value];
-  return n === undefined ? r.display : `${r.display} (${n})`;
+  return n === undefined ? r.display : `${plainName(r)} (${n})`;
 }
+
+/** The rating's name as issued, without the number it can start with ("1 - Low" is shown as 1 and Low). */
+export const plainName = (r: Rating): string => r.display.replace(/^\d\s*[-–]\s*/, '');
 
 /** Black or white text that reads on the rating's own colour (legibility only; the colour is unchanged). */
 export function inkOn(value: DangerValue): '#000000' | '#FFFFFF' {

@@ -107,7 +107,7 @@ export function section(title: string, aside: string, ...parts: HTMLElement[]): 
 }
 
 /** The page's last button: how its numbers are worked out. */
-export const methodButton = (calls: PageCalls): HTMLElement => {
+export const methodButton = (calls: Pick<PageCalls, 'method'>): HTMLElement => {
   const b = button('link-button how-button', '', (o) => calls.method(o));
   b.innerHTML = `${icons.info}<span>How it’s calculated</span>`;
   return b;
