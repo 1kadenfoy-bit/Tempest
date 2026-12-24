@@ -40,10 +40,11 @@ test('alerts at the pin: badge with the count, panel with one row per alert as i
   await page.goto('/?insets=47,34');
   const badge = page.locator('#alert-badge');
   await expect(badge).toBeVisible({ timeout: 45_000 });
-  await expect(badge).toHaveText('2');
-  // The badge is a 44 px round button at the left of the top bar.
-  const b = (await badge.boundingBox())!;
-  expect(b).toMatchObject({ x: 16, width: 44, height: 44 });
+  // A round button at the left of the layer pill with how many there are (Kaden, Dec 24 2026: "Move the notification
+  // icon back to the left of the layer selection"; for part of that day it was a line of words under the pill).
+  await expect(badge.locator('.alert-count')).toHaveText('2');
+  await expect(badge.locator('.alert-icon')).toBeVisible();
+  expect((await badge.boundingBox())!).toMatchObject({ x: 12, y: 55, width: 56, height: 56 });
   // The pin's point, without shapes.
   const q = new URL(asked[0]!).searchParams;
   expect(q.get('bbox')).toBe('-122.94810,49.38990,-122.94790,49.39010');
@@ -73,15 +74,16 @@ test('alerts at the pin: badge with the count, panel with one row per alert as i
   await page.screenshot({ path: 'test-results/screens/m9-alerts.png' });
 });
 
-test('no alerts at the pin: a plain badge with no count, and a panel that says so', async ({ page, context }) => {
+test('no alerts at the pin: a plain bell, and a panel that says so', async ({ page, context }) => {
   const asked = await stub(context, fixture('north-shore-2026-11-17.json'));
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-alerts', '0', { timeout: 45_000 });
   await expect.poll(() => asked.length).toBeGreaterThan(0);
   const badge = page.locator('#alert-badge');
-  await expect(badge).toBeVisible();
+  // The button is always there, a plain bell with nothing in force (Kaden, Dec 24 2026: back at the left of the layers).
   await expect(badge).toHaveAttribute('data-count', '0');
   await expect(badge.locator('.alert-count')).toBeHidden();
+  await expect(badge.locator('.alert-bell')).toBeVisible();
   await badge.click();
   const panel = page.getByRole('dialog', { name: 'Notification Centre' });
   await expect(panel.locator('.alert-none')).toHaveText('No alerts in force at the pin.');

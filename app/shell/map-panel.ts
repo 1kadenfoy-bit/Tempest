@@ -1,23 +1,24 @@
-// The map panel (grows from the map layers button), laid out as Kaden asked
-// (Nov 20): View (2D | 3D), Ground (Terrain | Satellite, one at a time; on the
-// Routes layer only since Dec 22) and Overlays (toggle tiles, some with a
-// small options row). What each button does to the map is app/map/map-settings.ts
+// The map panel (grows from the map options button): Ground (Terrain or
+// Satellite, one at a time, on the Routes layer only) and what else is on the
+// map (toggle tiles). The map is always in 3D, so there is no 2D or 3D choice. What each button does to the map is app/map/map-settings.ts
 // (Maps section); this file only shows the buttons and calls mapSettings.set.
 // The weather lines and 3D animations are switches other sections listen to
 // (feature-switches.ts). The choices are remembered in
 // prefs.mapSettings. No v8 design: built from the segmented control and tiles.
 import { mapSettings, type MapSettings } from '../map/map-settings';
+import { threeDHere } from '../map/three-d';
+import { pickedSeason, pickSeason } from '../map/season';
 import { S } from '../state';
 import { icons } from './icons';
+import { howButton } from './method';
+import { MAP_METHOD } from '../map/method';
 import { savePrefs } from './prefs';
 import { features, type FeatureId } from './feature-switches';
 
 export interface MapPanelState {
   hillshade: boolean;
   contours: boolean;
-  /** Left out when 3D terrain cannot work here. */
-  terrain3d?: boolean | undefined;
-  /** Left out when the base map has no building heights. */
+  /** Left out where the map is not in 3D, or the base map has no building heights. */
   buildings3d?: boolean | undefined;
   /** The weather stations overlay. */
   stations: boolean;
@@ -64,6 +65,22 @@ function tile(label: string, on: boolean, onChange: (on: boolean) => void, soon 
   return b;
 }
 
+/** The day's own season, or one to try: what the landscapes wear (app/map/season.ts). */
+function seasonPicker(): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'segmented';
+  const buttons = ([[null, 'Today'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']] as const).map(([season, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.season = season ?? 'today';
+    b.setAttribute('aria-pressed', String(pickedSeason() === season));
+    b.addEventListener('click', () => { pickSeason(season); buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
+    return b;
+  });
+  box.append(...buttons);
+  return box;
+}
+
 function section(title: string, ...kids: HTMLElement[]): HTMLElement {
   const g = document.createElement('div');
   g.className = 'group';
@@ -78,35 +95,9 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
   void _offlineGroup;
   const m = mapSettings.get();
 
-  // View: one two-way switch (the 3D terrain switch). 3D buildings stay a small option under it.
-  const view = document.createElement('div');
-  view.className = 'segmented';
-  view.setAttribute('role', 'group');
-  view.setAttribute('aria-label', 'View');
-  // 3D buildings is a tile in the 3D animations section, greyed out in 2D.
-  let buildingsTile: HTMLButtonElement | null = null;
-  const viewBtns = (['2D', '3D'] as const).map((v) => {
-    const b = document.createElement('button');
-    b.innerHTML = `<span class="seg-icon" aria-hidden="true">${v === '3D' ? icons.mapCube : icons.mapFlat}</span>`;
-    b.append(document.createTextNode(v));
-    b.dataset.value = v;
-    b.setAttribute('aria-pressed', String((v === '3D') === Boolean(state.terrain3d)));
-    if (v === '3D') b.setAttribute('aria-label', '3D terrain');
-    if (v === '3D' && state.terrain3d === undefined) b.disabled = true;
-    b.addEventListener('click', () => {
-      const three = v === '3D';
-      if (three === Boolean(state.terrain3d)) return;
-      state.terrain3d = three;
-      viewBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      if (buildingsTile) buildingsTile.disabled = !three;
-      onChange({ ...state });
-    });
-    return b;
-  });
-  view.append(...viewBtns);
   // Ground: big tiles, one selected at a time: Terrain and Satellite (Kaden, Nov 22; Plain is gone).
   // 'shaded' is the map settings' name for Terrain. Offered on the Routes layer alone (Kaden, Dec 22 2026):
-  // the other layers draw their colours over the grey map.
+  // the other layers draw their colours over the ground.
   const ground = document.createElement('div');
   ground.className = 'ground-grid';
   const choices: { id: MapSettings['ground']; label: string }[] = [{ id: 'shaded', label: 'Terrain' }, { id: 'satellite', label: 'Satellite' }];
@@ -141,6 +132,7 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     tile('Trails, huts and campsites', trailsOn(), (on) => setMap({ trails: on, huts: on, camps: on }), false, icons.mapTrails),
     one('Peaks', 'peaks', icons.mapPeaks),
     one('Contour lines', 'contours', icons.mapContours),
+    ...(threeDHere() ? [one('Snow on the ground', 'snow', icons.mapRainSnow)] : []),
     one('Small roads', 'smallRoads', icons.mapRoads),
     one('Ski resorts', 'skiLifts', icons.mapSki),
     one('Park boundaries', 'parkBoundaries', icons.mapPark),
@@ -150,7 +142,7 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     cameras,
     ...LINE_FEATURES.map(featureTile),
   );
-  const overlays = section('OVERLAYS', grid);
+  const overlays = section('On the map', grid);
   if (state.stationsOffline) {
     const note = document.createElement('span');
     note.className = 'toggle-note';
@@ -158,20 +150,18 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     overlays.append(note);
   }
 
-  // 3D animations (Kaden, Nov 22). Clouds is a switch the Effects section
+  // Clouds is a switch the Effects section
   // listens to; the day/night sync works now: the map's sun and shadows follow the time scrubber, on Terrain and on Satellite.
   const sun = tile('Sync map day/night time', m.sun, (on) => setMap({ sun: on }), false, icons.mapDayNight);
   sun.id = 'sun-switch';
   const animGrid = document.createElement('div');
   animGrid.className = 'toggle-grid';
-  if (state.buildings3d !== undefined) {
-    buildingsTile = tile('3D buildings', Boolean(state.buildings3d), (on) => { state.buildings3d = on; onChange({ ...state }); }, false, icons.mapBuildings);
-    buildingsTile.disabled = !state.terrain3d;
-  }
-  animGrid.append(sun, ...(buildingsTile ? [buildingsTile] : []), ...ANIM_FEATURES.map(featureTile));
+  const buildings = state.buildings3d === undefined ? [] : [tile('3D buildings', state.buildings3d, (on) => { state.buildings3d = on; onChange({ ...state }); }, false, icons.mapBuildings)];
+  const trees = threeDHere() ? [one('3D landscapes', 'trees3d', icons.mapTree)] : [];
+  animGrid.append(sun, ...buildings, ...trees, ...ANIM_FEATURES.map(featureTile));
 
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
-  wrap.append(section('VIEW', view), ...(S.active.mapOnly ? [section('GROUND', ground)] : []), overlays, section('3D ANIMATIONS', animGrid));
+  wrap.append(...(S.active.mapOnly ? [section('Ground', ground)] : []), overlays, section('Light, buildings and clouds', animGrid), ...(threeDHere() ? [section('Season of the landscapes', seasonPicker())] : []), howButton(MAP_METHOD));
   return wrap;
 }

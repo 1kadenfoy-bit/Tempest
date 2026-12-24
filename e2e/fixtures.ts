@@ -39,10 +39,39 @@ export const test = base.extend<{ weather: string }>({
   },
 });
 
-/** Choose a condition layer from the layer menu. */
+/** The app's settings, from the Layers window (Kaden, Dec 23 2026: the always-3D mockup's scheme has no settings button on the map). */
+export async function openSettings(page: Page) {
+  await page.click('#layer-button');
+  await page.click('#open-settings');
+  const panel = page.getByRole('dialog', { name: 'Settings' });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** The map options, from their button above locate (Kaden, Dec 24 2026: "Add the map selection back (above the locate button)"). */
+export async function openMapOptions(page: Page) {
+  await page.click('#map-layers');
+}
+
+/** The Find tab: the hikes on the map (Kaden, Dec 23 2026: the Routes layer became the Find and Trips tabs). */
+export async function openFind(page: Page) {
+  await page.click('#tab-find');
+  await expect(page.locator('body')).toHaveAttribute('data-page', 'find');
+}
+
+/** Types a hike's name in Find's window and opens the first one found. */
+export async function findHike(page: Page, name: string) {
+  await page.click('#find-button');
+  const window = page.getByRole('dialog', { name: 'Find a trip' });
+  await window.getByRole('searchbox', { name: 'Search all hikes' }).fill(name);
+  await window.locator('.find-found .route-item').first().click();
+  await expect(window).toHaveCount(0);
+}
+
+/** Choose a condition layer from the Layers window. */
 export async function pickLayer(page: Page, name: string) {
   await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).last().click();
+  await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name }).last().click();
   await expect(page.locator('#layer-name')).toHaveText(name);
 }
 

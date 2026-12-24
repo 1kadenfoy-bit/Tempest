@@ -31,7 +31,7 @@ export function readHeightsFrom(tiles: HeightTiles, close: HeightTiles): void {
   closeTiles = close;
 }
 
-interface Heights { width: number; data: Float32Array }
+export interface Heights { width: number; data: Float32Array }
 
 /**
  * One terrain tile's heights; null where Mapterhorn has no tile: the open sea
@@ -40,7 +40,7 @@ interface Heights { width: number; data: Float32Array }
  * own surface height. Before Dec 5 a pin on the open sea waited for a height
  * for good (Kaden: "the pin should just use the elevation of that body of water").
  */
-async function tileHeights(z: number, x: number, y: number): Promise<Heights | null> {
+export async function tileHeights(z: number, x: number, y: number): Promise<Heights | null> {
   // Past the 180° line the tiles go round again (a mosaic keeps the screen's own columns).
   const n = 2 ** z;
   const wx = ((x % n) + n) % n;

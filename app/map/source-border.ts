@@ -10,6 +10,7 @@
 // regions. It only draws over the map: safety
 // data underneath is never recoloured or changed.
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen } from './on-screen';
 import { borderLines, holds, type BorderPiece } from '../../core/sources/plan';
 import type { Area, Box } from '../../core/sources/area';
 import { colorToken, type Theme } from '../theme/tokens';
@@ -71,10 +72,8 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
   const w = canvas.clientWidth;
   // Labels only where the map shows: below the top bar, above the bottom sheet (the map's padding)
   const top = Math.max(8, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0) - canvas.getBoundingClientRect().top + 8);
-  // ...and above the map's credits, which sit just above the sheet.
-  const credits = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
-  const creditsTop = credits && credits.height ? credits.top - canvas.getBoundingClientRect().top : Infinity;
-  const h = Math.min(canvas.clientHeight - (map.getPadding().bottom ?? 0), creditsTop);
+  // The map's credits, folded to their button at the left edge, take no room; open, they lie over the map for a moment.
+  const h = canvas.clientHeight - (map.getPadding().bottom ?? 0);
   // Where each label already sits on screen: the same words are not repeated closer than NEAR pixels (many short pieces, e.g. the avalanche regions' edge).
   const placed = new Map<string, { x: number; y: number }[]>();
   const room = (text: string, x: number, y: number) => !(placed.get(text) ?? []).some((q) => Math.hypot(q.x - x, q.y - y) < NEAR);
@@ -145,7 +144,7 @@ export function clearBorder(map: MapLibreMap): void {
  */
 let coverageKey = '';
 export function setCoverageBorder(map: MapLibreMap, area: Area, inside: string, outside: string): void {
-  const b = map.getBounds();
+  const b = onScreen(map);
   const w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
   // Asked at every frame and cursor step: worked out again only when the view or the area changes.
   const key = `${area.name}|${area.rings.length}|${[w, s, e, n].map((x) => x.toFixed(4)).join()}|${inside}|${outside}`;

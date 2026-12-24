@@ -45,10 +45,11 @@ async function menuRows(page: Page): Promise<{ covers: string[]; elsewhere: stri
 test('the Alps: Auto takes the Alps’ models, and names any too old to use', async ({ page }) => {
   await openAt(page, ZERMATT);
   await page.waitForFunction(() => document.body.dataset.viewChain === 'icon-d2,icon-eu,icon,gdps', null, { timeout: 60_000 });
-  await expect(page.locator('#model-pill-label')).toHaveText('Auto');
   // ICON's map files were still from Nov 30 when the set was recorded (Dec 4): all three are too old,
   // count as missing and are named; the world model shows.
   await page.waitForFunction(() => document.body.dataset.modelInView === 'gdps', null, { timeout: 30_000 });
+  // On Auto the button names the model it uses (Kaden, Dec 24 2026: the card should say its source).
+  await expect(page.locator('#model-pill-label')).toHaveText('GDPS');
   await expect(page.locator('#run-age')).toContainText('ICON-D2, ICON-EU, ICON too old');
   await page.click('#model-pill');
   const old = page.getByRole('dialog', { name: 'Model' }).locator('.model-row', { hasText: 'ICON-D2' });

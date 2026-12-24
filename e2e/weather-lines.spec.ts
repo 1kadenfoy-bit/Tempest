@@ -1,6 +1,6 @@
 // Area: weather
 import type { Page } from '@playwright/test';
-import { expect, pickLayer, test } from './fixtures';
+import { expect, openFind, pickLayer, test, openMapOptions } from './fixtures';
 import { HOME, YOU, jump, settled } from './readings';
 
 // The freezing line and the rain/snow line (Kaden, Dec 22 2026; Weather rule 20):
@@ -59,13 +59,21 @@ async function open(page: Page, layer: string) {
 
 test('the freezing and rain/snow lines show on every layer', async ({ page }) => {
   await open(page, 'temperature');
-  for (const name of ['Routes', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']) {
-    await pickLayer(page, name);
+  const both = async (name: string) => {
     await expect.poll(async () => (await line(page, 'freezing-line')).length, { message: `${name}: freezing line`, timeout: 60_000 }).toBeGreaterThan(0);
     await expect.poll(async () => (await line(page, 'snow-line')).length, { message: `${name}: rain/snow line`, timeout: 60_000 }).toBeGreaterThan(0);
+  };
+  // Routes is the Find tab since Dec 23, 2026 (Kaden: "make the route layer the same as the trip section").
+  await openFind(page);
+  await both('Find');
+  await page.click('#tab-map');
+  for (const name of ['Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']) {
+    await pickLayer(page, name);
+    await both(name);
   }
-  // Off again: gone at once.
-  await page.click('#map-layers');
+  // Off again: gone at once. The Summary opens with the card up, over the map options button (Kaden, Dec 24 2026).
+  await page.click('#sheet-handle');
+  await openMapOptions(page);
   for (const id of ['freezingLine', 'snowLine']) await page.locator(`.toggle-tile[data-feature="${id}"]`).click();
   await expect.poll(async () => (await line(page, 'freezing-line')).length + (await line(page, 'snow-line')).length).toBe(0);
 });

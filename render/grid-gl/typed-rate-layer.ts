@@ -9,7 +9,7 @@
 // as numbers; colour is applied on the device. Changing steps cross-fades the
 // picture; readouts never see the blend.
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
-import { DrapeRevision, tileMatrix } from './terrain-drape';
+import { DrapeRevision, sameNumbers, tileMatrix } from './terrain-drape';
 import { GridSurface, frameTarget, type DrawTarget } from './surface';
 import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY, type RGBA } from '../webgl';
 import { GLSL_MASK, MASK_UNIFORMS, MaskTexture, type MaskData } from './source-mask';
@@ -118,6 +118,8 @@ void main() {
 
 const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', ...MASK_UNIFORMS];
 
+const sameField = (a: DrawField, b: DrawField): boolean => a.gridKey === b.gridKey && a.maskIndex === b.maskIndex && a.nx === b.nx && a.ny === b.ny && sameNumbers(a.bbox, b.bbox) && sameNumbers(a.data, b.data);
+
 interface GpuField { field: DrawField; tex: WebGLTexture }
 
 export class TypedRateLayer implements CustomLayerInterface {
@@ -140,6 +142,9 @@ export class TypedRateLayer implements CustomLayerInterface {
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
+    // Nothing drawn before is on this drawing surface.
+    this.current = [];
+    this.previous = [];
     this.surface.onAdd(g);
     this.uploadStrip();
   }
@@ -167,18 +172,20 @@ export class TypedRateLayer implements CustomLayerInterface {
    * returns to the model's own split.
    */
   setShare(f: ShareField | null): void {
+    const had = this.shareField;
+    if (had === f || (had && f && this.shareTex && had.width === f.width && had.height === f.height && sameNumbers(had.merc, f.merc) && sameNumbers(had.data, f.data))) return;
     this.shareField = f;
     const g = this.gl;
     if (!g) return;
-    if (!f) { this.drape.changed(this.map); return; }
+    if (!f) { this.drape.changed(this.map, this.current.length > 0); return; }
     this.shareTex = floatTexture(g, this.shareTex, 1, f.width, f.height, f.data);
-    this.drape.changed(this.map);
+    this.drape.changed(this.map, this.current.length > 0);
   }
 
   setStyle(style: TypedRateStyle): void {
     this.style = style;
     this.uploadStrip();
-    this.drape.changed(this.map);
+    this.drape.changed(this.map, this.current.length > 0);
   }
 
   /** The boxes shown, where the screen shows them (for tests: two pieces across the 180° line). */
@@ -191,12 +198,14 @@ export class TypedRateLayer implements CustomLayerInterface {
   setFields(fields: DrawField[], mask: MaskData | null = null): void {
     const g = this.gl;
     if (!g) return;
+    // The map asks again while it moves; the same weather once more is no change.
+    if (fields.length === this.current.length && this.mask.same(mask) && fields.every((f, i) => sameField(f, this.current[i]!.field))) return;
     this.mask.set(mask);
     for (const f of this.previous) g.deleteTexture(f.tex);
     this.previous = this.current;
     this.current = fields.map((field) => ({ field, tex: floatTexture(g, null, 2, field.nx, field.ny, field.data) }));
     this.fadeStart = performance.now();
-    this.drape.changed(this.map);
+    this.drape.changed(this.map, this.current.length > 0);
   }
 
   private uploadStrip(): void {
@@ -249,6 +258,6 @@ export class TypedRateLayer implements CustomLayerInterface {
       this.mask.bind(g, 4, loc, f.maskIndex ?? -1, cur.tex);
       this.surface.box(g, toMercX(w), toMercY(n), toMercX(e), toMercY(s));
     }
-    if (t < 1) this.drape.changed(this.map);
+    if (t < 1) this.drape.changed(this.map, this.current.length > 0);
   }
 }

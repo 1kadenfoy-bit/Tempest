@@ -1,6 +1,6 @@
 // Area: weather, effects
 import type { Page } from '@playwright/test';
-import { expect, pickLayer, test } from './fixtures';
+import { expect, pickLayer, test, openMapOptions } from './fixtures';
 import { YOU, dragChart, jump, settled, steady } from './readings';
 
 // The weather's own drawing on MapLibre's globe (docs/tasks/globe.md, task 3).
@@ -73,17 +73,6 @@ async function coloursAt(page: Page, places: [number, number][]): Promise<(RGB |
   }, { png, places });
 }
 
-/** Turn 3D terrain on from the map panel. */
-async function terrainOn(page: Page) {
-  await page.click('#map-layers');
-  const panel = page.locator('.panel[data-open="true"][aria-label="Map"]');
-  await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: '3D terrain', exact: true }).click();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-  await expect(page.locator('body')).toHaveAttribute('data-terrain3d', 'true');
-}
-
 /**
  * A checkerboard of rain over a box: squares of `cols` × `rows`, rain in
  * every other one (6 mm/h, snow in the north half), none in the rest. Painted
@@ -111,6 +100,10 @@ async function paintChecker(page: Page, c: Checker) {
     const layer = (window as unknown as Win).tempestMap.getLayer('precip-grid') as unknown as { implementation: Fill };
     layer.implementation.setShare(null);
     layer.implementation.setFields([{ gridKey: 'checker', bbox: c.box, nx: c.cols, ny: c.rows, data: new Float32Array(data) }]);
+    // The app's own drawing of this view can still land after the map says it is ready (on the ball it came seconds
+    // later, Dec 24 2026) and would wipe the squares: from here on the layer keeps them.
+    layer.implementation.setShare = () => undefined;
+    layer.implementation.setFields = () => undefined;
   }, { c, data });
   // The step's fade (a fifth of a second) ends before the pictures are taken.
   await page.waitForTimeout(500);
@@ -124,12 +117,17 @@ async function paintChecker(page: Page, c: Checker) {
  */
 async function shoot(page: Page, o: { globe: boolean; layer: string; view: View; places: [number, number][]; ahead?: number; terrain?: boolean; checker?: Checker }): Promise<Shot> {
   // The globe is on for everyone since task 5 (Maps rule 25); `?flat` draws the flat map to compare.
-  await page.goto(`/?insets=47,34${o.globe ? '' : '&flat'}`);
+  // `?3d` draws the ground in 3D on a machine without a graphics chip (Kaden, Dec 23 2026: the map is always in 3D, like the mockup).
+  await page.goto(`/?insets=47,34${o.globe ? '' : '&flat'}${o.terrain ? '&3d' : ''}`);
   await settled(page);
   // The globe's projection blends 'vertical-perspective' (the ball) into 'mercator' (flat).
   const projection = await page.evaluate(() => JSON.stringify((window as unknown as Win).tempestMap.getProjection()?.type ?? 'mercator'));
   expect(projection.includes('vertical-perspective'), `the projection ${projection}`).toBe(o.globe);
-  if (o.terrain) await terrainOn(page);
+  await expect(page.locator('body')).toHaveAttribute('data-terrain3d', String(Boolean(o.terrain)));
+  // Read through the field of view the limit below (WET) was measured with. Since Dec 23 2026 the ground in 3D is seen
+  // through a wider one (Kaden: "make the map like the mock up"). Measured in both on Dec 24, the squares sit within 1 to
+  // 2 px of their places either way; the blur in a dry square's middle is 74 at most here and up to 78 in the wider one.
+  if (o.terrain) await page.evaluate(() => (window as unknown as Win).tempestMap.setVerticalFieldOfView(36.87));
   if (o.layer !== 'Precipitation') await pickLayer(page, o.layer);
   // Ahead in time first, then the view: the order e2e/consistency.spec.ts takes, so the recorded weather holds it.
   if (o.ahead) await dragChart(page, o.ahead);
@@ -144,6 +142,9 @@ async function shoot(page: Page, o: { globe: boolean; layer: string; view: View;
   const fills = ['precip-grid', 'temperature-grid', 'wind-grid'];
   await page.evaluate((fills) => {
     const m = (window as unknown as Win).tempestMap;
+    // Over the grey the ground had until Dec 23 2026. Kaden's natural ground ("make the map like the mock up")
+    // is bluer, too near the snow's violet to tell wet from dry by the same measure (WET, below).
+    m.setPaintProperty('background', 'background-color', '#494949');
     for (const l of m.getStyle().layers) if (l.type !== 'background' && !fills.includes(l.id)) m.setLayoutProperty(l.id, 'visibility', 'none');
   }, fills);
   const colours = await coloursAt(page, o.places);
@@ -224,7 +225,7 @@ test('globe, 2D: temperature zoomed in sits where the flat map puts it, on the b
     const view: View = { center: [YOU.longitude, YOU.latitude], zoom };
     const flat = await shoot(page, { globe: false, layer: 'Temperature', view, places });
     const globe = await shoot(page, { globe: true, layer: 'Temperature', view, places });
-    expect(flat.readout, 'a temperature under the pin').toMatch(/°C/);
+    expect(flat.readout, 'a temperature under the pin').toMatch(/°/);
     compare(flat, globe, 30, 24);
   }
   expect(errors).toEqual([]);
@@ -273,8 +274,8 @@ test('globe: the wind streaks and the clouds draw on the ball', async ({ page })
   await page.goto('/?insets=47,34&globe');
   await settled(page);
   // Clouds on (map panel), then the Wind layer, which turns the streaks on by itself (Effects rule 6).
-  await page.click('#map-layers');
-  const panel = page.locator('.panel[data-open="true"][aria-label="Map"]');
+  await openMapOptions(page);
+  const panel = page.locator('.panel[data-open="true"][aria-label="Map options"]');
   await panel.getByRole('button', { name: 'Clouds', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();

@@ -10,9 +10,12 @@ on:
       versions:
         description: "What to measure, in order: main, or a preview's name. There and back again is fairest, as the Mac's own speed drifts."
         default: main project-thread-10h4ib project-thread-10h4ib main
+      look:
+        description: "Instead of measuring: open the last of those versions at these places in Safari's engine and say what is there (lng,lat,zoom, apart by spaces)."
+        default: ""
       mac:
         type: choice
-        options: [macos-26, macos-15]
+        options: [macos-26, macos-15, ubuntu-latest]
         default: macos-26
 
 permissions:
@@ -31,8 +34,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install webkit
+      - run: npx playwright install --with-deps webkit
+      - name: Look
+        if: inputs.look != ''
+        env:
+          VERSIONS: ${{ inputs.versions }}
+          LOOK: ${{ inputs.look }}
+        run: |
+          v="${VERSIONS##* }"
+          if [ "$v" = main ]; then p=/Tempest/; else p="/Tempest/preview/$v/"; fi
+          node tools/mac-speed/look.mjs --path="$p" $(for at in $LOOK; do printf -- '--at=%s ' "$at"; done)
       - name: Speed test
+        if: inputs.look == ''
         env:
           VERSIONS: ${{ inputs.versions }}
         run: |

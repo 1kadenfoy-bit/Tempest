@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 import { appManifest } from './tools/vite-plugin-app-manifest.ts';
 import { contentPolicy } from './tools/vite-plugin-content-policy.ts';
 import { contourCacheFix } from './tools/vite-plugin-contour-fix.ts';
+import { hazeFix } from './tools/vite-plugin-haze-fix.ts';
 
 // Cross-origin isolation lets the starter weather library share decoded data with
 // its workers (SharedArrayBuffer). The same headers are sent by the preview host
@@ -37,7 +38,7 @@ export default defineConfig({
   },
   // GitHub Pages serves the app under /Tempest/; local runs use the root.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [appManifest(), contentPolicy(), contourCacheFix()],
+  plugins: [appManifest(), contentPolicy(), contourCacheFix(), hazeFix()],
   server: { headers: isolation, ...reach },
   preview: { headers: isolation, host: reach.host, port: 4173, strictPort: true },
   build: {
@@ -54,8 +55,8 @@ export default defineConfig({
     },
   },
   worker: { format: 'es' },
-  // maplibre-contour is left out so the cache fix above applies on the dev server too (pre-bundled files skip the app's plugins).
-  optimizeDeps: { exclude: ['@openmeteo/weather-map-layer', 'maplibre-contour'] },
+  // maplibre-contour and maplibre-gl are left out so the two fixes above apply on the dev server too (pre-bundled files skip the app's plugins).
+  optimizeDeps: { exclude: ['@openmeteo/weather-map-layer', 'maplibre-contour', 'maplibre-gl'] },
   test: {
     include: ['{core,adapters,layers,render,app,tools}/**/*.test.ts'],
     environment: 'node',

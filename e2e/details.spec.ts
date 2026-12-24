@@ -31,7 +31,8 @@ test('temperature details: the standard cards in order, and settings remembered'
   await expect(page.locator('#hero-unit')).toHaveText('°C');
   await expect(page.locator('#hero-chip')).toContainText('Feels like');
   const titles = await d.locator('.card-title').allTextContents();
-  expect(titles.slice(0, 2)).toEqual(['FEELS LIKE', 'HEIGHT × TIME']);
+  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+  expect(titles.slice(0, 2)).toEqual(['Feels like', 'Height × time']);
   // Kaden, Dec 20 2026 (Weather rule 10): the sum gained Sky, and a feels-like model picker beside its title.
   await expect(d.locator('.card-sum .sum-label')).toHaveText(['Feels like', 'Air', 'Wind', 'Humidity', 'Sky']);
   await expect(d.locator('.card-sum .sum-picker')).toHaveText('Simple');
@@ -47,14 +48,15 @@ test('temperature details: the standard cards in order, and settings remembered'
   // How it's calculated (Kaden, Dec 13 2026): the layer's equations, each term named.
   await page.click('#method-open');
   const how = page.getByRole('dialog', { name: 'How it’s calculated' });
-  await expect(how.locator('.method-part .group-title').first()).toHaveText('TEMPERATURE ON THE MAP AND AT THE PIN');
+  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+  await expect(how.locator('.method-part .group-title').first()).toHaveText('Temperature on the map and at the pin');
   // Kaden, Dec 15 2026 (Round 9): the equations are typeset (KaTeX), and every page lists its sources.
   await expect(how.locator('.method-eq').first().locator('.katex')).toHaveCount(1);
   await expect(how.locator('.method-eq').first().locator('.katex-html')).toContainText(/T=T/);
   await expect(how.locator('.method-terms dt').first().locator('.katex-html')).toHaveText('T');
   await expect(how.locator('.method-sources li').first()).toBeVisible();
   // Kaden, Dec 20 2026 (Weather rule 10): the wind chill part is now the Simple model's, among four.
-  await expect(how).toContainText('Feels-like, Simple model: wind chill'.toUpperCase());
+  await expect(how).toContainText('Feels-like, Simple model: wind chill');
   await expect(how).toContainText('HSDA');
   await page.screenshot({ path: 'test-results/screens/temperature-method.png' });
   await how.getByRole('button', { name: 'Close' }).click();
@@ -93,7 +95,8 @@ test('precipitation details: totals by elevation, snow ratio and type shown', as
   // Round 5 card (Kaden, Dec 15 2026): the headline, NOW and the totals table became the big number
   // with its type chip (card down) and three rows of bars by height, each with its total.
   await expect(page.locator('#hero-chip')).toContainText(/^(Dry|Rain|Snow|Mixed)$/);
-  await expect(d.locator('.card-title').first()).toHaveText('BY HEIGHT × TIME');
+  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+  await expect(d.locator('.card-title').first()).toHaveText('By height × time');
   // Kaden, Dec 15 2026 (Round 7): the top row reads "Peak", not "Alpine".
   await expect(d.locator('.hb-name')).toHaveText([/^Peak · /, /^Mid · /, /^Base · /]);
   await expect(d.locator('.details-footer')).toContainText('Snow ratio Kuchera');

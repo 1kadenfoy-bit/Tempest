@@ -9,7 +9,7 @@
 // The night is one small picture of the whole flat world (app/map/solar.ts,
 // `nightGrid`), drawn by MapLibre, which bends it around the globe. It has the
 // night wash's colour and strength, and sits where the wash sits: under the
-// weather fills, so data colours are never darkened, and over the grey map
+// weather fills, so data colours are never darkened, and over the plain map
 // (rule 26). It is worked out again only when the time moves by a minute or the
 // theme changes, never while the map is at rest.
 import type { Map as MapLibreMap } from 'maplibre-gl';

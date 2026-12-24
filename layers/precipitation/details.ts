@@ -15,9 +15,9 @@ const H = 3_600_000;
 
 /** The settings, labelled in the units chosen in app settings (read when the panel opens). */
 export const settings = (): Setting[] => [
-  { key: 'type', title: 'TYPE SHOWN', kind: 'segmented', options: [{ value: 'all', label: 'All' }, { value: 'rain', label: 'Rain only' }, { value: 'snow', label: 'Snow only' }], default: 'all' },
+  { key: 'type', title: 'Type shown', kind: 'segmented', options: [{ value: 'all', label: 'All' }, { value: 'rain', label: 'Rain only' }, { value: 'snow', label: 'Snow only' }], default: 'all' },
   // HRDPS has no snow ratio of its own; Open-Meteo converts at a fixed 7:1.
-  { key: 'ratio', title: 'SNOW RATIO', kind: 'segmented', options: [{ value: '7:1', label: '7:1' }, { value: 'kuchera', label: 'Kuchera' }, { value: '10:1', label: '10:1' }], default: 'kuchera' },
+  { key: 'ratio', title: 'Snow ratio', kind: 'segmented', options: [{ value: '7:1', label: '7:1' }, { value: 'kuchera', label: 'Kuchera' }, { value: '10:1', label: '10:1' }], default: 'kuchera' },
   // HRDPS's files carry no snow line of its own, so there is no "Model" choice.
 ];
 export const settingsNote = (): string => `Nothing is drawn under ${formatRate(PRECIP_CUTOFF)}. The snow line is where the wet-bulb temperature falls to ${formatTempOneDecimal(SNOW_WET_BULB)}.`;
@@ -86,7 +86,7 @@ function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
     if (tot.snowCm >= 0.5) parts.push(`${formatCmNumber(tot.snowCm)} ${unitLabel('snow')}`);
     return { label: band === 'Alpine' ? 'Peak' : band, sub: formatElevation(z), pin: band === youBand, total: parts.join(' · ') || `0 ${unitLabel('rain')}`, bars };
   });
-  return { kind: 'height-bars', title: 'BY HEIGHT × TIME', meta: 'total from now', times: bins.map((b) => b.start), binHours, cursor: ctx.cursor, rows };
+  return { kind: 'height-bars', title: 'By height × time', meta: 'total from now', times: bins.map((b) => b.start), binHours, cursor: ctx.cursor, rows };
 }
 
 export function precipDetails(ctx: DetailContext): Card[] {

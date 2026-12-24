@@ -18,7 +18,7 @@ import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView, type PinValues as TempPinValues } from './details';
 import { method, sources } from './method';
 import { stepAt, tempAt, type RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import { spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 
 export { temperatureRenderStyle } from './fill';
@@ -294,7 +294,7 @@ function legend(doc: Document): HTMLElement {
   const [min, max] = TEMP_RANGE;
   for (const v of [-20, -10, 0, 10, 20]) {
     const t = doc.createElement('span');
-    t.style.left = `${((v - min) / (max - min)) * 100}%`;
+    t.style.setProperty('--at', `${((v - min) / (max - min)) * 100}%`);
     t.textContent = v === 20 ? formatTemp(v) : formatTempNumber(v);
     ticks.append(t);
   }
@@ -316,18 +316,17 @@ function weekDay(pin: PinData, dayStart: Date, dayEnd: Date): string | null {
 function along(pin: PinData, route: RouteInUse): AlongChart | null {
   const s = pin.series;
   if (!s) return null;
-  const bars = stretches(route).map((x) => {
+  const all = stretches(route).map((x) => {
     const v = spread(x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? NaN : tempAt(s, i, p.e); }));
-    return { from: x.from, to: x.to, lo: v.lo, hi: v.hi, avg: v.avg, label: Number.isFinite(v.avg) ? formatDegrees(v.avg, false) : '', colorLo: Number.isFinite(v.lo) ? color(v.lo) : '', colorHi: Number.isFinite(v.hi) ? color(v.hi) : '' };
+    return { from: x.from, to: x.to, lo: v.lo, hi: v.hi, label: Number.isFinite(v.avg) ? formatDegrees(v.avg, false) : '', color: Number.isFinite(v.avg) ? color(v.avg) : undefined };
   });
-  const all = bars.filter((b) => Number.isFinite(b.lo));
-  if (!all.length) return null;
-  const lo = Math.min(...all.map((b) => b.lo)), hi = Math.max(...all.map((b) => b.hi));
-  const pad = Math.max(2, (6 - (hi - lo)) / 2);
+  const bars = all.filter((b) => Number.isFinite(b.lo));
+  if (!bars.length) return null;
+  const lo = Math.min(...bars.map((b) => b.lo)), hi = Math.max(...bars.map((b) => b.hi));
   return {
     value: `${formatDegrees(lo, false)} to ${formatDegrees(hi, false)}`,
-    bars, min: Math.min(lo - pad, -1), max: Math.max(hi + pad, 1), guide: 0,
-    caption: `Each bar: ${ALONG_BIN_M} m of the route, coldest to warmest spot when you are there · white tick = average`,
+    bars,
+    caption: 'The temperature when you are there',
   };
 }
 
@@ -340,6 +339,7 @@ export const temperature: LayerSlots = {
   saveNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...SURFACE],
   chartLabel: 'Temperature at the pin across the window, with feels-like. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [temperatureGradient()], low: formatDegrees(TEMP_RANGE[0], false), high: formatTemp(TEMP_RANGE[1]) }),
   readout(pin, i, settings) {
     const v = pinValues(pin, settings);
     if (!v) return { value: '…' };
@@ -349,10 +349,13 @@ export const temperature: LayerSlots = {
     const fl = v.freezing[i];
     return {
       value: formatTemp(t),
+      short: formatDegrees(t, false),
       note: Number.isFinite(f) ? `feels ${formatTempNumber(f)}` : undefined,
       extra: fl !== null && fl !== undefined ? `${formatTemp(0)} at ${formatElevation(Math.max(0, Math.round(fl / 10) * 10))}` : undefined,
+      color: color(t),
     };
   },
+  tag: (t) => ({ text: formatDegrees(t, false), color: color(t) }),
   summary,
   drawChart,
   bars,

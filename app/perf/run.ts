@@ -217,7 +217,7 @@ export class Runner {
       clockStepMs: clockStep(),
       setup: {
         layer: S.active.id,
-        terrain3d: S.prefs.terrain3d,
+        terrain3d: S.threeD.on(),
         buildings3d: S.prefs.buildings3d,
         hillshade: S.prefs.hillshade,
         contours: S.prefs.contours,

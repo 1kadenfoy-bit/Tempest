@@ -56,13 +56,14 @@ export function terrainTemperatures(s: PointSeries, elevation: number): number[]
   });
 }
 
-/** Freezing level for each step, or null where the profile has no crossing. */
-export function freezingLevels(s: PointSeries): (number | null)[] {
-  return s.times.map((_, i) => {
-    const p = profileAt(s.values, i);
-    return isComplete(p) ? freezingLevel(p) : null;
-  });
+/** Freezing level at step i, or null where the profile is missing or has no crossing. */
+export function freezingAt(s: PointSeries, i: number): number | null {
+  const p = profileAt(s.values, i);
+  return isComplete(p) ? freezingLevel(p) : null;
 }
+
+/** Freezing level for each step, or null where the profile has no crossing. */
+export const freezingLevels = (s: PointSeries): (number | null)[] => s.times.map((_, i) => freezingAt(s, i));
 
 /** The profile with humidity at step i, or null when humidity is missing. */
 export function moistProfileAt(values: PointSeries['values'], i: number): MoistProfile | null {

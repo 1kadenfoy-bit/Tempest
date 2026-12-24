@@ -12,8 +12,9 @@
 // A tap on a lift shows its length, climb and top; a tap on a resort's name
 // its lifts, heights and what the colours mean.
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen } from './on-screen';
 import {
-  EXPERT_STRIPE, GRADES, LIFT_COLOUR, RUN_COLOURS, SKI_EDGE, SNOW_COLOUR, cellsFor, liftKind, towers, unpackLine,
+  EXPERT_STRIPE, GRADES, LIFT_COLOUR, RUN_COLOURS, SKI_EDGE, SNOW_COLOUR, cellsFor, liftKind, oneName, towers, unpackLine,
   type AreaRow, type Lngs, type LiftRow, type SkiCell, type SkiIndex,
 } from '../../core/ski/ski';
 import { bboxOfRings } from '../../core/avalanche/ates';
@@ -23,7 +24,6 @@ import { savedOnlyActive } from '../data/connection';
 import { openPanel } from '../shell/panel';
 import { anchorAt } from '../avalanche/dom';
 import { el } from '../shell/dom';
-import { icons } from '../shell/icons';
 import { L } from './layer-ids';
 import { mapSettings } from './map-settings';
 import { setClearing } from './clearing';
@@ -31,6 +31,8 @@ import { setClearing } from './clearing';
 /** Resorts are read and drawn from here. */
 const FETCH_ZOOM = 8.5;
 const RUN_ZOOM = 9.5;
+/** Closer than this the lifts are named, not the resort. */
+const NAMES_UNTIL = 13;
 /** Squares held in memory. */
 const MAX_HELD = 12;
 const FRESH_MS = 30 * 24 * 3_600_000;
@@ -46,7 +48,8 @@ interface Held { features: Feature[]; areas: Area[]; lifts: { row: LiftRow; line
 
 const only = (k: Props['k']): FilterSpecification => ['==', ['get', 'k'], k];
 
-export function setupSki(map: MapLibreMap) {
+/** `changed`: other resorts are named on the map, or none are. */
+export function setupSki(map: MapLibreMap, changed: () => void) {
   let index: Set<string> | null = null;
   let indexAsked: Promise<void> | null = null;
   const held = new Map<string, Held>();
@@ -77,22 +80,24 @@ export function setupSki(map: MapLibreMap) {
   function unpack(cell: SkiCell): Held {
     const features: Feature[] = [];
     const put = (properties: Props, geometry: GeoJSON.Geometry, id?: number) => features.push({ type: 'Feature', properties, geometry, ...(id ? { id } : {}) });
-    const areas = cell.areas.map((row) => {
+    const areas = cell.areas.map((r): Area => {
+      const row: AreaRow = [...r];
+      row[0] = oneName(row[0]);
       const rings = row[6].map(unpackLine);
       put({ k: 'snow' }, { type: 'MultiPolygon', coordinates: rings.map((r) => [r]) });
       return { row, rings, box: bboxOfRings([rings]) as Area['box'] };
     });
-    for (const [name, grade, surface, ...lines] of cell.runs) {
+    for (const [names, grade, surface, ...lines] of cell.runs) {
+      const name = oneName(names);
       if (surface) put({ k: 'surface', n: name, g: grade }, { type: 'Polygon', coordinates: lines.map(unpackLine) });
       else for (const l of lines) put({ k: 'run', n: name, g: grade }, { type: 'LineString', coordinates: unpackLine(l) });
     }
     const from = nextId;
-    const lifts = cell.lifts.map((row) => ({ row, line: unpackLine(row[6]) }));
+    const lifts = cell.lifts.map((r) => { const row: LiftRow = [...r]; row[0] = oneName(row[0]); return { row, line: unpackLine(row[6]) }; });
     nextId += lifts.length;
-    // The map takes the first of a lift's names; the panel gives them all.
     lifts.forEach(({ row, line }, j) => {
       const id = from + j;
-      put({ k: 'lift', n: row[0].split(',')[0]!, i: id }, { type: 'LineString', coordinates: line }, id);
+      put({ k: 'lift', n: row[0], i: id }, { type: 'LineString', coordinates: line }, id);
       if (row[1] !== 'magic_carpet' && row[1] !== 'rope_tow') put({ k: 'tower', i: id }, { type: 'MultiLineString', coordinates: towers(line) });
       put({ k: 'station', i: id }, { type: 'MultiPoint', coordinates: [line[0]!, line.at(-1)!] });
     });
@@ -118,7 +123,7 @@ export function setupSki(map: MapLibreMap) {
 
   function wanted(): string[] {
     if (!index || map.getZoom() < FETCH_ZOOM) return [];
-    const b = map.getBounds();
+    const b = onScreen(map);
     return cellsFor([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).filter((c) => index!.has(c)).slice(0, MAX_HELD);
   }
 
@@ -153,6 +158,7 @@ export function setupSki(map: MapLibreMap) {
       cleared = key;
       setClearing(areas.flatMap((a) => a.rings));
       map.refreshTiles('protomaps');
+      changed();
     }
     const c = map.getCenter();
     const inside = map.getZoom() >= 11 && areas.some(({ box }) => c.lng > box[0] && c.lng < box[2] && c.lat > box[1] && c.lat < box[3]);
@@ -207,7 +213,7 @@ export function setupSki(map: MapLibreMap) {
       paint: { 'text-color': SKI_EDGE },
     });
     map.addLayer({
-      ...src, id: 'ski-names', type: 'symbol', minzoom: FETCH_ZOOM, maxzoom: 13, filter: only('name'),
+      ...src, id: 'ski-names', type: 'symbol', minzoom: FETCH_ZOOM, maxzoom: NAMES_UNTIL, filter: only('name'),
       layout: { ...hidden, 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': 13, 'text-max-width': 8, 'symbol-sort-key': ['get', 'g'] },
       paint: { 'text-color': RUN_COLOURS.advanced, 'text-halo-color': SKI_EDGE, 'text-halo-width': 2 },
     });
@@ -270,7 +276,7 @@ export function setupSki(map: MapLibreMap) {
     item('Easy', RUN_COLOURS.easy); item('Intermediate', RUN_COLOURS.intermediate); item('Advanced', RUN_COLOURS.advanced);
     item('Expert', RUN_COLOURS.expert, true); item('Not graded', RUN_COLOURS.unknown); item('Lift', LIFT_COLOUR);
     const g = el('div', 'group');
-    g.append(el('span', 'group-title', 'RUNS AND LIFTS'), box);
+    g.append(el('span', 'group-title', 'Runs and lifts'), box);
     return g;
   }
 
@@ -288,7 +294,7 @@ export function setupSki(map: MapLibreMap) {
       body.append(facts([['Length', formatDistance(length / 1000)], ['Climb', lo === null || hi === null ? '–' : formatElevation(hi - lo)], ['Top', hi === null ? '–' : formatElevation(hi)]]), note());
       const origin = anchorAt(r.left + point.x, r.top + point.y);
       pick(id);
-      openPanel({ origin, icon: icons.mapSki, title: name || liftKind(type), caption: [name ? liftKind(type) : 'Lift', area].filter(Boolean).join(' · '), body, onClose: () => { origin.remove(); if (picked === id) pick(null); } });
+      openPanel({ origin, title: name || liftKind(type), caption: [name ? liftKind(type) : 'Lift', area].filter(Boolean).join(' · '), body, onClose: () => { origin.remove(); if (picked === id) pick(null); } });
       document.body.dataset.skiPanel = 'lift';
       return true;
     }
@@ -299,10 +305,17 @@ export function setupSki(map: MapLibreMap) {
     const body = el('div', 'panel-groups ski-panel');
     body.append(facts([['Lifts', String(lifts)], ['Bottom to top', heights(lo, hi)]]), key(), note());
     const origin = anchorAt(r.left + point.x, r.top + point.y);
-    openPanel({ origin, icon: icons.mapSki, title: name, caption: 'Ski resort', body, onClose: () => origin.remove() });
+    openPanel({ origin, title: name, caption: 'Ski resort', body, onClose: () => origin.remove() });
     document.body.dataset.skiPanel = 'resort';
     return true;
   }
 
-  return { addLayers, tapped };
+  /** The resorts' names on the map at this zoom, and where they stand. */
+  function names(): { name: string; lng: number; lat: number }[] {
+    const zoom = map.getZoom();
+    if (!on() || zoom < FETCH_ZOOM || zoom >= NAMES_UNTIL) return [];
+    return [...held.values()].flatMap((h) => h.areas).filter((a) => a.row[0]).map(({ row }) => ({ name: row[0], lng: row[1], lat: row[2] }));
+  }
+
+  return { addLayers, tapped, names };
 }

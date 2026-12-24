@@ -16,63 +16,73 @@
   <body>
     <div id="map" aria-label="Map"></div>
 
-    <header class="topbar" aria-label="Layer and model">
-      <button class="alert-badge" id="alert-badge" hidden aria-haspopup="dialog" aria-expanded="false" aria-label="Notification Centre"><span class="alert-bell" data-icon="bell"></span><span class="alert-icon"></span><span class="alert-count"></span></button>
+    <header class="topbar" aria-label="Layer">
+      <button class="thumb alert-badge" id="alert-badge" aria-haspopup="dialog" aria-expanded="false" aria-label="Notification Centre"><span class="alert-bell" data-icon="bell"></span><span class="alert-icon"></span><span class="alert-count"></span></button>
       <div class="topbar-main">
         <button class="layer-title" id="layer-button" aria-haspopup="dialog" aria-expanded="false">
-          <span class="layer-name-row"><span class="layer-name" id="layer-name">Precipitation</span><span class="layer-chevron" data-icon="chevron"></span></span>
-          <span class="run-age" id="run-age">Finding the latest run…</span>
+          <span class="layer-disc" id="layer-disc" aria-hidden="true"></span>
+          <span class="layer-words"><span class="layer-name-line"><span class="layer-name" id="layer-name">Precipitation</span><span class="layer-chevron" data-icon="chevron" aria-hidden="true"></span></span><span class="run-age" id="run-age">Finding the latest run…</span></span>
         </button>
-        <button class="model-pill" id="model-pill" aria-haspopup="dialog" aria-expanded="false" aria-label="Model"><span id="model-pill-label">HRDPS</span><span class="model-chevron" data-icon="chevron"></span></button>
       </div>
-      <button class="settings-button" id="settings-button" aria-haspopup="dialog" aria-expanded="false" aria-label="App settings" data-icon="gearLarge"></button>
+      <button class="topbar-main find-pill" id="find-button" aria-haspopup="dialog" aria-label="Filter the hikes">
+        <span class="layer-words"><span class="layer-name" id="find-title">All hikes</span><span class="run-age route-count-text" id="find-count" role="status"></span></span>
+        <span class="layer-stack" data-icon="options" aria-hidden="true"></span>
+      </button>
+      <button class="thumb" id="search-button" data-panel-anchor="top" aria-haspopup="dialog" aria-expanded="false" aria-label="Search for a place"></button>
+      <button class="thumb" id="find-view"></button>
+      <button class="thumb" id="trip-back" aria-label="Close the route" data-icon="back"></button>
+      <span class="trip-title" id="trip-title" aria-hidden="true"></span>
     </header>
+    <div class="under-pill">
+      <div class="trip-chip" id="trip-chip" hidden></div>
+    </div>
 
     <div class="thumbs">
-      <button class="thumb" id="search-button" data-panel-anchor="top" aria-haspopup="dialog" aria-expanded="false" aria-label="Search for a place"></button>
-      <button class="thumb" id="locate" aria-label="Go to my location" data-icon="locate"></button>
-      <button class="thumb" id="map-layers" data-panel-anchor="bottom" aria-label="Map layers" data-icon="layers" aria-haspopup="dialog" aria-expanded="false"></button>
+      <button class="thumb" id="map-layers" data-panel-anchor="bottom" aria-label="Map options" data-icon="options" aria-haspopup="dialog" aria-expanded="false"></button>
     </div>
 
     <section class="sheet" id="sheet" aria-label="Details for the pin" data-state="collapsed">
+      <div class="sheet-page"></div>
       <button class="sheet-handle" id="sheet-handle" aria-label="Pull up for details"><span></span></button>
-      <div class="sheet-scroll" id="sheet-scroll">
+      <div class="sheet-scroll" id="sheet-scroll"><div class="sheet-content">
         <div class="sheet-scrubber">
           <div class="layer-card" id="layer-card"></div>
           <div class="time-row">
-            <div class="time-col">
-              <span class="time-line"><span class="time" id="cursor-time"></span><span class="time-note" id="cursor-note"></span></span>
-            </div>
+            <div class="bin-picker segmented" id="bin-picker" role="group" aria-label="Bar size"></div>
+            <button class="model-pill" id="model-pill" aria-haspopup="dialog" aria-expanded="false" aria-label="Source"><span id="model-pill-label">Auto</span><span class="model-chevron" data-icon="chevron"></span></button>
             <div class="time-controls">
               <button class="pill-button" id="now-button">Now</button>
               <button class="round-button" id="play-button" aria-label="Play through time" data-icon="play"></button>
             </div>
           </div>
-          <div class="place-row">
-            <button class="place" id="place-line" aria-label="Centre the map on the pin"><span data-icon="pin-small"></span><span id="place-text">Finding your location…</span></button>
-            <div class="bin-picker segmented" id="bin-picker" role="group" aria-label="Bar size"></div>
-          </div>
           <div class="window-row">
+            <button class="place" id="place-line" aria-label="Centre the map on the pin">
+              <span class="place-text" id="place-text"><span class="place-name">Finding your location…</span></span>
+              <span class="time-line"><span class="time" id="cursor-time"></span><span class="time-note" id="cursor-note"></span></span>
+            </button>
             <div class="hero" id="hero" data-empty="true">
               <span class="hero-number"><span class="hero-value" id="hero-value"></span><span class="hero-unit" id="hero-unit"></span></span>
               <span class="hero-chip" id="hero-chip" hidden><span class="hero-chip-dot" id="hero-chip-dot"></span><span id="hero-chip-text"></span></span>
             </div>
-            <div class="facts" id="facts"></div>
             <div class="hero-mountain" id="hero-mountain" aria-hidden="true"></div>
-            <div class="hero-trio" id="hero-trio"></div>
-            <div class="window-summary" id="window-summary">
-              <div class="summary-half"><span class="summary-main" id="summary-before"></span><span class="summary-sub" id="summary-before-label"></span></div>
-              <div class="summary-half"><span class="summary-main" id="summary-after"></span><span class="summary-sub" id="summary-after-label"></span></div>
-            </div>
+          </div>
+          <div class="hero-trio" id="hero-trio"></div>
+          <div class="facts" id="facts"></div>
+          <button class="scale-strip" id="scale-strip" aria-label="What the colours mean" aria-expanded="false" aria-controls="map-legend"></button>
+          <div class="map-legend" id="map-legend" hidden><div class="legend-row" id="legend-row"></div></div>
+          <div class="window-summary" id="window-summary">
+            <div class="summary-half"><span class="summary-main" id="summary-before"></span><span class="summary-sub" id="summary-before-label"></span></div>
+            <div class="summary-half"><span class="summary-main" id="summary-after"></span><span class="summary-sub" id="summary-after-label"></span></div>
           </div>
           <div class="card-peek" id="card-peek" hidden></div>
           <div class="chart-block" id="chart-block">
             <div class="chart" id="chart" aria-label="The layer’s chart across the window. Drag to move through time.">
               <div class="chart-past" id="chart-past"></div>
+              <div class="chart-needle"></div>
               <canvas id="chart-canvas"></canvas>
               <div class="chart-seams" id="chart-seams"></div>
               <div class="chart-now" id="chart-now"></div>
-              <div class="chart-needle"></div>
+              <div class="chart-dot"></div>
               <div class="chart-status" id="chart-status"></div>
             </div>
             <div class="chart-axis" id="chart-axis"></div>
@@ -93,9 +103,17 @@
         </div>
         <div class="layer-card-more" id="layer-card-more"></div>
         <div class="details"></div>
-        <div class="legend-row" id="legend-row"></div>
-      </div>
+      </div></div>
     </section>
+
+    <nav class="tabs" aria-label="Map, find a trip, your trips">
+      <div class="tab-bar">
+        <button class="tab" id="tab-map" aria-current="page">Map</button>
+        <button class="tab" id="tab-find">Find</button>
+        <button class="tab" id="tab-trips">Trips</button>
+      </div>
+      <button class="thumb" id="locate" aria-label="Go to my location" data-icon="locate"></button>
+    </nav>
 
     <script type="module" src="/app/main.ts"></script>
   </body>

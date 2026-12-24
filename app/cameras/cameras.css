@@ -8,18 +8,18 @@
   cursor: pointer;
 }
 .camera-badge {
-  box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%;
-  background: var(--surface); border: 1.5px solid var(--ink); color: var(--ink);
+  box-sizing: border-box; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--surface); box-shadow: var(--shadow-float); color: var(--ink);
   display: flex; align-items: center; justify-content: center;
 }
 .camera-badge svg { display: block; width: 16px; height: 16px; }
 .camera-marker:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; border-radius: 50%; }
 
 /* The camera panel */
-.camera-view { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.camera-view { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .camera-frame {
   position: relative; overflow: hidden; min-height: 180px;
-  border-radius: var(--radius-button-tile-row); background: var(--card);
+  border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-card);
   display: flex; align-items: center; justify-content: center;
 }
 .camera-frame a { display: block; width: 100%; }

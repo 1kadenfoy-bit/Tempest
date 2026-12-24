@@ -120,7 +120,6 @@ function open(button: HTMLButtonElement, opts: SearchOptions): void {
 
   openPanel({
     origin: button,
-    icon: glass(22),
     title: 'Search',
     caption: 'Choose a place to move the pin there',
     body,

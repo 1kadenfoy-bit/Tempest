@@ -1,9 +1,11 @@
 /* ── Avalanche layer (no v8 design): legend swatches, report pins, the
    forecast and report panels and the photo view. Built from the panel,
    group, row and note parts; colour only where it is the issuer's data. ── */
-.legend-danger { justify-content: flex-start; gap: 8px; }
+.legend-danger { justify-content: flex-start; gap: 9px; }
 .legend-danger .legend-item { gap: 4px; }
-.danger-swatch { width: 12px; height: 12px; border-radius: var(--radius-chip); box-shadow: 0 0 0 1px var(--stroke-strong); }
+.danger-levels { display: flex; border-radius: 6px; overflow: hidden; }
+.danger-levels span { width: 20px; height: 18px; text-align: center; font: 700 12px/18px var(--font-number); }
+.danger-swatch { flex: 0 0 auto; width: 13px; height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-data) 18%, transparent); }
 .danger-swatch[data-none='true'] { background: transparent; box-shadow: none; border: 1px dashed var(--ink-3); }
 
 /* Report pins: a neutral round mark inside a 44 px touch target. */
@@ -12,16 +14,16 @@
   display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .avy-report-dot {
-  width: 28px; height: 28px; border-radius: var(--radius-icon-button);
-  background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink);
+  width: 32px; height: 32px; border-radius: var(--radius-icon-button);
+  background: var(--surface); color: var(--ink);
   display: flex; align-items: center; justify-content: center;
-  box-shadow: var(--shadow-small);
+  box-shadow: var(--shadow-float);
 }
 .avy-anchor { position: fixed; width: 1px; height: 1px; pointer-events: none; }
 
-.avy-times { display: flex; flex-direction: column; gap: 2px; font: var(--type-caption); color: var(--ink-2); line-height: 17px; }
+.avy-times { display: flex; flex-direction: column; gap: 2px; font: var(--type-caption); color: var(--ink-3); line-height: 18px; }
 .avy-expired { color: var(--ink); font-weight: 600; }
-.avy-flag { margin: 0; padding: 8px 12px; border-radius: var(--radius-button-tile-row); background: var(--fill-control); font: var(--type-secondary); }
+.avy-flag { margin: 0; padding: 10px 14px; border-radius: var(--radius-button-tile-row); background: var(--fill-control); font: var(--type-secondary); }
 
 .avy-table { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; margin: 0 -3px; }
 .avy-table th { font: var(--type-micro); color: var(--ink-2); text-align: center; padding: 2px 0; }
@@ -34,17 +36,17 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px;
 }
 .avy-cell[data-light='true'] { box-shadow: inset 0 0 0 1px var(--stroke-strong); }
-.avy-cell-number { font: 600 16px var(--font-display); line-height: 18px; }
-.avy-cell-name { font: 500 11px var(--font-body); line-height: 13px; }
+.avy-cell-number { font: 700 18px var(--font-number); line-height: 20px; }
+.avy-cell-name { font: 600 11px var(--font-body); line-height: 13px; }
 
-.avy-text { font: var(--type-secondary); line-height: 19px; color: var(--ink); overflow-wrap: anywhere; }
+.avy-text { font: var(--type-secondary); line-height: 20px; color: var(--ink); overflow-wrap: anywhere; }
 .avy-text p { margin: 0 0 6px; }
 .avy-text p:last-child { margin-bottom: 0; }
 .avy-text ul, .avy-text ol, ul.avy-text { margin: 0; padding-left: 18px; }
 .avy-text a { color: var(--ink); text-underline-offset: 3px; }
 .avy-problems { display: flex; flex-direction: column; gap: 12px; }
-.avy-problem { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-button-tile-row); background: var(--fill-control); }
-.avy-problem-name { font: var(--type-body); font-weight: 600; }
+.avy-problem { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-card); }
+.avy-problem-name { font: var(--type-card-title); }
 .avy-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font: var(--type-caption); line-height: 17px; }
 .avy-facts dt { color: var(--ink-2); }
 .avy-facts dd { margin: 0; }
@@ -53,9 +55,9 @@
 .avy-link { flex-direction: row; justify-content: flex-start; align-items: center; }
 
 .avy-observations { margin: 0; font: var(--type-secondary); line-height: 19px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.avy-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.avy-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .avy-thumb {
-  aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius-chip); overflow: hidden;
+  aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius-button-tile-row); overflow: hidden;
   background: var(--fill-control); color: var(--ink-2); font: var(--type-micro);
 }
 .avy-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -65,31 +67,28 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   padding: calc(var(--safe-top) + 56px) var(--screen-edge) calc(var(--bottom-inset) + 16px);
 }
-.avy-photo-large { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: var(--radius-chip); }
+.avy-photo-large { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: var(--radius-button-tile-row); }
 .avy-photo-caption { font: var(--type-caption); color: var(--ink-2); }
 .avy-photo-close {
   position: absolute; top: calc(var(--safe-top) + 8px); right: var(--screen-edge);
   width: var(--touch-min); height: var(--touch-min); border-radius: var(--radius-icon-button);
-  background: var(--surface); color: var(--ink); border: 1px solid var(--stroke);
+  background: var(--fill-control); color: var(--ink);
   display: flex; align-items: center; justify-content: center;
 }
 
-
 /* Terrain complexity (ATES): the second legend line, the quick switch and the panels.
    Colour only on the swatches (the publisher's class colours). */
-.legend-row:has(.legend-ates) { height: auto; flex-direction: column; align-items: stretch; gap: 4px; }
 .legend-ates { justify-content: flex-start; gap: 10px; min-height: 20px; }
 .legend-ates .legend-item { gap: 4px; }
 .ates-status { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
-.ates-swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: var(--radius-chip); box-shadow: 0 0 0 1px var(--stroke-strong); }
-#ates-toggle[aria-pressed='true'] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.ates-swatch { flex: 0 0 auto; width: 13px; height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-data) 18%, transparent); }
 .ates-counts { display: flex; flex-direction: column; gap: 6px; font: var(--type-secondary); color: var(--ink); }
 .ates-count { display: flex; align-items: center; gap: 8px; }
 .ates-rating { display: flex; align-items: center; gap: 10px; font: var(--type-body); font-weight: 600; color: var(--ink); }
-.ates-rating .ates-swatch { width: 20px; height: 20px; }
+.ates-rating .ates-swatch { width: 20px; height: 20px; border-radius: 6px; }
 .ates-zoom { align-self: flex-start; }
 
 /* A fatal incident's details, in two columns as on Avalanche Canada's panel. */
 .avy-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0; }
-.avy-facts dt { font: var(--type-caption); color: var(--ink-2); }
-.avy-facts dd { margin: 2px 0 0; font: var(--type-secondary); color: var(--ink); }
+.avy-facts dt { font: var(--type-caption); color: var(--ink-3); }
+.avy-facts dd { margin: 1px 0 0; font: 600 14px var(--font-body); line-height: 19px; color: var(--ink); }

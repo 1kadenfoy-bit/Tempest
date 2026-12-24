@@ -1,6 +1,8 @@
 # Tempest: design spec (Template v8)
 
-This is the written form of the Template v8 design. Build the interface from this document and the screens in `design/v8/`. Where the two disagree, the screen wins for looks and this document wins for behaviour.
+This is the written form of the Template v8 design, which the app was first built from.
+
+> **Since Dec 23, 2026 the app has the always-3D mockup's scheme** (Kaden: "I want to make the current app have the same scheme"). Section 1 below describes it as built. The later sections are Template v8's and hold for behaviour and data (what a layer shows, how a value is worked out); where they place a part or give a size, a colour or a font, `design/tokens.json`, `docs/wishes/interface.md` (rules 1 to 9 and 63 to 69) and `docs/wishes/maps.md` (rules 1, 24, 46 to 48) win.
 
 - Screens: `design/v8/png/NN-Name.png` (what it looks like) and `design/v8/html/NN-Name.html` (the same board as static HTML; read exact sizes, colours and structure from its inline styles).
 - Tokens: `design/tokens.json`.
@@ -9,23 +11,26 @@ This is the written form of the Template v8 design. Build the interface from thi
 
 ## 1. The app in one screen
 
-The whole app is one full-screen map with a small fixed shell on top. There are no other pages. Reference: `01-Home`.
+One full-screen map, always in 3D, with everything else floating over it, 12 px from the edges. Three tabs share the place, the time and the open trip.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Map | Full screen | Topo base with hillshade. One condition layer fills it. Overlays sit on top. |
-| Top bar | 16 px from the sides, 8 px below the status bar, 56 px tall | Alert badge, layer name with model age under it, model button, search |
-| Pin and readout | On the map | Always present. One-line readout from the current layer |
-| Thumb buttons | Right edge, above the sheet, 56 px round | Locate-me, then map layers |
-| Bottom sheet | Bottom, 20 px top radius | Collapsed (Round 5, Dec 15 2026): time, place and bar size, big number with two facts, bars and their caption (Avalanche: the danger table). Pulled up: the layer's parts, the legend, one source line |
+| Map | Full screen | The mountains in their own colours, leaning towards the ridges. One weather layer is drawn over them on the Map tab |
+| Layer pill | Top, 8 px below the status bar, 56 px tall | The layer's name, the data's age and the next update. Tap: the Layers window, with alerts, notices and settings. Swipe sideways: the next layer |
+| Legend | Under the pill | The layer's scale |
+| Round buttons | Right edge, 56 px | Compass (while turned or leaning), zoom out to the region, the bell (only when there is something to tell); above the card: locate me and map options |
+| Height tag | Right edge | The pin's place higher or lower, on layers whose value depends on height |
+| Pin and peaks | On the map | The value on its own colour, then the name |
+| Card | Above the tab bar | Down: bar size, model, Now and Play, the place, the big number with two facts, the bars. Pulled up: the layer's parts, the legend, one source line, How it's calculated. It can be pushed down to its handle |
+| Tab bar | Bottom, with Search beside it | Map, Find (hikes near here), Trips (saved and completed hikes) |
 
-Design principles, from the Tokens board:
+Design principles:
 
 - **Colour is for data.** Controls stay neutral. Each layer brings its own continuous scale. Only avalanche danger stays stepped, in its official colours.
-- **Panels grow from their control.** Layer name, model button and map layers each grow into a rounded panel, up to full screen. Nothing slides in from the side.
+- **Windows grow from their control.** The layer pill, the model button and the map options each grow into a rounded window, up to full screen. Nothing slides in from the side.
 - **Shell and slots.** The shell is fixed. A layer fills only its slots: map fill, chart, legend, readout, details, settings.
 - **Gloves and cold hands.** 44 px minimum touch target, 56 px thumb buttons.
-- Dark theme is the default. A light theme exists in the tokens and is built later (milestone 9).
+- Light or dark follows the phone, until one is chosen in Settings.
 
 ## 2. Shell components
 
@@ -292,7 +297,7 @@ Each layer's settings open in a grow panel from the **Layer settings** button in
 
 All in `design/tokens.json`: interface colours for dark and light, type scale, spacing, radii, sizes, and the three data ramps with their stops.
 
-- Type: Space Grotesk for names and numbers that lead; Inter for the rest. Tabular numbers. 11 px is the floor.
+- Type: Archivo throughout, a little condensed for numbers and names that lead. Tabular numbers. 11 px is the floor.
 - Spacing: 4, 8, 12, 16, 20, 34. Screen edge 16. Gaps 8 between controls, 12 between groups. Bottom inset 34 (use the bottom safe area).
 - Radius: 3 chips, 8 chart and time track, 12 buttons, tiles and rows, 16 top bar, 20 sheet top, 24 grow panels, round icon buttons.
 - Data ramps are continuous, with lightness carrying the order. Add a ramp only when its layer is built.

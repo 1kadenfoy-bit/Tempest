@@ -23,7 +23,7 @@ import { latOf, lonOf, mercX, mercY as webMercY } from '../geo/mercator';
 /** The source shown at a spot, or null where no source of the layer reaches (or the one picked by hand does not). */
 export type Chooser = (lon: number, lat: number) => string | null;
 
-/** A mask value: no source here (the grey map shows). */
+/** A mask value: no source here (the plain map shows). */
 export const NONE = 255;
 
 // ---------------------------------------------------------------------------

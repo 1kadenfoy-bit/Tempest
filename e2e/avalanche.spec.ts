@@ -1,6 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page, reportDir } from './fixtures';
+import { expect, test, type BrowserContext, type Page, pickLayer, reportDir } from './fixtures';
 
 /** The time the page sees: the recorded set's moment, or now with WEATHER=live. */
 function pageNow(): number {
@@ -66,7 +66,7 @@ async function pickAvalanche(page: Page) {
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-pin', /pending|ready/, { timeout: 45_000 });
   await page.click('#layer-button');
-  const menu = page.getByRole('dialog', { name: 'Condition layer' });
+  const menu = page.getByRole('dialog', { name: 'Layers' });
   await menu.getByRole('button', { name: 'Avalanche' }).click();
   await expect(page.locator('#layer-name')).toHaveText('Avalanche');
   await expect(page.locator('body')).toHaveAttribute('data-avalanche-map', 'ready', { timeout: 30_000 });
@@ -98,9 +98,9 @@ test('avalanche: regions coloured as issued, region forecast, report with photos
   expect(await regionValue(page, -123.08, 49.6)).toBe(expected);
   await expect(page.locator('#legend-row')).toContainText('Early season');
   await expect(page.locator('#run-age')).toContainText(/^Issued /);
-  // The source button says Auto; its menu has Auto first, then Avalanche Canada
-  // (Auto in every source menu: Kaden's interface rule, Nov 21).
-  await expect(page.locator('#model-pill')).toHaveText('Auto');
+  // The source button names the source Auto uses (Kaden, Dec 24 2026: the card should say its source); its menu has
+  // Auto first, then Avalanche Canada (Auto in every source menu: Kaden's interface rule, Nov 21).
+  await expect(page.locator('#model-pill')).toHaveText('Avalanche Canada');
   await page.locator('#model-pill').click();
   const sources = page.getByRole('dialog', { name: 'Source' });
   await expect(sources.locator('.model-name')).toHaveText(['Auto', 'Avalanche Canada']);
@@ -195,7 +195,9 @@ test('avalanche: three rated days in the official colours, and the save panel ke
   await page.waitForTimeout(800);
   // Highest band today: Considerable.
   expect(await regionValue(page, -123.08, 49.6)).toBe('considerable');
-  await expect(page.locator('.readout-text')).toContainText('Considerable (3)');
+  // The pin names the rating; its number is in the card's danger table, checked below (Kaden,
+  // Dec 23 2026: the always-3D mockup's scheme).
+  await expect(page.locator('.pin-readout')).toContainText('Considerable');
   // The region's forecast fills the card, the danger table first (Kaden, Dec 15 2026: no window over the map).
   const box = (await page.locator('#map').boundingBox())!;
   const at = await page.evaluate(() => { const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap; return m.project([-123.3, 49.75]); });
@@ -372,7 +374,8 @@ test('avalanche: conditions reports, fatal incidents and a warning area, as on A
   const details = page.locator('.details');
   await expect(details.locator('.card-link').first()).toContainText('Special Public Avalanche Warning in effect here until');
   await expect(details.getByRole('link', { name: 'Read the warning ↗' })).toHaveAttribute('href', 'https://avalanche.ca/spaw');
-  await details.locator('.card-link').first().scrollIntoViewIfNeeded();
+  // The card is drawn again as each answer comes in (Dec 24 2026: twice within 20 ms), so the scroll takes the newest one.
+  await expect(() => details.locator('.card-link').first().scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass({ timeout: 15_000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/warning-card.png` });
 
@@ -408,14 +411,31 @@ test('avalanche: conditions reports, fatal incidents and a warning area, as on A
   await page.screenshot({ path: `${SHOTS}/fatal-incident.png` });
 });
 
+// Seen Dec 24, 2026: Avalanche straight to Radar left the danger colours and the report pins under the radar.
+test('avalanche: its colours and report pins leave the map when Radar is picked', async ({ page, context }) => {
+  await stub(context, true);
+  await pickAvalanche(page);
+  await expect(page.locator('body')).toHaveAttribute('data-avalanche-map', 'ready', { timeout: 45_000 });
+  await expect(page.locator('.avy-report-pin').first()).toBeAttached({ timeout: 30_000 });
+  const shown = () => page.evaluate(() => {
+    const m = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap;
+    return ['avy-fill', 'avy-casing', 'avy-line'].map((id) => m.getLayoutProperty(id, 'visibility') as string);
+  });
+  expect(await shown()).toEqual(['visible', 'visible', 'visible']);
+  await pickLayer(page, 'Radar');
+  await expect.poll(shown).toEqual(['none', 'none', 'none']);
+  await expect(page.locator('.avy-report-pin')).toHaveCount(0);
+});
+
 test('avalanche: light theme and 3D terrain', async ({ page, context }) => {
   await stub(context, true);
   await page.addInitScript(() => {
     if (sessionStorage.getItem('avy-seeded')) return;
     sessionStorage.setItem('avy-seeded', '1');
-    localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'avalanche', theme: 'light', terrain3d: true }));
+    localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'avalanche', theme: 'light' }));
   });
-  await page.goto('/?insets=47,34');
+  // `?3d` draws the ground in 3D on a machine without a graphics chip (Kaden, Dec 23 2026: the map is always in 3D).
+  await page.goto('/?insets=47,34&3d');
   await expect(page.locator('#layer-name')).toHaveText('Avalanche');
   await expect(page.locator('body')).toHaveAttribute('data-avalanche-map', 'ready', { timeout: 45_000 });
   await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-123.1, 49.5], zoom: 9.5, pitch: 55, bearing: 20 }));

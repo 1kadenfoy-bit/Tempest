@@ -70,8 +70,8 @@ export function parseTrails(file: TrailsFile): TrailEntry[] {
 /** The whole trip's length: out and back is twice the trail. */
 export const tripMetres = (t: TrailEntry): number => (t.shape === 'out-and-back' ? 2 * t.m : t.m);
 
-/** Skiing and paddling are not in the map's trail data, so only these can be told apart (Dec 12). */
-export type ActivityFilter = 'any' | 'hike' | 'camp';
+/** Where a hike goes, as far as the map's trail data tells: to a peak, to a lake, or past a campsite or hut to stay at. */
+export type ActivityFilter = 'any' | 'peak' | 'lake' | 'camp';
 
 /**
  * A from-to range for the length and climb filters (Kaden, Dec 13: two-sided
@@ -94,7 +94,7 @@ export function clampRange(a: number, b: number, s: Slider): Range {
 
 export const isAny = (r: Range): boolean => r[0] <= 0 && r[1] === Infinity;
 
-export const ACTIVITIES: [ActivityFilter, string][] = [['any', 'All activities'], ['hike', 'Hiking'], ['camp', 'Camping']];
+export const ACTIVITIES: [ActivityFilter, string][] = [['any', 'Anywhere'], ['peak', 'A peak'], ['lake', 'A lake'], ['camp', 'A camp']];
 
 /** Words to compare names by: lower case, accents and punctuation left out. */
 export const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -106,6 +106,13 @@ export function nameMatches(query: string, name: string): boolean {
   const have = fold(name).split(' ');
   return words.every((w) => have.some((h) => h.startsWith(w)));
 }
+
+/**
+ * City streets with a walking or cycling lane are in the map's data as trails. They are not offered as hikes
+ * (Kaden, Dec 24 2026: "cities need to be improved"); typing the name still finds one.
+ */
+const STREET = /\b(Street|Avenue|Boulevard|Bikeway|Bike Route|Viaduct|Highway|Mall|Crescent|Drive)$/;
+export const isStreet = (t: Pick<TrailEntry, 'name' | 'place'>): boolean => !t.place && STREET.test(t.name);
 
 /** How far the trail's nearest point is from a place, metres. */
 export function distanceTo(t: TrailEntry, p: LngLat): number {
@@ -137,10 +144,10 @@ export interface ListAsk {
 export function listTrails(all: readonly TrailEntry[], ask: ListAsk, max = 50): TrailEntry[] {
   const typed = fold(ask.query).length > 0;
   const kept = all.filter((t) => {
-    if (typed ? !nameMatches(ask.query, t.name) : !touches(t.bbox, ask.view)) return false;
+    if (typed ? !nameMatches(ask.query, t.name) : isStreet(t) || !touches(t.bbox, ask.view)) return false;
     const trip = tripMetres(t);
     if (trip < ask.length[0] || trip > ask.length[1]) return false;
-    if (ask.activity === 'camp' && !t.camp) return false;
+    if (ask.activity === 'camp' ? !t.camp && t.place !== 'hut' : ask.activity !== 'any' && t.place !== ask.activity) return false;
     if (!isAny(ask.gain)) {
       const up = ask.climbOf(t);
       if (up === undefined || up < ask.gain[0] || up > ask.gain[1]) return false;

@@ -63,12 +63,15 @@ uniform vec4 u_groundBox; // west, north, width, height, Web Mercator
 uniform vec3 u_cam, u_dirX, u_dirY, u_dir0;
 uniform bool u_sphere;   // the ray is in the globe's space (radius 1), not Web Mercator around u_centre
 uniform bool u_down;     // straight down rather than along the camera's line
+uniform bool u_raised;   // the ground is drawn in 3D
+uniform bool u_through;  // the picture is for the see-through look
 uniform vec2 u_centre;   // the map's middle, Web Mercator (rays on the flat map start from it)
 uniform float u_metres;  // metres per Web Mercator unit
 uniform float u_squeeze; // how much heights above ${TRUE_TO} m are squeezed
 uniform vec2 u_origin;   // where the pattern is fixed, degrees
 uniform float u_kmLon;   // kilometres in a degree of longitude there
 uniform float u_pxKm;    // kilometres one pixel covers
+uniform float u_seeKm;   // how far a look for the ground goes, kilometres
 uniform float u_shadow;
 uniform vec3 u_sun;
 
@@ -148,6 +151,34 @@ float cloudAt(vec2 ll, float h) {
   return mix(c * c, shaped, seen) * smoothstep(0.12, 0.3, c) * smoothstep(0.0, 0.05, u_box.z < 359.0 ? min(edge.x, edge.y) : 1.0);
 }
 
+/** Whether the clouds are known at a place: 1 well inside the volume, fading to 0 at its edge. */
+float knownAt(vec2 ll) {
+  if (u_box.z >= 359.0) return 1.0;
+  vec2 uv = (ll - u_box.xy) / u_box.zw;
+  uv.x -= 360.0 / u_box.z * floor((uv.x - 0.5) * u_box.z / 360.0 + 0.5);
+  vec2 edge = min(uv, 1.0 - uv);
+  return smoothstep(0.0, 0.15, min(edge.x, edge.y));
+}
+
+/**
+ * Where a look over the flat map's space meets the ground drawn in 3D, in lengths of dir; −1 in the sky. Steps grow
+ * with the distance; a look level with the camera or above it can still meet a mountain.
+ */
+float meetsGround(vec3 dir, float metresPerT) {
+  float most = u_seeKm * 1000.0 / metresPerT, before = 0.0;
+  for (int i = 1; i <= 56; i++) {
+    float t = most * pow(float(i) / 56.0, 2.5);
+    vec3 p = place(u_cam + dir * t);
+    if (p.z <= groundAt(p.xy)) {
+      float a = before, b = t;
+      for (int k = 0; k < 6; k++) { float m = 0.5 * (a + b); vec3 q = place(u_cam + dir * m); if (q.z <= groundAt(q.xy)) b = m; else a = m; }
+      return b;
+    }
+    before = t;
+  }
+  return -1.0;
+}
+
 /** How fast cloud hides what is behind it, per metre: thick low down, thin near the top. */
 float thickness(float h) { return mix(1.0 / 170.0, 1.0 / 6000.0, smoothstep(3500.0, 7500.0, h)); }
 
@@ -158,7 +189,10 @@ void main() {
   // Where the look enters the clouds' box and where it meets sea level.
   float tIn, tOut;
   bool ground = true;
-  if (u_sphere) {
+  float onGround = u_down && u_raised && !u_sphere ? meetsGround(dir, length(dir) * toMetres) : 0.0;
+  if (onGround < 0.0) discard;
+  if (onGround > 0.0) { tIn = 0.0; tOut = onGround; }
+  else if (u_sphere) {
     float a = dot(dir, dir), b = dot(u_cam, dir), k = dot(u_cam, u_cam);
     float outer = b * b - a * (k - (1.0 + roof) * (1.0 + roof));
     if (outer <= 0.0) discard;
@@ -181,7 +215,7 @@ void main() {
     if (!ground) discard;
     // The ground itself, not sea level, is what the pixel shows on 3D terrain.
     floorM = groundAt(last.xy);
-    if (!u_sphere) { last = place(u_cam + dir * ((floorM / u_metres - u_cam.z) / dir.z)); floorM = groundAt(last.xy); }
+    if (!u_sphere && onGround == 0.0) { last = place(u_cam + dir * ((floorM / u_metres - u_cam.z) / dir.z)); floorM = groundAt(last.xy); }
   }
   float metresPerT = length(dir) * toMetres;
   float before = 1.0;
@@ -236,6 +270,14 @@ void main() {
   }
   float alpha = 1.0 - T;
   outColor = vec4(light, alpha + dark * (1.0 - alpha));
+  if (u_through) {
+    // For the see-through look: how much cloud, whether it is known here, and whether its outline is worth drawing.
+    // Far off along the ground outlines crowd into streaks.
+    float known = knownAt(last.xy);
+    vec2 off = (last.xy - vec2(u_centre.x * 360.0 - 180.0, degrees(atan(sinh(PI * (1.0 - 2.0 * u_centre.y)))))) * vec2(u_kmLon, ${KM_PER_DEGREE});
+    float far = u_down && !u_sphere ? length(off) / (u_pxKm * 1000.0) : 0.0;
+    outColor = vec4(max(light.r, max(light.g, light.b)), known, known * (1.0 - smoothstep(1.5, 4.0, far)), 1.0);
+  }
 }`;
 
 /** Puts the picture on the map: as it is, or see-through with the clouds' edges drawn. */
@@ -247,8 +289,6 @@ uniform float u_solid;
 uniform float u_strength;
 in vec2 v_ndc;
 out vec4 outColor;
-// The pattern's own light, for telling cloud from shadow: both have alpha, only cloud has light.
-float cloud(vec4 c) { return max(c.r, max(c.g, c.b)); }
 void main() {
   vec2 uv = v_ndc * 0.5 + 0.5;
   vec4 c = (texture(u_picture, uv) * 2.0
@@ -256,17 +296,21 @@ void main() {
     + texture(u_picture, uv + vec2(0.0, u_texel.y)) + texture(u_picture, uv - vec2(0.0, u_texel.y))) / 6.0;
   if (u_solid > 0.5) { outColor = c * u_strength; return; }
   // The slope of the picture over a few points around, so the grain of the drawing is not taken for an edge.
+  // Where the picture ends (the sky, the edge of the clouds read) is no cloud's edge.
   vec2 slope = vec2(0.0);
+  float outline = 1.0;
   for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
     vec2 o = vec2(float(x), float(y));
-    slope += o * exp(-dot(o, o) / 3.0) * cloud(texture(u_picture, uv + o * u_texel * 1.7));
+    vec4 near = texture(u_picture, uv + o * u_texel * 1.7);
+    slope += o * exp(-dot(o, o) / 3.0) * near.r;
+    outline = min(outline, near.b);
   }
   float edge = smoothstep(0.22, 1.3, length(slope));
-  float a = cloud(c) * 0.2 + edge * 0.5;
+  float a = c.r * c.g * 0.2 + edge * outline * 0.5;
   outColor = vec4(vec3(a), a);
 }`;
 
-const MARCH_UNIFORMS = ['u_noise', 'u_volume', 'u_ground', 'u_box', 'u_groundBox', 'u_cam', 'u_dirX', 'u_dirY', 'u_dir0', 'u_sphere', 'u_down', 'u_centre', 'u_metres', 'u_squeeze', 'u_origin', 'u_kmLon', 'u_pxKm', 'u_shadow', 'u_sun'];
+const MARCH_UNIFORMS = ['u_noise', 'u_volume', 'u_ground', 'u_box', 'u_groundBox', 'u_cam', 'u_dirX', 'u_dirY', 'u_dir0', 'u_sphere', 'u_down', 'u_raised', 'u_through', 'u_seeKm', 'u_centre', 'u_metres', 'u_squeeze', 'u_origin', 'u_kmLon', 'u_pxKm', 'u_shadow', 'u_sun'];
 
 /**
  * The camera's place and the direction through each point of the screen, from
@@ -482,6 +526,10 @@ export class CloudVolumeLayer implements CustomLayerInterface {
     g.uniform3f(loc.u_dir0!, rays.dir0[0]!, rays.dir0[1]!, rays.dir0[2]!);
     g.uniform1i(loc.u_sphere!, sphere ? 1 : 0);
     g.uniform1i(loc.u_down!, down ? 1 : 0);
+    g.uniform1i(loc.u_raised!, terrain ? 1 : 0);
+    g.uniform1i(loc.u_through!, this.solid ? 0 : 1);
+    // Out to the far side of the clouds read, or of the country round them.
+    g.uniform1f(loc.u_seeKm!, Math.min(80, Math.max(15, Math.hypot((east - west) * KM_PER_DEGREE * Math.cos((c.lat * Math.PI) / 180), (north - south) * KM_PER_DEGREE))));
     g.uniform2f(loc.u_centre!, cx, cy);
     g.uniform1f(loc.u_metres!, metres);
     g.uniform1f(loc.u_squeeze!, down ? 1 : Math.min(1, Math.max(0.05, (0.8 * camM - TRUE_TO) / (TOP - TRUE_TO))));

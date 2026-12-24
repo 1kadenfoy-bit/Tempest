@@ -1,6 +1,14 @@
-// The bottom sheet has three positions: tucked away (only the handle shows,
-// so the map is clear), collapsed (the scrubber), and pulled up (details).
+// The card over the map has three positions: tucked away (only the handle shows,
+// so the map is clear), collapsed (standing at the bottom of the screen), and pulled up,
+// where it is the first card of a page (the always-3D mockup's look, Kaden, Dec 23 2026).
 // Drag between them, or tap the handle: tucked → collapsed → up → collapsed.
+//
+// A finger may start anywhere on the card, buttons and charts too: the way it
+// first moves decides (Kaden, Dec 24 2026: "scrolling up and down on the card
+// can be impossible"). Up and down moves the card, or scrolls the page once it
+// is up; sideways belongs to what is under the finger, and a chart that has
+// begun to move time keeps the finger however it drifts (Kaden, Nov 16). At the
+// top of the page, pulling down lowers the card.
 //
 // Positions are measured against the visible screen (innerHeight), not the
 // sheet's own box: on an installed iPhone app the box can reach below the
@@ -11,24 +19,41 @@ export type SheetState = 'tucked' | 'collapsed' | 'up';
 
 /** The map's view ends this far above the screen's bottom inset (px): the v8 card's height. */
 const MAP_BOTTOM = 286;
+/** The tucked card's handle, a strip along the bottom of the screen (px). */
+const TUCKED_HANDLE = 24;
+/** The buttons at the top of the screen reach this far down on a phone with a notch (px). */
+const TOP_BUTTONS = 119;
+/** A phone sends a tap this soon after the finger lifts, if it sends one (ms). */
+const AFTER_DRAG_MS = 100;
+/** A finger moves this far before its direction is believed (px). */
+const TREMBLE = 3;
 
 export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s: SheetState) => void) {
   const scroll = sheet.querySelector<HTMLElement>('.sheet-scroll')!;
   const scrubber = sheet.querySelector<HTMLElement>('.sheet-scrubber')!;
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;height:var(--bottom-inset)';
-  document.body.append(probe);
+  /** The positions the page shown has: a tab's own page may have only one. */
+  let allowed: readonly SheetState[] = ['tucked', 'collapsed', 'up'];
+  /** An element that measures a length from the style sheet. */
+  const probeOf = (length: string) => {
+    const p = document.createElement('div');
+    p.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;height:${length}`;
+    document.body.append(p);
+    return p;
+  };
+  const probe = probeOf('var(--bottom-inset)');
+  /** What the card adds under its last line to clear the phone's home bar. */
+  const foot = probeOf('var(--card-foot)');
   const root = document.documentElement;
 
   /** The visible part of the sheet in each lower position, in px. */
   const visibleHeights = () => {
-    const inset = probe.offsetHeight;
-    const handleH = handle.offsetHeight;
-    // Measured from the sheet's top (the sheet is the scrubber's offset parent): card down is the
-    // scrubber, the top of card up (Kaden's Round 5 board, Dec 15 2026).
-    const top = scrubber.offsetTop + scrubber.offsetHeight;
-    // v8 leaves 9 px of room under the legend (320 px tall at one line).
-    return { collapsed: Math.round(top + 9 + inset), tucked: Math.round(handleH + 8 + inset) };
+    // Measured from the sheet's top: card down is the scrubber, the top of card up
+    // (Kaden's Round 5 board, Dec 15 2026).
+    // A tall picture (the Summary's) waits for card up: card down ends above it.
+    const box = scrubber.getBoundingClientRect(), tall = scrubber.querySelector<HTMLElement>('[data-tall="true"]:not([hidden])');
+    const height = tall ? tall.getBoundingClientRect().top - box.top : scrubber.offsetHeight;
+    const top = box.top + scroll.scrollTop - sheet.getBoundingClientRect().top + height;
+    return { collapsed: Math.round(top + foot.offsetHeight), tucked: Math.round(TUCKED_HANDLE + foot.offsetHeight) };
   };
   // While a text field is being typed in, the phone's keyboard shrinks the visible area. The sheet
   // must leave that alone (Kaden, Nov 21): it keeps the height it had before the keyboard came up.
@@ -41,6 +66,7 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   /** How far down to move the sheet for a position, from the screen's real height. */
   const offsetFor = (s: SheetState) => {
     if (s === 'up') return 0;
+    if (!allowed.includes(s)) return offsetFor(allowed.includes('collapsed') ? 'collapsed' : 'up');
     const v = visibleHeights();
     const sheetTop = parseFloat(getComputedStyle(sheet).top) || 0;
     const screenH = screenHeight();
@@ -60,16 +86,17 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     root.style.setProperty('--sheet-collapsed-px', `${v.collapsed}px`);
     root.style.setProperty('--sheet-visible', `${state === 'tucked' ? v.tucked : v.collapsed}px`);
   };
-  const set = (s: SheetState) => {
+  const set = (to: SheetState) => {
+    const s = allowed.includes(to) ? to : allowed.at(-1)!;
     state = s;
     sheet.dataset.state = s;
     document.body.dataset.sheet = s;
     handle.setAttribute('aria-label', labels[s]);
     if (s !== 'up') scroll.scrollTop = 0;
+    listenAtTop();
     place();
     onChange(s);
   };
-  set('collapsed');
   addEventListener('resize', place);
   window.visualViewport?.addEventListener('resize', place);
   new ResizeObserver(place).observe(scrubber);
@@ -83,6 +110,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   let dragging = false;
   let moved = false;
   let pointerId = 0;
+  /** The finger is on the page, at its top: only a pull down moves the card, the rest scrolls. */
+  let pull = false;
 
   // The thumb buttons ride on the sheet's top edge while it is dragged, and fade out as it nears full height.
   const follow = (offset: number) => {
@@ -90,6 +119,7 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     const v = visibleHeights();
     const progress = Math.min(1, Math.max(0, (visible - v.collapsed) / Math.max(1, offsetFor('collapsed') - offsetFor('up'))));
     document.body.dataset.sheetDragging = 'true';
+    sheet.style.setProperty('--drag-rise', String(progress));
     root.style.setProperty('--sheet-visible', `${visible}px`);
     root.style.setProperty('--thumbs-fade', String(1 - Math.min(1, progress * 2.5)));
   };
@@ -98,12 +128,14 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     root.style.removeProperty('--thumbs-fade');
   };
   const onDown = (e: PointerEvent) => {
-    // When pulled up, only the handle drags; the details scroll.
-    if (state === 'up' && !handle.contains(e.target as Node)) return;
-    if ((e.target as HTMLElement).closest('button:not(.sheet-handle)')) return;
-    // A drag that starts on the chart or the week strip moves time, never the
-    // sheet, however the finger drifts (Kaden, Nov 16).
-    if ((e.target as HTMLElement).closest('.chart, .week')) return;
+    const target = e.target as HTMLElement;
+    // Each finger starts afresh: one whose lift never came (the page was drawn again under it) must not hold the next.
+    dragging = false;
+    // Typing and the week strip keep the finger.
+    if (target.closest('input, textarea, .week')) return;
+    pull = state === 'up' && !handle.contains(target);
+    // Pulled up, the page scrolls; at its top a pull down can lower the card.
+    if (pull && (scroll.scrollTop > 0 || allowed.length < 2)) return;
     dragging = true;
     moved = false;
     startY = lastY = e.clientY;
@@ -115,9 +147,10 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   const onMove = (e: PointerEvent) => {
     if (!dragging) return;
     const dy = e.clientY - startY;
-    if (!moved && Math.abs(dy) < 6) return;
+    // Sideways first: it stays with what is under the finger, however it drifts after.
+    if (!moved && Math.abs(dy) < 6) { if (Math.abs(e.clientX - startX) >= 6) dragging = false; return; }
     // Elsewhere on the sheet, only a clearly vertical drag moves it.
-    if (!moved && Math.abs(e.clientX - startX) > Math.abs(dy)) { dragging = false; return; }
+    if (!moved && (Math.abs(e.clientX - startX) > Math.abs(dy) || (pull && dy < 0))) { dragging = false; return; }
     if (!moved) {
       sheet.setPointerCapture(pointerId);
       // What the card shows below the fold is drawn now, so it is there as it slides into view.
@@ -138,16 +171,18 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     delete sheet.dataset.dragging;
     unfollow();
     if (!moved) { place(); return; }
+    // The tap that ends a drag is not a tap on what the finger started on.
+    window.setTimeout(() => { moved = false; }, AFTER_DRAG_MS);
     const o: Record<SheetState, number> = { up: 0, collapsed: offsetFor('collapsed'), tucked: offsetFor('tucked') };
     const offset = Math.min(o.tucked, Math.max(0, startOffset + (e.clientY - startY)));
-    const order: SheetState[] = ['up', 'collapsed', 'tucked'];
+    const order = (['up', 'collapsed', 'tucked'] as const).filter((s) => allowed.includes(s));
     let next: SheetState;
     if (Math.abs(velocity) > 0.5) {
       // A flick moves one position in its direction.
-      const from = order.indexOf(state);
-      next = order[Math.min(2, Math.max(0, from + (velocity > 0 ? 1 : -1)))]!;
+      const from = order.indexOf(state as (typeof order)[number]);
+      next = order[Math.min(order.length - 1, Math.max(0, from + (velocity > 0 ? 1 : -1)))]!;
     } else {
-      next = order.reduce((best, s) => (Math.abs(o[s] - offset) < Math.abs(o[best] - offset) ? s : best), 'up' as SheetState);
+      next = order.reduce<SheetState>((best, s) => (Math.abs(o[s] - offset) < Math.abs(o[best] - offset) ? s : best), order[0]!);
     }
     set(next);
   };
@@ -155,13 +190,45 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   sheet.addEventListener('pointermove', onMove);
   sheet.addEventListener('pointerup', onUp);
   sheet.addEventListener('pointercancel', onUp);
+  sheet.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // A pull down at the top of the page is the card's: the browser is told before it takes the finger to scroll.
+  // A finger's first tremble says nothing yet: refusing it would refuse the whole scroll that follows.
+  const refusePull = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (!dragging || !pull || !t || !e.cancelable) return;
+    const dy = t.clientY - startY;
+    if (moved || (dy >= TREMBLE && dy >= Math.abs(t.clientX - startX))) e.preventDefault();
+  };
+  // Listening for that makes the phone ask the app before every scroll, and a busy app answers late. So it
+  // listens only at the top of a page that can be lowered; anywhere else the phone scrolls by itself
+  // (Kaden, Dec 24 2026: "after my first scroll up and down on this page it's really hard to scroll again").
+  let asking = false;
+  const listenAtTop = () => {
+    const want = state === 'up' && allowed.length > 1 && scroll.scrollTop <= 0;
+    if (want === asking) return;
+    asking = want;
+    if (want) sheet.addEventListener('touchmove', refusePull, { passive: false });
+    else sheet.removeEventListener('touchmove', refusePull);
+  };
   handle.addEventListener('click', () => {
-    if (moved) return;
     set(state === 'collapsed' ? 'up' : 'collapsed');
   });
+  // Scrolled, a page runs under its own handle, which is out of the way until the top comes back.
+  const scrolled = () => {
+    listenAtTop();
+    sheet.dataset.scrolled = String(scroll.scrollTop > 6);
+    // The page has come up under the buttons at the top of the screen.
+    document.body.dataset.pageAtTop = String(state === 'up' && scrubber.getBoundingClientRect().top < TOP_BUTTONS);
+  };
+  scroll.addEventListener('scroll', scrolled, { passive: true });
+  set('collapsed');
   return {
     set,
     get: () => state,
+    /** The positions the page now shown has, and the one it starts in. */
+    allow(states: readonly SheetState[], start: SheetState) { allowed = states; set(start); scroll.scrollTop = 0; listenAtTop(); },
+    /** How much of the screen's bottom the sheet covers: as it stands, or as the card for a page that hides the map when up. */
+    covered: (hides: boolean) => (hides && state === 'up' ? visibleHeights().collapsed : Math.max(0, screenHeight() - (parseFloat(getComputedStyle(sheet).top) || 0) - offsetFor(state))),
     /** Visible height of the collapsed sheet. */
     collapsedHeight: () => visibleHeights().collapsed,
     /**

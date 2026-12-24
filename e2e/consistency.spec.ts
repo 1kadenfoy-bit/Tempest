@@ -1,6 +1,6 @@
 // Area: data
 import type { Page } from '@playwright/test';
-import { expect, pickLayer, test } from './fixtures';
+import { expect, openSettings, pickLayer, test } from './fixtures';
 import { HOME, YOU, dragChart, jump, readings, settled, steady, type MapHandle } from './readings';
 import { useRecordedWeather } from './recorded';
 
@@ -92,6 +92,10 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await page.goto(HOME);
   await settled(page);
 
+  // The last spot tapped is (60, 180), clear of the map options button at the right (Kaden, Dec 24 2026: back above the
+  // locate button) and of the peaks' tags, where a tap takes the peak. It is more than one model cell from your location:
+  // nearer, your location's forecast stands in until the spot's own comes (Kaden, Dec 21 2026).
+
   // The answers reached slowly, one step at a time. (Precipitation for the
   // dropped pin: the recorded set holds the point forecast for your location
   // only, and precipitation reads the map files elsewhere.)
@@ -102,10 +106,13 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
   await pickLayer(page, 'Precipitation');
   await settled(page);
   expect(await steady(page), 'precipitation again').toEqual(rainAtYou);
-  await page.mouse.click(250, 330);
+  await page.mouse.click(60, 180);
   await settled(page);
   const rainThere = await steady(page);
   expect(rainThere.place, 'the tap moved the pin').not.toBe(rainAtYou.place);
+  // Your location's measured snow stays there, also where ECCC's measurements do not answer (none is recorded here).
+  expect(rainAtYou.before, 'measured at your location').toMatch(/snow/);
+  expect(rainThere.before, 'not your location’s measurement').toBe('Dry');
   await page.click('#locate');
   await settled(page);
   expect(await steady(page), 'back at your location').toEqual(rainAtYou);
@@ -121,8 +128,9 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
 
   // The pin dropped in three places one after another: the last place wins.
   await page.mouse.click(120, 300);
-  await page.mouse.click(300, 420);
-  await page.mouse.click(250, 330);
+  // Not (300, 420): the locate button floats there (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+  await page.mouse.click(180, 420);
+  await page.mouse.click(60, 180);
   await settled(page);
   expect(await steady(page), 'the last tapped place').toEqual(rainThere);
 
@@ -139,7 +147,7 @@ test('quick taps end on the last choice: layers, pin and time', async ({ page })
 
 // Opens Save for offline and reads its day marks: the labels and where each sits on the strip.
 async function saveCardDays(page: Page) {
-  await page.click('#settings-button');
+  await openSettings(page);
   await page.locator('#save-data').click();
   await expect(page.locator('.ofl-card')).toBeVisible();
   const marks = page.locator('.ofl-days span');
@@ -239,7 +247,9 @@ test('imperial units show the same weather, converted', async ({ page, context }
 
   // Each shown number is rounded: a °C shown can be up to half a degree off,
   // nine tenths of a °F once converted, plus the °F's own rounding.
-  expect(f).toMatch(/°F$/);
+  // The pin's label has no unit letter; the card says it (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+  expect(f).toMatch(/°$/);
+  await expect(page.locator('#hero-unit')).toHaveText('°F');
   expect(Math.abs(temp(f) - (temp(c) * 9 / 5 + 32))).toBeLessThanOrEqual(1.4);
   const [hiC, loC] = [...high.matchAll(/[+−-]?\d+/g)].map((m) => temp(m[0]));
   const [hiF, loF] = [...highF.matchAll(/[+−-]?\d+/g)].map((m) => temp(m[0]));

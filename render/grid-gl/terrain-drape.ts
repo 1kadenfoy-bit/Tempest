@@ -11,7 +11,7 @@
 //
 // MapLibre keeps the draped tiles until the layer's terrainTileRevision
 // changes, so every change to what a layer shows bumps it (DrapeRevision).
-import type { Map as MapLibreMap, UnwrappedTileIDLiteral } from 'maplibre-gl';
+import type { CustomLayerInterface, Map as MapLibreMap, UnwrappedTileIDLiteral } from 'maplibre-gl';
 
 /** Column-major 4 × 4 matrix taking Web Mercator 0..1 (z = 0) to the tile's clip space. */
 export function tileMatrix(tile: UnwrappedTileIDLiteral): Float32Array {
@@ -31,8 +31,30 @@ export function tileMatrix(tile: UnwrappedTileIDLiteral): Float32Array {
 export class DrapeRevision {
   /** Read by MapLibre as the layer's terrainTileRevision. */
   value = 0;
-  changed(map: MapLibreMap | null): void {
-    this.value++;
+  private drawn = false;
+
+  /** `draws`: whether the layer draws anything now. One that drew nothing and still does not leaves the tiles alone. */
+  changed(map: MapLibreMap | null, draws = true): void {
+    if (draws || this.drawn) this.value++;
+    this.drawn = draws;
     map?.triggerRepaint();
   }
 }
+
+/** Whether two sets of numbers are the same, value by value (no value counts as equal to no value). */
+export function sameNumbers(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+  return true;
+}
+
+/**
+ * A layer that draws nothing. MapLibre paints neighbouring ground layers into
+ * one texture per terrain tile, and repaints all of them when one changes; a
+ * layer that is not painted onto the ground starts a new texture. Between the
+ * base map and the weather this keeps the sixty layers of roads, woods and
+ * water as they are while the weather changes twice a second under a moving
+ * finger.
+ */
+export const drapeSeparator = (id: string): CustomLayerInterface => ({ id, type: 'custom', renderingMode: '2d', render: () => undefined });

@@ -13,8 +13,7 @@ import { formatElevation, unitSystem, type UnitSystem } from '../../core/units/f
 import { mix } from './style';
 import { L } from './layer-ids';
 import { IN_RESORT } from './clearing';
-import { applyMapSettings } from './map-settings';
-import { greyMapOn, greyOf } from './grey-map';
+import { applyMapSettings, mapSettings } from './map-settings';
 
 const PEAKS = L.peaks;
 const HUTS = L.huts;
@@ -30,18 +29,16 @@ type PeakRow = [name: string, elevation: number | null, lng: number, lat: number
 type HutRow = [name: string, kind: string, lng: number, lat: number];
 interface Places { peaks: PeakRow[]; huts: HutRow[] }
 
-/** Trails and track colours: the ink pulled toward the ground, so they read without a new colour. Grey on the grey map. */
+/** Trails and track colours: the ink pulled toward the ground, so they read without a new colour. */
 export function trailColours(theme: Theme): { trail: string; track: string } {
   const ground = colorToken('map-ground', theme);
   const ink = colorToken('ink', theme);
-  const g = greyMapOn() ? greyOf : (c: string) => c;
-  return { trail: g(mix(ground, ink, theme === 'dark' ? 0.8 : 0.7)), track: g(mix(ground, ink, theme === 'dark' ? 0.5 : 0.45)) };
+  return { trail: mix(ground, ink, theme === 'dark' ? 0.8 : 0.7), track: mix(ground, ink, theme === 'dark' ? 0.5 : 0.45) };
 }
 
-/** Boundary lines: most of the ink, over an edge of the ground's own colour. Grey on the grey map. */
+/** Boundary lines: most of the ink, over an edge of the ground's own colour. */
 function boundaryColours(theme: Theme): { line: string; edge: string } {
-  const g = greyMapOn() ? greyOf : (c: string) => c;
-  return { line: g(mix(colorToken('map-ground', theme), colorToken('ink', theme), 0.85)), edge: g(colorToken('map-ground', theme)) };
+  return { line: mix(colorToken('map-ground', theme), colorToken('ink', theme), 0.85), edge: colorToken('map-ground', theme) };
 }
 
 /** A 48 px map icon in one colour, drawn once on a canvas so it follows the theme's ink. */
@@ -82,6 +79,9 @@ function hutImage(colour: string): ImageData {
   });
 }
 
+/** A place's English name where the base map has one, else its name (Kaden, Dec 24 2026: one name is enough on the map). */
+const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name']];
+
 const peakLabel = (system: UnitSystem): unknown[] => [
   'format',
   ['get', 'name'], {},
@@ -114,10 +114,9 @@ function toGeoJson(p: Places) {
 }
 
 function textPaint(theme: Theme) {
-  const g = greyMapOn() ? greyOf : (c: string) => c;
   return {
-    'text-color': g(colorToken('ink', theme)),
-    'text-halo-color': g(theme === 'dark' ? colorToken('water') : colorToken('map-ground', 'light')),
+    'text-color': colorToken('ink', theme),
+    'text-halo-color': theme === 'dark' ? colorToken('water') : colorToken('map-ground', 'light'),
     'text-halo-width': 1.5,
   };
 }
@@ -134,13 +133,16 @@ const BASE_FROM = 13;
 /** Height under the name from the base map's own `elevation` field, in the unit setting. */
 const baseHeight = (system: UnitSystem): unknown => ['number-format', system === 'metric' ? ['get', 'elevation'] : ['*', ['get', 'elevation'], 3.28084], { locale: 'en-CA', 'max-fraction-digits': 0 }];
 const basePeakLabel = (system: UnitSystem): unknown[] => [
-  'format', ['get', 'name'], {},
+  'format', NAME, {},
   ['case', ['has', 'elevation'], ['concat', '\n', baseHeight(system), system === 'metric' ? ' m' : ' ft'], ''], { 'font-scale': 0.85 },
 ];
 
+/** A peak that wears a tag with its value (app/map/peaks.ts) needs no second name under it. */
+const UNLESS_TAGGED = ['case', ['boolean', ['feature-state', 'tagged'], false], 0, 1] as never;
+
 /** Whether peak labels carry the height under the name (a map setting). */
 let heightsOn = true;
-const peakFieldBase = (system: UnitSystem) => (heightsOn ? basePeakLabel(system) : ['get', 'name']);
+const peakFieldBase = (system: UnitSystem) => (heightsOn ? basePeakLabel(system) : NAME);
 const peakFieldFile = (system: UnitSystem) => (heightsOn ? peakLabel(system) : ['get', 'name']);
 
 /** Show or hide the height under peak names. */
@@ -177,13 +179,13 @@ export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, t
       'icon-image': 'peak', 'icon-size': 0.8, 'text-field': peakFieldBase(unitSystem()) as never, 'text-font': ['Noto Sans Medium'], 'text-size': 12,
       'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true, 'symbol-sort-key': ['-', 0, ['coalesce', ['get', 'elevation'], 0]],
     },
-    paint: textPaint(theme),
+    paint: { ...textPaint(theme), 'icon-opacity': UNLESS_TAGGED, 'text-opacity': UNLESS_TAGGED },
   });
   add({
     id: BASE_HUTS, type: 'symbol', source: 'protomaps', 'source-layer': 'pois', minzoom: BASE_FROM,
     filter: ['all', ['in', ['get', 'kind'], ['literal', HUT_KINDS]], ['has', 'name']],
     layout: {
-      'icon-image': HUT_ICON, 'icon-size': 0.6, 'icon-allow-overlap': true, 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12,
+      'icon-image': HUT_ICON, 'icon-size': 0.6, 'icon-allow-overlap': true, 'text-field': NAME as never, 'text-font': ['Noto Sans Regular'], 'text-size': 12,
       'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-optional': true,
     },
     paint: textPaint(theme),
@@ -194,7 +196,7 @@ export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, t
     id: L.camps, type: 'symbol', source: 'protomaps', 'source-layer': 'pois', minzoom: BASE_FROM,
     filter: ['all', ['in', ['get', 'kind'], ['literal', ['camp_site', 'caravan_site']]], ['has', 'name']],
     layout: {
-      'icon-image': TENT_ICON, 'icon-size': 0.6, 'icon-allow-overlap': true, 'text-field': ['step', ['zoom'], '', 14, ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 12,
+      'icon-image': TENT_ICON, 'icon-size': 0.6, 'icon-allow-overlap': true, 'text-field': ['step', ['zoom'], '', 14, NAME] as never, 'text-font': ['Noto Sans Regular'], 'text-size': 12,
       'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-optional': true,
     },
     paint: textPaint(theme),
@@ -232,13 +234,13 @@ export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, t
   // Where the map tools cut a peaks file, tall peaks and huts show from further out.
   fetch(placesUrl()).then((r) => (r.ok ? (r.json() as Promise<Places>) : Promise.reject(new Error(String(r.status))))).then((places) => {
     const data = toGeoJson(places);
-    map.addSource(PEAKS, { type: 'geojson', data: data.peaks });
+    map.addSource(PEAKS, { type: 'geojson', data: data.peaks, generateId: true });
     map.addSource(HUTS, { type: 'geojson', data: data.huts });
     add({
       id: HUTS, type: 'symbol', source: HUTS, minzoom: 10.5, maxzoom: BASE_FROM,
       layout: {
         'icon-image': HUT_ICON, 'icon-size': 0.6, 'icon-allow-overlap': true,
-        'text-field': ['step', ['zoom'], '', 12, ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 12,
+        'text-field': ['step', ['zoom'], '', 12, NAME] as never, 'text-font': ['Noto Sans Regular'], 'text-size': 12,
         'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-optional': true,
       },
       paint: textPaint(theme),
@@ -252,7 +254,7 @@ export function addPlaces(map: MapLibreMap, beforeLayerId: string | undefined, t
         'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true,
         'symbol-sort-key': ['-', 0, ['get', 'e']],
       },
-      paint: textPaint(theme),
+      paint: { ...textPaint(theme), 'icon-opacity': UNLESS_TAGGED, 'text-opacity': UNLESS_TAGGED },
     });
     applyMapSettings(map);
   }).catch(() => { /* no peaks file: the base map's peaks and huts still show from zoom 13 */ });
@@ -277,6 +279,34 @@ export function applyPlacesTheme(map: MapLibreMap, theme: Theme): void {
   if (map.hasImage(TENT_ICON)) map.updateImage(TENT_ICON, tentImage(colorToken('ink', theme)));
 }
 
+/** A named peak in view: its place, its height, where it stands on screen, and how to find its label again. */
+export interface PeakInView { name: string; lng: number; lat: number; height: number; x: number; y: number; ref: { source: string; sourceLayer?: string; id: string | number } }
+
+/**
+ * The named peaks of the ground the map holds, each once: from the peaks file, and from the base map close in and
+ * everywhere the file does not reach. Where each stands on screen is only its place on the picture: a ridge may hide it.
+ */
+export function peaksHeld(map: MapLibreMap): PeakInView[] {
+  const s = mapSettings.get();
+  if (!s.peaks) return [];
+  const out = new Map<string, PeakInView>();
+  const take = (source: string, sourceLayer: string | undefined, found: ReturnType<MapLibreMap['querySourceFeatures']>) => {
+    for (const f of found) {
+      const { 'name:en': english, name: own, e, elevation } = f.properties as { 'name:en'?: unknown; name?: unknown; e?: unknown; elevation?: unknown };
+      const name = english ?? own, height = Number(elevation ?? e);
+      if (typeof name !== 'string' || !name || !(height > 0) || f.id === undefined || f.geometry.type !== 'Point') continue;
+      const [lng, lat] = f.geometry.coordinates as [number, number];
+      const key = `${name}|${lng.toFixed(2)}|${lat.toFixed(2)}`;
+      if (out.has(key)) continue;
+      const at = map.project([lng, lat]);
+      out.set(key, { name, lng, lat, height, x: at.x, y: at.y, ref: { source, ...(sourceLayer ? { sourceLayer } : {}), id: f.id } });
+    }
+  };
+  if (map.getSource(PEAKS)) take(PEAKS, undefined, map.querySourceFeatures(PEAKS));
+  if (map.getSource('protomaps')) take('protomaps', 'pois', map.querySourceFeatures('protomaps', { sourceLayer: 'pois', filter: ['all', ['==', ['get', 'kind'], 'peak'], ['has', 'name']] }));
+  return [...out.values()];
+}
+
 /** Layers whose names can take the pin, and how to treat each: points snap to themselves, lines to the nearest point on them. */
 const NAMED_LAYERS = [PEAKS, BASE_PEAKS, HUTS, BASE_HUTS, TRAIL_NAMES];
 
@@ -291,7 +321,7 @@ export function namedPlaceAt(map: MapLibreMap, point: { x: number; y: number }, 
   const feats = map.queryRenderedFeatures([[point.x - radius, point.y - radius], [point.x + radius, point.y + radius]], { layers });
   let best: { name: string; lng: number; lat: number; rank: number; d: number } | null = null;
   for (const f of feats) {
-    const name = f.properties?.name;
+    const name = f.properties?.['name:en'] ?? f.properties?.name;
     if (typeof name !== 'string' || !name) continue;
     // The base map's label layer also names minor roads; only its trails count.
     if (f.layer.id === TRAIL_NAMES && f.properties?.kind !== 'path') continue;

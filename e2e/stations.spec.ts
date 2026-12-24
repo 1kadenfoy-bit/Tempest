@@ -1,6 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page, reportDir } from './fixtures';
+import { expect, test, type BrowserContext, type Page, reportDir, openMapOptions } from './fixtures';
 
 // The weather stations overlay: the switch, markers over the layer, and a
 // station's panel. Station answers are stubbed from saved real ones (ECCC,
@@ -94,15 +94,16 @@ async function apart(page: Page, sources: string[]) {
   for (const a of added) for (const b of at) if (a.id !== b.id) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} and ${b.id}`).toBeGreaterThan(36);
 }
 
-async function started(page: Page) {
-  await page.goto('/?insets=47,34');
+/** `in3d`: `?3d` draws the ground in 3D on a machine without a graphics chip (Kaden, Dec 23 2026: the map is always in 3D). */
+async function started(page: Page, in3d = false) {
+  await page.goto(`/?insets=47,34${in3d ? '&3d' : ''}`);
   await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 45_000 });
   // Howe Sound to Whistler: the North Shore, Sea to Sky and their stations.
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.9], zoom: 8.8 }));
 }
 
 async function switchOn(page: Page) {
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = page.getByRole('dialog', { name: 'Map' });
   const sw = panel.getByRole('button', { name: 'Weather stations' });
   await expect(sw).toHaveAttribute('aria-pressed', 'false');
@@ -182,15 +183,15 @@ test('weather stations: switch on, markers with measured values, tap one for its
 test('weather stations: wind layer labels with arrows, units follow the setting; light theme and 3D terrain', async ({ page, context }) => {
   test.skip(LIVE, 'stubbed only');
   await stub(context);
-  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'wind', units: 'imperial', theme: 'light', terrain3d: true })));
-  await started(page);
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'wind', units: 'imperial', theme: 'light' })));
+  await started(page, true);
   const marker = page.locator('[data-station="eccc-swob:10459NN"]'); // Howe Sound - Pam Rocks
   await expect(marker).toBeVisible({ timeout: 30_000 });
   await expect(marker).toHaveAttribute('data-arrow', 'true');
   await expect(marker.locator('.station-value')).toHaveText(/^\d+$/);
   await expect(marker).toHaveAttribute('aria-label', /wind \d+ mph from/);
   // Light theme: the markers take the light tokens (dark ink on white).
-  expect(await marker.locator('.station-dot').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(20, 24, 29)');
+  expect(await marker.locator('.station-dot').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(14, 27, 36)');
   // 3D terrain: tilted, the markers stand on the ground (MapLibre raises them with the terrain).
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.75], zoom: 9.5, pitch: 55 }));
   await page.waitForFunction(() => document.body.dataset.stations !== 'loading', undefined, { timeout: 60_000 });
@@ -202,7 +203,7 @@ test('weather stations offline: the switch says it needs a connection', async ({
   await stub(context);
   await started(page);
   await context.setOffline(true);
-  await page.click('#map-layers');
+  await openMapOptions(page);
   const panel = page.getByRole('dialog', { name: 'Map' });
   await expect(panel.getByRole('button', { name: 'Weather stations' })).toBeDisabled();
   await expect(panel.locator('.toggle-note')).toHaveText('Needs a connection');
@@ -281,6 +282,8 @@ test('weather stations zoomed out: still there, thinned so they do not cover eac
   await started(page);
   await switchOn(page);
   await expect.poll(() => page.locator('.station-marker').count(), { timeout: 30_000 }).toBeGreaterThan(5);
+  // The first view's own questions are all asked before the next view's are counted: Avalanche Canada's come last.
+  await expect(page.locator('body')).toHaveAttribute('data-stations', /^\d+$/, { timeout: 30_000 });
   asked.length = 0;
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.9], zoom: 6.5 }));
   await expect.poll(() => asked.some((u) => u.includes('bbox')), { timeout: 30_000 }).toBe(true);
@@ -316,7 +319,8 @@ test('home stations are orange-yellow and say so; US airports and industry stati
   const mine = page.locator('[data-station="home-stations:AV321"]');
   await expect(mine).toHaveAttribute('aria-label', 'Home weather station Innisfil, 229 m, air 3\u00b0', { timeout: 30_000 });
   const ring = (m: typeof mine) => m.locator('.station-dot').evaluate((e) => getComputedStyle(e).borderTopColor);
-  expect(await ring(mine)).toBe('rgb(245, 184, 61)');
+  // The warning colour of the always-3D mockup's scheme (Kaden, Dec 23 2026; before, rgb(245, 184, 61)).
+  expect(await ring(mine)).toBe('rgb(246, 184, 102)');
   const airport = page.locator('[data-station="nws-stations:KBUF"]');
   await expect(airport).toBeVisible();
   expect(await ring(airport)).not.toBe(await ring(mine));

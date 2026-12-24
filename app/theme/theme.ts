@@ -1,15 +1,14 @@
-// The app's theme: dark (default), light, or matching the phone. Applying a
+// The app's theme: matching the phone (default), light or dark. Applying a
 // theme swaps the token variables, the status bar colour and the page's
 // colour scheme; the map and canvases are redrawn by their owners.
 import { applyTokens, solidToken, type Theme } from './tokens';
 
 export type ThemeChoice = 'dark' | 'light' | 'system';
 
-/** The theme to show for a choice; "system" follows the phone's light or dark setting. */
+/** The theme to show for a choice; "system", or no choice made, follows the phone's light or dark setting. */
 export function resolveTheme(choice: ThemeChoice | undefined, prefersLight: boolean): Theme {
-  if (choice === 'light') return 'light';
-  if (choice === 'system') return prefersLight ? 'light' : 'dark';
-  return 'dark';
+  if (choice === 'light' || choice === 'dark') return choice;
+  return prefersLight ? 'light' : 'dark';
 }
 
 const LIGHT_QUERY = '(prefers-color-scheme: light)';

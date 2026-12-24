@@ -11,7 +11,7 @@ import { timeBins } from '../../core/time/bins';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
 import { WIND_RANGE, windGradient, windRamp } from './fill';
 import { stepAt, windAt, type RouteInUse } from '../../core/routes/weather';
-import { ALONG_BIN_M, spread, stretches } from '../../core/routes/along';
+import { spread, stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { method, sources } from './method';
 
@@ -97,7 +97,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   const idx = v.times.flatMap((t, i) => (x(t.getTime()) >= -barW && x(t.getTime()) <= w + barW && Number.isFinite(v.speed[i]) ? [i] : []));
   if (!idx.length) {
     ctx.fillStyle = cssVar(ctx, '--ink-2');
-    ctx.font = '400 12px Inter, system-ui, sans-serif';
+    ctx.font = `500 12px ${getComputedStyle(ctx.canvas).fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('No forecast for these hours yet', w / 4, h / 2);
@@ -220,7 +220,7 @@ function legend(doc: Document): HTMLElement {
   const [min, max] = WIND_RANGE;
   for (const v of [0, 10, 25, 40, 60]) {
     const t = doc.createElement('span');
-    t.style.left = `${((v - min) / (max - min)) * 100}%`;
+    t.style.setProperty('--at', `${((v - min) / (max - min)) * 100}%`);
     t.textContent = v === 60 ? `${formatSpeed(v, false)}+ ${unitLabel('speed')}` : formatSpeed(v, false);
     ticks.append(t);
   }
@@ -229,11 +229,11 @@ function legend(doc: Document): HTMLElement {
   return el;
 }
 
-/** Along the route (Round 9): the wind at each point's height when the walker gets there. Drawn like the card's wind bars (Kaden, Dec 16 2026): lull to gust per stretch, average tick, no whisker, arrows downwind. */
+/** Along the route (Round 9): the wind at each point's height when the walker gets there. */
 function along(pin: PinData, route: RouteInUse): AlongChart | null {
   const s = pin.series;
   if (!s) return null;
-  const bars = stretches(route).map((x) => {
+  const all = stretches(route).map((x) => {
     const w = x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? null : windAt(s, i, p.e, groundAt(pin, i)); }).filter((v): v is NonNullable<typeof v> => v !== null);
     const sp = spread(w.map((v) => v.speed));
     const gust = Math.max(...w.map((v) => v.gust).filter(Number.isFinite));
@@ -242,15 +242,15 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
     for (const v of w) { const a = (v.dir * Math.PI) / 180; u += Math.sin(a) * v.speed; vv += Math.cos(a) * v.speed; }
     const dir = (Math.atan2(u, vv) * 180) / Math.PI;
     const hi = Number.isFinite(gust) ? Math.max(gust, sp.hi) : sp.hi;
-    return { from: x.from, to: x.to, lo: sp.lo, hi, avg: sp.avg, arrow: w.length ? (dir + 360) % 360 : undefined, label: Number.isFinite(sp.avg) ? formatSpeed(sp.avg, false) : '', colorLo: Number.isFinite(sp.lo) ? color(sp.lo) : '', colorHi: Number.isFinite(hi) ? color(hi) : '' };
+    return { from: x.from, to: x.to, lo: sp.lo, hi, arrow: w.length ? (dir + 360) % 360 : undefined, label: Number.isFinite(sp.avg) ? formatSpeed(sp.avg, false) : '', color: Number.isFinite(sp.avg) ? color(sp.avg) : undefined };
   });
-  const ok = bars.filter((b) => Number.isFinite(b.hi));
-  if (!ok.length) return null;
-  const lo = Math.min(...ok.map((b) => b.lo)), hi = Math.max(...ok.map((b) => b.hi));
+  const bars = all.filter((b) => Number.isFinite(b.hi));
+  if (!bars.length) return null;
+  const lo = Math.min(...bars.map((b) => b.lo)), hi = Math.max(...bars.map((b) => b.hi));
   return {
     value: `${formatSpeed(lo, false)} to ${formatSpeed(hi)} · lull to gust`,
-    bars, min: 0, max: Math.max(20, hi * 1.1),
-    caption: `Each bar: ${ALONG_BIN_M} m of the route when you are there, lull to gust · tick = average · arrows = where it blows`,
+    bars,
+    caption: 'The average when you are there · arrows = where it blows',
   };
 }
 
@@ -265,13 +265,15 @@ export const wind: LayerSlots = {
   saveNeeds: WIND_NEEDS,
   chartLabel: 'Wind at the pin across the window: hourly speed bars, gust ticks and direction arrows. Drag to move through time.',
   legend,
+  scale: () => ({ bars: [windGradient()], low: formatSpeed(WIND_RANGE[0], false), high: `${formatSpeed(WIND_RANGE[1], false)}+ ${unitLabel('speed')}` }),
   readout(pin, i) {
     const v = pinWind(pin);
     if (!v) return { value: '…' };
     const s = v.speed[i];
     if (s === undefined || !Number.isFinite(s)) return { value: '–' };
-    return { value: formatSpeed(s), note: `gusts ${formatSpeed(v.gust[i]!, false)} · ${formatBearing(compass(v.dir[i]!), v.dir[i]!)}` };
+    return { value: formatSpeed(s), note: `gusts ${formatSpeed(v.gust[i]!, false)} · ${formatBearing(compass(v.dir[i]!), v.dir[i]!)}`, color: color(s) };
   },
+  tag: (speed) => ({ text: formatSpeed(speed), color: color(speed) }),
   summary,
   drawChart,
   details: (ctx) => windDetails(pinWind(ctx.pin), ctx, (i) => groundAt(ctx.pin, i)),

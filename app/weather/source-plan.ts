@@ -8,7 +8,7 @@
 // spot's own chain: HRDPS, then RDPS, then GDPS over BC; HRRR, RRFS, GFS in
 // the US; ICON-D2, ICON-EU, ICON in the Alps; GDPS last), so sources hand
 // over at their own hours and the border moves with the cursor.
-// A model picked by hand: only that model, and the grey map where it does not
+// A model picked by hand: only that model, and the plain map where it does not
 // reach (or after its last hour).
 import { S } from '../state';
 import type { LayerSlots } from '../../layers/contract';

@@ -13,7 +13,8 @@ describe('timeBins', () => {
     expect(bins[0]!.idx).toEqual([7, 8, 9]);
   });
   it('fits 16 bars on a phone and picks the nearest bar size for a span', () => {
-    expect(barsFor(358)).toBe(16);
+    // The chart is 334 px wide on a 390 px phone since the new look (Kaden, Dec 23 2026: the mockup's scheme); it was 358.
+    expect(barsFor(334)).toBe(16);
     expect(binForSpan(48, 16)).toBe(3);
     expect(binForSpan(24, 16)).toBe(1);
     expect(binForSpan(168, 16)).toBe(6);

@@ -1,7 +1,7 @@
 # Area guide: Interface
 
 Everything around the map that Kaden touches:
-- the top bar, the pin's readout, the sheet and its time scrubber and chart;
+- the layer pill and Layers window, the tab bar, the pin's label, the card and its time scrubber and chart;
 - panels and menus;
 - the detail cards;
 - app settings, the Summary layer, the theme (light and dark), and
@@ -16,10 +16,12 @@ The exact list is `interface` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| Top bar: layer menu, model and source menus, run age, legend row | `app/shell/top-bar.ts`, `layer-menu.ts`, `model-menu.ts`, `map-source.ts` (the Routes layer's source and status line: the map's) |
-| Sheet, scrubber, chart frame, week strip, Now and Play | `app/shell/sheet.ts`, `scrubber.ts` |
+| Layer pill and its swipe, Layers window, model and source menus, run age, legend row | `app/shell/top-bar.ts`, `layer-menu.ts`, `model-menu.ts`, `map-source.ts` (the status line of the pages with no weather: the map's) |
+| Tab bar: Map, Find, Trips (what the last two show is Maps') | `app/shell/tabs.ts` |
+| How it's calculated: the button and the page | `app/shell/method.ts`; each area's words are in its own `method.ts` |
+| Card, scrubber, chart frame, Now and Play | `app/shell/sheet.ts`, `scrubber.ts` |
 | Detail cards and the layer settings panel | `app/shell/details.ts`, `cards.ts` |
-| Panels (grow panel), the map panel's look, pin and readout, icons, insets | `app/shell/panel.ts`, `map-panel.ts`, `pin.ts`, `icons.ts`, `insets.ts`, `viewport.ts`, `prefs.ts` |
+| Panels (grow panel), the map options' look, the pin and its label (`map-tag.ts`, which the peaks wear too), icons, insets | `app/shell/panel.ts`, `map-panel.ts`, `pin.ts`, `icons.ts`, `insets.ts`, `viewport.ts`, `prefs.ts` |
 | Styles | `app/shell/shell.css`, `app/main.css`, `app/fonts/` |
 | App settings, theme, credits | `app/settings/`, `app/theme/`, `app/sources/` |
 | The Summary layer (its card, and the pin's series every layer shares) | `app/summary/` |

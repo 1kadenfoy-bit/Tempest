@@ -1,17 +1,14 @@
 // The grow panel: any control that opens something grows from its own
-// position into a rounded panel over a 35% scrim. One component serves the
-// map panel now and the menus and settings later.
+// position into a rounded panel over a dimmed map. One component serves every
+// window: a title, a round close button, and the window's parts on white cards.
 import { icons } from './icons';
 
 export interface PanelOptions {
   origin: HTMLElement;
-  icon: string;
   title: string;
   caption: string;
   body: HTMLElement;
   onClose?: () => void;
-  /** Show the icon small, after the title (menus that grow from a title, such as the layer menu). */
-  iconAfterTitle?: boolean;
   /** A button in the header, before Close (the map panel's settings gear). */
   headerAction?: HTMLElement;
   /**
@@ -32,7 +29,7 @@ const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 /** How long a window takes to grow out of its button (Kaden settled on 0.4 s, Nov 21). Closing takes 80% of it. */
 const GROW_MS = 400;
 
-let current: { close: (instant?: boolean) => void; origin: HTMLElement } | null = null;
+let current: { close: (instant?: boolean) => void; origin: HTMLElement; panel: HTMLElement } | null = null;
 
 export function isOpenFrom(origin: HTMLElement): boolean {
   return current?.origin === origin;
@@ -40,6 +37,44 @@ export function isOpenFrom(origin: HTMLElement): boolean {
 
 export function closePanel(): void {
   current?.close();
+}
+
+/**
+ * A page over the open window, for more about what it shows: the window keeps
+ * its size and place, and the back arrow returns to it as it was left.
+ */
+export function turnPage(title: string, caption: string, body: HTMLElement): void {
+  const panel = current?.panel;
+  if (!panel) return;
+  const header = panel.querySelector<HTMLElement>('.panel-header')!, first = panel.querySelector<HTMLElement>('.panel-body')!;
+  const names = [panel.querySelector('.panel-title')!, panel.querySelector('.panel-caption')!] as const;
+  const before = names.map((n) => n.textContent);
+  const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const height = panel.style.height;
+  panel.style.height = `${panel.getBoundingClientRect().height}px`;
+  const page = document.createElement('div');
+  page.className = 'panel-body';
+  page.append(body);
+  const back = document.createElement('button');
+  back.className = 'panel-action panel-back';
+  back.setAttribute('aria-label', 'Back');
+  back.innerHTML = icons.back;
+  back.addEventListener('click', () => {
+    page.remove();
+    back.remove();
+    first.hidden = false;
+    names.forEach((n, i) => { n.textContent = before[i]!; });
+    panel.style.height = height;
+    panel.setAttribute('aria-label', before[0]!);
+    from?.focus({ preventScroll: true });
+  });
+  first.hidden = true;
+  names[0].textContent = title;
+  names[1].textContent = caption;
+  panel.setAttribute('aria-label', title);
+  header.prepend(back);
+  panel.append(page);
+  back.focus({ preventScroll: true });
 }
 
 /** The button's corner radius in pixels: a round button's is half its size, and a button with no shape of its own is drawn as a pill. */
@@ -74,19 +109,10 @@ export function openPanel(opts: PanelOptions): void {
   panel.setAttribute('aria-label', opts.title);
   panel.innerHTML = `
     <div class="panel-header">
-      <span class="panel-icon">${opts.icon}</span>
       <span class="panel-titles"><span class="panel-title"></span><span class="panel-caption"></span></span>
       <button class="panel-close" aria-label="Close">${icons.close}</button>
     </div>`;
   panel.querySelector('.panel-title')!.textContent = opts.title;
-  if (opts.iconAfterTitle) {
-    panel.querySelector('.panel-icon')!.remove();
-    const after = document.createElement('span');
-    after.className = 'panel-title-icon';
-    after.innerHTML = opts.icon;
-    panel.querySelector('.panel-title')!.append(after);
-    panel.querySelector('.panel-header')!.classList.add('panel-header-plain');
-  }
   panel.querySelector('.panel-caption')!.textContent = opts.caption;
   if (opts.headerAction) {
     opts.headerAction.classList.add('panel-action');
@@ -105,7 +131,8 @@ export function openPanel(opts: PanelOptions): void {
   // The map layers button asks for the bottom, so the panel opens the same wherever the sheet has put the button.
   else if (fromBottom || opts.origin.dataset.panelAnchor === 'bottom') panel.style.bottom = 'calc(var(--bottom-inset) + 16px)';
   else {
-    panel.style.top = `${r.top}px`;
+    // From a button half under the top of the screen, the window still opens clear of it.
+    panel.style.top = `max(calc(var(--safe-top) + 8px), ${r.top}px)`;
     // Never taller than the room below its top: it scrolls instead of running off the screen.
     const room = `min(100%, 100dvh) - var(--bottom-inset)`;
     panel.style.maxHeight = `min(calc(${room} - var(--safe-top) - 32px), calc(${room} - ${Math.round(r.top)}px - 16px))`;
@@ -125,7 +152,7 @@ export function openPanel(opts: PanelOptions): void {
     const ms = GROW_MS;
     // The content keeps its final width while the box grows, so text does not re-wrap on the way.
     const kids = [...panel.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
-    kids.forEach((c) => { c.style.width = `${to.width - 2}px`; });
+    kids.forEach((c) => { c.style.width = `${to.width}px`; });
     panel.animate([box(from, rb), box(to, parseFloat(getComputedStyle(panel).borderRadius) || 28)], { duration: ms, easing: EASE })
       .finished.then(() => kids.forEach((c) => { c.style.width = ''; })).catch(() => undefined);
     const inner = [...panel.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
@@ -165,7 +192,7 @@ export function openPanel(opts: PanelOptions): void {
       const now = panel.getBoundingClientRect();
       const rb = originRadiusPx(shape, back);
       const ms = Math.round(GROW_MS * 0.8);
-      [...panel.children].forEach((c) => { (c as HTMLElement).style.width = `${now.width - 2}px`; (c as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(ms * 0.4, 300), fill: 'forwards' }); });
+      [...panel.children].forEach((c) => { (c as HTMLElement).style.width = `${now.width}px`; (c as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(ms * 0.4, 300), fill: 'forwards' }); });
       const shrink = panel.animate([box(now, parseFloat(getComputedStyle(panel).borderRadius) || 28), box(back, rb)], { duration: ms, easing: EASE, fill: 'forwards' });
       // A window that replaced this one on the same button keeps the button hidden.
       const done = () => { scrim.remove(); panel.remove(); if (current?.origin !== opts.origin) { shape.style.visibility = ''; opts.origin.focus({ preventScroll: true }); } };
@@ -181,6 +208,6 @@ export function openPanel(opts: PanelOptions): void {
   panel.querySelector('.panel-close')!.addEventListener('click', () => close());
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape') close(); }
   document.addEventListener('keydown', onKey);
-  current = { close, origin: opts.origin };
+  current = { close, origin: opts.origin, panel };
   (panel.querySelector('.panel-close') as HTMLElement).focus({ preventScroll: true });
 }

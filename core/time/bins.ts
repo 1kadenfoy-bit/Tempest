@@ -9,8 +9,8 @@ const H = 3_600_000;
 /** The bar sizes the picker offers, in hours. */
 export const BIN_OPTIONS = [1, 3, 6] as const;
 export const DEFAULT_BIN_HOURS = 3;
-/** Each bar's slot on the screen, in px: 16 bars on a 390 px phone. */
-export const BAR_SLOT_PX = 22;
+/** Each bar's slot on the screen, in px: 16 bars on a 390 px phone's card. */
+export const BAR_SLOT_PX = 21;
 
 /** How many bars fit across a chart this wide (never fewer than 8). */
 export function barsFor(widthPx: number): number {

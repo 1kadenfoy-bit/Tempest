@@ -22,7 +22,6 @@ export interface SaveLayer {
 }
 
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const DOWNLOAD = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
 const CLOSE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 /** A box bigger than this would take too long and too much space on a phone. */
@@ -51,17 +50,16 @@ export function openSaveMode(map: MapLibreMap, opts: {
     <div class="save-box"><span class="save-handle" data-c="nw"></span><span class="save-handle" data-c="ne"></span><span class="save-handle" data-c="sw"></span><span class="save-handle" data-c="se"></span></div>
     <div class="save-panel" role="dialog" aria-label="Save for offline">
       <div class="panel-header">
-        <span class="panel-icon">${DOWNLOAD}</span>
         <span class="panel-titles"><span class="panel-title">Save for offline</span><span class="panel-caption save-area-size"></span></span>
         <button class="panel-close save-close" aria-label="Close">${CLOSE}</button>
       </div>
       <div class="panel-body">
         <div class="group">
-          <span class="group-title">LAYERS</span>
+          <span class="group-title">Layers</span>
           <div class="save-layers"></div>
         </div>
         <div class="group">
-          <span class="group-title">TIME WINDOW</span>
+          <span class="group-title">Time window</span>
           <div class="segmented save-window"><button data-h="24" aria-pressed="false">24 h</button><button data-h="48" aria-pressed="true">48 h</button><button data-h="72" aria-pressed="false">3 days</button><button data-h="end" aria-pressed="false">Model end</button></div>
         </div>
         <div class="save-map-line"><span>Map and terrain, finest detail</span><span class="save-map-size"></span></div>

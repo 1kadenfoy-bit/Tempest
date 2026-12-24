@@ -20,6 +20,7 @@ import { nameNear } from '../shell/pin';
 import { openPanel } from '../shell/panel';
 import { savePrefs } from '../shell/prefs';
 import { colorToken, type Theme } from '../theme/tokens';
+import { mapTheme } from '../map/map-theme';
 import { progressText, savedAreasBody } from './offline-panel';
 import { openSaveMode } from './save-mode';
 import { deleteArea, listSavedAreas, saveArea, tidyUnfinishedSaves } from './saved-areas';
@@ -117,8 +118,7 @@ export function openSaveBox() {
 export async function openSavedList() {
   const st = await storageState();
   openPanel({
-    origin: $('map-layers'),
-    icon: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+    origin: $('search-button'),
     title: 'Saved areas',
     caption: 'For use with no signal',
     body: savedAreasBody(S.savedAreas, { savedOnly: S.prefs.savedOnly, online: !S.usingSaved && !!S.run, ...st }, {
@@ -159,7 +159,7 @@ export function drawSavedOutlines() {
   const src = S.map.getSource('saved-areas') as GeoJSONSource | undefined;
   if (src) { src.setData(data); return; }
   S.map.addSource('saved-areas', { type: 'geojson', data });
-  S.map.addLayer({ id: 'saved-areas', type: 'line', source: 'saved-areas', paint: { 'line-color': colorToken('ink-2', S.settings.theme()), 'line-width': 1.5, 'line-dasharray': [3, 2] } });
+  S.map.addLayer({ id: 'saved-areas', type: 'line', source: 'saved-areas', paint: { 'line-color': colorToken('ink-2', mapTheme()), 'line-width': 1.5, 'line-dasharray': [3, 2] } }, S.map.getLayer('route-casing') ? 'route-casing' : undefined);
 }
 
 /** Theme changed: the outlines follow. */

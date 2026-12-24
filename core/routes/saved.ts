@@ -5,7 +5,10 @@
 import type { LngLat } from './join';
 import type { Stops } from './edit';
 import type { GroundShare } from './ground';
-import { hoursAlong, totals, type Activity, type Place, type Sample, type Shape } from './route';
+import { hoursAlong, PACE_FACTOR, totals, type Activity, type Pace, type Place, type Sample, type Shape } from './route';
+
+/** When a trip is planned: the day, the minutes after midnight it starts, and the pace. */
+export interface TripPlan { day: string; start: number; pace: Pace }
 
 export interface SavedHike {
   id: string;
@@ -36,6 +39,8 @@ export interface SavedHike {
   /** The day it was done, "2026-12-22"; null while it is only saved. */
   done: string | null;
   note: string;
+  /** The day and start it was saved for; null for a hike saved with no day, or before Dec 24 2026. */
+  plan: TripPlan | null;
 }
 
 export interface HikeBook {
@@ -77,6 +82,9 @@ export function hikeNumbers(h: SavedHike): { m: number; up: number; hours: numbe
 
 /** Saved ones: the latest saved first. */
 export const savedOnes = (b: HikeBook): SavedHike[] => b.hikes.filter((h) => h.done === null).sort((a, z) => z.savedAt - a.savedAt);
+/** The next trip: the saved hike planned soonest, from `today` on ("2026-12-22"). */
+export const nextTrip = (b: HikeBook, today: string): SavedHike | null =>
+  savedOnes(b).filter((h) => h.plan && h.plan.day >= today).sort((a, z) => a.plan!.day.localeCompare(z.plan!.day) || a.plan!.start - z.plan!.start)[0] ?? null;
 /** Completed ones: the latest hike first. */
 export const doneOnes = (b: HikeBook): SavedHike[] => b.hikes.filter((h) => h.done !== null).sort((a, z) => z.done!.localeCompare(a.done!) || z.savedAt - a.savedAt);
 
@@ -192,6 +200,11 @@ function groundOf(x: unknown): GroundShare | null {
 /** A real day written "2026-12-22". */
 export const isDay = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x)) && new Date(x).toISOString().startsWith(x);
 
+function planOf(x: unknown): TripPlan | null {
+  if (!isObject(x) || !isDay(x.day) || typeof x.start !== 'number' || !Number.isInteger(x.start) || x.start < 0 || x.start >= 1440) return null;
+  return { day: x.day, start: x.start, pace: typeof x.pace === 'string' && Object.hasOwn(PACE_FACTOR, x.pace) ? x.pace as Pace : 'moderate' };
+}
+
 function hikeOf(x: unknown): SavedHike | null {
   if (!isObject(x) || typeof x.id !== 'string' || !/^[\w-]{1,64}$/.test(x.id)) return null;
   const line = points(x.line, 2), samples = samplesOf(x.samples);
@@ -199,7 +212,7 @@ function hikeOf(x: unknown): SavedHike | null {
   return {
     id: x.id, name: text(x.name, MAX_NAME) || 'Unnamed route', activity: x.activity === 'ski' ? 'ski' : 'hike', shape: x.shape as Shape,
     via: text(x.via, 2000), edited: x.edited === true, line, out: points(x.out, 2), stops: stopsOf(x.stops), asDrawn: x.asDrawn === true, fromStart: x.fromStart === true,
-    places: placesOf(x.places), samples, ground: groundOf(x.ground), savedAt: moment(x.savedAt), changedAt: moment(x.changedAt), done: isDay(x.done) ? x.done : null, note: text(x.note, MAX_NOTE),
+    places: placesOf(x.places), samples, ground: groundOf(x.ground), savedAt: moment(x.savedAt), changedAt: moment(x.changedAt), done: isDay(x.done) ? x.done : null, note: text(x.note, MAX_NOTE), plan: planOf(x.plan),
   };
 }
 

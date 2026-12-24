@@ -45,13 +45,15 @@ describe('the source catalogue', () => {
   it('declares the areas the task names', () => {
     const area = (id: string) => catalogue().sources.find((s) => s.id === id)!.area.name;
     for (const id of ['eccc-radar', 'esa-worldcover']) expect(area(id), id).toBe('Canada and the United States');
-    for (const id of ['eccc-alerts', 'eccc-swob', 'avcan-weather', 'eccc-aqhi', 'eccc-hrdpa', 'avalanche-canada', 'avalanche-canada-min', 'avalanche-canada-ates']) expect(area(id), id).toBe('Canada');
-    for (const id of ['bc-wildfire', 'bc-geonames', 'bc-terrain-zones']) expect(area(id), id).toBe('British Columbia');
+    for (const id of ['eccc-alerts', 'eccc-swob', 'avcan-weather', 'eccc-aqhi', 'eccc-hrdpa', 'avalanche-canada', 'avalanche-canada-min', 'avalanche-canada-ates', 'nrcan-landcover', 'resolve-ecoregions']) expect(area(id), id).toBe('Canada');
+    for (const id of ['bc-wildfire', 'bc-geonames', 'bc-terrain-zones', 'meta-canopy-height']) expect(area(id), id).toBe('British Columbia');
     for (const id of ['openmeteo-maps', 'openmeteo-api', 'openmeteo-air', 'mapterhorn', 'protomaps-hosted', 'sentinel-2-cloudless', 'openskimap']) expect(area(id), id).toBe('The world');
     // The satellite picture covers the world since Dec 22 2026 (Kaden: "they only display over bc").
     // The hosted map joined in globe task 5 (Maps rule 25); ESA WorldCover's tree cover on Dec 21 2026, for the avalanche bands (Kaden chose "Build, bands fixed");
     // OpenSkiMap on Dec 22 2026, for the ski resorts (Kaden: "For ski resort I pick A").
-    expect(OTHER_SOURCES.length).toBe(7);
+    // Meta and WRI's tree heights on Dec 24 2026, for the 3D trees trial (Kaden: "How hard would it be to make actual trees?").
+    // RESOLVE's ecoregions on Dec 24 2026, for the 3D landscapes (Kaden: "I like all of those! Implement them!").
+    expect(OTHER_SOURCES.length).toBe(9);
   });
 
   it('reads the models’ outlines from the starter library', () => {

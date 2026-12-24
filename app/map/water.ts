@@ -10,7 +10,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Theme } from '../theme/tokens';
 import { mix } from './style-mix';
-import { shownWater } from './style';
+import { mapWater } from './style';
 import { smooth } from './smooth';
 
 export const WATER_LAYERS = { base: 'water', waves: 'water_waves', glint: 'water_glint', foam: 'water_shine' } as const;
@@ -72,7 +72,7 @@ export function registerWaterImages(map: MapLibreMap): void {
 
 /** The three layers drawn over the base water fill, from zoom 8 (ripples and sparkles over the polygons, foam along their edges). */
 export function waterLayers(theme: Theme): import('maplibre-gl').LayerSpecification[] {
-  const base = shownWater(theme);
+  const base = mapWater(theme);
   const poly = ['==', ['geometry-type'], 'Polygon'] as never;
   return [
     { id: WATER_LAYERS.waves, type: 'fill', source: 'protomaps', 'source-layer': 'water', filter: poly, minzoom: 8, paint: { 'fill-pattern': RIPPLE, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0, 11, 0.32] } },
@@ -88,7 +88,7 @@ export function waterLayers(theme: Theme): import('maplibre-gl').LayerSpecificat
  * Lower sun: a deeper blue and fewer sparkles; high sun: bright, with the most glint.
  */
 export function applyWater(map: MapLibreMap, theme: Theme, altitude: number | null, satellite: boolean): void {
-  const base = shownWater(theme);
+  const base = mapWater(theme);
   const day = altitude === null ? 1 : smooth(altitude / 35);
   const night = altitude === null ? 0 : smooth((4 - altitude) / 14);
   const colour = mix(mix(base, '#0A1B38', 0.55 * (1 - day)), '#FFFFFF', 0.06 * day);

@@ -28,6 +28,15 @@ describe('the trails file', () => {
   });
 });
 
+describe('city streets', () => {
+  // Kaden, Dec 24 2026: "cities need to be improved". Find offered Dunsmuir Street as a hike.
+  it('are not offered as hikes, but typing the name finds them', () => {
+    const town = parseTrails({ version: 1, trails: [['Dunsmuir Street', 900, 0, [-123.0, 50.0, -122.99, 50.0]], ['Seaside Greenway', 900, 0, [-123.0, 50.0, -122.99, 50.0]]] });
+    expect(listTrails(town, ask()).map((t) => t.name)).toEqual(['Seaside Greenway']);
+    expect(listTrails(town, ask({ query: 'dunsmuir' })).map((t) => t.name)).toEqual(['Dunsmuir Street']);
+  });
+});
+
 describe('search', () => {
   it('finds names by the start of each word, without accents or case', () => {
     expect(nameMatches('gar lake', 'Garibaldi Lake Trail')).toBe(true);
@@ -74,6 +83,14 @@ describe('hikes over several trails', () => {
     expect(h.via).toEqual(['Garibaldi Lake Trail', 'Black Tusk Trail']);
     expect(h.shape).toBe('out-and-back');
     expect(withHikes[0]!.place).toBeNull();
+  });
+
+  it('filters by where to: a peak, a lake, or a camp, which a hut is too', () => {
+    const all = parseTrails({ ...file, hikes: (['peak', 'lake', 'hut'] as const).map((kind) => [`To a ${kind}`, 4000, kind, [], [-123.0, 50.0, -122.97, 50.03]]) });
+    const to = (activity: ListAsk['activity']) => listTrails(all, ask({ activity })).map((t) => t.name);
+    expect(to('peak')).toEqual(['To a peak']);
+    expect(to('lake')).toEqual(['To a lake']);
+    expect(to('camp')).toEqual(['To a hut', 'Garibaldi Lake Trail']);
   });
 
   it('lists hikes before single trails, and finds them by name', () => {

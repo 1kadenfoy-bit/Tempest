@@ -1,9 +1,8 @@
 // App settings, wired: reads and remembers the choices (units, theme, saved
 // data only), applies units and theme at start, follows the phone when the
-// theme is "Match phone", and opens the panel from the map panel's gear.
+// theme is "Like the phone", and opens the panel from the Layers window.
 // The shell passes what to redraw; this file never reaches into the map.
 import { setShowUtc, setUnitSystem, type UnitSystem } from '../../core/units/format';
-import { icons } from '../shell/icons';
 import { closePanel, openPanel } from '../shell/panel';
 import { S } from '../state';
 import { afterSavedChange } from '../offline/wiring';
@@ -30,9 +29,8 @@ export interface AppSettingsHooks {
 export interface AppSettings {
   /** The theme on screen now. */
   theme(): Theme;
-  /** The gear for the map panel's header; the settings grow from `origin` (the map layers button). */
-  gear(origin: HTMLElement): HTMLButtonElement;
-  open(origin: HTMLElement): void;
+  /** Open the settings window from a button; `shape` is what it grows from when that is bigger. */
+  open(origin: HTMLElement, shape?: HTMLElement): void;
 }
 
 /** Apply the remembered units and theme before anything draws. */
@@ -51,11 +49,11 @@ export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSett
   };
   watchPhoneTheme(() => { if (prefs.theme === 'system') showTheme(); });
 
-  const open = (origin: HTMLElement) => {
+  const open = (origin: HTMLElement, shape?: HTMLElement) => {
     openPanel({
       origin,
-      icon: icons.gear,
-      title: 'App settings',
+      ...(shape ? { shape } : {}),
+      title: 'Settings',
       caption: 'Remembered on this phone',
       body: settingsBody({ units: prefs.units, theme: prefs.theme, utc: !!prefs.utc }, credits(hooks.basemapAttribution()), {
         setUnits: (u: UnitSystem) => {
@@ -79,7 +77,7 @@ export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSett
           areas: S.savedAreas,
           canSave: navigator.onLine && !!S.run && !S.usingSaved,
           // Settings close and the Save for offline card comes up over the home screen (Kaden, Nov 22).
-          save: () => { closePanel(); openSaveCard(() => open(document.getElementById('settings-button')!)); },
+          save: () => { closePanel(); openSaveCard(() => open(origin, shape)); },
           remove: async (a) => { await deleteArea(a); await afterSavedChange(); },
         },
       }),
@@ -89,16 +87,6 @@ export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSett
 
   return {
     theme: () => shown,
-    gear: (origin) => {
-      const b = document.createElement('button');
-      b.id = 'app-settings';
-      b.setAttribute('aria-label', 'App settings');
-      b.setAttribute('aria-haspopup', 'dialog');
-      b.innerHTML = icons.gear;
-      // The map panel gives way; settings grow from the same thumb button, as the saved areas list does.
-      b.addEventListener('click', () => open(origin));
-      return b;
-    },
     open,
   };
 }

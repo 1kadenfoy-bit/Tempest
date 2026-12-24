@@ -3,6 +3,7 @@
 // the pin's series along it, live or from a saved area. Moved out of
 // app/main.ts; it reads and sets the shared state in app/state.ts.
 import { clockNow } from './api-cache';
+import { groundBetween, leansOver, onScreen } from '../map/on-screen';
 import { S, app, $ } from '../state';
 import type { LayerSlots } from '../../layers/contract';
 import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
@@ -63,7 +64,7 @@ export const modelsFor = (l: LayerSlots, chain: readonly ModelId[] = S.viewChain
  * when the view goes round the Earth (the globe zoomed out).
  */
 export function viewBox(): Box {
-  return boxOfBounds(S.map.getBounds());
+  return boxOfBounds(onScreen(S.map));
 }
 
 /**
@@ -73,15 +74,17 @@ export function viewBox(): Box {
  */
 export function shownBox(): Box {
   const m = S.map;
-  const all = m.getBounds();
+  const all = onScreen(m);
   if (all.getEast() - all.getWest() >= 359) return boxOfBounds(all);
   const c = m.getCanvas();
   const r = c.getBoundingClientRect();
   const top = Math.max(0, (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? r.top) - r.top);
-  // Above the sheet and the map's credits just above it (the border's labels use the same room).
-  const credits = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
-  const creditsTop = credits && credits.height ? credits.top - r.top : Infinity;
-  const bottom = Math.max(top + 1, Math.min(c.clientHeight - (m.getPadding().bottom ?? 0), creditsTop));
+  // Above the card (the border's labels use the same room).
+  const bottom = Math.max(top + 1, c.clientHeight - (m.getPadding().bottom ?? 0));
+  if (leansOver(m)) {
+    const [w, south, e, north] = groundBetween(m, top, bottom);
+    return boxOfBounds({ getWest: () => w, getEast: () => e, getSouth: () => south, getNorth: () => north });
+  }
   const lats = (y: number) => [0, c.clientWidth / 2, c.clientWidth].map((x) => m.unproject([x, y]).lat).filter(Number.isFinite);
   const north = Math.max(...lats(top)), south = Math.min(...lats(bottom));
   if (!Number.isFinite(north) || !Number.isFinite(south) || south >= north) return boxOfBounds(all);
@@ -327,16 +330,21 @@ export async function loadPinGround() {
  * nothing.
  */
 let observedFor = '';
+let observedAtPlace = '';
 const observedKept = new Map<string, Awaited<ReturnType<typeof fetchObserved>>>();
 export async function loadObserved() {
   const p = S.pin?.get();
   if (!p || S.usingSaved) return;
   // ECCC's analysis is asked only inside Canada (globe task 10).
-  if (!areaHolds(observedSource.area, p.lng, p.lat)) { if (S.observed) { S.observed = undefined; observedFor = ''; app.scheduleDetails(); app.refreshSummary(); } return; }
+  if (!areaHolds(observedSource.area, p.lng, p.lat)) { if (S.observed) { S.observed = undefined; observedFor = observedAtPlace = ''; app.scheduleDetails(); app.refreshSummary(); } return; }
   const now = new Date();
   const key = `${p.lat.toFixed(3)},${p.lng.toFixed(3)}|${Math.floor(now.getTime() / 21_600_000)}`;
   if (key === observedFor) return;
   observedFor = key;
+  // Another place's rain never stands at the pin: until this place's comes, its past is the model's.
+  const at = key.split('|')[0]!;
+  const moved = at !== observedAtPlace;
+  observedAtPlace = at;
   const kept = observedKept.get(key);
   if (kept) {
     S.observed = kept.length ? kept : undefined;
@@ -344,6 +352,12 @@ export async function loadObserved() {
     app.scheduleDetails();
     app.refreshSummary();
     return;
+  }
+  if (moved && S.observed) {
+    S.observed = undefined;
+    S.scrubber.refresh();
+    app.scheduleDetails();
+    app.refreshSummary();
   }
   try {
     const got = await fetchObserved(p.lat, p.lng, new Date(now.getTime() - PAST_HOURS * 3_600_000), now);
@@ -355,8 +369,10 @@ export async function loadObserved() {
     app.scheduleDetails();
     app.refreshSummary();
   } catch (err) {
-    observedFor = '';
     console.warn('no observed precipitation', err);
+    // The pin has moved on: its own request is on the way.
+    if (key !== observedFor) return;
+    observedFor = '';
     // Asked again soon, then less often, and at once when the signal is back
     // (before Nov 28 a drop mid-load left the model's guess in its place until the pin moved).
     clearTimeout(observedRetry.timer);

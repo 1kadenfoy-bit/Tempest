@@ -5,6 +5,7 @@
 // the edge between two sources is hard: no pixel blends two models. Made on
 // the device from the coverage outlines (core/sources/plan.ts); never colour.
 import { bindTexture, floatTexture } from '../webgl';
+import { sameNumbers } from './terrain-drape';
 
 /** One number per square: Web Mercator box (west x, north y, east x, south y), rows north to south. */
 export interface MaskData {
@@ -39,6 +40,11 @@ export class MaskTexture {
 
   set(m: MaskData | null): void { this.mask = m; }
   get(): MaskData | null { return this.mask; }
+  /** Whether this mask names the same sources in the same places as the one set. */
+  same(m: MaskData | null): boolean {
+    const a = this.mask;
+    return a === m || (!!a && !!m && a.width === m.width && a.height === m.height && sameNumbers(a.merc, m.merc) && sameNumbers(a.data, m.data));
+  }
 
   /**
    * Bind for a pass. `index`: the pass's source in the mask; -1 draws

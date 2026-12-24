@@ -67,6 +67,10 @@ export interface Readout {
   note?: string | undefined;
   /** Muted words after the place and height: "0 °C at 1,150 m". */
   extra?: string | undefined;
+  /** The value as its tag on the map says it ("−1°"), where that is shorter. */
+  short?: string | undefined;
+  /** The value's own colour on the layer's scale, for its tag on the map; none where the value has none. */
+  color?: string | undefined;
 }
 
 /**
@@ -132,8 +136,6 @@ export interface Bars {
   guide?: number | undefined;
   /** Arrows over the bars, degrees the wind comes from; one per bin (NaN for none). */
   arrows?: number[] | undefined;
-  /** Said on the chart when no bar has a height ("Dry through this window"). */
-  empty?: string | undefined;
   /** A thin strip under the bars, in this colour where a bin's `strip` is over 0. */
   stripColor?: string | undefined;
   /** What the parts' colours and the strip mean, over the caption. */
@@ -143,32 +145,37 @@ export interface Bars {
 }
 
 /**
- * The layer's value along the route in use (Kaden, Dec 15 2026, Round 9): X is
- * distance, Y the layer's value, bars in the layer's own style. It scrolls
- * sideways on its own, apart from time.
+ * The layer's value along the route in use (Kaden, Dec 15 2026, Round 9),
+ * drawn inside the ground the route crosses, stretch by stretch (Dec 24 2026).
+ * It scrolls sideways on its own, apart from time.
  */
 export interface AlongChart {
   /** The span in words, beside the title ("−4° to 4°"). */
   value: string;
   bars: {
-    from: number; to: number; lo: number; hi: number;
-    avg?: number | undefined;
-    /** A whisker above the bar (wind: the gust). */
-    whisker?: number | undefined;
-    /** The direction the wind comes from (an arrow over the bar points downwind). */
+    from: number; to: number;
+    /** The number over the stretch; empty for none. */
+    label: string;
+    /** The value's colour; none where there is nothing to colour (dry, no sun). */
+    color?: string | undefined;
+    /** The direction the wind comes from (an arrow over the number points downwind). */
     arrow?: number | undefined;
-    label: string; colorLo: string; colorHi: string;
-    /** Written inside the bar (avalanche: the rating). */
+    /** Written inside the ground (avalanche: the rating), in `ink`. */
     inside?: string | undefined; ink?: string | undefined;
   }[];
-  min: number;
-  max: number;
-  guide?: number | undefined;
   /** Bands named across the top (avalanche: the elevation bands), by distance. */
   spans?: { from: number; to: number; label: string }[] | undefined;
   /** A row of coloured cells under the axis (avalanche: the ATES rating), by distance; none where nothing is published. */
   row?: { label: string; cells: { from: number; to: number; color: string; name: string }[] } | undefined;
   caption: string;
+}
+
+/** A layer's colours as a thin strip: one bar, or one for each kind (rain, mixed, snow), and what its two ends stand for. */
+export interface ColourScale {
+  /** CSS backgrounds, one per bar. */
+  bars: string[];
+  low: string;
+  high: string;
 }
 
 export interface LayerSlots extends DetailSlots {
@@ -185,6 +192,8 @@ export interface LayerSlots extends DetailSlots {
   /** What the chart shows, for screen readers. */
   chartLabel: string;
   legend(doc: Document): HTMLElement;
+  /** The same colours in small, for the thin scale on the card; none for a layer that colours nothing. */
+  scale?(): ColourScale | null;
   readout(pin: PinData, i: number, settings: Record<string, string | boolean>): Readout;
   summary(pin: PinData, start: Date, cursor: Date, end: Date, settings: Record<string, string | boolean>): WindowSummary;
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date, settings?: Record<string, string | boolean>): void;
@@ -215,8 +224,6 @@ export interface LayerSlots extends DetailSlots {
    * still moves the one time cursor (the sun and the night follow it).
    */
   mapOnly?: boolean | undefined;
-  /** The map keeps its own colours under it (clouds, Kaden's Round 10 board), instead of the grey map the coloured layers draw on. */
-  mapColours?: boolean | undefined;
   /**
    * Time behaviour of an observed layer with its own frames (radar): the
    * cursor steps through the frames instead of the forecast, the chart spans
@@ -248,6 +255,8 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /** How a value of the layer reads on a tag on the map ("−7°"), with its colour on the layer's scale. `second` is the other number the layer keeps for a place: the snow part, the gust. */
+  tag?(value: number, second?: number): { text: string; color?: string | undefined };
   /** The layer's chart along the route in use (Round 9); the shell draws it in card up. */
   along?(pin: PinData, route: RouteInUse, settings: Record<string, string | boolean>): AlongChart | null;
   /**
@@ -380,19 +389,52 @@ export type Card =
     }
   | {
       /**
+       * Sun or shade at the pin through its day (Kaden, Dec 24 2026): `now` in
+       * words, then the day as one strip, tall in the sun, half as tall in
+       * partial shade and a line in full shade; the times of each below it.
+       */
+      kind: 'shade'; title: string; now: string; note?: string | undefined;
+      start: Date; end: Date; cursor: Date;
+      spans: { from: Date; to: Date; light: 'sun' | 'partial' | 'shade' }[];
+      totals: { light: 'sun' | 'partial' | 'shade'; label: string; text: string }[];
+      sunColor: string;
+    }
+  | {
+      /**
        * The danger table as Avalanche Canada lays it out (Kaden, Dec 14–15
        * 2026): a row per band with the bulletin's days as columns. Colours and words as issued.
        */
       kind: 'danger-table'; title: string; meta?: string | undefined;
       /** Past days (as issued then) come first, dimmed, before the forecast's days. */
       /** `at`: where a tap on the day moves the time (Kaden, Dec 18 2026: past days can be picked). */
-      days: { label: string; current: boolean; past?: boolean | undefined; at?: Date | undefined }[];
+      days: { label: string; current: boolean; past?: boolean | undefined; at?: Date | undefined; /** When the day begins where the bulletin was issued. */ from?: Date | undefined }[];
       rows: { band: string; cells: { text: string; name: string; color: string; ink: string }[] }[];
       /** A line under the table: who issued it, when, and until when. */
       note?: string | undefined;
+      /** What a tap does, said after the note where the table itself is shown. */
+      hint?: string | undefined;
     }
   | {
       kind: 'along-route'; chart: AlongChart; route: RouteInUse;
+    }
+  | {
+      /**
+       * The Summary's one picture (Kaden, Dec 24 2026): the sky, temperature,
+       * freezing level, rain and snow, wind and avalanche danger, one under
+       * the other on the card's time line.
+       */
+      kind: 'picture';
+      start: Date; end: Date; cursor: Date; now: Date; binHours: number;
+      /** The pin's height (m), against the freezing level. */
+      pin: number;
+      units: { temperature: string; precipitation: string; wind: string };
+      sky: { at: Date; form: 'sun' | 'moon' | 'sun-cloud' | 'moon-cloud' | 'cloud' | 'rain' | 'mixed' | 'snow' }[];
+      temperature: Bars | null;
+      freezing: { at: Date; height: number | null }[];
+      precipitation: Bars | null;
+      wind: Bars | null;
+      /** The danger table, as issued; none where there is no bulletin. */
+      danger: Extract<Card, { kind: 'danger-table' }> | null;
     }
   | {
       /**
@@ -421,19 +463,6 @@ export type Card =
       kind: 'cloud-list'; title: string;
       rows: { name: string; form: 'streaks' | 'dapples' | 'lumps' | 'sheet' | 'tower'; heights: string; cover: string; thickness: string }[];
       empty: string;
-    }
-  | {
-      /**
-       * One layer's part of the Summary (Kaden, Dec 15 2026, Round 8): the
-       * layer's name and value now over that layer's own bar chart, or its
-       * own card (Avalanche: the danger table).
-       */
-      kind: 'layer-section'; layer: string; title: string; value: string; color: string;
-      bars?: Bars | null | undefined;
-      card?: Card | null | undefined;
-      cursor: Date;
-      /** Said in place of the chart while the layer's data is on its way. */
-      status?: string | undefined;
     }
   | {
       /**

@@ -94,13 +94,15 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
   await expect(page.locator('body')).toHaveAttribute('data-details', 'ready', { timeout: 30_000 });
   await expect(page.locator('body')).toHaveAttribute('data-air-aqhi', 'outside', { timeout: 30_000 });
   const details = page.locator('.details');
-  await expect(details).toContainText('No Air Quality Health Index here');
-  await expect(details).toContainText('BC Wildfire Service’s fires cover British Columbia only');
+  // Kaden, Dec 24 2026: fewer words on the air quality card (Interface rule 76).
+  await expect(details).toContainText('No air quality index here');
+  await expect(details).toContainText('ECCC covers Canada');
+  await expect(details).toContainText('BC Wildfire Service covers BC');
 
   // The layer tiles are never greyed out (Interface rule 34).
   await page.locator('#sheet-handle').click();
   await page.click('#layer-button');
-  const tiles = page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button');
+  const tiles = page.getByRole('dialog', { name: 'Layers' }).getByRole('button');
   for (const t of await tiles.all()) await expect(t).toBeEnabled();
   await page.keyboard.press('Escape');
 

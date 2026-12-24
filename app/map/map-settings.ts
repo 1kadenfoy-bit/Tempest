@@ -2,12 +2,14 @@
 // shows the switches and calls `mapSettings.set`; this file owns what each one
 // does to the map. Nothing here draws a button.
 //
-//   View       2D or 3D: already the 3D terrain switch (app/map/three-d.ts)
 //   Ground     Terrain (the terrain colours, 'shaded'), or Satellite
 //              (EOX's Sentinel-2 picture of the world; app/map/satellite.ts), on the
-//              Routes layer only: under any other layer the map is Terrain, in grey.
+//              Routes layer only: under any other layer the map is Terrain.
 //   Overlays   trails, huts, campsites, peaks, contour lines, small roads,
-//              ski resorts (drawn by app/map/ski.ts), boundaries
+//              ski resorts (drawn by app/map/ski.ts), boundaries, snow on the
+//              ground (app/map/snow.ts)
+//   Landscapes trees, bushes, grass and rocks standing on the ground, and the
+//              ground's colours to match (app/map/trees-3d.ts, landscape.ts)
 //   Sun        the sun-lit relief and night tint (app/map/sun.ts)
 //
 // Until the panel is wired, a link can set them: ?map=ground:satellite,trails:off,sun:on
@@ -18,7 +20,9 @@ import { S } from '../state';
 import { mapSun } from './sun';
 import { setPeakHeights } from './places';
 import { SATELLITE_LAYER } from './satellite';
-import { greyMapOn } from './grey-map';
+import { mapAlone } from './map-layer';
+import { groundSnow } from './snow';
+import { groundCover } from './landscape';
 
 export interface MapSettings {
   /**
@@ -34,6 +38,10 @@ export interface MapSettings {
   peaks: boolean;
   peakHeights: boolean;
   contours: boolean;
+  /** The mountains white above the day's snow line (app/map/snow.ts). */
+  snow: boolean;
+  /** The 3D landscapes: trees and all that stands on the ground close in (app/map/trees-3d.ts), and its colours (landscape.ts). */
+  trees3d: boolean;
   /** Forest roads and other minor roads. */
   smallRoads: boolean;
   skiLifts: boolean;
@@ -50,6 +58,8 @@ export const DEFAULT_MAP_SETTINGS: MapSettings = {
   trails: true, trailNames: true, huts: true, camps: true,
   peaks: true, peakHeights: true,
   contours: true,
+  snow: true,
+  trees3d: true,
   smallRoads: true,
   skiLifts: false,
   parkBoundaries: false, regionBoundaries: true, municipalBoundaries: true,
@@ -113,8 +123,11 @@ export function applyMapSettings(map: MapLibreMap): void {
 
   // Ground
   // The satellite picture belongs to the Routes layer (Kaden, Dec 22 2026).
-  const sat = s.ground === 'satellite' && !greyMapOn();
+  const sat = s.ground === 'satellite' && mapAlone();
   showAll(L.groundColour, !sat);
+  showAll(L.trees, !sat);
+  groundSnow.setShown(s.snow && !sat);
+  groundCover.setShown(s.trees3d && !sat);
   show(L.hillshade, prefOn('hillshade'));
   // Satellite: the picture replaces the colours, the sea, and the low-zoom land cover (it already shows them); the relief lighting stays.
   show(SATELLITE_LAYER, sat);

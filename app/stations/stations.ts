@@ -27,6 +27,7 @@
 // No v8 design exists; markers and panel are built from tokens and the
 // existing grow panel, fact tiles and chart style.
 import './stations.css';
+import { onScreen } from '../map/on-screen';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
 import { cellsFor, inBox, isStale, markerLabel, newest, samePlace, spread, type Box, type Station, type StationLatest, type StationObservation } from '../../core/stations/stations';
@@ -67,7 +68,6 @@ const NEAR_SCREENS = 1;
 /** Avalanche Canada's own words, shown with its data (avalanche.ca, station pages). */
 const AVCAN_NOTICE = 'Avalanche Canada makes no guarantee regarding the completeness or accuracy of this data.';
 
-const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v12M8.5 21h7"/><circle cx="12" cy="7" r="2"/><path d="M7.8 2.8a6 6 0 0 0 0 8.4M16.2 2.8a6 6 0 0 1 0 8.4"/></svg>';
 const ARROW = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1 10 10 6 8 2 10z" fill="currentColor"/></svg>';
 
 const NOTICES: Readonly<Record<string, string>> = { [avcan.source.id]: AVCAN_NOTICE, [madis.source.id]: madis.DISCLAIMER, [madis.home.id]: madis.DISCLAIMER };
@@ -102,7 +102,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
   status(enabled ? 'loading' : 'off');
 
   function viewBox(): Box {
-    const b = map.getBounds();
+    const b = onScreen(map);
     return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   }
 
@@ -140,7 +140,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     if (!online()) { clear(); status('offline'); return; }
     if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
     const box = viewBox();
-    const screen = boxOfBounds(map.getBounds());
+    const screen = boxOfBounds(onScreen(map));
     const ecccHere = touches(eccc.source.area, screen);
     const near = cellsFor(box);
     const wide = map.getZoom() < WIDE_ZOOM || near.length > MAX_CELLS;
@@ -295,7 +295,6 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const panel = stationPanelBody({ station, latest, pin: opts.pin(), now, notice: NOTICES[station.sourceId], home: isHome(station) });
     openPanel({
       origin: s.el,
-      icon: ICON,
       title: station.name,
       caption: `${station.provider}${station.elevation !== null ? ` · ${formatElevation(station.elevation)}` : ''}`,
       body: panel.body,

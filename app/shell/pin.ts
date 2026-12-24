@@ -1,12 +1,14 @@
 // The pin: always present. It starts on the user's location ("You"), moves
-// where the map is tapped, and snaps back with locate-me. The readout beside it
-// is one line; the layer's value fills its first part from M2.
+// where the map is tapped, and snaps back with locate-me. Its label is a tag:
+// the layer's value on its colour, then the place's name.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { formatElevation } from '../../core/units/format';
 import type { Readout } from '../../layers/contract';
 import { elevationAt } from '../map/elevation';
+import { metresPerPoint } from '../../core/geo/mercator';
+import { metresApart } from '../../core/geo/tags';
 import { retryDelay } from '../../core/time/retry';
 import { maplibregl } from '../map/maplibre';
+import { valueChip } from './map-tag';
 import { terrainAt } from './pin-terrain';
 
 export type PinKind = 'you' | 'dropped' | 'last';
@@ -26,6 +28,9 @@ export function pinLabel(p: PinState): { short: string; long: string } {
   return { short: p.name ?? 'Pin', long: p.name ?? 'Dropped pin' };
 }
 
+/** The room kept free at the map's edges (px). */
+export const MAP_EDGE = 12;
+
 export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
   const el = document.createElement('div');
   el.className = 'pin';
@@ -41,7 +46,7 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
 
   const render = (notify = true) => {
     if (!state) return;
-    // "Location name · layer value · elevation", nothing more (Kaden, Nov 21). While
+    // The value, then the name, nothing more: the height is on the card. While
     // the data is still coming in, just a small spinning wheel: no "…" placeholders.
     // The place's name if there is one; otherwise what the ground is; otherwise the plain label (a dropped pin's "Pin").
     const name = state.name ?? terrain ?? (state.kind === 'you' ? null : pinLabel(state).short);
@@ -56,21 +61,15 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
       wheel.setAttribute('aria-label', 'Loading');
       text.append(wheel);
     } else {
-      if (name) {
+      if (r.value) text.append(valueChip({ text: r.short ?? r.value, color: r.color }));
+      // With no value on this layer (Routes), a pin that has no name says what it is.
+      const said = name ?? (r.value ? '' : pinLabel(state).short);
+      if (said) {
         const place = document.createElement('span');
         place.className = 'pin-name';
-        place.textContent = name;
-        text.append(place, ' · ');
+        place.textContent = said;
+        text.append(place);
       }
-      if (r.value) {
-        const strong = document.createElement('strong');
-        strong.textContent = r.value;
-        text.append(strong, ' · ');
-      }
-      const elev = document.createElement('span');
-      elev.className = 'muted';
-      elev.textContent = formatElevation(state.elevation!);
-      text.append(elev);
     }
     keepInside();
     if (notify) onChange(state);
@@ -83,10 +82,10 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
     const w = readout.offsetWidth;
     if (!w) return;
     const pinX = el.getBoundingClientRect().left + el.offsetWidth / 2;
-    const edge = 8;
+    const right = innerWidth - MAP_EDGE;
     let left = -w / 2;
-    if (pinX + left + w > innerWidth - edge) left = innerWidth - edge - w - pinX;
-    if (pinX + left < edge) left = edge - pinX;
+    if (pinX + left + w > right) left = right - w - pinX;
+    if (pinX + left < MAP_EDGE) left = MAP_EDGE - pinX;
     readout.style.left = `${el.offsetWidth / 2 + left}px`;
   };
   let keepFrame = 0;
@@ -130,7 +129,11 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
 
   /** The layer's readout for the pin at the cursor: the value in bold, its notes muted. */
   const setReadout = (r: Readout) => { readoutValue = r; readoutSet = true; render(false); };
-  return { set, setReadout, get: () => state };
+  return {
+    set,
+    setReadout,
+    get: () => state,
+  };
 }
 
 /** Labels of whole countries, regions and seas: a name of last resort, since they cover far more than the pin. */
@@ -153,8 +156,12 @@ function labelSpot(map: MapLibreMap, f: { geometry: GeoJSON.Geometry }): { x: nu
  * features alike, the nearest wins.
  */
 export function nameNear(map: MapLibreMap, point: { x: number; y: number }, radius = 28): string | null {
+  // Looking along the mountains, a label just over the point on screen can belong to a place far behind it.
+  const here = map.unproject([point.x, point.y]);
+  const reach = 1.5 * radius * metresPerPoint(map.getZoom(), here.lat);
+  const near = (g: GeoJSON.Geometry) => g.type !== 'Point' || metresApart(here, { lng: g.coordinates[0]!, lat: g.coordinates[1]! }) <= reach;
   const feats = map.queryRenderedFeatures([[point.x - radius, point.y - radius], [point.x + radius, point.y + radius]])
-    .filter((f) => typeof f.properties?.name === 'string' && f.layer.type === 'symbol');
+    .filter((f) => typeof f.properties?.name === 'string' && f.layer.type === 'symbol' && near(f.geometry));
   if (!feats.length) return null;
   const rank = (k: unknown) => (k === 'peak' ? 0 : BROAD.has(String(k)) ? 3 : k === 'locality' || k === 'neighbourhood' ? 2 : 1);
   const far = (f: (typeof feats)[number]) => {

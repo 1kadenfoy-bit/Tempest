@@ -12,6 +12,7 @@
 // sun; the picture comes back as pixels and goes to the map as they are, with no PNG file
 // made and read back. With no worker (it could not start), they are worked out here.
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { onScreen } from './on-screen';
 import { elevationMosaic, type Mosaic } from './elevation';
 import { answerShadowAsk, shrinkMax, type ShadowAnswer, type ShadowAsk, type ShadowOptions } from './shadow-mask';
 import { tuning } from './tuning';
@@ -82,7 +83,7 @@ class CastShadows {
     if (this.busy) { this.again = true; return; }
     this.busy = true;
     try {
-      const b = map.getBounds();
+      const b = onScreen(map);
       const w = b.getEast() - b.getWest(), h = b.getNorth() - b.getSouth();
       const bbox: [number, number, number, number] = [b.getWest() - w * 0.25, b.getSouth() - h * 0.25, b.getEast() + w * 0.25, b.getNorth() + h * 0.25];
       const m = await elevationMosaic(bbox, map.getZoom(), this.mosaic);

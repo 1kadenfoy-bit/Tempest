@@ -1,13 +1,13 @@
 // Area: maps
 import { describe, expect, it } from 'vitest';
-import { bookText, checkedText, doneOnes, emptyBook, hikeNumbers, isDay, MAX_HIKES, merged, readBook, savedOnes, walked, withHike, withoutHike, type SavedHike } from './saved';
+import { bookText, checkedText, doneOnes, emptyBook, hikeNumbers, isDay, MAX_HIKES, merged, nextTrip, readBook, savedOnes, walked, withHike, withoutHike, type SavedHike } from './saved';
 
 // A made-up ridge: 2 km out, 200 m up.
 const samples = Array.from({ length: 101 }, (_, i) => ({ lng: -123 + i * 0.0002745, lat: 50, d: i * 20, e: 1000 + i * 2, s: 12.34 }));
 const hike = (over: Partial<SavedHike> = {}): SavedHike => ({
   id: 'a', name: 'Made-up Ridge', activity: 'hike', shape: 'out-and-back', via: '', edited: false,
   line: [[-123, 50], [-122.97255, 50]], out: null, stops: null, asDrawn: false, fromStart: true,
-  places: [{ name: 'Made-up Peak', kind: 'peak', lng: -122.9726, lat: 50 }], samples, savedAt: 1000, changedAt: 1000, done: null, note: '', ground: null, ...over,
+  places: [{ name: 'Made-up Peak', kind: 'peak', lng: -122.9726, lat: 50 }], samples, savedAt: 1000, changedAt: 1000, done: null, note: '', ground: null, plan: null, ...over,
 });
 
 describe('my hikes', () => {
@@ -41,6 +41,16 @@ describe('my hikes', () => {
     expect(doneOnes(b)[0]!.id).toBe('a');
     expect(withoutHike(b, 'a').hikes).toHaveLength(3);
     expect(b.changes).toBe(5);
+  });
+
+  it('leads with the trip planned soonest from today on, and keeps its day, start and pace in the file', () => {
+    const on = (id: string, day: string, start = 480, done: string | null = null) => hike({ id, plan: { day, start, pace: 'moderate' }, done });
+    let b = [hike(), on('past', '2026-12-20'), on('late', '2027-01-03'), on('noon', '2026-12-27', 720), on('early', '2026-12-27', 420), on('walked', '2026-12-26', 480, '2026-12-22')].reduce(withHike, emptyBook());
+    expect(nextTrip(b, '2026-12-23')!.id).toBe('early');
+    expect(nextTrip(b, '2026-12-28')!.id).toBe('late');
+    expect(nextTrip(b, '2027-02-01')).toBeNull();
+    b = readBook(bookText(b))!.book;
+    expect(nextTrip(b, '2026-12-23')!.plan).toEqual({ day: '2026-12-27', start: 420, pace: 'moderate' });
   });
 
   it('comes back from its file as it was', () => {

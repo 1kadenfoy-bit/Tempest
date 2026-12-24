@@ -1,14 +1,10 @@
-// The Routes layer (Dec 12 2026, Kaden's concepts D and E): hikes and tours
-// instead of weather, and the one layer of the map alone (it replaced the Map
-// layer). The map keeps its own colours, and the sheet's lower part is the
-// route card (app/routes) instead of the time bar: a search of every listed
-// trail, filters, the trails in view, and a pencil to draw a route. Picking or
-// drawing one shows its distance, climb, time, an elevation graph with arrival
-// times at the key points, the start time and the pace.
+// The map alone (Routes section): the ground in its own colours, with no weather
+// over it. It is what the Find and Trips tabs draw on, so it is not in the
+// Layers window; the hikes, the trip pages and drawing a route are app/routes.
 //
-// Every other slot is the plainest one. Trails come from
-// the base map (OpenStreetMap through Protomaps) and heights from the map's
-// terrain (Mapterhorn); both are credited already.
+// Every slot is the plainest one. Trails come from the base map (OpenStreetMap
+// through Protomaps) and heights from the map's terrain (Mapterhorn); both are
+// credited already.
 import type { Card, LayerSlots, Readout, WindowSummary } from '../contract';
 import { method, sources } from './method';
 

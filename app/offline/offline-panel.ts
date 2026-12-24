@@ -7,6 +7,8 @@ import { isExpired, lastHour, totalBytes, type SavedArea } from '../../core/offl
 import { formatRunAge } from '../../core/time/run-age';
 import { formatCursorTime, formatBytes } from '../../core/units/format';
 import { MODELS, modelForMapModel } from '../../adapters/openmeteo-maps/models';
+import { howButton } from '../shell/method';
+import { SAVE_METHOD } from './method';
 import type { SaveProgress } from './saved-areas';
 
 const icon = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -40,7 +42,7 @@ function row(iconSvg: string, title: string, note: string, tag: 'button' | 'div'
 export function offlineGroup(areas: SavedArea[], h: OfflinePanelHandlers, canSave: boolean): HTMLElement {
   const group = document.createElement('div');
   group.className = 'group';
-  group.innerHTML = '<span class="group-title">OFFLINE</span>';
+  group.innerHTML = '<span class="group-title">Offline</span>';
   const save = row(DOWNLOAD, 'Save this area', canSave ? 'Choose the area, layers and a time window' : 'Needs a connection');
   (save as HTMLButtonElement).disabled = !canSave;
   save.addEventListener('click', () => h.choose());
@@ -90,7 +92,7 @@ export function savedAreasBody(areas: SavedArea[], state: { savedOnly: boolean; 
   wrap.className = 'panel-groups';
   const list = document.createElement('div');
   list.className = 'group';
-  list.innerHTML = '<span class="group-title">SAVED AREAS</span>';
+  list.innerHTML = '<span class="group-title">Saved areas</span>';
   if (!areas.length) {
     const empty = document.createElement('p');
     empty.className = 'panel-note';
@@ -144,6 +146,6 @@ export function savedAreasBody(areas: SavedArea[], state: { savedOnly: boolean; 
   const settings = document.createElement('div');
   settings.className = 'group';
   settings.append(only, onlyNote, kept);
-  wrap.append(settings);
+  wrap.append(settings, howButton(SAVE_METHOD));
   return wrap;
 }

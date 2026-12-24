@@ -12,12 +12,13 @@
 // Each source is asked only where its declared area (Canada for Avalanche
 // Canada, the US for the US centres through avalanche.org, app/avalanche/us.ts)
 // reaches the screen (globe task 10): elsewhere nothing is asked, nothing is
-// drawn and the grey map shows. The two sources' regions and bulletins are
+// drawn and the plain map shows. The two sources' regions and bulletins are
 // held side by side in one set (US region ids carry a "us-" prefix).
 import './avalanche.css';
+import { onScreen } from '../map/on-screen';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
-  ARCHIVE_ZONE, DANGER_COLOURS, archiveDates, avalancheData, firstForecastDay, localDate, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAt, setAvalancheData,
+  DANGER_COLOURS, archiveDates, avalancheData, firstForecastDay, localDate, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAt, setAvalancheData,
   type BandChoice, type Bulletin, type BulletinSet, type FieldReport, type ForecastRegion,
 } from '../../core/avalanche/danger';
 import { formatRelative, formatWhen } from '../../core/units/format';
@@ -45,7 +46,6 @@ import { SLOPES_FROM_ZOOM, setupSlopes } from './slopes';
 const FORECAST_TTL = 30 * 60_000;
 const REPORTS_TTL = 10 * 60_000;
 
-const NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 15.5h6"/></svg>';
 // A conditions report's pin (a guide's report): a neutral mountain with a flag, so it reads apart from a field report.
 const MCR_GLYPH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20 10 8l3.5 6 2-3L21 20z"/><path d="M10 8V3.5l4 1.5-4 1.5"/></svg>';
 // The report pin: a neutral note mark (not a danger colour).
@@ -167,7 +167,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
         lastFailure = showingKept ? 'no answer' : null;
         fetchedAt = Date.now();
         drawRegions();
-        void loadHistory(false);
+        void loadHistory();
         void loadWarnings();
       } catch (err) {
         console.warn('no avalanche forecasts', err);
@@ -191,26 +191,22 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
    * answers with the products, and the areas, valid at a time; each day is
    * asked at local noon. The days are the three before the current bulletins'
    * first day: in the evening, when the new bulletins start tomorrow, today is
-   * one of them. Kept on the phone and never asked again. With the forecast,
-   * only the days already kept are read, and today's (the map needs it at
-   * "now"); the archive is asked for the rest once the card is pulled up or
-   * the time goes back past today (Data rule 1: more requests only when the
-   * history is looked at).
+   * one of them. Asked for with the forecast, as the table shows them with the
+   * card down too (Kaden, Dec 24 2026: "Include the past 3 days as well");
+   * kept on the phone and never asked again.
    */
   let historyFor = '';
-  async function loadHistory(ask: boolean): Promise<void> {
+  async function loadHistory(): Promise<void> {
     // Avalanche Canada's archive: only once its bulletins are held, and dated by them.
     if (!ca) return;
     const first = firstForecastDay({ ...ca, source: forecastSource.publisher });
     if (!first) return;
-    const today = localDate(new Date(), ARCHIVE_ZONE);
     const dates = archiveDates(first);
-    const key = `${dates.join(',')}|${ask && online()}`;
+    const key = `${dates.join(',')}|${online()}`;
     if (historyFor === key || historyFor === `${dates.join(',')}|true`) return;
     historyFor = key;
     const answers = await Promise.all(dates.map(async (date) => {
-      // Today is needed for "now" in the evening, so it is asked without waiting for the card.
-      const asking = online() && (ask || date >= today);
+      const asking = online();
       const at = new Date(`${date}T20:00:00Z`);
       const read = async (url: string, name: string) => {
         // A past bulletin never changes: once kept, it is read from the phone and never asked again.
@@ -463,11 +459,11 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Whether Avalanche Canada's area reaches the screen or holds the pin: only then are its bulletins asked for. */
   function canadaHere(): boolean {
     const pin = avalanchePin();
-    return touches(forecastSource.area, boxOfBounds(map.getBounds())) || (!!pin && areaContains(forecastSource.area, pin.lon, pin.lat));
+    return touches(forecastSource.area, boxOfBounds(onScreen(map))) || (!!pin && areaContains(forecastSource.area, pin.lon, pin.lat));
   }
   /** Whether either source's area reaches the screen or holds the pin. */
   function forecastsHere(): boolean {
-    const here = canadaHere() || us.here(boxOfBounds(map.getBounds()), avalanchePin());
+    const here = canadaHere() || us.here(boxOfBounds(onScreen(map)), avalanchePin());
     setAvalancheOutside(!here);
     return here;
   }
@@ -499,7 +495,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     if (!forecastsHere()) return;
     void loadTreeline();
     if (canadaHere()) void loadForecasts();
-    void us.load(boxOfBounds(map.getBounds()), avalanchePin(), online());
+    void us.load(boxOfBounds(onScreen(map)), avalanchePin(), online());
   }
 
   /** The layer is on screen (or not), at this cursor time. */
@@ -514,7 +510,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     }
     // Asked only where Canada or the US is on screen.
     loadAll();
-    if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); else showMarkers([]);
+    if (touches(minSource.area, boxOfBounds(onScreen(map)))) void loadReports(); else showMarkers([]);
     paint();
   }
 
@@ -619,15 +615,15 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     }
     if (r.credentials) meta.append(el('span', '', r.credentials));
     body.append(meta);
-    if (r.html?.trim()) body.append(section(fatal ? 'DESCRIPTION' : 'CONDITIONS', issuedHtml(r.html)));
+    if (r.html?.trim()) body.append(section(fatal ? 'Description' : 'Conditions', issuedHtml(r.html)));
     if (r.facts?.length) {
       const dl = el('dl', 'avy-facts');
       for (const f of r.facts) { const row = el('div'); row.append(el('dt', '', f.label), el('dd', '', f.value)); dl.append(row); }
-      body.append(section('THE AVALANCHE', dl));
+      body.append(section('The avalanche', dl));
     }
     if (r.text.trim()) {
       const t = el('p', 'avy-observations', r.text);
-      body.append(section('OBSERVATIONS', t));
+      body.append(section('Observations', t));
     }
     if (r.images.length) {
       const grid = el('div', 'avy-photos');
@@ -647,7 +643,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
         b.addEventListener('click', () => openPhoto(r, i));
         grid.append(b);
       });
-      body.append(section(`PHOTOS · ${r.images.length}`, grid));
+      body.append(section(`Photos · ${r.images.length}`, grid));
     }
     const link = el('a', 'link-row avy-link');
     link.href = r.link;
@@ -658,7 +654,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     body.append(link, el('p', 'panel-note', fatal
       ? `${incidentSource.attribution}. Shown as written. Kept on the phone for use without signal.`
       : `${mcr ? mcrSource.attribution : minSource.attribution}. Shown as written; not checked by Avalanche Canada or Tempest. Kept on the phone for use without signal.`));
-    openPanel({ origin, icon: NOTE, title: r.title || (mcr ? 'Conditions report' : 'Field report'), caption: mcr ? 'Mountain Conditions Report' : fatal ? 'Fatal avalanche incident · this season' : 'Mountain Information Network report', body, onClose: () => origin.remove() });
+    openPanel({ origin, title: r.title || (mcr ? 'Conditions report' : 'Field report'), caption: mcr ? 'Mountain Conditions Report' : fatal ? 'Fatal avalanche incident · this season' : 'Mountain Information Network report', body, onClose: () => origin.remove() });
     document.body.dataset.avalanchePanel = 'report';
   }
 
@@ -686,9 +682,9 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   }
 
   /** Ask again now (a tap on the top bar's line after a failure). */
-  const retry = () => { reports = null; us.retry(); if (canadaHere()) void loadForecasts(true); void us.load(boxOfBounds(map.getBounds()), avalanchePin(), online()); void loadReports(); ates.retry(); };
+  const retry = () => { reports = null; us.retry(); if (canadaHere()) void loadForecasts(true); void us.load(boxOfBounds(onScreen(map)), avalanchePin(), online()); void loadReports(); ates.retry(); };
   const needsRetry = () => !avalancheData() || showingKept || us.data().kept;
-  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The past days from the archive: the card is up, or the time is before today. */ history: () => { void loadHistory(true); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { loadAll(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { loadAll(); if (touches(minSource.area, boxOfBounds(map.getBounds()))) void loadReports(); paint(); }, close: closePanel };
+  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The past days again, where they did not come. */ history: () => { void loadHistory(); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { loadAll(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { loadAll(); if (touches(minSource.area, boxOfBounds(onScreen(map)))) void loadReports(); paint(); }, close: closePanel };
 }
 
 /** A polygon's bounding box, [west, south, east, north]. */

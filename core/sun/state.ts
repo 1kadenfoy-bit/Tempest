@@ -3,6 +3,7 @@
 import type { PointSeries } from '../vocabulary';
 import { dayStart } from '../time/window';
 import { breakdown, type UvBreakdown } from './correction';
+import type { Surroundings } from './shade';
 
 /** The UV model, as the layer names it. */
 export interface UvSource {
@@ -27,6 +28,8 @@ export interface SunState {
   pin: { lat: number; lon: number } | null;
   /** What the corrected UV at the pin needs, or null while loading. */
   adjust: PinAdjust | null;
+  /** What stands around the pin and can shade it: null while it is read, 'unknown' where it cannot be. */
+  around: Surroundings | 'unknown' | null;
   /** The map shows the corrected UV (the 'uv' setting); the chart follows it. */
   corrected: boolean;
 }
@@ -50,7 +53,7 @@ export interface PinAdjust {
   snow: Record<string, PinSnow>;
 }
 
-let state: SunState = { source: null, run: null, series: null, problem: null, view: [], cursor: null, pin: null, adjust: null, corrected: true };
+let state: SunState = { source: null, run: null, series: null, problem: null, view: [], cursor: null, pin: null, adjust: null, around: null, corrected: true };
 
 export function sunState(): SunState { return state; }
 export function setSunState(patch: Partial<SunState>): void { state = { ...state, ...patch }; }

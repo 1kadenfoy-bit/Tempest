@@ -1,5 +1,5 @@
 // Area: interface
-import { expect, test, type Page } from './fixtures';
+import { expect, openSettings as open, test, type Page } from './fixtures';
 import { mapUnder } from './save-area';
 
 // App settings (M9): units, theme, saved data only, credits. Asserts on the
@@ -16,12 +16,7 @@ async function started(page: Page) {
 }
 
 async function openSettings(page: Page) {
-  await page.click('#map-layers');
-  const mapPanel = page.getByRole('dialog', { name: 'Map' });
-  await expect(mapPanel).toBeVisible();
-  await mapPanel.getByRole('button', { name: 'App settings' }).click();
-  const panel = page.getByRole('dialog', { name: 'App settings' });
-  await expect(panel).toBeVisible();
+  const panel = await open(page);
   await page.waitForTimeout(400);
   return panel;
 }
@@ -30,11 +25,14 @@ async function openSettings(page: Page) {
 async function pickLayer(page: Page, name: string) {
   await expect(page.locator('.panel')).toHaveCount(0);
   await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name }).click();
+  await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name }).click();
   await expect(page.locator('#layer-name')).toHaveText(name);
 }
 
-const background = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector('.sheet')!).backgroundColor);
+// The colour of what floats on the map, read from a map button. The colours, and light or dark following
+// the phone until chosen, are the always-3D mockup's since Dec 23 2026 (Kaden: "make the current app have
+// the same scheme"); before, the app started dark and this read the bottom sheet, now a floating card.
+const background = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector('#locate')!).backgroundColor);
 
 test('units: imperial everywhere, remembered', async ({ page }) => {
   await page.goto(HOME);
@@ -73,7 +71,7 @@ test('theme: light from the tokens, remembered; credits from the sources', async
   await page.goto(HOME);
   await started(page);
   const dark = await background(page);
-  expect(dark).toBe('rgba(17, 21, 26, 0.96)');
+  expect(dark).toBe('rgba(17, 28, 36, 0.95)');
 
   // The installed iPhone app's status bar: see-through on dark so the map runs behind the clock,
   // even with iOS 26's blur over it (Kaden, Dec 21 2026); the light theme keeps iOS's default.
@@ -81,16 +79,16 @@ test('theme: light from the tokens, remembered; credits from the sources', async
   expect(await statusBar()).toBe('black-translucent');
 
   const panel = await openSettings(page);
-  await expect(panel.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('button', { name: 'Like the phone' })).toHaveAttribute('aria-pressed', 'true');
   await panel.getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(await background(page)).toBe('rgba(255, 255, 255, 0.96)');
+  expect(await background(page)).toBe('rgba(255, 255, 255, 0.95)');
   expect(await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content)).toBe('#E6EAE2');
   expect(await statusBar()).toBe('default');
-  // The map's ground follows the theme: the light ground token (#E6EAE2) in grey, since the
-  // app opens on a condition layer and the map is grey under it (Kaden's maps rule 24, Dec 3).
+  // The map's ground follows the theme: the light ground token, in its own colour under every layer
+  // (Kaden, Dec 23 2026: "make the map like the mock up"; it was grey from Dec 3, maps rule 24).
   const ground = await page.evaluate(() => String((window as unknown as { tempestMap: { getPaintProperty(l: string, p: string): unknown } }).tempestMap.getPaintProperty('background', 'background-color')));
-  expect(ground.toLowerCase()).toBe('#e9e9e9');
+  expect(ground.toLowerCase()).toBe('#e6eae2');
 
   // Credits: generated from each source's metadata.
   // Folded away at the bottom until asked for.
@@ -111,12 +109,12 @@ test('theme: light from the tokens, remembered; credits from the sources', async
   await page.reload();
   await started(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(await background(page)).toBe('rgba(255, 255, 255, 0.96)');
+  expect(await background(page)).toBe('rgba(255, 255, 255, 0.95)');
 
-  // Match phone follows the phone's setting.
+  // Like the phone follows the phone's setting.
   await page.emulateMedia({ colorScheme: 'dark' });
   const again = await openSettings(page);
-  await again.getByRole('button', { name: 'Match phone' }).click();
+  await again.getByRole('button', { name: 'Like the phone' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

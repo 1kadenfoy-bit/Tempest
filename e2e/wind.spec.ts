@@ -20,7 +20,7 @@ test('wind: terrain fill, streaks that pause, readout, chart, cards, settings', 
   await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: 90_000 });
 
   await page.click('#layer-button');
-  const menu = page.getByRole('dialog', { name: 'Condition layer' });
+  const menu = page.getByRole('dialog', { name: 'Layers' });
   await menu.getByRole('button', { name: 'Wind' }).click();
   await expect(page.locator('#layer-name')).toHaveText('Wind');
   await expect(page.locator('body')).toHaveAttribute('data-fill', 'ready', { timeout: upTo(180_000) });
@@ -28,8 +28,9 @@ test('wind: terrain fill, streaks that pause, readout, chart, cards, settings', 
 
   // Readout: speed, gusts, compass direction with degrees, elevation.
   await expect(page.locator('.readout-text strong')).toHaveText(/^\d+ km\/h$/);
-  // The pin shows only name · value · elevation (Kaden's interface rule, Nov 21).
-  await expect(page.locator('.readout-text .muted')).toHaveText(/^[\d,]+ m$/);
+  // The pin shows only its value and its name; the height is on the card and the height tag (Kaden, Dec 23 2026: the always-3D mockup's scheme).
+  await expect(page.locator('.readout-text > *:not(.value-chip):not(.pin-name)')).toHaveCount(0);
+  await expect(page.locator('#place-text')).toHaveText(/ · [\d,]+ m/);
   await expect(page.locator('#summary-before')).toHaveText(/^Gusts to \d+ km\/h$/);
   await expect(page.locator('#legend-row')).toContainText('60+ km/h');
 
@@ -74,7 +75,8 @@ test('wind: terrain fill, streaks that pause, readout, chart, cards, settings', 
   await expect(page.locator('#hero-chip')).toContainText(/^Gust \d+ km\/h$/);
   await page.click('#sheet-handle');
   const details = page.locator('.details');
-  await expect(details.locator('.card-title').first()).toHaveText('HEIGHT × TIME');
+  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+  await expect(details.locator('.card-title').first()).toHaveText('Height × time');
   // Kaden's Round 5 board, second pass (Dec 15 2026): no hourly table; Lulls and From sit beside the big number.
   await expect(page.locator('#facts .hero-fact-label')).toHaveText(['Lulls', 'From']);
   await expect(details.locator('.card-expand')).toHaveCount(0);
@@ -125,7 +127,7 @@ test.describe('a piece that did not come', () => {
       return r.abort('timedout').catch(() => undefined);
     });
     await page.click('#layer-button');
-    await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Wind' }).click();
+    await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Wind' }).click();
     await expect(page.locator('#layer-name')).toHaveText('Wind');
     await page.evaluate(() => { document.body.dataset.fill = ''; });
     // What the chart says meanwhile: that it will try again, never that wind is not available.

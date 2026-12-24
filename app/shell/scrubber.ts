@@ -1,7 +1,7 @@
-// The scrubber: the shell part of the collapsed sheet. One time cursor, one
-// window control (chart span and week box together), the chart frame with its
-// fixed needle and now line, the axis labels and the week strip. The layer
-// supplies only its chart drawing and its window summary.
+// The scrubber: the shell part of the card. One time cursor, one bar size,
+// the chart frame with its fixed needle, the dot on its time line and the now
+// tick, and the axis labels. The layer supplies only its chart drawing and its
+// window summary.
 import { TimeCursor } from '../../core/time/cursor';
 import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, OBSERVED_LOOKBACK, cardRange, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
@@ -66,7 +66,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     return o.includes(h) ? h : o.reduce((a, b) => (Math.abs(b - h) < Math.abs(a - h) ? b : a));
   };
   /** The bars that fit across the chart: every bar is the same width on every layer (Kaden, Dec 15 2026). */
-  const barCount = () => barsFor(chart.clientWidth || 358);
+  const barCount = () => barsFor(chart.clientWidth || 334);
   /** The chosen span: the bar size times the bars that fit. */
   const spanHours = () => binHours() * barCount();
   /** The chart's span: the bars' span, or an observed layer's own span. */
@@ -107,7 +107,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
     }
     const trio = hero?.trio ?? null;
-    $('hero').parentElement!.dataset.trio = String(Boolean(trio));
+    ($('hero').parentElement as HTMLElement).dataset.trio = String(Boolean(trio));
     $('hero-trio').replaceChildren(...(trio ?? []).map((x) => {
       const cell = document.createElement('div');
       cell.className = 'trio-cell';
@@ -137,6 +137,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     }));
     $('hero-mountain').replaceChildren(...(hero?.mountain ? [mountainSvg(hero.mountain)] : []));
     $('hero').dataset.empty = String(!hero);
+    // With a chart drawn, a message sits at its top on its own ground; on an empty one it stands in the middle.
+    $('chart-status').dataset.over = String(Boolean(hero));
     // A word in place of a number ("Nothing seen") is set smaller, so it fits beside the facts.
     $('hero').dataset.word = String(Boolean(hero && !/\d/.test(hero.value)));
   };
@@ -184,6 +186,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     const peek = layer?.peek?.(start, end) ?? null;
     $('card-peek').hidden = !peek;
     $('chart-block').hidden = Boolean(peek);
+    // A picture as tall as the screen is for card up (sheet.ts, shell.css).
+    $('card-peek').dataset.tall = String(Boolean(peek?.classList.contains('picture')));
     if (peek) $('card-peek').replaceChildren(peek);
 
     // Summary
@@ -258,6 +262,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       const label = formatAxisTime(new Date(tick));
       const span_ = document.createElement('span');
       span_.style.left = `${((tick - start.getTime()) / span) * 100}%`;
+      // The day's name at its midnight stands out from the hours.
+      span_.dataset.day = String(/^[^\d]/.test(label));
       span_.textContent = label;
       axis.append(span_);
     }
@@ -347,10 +353,10 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
    * drag moves the cursor; a tap still reaches the chart (a grid cell's value), and up and down
    * still scroll the card.
    */
-  function dragTime(el: HTMLElement) {
+  function dragTime(el: HTMLElement, when: () => boolean = () => true) {
     let x0 = 0, i0 = 0, down = false, moved = false;
     el.style.touchAction = 'pan-y';
-    el.addEventListener('pointerdown', (e) => { down = true; moved = false; x0 = e.clientX; i0 = cursor.index; });
+    el.addEventListener('pointerdown', (e) => { down = when(); moved = false; x0 = e.clientX; i0 = cursor.index; });
     el.addEventListener('pointermove', (e) => {
       if (!down) return;
       const dx = e.clientX - x0;
@@ -373,8 +379,10 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   let dragX = 0;
   let dragIndex = 0;
   let dragging = false;
+  let sideways = false;
   chart.addEventListener('pointerdown', (e) => {
     dragging = true;
+    sideways = false;
     dragX = e.clientX;
     dragIndex = cursor.index;
     chart.setPointerCapture(e.pointerId);
@@ -382,12 +390,17 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   });
   chart.addEventListener('pointermove', (e) => {
     if (!dragging) return;
+    // Until the finger has gone sideways it may still be moving the card (app/shell/sheet.ts).
+    if (!sideways && Math.abs(e.clientX - dragX) < 6) return;
+    sideways = true;
     const hoursPerPx = chartHours() / chart.clientWidth / stepHours();
     cursor.setIndex(dragIndex - (e.clientX - dragX) * hoursPerPx);
   });
   const endDrag = () => { dragging = false; };
   chart.addEventListener('pointerup', endDrag);
   chart.addEventListener('pointercancel', endDrag);
+  // The card took the finger.
+  chart.addEventListener('lostpointercapture', endDrag);
 
   // Drag or tap the week strip: the box follows the finger.
   let weekDrag = false;
@@ -409,6 +422,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     stopPlay();
     cursor.setTime(new Date(day.dataset.at));
   };
+  // Card down's own chart (the Summary's picture) drags time as the others do; a table of days is tapped.
+  dragTime($('card-peek'), () => !layer?.daily);
   $('card-peek').addEventListener('click', pickDay);
   $('card-peek').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pickDay(e); });
 

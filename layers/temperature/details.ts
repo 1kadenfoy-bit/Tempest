@@ -18,7 +18,7 @@ const ramp = temperatureRamp();
 const rgba = (c: number, a: number) => { const [r, g, b] = rampColor(ramp, c); return `rgba(${r},${g},${b},${a})`; };
 
 export const settings: Setting[] = [
-  { key: 'map', title: 'MAP SHOWS', kind: 'segmented', options: [{ value: 'air', label: 'Air temperature' }, { value: 'feels', label: 'Feels-like' }], default: 'air' },
+  { key: 'map', title: 'Map shows', kind: 'segmented', options: [{ value: 'air', label: 'Air temperature' }, { value: 'feels', label: 'Feels-like' }], default: 'air' },
   // Kaden, Dec 20 2026: also picked from the button beside FEELS LIKE.
   feelsSetting,
 ];
@@ -48,7 +48,7 @@ function heightTime(ctx: DetailContext): Card | null {
   const fl = bins.map((b) => { const x = avg(b.idx.map((i) => levels[i] ?? NaN)); return Number.isFinite(x) ? x : null; });
   const [min, max] = TEMP_RANGE;
   return {
-    kind: 'height-time', title: 'HEIGHT × TIME', times: bins.map((b) => b.start), binHours, heights: g.heights, cursor: ctx.cursor,
+    kind: 'height-time', title: 'Height × time', times: bins.map((b) => b.start), binHours, heights: g.heights, cursor: ctx.cursor,
     cells, pinRow: g.pinRow, lines: [{ label: `${formatDegrees(0, false)} freezing`, heights: fl }],
     legend: { gradient: temperatureGradient(), unit: unitLabel('temp'), ticks: [-20, -10, 0, 10, 20].map((x) => ({ at: (x - min) / (max - min), text: formatTempNumber(x) })) },
   };

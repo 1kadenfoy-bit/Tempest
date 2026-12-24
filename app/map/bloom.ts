@@ -2,9 +2,10 @@
 // the temporary Tune panel, which is gone (Kaden, Nov 27); the glow stays, at the
 // strength settled in app/map/tuning.ts.
 import { S } from '../state';
+import { mapTheme } from './map-theme';
 import { tuning } from './tuning';
 import type { Theme } from '../theme/tokens';
-import { onWeatherCover, weatherCover } from './grey-map';
+import { onWeatherCover, weatherCover } from './map-layer';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { MapGlow } from './glow';
 import { paceFrames } from './frame-pace';
@@ -48,8 +49,7 @@ export function setupBloom(): void {
   const g = map.getCanvas().getContext('webgl2');
   if (!g) return;
   let glow: MapGlow | null = null;
-  // Pages without the app's settings (the effects and phone test pages) use the dark theme.
-  const strength = () => bloomStrength(tuning.get().bloom, S.settings?.theme() ?? 'dark', weatherCover());
+  const strength = () => bloomStrength(tuning.get().bloom, mapTheme(), weatherCover());
   // `render` fires after each frame is drawn: the glow goes into that same frame.
   map.on('render', () => {
     const b = strength();

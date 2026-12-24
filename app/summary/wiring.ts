@@ -8,16 +8,18 @@ import { clockNow } from '../data/api-cache';
 import { S, app } from '../state';
 import type { LayerSlots, PinData } from '../../layers/contract';
 import type { PointSeries } from '../../core/vocabulary';
-import { MODELS as REGISTRY, type ModelId } from '../../adapters/openmeteo-maps/models';
+import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { precipitation } from '../../layers/precipitation';
+import { temperature } from '../../layers/temperature';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
 import { sun } from '../../layers/sun';
 import { loadObserved, modelSeries, pinTimelineNow, stitch, STOPPED_STATUS, busyWords } from '../data/forecast';
 import { retryDelay } from '../../core/time/retry';
 import { needsSeries, unionNeeds } from './choice';
+import { groundNear } from '../map/elevation';
 
-/** The layers the Summary reads: its three big numbers and its sections. */
+/** The layers the Summary reads: its three big numbers, its picture, and the sun and air. */
 const SHOWN = ['temperature', 'precipitation', 'wind', 'sun', 'avalanche', 'air-quality'];
 /** On while the Summary is shown, or a layer with its own card (Routes: each key point's weather). */
 const isOn = () => Boolean(S.active?.combines || S.active?.ownCard);
@@ -30,8 +32,7 @@ export function refreshSummary(): void {
   S.scrubber.refresh();
   app.scheduleDetails();
 }
-export const summaryShownLayers = (): LayerSlots[] => S.layers.filter((l) => SHOWN.includes(l.id));
-const summaryShown = summaryShownLayers;
+const summaryShown = (): LayerSlots[] => S.layers.filter((l) => SHOWN.includes(l.id));
 export const summaryWants = (l: LayerSlots) => isOn() && summaryShown().includes(l);
 /** Which models the Summary's series comes from, for the card's footer. */
 export function summaryModels(): string[] {
@@ -54,8 +55,7 @@ export async function loadSummarySeries() {
   if (!isOn()) return;
   const shown = summaryShown();
   if (shown.includes(avalanche)) S.avy.load();
-  // Air quality is a section of the pulled-up card only, and its pin series is an hour-by-hour
-  // question each: asked once the card is up, not on every pin move (Data rule 1, the server budget).
+  // The AQHI is on the pulled-up card only: asked once the card is up, not on every pin move (Data rule 1, the server budget).
   if (shown.includes(airQuality) && S.active.combines && S.sheet?.get() === 'up') void S.air.forSummary();
   if (shown.includes(sun) && S.active !== sun) void S.sun.forSummary();
   if (!needsSeries(shown)) { refreshSummary(); return; }
@@ -120,7 +120,36 @@ export function retrySummary(key: string): boolean {
 
 /** The pin as the Summary's sections read it: its own series, height, observations and ground. */
 export function summaryPin(): PinData {
-  return { series: summarySeries, elevation: S.pin.get()?.elevation ?? null, observed: S.observed, ground: S.pinGround.values };
+  return { series: summarySeries, elevation: app.pinHeight(), observed: S.observed, ground: S.pinGround.values };
+}
+
+/** Where the pin is. */
+export const summaryPlace = (): { lat: number; lng: number } | null => { const p = S.pin.get(); return p ? { lat: p.lat, lng: p.lng } : null; };
+
+/** The app's own name for the model a series comes from: its label has the service's. */
+const modelOf = (s: PointSeries): ModelId | undefined => (modelForMapModel(s.label.model)?.id ?? (s.label.model in REGISTRY ? s.label.model as ModelId : undefined));
+/** That series and the model's ground, for the page of a trip whose high point the pin is on; null until it is the pin's own. */
+export function tripWeather(): { series: PointSeries; ground: number } | null {
+  const p = S.pin.get();
+  if (!summarySeries || !p || !summaryFor.includes(`|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|`)) return null;
+  // The amounts can come before the rest: a page of a trip waits for the temperature.
+  if (!summarySeries.values.temperature_2m?.some(Number.isFinite)) return null;
+  return { series: summarySeries, ground: S.pinGround.values[modelOf(summarySeries) ?? ''] ?? Math.max(0, p.elevation ?? 0) };
+}
+/** Why there is none, in words. */
+export const tripWaiting = (): string => summaryStatus(temperature) || 'Loading the forecast…';
+/** The forecast at a place the pin is not on, for the next trip's picture; null when it does not come. */
+export async function weatherAtPlace(lng: number, lat: number, height: number): Promise<{ series: PointSeries; ground: number } | null> {
+  const segs = pinTimelineNow().segments;
+  if (!S.run || !segs.length) return null;
+  const layer: LayerSlots = { ...precipitation, id: 'summary', pinNeeds: [...new Set([...unionNeeds(summaryShown()).variables, 'snow_depth' as const])] };
+  try {
+    const parts = await Promise.all(segs.map((s, k) => modelSeries(layer, s.model as ModelId, k === 0, lat, lng).catch((err) => { console.warn(`no ${s.model} forecast for the next trip`, err); return null; })));
+    const series = stitch(parts);
+    if (!series) return null;
+    const model = modelOf(series);
+    return { series, ground: model ? await groundNear(lng, lat, REGISTRY[model].gridKm).catch(() => Math.max(0, height)) : Math.max(0, height) };
+  } catch (err) { console.warn('no forecast for the next trip', err); return null; }
 }
 
 /** A section's state in plain words ('' when it can be drawn). */

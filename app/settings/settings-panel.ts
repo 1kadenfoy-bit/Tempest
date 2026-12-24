@@ -1,7 +1,7 @@
-// App settings (grows from the gear in the map panel's header). v8 has no
-// screen for it, so it is built from the existing panel parts: segmented
-// controls for units and theme, and the credits, generated from the sources'
-// metadata (app/sources/credits.ts).
+// App settings (opened from the Layers window). v8 has no screen for it, so it
+// is built from the existing panel parts: segmented controls for units and
+// theme, and the credits, generated from the sources' metadata
+// (app/sources/credits.ts).
 import { icons } from '../shell/icons';
 import type { UnitSystem } from '../../core/units/format';
 import type { ThemeChoice } from '../theme/theme';
@@ -98,7 +98,7 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
 
-  const units = group('UNITS');
+  const units = group('Units');
   const unitNote = note(UNIT_NOTE[state.units]);
   units.append(segmented<UnitSystem>('Units', [{ value: 'metric', label: 'Metric', icon: icons.degC }, { value: 'imperial', label: 'Imperial', icon: icons.degF }], state.units, (u) => {
     unitNote.textContent = UNIT_NOTE[u];
@@ -106,18 +106,18 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   }), unitNote);
 
   const TIME_NOTE = { place: 'The local time of the pin\'s place. Safety bulletins keep the times they were issued with.', utc: 'Every time is shown in UTC. Safety bulletins keep the times they were issued with.' };
-  const time = group('TIME');
+  const time = group('Time');
   const timeNote = note(state.utc ? TIME_NOTE.utc : TIME_NOTE.place);
   time.append(segmented<'place' | 'utc'>('Time zone', [{ value: 'place', label: 'Place\'s time' }, { value: 'utc', label: 'UTC' }], state.utc ? 'utc' : 'place', (v) => {
     timeNote.textContent = TIME_NOTE[v];
     h.setUtc(v === 'utc');
   }), timeNote);
 
-  const theme = group('THEME');
-  theme.append(segmented<ThemeChoice>('Theme', [{ value: 'dark', label: 'Dark', icon: icons.moon }, { value: 'light', label: 'Light', icon: icons.sun }, { value: 'system', label: 'Match phone', icon: icons.phone }], state.theme, h.setTheme));
+  const theme = group('Look');
+  theme.append(segmented<ThemeChoice>('Theme', [{ value: 'system', label: 'Like the phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], state.theme, h.setTheme));
 
   // Saved data: one button to save, and what is saved below it; swipe a row left to delete.
-  const saved = group('SAVED DATA');
+  const saved = group('Saved data');
   const save = document.createElement('button');
   save.className = 'wide-button';
   save.id = 'save-data';
@@ -128,9 +128,9 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   saved.append(save);
   if (!h.saved.canSave) saved.append(note('Needs a connection.'));
   const listEl = document.createElement('div');
-  listEl.className = 'saved-list';
+  listEl.className = 'saved-list row-card';
   const empty = note('Nothing saved yet.');
-  const sync = () => { empty.hidden = listEl.children.length > 0; };
+  const sync = () => { empty.hidden = listEl.children.length > 0; listEl.hidden = !empty.hidden; };
   const now = new Date();
   for (const a of h.saved.areas) {
     const r = document.createElement('div');
@@ -146,7 +146,7 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   if (listEl.children.length) saved.append(note('Swipe left on an item to delete it.'));
 
   // Credits sit at the bottom, folded away until asked for.
-  const credits = group('CREDITS');
+  const credits = group('Credits');
   const fold = document.createElement('button');
   fold.className = 'fold-row';
   fold.setAttribute('aria-expanded', 'false');
@@ -168,11 +168,14 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
     body.hidden = !open;
     if (open) body.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
-  credits.append(fold, body);
+  const foldCard = document.createElement('div');
+  foldCard.className = 'row-card';
+  foldCard.append(fold, body);
+  credits.append(foldCard);
 
   // Which build is running: the commit's short id and when it was built
   // (vite.config.ts), so a test on the phone can be matched to its change.
-  const version = group('VERSION');
+  const version = group('Version');
   const commit = (import.meta.env.VITE_BUILD_COMMIT as string | undefined) ?? 'unknown';
   const built = new Date((import.meta.env.VITE_BUILD_TIME as string | undefined) ?? '');
   const when = Number.isNaN(built.getTime()) ? 'unknown' : built.toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });

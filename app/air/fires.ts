@@ -26,7 +26,6 @@ const SINCE_DAYS = 3;
 const MAX_PERIMETERS = 120;
 
 const FLAME = 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.6 2.4-4.6.2 1.6.9 2.6 2 3.1-.5-3.3.2-5.9.6-8.5z';
-const ICON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${FLAME}"/></svg>`;
 
 export interface FiresOptions {
   theme(): Theme;
@@ -205,7 +204,7 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
     const dl = el('dl', 'avy-facts');
     for (const [k, v] of facts) dl.append(el('dt', '', k), el('dd', '', v));
     const g = el('div', 'group');
-    g.append(el('span', 'group-title', 'AS ISSUED BY BC WILDFIRE SERVICE'), dl);
+    g.append(el('span', 'group-title', 'As issued by BC Wildfire Service'), dl);
     body.append(g);
     if (f.url) {
       const link = el('a', 'link-row avy-link');
@@ -216,7 +215,7 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
       body.append(link);
     }
     body.append(el('p', 'panel-note', `${source.attribution}. ${source.terms} Fetched ${fetchedAt ? formatWhen(fetchedAt, now) : '–'}${kept ? ' (the copy kept on the phone)' : ''}.`));
-    openPanel({ origin, icon: ICON, title: fireTitle(f), caption: `Wildfire ${f.id} · as issued`, body, onClose: () => origin.remove() });
+    openPanel({ origin, title: fireTitle(f), caption: `Wildfire ${f.id} · as issued`, body, onClose: () => origin.remove() });
     document.body.dataset.airPanel = f.id;
   }
 

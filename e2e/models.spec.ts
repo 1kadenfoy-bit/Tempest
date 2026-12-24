@@ -10,8 +10,9 @@ test('model menu: only fitting models, info card, switching changes everything t
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: 120_000 });
-  // Nothing chosen yet means Auto (Kaden's interface rule 4, Nov 20).
-  await expect(page.locator('#model-pill-label')).toHaveText('Auto');
+  // Nothing chosen yet means Auto (Kaden's interface rule 4, Nov 20); the button names the model Auto uses at the pin
+  // since Dec 24 2026 (Kaden: the pin's forecast should say which source it uses).
+  await expect(page.locator('#model-pill-label')).toHaveText('HRDPS');
 
   // Precipitation lists Auto, then every model (Kaden, Dec 5): those covering the view first (the
   // screen's chain, then ECMWF IFS and the rest), the others under Elsewhere. Before Dec 5 only the
@@ -23,7 +24,8 @@ test('model menu: only fitting models, info card, switching changes everything t
   // Kaden, Dec 18 2026: HRDPS West added at his request, so Auto and eleven models (ten before).
   await expect(menu.locator('.model-row .model-name')).toHaveCount(12);
   await expect(menu.locator('.model-row[data-source="hrdps-west"]')).toHaveAttribute('data-group', 'covers');
-  await expect(menu.locator('.group-title')).toHaveText(['COVERS THIS VIEW', 'ELSEWHERE']);
+  // Titles are in sentence case since Dec 23 2026 (Kaden: the always-3D mockup's scheme).
+  await expect(menu.locator('.group-title')).toHaveText(['Covers this view', 'Elsewhere']);
   await expect(menu.locator('.model-row[data-source="icon-d2"]')).toHaveAttribute('data-group', 'elsewhere');
   await expect(menu.locator('.model-row[aria-pressed="true"] .model-name')).toHaveText('Auto');
   await page.screenshot({ path: 'test-results/screens/m6-model-menu.png' });
@@ -67,7 +69,7 @@ test('model menu: only fitting models, info card, switching changes everything t
   // Temperature: ECMWF IFS has no height data. Before Dec 5 it was not offered; now every model is
   // listed (Kaden, Dec 5), and its row says it shows no terrain detail.
   await page.click('#layer-button');
-  await page.getByRole('dialog', { name: 'Condition layer' }).getByRole('button', { name: 'Temperature' }).click();
+  await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Temperature' }).click();
   await page.click('#model-pill');
   await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row .model-name')).toHaveCount(12); // eleven models since Dec 18 (Kaden)
   await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="ecmwf"] .model-grid')).toContainText('no terrain detail');
@@ -85,8 +87,9 @@ test.describe('fallback', () => {
     await page.goto('/?insets=47,34');
     await expect(page.locator('body')).toHaveAttribute('data-run', 'ready', { timeout: 120_000 });
     await expect(page.locator('#run-age')).toContainText('HRDPS unavailable');
-    // With Auto, the button keeps saying Auto; the status line names the missing model.
-    await expect(page.locator('#model-pill-label')).toHaveText('Auto');
+    // With Auto, the button names the model used in its place (Kaden, Dec 24 2026: the card should say its source); the
+    // status line names the missing one.
+    await expect(page.locator('#model-pill-label')).toHaveText('RDPS');
     await expect(page.locator('#run-age')).toHaveAttribute('data-stale', 'true');
     await page.screenshot({ path: 'test-results/screens/m6-fallback.png' });
   });

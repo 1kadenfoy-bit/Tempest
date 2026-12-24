@@ -8,10 +8,11 @@ import { colorToken, type Theme } from '../theme/tokens';
 
 import { mix } from './style-mix';
 import { waterLayers } from './water';
+import { treeLayer } from './trees';
 import { L } from './layer-ids';
 import { IN_RESORT } from './clearing';
-import { NATURAL, TERRAIN, UNDER_ZONES, kindColourExpression, terrainColour, type TerrainClass } from './terrain-colours';
-import { greyMapOn, greyPaint, greyPixels, greyWater } from './grey-map';
+import { NATURAL, TERRAIN, TOWN, UNDER_ZONES, kindColourExpression, terrainColour, townExpression, type TerrainClass } from './terrain-colours';
+import { LAND_COVER_ZOOM, TOWN_GROUND_PROTOCOL, TOWN_PROTOCOL } from './town-filter';
 import { OSM_GLACIERS_MINZOOM, OSM_GLACIERS_PROTOCOL } from './glacier-filter';
 export { mix };
 
@@ -26,11 +27,9 @@ export function mapGround(theme: Theme): string {
   return mix(colorToken('map-ground', theme), colorToken('ink', theme), GROUND_LIFT[theme]);
 }
 
-/** Lakes, rivers and the sea: a clear blue, not the near-black water token (that one stays under labels as their halo). A proposal for Kaden to change. */
-const WATER: Record<Theme, string> = { dark: '#2B6CA3', light: '#9CC6E3' };
+/** Lakes, rivers and the sea: a slate blue, told from the land at a glance and quieter than any weather blue; not the near-black water token (that one stays under labels as their halo). */
+const WATER: Record<Theme, string> = { dark: '#2F5D80', light: '#6F9BB8' };
 export const mapWater = (theme: Theme) => WATER[theme];
-/** The water as the map shows it now: the clear blue on the Map layer, a grey blue under any other condition layer (rule 14). */
-export const shownWater = (theme: Theme) => (greyMapOn() ? greyWater(WATER[theme]) : WATER[theme]);
 
 /** How strongly a terrain colour shows over the ground: high, so the types read as flat cartoon blocks. */
 const TINT_STRENGTH = 0.85;
@@ -38,10 +37,21 @@ const tint = (c: TerrainClass, theme: Theme, ground: string) => mix(ground, terr
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
+/**
+ * Streets, told from the town around them at a glance (Kaden, Dec 24 2026: "cities need to be improved"): the busier,
+ * the clearer, with an edge that keeps them clear on forest and snow too. All neutral: colour is for data.
+ */
+const ROAD: Record<Theme, { highway: string; major: string; minor: string; other: string; edge: string }> = {
+  dark: { highway: '#C6CCD0', major: '#A4ACB1', minor: '#838C92', other: '#747D83', edge: '#3C444A' },
+  light: { highway: '#FFFFFF', major: '#FFFFFF', minor: '#FBFBF9', other: '#F1F1ED', edge: '#AEB3B1' },
+};
+/** Building footprints, a step from the town's ground. */
+const BUILDING: Record<Theme, string> = { dark: '#6F787E', light: '#CBC9C2' };
+
 export function topoFlavor(theme: Theme = 'dark'): Flavor {
   const ground = mapGround(theme);
   const water = colorToken('water', theme); // label halos
-  const lake = shownWater(theme);
+  const lake = mapWater(theme);
   const ink = colorToken('ink', theme);
   const ink2 = colorToken('ink-2', theme);
   const g = (t: number) => mix(ground, ink, t);
@@ -65,13 +75,9 @@ export function topoFlavor(theme: Theme = 'dark'): Flavor {
     glacier: tint('ice', theme, ground),
     runway: g(0.12),
     pier: g(0.12),
-    buildings: theme === 'dark' ? mix(ground, '#000000', 0.25) : g(0.1),
-    ...neutral(roadKeys, 0.16),
-    highway: g(0.24),
-    bridges_highway: g(0.24),
-    major: g(0.2),
-    bridges_major: g(0.2),
-    ...Object.fromEntries(casingKeys.map((k) => [k, ground])),
+    buildings: BUILDING[theme],
+    ...Object.fromEntries(roadKeys.map((k) => [k, ROAD[theme][/highway/.test(k) ? 'highway' : /major|link/.test(k) ? 'major' : /minor(?!_service)/.test(k) ? 'minor' : 'other']])),
+    ...Object.fromEntries(casingKeys.map((k) => [k, ROAD[theme].edge])),
     railway: g(0.18),
     boundaries: g(0.62),
     roads_label_minor: ink2,
@@ -120,6 +126,9 @@ export function scaleWidth(expr: unknown, k: number): unknown {
   }
 }
 
+/** Places the base map marks that say nothing about a day outdoors. */
+const TOWN_ERRANDS = ['bench', 'post_office', 'building', 'restaurant', 'fast_food', 'cafe', 'bar', 'supermarket', 'convenience', 'books', 'beauty', 'electronics', 'clothes', 'theatre', 'artwork'];
+
 /** Protomaps landuse layers replaced by the one terrain colour table (app/map/terrain-colours.ts). */
 const REPLACED = ['boundaries', 'landuse_park', 'landuse_urban_green', 'landuse_hospital', 'landuse_industrial', 'landuse_school', 'landuse_beach', 'landuse_zoo', 'landuse_aerodrome', 'landuse_pedestrian'];
 
@@ -128,7 +137,7 @@ const REPLACED = ['boundaries', 'landuse_park', 'landuse_urban_green', 'landuse_
  * one table of every land type and its colour. Order, bottom to top: ground,
  * OpenStreetMap woods and grass, the BC zones (they win where they exist),
  * everything else the data tags (rock, ice, wetland, sand, farmland and the
- * built-up types), then cliffs. Roads and labels stay above.
+ * built-up types), then cliffs and the forest's grain. Roads and labels stay above.
  */
 function baseLayers(theme: Theme): LayerSpecification[] {
   const all = (layers('protomaps', topoFlavor(theme), { lang: 'en' }) as LayerSpecification[]).filter((l) => !REPLACED.includes(l.id));
@@ -149,7 +158,7 @@ function baseLayers(theme: Theme): LayerSpecification[] {
   } as LayerSpecification);
   const overNatural = NATURAL.filter((c) => !UNDER_ZONES.includes(c));
   const cliffs = {
-    id: 'terrain_cliffs', type: 'line', source: 'protomaps', 'source-layer': 'earth', minzoom: 11,
+    id: L.cliffs, type: 'line', source: 'protomaps', 'source-layer': 'earth', minzoom: 11,
     filter: ['==', ['get', 'kind'], 'cliff'],
     layout: { 'line-cap': 'round' },
     paint: { 'line-color': mix(terrainColour('alpine', theme), '#000000', 0.45), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 16, 2.5] },
@@ -177,12 +186,27 @@ function baseLayers(theme: Theme): LayerSpecification[] {
     zoneFeather('feather_zone_alpine', 'alpine', 'alpine'),
     fill('terrain_over', overNatural),
     feather('feather_osm', 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', overNatural.flatMap((c) => TERRAIN[c].kinds)]], kindColourExpression(overNatural, theme)),
+    treeLayer(L.trees[0], ZONES_SOURCE, 'zones', ['==', ['get', 'z'], 'forest'], theme),
+    treeLayer(L.trees[1], 'protomaps', 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme),
+    // Towns, over the woods: the trees stop at the edge of town.
+    { id: 'town_ground', type: 'fill', source: TOWN_GROUND_SOURCE, 'source-layer': 'landcover', paint: { 'fill-color': TOWN[theme].ground, 'fill-opacity': opacity } } as LayerSpecification,
+    feather('feather_town', TOWN_GROUND_SOURCE, 'landcover', true, TOWN[theme].ground),
+    // The blocks of a town, grown across the streets between them.
+    { id: 'town_streets', type: 'line', source: 'protomaps', 'source-layer': 'landuse', minzoom: TOWN_MINZOOM, filter: ['in', ['get', 'kind'], ['literal', STREET_KINDS]], layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN[theme].ground, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 10, STREETS_M / 50, 20, (STREETS_M / 50) * 1024] } } as LayerSpecification,
+    // Downtown, many blocks are mapped by their buildings alone: the ground around those is town too.
+    { id: 'town_yards', type: 'line', source: 'protomaps', 'source-layer': 'buildings', minzoom: 13, layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN[theme].ground, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 13, (YARDS_M / 50) * 8, 20, (YARDS_M / 50) * 1024] } } as LayerSpecification,
+    { ...fill('terrain_urban', ['urban']), paint: { 'fill-color': townExpression(theme, false) as never, 'fill-opacity': opacity } } as LayerSpecification,
+    { id: 'town_land', type: 'fill', source: TOWN_SOURCE, 'source-layer': 'landuse', minzoom: TOWN_MINZOOM, paint: { 'fill-color': townExpression(theme, true) as never, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], TOWN_MINZOOM, 0, TOWN_MINZOOM + 0.5, 1] } } as LayerSpecification,
+    treeLayer(L.trees[2], TOWN_SOURCE, 'landuse', ['in', ['get', 'kind'], ['literal', TERRAIN.forest.kinds]], theme),
+    // The landscapes' ground goes in here (app/map/landscape.ts): over the flat colours of country and town alike.
     // Glaciers outside BC: OpenStreetMap's outlines, from zoom 7 (the land cover draws them further out, faded by 8); none inside BC (app/map/osm-glaciers.ts).
     { id: 'glaciers-osm', type: 'fill', source: OSM_GLACIERS_SOURCE, 'source-layer': 'landuse', minzoom: OSM_GLACIERS_MINZOOM, filter: ['==', ['get', 'kind'], 'glacier'], paint: { 'fill-color': tint('ice', theme, ground) } } as LayerSpecification,
-    // Glaciers: the BC government's outlines (tile layer 'glaciers'), a clean rounded edge, under the built-up land.
+    // Glaciers: the BC government's outlines (tile layer 'glaciers'), a clean rounded edge.
     { id: 'glaciers-fill', type: 'fill', source: ZONES_SOURCE, 'source-layer': 'glaciers', paint: { 'fill-color': tint('ice', theme, ground), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.9, 8, 1] } } as LayerSpecification,
-    fill('terrain_urban', ['urban']),
+    // The snow on the ground goes in here, under the cliffs (app/map/snow.ts).
     cliffs);
+  // Footprints in full, not half see-through.
+  for (const l of all) if (l.id === 'buildings' && l.type === 'fill') l.paint = { ...l.paint, 'fill-opacity': 1 };
   // Water: ripples, sparkles and foam over its fill (app/map/water.ts).
   const waterAt = all.findIndex((l) => l.id === 'water');
   if (waterAt >= 0) all.splice(waterAt + 1, 0, ...waterLayers(theme));
@@ -197,17 +221,22 @@ function baseLayers(theme: Theme): LayerSpecification[] {
   for (const l of all) if ('filter' in l && (l.id === L.trailsBase || (L.smallRoads as readonly string[]).includes(l.id))) l.filter = ['all', l.filter, ['!has', IN_RESORT]] as never;
   // Peaks are drawn by app/map/places.ts, with their heights.
   const pois = all.find((l) => l.id === 'pois');
-  if (pois && 'filter' in pois && Array.isArray(pois.filter)) pois.filter = [...(pois.filter as unknown[]), ['!=', ['get', 'kind'], 'peak']] as never;
-  // Under a condition layer the map is grey (app/map/grey-map.ts); the water and its foam keep their grey blue.
-  if (greyMapOn()) for (const l of all) if ('paint' in l && l.paint && !KEEP_BLUE.has(l.id)) l.paint = greyPaint(l.paint) as never;
+  // Shops, restaurants and offices are left out: a town keeps the places a day out needs.
+  if (pois && 'filter' in pois && Array.isArray(pois.filter)) pois.filter = [...(pois.filter as unknown[]), ['!', ['in', ['get', 'kind'], ['literal', ['peak', ...TOWN_ERRANDS]]]]] as never;
   return all;
 }
 
-/** Water and its shore foam: already a grey blue under a condition layer (shownWater), so not greyed further. */
-const KEEP_BLUE = new Set(['water', 'water_shine']);
-
 const ZONES_SOURCE = 'terrain-tiles';
 const OSM_GLACIERS_SOURCE = 'osm-glaciers';
+const TOWN_GROUND_SOURCE = 'town-ground';
+const TOWN_SOURCE = 'town';
+/** Parks and streets of shops are too small to see further out. */
+const TOWN_MINZOOM = 10;
+/** How far the blocks are grown together, both sides counted (m); a screen pixel is about 50 m at zoom 10 in BC. */
+const STREETS_M = 110;
+const YARDS_M = 70;
+/** The blocks with streets between them. A quarry or a dam stands alone. */
+const STREET_KINDS = ['residential', 'commercial', 'retail', 'industrial', 'school', 'university', 'college', 'hospital', 'construction', 'brownfield', 'pedestrian', 'railway'];
 /**
  * The zones and glaciers are cut into map tiles up to this zoom and enlarged
  * beyond it. Their shapes are simplified to 120-300 m, so deeper pieces add
@@ -223,11 +252,17 @@ const TERRAIN_TILES = 'terrain://{z}/{x}/{y}';
 export function topoStyle(source: VectorSourceSpecification, theme: Theme = 'dark'): StyleSpecification {
   return {
     version: 8,
+    // Colour changes happen at once. In 3D MapLibre draws the ground once per change and keeps it, so a change that fades
+    // in would stay at its first step: the dark ground under the light app.
+    transition: { duration: 0, delay: 0 },
     glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
     sprite: spriteUrl(theme),
     sources: {
       protomaps: source,
       [ZONES_SOURCE]: { type: 'vector', tiles: [TERRAIN_TILES], minzoom: 0, maxzoom: ZONES_MAXZOOM, attribution: 'BC zones and glaciers © Province of BC (OGL-BC)' },
+      // Built-up land and what is in it, over the base map's own pieces (app/map/town-tiles.ts).
+      [TOWN_GROUND_SOURCE]: { type: 'vector', tiles: [`${TOWN_GROUND_PROTOCOL}://{z}/{x}/{y}`], minzoom: 4, maxzoom: LAND_COVER_ZOOM },
+      [TOWN_SOURCE]: { type: 'vector', tiles: [`${TOWN_PROTOCOL}://{z}/{x}/{y}`], minzoom: TOWN_MINZOOM, maxzoom: source.maxzoom ?? 15 },
       // The same pieces as the base map, read once for both (app/map/basemap-router.ts); its credit is the base map's.
       [OSM_GLACIERS_SOURCE]: { type: 'vector', tiles: [`${OSM_GLACIERS_PROTOCOL}://{z}/{x}/{y}`], minzoom: OSM_GLACIERS_MINZOOM, maxzoom: source.maxzoom ?? 15, ...(source.bounds ? { bounds: source.bounds } : {}) },
     },
@@ -236,62 +271,14 @@ export function topoStyle(source: VectorSourceSpecification, theme: Theme = 'dar
 }
 
 /**
- * Recolour the base map in place for a theme, or for the grey map turning on
- * or off (`sprite` false: the icons stay). The weather layers and lines added
- * on top stay (a new style would drop them): only the base layers' colours and
- * the icon sprite change; the layer set is the same for both.
+ * Recolour the base map in place for a theme. The weather layers and lines
+ * added on top stay (a new style would drop them): only the base layers'
+ * colours and the icon sprite change; the layer set is the same for both.
  */
-export function applyBaseTheme(map: MapLibreMap, theme: Theme, sprite = true): void {
+export function applyBaseTheme(map: MapLibreMap, theme: Theme): void {
   for (const layer of baseLayers(theme)) {
     if (!map.getLayer(layer.id) || !('paint' in layer) || !layer.paint) continue;
     for (const [prop, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, prop as Parameters<MapLibreMap['setPaintProperty']>[1], value);
   }
-  if (sprite) map.setSprite(spriteUrl(theme));
-}
-
-/** The base map's own icons (park, shop, road shield...), by sprite: read from its list, so no other icon is ever touched. */
-const spriteIds = new Map<string, Promise<string[]>>();
-/** Each icon's own colours, kept while it is shown grey. */
-const iconColours = new Map<string, { width: number; height: number; data: Uint8Array }>();
-let iconsFor = '';
-/** The sprite and grey state the icons were last fully drawn for: nothing to do until either changes. */
-let iconsDone = '';
-
-/**
- * The base map's icons in grey on the grey map, in their colours on the Map
- * layer. Only the sprite's own icons change: the app's (huts, tents, water)
- * are drawn in neutral colours already, and safety icons (avalanche terrain,
- * fires) are never touched. Cheap to call again: it works only when the
- * sprite or the grey state changed, and the sprite's icons are in the map.
- */
-export async function applyIconGrey(map: MapLibreMap, theme: Theme): Promise<void> {
-  const url = spriteUrl(theme);
-  // A new sprite (theme changed) brings its own colours: forget the old ones.
-  if (iconsFor !== url) { iconColours.clear(); iconsFor = url; }
-  let ids = spriteIds.get(url);
-  if (!ids) {
-    ids = fetch(`${url}.json`).then((r) => (r.ok ? r.json() : {})).then((j: Record<string, unknown>) => Object.keys(j)).catch(() => []);
-    spriteIds.set(url, ids);
-  }
-  const list = await ids;
-  if (iconsFor !== url) return;
-  const grey = greyMapOn();
-  const key = `${url}|${grey}`;
-  if (iconsDone === key) return;
-  let found = 0;
-  for (const id of list) {
-    const im = map.getImage(id);
-    if (!im) continue;
-    found++;
-    let own = iconColours.get(id);
-    if (grey) {
-      if (!own) { own = { width: im.data.width, height: im.data.height, data: new Uint8Array(im.data.data) }; iconColours.set(id, own); }
-      map.updateImage(id, { width: own.width, height: own.height, data: greyPixels(own.data) });
-    } else if (own) {
-      map.updateImage(id, { width: own.width, height: own.height, data: own.data });
-      iconColours.delete(id);
-    }
-  }
-  // Not loaded yet (the sprite is still on its way): the next rest of the map tries again.
-  if (found) { iconsDone = key; map.triggerRepaint(); }
+  map.setSprite(spriteUrl(theme));
 }

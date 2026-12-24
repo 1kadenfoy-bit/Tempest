@@ -9,7 +9,7 @@
 // Online only, asked on open and when the pin settles somewhere new; one
 // answer per place is kept for five minutes. Without signal (or with "Saved
 // data only") nothing is asked: the last answer for the place stays, with its
-// age; with no answer at all the badge stays hidden.
+// age; with no answer at all the button is a plain bell.
 import { currentAlerts, isFresh, placeFor, type IssuedAlert } from '../../core/alerts/alerts';
 import { savedOnlyActive } from '../data/connection';
 import { formatCursorTime, placeTimeZone, formatRelative, formatWhen } from '../../core/units/format';
@@ -77,8 +77,7 @@ function render(): void {
   if (!badge) return;
   const s = shown();
   const n = s?.list.length ?? 0;
-  // Always in the top bar (v8 01); the count and the warning colour only when alerts are in force.
-  badge.hidden = false;
+  // At the left of the layer pill: a warning triangle with how many alerts are in force, else a bell for the app's own news.
   badge.dataset.count = String(n);
   badge.querySelector('.alert-count')!.textContent = n ? String(n) : '';
   const outside = !!place && !covered(place);
@@ -119,6 +118,15 @@ function row(a: IssuedAlert): HTMLElement {
   r.querySelector('.alert-times')!.textContent = `Issued ${formatCursorTime(a.issued, placeTimeZone())} · Expires ${formatCursorTime(a.expires, placeTimeZone())}`;
   r.querySelector<HTMLAnchorElement>('.alert-link')!.href = a.link;
   return r;
+}
+
+/** What a row that opens the alerts says: how many alerts are in force at the pin, or why none are known. */
+export function alertsSummary(): { count: number; text: string } {
+  if (place && !covered(place)) return { count: 0, text: 'Alerts cover Canada only' };
+  const s = shown();
+  if (!s) return { count: 0, text: !navigator.onLine || savedOnlyActive() ? 'Alerts need a connection' : 'Checking Environment Canada…' };
+  const n = s.list.length;
+  return { count: n, text: n ? `${n} weather ${n === 1 ? 'alert' : 'alerts'} at the pin` : 'No weather alerts at the pin' };
 }
 
 /** Panels showing the alerts section right now, each redrawn when the answer changes. */

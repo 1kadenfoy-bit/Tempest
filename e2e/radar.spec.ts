@@ -1,6 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, pickLayer, test, type BrowserContext } from './fixtures';
+import { expect, openSettings, pickLayer, test, type BrowserContext } from './fixtures';
 
 // Radar (no v8 design): ECCC's GeoMet is stubbed with answers saved on
 // Nov 17, 2026, moved to the present, so the test never depends on live
@@ -118,7 +118,7 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
 
   // Save for offline: radar can be ticked like any layer and saves what its
   // source allows, with a note (the card, Kaden Nov 22).
-  await page.click('#settings-button');
+  await openSettings(page);
   await page.locator('#save-data').click();
   await expect(page.locator('.ofl-card')).toBeVisible();
   await page.locator('.ofl-handle').click();

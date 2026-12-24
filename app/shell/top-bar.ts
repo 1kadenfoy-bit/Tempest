@@ -1,6 +1,8 @@
-// The top bar (Interface section): the layer name and its menu, the model or
-// source button and its menus, the run's age, and the legend row. Moved out
-// of app/main.ts; it reads the shared state in app/state.ts.
+// The layer pill at the top (Interface section): the layer's disc, name and the
+// run's age, the Layers window it opens, the colour strip at its end with the
+// whole legend a tap away, and the model or source button on the card with its
+// menus. Moved out of app/main.ts; it reads
+// the shared state in app/state.ts.
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
@@ -21,13 +23,16 @@ import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
 import { touches } from '../../core/sources/area';
 import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
-import { icons } from './icons';
+import { el } from './dom';
+import { icons, type IconName } from './icons';
 import { renderCard } from './cards';
 import { bandsAt } from '../../core/elevation/bands';
 import { layerMenuBody } from './layer-menu';
 import { mapAgeLine, mapSource } from './map-source';
 import { source as avalancheSource } from '../../adapters/avalanche-canada/forecasts';
 import { modelInfoBody, modelMenuBody, sourceMenuBody } from './model-menu';
+import { howButton } from './method';
+import { AUTO_METHOD } from '../data/method';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { savePrefs } from './prefs';
 
@@ -43,6 +48,22 @@ export let extraLegend: (doc: Document) => HTMLElement | null = () => null;
 export function renderLegend() {
   const more = S.active.id === 'avalanche' ? extraLegend(document) : null;
   $('legend-row').replaceChildren(S.active.legend(document), ...(more ? [more] : []));
+  renderScaleStrip();
+}
+
+/** The layer's colours in small, on the card. */
+function renderScaleStrip(): void {
+  const scale = S.active.scale?.() ?? null, strip = $('scale-strip');
+  if (!scale) { strip.replaceChildren(); openLegend(false); return; }
+  const bars = el('span', 'scale-bars');
+  bars.append(...scale.bars.map((b) => { const bar = el('span', 'scale-bar'); bar.style.background = b; return bar; }));
+  strip.replaceChildren(el('span', '', scale.low), bars, el('span', '', scale.high));
+}
+
+/** The whole legend in the strip's place, while it is asked for. */
+function openLegend(open: boolean): void {
+  $('map-legend').hidden = !open;
+  $('scale-strip').setAttribute('aria-expanded', String(open));
 }
 
 /** "2 h old", or "new" for a run that has just arrived. */
@@ -87,6 +108,9 @@ function peekCard(start: Date, end: Date): HTMLElement | null {
 /** Point the shell's slots at the active layer. */
 export function showLayer() {
   $('layer-name').textContent = S.active.title;
+  const disc = $('layer-disc');
+  disc.style.background = `var(--layer-${S.active.id}, var(--layer-neutral))`;
+  disc.innerHTML = icons[`layer-${S.active.id}` as IconName] ?? '';
   renderLegend();
   syncAtesThumb();
   if (S.mapReady) syncCloudsThumb();
@@ -111,18 +135,41 @@ export function showLayer() {
   });
   // The source button is always shown, even where there is one source (radar names ECCC).
   $('model-pill').hidden = false;
-  if (S.active.frames) $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : 'ECCC';
-  // An issued layer names its source instead of a model.
-  if (S.active.id === 'avalanche') $('model-pill-label').textContent = autoOn('avalanche') ? 'Auto' : AVALANCHE_SOURCES[0]!.short;
-  if (S.active.id === airQuality.id) $('model-pill-label').textContent = autoOn(airQuality.id) ? 'Auto' : S.air.short();
-  // The Sun layer's UV comes from one model.
-  if (S.active === sun) $('model-pill-label').textContent = autoOn(sun.id) ? 'Auto' : 'GFS';
-  // The Map layer names the map's source (Protomaps, or the satellite picture's maker).
-  if (S.active.mapOnly) $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
+  const source = ownSource();
+  if (source) nameSource(source);
   document.body.dataset.layer = S.active.id;
   // A layer with its own card (Routes) shows it in place of the time bar.
   document.body.dataset.ownCard = String(!!S.active.ownCard);
+  // The plain map's card is the place alone.
+  document.body.dataset.mapOnly = String(!!S.active.mapOnly && !S.active.ownCard);
 }
+/** The source of a layer that has one of its own, not a forecast model; null for the rest. */
+function ownSource(): string | null {
+  if (S.active.frames) return 'ECCC radar';
+  if (S.active.id === 'avalanche') return AVALANCHE_SOURCES[0]!.label;
+  if (S.active.id === airQuality.id) return S.air.short();
+  // The Sun layer's UV comes from one model.
+  if (S.active === sun) return 'GFS';
+  // The ground alone: Protomaps, or the satellite picture's maker.
+  return S.active.mapOnly ? mapSource().short : null;
+}
+
+/**
+ * The button on the card says where the pin's numbers come from (Kaden, Dec 24 2026: "the pin forecast should
+ * indicate which data source it uses"), on Auto too. Its menu says whether Auto chose it.
+ */
+function nameSource(label: string): void {
+  $('model-pill-label').textContent = label;
+  modelBtn().setAttribute('aria-label', `Source: ${label}`);
+}
+
+/** The model of the pin's own value at the cursor: Auto hands over from one to the next along the time bar. */
+function pinModel(): ModelId | null {
+  const t = S.cursor.time?.getTime();
+  const at = t === undefined ? undefined : S.series?.segments?.find((x) => x.from.getTime() <= t && t <= x.to.getTime());
+  return at && at.model in REGISTRY ? (at.model as ModelId) : null;
+}
+
 export function renderRunAge() {
   if (S.active.frames) {
     // Radar: the newest frame's age (stale past 30 minutes), or why there is none.
@@ -135,7 +182,6 @@ export function renderRunAge() {
     el.dataset.stale = String(!newest || radarOffline() || Date.now() - newest.getTime() > 30 * 60_000);
     return;
   } else if (S.active.id === 'avalanche') {
-    $('model-pill-label').textContent = autoOn('avalanche') ? 'Auto' : AVALANCHE_SOURCES[0]!.short;
     if (!S.pin?.get()) return;
     // Avalanche: the pin's bulletin and its age, not a model run.
     const pinNow = S.pin!.get()!;
@@ -147,21 +193,20 @@ export function renderRunAge() {
   }
   if (S.active.mapOnly) {
     // The Map layer: how old the map shown is. It comes with the app, so there is no next update.
-    $('model-pill-label').textContent = autoOn(S.active.id) ? 'Auto' : mapSource().short;
+    nameSource(mapSource().short);
     $('run-age').textContent = mapAgeLine();
     $('run-age').dataset.stale = 'false';
     return;
   }
   if (S.active === sun) {
     const a = S.sun.ageLine();
-    $('model-pill-label').textContent = autoOn(sun.id) ? 'Auto' : 'GFS';
     $('run-age').textContent = a.text;
     $('run-age').dataset.stale = String(a.stale);
     return;
   }
   if (S.active.id === airQuality.id) {
     const a = S.air.ageLine();
-    $('model-pill-label').textContent = autoOn(airQuality.id) ? 'Auto' : S.air.short();
+    nameSource(S.air.short());
     $('run-age').textContent = a.text;
     $('run-age').dataset.stale = String(a.stale);
     return;
@@ -190,11 +235,12 @@ export function renderRunAge() {
   // Stale is shown, never hidden: a run over 12 h old turns the warning colour.
   el.dataset.stale = String(runAgeHours(r.referenceTime, new Date()) >= 12 || missing.length > 0);
   const name = seg ? label(seg.model) : modelForMapModel(r.model)?.label ?? r.model;
-  $('model-pill-label').textContent = choiceOf(S.active.id) === AUTO ? 'Auto' : REGISTRY[choiceOf(S.active.id) as ModelId]?.label ?? name;
+  const inUse = pinModel();
+  nameSource(REGISTRY[choiceOf(S.active.id) as ModelId]?.label ?? (inUse ? label(inUse) : name));
   // For tests: the screen's chain (Auto by area), and the top bar's words on where the sources are.
   document.body.dataset.viewChain = S.viewChain.join(',');
   document.body.dataset.placeNote = note;
-  // The model under the cursor, for tests (Auto does not name it on screen), and the run the age is of.
+  // The model under the cursor, for tests, and the run the age is of.
   document.body.dataset.modelInView = String(seg?.model ?? r.model);
   document.body.dataset.ageRun = `${seg?.model ?? r.model}@${r.referenceTime.toISOString()}`;
 }
@@ -240,7 +286,7 @@ export function modelFacts(m: ModelId) {
   return { latest: `${hour}Z · ${age} h`, next: left >= 0 ? `≈ ${Math.max(1, left)} h` : `late ≈ ${-left} h` };
 }
 export function openModelInfo(spec: (typeof REGISTRY)[ModelId]) {
-  openPanel({ origin: modelBtn(), icon: icons.info, title: spec.label, caption: spec.fullName, body: modelInfoBody(spec, modelFacts(spec.id)) });
+  openPanel({ origin: modelBtn(), title: spec.label, caption: spec.fullName, body: modelInfoBody(spec, modelFacts(spec.id)) });
 }
 
 /** Wires the buttons once the map, the pin and the safety layers exist (after the 3D switches, so the thumb buttons keep their order). */
@@ -277,9 +323,34 @@ cloudsThumb.innerHTML = icons.cloudThrough;
 document.querySelector<HTMLElement>('.thumbs')!.prepend(cloudsThumb);
 cloudsThumb.addEventListener('click', () => app.setLayerSetting(clouds, 'through', app.settingsFor(clouds).through !== true));
 syncCloudsThumb();
-// Layer menu (03-LayerMenu): grows from the layer name; built layers only.
+// The Layers window: grows from the layer pill; built layers only. A layer with a card of
+// its own (Routes) is the Find and Trips tabs.
+$('scale-strip').addEventListener('click', () => openLegend(true));
+$('map-legend').addEventListener('click', () => openLegend(false));
 const layerBtn = $('layer-button');
+// A sideways swipe over the pill goes to the next layer of the Layers window, or the one before; the row goes round.
+const SWIPE_PX = 36;
+let swipeFrom: { x: number; y: number } | null = null;
+let swiped = false;
+layerBtn.addEventListener('pointerdown', (e) => { swipeFrom = { x: e.clientX, y: e.clientY }; swiped = false; });
+layerBtn.addEventListener('pointercancel', () => { swipeFrom = null; });
+window.addEventListener('pointerup', (e) => {
+  const from = swipeFrom;
+  swipeFrom = null;
+  if (!from) return;
+  const dx = e.clientX - from.x;
+  if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(e.clientY - from.y)) return;
+  // The tap that ends a swipe is not a tap on the pill. One that never comes must not swallow the next.
+  swiped = true;
+  setTimeout(() => { swiped = false; }, 50);
+  const row = S.layers.filter((l) => !l.ownCard), at = row.indexOf(S.active), step = dx < 0 ? 1 : -1;
+  if (at < 0) return;
+  closePanel();
+  app.setActive(row[(at + step + row.length) % row.length]!);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const part of layerBtn.children) part.animate([{ transform: `translateX(${24 * step}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+});
 layerBtn.addEventListener('click', (e) => {
+  if (swiped) return;
   if ((e.target as HTMLElement).closest('#run-age') && S.active.frames && radarError) { void app.loadRadarFrames(true); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === 'avalanche' && S.avy.needsRetry()) { S.avy.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === airQuality.id && S.air.needsRetry()) { S.air.retry(); return; }
@@ -287,15 +358,15 @@ layerBtn.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#run-age') && document.body.dataset.run === 'error') { void app.loadRun(); return; }
   if (isOpenFrom(layerBtn)) { closePanel(); return; }
   app.warmLayers();
+  const shape = layerBtn.closest<HTMLElement>('.topbar-main') ?? layerBtn;
   openPanel({
     origin: layerBtn,
-    icon: icons.chevronUp,
-    iconAfterTitle: true,
-    // The layer button sits inside the top bar with the source button: the window grows from the whole bar.
-    shape: layerBtn.closest<HTMLElement>('.topbar-main') ?? layerBtn,
-    title: 'Condition layer',
-    caption: 'One condition layer at a time',
-    body: layerMenuBody(S.layers, S.active.id, (l) => { closePanel(); app.setActive(l); }),
+    shape,
+    title: 'Layers',
+    caption: '',
+    body: layerMenuBody(S.layers.filter((l) => !l.ownCard), S.active.id, (l) => { closePanel(); app.setActive(l); }, [
+      { id: 'open-settings', icon: icons.gear, title: 'Settings', note: 'Units, time, light or dark, saved data', onPick: () => S.settings.open(layerBtn, shape) },
+    ]),
   });
 });
 
@@ -304,13 +375,6 @@ mapSettings.onChange(() => { if (S.active.mapOnly) { showLayer(); renderRunAge()
 // The status line follows the connection coming and going.
 window.addEventListener('online', () => renderRunAge());
 window.addEventListener('offline', () => renderRunAge());
-// App settings (the gear at the top right): grows from its own button.
-const settingsBtn = $('settings-button');
-settingsBtn.addEventListener('click', () => {
-  if (isOpenFrom(settingsBtn)) { closePanel(); return; }
-  S.settings.open(settingsBtn);
-});
-
 modelBtn().addEventListener('click', () => {
   if (isOpenFrom(modelBtn())) { closePanel(); return; }
   const layer = S.active;
@@ -319,11 +383,11 @@ modelBtn().addEventListener('click', () => {
     const at = S.pin?.get();
     const line = at ? S.avy.ageLine(at.lng, at.lat).text : '';
     const rows = AVALANCHE_SOURCES.map((src, i) => ({ ...src, current: i === 0 && !autoOn('avalanche'), age: line.startsWith(`${src.label} · issued `) ? line.slice(src.label.length + 10).replace(' · expired', ', expired') : 'as issued', elsewhere: !touches(avalancheArea, viewBox()) }));
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(rows, (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(rows, (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
   if (layer.id === airQuality.id) {
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(S.air.sourceRows().map((r) => ({ ...r, current: r.current && !autoOn(layer.id) })), (id) => {
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(S.air.sourceRows().map((r) => ({ ...r, current: r.current && !autoOn(layer.id) })), (id) => {
       closePanel();
       rememberSource(layer.id, id);
       S.air.changed();
@@ -343,14 +407,14 @@ modelBtn().addEventListener('click', () => {
   if (layer.mapOnly) {
     // The Map layer: Auto, then the source of the ground shown (Interface rules 3 and 4; no v8 design, the radar menu's form).
     const src = mapSource();
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: src.id, label: src.label, detail: src.detail, age: src.age, current: !autoOn(layer.id) },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); })) });
     return;
   }
   if (layer === sun) {
     // The UV: one model, listed so the button always has a menu (the radar menu's form; no v8 design).
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: 'gfs-uv', label: 'NOAA GFS', detail: 'UV index with clouds and clear sky · 13 km · 16 days', age: S.sun.ageLine().text, current: !autoOn(layer.id) },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); }), 'The only model in the app’s set that forecasts the UV. Sun and moon times are worked out on the phone.') });
     return;
@@ -358,7 +422,7 @@ modelBtn().addEventListener('click', () => {
   if (layer.frames) {
     // Observed data: one source, listed so the button always has a menu.
     const newest = radarFrames[radarFrames.length - 1];
-    openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">S</span>', title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: 'eccc-radar', label: 'ECCC radar', detail: 'Observed rain and snow · new picture every 6 min', age: newest ? formatMinutesAgo(newest, new Date()) : 'not loaded', current: !autoOn(layer.id), elsewhere: !radarHere() },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); })) });
     return;
@@ -387,12 +451,17 @@ modelBtn().addEventListener('click', () => {
     void app.updateFills();
     void app.loadSeries();
   };
-  const body = modelMenuBody(rowsNow(true), choice === AUTO, pick, openModelInfo);
-  openPanel({ origin: modelBtn(), icon: '<span class="panel-letter">M</span>', title: 'Model', caption: `For this layer · ${layer.title}`, body });
+  const list = (checking: boolean) => {
+    const all = modelMenuBody(rowsNow(checking), choice === AUTO, pick, openModelInfo);
+    all.append(howButton(AUTO_METHOD));
+    return all;
+  };
+  const body = list(true);
+  openPanel({ origin: modelBtn(), title: 'Model', caption: `For this layer · ${layer.title}`, body });
   // Each model's newest run, so every row shows its age (one small request per model not asked yet).
   void checkAllRuns().then(() => {
     if (!body.isConnected) return;
-    body.replaceWith(modelMenuBody(rowsNow(false), choice === AUTO, pick, openModelInfo));
+    body.replaceWith(list(false));
   });
 });
 }

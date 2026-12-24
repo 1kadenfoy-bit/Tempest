@@ -11,7 +11,7 @@
 // the picture only. The colours come from the same lookup strips as the
 // terrain layers, and feels-like and gusts use the same formulas.
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
-import { DrapeRevision, tileMatrix } from './terrain-drape';
+import { DrapeRevision, sameNumbers, tileMatrix } from './terrain-drape';
 import { GridSurface, frameTarget, type DrawTarget } from './surface';
 import type { ProfileStyle } from './profile-terrain-layer';
 import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY } from '../webgl';
@@ -101,6 +101,8 @@ void main() {
 
 const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_range', 'u_opacity', 'u_choice', ...MASK_UNIFORMS];
 
+const sameField = (a: GroundField, b: GroundField): boolean => a.gridKey === b.gridKey && a.maskIndex === b.maskIndex && a.nx === b.nx && a.ny === b.ny && sameNumbers(a.bbox, b.bbox) && sameNumbers(a.data, b.data);
+
 interface GpuField { field: GroundField; tex: WebGLTexture }
 
 export class ModelGroundLayer implements CustomLayerInterface {
@@ -127,13 +129,16 @@ export class ModelGroundLayer implements CustomLayerInterface {
   set choice(v: boolean) {
     if (v === this._choice) return;
     this._choice = v;
-    this.drape.changed(this.map);
+    this.drape.changed(this.map, this.current.length > 0);
   }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
+    // Nothing drawn before is on this drawing surface.
+    this.current = [];
+    this.previous = [];
     this.surface.onAdd(g);
     this.strip = stripTexture(g, this.strip, [this.style.strip]);
   }
@@ -162,6 +167,8 @@ export class ModelGroundLayer implements CustomLayerInterface {
   setFields(fields: GroundField[], mask: MaskData | null = null): void {
     const g = this.gl;
     if (!g) return;
+    // The map asks again while it moves; the same weather once more is no change.
+    if (fields.length === this.current.length && this.mask.same(mask) && fields.every((f, i) => sameField(f, this.current[i]!.field))) return;
     this.mask.set(mask);
     if (!fields.length && !this.current.length) return;
     for (const f of this.previous) g.deleteTexture(f.tex);
@@ -169,7 +176,7 @@ export class ModelGroundLayer implements CustomLayerInterface {
     if (!fields.length) for (const f of this.current) g.deleteTexture(f.tex);
     this.current = fields.map((field) => ({ field, tex: floatTexture(g, null, 4, field.nx, field.ny, field.data) }));
     this.fadeStart = performance.now();
-    this.drape.changed(this.map);
+    this.drape.changed(this.map, this.current.length > 0);
   }
 
   render(gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
@@ -205,6 +212,6 @@ export class ModelGroundLayer implements CustomLayerInterface {
       this.mask.bind(g, 4, loc, f.maskIndex ?? -1, cur.tex);
       this.surface.box(g, toMercX(w), toMercY(n), toMercX(e), toMercY(s));
     }
-    if (t < 1) this.drape.changed(this.map);
+    if (t < 1) this.drape.changed(this.map, this.current.length > 0);
   }
 }
