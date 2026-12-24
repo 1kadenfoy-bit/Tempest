@@ -22,6 +22,7 @@ import { cellKeys, fetchCell, fetchIndex, type RelayStation } from '../../adapte
 import { CELLS_KM, STATIONS_REACH_KM, lineOn, readingFor, snowLineAt, type LineGrid, type SnowReading } from '../../core/snow/snow-line';
 import { dayKey } from '../../core/sun/state';
 import type { GridRequest } from '../../core/geo/grid-request';
+import type { Season } from '../../core/landscape/regions';
 import type { Theme } from '../theme/tokens';
 import { savedOnlyActive } from '../data/connection';
 import { heightsOn, snowDepths } from '../weather/snow-depth';
@@ -30,6 +31,7 @@ import { latOf } from '../../core/geo/mercator';
 import { L } from './layer-ids';
 import { maplibregl } from './maplibre';
 import { threeDHere } from './three-d';
+import { onSeason, pickedSeason } from './season';
 
 /** Snow in daylight, and as it looks on the dark map. */
 export const SNOW: Record<Theme, string> = { light: '244, 248, 251', dark: '206, 219, 230' };
@@ -174,9 +176,10 @@ async function tile(z: number, x: number, y: number, day: Date): Promise<ImageBi
   return createImageBitmap(new ImageData(out, TILE_PX, TILE_PX), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
-/** White above the line, clear below it: a colour for each height over it. */
-export function snowRamp(theme: Theme): ExpressionSpecification {
+/** White above the line, clear below it: a colour for each height over it. A season picked by hand is white all over in winter, and bare in summer and fall. */
+export function snowRamp(theme: Theme, picked: Season | null = null): ExpressionSpecification {
   const white = (a: number) => `rgba(${SNOW[theme]}, ${a})`;
+  if (picked) { const all = white(picked === 'winter' ? FULL : 0); return ['interpolate', ['linear'], ['elevation'], -10000, all, 10000, all] as ExpressionSpecification; }
   return ['interpolate', ['linear'], ['elevation'], -SNOW_EDGE_M, white(0), SNOW_EDGE_M, white(FULL)] as ExpressionSpecification;
 }
 
@@ -196,7 +199,10 @@ class GroundSnow {
   private timer = 0;
 
   /** The line the map shows now in its middle (m), or null for no snow. */
-  now(): number | null { return this.wanted ? this.line : null; }
+  now(): number | null {
+    const picked = pickedSeason();
+    return !this.wanted || (picked && picked !== 'winter') ? null : picked ? -1000 : this.line;
+  }
 
   /** Adds the layer over the ground's colours and under its cliffs, water, shading and weather. */
   attach(map: MapLibreMap): void {
@@ -216,6 +222,7 @@ class GroundSnow {
     const later = () => { clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.update(), SETTLE_MS); };
     onWorked = () => { if (this.missed) later(); };
     map.on('moveend', later);
+    onSeason(() => this.draw());
     S.cursor.subscribe(() => { if (this.dayNow() !== this.day) later(); });
     later();
   }
@@ -260,7 +267,7 @@ class GroundSnow {
     map.addSource(SOURCE, { type: 'raster-dem', tiles, encoding: 'terrarium', tileSize: 512, minzoom: FROM_ZOOM, maxzoom: MAX_ZOOM });
     map.addLayer({
       id: L.snow, type: 'color-relief', source: SOURCE, minzoom: FROM_ZOOM, layout: { visibility: 'none' },
-      paint: { 'color-relief-color': snowRamp(S.settings.theme()), 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, FULL_ZOOM, 1] },
+      paint: { 'color-relief-color': snowRamp(S.settings.theme(), pickedSeason()), 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, FULL_ZOOM, 1] },
     }, L.cliffs);
   }
 
@@ -268,9 +275,9 @@ class GroundSnow {
   draw(): void {
     const map = this.map;
     if (!map?.getLayer(L.snow)) return;
-    map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(S.settings.theme()));
+    map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(S.settings.theme(), pickedSeason()));
     map.setLayoutProperty(L.snow, 'visibility', this.wanted ? 'visible' : 'none');
-    document.body.dataset.snowLine = this.now() === null ? '' : String(this.line);
+    document.body.dataset.snowLine = this.now() === null ? '' : String(this.now());
   }
 }
 

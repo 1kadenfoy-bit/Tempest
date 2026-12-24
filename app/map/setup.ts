@@ -10,6 +10,7 @@ import { applyMapSettings } from './map-settings';
 import { registerWaterImages } from './water';
 import { registerTreeImages } from './trees';
 import { groundSnow } from './snow';
+import { groundCover } from './landscape';
 import { viewOf, type Spot } from '../../core/geo/route-view';
 import { refreshBloom, setupBloom } from './bloom';
 import { showShape, startDrawing } from './draw-shape';
@@ -50,7 +51,8 @@ export function createMap(): MapLibreMap {
   pitch: threeDHere() ? leanAt(startZoom()) : 0,
   maxPitch: MAX_LEAN,
   minZoom: minZoomFor(),
-  maxZoom: 16,
+  // Close enough to stand among the trees where the map is in 3D.
+  maxZoom: threeDHere() ? 18 : 16,
   // No bounds: the whole Earth (Maps rule 25). The weather stays over BC until task 8 (app/weather/fills.ts).
   attributionControl: false,
   // Memory on phones. Safari reloads the page when it runs out, which 3D on
@@ -158,6 +160,7 @@ export function recolourMap(t: Theme): void {
   applyBaseTheme(S.map, t);
   applyTerrainTheme(S.map, t);
   S.threeD.applyTheme(t);
+  groundCover.draw();
   groundSnow.draw();
   refreshBloom();
 }

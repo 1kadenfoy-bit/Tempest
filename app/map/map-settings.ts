@@ -8,7 +8,8 @@
 //   Overlays   trails, huts, campsites, peaks, contour lines, small roads,
 //              ski resorts (drawn by app/map/ski.ts), boundaries, snow on the
 //              ground (app/map/snow.ts)
-//   Trees      each tree standing, around The Black Tusk (app/map/trees-3d.ts)
+//   Landscapes trees, bushes, grass and rocks standing on the ground, and the
+//              ground's colours to match (app/map/trees-3d.ts, landscape.ts)
 //   Sun        the sun-lit relief and night tint (app/map/sun.ts)
 //
 // Until the panel is wired, a link can set them: ?map=ground:satellite,trails:off,sun:on
@@ -21,6 +22,7 @@ import { setPeakHeights } from './places';
 import { SATELLITE_LAYER } from './satellite';
 import { mapAlone } from './map-layer';
 import { groundSnow } from './snow';
+import { groundCover } from './landscape';
 
 export interface MapSettings {
   /**
@@ -38,7 +40,7 @@ export interface MapSettings {
   contours: boolean;
   /** The mountains white above the day's snow line (app/map/snow.ts). */
   snow: boolean;
-  /** Trees standing in the forest close in, where the app has them (app/map/trees-3d.ts). */
+  /** The 3D landscapes: trees and all that stands on the ground close in (app/map/trees-3d.ts), and its colours (landscape.ts). */
   trees3d: boolean;
   /** Forest roads and other minor roads. */
   smallRoads: boolean;
@@ -125,6 +127,7 @@ export function applyMapSettings(map: MapLibreMap): void {
   showAll(L.groundColour, !sat);
   showAll(L.trees, !sat);
   groundSnow.setShown(s.snow && !sat);
+  groundCover.setShown(s.trees3d && !sat);
   show(L.hillshade, prefOn('hillshade'));
   // Satellite: the picture replaces the colours, the sea, and the low-zoom land cover (it already shows them); the relief lighting stays.
   show(SATELLITE_LAYER, sat);

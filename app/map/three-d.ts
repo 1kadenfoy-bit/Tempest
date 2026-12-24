@@ -29,7 +29,7 @@ const EXAGGERATION = 1;
  * The lean at each zoom, in degrees from straight down: none over a continent, a relief map over a region, along the
  * mountains close in. Leaning less from further out also keeps the far ground, and the memory it takes, in bounds.
  */
-const LEANS: readonly [zoom: number, degrees: number][] = [[5, 0], [8, 38], [10, 56], [11.5, 71], [12, 74], [14, 70], [16, 60]];
+const LEANS: readonly [zoom: number, degrees: number][] = [[5, 0], [8, 38], [10, 56], [11.5, 71], [12, 74], [14, 70], [16, 60], [18, 68]];
 /** How far past the lean of its zoom two fingers can take the map. */
 const MOST_LEAN = 1.1;
 /** The most the map leans at all: past it the ground is only a line under the sky. */

@@ -20,15 +20,15 @@ export const MAP_METHOD: MethodPage = {
       note: 'The forecast gives one snow depth for each square, 2.5 km wide or more, for the day on the time line. The line is worked out every quarter of a degree (18 to 28 km here) and blended between, so shaded and windy slopes can differ. Checked against 83 BC stations on December 24, 2026, each left out in turn, it told snow from bare ground at about 19 in 20. It is a picture, not a measurement.',
     },
     {
-      title: '3D trees',
-      when: 'around The Black Tusk',
+      title: '3D landscapes',
+      when: 'in Canada',
       equations: [R`n = N \min\!\left(1, \left(\tfrac{p}{p_0}\right)^{1.6}\right)`],
       terms: [
-        { symbol: 'n', meaning: 'Trees drawn, of the N the survey saw there' },
+        { symbol: 'n', meaning: 'Trees drawn, of the N that stand there' },
         { symbol: 'p_0', meaning: '11 points in open forest, up to 20 in thick forest' },
         { symbol: 'p', meaning: 'How tall a 20 m tree is on the screen, in points. Below 1.2 none are drawn' },
       ],
-      note: 'Each tree is a high spot in a map of tree heights, about 1 m sharp, that Meta and the World Resources Institute worked out from satellite pictures. It misses trees standing under or close against a taller one, so where it shows forest of 12 m or more, the app adds trees in the gaps; their exact places are not measured. The shape and width are the app’s own.',
+      note: 'What covers the ground (needle forest, leafy forest, shrubs, grass, crops, wetland, tundra, rock) is Canada’s 2020 land cover map, one class for each 30 m. Which of seven landscapes a place belongs to comes from the world’s ecoregions, softened over about 10 km. Which plants grow there, how many and how tall are typical figures for that landscape, thinner near the treeline; each one’s exact place, and which crop a field grows, are the app’s own. The season follows typical dates for the landscape, not this year’s weather. Small things such as grass and bales are drawn up to twice their size from further off. Around The Black Tusk each tree is a real one: a high spot in a map of tree heights, about 1 m sharp, that Meta and the World Resources Institute worked out from satellite pictures. It misses trees standing under or close against a taller one, so where it shows forest of 12 m or more, the app adds trees in the gaps; their exact places are not measured. The shape and width are the app’s own.',
     },
     {
       title: 'Freezing line and rain/snow line',
@@ -55,5 +55,5 @@ export const MAP_METHOD: MethodPage = {
       ],
     },
   ],
-  methodSources: ['Ground heights: Mapterhorn', 'Tree heights: Meta and World Resources Institute, CHMv2', 'Snow depth: HRDPS (Environment and Climate Change Canada), GFS (NOAA)', 'Sun: the usual low-precision solar position formulas, good to about 0.01°'],
+  methodSources: ['Ground heights: Mapterhorn', 'What covers the ground: 2020 Land Cover of Canada (Natural Resources Canada)', 'Landscapes: RESOLVE Ecoregions 2017', 'Tree heights around The Black Tusk: Meta and World Resources Institute, CHMv2', 'Snow depth: HRDPS (Environment and Climate Change Canada), GFS (NOAA)', 'Sun: the usual low-precision solar position formulas, good to about 0.01°'],
 };

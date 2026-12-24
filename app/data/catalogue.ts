@@ -5,7 +5,7 @@
 // `source` here (a unit test checks that every adapter folder is listed).
 import { MIN_COVER, pick, pickModels, type Catalogue, type ModelChain, type SourceEntry } from '../../core/sources/catalogue';
 import { WORLD, areaContains, coverage, type Box } from '../../core/sources/area';
-import { BC, CANADA_AND_US } from '../../core/sources/areas';
+import { BC, CANADA, CANADA_AND_US } from '../../core/sources/areas';
 import { CHAINS, modelEntries } from '../../adapters/openmeteo-maps/catalogue';
 import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { source as openMeteoMaps } from '../../adapters/openmeteo-maps/run-metadata';
@@ -38,6 +38,7 @@ import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { source as gedtm30 } from '../../adapters/gedtm30/heights';
+import { source as nrcanLandCover } from '../../adapters/nrcan-landcover/landcover';
 import { terrainSource } from '../map/terrain-source';
 import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 
@@ -46,7 +47,7 @@ export const ADAPTER_SOURCES: readonly SourceEntry[] = [
   openMeteoMaps, openMeteoApi, ecccHrdpa, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
   ...relayed, nwsStations, ...madis, snotel, geosphere, drivebcCameras, resortCameras, ...copiedCameras, avalancheCanada, avalancheMin,
   avalancheMcr, avalancheSpaw, avalancheIncidents,
-  avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames, gedtm30,
+  avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames, gedtm30, nrcanLandCover,
 ];
 
 /**
@@ -93,6 +94,13 @@ export const OTHER_SOURCES: readonly SourceEntry[] = [
     time: { kind: 'fixed' }, gridKm: 0.001, offline: false,
     licence: 'CC BY 4.0', attribution: 'Meta and World Resources Institute (WRI) 2026, High Resolution Canopy Height Maps version 2 (CHMv2); source imagery © 2016 Vantor',
     link: 'https://registry.opendata.aws/dataforgood-fb-forestsv2/',
+  },
+  {
+    // Which landscape each part of Canada belongs to (public/landscape/regions.bin, tools/build-landscapes.mjs).
+    id: 'resolve-ecoregions', name: 'RESOLVE Ecoregions 2017 (3D landscapes)', kind: 'terrain-zones', variables: ['ecoregions'], area: CANADA,
+    time: { kind: 'fixed' }, gridKm: 11, offline: false,
+    licence: 'CC BY 4.0', attribution: '© RESOLVE, Ecoregions 2017 (CC BY 4.0), sorted into seven landscapes',
+    link: 'https://ecoregions.appspot.com',
   },
   {
     // Runs, lifts and resorts for the Ski resorts switch (public/ski/, tools/build-ski.mjs).

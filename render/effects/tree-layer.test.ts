@@ -1,6 +1,7 @@
 // Area: effects
 import { describe, expect, it } from 'vitest';
-import { eyeOf, treeModel } from './tree-layer';
+import { eyeOf } from './tree-layer';
+import { FORMS, treeModel, VERTEX_FLOATS } from './plant-models';
 
 describe('tree layer', () => {
   it('finds where the camera stands from its matrix', () => {
@@ -16,6 +17,21 @@ describe('tree layer', () => {
       expect(Math.hypot(m[i]!, m[i + 1]!)).toBeLessThanOrEqual(1.0001);
       expect(m[i + 2]).toBeLessThanOrEqual(1);
       expect(Math.hypot(m[i + 4]!, m[i + 5]!, m[i + 6]!)).toBeCloseTo(1);
+    }
+  });
+
+  it('keeps every kind inside its own size, whole triangles, and simpler from further off', () => {
+    for (const [kind, form] of Object.entries(FORMS)) for (const set of [form.models, form.bare ?? []]) {
+      set.forEach((m, level) => {
+        expect(m.length % (3 * VERTEX_FLOATS), kind).toBe(0);
+        if (level) expect(m.length, `${kind} ${level}`).toBeGreaterThanOrEqual(set[level - 1]!.length);
+        for (let i = 0; i < m.length; i += VERTEX_FLOATS) {
+          expect(Math.hypot(m[i]!, m[i + 1]!), `${kind} ${level} wide`).toBeLessThanOrEqual(1.35);
+          expect(m[i + 2], `${kind} ${level} low`).toBeGreaterThanOrEqual(0);
+          expect(m[i + 2], `${kind} ${level} tall`).toBeLessThanOrEqual(1.08);
+          expect(m[i + 3], `${kind} ${level} sky`).toBeLessThanOrEqual(1.1);
+        }
+      });
     }
   });
 });

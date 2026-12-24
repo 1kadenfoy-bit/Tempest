@@ -53,7 +53,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 
 | File | Area | Min | What it checks |
 | --- | --- | --- | --- |
-| `trees-3d.spec.ts` | maps | 1 | 3D trees around The Black Tusk: there close in, gone from far off, and their switch |
+| `trees-3d.spec.ts` | maps | 2 | 3D trees around The Black Tusk: there close in, gone from far off, and their switch. The dry interior's pines at Kamloops from the land cover (read live), and the season picker |
 | `3d.spec.ts` | maps | 1.3 | The map is always in 3D and its compass; flat only where there is no graphics chip; 3D buildings, the night side of the globe |
 | `air-quality.spec.ts` | weather | 0.9 | Air quality from CAMS and ECCC as issued, with fires, the source menu and the save panel |
 | `alerts.spec.ts` | interface | 0.2 | Weather alerts at the pin: the bell and its count, only when there is one; the window |

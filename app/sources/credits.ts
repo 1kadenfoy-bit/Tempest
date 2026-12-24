@@ -33,6 +33,7 @@ import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { source as gedtm30 } from '../../adapters/gedtm30/heights';
+import { source as nrcanLandCover } from '../../adapters/nrcan-landcover/landcover';
 import { originators } from '../../adapters/openmeteo-maps/models';
 import { terrainSource } from '../map/terrain-source';
 import { renderer } from '../../render/openmeteo-starter/about';
@@ -114,6 +115,12 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
       licence: terrainSource.licence, attribution: plainText(terrainSource.attribution), link: terrainSource.link,
     },
     { ...adapter(gedtm30), group: 'Base map and terrain' },
+    { ...adapter(nrcanLandCover), group: 'Base map and terrain' },
+    {
+      id: 'resolve-ecoregions', group: 'Base map and terrain', name: 'RESOLVE Ecoregions 2017',
+      provides: 'Which of the 3D landscapes each part of Canada belongs to',
+      licence: 'CC BY 4.0', attribution: '© RESOLVE, Ecoregions 2017 (CC BY 4.0), sorted into seven landscapes', link: 'https://ecoregions.appspot.com',
+    },
     {
       id: 'openskimap', group: 'Base map and terrain', name: 'OpenSkiMap',
       provides: 'Ski runs, lifts and resorts',

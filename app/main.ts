@@ -41,6 +41,7 @@ import { loadBasemap } from './map/basemap-router';
 import { addTerrain } from './map/terrain';
 import { setupTrees3d } from './map/trees-3d';
 import { groundSnow } from './map/snow';
+import { groundCover } from './map/landscape';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
 import { setupHeightRail } from './map/height-rail';
 import { setupPeaks } from './map/peaks';
@@ -584,6 +585,7 @@ S.map.on('load', () => {
   const map = S.map;
   const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
   addTerrain(map, firstLabel, S.settings.theme());
+  groundCover.attach(map);
   groundSnow.attach(map);
   applyTerrainPrefs();
   // Under the hillshade and contours, so the terrain reads through at any rate.

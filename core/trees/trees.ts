@@ -7,8 +7,12 @@ export const SQUARES = 4;
 /** Bytes to a tree: how far east and south in its square (0 to 255), and its height in quarter metres. */
 export const TREE_BYTES = 3;
 
-/** One square of a tile: where its trees begin in the file, in bytes, and how many it has. */
-export interface TreeSquare { column: number; row: number; start: number; count: number }
+/**
+ * One square of a tile: where its trees begin in the file, in bytes, and how many it has. Plants placed by the land
+ * cover (core/landscape/plants.ts) have a run for each kind, and in distant tiles only the first of them: `total` is
+ * how many there would be.
+ */
+export interface TreeSquare { column: number; row: number; start: number; count: number; kind?: number; total?: number }
 export interface TreeTile { data: Uint8Array; squares: TreeSquare[]; count: number }
 
 /** A tile's file, read; throws when its length is not what its counts say. */
@@ -42,4 +46,11 @@ export const allFrom = (count: number): number => ALL_FROM * Math.min(1.8, Math.
  * The share of trees drawn where a typical tree is `points` tall on screen: as many to a piece of screen however far
  * off they are, since past a point more trees only make the same green.
  */
-export const shareAt = (points: number, count = 0): number => (points <= NONE_BELOW ? 0 : Math.min(1, (points / allFrom(count)) ** 1.6));
+export const shareAt = (points: number, count = 0): number => shareFrom(points, allFrom(count), NONE_BELOW);
+export const shareFrom = (points: number, all: number, none: number): number => (points <= none ? 0 : Math.min(1, (points / all) ** 1.6));
+/** The same two marks for bushes, grass and rocks. */
+export const SMALL_ALL_FROM = 7, SMALL_NONE_BELOW = 1.6;
+/** Small things are drawn larger than life from further off, up to this many times, or they could not be told apart. */
+export const SMALL_GROWN = 2.2;
+/** How tall something is on screen, in points, as drawn: `real`, and larger while that is small. */
+export const pointsDrawn = (real: number, small: boolean): number => (small ? real * Math.min(SMALL_GROWN, Math.max(1, SMALL_ALL_FROM / real)) : real);

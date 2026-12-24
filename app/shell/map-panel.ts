@@ -7,6 +7,7 @@
 // prefs.mapSettings. No v8 design: built from the segmented control and tiles.
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { threeDHere } from '../map/three-d';
+import { pickedSeason, pickSeason } from '../map/season';
 import { S } from '../state';
 import { icons } from './icons';
 import { howButton } from './method';
@@ -62,6 +63,22 @@ function tile(label: string, on: boolean, onChange: (on: boolean) => void, soon 
     onChange(next);
   });
   return b;
+}
+
+/** The day's own season, or one to try: what the landscapes wear (app/map/season.ts). */
+function seasonPicker(): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'segmented';
+  const buttons = ([[null, 'Today'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']] as const).map(([season, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.season = season ?? 'today';
+    b.setAttribute('aria-pressed', String(pickedSeason() === season));
+    b.addEventListener('click', () => { pickSeason(season); buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
+    return b;
+  });
+  box.append(...buttons);
+  return box;
 }
 
 function section(title: string, ...kids: HTMLElement[]): HTMLElement {
@@ -140,11 +157,11 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
   const animGrid = document.createElement('div');
   animGrid.className = 'toggle-grid';
   const buildings = state.buildings3d === undefined ? [] : [tile('3D buildings', state.buildings3d, (on) => { state.buildings3d = on; onChange({ ...state }); }, false, icons.mapBuildings)];
-  const trees = threeDHere() ? [one('3D trees (Black Tusk)', 'trees3d', icons.mapTree)] : [];
+  const trees = threeDHere() ? [one('3D landscapes', 'trees3d', icons.mapTree)] : [];
   animGrid.append(sun, ...buildings, ...trees, ...ANIM_FEATURES.map(featureTile));
 
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
-  wrap.append(...(S.active.mapOnly ? [section('Ground', ground)] : []), overlays, section('Light, buildings and clouds', animGrid), howButton(MAP_METHOD));
+  wrap.append(...(S.active.mapOnly ? [section('Ground', ground)] : []), overlays, section('Light, buildings and clouds', animGrid), ...(threeDHere() ? [section('Season of the landscapes', seasonPicker())] : []), howButton(MAP_METHOD));
   return wrap;
 }
