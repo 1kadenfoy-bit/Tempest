@@ -221,7 +221,7 @@ export interface LayerSlots extends DetailSlots {
    * can be less than the time line's: dragging a chart stops there (Kaden, Dec
    * 24 2026: "It goes past the models data"). Null: not known, or no end.
    */
-  hours?(settings: Record<string, string | boolean>): { from: Date; to: Date } | null;
+  hours?(): { from: Date; to: Date } | null;
   /** Small values under a week-strip day (temperature: high and low), or null. */
   weekDay?(pin: PinData, dayStart: Date, dayEnd: Date): string | null;
   /**
@@ -393,10 +393,6 @@ export type Card =
       key: { sun: string; moon: string };
       /** The sun's line colour (the layer's own scale); the moon is drawn in the interface's muted ink. */
       sunColor: string;
-    }
-  | {
-      /** Two or more views of the same pin, one shown at a time: picking sets the layer's setting `key`. */
-      kind: 'views'; label: string; key: string; value: string; options: { value: string; label: string }[];
     }
   | {
       /**

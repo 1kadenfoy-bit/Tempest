@@ -141,7 +141,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     if (!place) return null;
     const day = dayStart(ctx.cursor), { rise, set } = sunDay(day, place.lat, place.lng);
     const { pin, i } = pinNow(), uvLayer = byId('sun'), air = byId('air-quality');
-    const uv = uvLayer?.bars?.(pin, day, new Date(day.getTime() + 24 * 3_600_000), 3, { ...deps.settingsFor(uvLayer), view: 'uv' })?.bins.filter((b) => Number.isFinite(b.hi)) ?? [];
+    const uv = uvLayer?.bars?.(pin, day, new Date(day.getTime() + 24 * 3_600_000), 3, deps.settingsFor(uvLayer))?.bins.filter((b) => Number.isFinite(b.hi)) ?? [];
     const most = uv.length ? uv.reduce((a, b) => (b.hi > a.hi ? b : a)) : null;
     // "2 · Low risk": the number, and what ECCC calls it under it.
     const [aqhi, risk] = (air?.facts?.(pin, i, ctx.start, ctx.end, deps.settingsFor(air)).find((f) => f.label === 'AQHI')?.value ?? '–').split(' · ');

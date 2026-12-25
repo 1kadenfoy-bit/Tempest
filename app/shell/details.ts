@@ -53,8 +53,6 @@ function renderDetailsUntimed() {
     if (c.kind === 'sum') wireSum(el, c, S.active);
     // Charts along time drag time like the main chart (Kaden, Dec 15 2026).
     if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el, undefined, c.kind === 'sky' ? () => c.hours : undefined);
-    // The layer's other view of the pin (Sun: the UV, or sun or shade).
-    if (c.kind === 'views') el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => app.setLayerSetting(S.active, c.key, b.value)));
     nodes.push(el);
   }
   // Along the route (Kaden, Dec 15 2026, Round 9): the layer's value against distance on the route in use.

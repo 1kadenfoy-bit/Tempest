@@ -147,7 +147,7 @@ Kaden: "comments could apply to multiple parts so make sure when you read the co
 74. (Dec 24) **The cloud height graph only slides** as the time moves; its shape and scale stay the same.
 75. (Dec 24) **Lines on graphs of height over time are rounded**, not angular.
 76. (Dec 24) **Few words on a card.** The air quality card says only what is needed.
-77. (Dec 24, changed that evening) **Sun or shade is a view of its own** on the Sun layer: a switch on the card goes between UV and Sun or shade. It gives **totals for the day**: hours of sun, hours of shade, the rest dark (partial shade in forest, full shade behind a mountain or a building). It does not count clouds.
+77. (Dec 24, changed that evening) **Sun or shade here** is one element of the Sun card, with no switch: **the day's totals at the pin**, hours of sun, hours of shade, the rest dark (partial shade in forest, full shade behind a mountain or a building). It does not count clouds. (Kaden: "Dont make there a selection for uv vs sun or shade. Just add a element to the card")
 78. (Dec 24) **Summary**: designed again after looking at how weather services, outdoor ones most, sum up a forecast. Five designs were drawn; Kaden picked "One picture" (rule 51).
 79. (Dec 24) **The colours of the layer are one thin line on the card**, between the big number and its bars, with the lowest and highest value at its ends. A tap opens the full scale. (Kaden: "I don't like the location of the gradient indicator", when it was in the layer pill)
 80. (Dec 24) **A page scrolls every time**, however often and wherever the finger starts. The compass is not over the trip page. (Kaden: "After my first scroll up and down on this page it's really hard to scroll again")

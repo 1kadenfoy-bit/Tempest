@@ -45,16 +45,16 @@ async function drag(page: Page, x: number, y: number, dx: number, steps = 8) {
   await cdp.detach();
 }
 
-for (const [layer, chart, hours, view] of [
+for (const [layer, chart, hours] of [
   ['Clouds', '.cloud-canvas.grid-canvas', 0],
   ['Temperature', '.card-grid .grid-canvas', 0],
   ['Wind', '.card-grid .grid-canvas', 0],
   ['Precipitation', '.card-height-bars .hb-canvas', 0],
   ['Sun', '.sky-canvas', 24],
-  ['Sun', '#chart', 0, 'Sun or shade'],
+  ['Sun', '#chart', 0],
   ['Summary', '#card-peek canvas', 0],
 ] as const) {
-  test(`${layer}${view ? ` (${view})` : ''}: a finger on ${chart} moves time as far as it goes`, async ({ page }) => {
+  test(`${layer}: a finger on ${chart} moves time as far as it goes`, async ({ page }) => {
     test.setTimeout(240_000);
     await page.route(/api\.open-meteo\.com\/v1\/forecast.*relative_humidity_450hPa/, (r) => r.fulfill({
       contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(airAnswer(new URL(r.request().url()))),
@@ -66,7 +66,6 @@ for (const [layer, chart, hours, view] of [
     if (layer === 'Clouds') await expect(page.locator('body')).toHaveAttribute('data-clouds-pin', 'ready', { timeout: 60_000 });
     if ((await page.locator('body').getAttribute('data-sheet')) !== 'up') await page.click('#sheet-handle');
     await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
-    if (view) await page.getByRole('button', { name: view }).click();
     const box = page.locator(`#sheet ${chart}`).first();
     await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await page.locator('#sheet').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));

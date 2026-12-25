@@ -286,18 +286,6 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
       return renderHeightBars(c, start, end);
     case 'sky':
       return renderSky(c);
-    case 'views': {
-      const seg = el('div', 'segmented card-views');
-      seg.setAttribute('role', 'group');
-      seg.setAttribute('aria-label', c.label);
-      for (const o of c.options) {
-        const b = el('button', '', o.label);
-        b.value = o.value;
-        b.setAttribute('aria-pressed', String(o.value === c.value));
-        seg.append(b);
-      }
-      return seg;
-    }
     case 'danger-table':
       return renderDangerTable(c);
     case 'along-route':
