@@ -105,6 +105,21 @@ function peekCard(start: Date, end: Date): HTMLElement | null {
   return c ? renderCard(c, bands, start, end) : null;
 }
 
+/** The active layer's upright switch over the map, on top of the round buttons (Kaden, Dec 25 2026: "rotate it so it's vertical"); none for a layer without one. */
+export function syncMapSwitch(): void {
+  const box = $('map-switch'), key = S.active.mapSwitch, set = S.active.settings.find((s) => s.key === key);
+  box.hidden = !set || set.kind !== 'segmented';
+  if (!set || set.kind !== 'segmented') { box.replaceChildren(); return; }
+  const now = app.settingsFor(S.active)[set.key], layer = S.active;
+  box.setAttribute('aria-label', set.title);
+  box.replaceChildren(...set.options.map((o) => {
+    const b = el('button', '', o.label);
+    b.setAttribute('aria-pressed', String(o.value === now));
+    b.addEventListener('click', () => app.setLayerSetting(layer, set.key, o.value));
+    return b;
+  }));
+}
+
 /** Point the shell's slots at the active layer. */
 export function showLayer() {
   $('layer-name').textContent = S.active.title;
@@ -113,6 +128,7 @@ export function showLayer() {
   disc.innerHTML = icons[`layer-${S.active.id}` as IconName] ?? '';
   renderLegend();
   syncAtesThumb();
+  syncMapSwitch();
   if (S.mapReady) syncCloudsThumb();
   const weekDay = S.active.weekDay;
   S.scrubber.setLayer({
@@ -124,12 +140,13 @@ export function showLayer() {
     daily: S.active.daily,
     ...(S.active.bars ? { bars: (start: Date, end: Date, binHours: number) => S.active.bars?.(app.pinData(), start, end, binHours, app.settingsFor(S.active)) ?? null } : {}),
     hero: () => heroNow(),
+    lookback: S.active.lookback,
     ...(S.active.hours ? { hours: () => S.active.hours?.() ?? null } : {}),
     ...(S.active.facts ? { facts: (start: Date, end: Date) => S.active.facts?.(app.pinData(), app.seriesIndex(), start, end, app.settingsFor(S.active)) ?? [] } : {}),
     ...(S.active.peek ? { peek: (start: Date, end: Date) => peekCard(start, end) } : {}),
     bin: {
       // A layer with no bar size of its own takes the one nearest the span chosen before bar sizes.
-      get: () => Number(S.prefs.layerSettings[S.active.id]?.bin) || undefined,
+      get: () => Number(S.prefs.layerSettings[S.active.id]?.bin) || S.active.binDefault,
       set: (h: number) => app.setLayerSetting(S.active, 'bin', String(h)),
       ...(S.active.binOptions ? { options: S.active.binOptions } : {}),
     },

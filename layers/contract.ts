@@ -142,6 +142,8 @@ export interface Bars {
   max: number;
   /** A dashed guide line (0 °C). */
   guide?: number | undefined;
+  /** Bars that stand at their own value rather than on the ground (snow: its depth before and after): lines across the chart at these values, named at its left edge. */
+  levels?: { at: number; text: string }[] | undefined;
   /** Arrows over the bars, degrees the wind comes from; one per bin (NaN for none). */
   arrows?: number[] | undefined;
   /** A thin strip under the bars, in this colour where a bin's `strip` is over 0. */
@@ -223,6 +225,10 @@ export interface LayerSlots extends DetailSlots {
   daily?: boolean;
   /** The bar sizes the card's picker offers, when not the usual 1, 3 and 6 h. */
   binOptions?: readonly number[];
+  /** The bar size it starts with, when not the usual one. */
+  binDefault?: number | undefined;
+  /** The share of the chart that lies before the time looked at, when more of the past matters than on other layers. */
+  lookback?: number | undefined;
   /** The two facts beside the big number, at step i and across the chart's window (Round 5 card). */
   facts?(pin: PinData, i: number, start: Date, end: Date, settings: Record<string, string | boolean>): Fact[];
   /**
@@ -263,6 +269,15 @@ export interface LayerSlots extends DetailSlots {
    * layer's name (Dec 11, 2026).
    */
   ownData?: boolean | undefined;
+  /**
+   * The pin's numbers come from the models' series as usual, but the map's
+   * colours are worked out by the layer's own part of the app (snow).
+   */
+  ownFill?: boolean | undefined;
+  /** Reads the sunshine at the pin (PinData.sky), past hours included. */
+  sunshine?: boolean | undefined;
+  /** The key of a segmented setting offered as an upright switch over the map (snow: depth or change). */
+  mapSwitch?: string | undefined;
   /**
    * How far back the time bar reaches, in hours, when the layer has a past
    * of its own longer than the weather's (avalanche: three archived days,
@@ -360,6 +375,8 @@ export type Card =
        * the value it starts from and each factor's change, so total = base + factors.
        */
       kind: 'sum'; title: string;
+      /** Said at the title's right: the unit of the numbers. */
+      meta?: string | undefined;
       total?: { label: string; text: string; color: string } | undefined;
       base?: { label: string; text: string; color: string } | undefined;
       factors?: { label: string; text: string }[] | undefined;
@@ -388,7 +405,10 @@ export type Card =
       times: Date[]; binHours: number; heights: number[]; cursor: Date;
       /** cells[row][column], rows from the lowest height up. */
       cells: { color: string; text: string }[][];
+      /** The pin's row; −1 for none. */
       pinRow: number;
+      /** Each row's name, where the rows are not heights (snow: the way a slope faces). */
+      names?: string[] | undefined;
       lines?: { label: string; heights: (number | null)[] }[] | undefined;
       /** Degrees the wind comes from, per row and column (NaN for none). */
       arrows?: number[][] | undefined;

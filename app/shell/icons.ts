@@ -46,6 +46,7 @@ export const icons = {
   'layer-map': svg(28, '<path d="M2.5 19.5 9 8l4 6.5 2.5-4 6 9z"/><path d="M6.5 14.5c1.5-.8 2.5 1 4 .2"/>'),
   'layer-routes': svg(28, '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M7.8 17.2c3.2-1.2 1.2-4.7 4.2-5.7s1.8-3.6 4.2-4.7"/>'),
   'layer-precipitation': svg(28, '<path d="M7.5 14.5H7a3.5 3.5 0 0 1-.4-6.98 5.5 5.5 0 0 1 10.7-.9A3.9 3.9 0 0 1 17 14.5h-.5"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/>'),
+  'layer-snow': svg(28, '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2M4 10.6l3-.6-.9-3M20 13.4l-3 .6.9 3M4 13.4l3 .6-.9 3M20 10.6l-3-.6.9-3"/>'),
   'layer-temperature': svg(28, '<path d="M10 14.2V5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0z"/><path d="M12 9.5v7"/><path d="M16.8 6h2M16.8 9h2"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor"/>'),
   'layer-wind': svg(28, '<path d="M3.5 8.5h9.5a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3.5 12.5h14a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3.5 16.5h6a2 2 0 1 1-2 2"/>'),
   'layer-clouds': svg(28, '<path d="M7.5 18.5a4 4 0 0 1-.6-7.95A6 6 0 0 1 18.2 9.4 4.6 4.6 0 0 1 17.5 18.5z"/>'),

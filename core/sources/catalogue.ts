@@ -17,6 +17,7 @@ export type SourceKind =
   | 'air-model'
   | 'uv-model'
   | 'observed-precipitation'
+  | 'snow-analysis'
   | 'radar'
   | 'stations'
   | 'cameras'

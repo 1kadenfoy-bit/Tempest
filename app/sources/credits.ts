@@ -6,6 +6,7 @@
 import { source as openMeteoMaps } from '../../adapters/openmeteo-maps/run-metadata';
 import { source as openMeteoApi } from '../../adapters/openmeteo-api/point-series';
 import { source as ecccHrdpa } from '../../adapters/eccc-geomet/hrdpa';
+import { source as ecccCaldas } from '../../adapters/eccc-geomet/caldas';
 import { source as ecccAlerts } from '../../adapters/eccc-alerts/alerts';
 import { source as ecccRadar } from '../../adapters/eccc-radar/radar';
 import { source as avalancheCanada } from '../../adapters/avalanche-canada/forecasts';
@@ -77,6 +78,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(openMeteoMaps),
     adapter(openMeteoApi),
     adapter(ecccHrdpa),
+    adapter(ecccCaldas),
     adapter(ecccAlerts),
     adapter(ecccRadar),
     adapter(ecccSwob),

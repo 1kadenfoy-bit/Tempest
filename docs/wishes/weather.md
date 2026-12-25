@@ -64,7 +64,10 @@ the old wording moves to "Changed".
 24. (Dec 24) **Precipitation at a place reads the way each falls: snow in cm/h, rain and mixed in mm/h**, on the map's labels as on the card. A label turns the water into snow with the same snow ratio as the card, so the two agree (it said "9.5 mm/h snow", melted, beside the card's 8 cm/h).
 25. (Dec 24) **Radar plays like a movie**: "I should see each frame move to the next". Every frame is on the map before the next one comes, however slow the source or the phone; the clock never runs ahead of the picture.
 26. (Dec 25) **The direction of the clouds' side view is picked on its card**: "select a direction like E to W or N to S or NE to SW". East–west, north–south and both diagonals; the choice is remembered, and is also in the layer's settings. The west end is on the left, and the north end for north–south.
-27. (Dec 25) **No cloud under the height where the lowest air condenses**: damp air near the ground is not drawn as cloud (Kaden: "Implement it", after the test of seven ways). The same on the map, the card, the side view, routes and the Summary, from the science of rising air, not a hand-picked rule.
+27. (Dec 25) **The Snow layer shows how deep the snow lies and what changes it, past, now and ahead**: "Snow depth (past present future). And snow rate/growth (past present and future". It looks and works like the other weather layers and counts "every factor that effects snow depth": snow and rain, wind moving snow, sun melt, settling.
+28. (Dec 25) **One bar chart shows both on the Snow layer**: "the bars show the difference in snow depth and the location of the bar is the depth". Bars are 6, 12 or 24 hours, because "1hr increments is less useful"; 12 first.
+29. (Dec 25) **The Snow map keeps its colours zoomed out, for Depth and Change alike, and the snow ends in a smooth line**, not in squares: "When I zoom out the map seems to loose its color. Depth works but change doesn’t … kinda square boundary for the no snow line".
+30. (Dec 25) **No cloud under the height where the lowest air condenses**: damp air near the ground is not drawn as cloud (Kaden: "Implement it", after the test of seven ways). The same on the map, the card, the side view, routes and the Summary, from the science of rising air, not a hand-picked rule.
 
 ## Changed
 

@@ -294,6 +294,11 @@ export function formatCmNumber(cm: number, u: UnitSystem = current, whole = fals
   return v < 1 && v > 0 ? oneDecimal.format(v) : intl.format(Math.round(v));
 }
 
+/** A change in snow depth, whole, with its sign: "+22", "−4", "0". */
+export function formatCmSigned(cm: number, u: UnitSystem = current): string {
+  const v = Math.round(u === 'imperial' ? cmToIn(cm) : cm);
+  return v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0';
+}
 /** "21 cm", or "0.7 cm" below 1; "8 in". */
 export function formatCm(cm: number, u: UnitSystem = current): string {
   return `${formatCmNumber(cm, u)} ${unitLabel('snow', u)}`;

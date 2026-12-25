@@ -35,6 +35,8 @@ export interface ScrubberLayer {
   frames?: { windowHours: number; loopHours: number; stepMinutes: number; play: FramePlay } | undefined;
   /** The card's bar chart (Round 5); the shell draws it in place of the layer's own chart. */
   bars?(start: Date, end: Date, binHours: number): Bars | null;
+  /** The share of the chart before the time looked at, when not the usual one. */
+  lookback?: number | undefined;
   /** The card's big number now; without it the hero stays empty. */
   hero?(): Hero | null;
   /** The two facts beside the big number, across the chart's window. */
@@ -264,7 +266,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     // Axis: midnights and noons inside the window (every 6 h for short windows).
     const axis = $('chart-axis');
     axis.innerHTML = '';
-    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : chartHours() <= 24 ? 3 : chartHours() <= 72 ? 6 : 12;
+    const every = chartHours() <= 4 ? 1 : chartHours() <= 12 ? 3 : chartHours() <= 24 ? 3 : chartHours() <= 72 ? 6 : chartHours() <= 120 ? 12 : chartHours() <= 240 ? 48 : 72;
     // Ticks line up with the place's midnight and noon, not UTC.
     let first = dayStart(start).getTime();
     while (first < start.getTime()) first += every * H;
@@ -358,7 +360,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   addEventListener('resize', schedule);
 
   /** Where the now line sits in the chart: observed layers look back, forecasts mostly ahead. */
-  function lookback(): number { return layer?.frames ? OBSERVED_LOOKBACK : CARD_LOOKBACK; }
+  function lookback(): number { return layer?.frames ? OBSERVED_LOOKBACK : layer?.lookback ?? CARD_LOOKBACK; }
 
   /** A finger dragging time: where it went down, the time then, and how much time a pixel is. */
   interface Drag { pointer: number; x: number; y: number; time: number; msPerPx: number; from: number; to: number }
