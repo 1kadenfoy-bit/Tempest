@@ -13,6 +13,12 @@ on:
       look:
         description: "Instead of measuring: open the last of those versions at these places in Safari's engine and say what is there (lng,lat,zoom, apart by spaces)."
         default: ""
+      parts:
+        description: "Instead of measuring: move the last of those versions at these places with one part switched off at a time (lng,lat,zoom, apart by spaces; the word new for new ground each time)."
+        default: ""
+      only:
+        description: "With parts: only these, apart by semicolons, over eight rounds (tools/mac-speed/parts.mjs names them)."
+        default: ""
       mac:
         type: choice
         options: [macos-26, macos-15, ubuntu-latest]
@@ -44,8 +50,18 @@ jobs:
           v="${VERSIONS##* }"
           if [ "$v" = main ]; then p=/Tempest/; else p="/Tempest/preview/$v/"; fi
           node tools/mac-speed/look.mjs --path="$p" $(for at in $LOOK; do printf -- '--at=%s ' "$at"; done)
+      - name: Parts
+        if: inputs.parts != ''
+        env:
+          VERSIONS: ${{ inputs.versions }}
+          PARTS: ${{ inputs.parts }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          v="${VERSIONS##* }"
+          if [ "$v" = main ]; then p=/Tempest/; else p="/Tempest/preview/$v/"; fi
+          node tools/mac-speed/parts.mjs --url="https://1kadenfoy-bit.github.io$p" ${ONLY:+"--only=$ONLY" --rounds=8} $(for at in $PARTS; do if [ "$at" = new ]; then printf -- '--new '; else printf -- '--at=%s ' "$at"; fi; done)
       - name: Speed test
-        if: inputs.look == ''
+        if: inputs.look == '' && inputs.parts == ''
         env:
           VERSIONS: ${{ inputs.versions }}
         run: |

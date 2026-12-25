@@ -463,3 +463,17 @@ test('finest ground: close terrain only where it was surveyed in detail, and the
   await open('Mount Seymour');
   await expect(heights).toHaveText('Satellite, which can read the treetops.', { timeout: 60_000 });
 });
+
+test('a hike name typed before the list of hikes has come in is found once it has', async ({ page }) => {
+  let come = () => {};
+  const list = new Promise<void>((r) => { come = r; });
+  await page.route('**/places/trails.json', async (route) => { await list; await route.fallback(); });
+  await page.goto('/?insets=47,34');
+  await openFind(page);
+  await page.click('#find-button');
+  const find = page.getByRole('dialog', { name: 'Find a trip' });
+  await find.getByRole('searchbox', { name: 'Search all hikes' }).fill('Garibaldi Lake Trail');
+  await expect(find.locator('.find-found .route-item')).toHaveCount(0);
+  come();
+  await expect(find.locator('.find-found .route-item').first()).toContainText('Garibaldi Lake');
+});

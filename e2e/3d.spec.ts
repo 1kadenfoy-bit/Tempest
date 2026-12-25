@@ -36,12 +36,18 @@ const onMap = <T>(page: Page, fn: (m: MapHandle, arg: unknown) => T, arg: unknow
 async function mapReady(page: Page) {
   await page.waitForFunction(() => (window as unknown as Win).tempestMap?.loaded() && document.body.dataset.idle === 'true', null, { timeout: 60_000 });
 }
+/** Waits until the map has drawn another frame. */
+const nextFrame = (page: Page) => onMap(page, (m) => { const drawn = m.once('render').then(() => undefined); m.triggerRepaint(); return drawn; });
 async function settle(page: Page) {
+  // A jump asks for its map pieces only when the next frame is drawn; until then the map still says all are there.
+  await nextFrame(page);
   await page.waitForFunction(() => {
     const m = (window as unknown as Win).tempestMap;
     return !m.isMoving() && m.areTilesLoaded();
   }, null, { timeout: 60_000 });
   await page.waitForTimeout(800);
+  // And one more frame, so what was just loaded is drawn.
+  await nextFrame(page);
 }
 // The open map panel (a closing one can still be in the page for a moment).
 const mapPanel = (page: Page) => page.locator('.panel[data-open="true"][aria-label="Map options"]');

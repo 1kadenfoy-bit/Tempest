@@ -1,5 +1,5 @@
-// The map starts a new frame only when the graphics chip is not far behind
-// (Performance fix 1, Dec 11).
+// Where the processor draws the map for want of a graphics chip, a new frame
+// starts only when the drawing is not far behind (Performance fix 1, Dec 11).
 //
 // Before Dec 11 the glow copied every finished frame back to the processor,
 // which made the page wait for the graphics chip each frame: slow on the
@@ -9,12 +9,16 @@
 // next thing that had to wait for the drawing (the time chart's picture, a
 // reload) waited for the whole queue, and tests ran out of time.
 //
-// Each frame now leaves a marker the graphics chip sets when it has drawn
-// it (a WebGL fence, read without waiting). A new frame asked for while
-// IN_FLIGHT are still being drawn starts as soon as one is done. On a phone
-// a frame is drawn well within one screen refresh, so this never holds one
-// back there. A frame held back while the app is hidden waits until it is
-// shown again (the app does no drawing while hidden).
+// So there each frame leaves a marker, set when it has been drawn (a WebGL
+// fence, read without waiting). A new frame asked for while IN_FLIGHT are still
+// being drawn starts as soon as one is done. A frame held back while the app is
+// hidden waits until it is shown again (the app does no drawing while hidden).
+//
+// Only where the processor does the drawing (bloom.ts). With a graphics chip the
+// browser itself keeps the page from running ahead, and in Safari leaving the
+// marker is not free: the page stands still until the browser's graphics process
+// has caught up. Measured on an Apple M1, Dec 24 2026: 2 ms of a usual frame of
+// 8 ms, and up to 50 ms a frame while new ground came in.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { stopwatch } from '../../core/perf/stopwatch';
 
