@@ -78,7 +78,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `perf.spec.ts` | performance | 1.8 | At rest the app does no work; memory does not grow; taps start short work |
 | `phone-tests.spec.ts` | shared | 1.5 | The phone test page (`spike.html`) runs every check |
 | `place-clock.spec.ts` | interface | 0.1 | The clock follows the place (Zurich time abroad, nothing changes in BC) |
-| `radar.spec.ts` | weather | 0.4 | Radar frames on the one cursor, the loop, the pin's value, the network's edge |
+| `radar.spec.ts` | weather | 0.4 | Radar frames on the one cursor, the loop, every frame drawn in order from a slow source, the pin's value, the network's edge |
 | `requests.spec.ts` | data | 1.7 | A session, then an hour untouched, stays within each server's budget |
 | `routes.spec.ts` | maps | 4 | The Find tab, its filter window, a trip's page, drawing and editing a route, where its heights come from |
 | `save-interrupted.spec.ts` | data | 2.3 | Closing the app mid-save leaves nothing half saved |

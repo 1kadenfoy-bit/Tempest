@@ -25,11 +25,23 @@ describe("a peak's own value, read from what the map's colours were drawn from",
 
   it('reads the rate of the cell the peak is in, and the part of it that is snow at the ground there', () => {
     const field = { bbox: [-124, 49, -122, 50], nx: 2, ny: 1, stepHours: 3, values: { precipitation: [3, 9], snowfall_water_equivalent: [0, 3] } };
-    map.drawn = { plan: { single: true }, layer: 'precipitation', share: null, parts: [{ id: 'hrdps', field, shift: 0 }] };
+    map.drawn = { plan: { single: true }, layer: 'precipitation', share: null, grids: [], parts: [{ id: 'hrdps', field, shift: 0 }] };
     expect(weatherAt(-123.5, 49.5, 0)).toEqual({ value: 1, second: 0 });
     expect(weatherAt(-122.5, 49.5, 0)).toEqual({ value: 3, second: 1 });
-    map.drawn = { plan: { single: true }, layer: 'precipitation', share: 0.5, parts: [{ id: 'hrdps', field, shift: 0 }] };
+    map.drawn = { plan: { single: true }, layer: 'precipitation', share: 0.5, grids: [], parts: [{ id: 'hrdps', field, shift: 0 }] };
     expect(weatherAt(-122.5, 49.5, 0)).toEqual({ value: 3, second: 1.5 });
     expect(weatherAt(-120, 49.5, 0)).toBeNull();
+  });
+
+  it('reads how deep snow lies at a peak from the air above it', () => {
+    // −2° at the peak and colder above: 12 cm of snow for each cm of water, by Kuchera's rule.
+    const air = { gh: new Float32Array([0, 1000, 3000]), temp: new Float32Array([6, -1.99, -15]) };
+    const field = { bbox: [-124, 49, -122, 50], nx: 1, ny: 1, stepHours: 1, values: { precipitation: [4], snowfall_water_equivalent: [4] } };
+    const grid = { lats: [49, 50], lons: [-124, -122], profiles: [air, air, air, air], values: [{}, {}, {}, {}] };
+    map.drawn = { plan: { single: true }, layer: 'precipitation', share: 1, grids: [{ id: 'hrdps', grid }], parts: [{ id: 'hrdps', field, shift: 0 }] };
+    expect(weatherAt(-123, 49.5, 1000)!.kuchera).toBeCloseTo(12, 1);
+    // Another model's air says nothing about this one's snow.
+    map.drawn = { ...(map.drawn as object), grids: [{ id: 'rdps', grid }] };
+    expect(weatherAt(-123, 49.5, 1000)).toEqual({ value: 4, second: 4 });
   });
 });

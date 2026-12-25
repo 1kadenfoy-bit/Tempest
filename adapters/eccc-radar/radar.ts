@@ -158,13 +158,24 @@ export async function fetchFrames(layer: string, fetchFn: typeof fetch = fetch):
   return times;
 }
 
-/** A map tile address for MapLibre (`{bbox-epsg-3857}` is filled per tile), at one frame. */
-export function tileUrl(layer: string, style: string, time: Date, size = 512): string {
-  const params = new URLSearchParams({
+/** The composite's published box: west, south, east, north (GetCapabilities, Dec 3, 2026). */
+export const PICTURE_BOX = [-170, 17, -50, 67] as const;
+
+/** Half the width of the EPSG:3857 world, in its metres. */
+const HALF_WORLD = 20_037_508.342789244;
+
+/**
+ * One frame's picture over a box of the map (Web Mercator, 0 to 1 across the world: west x, north y, east x, south
+ * y), `width` by `height` pixels. GeoMet draws up to 16384 pixels a side and takes about a second an answer whatever
+ * the size (Dec 24, 2026), so one picture for the screen comes far sooner than the screen in tiles.
+ */
+export function pictureUrl(layer: string, style: string, time: Date, box: readonly [number, number, number, number], width: number, height: number): string {
+  const x = (v: number) => ((2 * v - 1) * HALF_WORLD).toFixed(2), y = (v: number) => ((1 - 2 * v) * HALF_WORLD).toFixed(2);
+  return `${source.baseUrl}?${new URLSearchParams({
     service: 'WMS', version: '1.3.0', request: 'GetMap', layers: layer, styles: style, crs: 'EPSG:3857',
-    width: String(size), height: String(size), format: 'image/png', transparent: 'true', time: iso(time),
-  });
-  return `${source.baseUrl}?${params}&bbox={bbox-epsg-3857}`;
+    bbox: [x(box[0]), y(box[3]), x(box[2]), y(box[1])].join(','),
+    width: String(width), height: String(height), format: 'image/png', transparent: 'true', time: iso(time),
+  })}`;
 }
 
 export function featureInfoUrl(layer: string, lat: number, lon: number, time: Date): string {

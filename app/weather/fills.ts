@@ -94,7 +94,7 @@ export let mosaic: Mosaic | null = null;
 export type Drawn = { plan: ViewPlan } & (
   | { layer: 'temperature'; feels: boolean; parts: { id: ModelId; grid: NodeData }[] }
   | { layer: 'wind'; mosaic: Mosaic; ground: Float32Array; parts: { id: ModelId; grid: NodeData; profilesAt: WindProfile[] }[] }
-  | { layer: 'precipitation'; share: LineResult['share']; parts: { id: ModelId; field: GridField; shift: number }[] });
+  | { layer: 'precipitation'; share: LineResult['share']; grids: { id: ModelId; grid: NodeData }[]; parts: { id: ModelId; field: GridField; shift: number }[] });
 let drawn: Drawn | null = null;
 export const drawnWeather = (): Drawn | null => drawn;
 const drawnListeners = new Set<() => void>();
@@ -558,7 +558,7 @@ export async function updatePrecipLine(plan: ViewPlan, mine: number, cachedOnly 
   if (lines === undefined || mine !== fillSeq || S.active.id !== 'precipitation') return;
   const res = applyLines(lines, lines ? freezingRange(got.map((x) => x.grid)) : undefined);
   precipLayer.setShare(res?.share ?? null);
-  if (drawn?.layer === 'precipitation') setDrawn({ ...drawn, share: res?.share ?? null });
+  if (drawn?.layer === 'precipitation') setDrawn({ ...drawn, share: res?.share ?? null, grids: got.map(({ src, grid }) => ({ id: src.id, grid })) });
   // In view: type each on-screen cell by the same field.
   if (res?.share) typeInView(res.share);
 }
@@ -783,7 +783,7 @@ async function updateFillsUntimed(moving = false) {
     windLayer.setProfiles(null);
     groundOff();
     setLine(null);
-    showRadarFrame();
+    showRadarFrame(moving);
     return;
   }
   hideRadar();
@@ -853,8 +853,9 @@ async function updateFillsUntimed(moving = false) {
       const d = shifted(precip.precipDrawField(f.field, `${f.key}|${src.id}`), req.shift);
       return src.index >= 0 ? { ...d, maskIndex: src.index } : d;
     }), plan.single ? null : plan.mask);
-    // The snow line's share follows once it is worked out; until then a place keeps the last one.
-    if (!zoomedOut()) setDrawn({ layer: 'precipitation', plan, share: drawn?.layer === 'precipitation' ? drawn.share : null, parts: kept.map(({ src, req, f }) => ({ id: src.id, field: f.field, shift: req.shift })) });
+    // The snow line's share, and the air it is worked out from, follow; until then a place keeps the last ones.
+    const before = drawn?.layer === 'precipitation' ? drawn : null;
+    if (!zoomedOut()) setDrawn({ layer: 'precipitation', plan, share: before?.share ?? null, grids: before?.grids ?? [], parts: kept.map(({ src, req, f }) => ({ id: src.id, field: f.field, shift: req.shift })) });
     fillCame(main.run);
     document.body.dataset.fill = 'ready';
     // The run the map shows, for tests (e2e/new-run.spec.ts).
