@@ -116,3 +116,61 @@ test('the hike card in Find and the trip page move and scroll from anywhere', as
     await touch('touchEnd');
   }
 });
+
+/** Moves one finger through places down the screen, then lifts it after a rest. */
+async function finger(page: Page, x: number, ys: number[]) {
+  const cdp = await page.context().newCDPSession(page);
+  for (const [k, y] of ys.entries()) await cdp.send('Input.dispatchTouchEvent', { type: k ? 'touchMove' : 'touchStart', touchPoints: [{ x, y }] });
+  await page.waitForTimeout(80);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+const upward = (from: number, by: number) => Array.from({ length: 10 }, (_, k) => from - ((k + 1) * by) / 10);
+
+// Kaden, Dec 24 2026: "I selected ossa. But I can't seem to scroll down. I tried again and now it's working. When I am
+// able to scroll down there is a black bar that appears at the top". His app has its clock on a bar of its own, so the
+// page has no room for a notch: no ?insets here.
+test('a hike just opened from Find scrolls at once, stays where it was scrolled, and never shows the map under its top band', async ({ page }) => {
+  await page.goto('/');
+  await openFind(page);
+  // The heights wait, as with a weak signal.
+  let go = () => {};
+  const gate = new Promise<void>((r) => { go = r; });
+  await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 60_000 });
+  // On the whole context: the map's terrain worker asks for them.
+  await page.context().route(/mapterhorn/, async (r) => { await gate; await r.fallback(); });
+  await findHike(page, 'Ossa Mountain');
+  await expect(sheet(page)).toHaveAttribute('data-page', 'trip');
+  await page.waitForTimeout(400);
+  await expect(page.locator('#layer-card')).toContainText('Reading the heights…');
+  await finger(page, 195, [700, ...upward(700, 200)]);
+  await expect.poll(() => scrolled(page), 'scrolls while the heights are read').toBeGreaterThan(100);
+  const was = await scrolled(page);
+  go();
+  await expect(page.locator('.day-chart')).toBeAttached({ timeout: 30_000 });
+  expect(await scrolled(page), 'the page stays where the finger left it').toBe(was);
+
+  // A finger that first goes a little the wrong way still scrolls, in the same touch.
+  await page.locator('.sheet-scroll').evaluate((e) => { e.scrollTop = 0; });
+  await page.waitForTimeout(300);
+  await finger(page, 195, [600, 606, 612, ...upward(612, 320)]);
+  await expect.poll(() => scrolled(page), 'the scroll after a start the other way').toBeGreaterThan(100);
+  await expect(sheet(page)).toHaveAttribute('data-sheet', 'up');
+
+  // Wherever the page stands, the band at the top is there only with the page right under it, corners and all.
+  for (let y = 0; y <= 420; y += 20) {
+    await page.locator('.sheet-scroll').evaluate((e, to) => { e.scrollTop = to; }, y);
+    await page.waitForTimeout(200);
+    const at = await page.evaluate(() => {
+      const band = getComputedStyle(document.body, '::after'), box = document.querySelector('.sheet-content')!;
+      return { on: Number(band.opacity) > 0.5, band: parseFloat(band.height), top: box.getBoundingClientRect().top, corner: parseFloat(getComputedStyle(box).borderTopLeftRadius) };
+    });
+    if (at.on) expect(at.top + at.corner, `no map between the band and the page, scrolled ${y}`).toBeLessThanOrEqual(at.band);
+    if (y === 420) expect(at.on, 'the band behind the back button').toBe(true);
+  }
+  // At the top, a pull down still lowers the card.
+  await page.locator('.sheet-scroll').evaluate((e) => { e.scrollTop = 0; });
+  await page.waitForTimeout(300);
+  await finger(page, 195, [480, ...upward(480, -330)]);
+  await expect(sheet(page)).toHaveAttribute('data-sheet', 'collapsed');
+});
