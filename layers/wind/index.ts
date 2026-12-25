@@ -273,7 +273,7 @@ export const wind: LayerSlots = {
     if (s === undefined || !Number.isFinite(s)) return { value: '–' };
     return { value: formatSpeed(s), note: `gusts ${formatSpeed(v.gust[i]!, false)} · ${formatBearing(compass(v.dir[i]!), v.dir[i]!)}`, color: color(s) };
   },
-  tag: (speed) => ({ text: formatSpeed(speed), color: color(speed) }),
+  tag: ({ value: speed }) => ({ text: formatSpeed(speed), color: color(speed) }),
   summary,
   drawChart,
   details: (ctx) => windDetails(pinWind(ctx.pin), ctx, (i) => groundAt(ctx.pin, i)),

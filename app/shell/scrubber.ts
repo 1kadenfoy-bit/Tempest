@@ -12,6 +12,18 @@ import { icons } from './icons';
 import { fitCanvas } from './dom';
 import { stopwatch } from '../../core/perf/stopwatch';
 
+/** What Play waits for when a layer's frames are pictures that have to be fetched and drawn. */
+export interface FramePlay {
+  /** Resolves once the pictures Play goes through from this time are here, or did not come; `progress` as they arrive. */
+  ready(from: Date, progress: (done: number, of: number) => void): Promise<void>;
+  /** Resolves once the cursor's frame is on the map: false when its picture did not come. */
+  shown(): Promise<boolean>;
+}
+
+/** How long each frame of a movie stays at least, and how much longer the newest does before the loop starts over. */
+const FRAME_MS = 400, NEWEST_MS = 1200;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 export interface ScrubberLayer {
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, start: Date, end: Date): void;
   /** Split at the needle (totals before and after), or one block for the whole window. */
@@ -20,7 +32,7 @@ export interface ScrubberLayer {
   weekDay?(dayStart: Date, dayEnd: Date): string | null;
   chartLabel: string;
   /** An observed layer's own frames (radar): fixed chart span, minutes-ago times, and Play loops the last `loopHours`. */
-  frames?: { windowHours: number; loopHours: number; stepMinutes: number } | undefined;
+  frames?: { windowHours: number; loopHours: number; stepMinutes: number; play: FramePlay } | undefined;
   /** The card's bar chart (Round 5); the shell draws it in place of the layer's own chart. */
   bars?(start: Date, end: Date, binHours: number): Bars | null;
   /** The card's big number now; without it the hero stays empty. */
@@ -431,35 +443,57 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   $('now-button').addEventListener('click', () => { stopPlay(); cursor.now(); });
   const playBtn = $('play-button');
   let timer = 0;
+  /** The movie playing (a layer's own frames); another one, or none, ends it. */
+  let movie: object | null = null;
+  let said = '';
+  const say = (s: string) => { if (status === said) status = s; said = s; schedule(); };
   function stopPlay() {
-    if (!timer) return;
+    if (!timer && !movie) return;
     clearInterval(timer);
     timer = 0;
+    if (movie) { movie = null; say(''); }
     playBtn.innerHTML = icons.play;
     playBtn.setAttribute('aria-label', 'Play through time');
   }
+  /**
+   * An observed layer's frames (radar) play as a movie: each is on the map before the next is asked for, however
+   * slow the source or the phone (Kaden, Dec 24 2026). It loops over the last hour or so, resting on the newest.
+   */
+  async function playFrames(loop: NonNullable<ScrubberLayer['frames']>) {
+    const mine = movie = {};
+    const on = () => movie === mine;
+    const toStart = () => { if (cursor.last) cursor.setTime(new Date(cursor.last.getTime() - loop.loopHours * H)); };
+    if (cursor.index >= cursor.count - 1) toStart();
+    await loop.play.ready(cursor.time ?? new Date(), (done, of) => { if (on()) say(done < of ? `Loading frame ${done + 1} of ${of}…` : ''); });
+    while (on()) {
+      const since = performance.now();
+      // A frame that did not come is passed over.
+      if (await loop.play.shown()) await wait(Math.max(0, FRAME_MS - (performance.now() - since)));
+      if (!on() || cursor.stepBy(1)) continue;
+      await wait(NEWEST_MS);
+      if (on()) toStart();
+    }
+  }
   playBtn.addEventListener('click', () => {
-    if (timer) { stopPlay(); return; }
-    // From the end, start again at now (not two days back).
-    // An observed layer's frames (radar) loop over the last hour or so, pausing a beat on the newest.
+    if (timer || movie) { stopPlay(); return; }
     const loop = layer?.frames;
-    const loopStart = () => (cursor.last ? new Date(cursor.last.getTime() - (loop?.loopHours ?? 1) * H) : new Date());
-    if (cursor.index >= cursor.count - 1) { if (loop) cursor.setTime(loopStart()); else cursor.now(); }
+    // From the end, start again at now (not two days back).
+    if (!loop && cursor.index >= cursor.count - 1) cursor.now();
     playBtn.innerHTML = icons.pause;
     playBtn.setAttribute('aria-label', 'Pause');
-    let dwell = 0;
-    timer = window.setInterval(() => {
-      if (cursor.stepBy(1)) return;
-      if (!loop) { stopPlay(); return; }
-      if (dwell++ < 2) return;
-      dwell = 0;
-      cursor.setTime(loopStart());
-    }, loop ? 500 : 700);
+    if (loop) void playFrames(loop);
+    else timer = window.setInterval(() => { if (!cursor.stepBy(1)) stopPlay(); }, 700);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });
 
   return {
-    setLayer(l: ScrubberLayer) { layer = l; chart.setAttribute('aria-label', l.chartLabel); schedule(); },
+    setLayer(l: ScrubberLayer) {
+      // Forecast hours and a layer's own frames play differently.
+      if (Boolean(layer?.frames) !== Boolean(l.frames)) stopPlay();
+      layer = l;
+      chart.setAttribute('aria-label', l.chartLabel);
+      schedule();
+    },
     setStatus(s: string) { status = s; schedule(); },
     /** What the chart says now (empty when nothing), so a part clears only its own words. */
     get status() { return status; },

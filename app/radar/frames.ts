@@ -4,16 +4,19 @@
 // declared area reaches the screen (globe task 10): elsewhere nothing is asked,
 // nothing is drawn and the plain map shows. Moved out of app/main.ts; it reads the shared
 // state in app/state.ts.
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import { S, app } from '../state';
 import { onScreen } from '../map/on-screen';
 import type { LayerSlots, RadarAtPin, RadarPoint } from '../../layers/contract';
 import { radarLayer, shownOf, type RadarShown } from '../../layers/radar';
-import { COVERAGE, PRODUCTS, fetchFrames, radarAt, source as radarSource, tileUrl as radarTileUrl } from '../../adapters/eccc-radar/radar';
+import { COVERAGE, PRODUCTS, PICTURE_BOX, fetchFrames, pictureUrl, radarAt, source as radarSource } from '../../adapters/eccc-radar/radar';
 import { areaContains, boxOfBounds, touches } from '../../core/sources/area';
 import { savedOnlyActive } from '../data/connection';
-import { ImageFrames } from '../map/image-frames';
 import { clearBorder, setCoverageBorder } from '../map/source-border';
-import { recolourUrl } from './recolour';
+import { recolour } from './recolour';
+import { RadarPictures } from './pictures';
+import { PictureLayer, type MercBox } from '../../render/grid-gl/picture-layer';
+import { mercX, mercY } from '../../core/geo/mercator';
 
 // Radar: ECCC's pictures, redrawn on the phone in the same colours as Precipitation (Kaden, Dec 15 2026; ./recolour.ts).
 export const radarShown = (): RadarShown => shownOf(app.settingsFor(radar));
@@ -38,15 +41,44 @@ let radarSeenHere = true;
 export const radarOffline = () => S.usingSaved || savedOnlyActive() || !navigator.onLine;
 export const radarPointKey = (lat: number, lng: number, t: Date) => `${radarShown()}|${lat.toFixed(4)},${lng.toFixed(4)}|${t.toISOString()}`;
 // ECCC's pictures sit over the terrain and under the labels; in the app's precipitation colours, a little see-through so the map reads.
-let radarImages: ImageFrames;
-/** Creates the radar's picture layer once the map exists. */
-export function setupRadar(): void {
-  radarImages = new ImageFrames(S.map, 'radar', { opacity: 0.85, keep: 12, attribution: 'Radar © Environment and Climate Change Canada', maxzoom: 10 });
-}
-/** Radar's pictures sit under this map layer (the labels). */
-export function radarBefore(id: string | undefined): void { radarImages.setBefore(id); }
+const pictureLayer = new PictureLayer('radar-pictures');
+const pictures = new RadarPictures(pictureLayer, (time) => { document.body.dataset.radarFrame = new Date(time).toISOString(); });
+const boxOf = (w: number, s: number, e: number, n: number): MercBox => [mercX(w), mercY(Math.min(85, n)), mercX(e), mercY(Math.max(-85, s))];
+const PICTURES_REACH = boxOf(...PICTURE_BOX);
+/** Adds the radar's pictures to the map, under this layer (the labels). */
+export function addRadarLayer(map: MapLibreMap, beforeId: string | undefined): void { map.addLayer(pictureLayer, beforeId); }
 /** Another layer fills the map: no radar picture. */
-export function hideRadar(): void { radarImages.show(null); radarImages.setCoverage(null); }
+export function hideRadar(): void { clearTimeout(loopTimer); pictures.clear(); }
+
+/** The part of the world on screen, west to east without a break at the 180° line, on the turn of the world the radar is on. */
+function viewBox(): MercBox {
+  const b = onScreen(S.map), turn = Math.floor(((b.getWest() + b.getEast()) / 2 + 180) / 360) * 360;
+  return boxOf(b.getWest() - turn, b.getSouth(), b.getEast() - turn, b.getNorth());
+}
+
+/** The frames Play goes through from this one: an hour of them, or as many as are left. */
+function playedFrom(from: Date): number[] {
+  const hour = (S.active.frames?.loopHours ?? 1) * 3_600_000;
+  return radarFrames.map((f) => f.getTime()).filter((t) => t >= from.getTime() && t <= from.getTime() + hour);
+}
+/** Where Play's loop starts: an hour before the newest frame. */
+const loopStart = (): Date => new Date((radarFrames.at(-1)?.getTime() ?? 0) - (S.active.frames?.loopHours ?? 1) * 3_600_000);
+
+/** Play's frames are fetched once the map has been still this long, so pressing it starts the movie at once. */
+const REST_MS = 1500;
+let loopTimer = 0;
+
+/** What Play waits for, so every frame is on the map before the next (Kaden, Dec 24 2026). */
+export const radarPlay = {
+  /** The pictures from this time on are here, or did not come. */
+  ready: (from: Date, progress: (done: number, of: number) => void): Promise<void> => pictures.load(playedFrom(from), progress),
+  /** The cursor's frame has been painted; false when its picture did not come. */
+  shown: async (): Promise<boolean> => {
+    if (!await pictures.shown()) return false;
+    await new Promise<void>((done) => { S.map.once('render', () => done()); S.map.triggerRepaint(); });
+    return true;
+  },
+};
 
 export function radarPinData(): RadarAtPin | undefined {
   if (!S.active.frames) return undefined;
@@ -157,25 +189,27 @@ export async function loadRadarSeries() {
   if (seriesFor === walk) S.scrubber.refresh();
 }
 
-/** Show the cursor's frame, with the next ones loading behind it (and the loop's start at the newest). */
-export function showRadarFrame() {
+/** Show the cursor's frame, with the next ones loading behind it. `moving`: called under a moving map. */
+export function showRadarFrame(moving = false) {
   // The screen crossed the edge of the radar's area: the frames are asked for again, or dropped.
   if (radarHere() !== radarSeenHere) { void loadRadarFrames(true); }
   const t = S.cursor.time;
   // Where ECCC's radar network ends (Canada and the US), a labelled line (Dec 5); range gaps inside it stay grey under the coverage veil.
   if (radarHere()) setCoverageBorder(S.map, radarSource.area, 'ECCC radar', 'ECCC radar ends here'); else clearBorder(S.map);
-  if (!radarHere() || !t || !radarFrames.length || radarOffline()) { radarImages.show(null); radarImages.setCoverage(null); return; }
+  if (!radarHere() || !t || !radarFrames.length || radarOffline()) { hideRadar(); return; }
   const shown = radarShown();
   const prod = PRODUCTS[shown];
-  radarImages.setSource(shown, (x) => recolourUrl(radarTileUrl(prod.layer, prod.style, x), shown));
-  const i = radarFrames.findIndex((f) => f.getTime() === t.getTime());
-  const newest = radarFrames[radarFrames.length - 1]!;
-  const loopStart = radarFrames.find((f) => f.getTime() >= newest.getTime() - (S.active.frames?.loopHours ?? 1) * 3_600_000) ?? radarFrames[0]!;
-  const ahead = i < 0 ? [] : [radarFrames[i + 1] ?? loopStart, radarFrames[i + 2]].filter((x): x is Date => !!x);
-  radarImages.show(t, ahead);
+  pictures.setSource(shown, {
+    url: (time, p) => pictureUrl(prod.layer, prod.style, new Date(time), p.box, p.width, p.height),
+    paint: (pixels) => recolour(pixels, shown),
+  });
   // ECCC's coverage at the newest frame: where its radars reach (grey beyond), so gaps never read as dry.
-  radarImages.setCoverage(app.settingsFor(radar).coverage ? radarTileUrl(COVERAGE.layer, COVERAGE.style, newest) : null);
+  const newest = radarFrames[radarFrames.length - 1]!;
+  pictures.setVeil(app.settingsFor(radar).coverage ? { key: newest.toISOString(), url: (p) => pictureUrl(COVERAGE.layer, COVERAGE.style, newest, p.box, p.width, p.height) } : null);
+  pictures.setView(viewBox(), PICTURES_REACH, moving);
+  pictures.show(t.getTime(), playedFrom(t).slice(1, 3));
+  clearTimeout(loopTimer);
+  if (!moving) loopTimer = window.setTimeout(() => void pictures.load(playedFrom(loopStart())), REST_MS);
   document.body.dataset.fill = 'ready';
-  document.body.dataset.radarFrame = t.toISOString();
 }
 
