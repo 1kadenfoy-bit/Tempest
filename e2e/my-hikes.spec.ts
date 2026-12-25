@@ -187,7 +187,7 @@ test('a backup goes to a file and comes back on a phone without the hikes', asyn
 });
 
 // Kaden, Dec 25 2026: "There should be a button to export it to my garmin."
-test('a route goes to Garmin as a course file, shared or downloaded', async ({ page }) => {
+test('a route goes to Garmin as a course file', async ({ page }) => {
   test.setTimeout(240_000);
   await openRoutes(page);
   const more = page.locator('#layer-card-more');
@@ -205,16 +205,7 @@ test('a route goes to Garmin as a course file, shared or downloaded', async ({ p
   const bytes = readFileSync(await got.path());
   expect(bytes.subarray(8, 12).toString()).toBe('.FIT');
   expect(bytes.includes('Garibaldi Lake Trail')).toBe(true);
-  await expect(more.getByText('The file is in your downloads.')).toBeVisible();
-
-  // Where the phone can share the file, as an iPhone does, the share sheet gets it and nothing is downloaded.
-  await page.evaluate(() => {
-    Object.assign(navigator, {
-      canShare: () => true,
-      share: (d: { files: File[] }) => { document.body.dataset.shared = `${d.files[0]!.name} ${navigator.userActivation.isActive}`; return Promise.resolve(); },
-    });
-  });
-  await send.click();
-  await expect(page.locator('body')).toHaveAttribute('data-shared', 'Garibaldi-Lake-Trail.fit true');
-  await expect(more.getByText('Pick Connect in the list')).toBeVisible();
+  await expect(more.getByText('The file is made.')).toBeVisible();
+  // The way out has every bend the list keeps (363 points), and comes back: far more than a point every 10 m.
+  expect(bytes.length).toBeGreaterThan(40_000);
 });

@@ -8,11 +8,15 @@
 // Written from Garmin's FIT protocol and profile (developer.garmin.com/fit):
 // a header, then for each kind of message its fields once and its values each
 // time, then a checksum.
-import type { Activity, KeyPoint, Sample } from './route';
+import { metres, type LngLat } from './join';
+import type { Activity, KeyPoint, Sample, Shape } from './route';
 
 export interface Course {
   name: string;
   activity: Activity;
+  shape: Shape;
+  /** The line itself, the way it is walked: the way out of an out-and-back, the whole of any other. */
+  line: readonly LngLat[];
   samples: readonly Sample[];
   /** Hours from the start at each sample. */
   hours: readonly number[];
@@ -109,7 +113,45 @@ class FitFile {
   }
 }
 
-const place = (s: Sample) => [s.lat * SEMICIRCLES, s.lng * SEMICIRCLES] as const;
+/** A sample this close to one of the line's own points adds nothing to it. */
+const SAME_SPOT_M = 4;
+
+/**
+ * Every point of the walk: the line's own, so the tips of the switchbacks are
+ * kept (Kaden, Dec 25 2026: "look at how course the saved file is"), and the
+ * samples between them, which carry the heights and times.
+ */
+export function coursePoints(c: Course): CoursePoint[] {
+  const { samples: s, hours } = c;
+  const total = s[s.length - 1]!.d;
+  const way = c.shape === 'out-and-back' ? [...c.line, ...c.line.slice(0, -1).reverse()] : c.line;
+  let run = 0;
+  const far = way.map((p, i) => (run += i ? metres(way[i - 1]!, p) : 0));
+  // Both were measured along the same line; this takes out what rounding is left.
+  const scale = run ? total / run : 1;
+  const out: CoursePoint[] = [];
+  const add = (p: CoursePoint) => { if (!out.length || p.d > out[out.length - 1]!.d) out.push(p); };
+  let i = 0;
+  const samplesBefore = (d: number) => {
+    for (; i < s.length && s[i]!.d < d - SAME_SPOT_M; i++) {
+      if (!out.length || s[i]!.d > out[out.length - 1]!.d + SAME_SPOT_M) add({ ...s[i]!, h: hours[i]! });
+    }
+  };
+  let k = 0;
+  way.forEach(([lng, lat], n) => {
+    const d = Math.min(total, far[n]! * scale);
+    samplesBefore(d);
+    while (k < s.length - 2 && s[k + 1]!.d < d) k++;
+    const a = s[k]!, b = s[k + 1]!, u = b.d > a.d ? Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d))) : 0;
+    add({ lng, lat, d, e: a.e + (b.e - a.e) * u, h: hours[k]! + (hours[k + 1]! - hours[k]!) * u });
+  });
+  return out;
+}
+
+interface Spot { lng: number; lat: number }
+interface CoursePoint extends Spot { d: number; e: number; /** Hours from the start. */ h: number }
+
+const place = (s: Spot) => [s.lat * SEMICIRCLES, s.lng * SEMICIRCLES] as const;
 /** Heights are kept in fifths of a metre above -500 m. */
 const height = (e: number) => Math.min(65534, Math.max(0, (e + 500) * 5));
 
@@ -119,8 +161,8 @@ export function courseFile(c: Course, totals: { up: number; down: number }, now:
   const first = s[0], last = s[s.length - 1];
   if (!first || !last || s.length < 2) throw new Error('A course needs at least two points');
   const t0 = Math.floor(now.getTime() / 1000) - FIT_EPOCH_S;
-  const at = (i: number) => t0 + Math.round(hours[i]! * 3600);
-  const end = at(s.length - 1), ms = (end - t0) * 1000;
+  const at = (h: number) => t0 + Math.round(h * 3600);
+  const end = at(hours[s.length - 1]!), ms = (end - t0) * 1000;
   const f = new FitFile();
   f.define(0, FILE_ID);
   f.write(0, FILE_ID, [COURSE_FILE, DEVELOPMENT, 0, t0, t0]);
@@ -131,9 +173,9 @@ export function courseFile(c: Course, totals: { up: number; down: number }, now:
   f.define(3, EVENT);
   f.write(3, EVENT, [t0, TIMER, STARTED]);
   f.define(4, COURSE_POINT);
-  c.keys.forEach((k, n) => { const p = s[k.i]!; f.write(4, COURSE_POINT, [n, at(k.i), ...place(p), p.d * 100, STOP[k.kind], k.name]); });
+  c.keys.forEach((k, n) => { const p = s[k.i]!; f.write(4, COURSE_POINT, [n, at(hours[k.i]!), ...place(p), p.d * 100, STOP[k.kind], k.name]); });
   f.define(5, RECORD);
-  s.forEach((p, i) => f.write(5, RECORD, [at(i), ...place(p), height(p.e), p.d * 100]));
+  for (const p of coursePoints(c)) f.write(5, RECORD, [at(p.h), ...place(p), height(p.e), p.d * 100]);
   f.write(3, EVENT, [end, TIMER, STOPPED]);
   return f.bytes();
 }

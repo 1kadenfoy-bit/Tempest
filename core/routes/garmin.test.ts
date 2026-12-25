@@ -1,11 +1,15 @@
 // Area: maps
 import { describe, expect, it } from 'vitest';
-import { courseFile, courseFileName, type Course } from './garmin';
+import { metres, type LngLat } from './join';
+import { routeSamples, hoursAlong } from './route';
+import { courseFile, courseFileName, coursePoints, type Course } from './garmin';
 
 // A made-up walk, not a real track.
 const course: Course = {
   name: 'Lac à l’Épée & back',
   activity: 'hike',
+  shape: 'loop',
+  line: [[-123.1, 49.9], [-123.09, 49.91], [-123.1, 49.9]],
   samples: [
     { lng: -123.1, lat: 49.9, d: 0, e: 600, s: 0 },
     { lng: -123.09, lat: 49.91, d: 1325.5, e: 812.4, s: 10 },
@@ -72,6 +76,28 @@ describe('a route as a Garmin course', () => {
     expect(Number(r[1]![2]) / 5 - 500).toBeCloseTo(812.4, 1);
     expect(r[1]![5]).toBe(132550);
     expect(r.map((x) => Number(x[253]) - t0)).toEqual([0, 1800, 3240]);
+  });
+
+  it('goes through every bend of the line, there and back, always forwards', () => {
+    // Made-up switchbacks 20 m wide, with bends that fall between the 10 m samples.
+    const line = Array.from({ length: 40 }, (_, k) => [-123 + (k % 2 ? 0.000283 : 0), 49.9 + k * 0.000071] as LngLat);
+    for (const shape of ['one-way', 'out-and-back'] as const) {
+      const { samples } = routeSamples(line, (_, lat) => (lat - 49.9) * 1e5, 10, true, true, shape);
+      const hours = hoursAlong(samples, 'hike', 'moderate');
+      const p = coursePoints({ ...course, shape, line, samples, hours });
+      const walk = shape === 'one-way' ? line : [...line, ...line.slice(0, -1).reverse()];
+      let from = 0;
+      for (const bend of walk) {
+        const n = p.findIndex((x, i) => i >= from && metres([x.lng, x.lat], bend) < 0.1);
+        expect(n).toBeGreaterThanOrEqual(from);
+        from = n;
+      }
+      expect(p.every((x, i) => !i || (x.d > p[i - 1]!.d && x.h >= p[i - 1]!.h))).toBe(true);
+      // The spacing between points is the distance walked: nothing is out of order.
+      expect(p.slice(1).every((x, i) => Math.abs(metres([p[i]!.lng, p[i]!.lat], [x.lng, x.lat]) - (x.d - p[i]!.d)) < 0.5)).toBe(true);
+      expect(p[p.length - 1]!.d).toBeCloseTo(samples[samples.length - 1]!.d, 3);
+      expect(p[p.length - 1]!.h).toBeCloseTo(hours[hours.length - 1]!, 6);
+    }
   });
 
   it('has the totals, and starts and stops', () => {

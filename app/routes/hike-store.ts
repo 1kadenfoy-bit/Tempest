@@ -89,11 +89,16 @@ export async function handOver(name: string, body: BlobPart, type: string): Prom
       // Chrome refuses some kinds of file only when asked to share them: download it instead.
     }
   }
+  download(file);
+  return 'downloaded';
+}
+
+/** Hands a file to the browser as a download. An iPhone then shows it with the apps that open it. */
+export function download(file: File): void {
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = name;
+  a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return 'downloaded';
 }

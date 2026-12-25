@@ -34,7 +34,7 @@ import { hikePins, type PinHike } from './find-map';
 import { drawFind } from './find-view';
 import { openFilters, rangeText, SLIDERS, type FilterWindow } from './filter-window';
 import { courseFile, courseFileName } from '../../core/routes/garmin';
-import { changeHikes, handOver, loadHikes, Unreadable } from './hike-store';
+import { changeHikes, download, handOver, loadHikes, Unreadable } from './hike-store';
 import { fineHeights } from './ground';
 import { routeMap } from './map-line';
 import { button, SHAPE_LABEL } from './parts';
@@ -320,9 +320,15 @@ export function setupRoutes(opts: {
     return n;
   };
 
-  /** A line's own mark, the same in the list and in a saved copy of it: its two ends and its number of points. */
-  const markOf = (l: readonly LngLat[]) => [l[0]!, l[l.length - 1]!].map(([x, y]) => `${x.toFixed(4)},${y.toFixed(4)}`).sort().join('|') + `|${l.length}`;
-  const savedLike = (l: readonly LngLat[]): SavedHike | undefined => { const k = markOf(l); return savedOnes(book).find((h) => markOf(h.out ?? h.line) === k); };
+  /**
+   * The saved hike on a listed line: the same two ends, and the same length but for how finely the line was drawn when it was
+   * saved (up to 2% shorter before Dec 25 2026).
+   */
+  const endsOf = (l: readonly LngLat[]) => [l[0]!, l[l.length - 1]!].map(([x, y]) => `${x.toFixed(4)},${y.toFixed(4)}`).sort().join('|');
+  const savedLike = (l: readonly LngLat[]): SavedHike | undefined => {
+    const ends = endsOf(l);
+    return savedOnes(book).find((h) => { const o = h.out ?? h.line; return endsOf(o) === ends && Math.abs(lineLength(o) / lineLength(l) - 1) < 0.03; });
+  };
   const numbersLine = (m: number, up: number, hours: number) => `${formatDistance(m / 1000)}, ${formatElevation(up)} up, ${formatDuration(hours)}`;
 
   // ── Find ──
@@ -731,7 +737,7 @@ export function setupRoutes(opts: {
     field: (id, value) => void changeField(id, value),
     method: (o) => void openMethod(o, HOW),
     edit: () => startEditing(),
-    garmin: () => { if (route) void toGarmin(route); },
+    garmin: () => { if (route) toGarmin(route); },
     drawFollow: (on) => { draw.follow = on; redraw(); },
     drawUndo: () => { const last = draw.past.pop(); if (last) { draw.note = ''; useStops(last); } },
     drawRemove: () => { if (draw.picked !== null) changeStops(removed(draw.stops, draw.picked, joinPoints)); },
@@ -916,20 +922,22 @@ export function setupRoutes(opts: {
     if (!h.ground) void refine(r);
   }
 
-  /** The route as a course file for Garmin Connect. The file is made at once: the share sheet opens only straight from a tap. */
-  async function toGarmin(r: Route) {
-    let said: string;
+  /**
+   * The route as a course file for Garmin Connect, as a download and never through the share sheet: the iPhone leaves
+   * Garmin Connect out of the list for a file a web page shares (Kaden, Dec 24 2026: "Connect isn't in the share list"),
+   * because WebKit puts an empty stand-in there until an app is picked (WKShareSheet.mm). A downloaded file is a real one.
+   */
+  function toGarmin(r: Route) {
     try {
-      const file = courseFile({ ...r, name: mineView(r).name }, r.totals, new Date());
-      const how = await handOver(courseFileName(mineView(r).name), file, 'application/vnd.ant.fit');
-      said = how === 'downloaded' ? 'The file is in your downloads. Open it with Garmin Connect, or import it at connect.garmin.com.' : '';
+      const { name } = mineView(r);
+      // No type of its own, so the phone goes by the .fit in the name.
+      download(new File([courseFile({ ...r, name, line: wayOf(r) }, r.totals, new Date())], courseFileName(name), { type: 'application/octet-stream' }));
+      garminSaid = 'The file is made. Open it with Connect, save the course, then choose Send to Device.';
     } catch (e) {
       console.warn('no course file', e);
-      said = 'The file for Garmin could not be made. Try again.';
+      garminSaid = 'The file for Garmin could not be made. Try again.';
     }
-    if (route !== r) return;
-    garminSaid = said;
-    if (mode === 'route' && !typing()) redraw();
+    if (!typing()) redraw();
   }
 
   async function makeBackup() {
@@ -967,6 +975,12 @@ export function setupRoutes(opts: {
     if (n.updated) parts.push(`${n.updated} updated`);
     if (got.skipped) parts.push(`${got.skipped} could not be read`);
     my.message = `${parts.join(', ')}.`;
+  }
+
+  /** A route's line the way its samples run (the way out of an out-and-back): a trail may have been turned round to start at its lower end. */
+  function wayOf(r: Route): LngLat[] {
+    const from: LngLat = [r.samples[0]!.lng, r.samples[0]!.lat], end = r.line[r.line.length - 1]!;
+    return metres(from, r.line[0]!) <= metres(from, end) ? r.line : [...r.line].reverse();
   }
 
   /** A route with its heights, stops and times, at the plan's pace. */
@@ -1029,9 +1043,7 @@ export function setupRoutes(opts: {
    * as they are.
    */
   async function refine(r: Route, coarse?: (lng: number, lat: number) => number) {
-    // The line runs the way the samples do: a trail may have been turned round to start at its lower end.
-    const from: LngLat = [r.samples[0]!.lng, r.samples[0]!.lat], end = r.line[r.line.length - 1]!;
-    const way = metres(from, r.line[0]!) <= metres(from, end) ? r.line : [...r.line].reverse();
+    const way = wayOf(r);
     try {
       const fine = await fineHeights(way, coarse ?? await heightsFor(way));
       if (route !== r) return;
@@ -1056,8 +1068,8 @@ export function setupRoutes(opts: {
   function reverse() {
     if (!route) return;
     const r = route;
-    const outEnd = r.shape === 'out-and-back' ? r.turn : r.samples.length - 1;
-    const walked: LngLat[] = r.samples.slice(0, outEnd + 1).map((x) => [x.lng, x.lat] as LngLat).reverse();
+    // The line itself, not the points its heights were read at: those are 10 m apart and cut the tips off switchbacks.
+    const walked: LngLat[] = [...wayOf(r)].reverse();
     const b: Base = { ...r.base, line: walked, fromStart: true, asDrawn: false };
     delete b.stops;
     void show(r.name, walked, r.base.places, false, ++seq, r.via, true, r.shape, b);
