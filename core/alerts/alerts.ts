@@ -22,6 +22,8 @@ export interface IssuedAlert {
   expires: Date;
   /** Two-letter province or territory, "BC". */
   province: string;
+  /** The issuer's full message: what, when, where. Blank lines part its paragraphs; empty when it gives none. */
+  text: string;
   /** The issuer's own page for it. */
   link: string;
 }
@@ -54,6 +56,24 @@ export function currentAlerts(alerts: readonly IssuedAlert[], now: Date): Issued
     rank(COLOUR_ORDER, a.colour) - rank(COLOUR_ORDER, b.colour)
     || rank(TYPE_ORDER, a.type) - rank(TYPE_ORDER, b.type)
     || b.issued.getTime() - a.issued.getTime());
+}
+
+/** One piece of an alert's message: plain words, or a web address the issuer wrote in it. */
+export interface TextPiece { text: string; href?: string }
+
+/** The message in pieces, so its web addresses can be links. Joined back together, the pieces are the message unchanged. */
+export function textPieces(text: string): TextPiece[] {
+  const out: TextPiece[] = [];
+  let at = 0;
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+    // A full stop, comma or bracket after an address belongs to the sentence.
+    const href = m[0].replace(/[.,;:!?)\]]+$/, '');
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    out.push({ text: href, href });
+    at = m.index + href.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
 }
 
 /** Pins closer than this (about 100 m) are the same place: one request, one answer. */

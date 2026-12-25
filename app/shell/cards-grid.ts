@@ -1,7 +1,7 @@
 // The pulled-up card's shared parts from Round 5 of the card redesign (Kaden,
 // Dec 15 2026): a calculated value as a sum, the height × time grid, and the
 // small bar chart per height. One renderer for every layer.
-import type { Card } from '../../layers/contract';
+import type { Card, Picker } from '../../layers/contract';
 import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { drawArrow, drawZero, midnights } from './bars';
@@ -18,6 +18,19 @@ function head(title: string, meta?: string) {
   return h;
 }
 
+/** The button beside a card's title that opens its menu. */
+export function pickerButton(p: Picker): HTMLElement {
+  const b = el('button', 'sum-picker');
+  b.dataset.key = p.key;
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.setAttribute('aria-label', `${p.title}: ${p.label}`);
+  b.append(el('span', 'sum-picker-label', p.label));
+  const chev = el('span', 'sum-picker-chevron');
+  chev.innerHTML = icons.chevron;
+  b.append(chev);
+  return b;
+}
+
 /**
  * total = base + each factor: the total first, outlined, then the parts. With a
  * picker, a button beside the title (the feels-like model, Dec 20 2026); with
@@ -27,17 +40,7 @@ function head(title: string, meta?: string) {
 export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
   const card = el('div', 'card card-sum');
   const h = head(c.title);
-  if (c.picker) {
-    const b = el('button', 'sum-picker');
-    b.dataset.key = c.picker.key;
-    b.setAttribute('aria-haspopup', 'dialog');
-    b.setAttribute('aria-label', `${c.picker.title}: ${c.picker.label}`);
-    b.append(el('span', 'sum-picker-label', c.picker.label));
-    const chev = el('span', 'sum-picker-chevron');
-    chev.innerHTML = icons.chevron;
-    b.append(chev);
-    h.append(b);
-  }
+  if (c.picker) h.append(pickerButton(c.picker));
   card.append(h);
   if (c.message || !c.total || !c.base) {
     card.append(el('p', 'sum-message', c.message ?? ''));

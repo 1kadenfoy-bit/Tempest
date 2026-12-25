@@ -16,7 +16,7 @@
 // way from the nearest trailhead to each peak, lake, hut or campsite the trails
 // reach, over as many trails as it takes (core/routes/hikes.ts), with the trails
 // it follows. Places: the named peaks, lakes, huts and campsites near the trails,
-// so a route's key points are named whatever the map has loaded. Lines are simplified to 8 m and rounded to 5 decimals (about a metre).
+// so a route's key points are named whatever the map has loaded. Lines are simplified to 1 m and rounded to 5 decimals (about a metre).
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { PMTiles } from 'pmtiles';
@@ -33,8 +33,10 @@ const MIN_M = 300;
  * A listed line is kept within this many metres of the map's own. It was 8 until
  * Dec 23 2026: that cut switchbacks short (hikes measured 2% short on average,
  * the twistiest 4.5%; at 3 m, 0.7% and 1.8%) and put steep ground a few metres off the trail.
+ * It was 3 until Dec 25 2026: on the watch's map the tips of the switchbacks were still cut (Kaden: "look at how
+ * course the saved file is vs the garmin trail"). At 1 m the file is 4.5 MB instead of 2.7 (1.1 MB sent instead of 0.7).
  */
-const LINE_M = 3;
+const LINE_M = 1;
 const CAMP_M = 150;
 /** The base map's point kinds that make a sensible start or end. */
 const START_KINDS = new Set(['parking', 'trailhead', 'camp_site', 'caravan_site', 'alpine_hut', 'wilderness_hut', 'hotel', 'hostel', 'chalet', 'lodge', 'resort', 'winter_sports', 'ski', 'ski_resort', 'picnic_site', 'visitor_centre', 'ranger_station']);
