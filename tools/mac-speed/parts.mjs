@@ -2,7 +2,8 @@
 // What makes moving the 3D map slow: moves the same stretch of map with one part switched off at a time, and times the
 // page's own calls to the graphics chip, where the page can be left waiting. First over ground it has just been on, then
 // (--new) over new ground each time, where every map piece has still to arrive: that is the slow part on a phone.
-//   node tools/mac-speed/parts.mjs --url=https://…/Tempest/ --at=<lng>,<lat>,<zoom> [--at=…] [--new] [--only=<part>;<part>] [--rounds=2] [--on=webkit|chromium]
+// With --clouds the map is under a made-up sky (two sheets, broken in places): what the clouds cost.
+//   node tools/mac-speed/parts.mjs --url=https://…/Tempest/ --at=<lng>,<lat>,<zoom> [--at=…] [--new] [--clouds] [--only=<part>;<part>] [--rounds=2] [--on=webkit|chromium]
 import { chromium, webkit } from '@playwright/test';
 
 const all = (k) => process.argv.filter((x) => x.startsWith(`--${k}=`)).map((x) => x.slice(k.length + 3));
@@ -12,6 +13,8 @@ const [only] = all('only'), rounds = Number(all('rounds')[0] ?? (process.argv.in
 /** Parts to switch off, by the names of their map layers; a word on its own is a change to the whole map. */
 const PARTS = {
   'everything': null,
+  'without clouds': '^clouds$',
+  'clouds see-through': 'through',
   'without trees': '^trees-3d$',
   'without landscape and snow': 'landscape|snow|woods',
   'without hill shading': 'hillshade',
@@ -68,14 +71,28 @@ const change = ([what, off]) => {
   // The library's own way of finding the map pieces of a view (app/map/light-frames.ts).
   if (what === 'frames') { if (off) { window.wasUpdate = map.style._updateSources; delete map.style._updateSources; } else map.style._updateSources = window.wasUpdate; return; }
   if (what === 'wait') { const proto = WebGL2RenderingContext.prototype; if (off) { window.wasFence = proto.fenceSync; proto.fenceSync = () => null; } else proto.fenceSync = window.wasFence; return; }
+  if (what === 'through') return void map.getLayer('clouds').implementation.setSolid(!off);
   if (what === 'sharpness') return void map.setPixelRatio(off ? map.getPixelRatio() / 2 : map.getPixelRatio() * 2);
   if (what === 'flat') { if (off) { window.wasTerrain = map.getTerrain(); map.setTerrain(null); } else map.setTerrain(window.wasTerrain); return; }
   if (!off) { for (const id of window.switchedOff) map.setLayoutProperty(id, 'visibility', 'visible'); return; }
   const match = new RegExp(what);
-  window.switchedOff = map.getStyle().layers.concat([{ id: 'trees-3d', type: 'custom' }])
+  window.switchedOff = map.getStyle().layers.concat(['trees-3d', 'clouds'].map((id) => ({ id, type: 'custom' })))
     .filter((l) => map.getLayer(l.id) && (match.test(l.id) || match.test(l.type)) && map.getLayoutProperty(l.id, 'visibility') !== 'none').map((l) => l.id);
   for (const id of window.switchedOff) map.setLayoutProperty(id, 'visibility', 'none');
   return window.switchedOff.length;
+};
+
+/** Hands the clouds' own drawing a sky, and keeps the app from taking it away. */
+const sky = ([lng, lat]) => {
+  const layer = window.tempestMap.getLayer('clouds').implementation, n = 40, slices = 40, data = new Uint8Array(n * n * slices * 2);
+  for (let s = 0; s < slices; s++) for (let i = 0; i < n * n; i++) {
+    const z = (s + 0.5) * 300, gap = 0.5 + 0.5 * Math.sin((i % n) / 3.1) * Math.cos(Math.floor(i / n) / 2.7), o = (s * n * n + i) * 2;
+    data[o] = 255 * (z > 1200 && z < 1500 + 1500 * gap ? 0.75 : z > 4200 && z < 5000 ? 0.6 * gap : 0);
+    data[o + 1] = 200;
+  }
+  layer.setVolume({ bbox: [lng - 1, lat - 0.7, lng + 1, lat + 0.7], nx: n, ny: n, data, any: true });
+  layer.setVisible(true);
+  layer.setVolume = layer.setVisible = () => undefined;
 };
 
 const fresh = process.argv.includes('--new'), mac = process.platform === 'darwin';
@@ -90,6 +107,7 @@ for (const at of all('at')) {
   await p.waitForFunction(() => window.tempestMap?.getTerrain(), null, { timeout: 60_000 });
   await p.evaluate(([center, z]) => window.tempestMap.jumpTo({ center, zoom: z, pitch: 60 }), [[lng, lat], zoom]);
   await p.waitForTimeout(25_000);
+  if (process.argv.includes('--clouds')) await p.evaluate(sky, [lng, lat]);
   const say = (name, r) => console.log(`${name.padEnd(28)} ${String(r.fps).padStart(5)} a second, page ${r.code} ms a frame, of it in chip calls ${r.chipCalls} ms: ${r.calls.join(', ')}`);
   console.log(`== ${at}`);
   if (!fresh) say('first time over it', await p.evaluate(move, [seconds * 1000, !fresh]));

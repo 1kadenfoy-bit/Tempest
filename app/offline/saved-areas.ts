@@ -156,6 +156,10 @@ function whileSaving<T>(fn: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request(SAVING_LOCK, { mode: 'shared' }, fn) : fn();
 }
 
+let saves = 0;
+/** Whether an area is being saved in this window now. */
+export const savingNow = (): boolean => saves > 0;
+
 /**
  * Save an area. A cancelled or failed save removes the files it had written.
  * The area is listed only once every file is written (the list is written
@@ -165,12 +169,14 @@ export async function saveArea(opts: SaveOptions): Promise<SavedArea> {
   const written: string[] = [];
   const id = `a${Date.now().toString(36)}`;
   setRunning([...running(), { id, name: opts.name }]);
+  saves++;
   try {
     return await whileSaving(() => saveAreaInner(opts, written, id));
   } catch (err) {
     for (const f of written) await removeFile(f).catch(() => undefined);
     throw err;
   } finally {
+    saves--;
     setRunning(running().filter((r) => r.id !== id));
   }
 }

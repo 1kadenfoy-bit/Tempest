@@ -58,12 +58,15 @@ the old wording moves to "Changed".
 ## Clouds (Dec 22)
 
 21. (Dec 22) **Clouds is a layer of its own, and a forecast:** it shows where the clouds are, what kind, how thick and how big, for the hour on the scrubber, in 2D and 3D. Its card has a bar chart like the other layers' (the share of the sky covered, split into low, middle and high, with the hours the pin is in cloud), the cloud heights through time, a side view through the pin and the list of clouds. The map panel's Clouds switch draws the same clouds over any layer.
-22. (Dec 22) **However cloudy it is, the ground can still be seen.** A See-through button beside the map fades the clouds to a faint veil with their edges drawn; another tap brings them back. It is remembered. Solid clouds always let a little of the ground through.
+22. (Dec 22, changed Dec 24) **However cloudy it is, the ground can still be seen.** A See-through button beside the map clears them; another tap brings them back. It is remembered. In the leaning 3D view it clears a round space from the camera to a little past the middle of the map, and the clouds behind it are cut upright so their heights show (Kaden: "a clear cylinder that's around the camera that cuts the clouds"). Looking straight down it fades them to a faint veil with their edges drawn. Solid clouds always let a little of the ground through.
+24. (Dec 24) **Clouds stand at their real height in 3D,** in front of, behind and over the mountains, and their names on the map give the heights they stand between.
 23. (Dec 22) **Cameras in all of Canada, and in Kyrgyzstan, Japan and the whole Alps too.** Wherever a source gives its pictures openly; through an open copy of its list where a province asks for a key (Kaden, that evening: "ways around not signing up").
 24. (Dec 24) **Precipitation at a place reads the way each falls: snow in cm/h, rain and mixed in mm/h**, on the map's labels as on the card. A label turns the water into snow with the same snow ratio as the card, so the two agree (it said "9.5 mm/h snow", melted, beside the card's 8 cm/h).
 25. (Dec 24) **Radar plays like a movie**: "I should see each frame move to the next". Every frame is on the map before the next one comes, however slow the source or the phone; the clock never runs ahead of the picture.
 
 ## Changed
+
+- Rule 22's See-through button faded the clouds to a faint veil in every view, until Dec 24, 2026 (Kaden: "The view through the clouds doesn't work very").
 
 - Home stations wore a house for a few hours, until Dec 22, 2026 (Kaden: "I don't like the house icon", rule 19).
 - The two lines showed on Temperature and Precipitation only, and moved with the zoom, until Dec 22, 2026 (rule 20).

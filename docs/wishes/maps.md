@@ -103,6 +103,7 @@ Tried by Kaden on the preview the same day: "Okay I like these environments."
 66. Zooming in close never ends the app. The 3D ground holds a quarter of the graphics memory it did. (Kaden, Dec 24, 2026: "it crashes if I zoom in close")
 67. The app opens on you. After a crash it opens where the map was, with its pin; left, closed or loaded again by hand, it opens on you. (Kaden, Dec 24, 2026: "if the app crashes it opens where you were last looking")
 68. The ground keeps its colours all the way out: forest, fields, tundra and snow look from the whole country as they do close in, only smaller, with the forest green showing through the snow once its trees are too small to stand alone. Canada only for now; elsewhere the map keeps its flat colours, with the day's snow. (Kaden, Dec 24, 2026: "If it's white from snow it should stay that as it goes out"; "I want to keep that visualization as you zoom way out (all the way)"; "let's just focus on canada for now")
+69. The weather never stays gone from the map. When the phone takes the map's drawing away (short of graphics memory, most often in the background), the app loads itself again by itself and comes back with the same layer, place and time; with Find or a trip open it waits for the Map tab. (Kaden, Dec 24, 2026: "The cloud seems back now that it reloaded")
 
 ## Changed
 

@@ -39,6 +39,9 @@ import { MODELS as MODEL_SPECS, modelForMapModel, type ModelId } from '../adapte
 import { clearBorder } from './map/source-border';
 import { autoChain } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
+import { leaveView, leftTime } from './map/last-view';
+import { watchDrawing } from './map/lost-graphics';
+import { savingNow } from './offline/saved-areas';
 import { addTerrain } from './map/terrain';
 import { L } from './map/layer-ids';
 import { setupTrees3d } from './map/trees-3d';
@@ -146,6 +149,13 @@ const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard)
 showMapFor(savedLayer(S.prefs.layer));
 S.map = createMap();
 
+// The phone took the map's drawing away: the app loads itself again and comes back where it was.
+watchDrawing(S.map, {
+  saving: savingNow,
+  away: () => S.active?.ownCard === true,
+  leave: () => leaveView(S.map, S.pin?.get() ?? null, S.cursor?.time ?? null),
+});
+
 // Weather stations: an overlay over every layer (map panel), online only.
 S.stations = setupStations(S.map, {
   enabled: S.prefs.stations,
@@ -164,6 +174,10 @@ S.cameras = setupCameras(S.map, {
 
 // One time cursor for the whole app, and the scrubber that shows it.
 S.cursor = new TimeCursor();
+if (leftTime) {
+  // The app loaded itself again: the time it showed, once the forecast's hours reach it.
+  const stop = S.cursor.subscribe((c) => { if (c.last && c.last >= leftTime!) { stop(); c.setTime(leftTime!); } });
+}
 S.scrubber = setupScrubber(S.cursor, S.prefs.windowHours, (h) => { S.prefs.windowHours = h; savePrefs(S.prefs); scheduleDetails(); });
 setInterval(() => { if (document.visibilityState === 'visible') S.scrubber.refresh(); }, 30_000);
 // The air quality layer's fill, pin values, AQHI and fires (online only; fires kept on the phone).
@@ -183,6 +197,7 @@ S.sun = setupSun(S.map, {
 });
 
 // The forecast's clouds: their own layer, and the map panel's switch over any other (Kaden, Dec 22 2026). Online only.
+let cloudsSaid = '';
 S.clouds = setupClouds(S.map, {
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: pinHeight() } : null; },
   timeline: () => S.timeline,
@@ -190,6 +205,9 @@ S.clouds = setupClouds(S.map, {
   run: (m) => runFor(m as ModelId, true),
   mapTime,
   theme: () => mapTheme(),
+  waiting: (text) => {
+    if (text) { cloudsSaid = text; S.scrubber.setStatus(text); } else if (cloudsSaid && S.scrubber.status === cloudsSaid) S.scrubber.setStatus('');
+  },
   onData: () => { if (S.active === clouds) { renderReadout(); S.scrubber.refresh(); } },
 });
 

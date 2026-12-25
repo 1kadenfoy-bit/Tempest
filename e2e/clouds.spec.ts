@@ -56,9 +56,9 @@ const cover = (page: Page, on: boolean) => page.evaluate((full) => {
 }, on);
 
 /** How bright the open map is, 0 to 255. */
-async function light(page: Page) {
+async function light(page: Page, clip = { x: 20, y: 130, width: 280, height: 90 }) {
   await page.waitForTimeout(700);
-  const shot = await page.screenshot({ clip: { x: 20, y: 130, width: 280, height: 90 } });
+  const shot = await page.screenshot({ clip });
   return page.evaluate(async (b64) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const c = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
@@ -135,6 +135,27 @@ for (const [name, query, view] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('Clouds in 3D: See-through clears a round space to past the middle, and the clouds behind it stand', async ({ page }) => {
+  // Kaden, Dec 24, 2026: "Maybe there is like a clear cylinder that's around the camera that cuts the clouds. That way you can see the clouds heights".
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, '&3d');
+  await page.evaluate(() => (window as unknown as MapWindow).tempestMap.jumpTo({ center: [-122.95, 49.4], zoom: 10, pitch: 56 }));
+  await page.waitForFunction(() => { const m = (window as unknown as MapWindow).tempestMap; return m.loaded() && m.areTilesLoaded(); }, undefined, { timeout: 90_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-clouds', /none|error/, { timeout: 60_000 });
+  // Near the camera, and beyond the clear space.
+  const near = { x: 90, y: 330, width: 150, height: 60 }, far = { x: 20, y: 115, width: 350, height: 20 };
+  const clear = [await light(page, near), await light(page, far)] as const;
+  await cover(page, true);
+  await expect.poll(() => light(page, near), { timeout: 30_000 }).toBeGreaterThan(clear[0] + 40);
+  await page.click('#clouds-through');
+  await expect(page.locator('body')).toHaveAttribute('data-clouds', /none|error/, { timeout: 60_000 });
+  await cover(page, true);
+  await expect.poll(() => light(page, far), { timeout: 30_000 }).toBeGreaterThan(clear[1] + 40);
+  expect(Math.abs(await light(page, near) - clear[0])).toBeLessThan(15);
+  expect(errors).toEqual([]);
+});
 
 test('Clouds: See-through is remembered, and is also in the layer settings', async ({ page }) => {
   await open(page);
