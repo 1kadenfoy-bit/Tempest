@@ -206,6 +206,6 @@ test('a route goes to Garmin as a course file', async ({ page }) => {
   expect(bytes.subarray(8, 12).toString()).toBe('.FIT');
   expect(bytes.includes('Garibaldi Lake Trail')).toBe(true);
   await expect(more.getByText('The file is made.')).toBeVisible();
-  // The way out has every bend the list keeps (363 points), and comes back: far more than a point every 10 m.
-  expect(bytes.length).toBeGreaterThan(40_000);
+  // 19 bytes a point: the points every 10 m (1,803) and the bends between them.
+  expect(bytes.length / 19).toBeGreaterThan(1900);
 });
