@@ -2,11 +2,12 @@
 // What makes moving the 3D map slow: moves the same stretch of map with one part switched off at a time, and times the
 // page's own calls to the graphics chip, where the page can be left waiting. First over ground it has just been on, then
 // (--new) over new ground each time, where every map piece has still to arrive: that is the slow part on a phone.
-//   node tools/mac-speed/parts.mjs --url=https://…/Tempest/ --at=<lng>,<lat>,<zoom> [--at=…] [--new] [--on=webkit|chromium]
+//   node tools/mac-speed/parts.mjs --url=https://…/Tempest/ --at=<lng>,<lat>,<zoom> [--at=…] [--new] [--only=<part>;<part>] [--rounds=2] [--on=webkit|chromium]
 import { chromium, webkit } from '@playwright/test';
 
 const all = (k) => process.argv.filter((x) => x.startsWith(`--${k}=`)).map((x) => x.slice(k.length + 3));
 const [url] = all('url'), on = all('on')[0] ?? 'webkit', seconds = Number(all('seconds')[0] ?? 4);
+const [only] = all('only'), rounds = Number(all('rounds')[0] ?? (process.argv.includes('--new') ? 2 : 1));
 
 /** Parts to switch off, by the names of their map layers; a word on its own is a change to the whole map. */
 const PARTS = {
@@ -20,10 +21,11 @@ const PARTS = {
   'half as sharp': 'sharpness',
   'flat ground': 'flat',
   'without the wait for the chip': 'wait',
+  'without lighter frames': 'frames',
   'everything, again': null,
 };
-/** Rows of new ground, this far apart, and how far east the second round starts. */
-const ROW = 0.2, EAST = 1.1;
+/** Rows of new ground, this far apart; after the last one, the next starts this far east. */
+const ROW = 0.2, ROWS = 10, EAST = 1.1;
 
 const timeCalls = () => {
   const calls = (window.glCalls = new Map()), proto = WebGL2RenderingContext.prototype;
@@ -63,6 +65,8 @@ const move = async ([ms, back]) => {
 
 const change = ([what, off]) => {
   const map = window.tempestMap;
+  // The library's own way of finding the map pieces of a view (app/map/light-frames.ts).
+  if (what === 'frames') { if (off) { window.wasUpdate = map.style._updateSources; delete map.style._updateSources; } else map.style._updateSources = window.wasUpdate; return; }
   if (what === 'wait') { const proto = WebGL2RenderingContext.prototype; if (off) { window.wasFence = proto.fenceSync; proto.fenceSync = () => null; } else proto.fenceSync = window.wasFence; return; }
   if (what === 'sharpness') return void map.setPixelRatio(off ? map.getPixelRatio() / 2 : map.getPixelRatio() * 2);
   if (what === 'flat') { if (off) { window.wasTerrain = map.getTerrain(); map.setTerrain(null); } else map.setTerrain(window.wasTerrain); return; }
@@ -89,15 +93,20 @@ for (const at of all('at')) {
   const say = (name, r) => console.log(`${name.padEnd(28)} ${String(r.fps).padStart(5)} a second, page ${r.code} ms a frame, of it in chip calls ${r.chipCalls} ms: ${r.calls.join(', ')}`);
   console.log(`== ${at}`);
   if (!fresh) say('first time over it', await p.evaluate(move, [seconds * 1000, !fresh]));
-  const parts = Object.entries(PARTS);
-  // The second round goes the other way through the parts, so ground and drift fall evenly.
-  for (const [row, [name, what]] of (fresh ? [...parts, ...[...parts].reverse()] : parts).entries()) {
+  const parts = Object.entries(PARTS).filter(([name]) => !only || only.split(';').includes(name)), sums = new Map();
+  // Every other round goes the other way through the parts, so ground and drift fall evenly.
+  const turns = Array.from({ length: rounds }, (_, r) => (r % 2 ? [...parts].reverse() : parts)).flat();
+  for (const [row, [name, what]] of turns.entries()) {
     const n = what && await p.evaluate(change, [what, true]);
-    if (fresh) await p.evaluate((center) => window.tempestMap.jumpTo({ center }), [lng + (row < parts.length ? 0 : EAST), lat + ROW * (row % parts.length)]);
+    if (fresh) await p.evaluate((center) => window.tempestMap.jumpTo({ center }), [lng + EAST * Math.floor(row / ROWS), lat + ROW * (row % ROWS)]);
     await p.waitForTimeout(fresh ? 12_000 : 2500);
-    say(name + (n ? ` (${n})` : ''), await p.evaluate(move, [seconds * 1000, !fresh]));
+    const r = await p.evaluate(move, [seconds * 1000, !fresh]);
+    say(name + (n ? ` (${n})` : ''), r);
+    sums.set(name, [...(sums.get(name) ?? []), r]);
     if (what) await p.evaluate(change, [what, false]);
   }
+  const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+  for (const [name, rs] of sums) console.log(`middle of ${rs.length}: ${name.padEnd(28)} ${middle(rs.map((r) => r.fps))} a second, page ${middle(rs.map((r) => r.code))} ms`);
   await c.close();
 }
 await browser.close();
