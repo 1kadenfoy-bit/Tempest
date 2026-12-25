@@ -89,7 +89,8 @@ test('precipitation: top bar, readout, summary and fills', async ({ page }) => {
   await expect(page.locator('#model-pill')).toHaveText('HRDPS');
   // How old the data is, then when the next run is due (Auto picks the best model for each time).
   await expect(page.locator('#run-age')).toHaveText(/^(new|\d+ [hd] old) · next (in \d+ (h|min)|any minute now|late ≈ \d+ h)/);
-  await expect(page.locator('.pin-readout strong')).toHaveText(/^(\d+\.\d mm\/h (rain|mixed|snow)|Dry)$/);
+  // Snow in cm/h, rain and mixed in mm/h (Kaden, Dec 24 2026; snow was in mm/h of water).
+  await expect(page.locator('.pin-readout strong')).toHaveText(/^(\d+\.\d mm\/h (rain|mixed)|\d+(\.\d)? cm\/h snow|Dry)$/);
   await expect(page.locator('#summary-before-label')).toHaveText(/^(Last \d+ h|\d+ h before|Since \w{3} \d+(:\d\d)? [AP]M)(\nobserved)?$/);
   await expect(page.locator('#summary-after-label')).toHaveText(/^(Next \d+ h|\d+ h after|Until \w{3} \d+(:\d\d)? [AP]M)$/);
   await expect(page.locator('#summary-after')).toHaveText(/(mm|cm|Dry)/);
