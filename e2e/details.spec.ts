@@ -121,6 +121,8 @@ test('sliding the card up shows its parts while the finger is still down', async
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: upTo(360_000) });
   await expect(page.locator('body')).toHaveAttribute('data-pin', 'ready', { timeout: 60_000 });
+  // The card is still sliding into place when the pin is ready; on GitHub's slow machine the finger then missed the handle.
+  await page.locator('#sheet').evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)));
   const handle = (await page.locator('#sheet-handle').boundingBox())!;
   const x = handle.x + handle.width / 2, y = handle.y + 10;
   await page.mouse.move(x, y);
