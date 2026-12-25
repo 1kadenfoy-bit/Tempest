@@ -46,7 +46,9 @@ export function mergeHikes(R) {
         if (one < 0.85 * h.m) return false;
         const part = h.m / k.m, near = k.m - h.m < 1200;
         if ((k.shape === 'loop') !== (h.shape === 'loop')) return false;
-        if (core(h.name) === core(k.name)) return part > 0.6;
+        // Mount Bourgeau and Bourgeau Lake share a name and a trail, and are two hikes.
+        const twoPlaces = h.kind !== k.kind && [h, k].every((x) => ['peak', 'lake', 'waterfall', 'pass', 'glacier'].includes(x.kind));
+        if (core(h.name) === core(k.name)) return part > (twoPlaces ? 0.9 : 0.6);
         if (part > 0.97) return true;
         // A camp, hut or viewpoint on the way to the lake or peak of the same name.
         return near && part > 0.8 && share(h.name, k.name) && !(h.kind === 'peak' && k.kind === 'peak');
@@ -119,7 +121,7 @@ export function matchPublished(hikes, published, boxes) {
       }
       if (name < 0.5) continue;
       const trip = h.shape === 'out-and-back' ? 2 * h.m : h.m, km = p.km * 1000;
-      const says = [h.m, trip];
+      const says = [h.m, trip, 2 * h.m];
       const off = Math.min(...says.map((m) => Math.abs(Math.log(m / km))));
       const score = off + (1 - name) * 0.5;
       if (!best || score < best.score) best = { h, off, name, score };

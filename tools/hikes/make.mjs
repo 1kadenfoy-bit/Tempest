@@ -2,7 +2,7 @@
 // car (or boat), goes to a named place, round a loop, or along a named trail to
 // its end, and follows mapped trails all the way (docs/sections/maps.md, "The hikes").
 import { buildGraph, endOf, gap, lengthOf, other, search, wayFrom } from './graph.mjs';
-import { nameOf, pathOf, placeOf, roadOf, sacOf, ROAD, TRAIL } from './source.mjs';
+import { nameOf, pathOf, placeOf, roadOf, sacOf, ROAD, TRACK, TRAIL } from './source.mjs';
 
 /** Walking less than this one way is a stop beside the road, not a hike. */
 export const MIN_WAY_M = 500;
@@ -39,6 +39,8 @@ export const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').to
 /** A name's own words, without those every trail has: "Garibaldi Lake Trail" and "Garibaldi Lake" are one. */
 export const core = (s) => fold(s).replace(/\b(the|trail|trails|hike|route|hiking|path|loop|sentier|du|de|des|la|le|les|mount|mt|mont|lac|lake|to|summit)\b/g, ' ').replace(/\s+/g, ' ').trim() || fold(s);
 
+const CLOSED_WALK = new Set(['no', 'private']);
+
 export function makeHikes(S, official = [], log = () => {}) {
   const { parts, tagged } = S;
   const trails = parts.trails, areas = [];
@@ -69,7 +71,8 @@ export function makeHikes(S, official = [], log = () => {}) {
   // 2. The roads a car can reach: joined, through roads open to all, to a road of the public network.
   const up = new Int32Array(lat.length).map((_, i) => i);
   const root = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
-  const roads = parts.roads.ways.map((w) => ({ id: w.id, nodes: w.nodes, tags: w.tags, ...roadOf(w.tags) }));
+  const all = parts.roads.ways.map((w) => ({ id: w.id, nodes: w.nodes, tags: w.tags, ...roadOf(w.tags) }));
+  const roads = all.filter((w) => !w.closed);
   for (const w of roads) for (let i = 1; i < w.nodes.length; i++) up[root(w.nodes[i])] = root(w.nodes[0]);
   const open = new Set(), size = new Map();
   for (const w of roads) { const r = root(w.nodes[0]); size.set(r, (size.get(r) ?? 0) + w.nodes.length); if (w.network) open.add(r); }
@@ -89,6 +92,13 @@ export function makeHikes(S, official = [], log = () => {}) {
   for (let i = 0; i < roadAt.length; i++) if (roadAt[i]) roadNodes.push(i);
   const nearRoad = new Near(lat, lon, roadNodes);
   log(`${reached.length} of ${roads.length} road ways can be driven to`);
+  // A road no car can reach (gated, or up on a plateau served by a lift) is walked like a track.
+  for (const w of [...all.filter((x) => x.closed), ...roads.filter((x) => !open.has(root(x.nodes[0])))]) {
+    if (w.nodes.length < 2 || CLOSED_WALK.has(w.tags.foot)) continue;
+    let near = false;
+    for (const n of w.nodes) if (onTrail[n]) { near = true; break; }
+    if (near) walk.push({ nodes: w.nodes, id: w.id, name: '', road: nameOf(w.tags), kind: TRACK, cost: 1.15, bike: false, sac: 0, faint: false, dog: w.tags.dog, surface: w.tags.surface, highway: w.tags.highway, tags: {} });
+  }
   // Roads close to trails join the walking network: a trail often goes on across a road or along it a little.
   for (const w of reached) {
     let near = false;

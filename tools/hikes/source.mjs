@@ -45,13 +45,13 @@ export function pathOf(t) {
 /** How hard a path is to walk, from its tags: 0 unknown, 1 path, 2 mountain path, 3 steep and exposed, 4 scrambling, 5 alpine. */
 export const sacOf = (t) => (t.highway === 'via_ferrata' ? 5 : ['', 'hiking', 'mountain_hiking', 'demanding_mountain_hiking', 'alpine_hiking', 'demanding_alpine_hiking', 'difficult_alpine_hiking'].indexOf(t.sac_scale ?? '') > 4 ? 5 : Math.max(0, ['', 'hiking', 'mountain_hiking', 'demanding_mountain_hiking', 'alpine_hiking'].indexOf(t.sac_scale ?? '')));
 
-/** A road the public may drive: { rough } for a forest road, null when closed or a driveway. */
+/** A road the public may drive: { rough } for a forest road, { closed } for one gated to cars that people walk, null for a private one or a driveway. */
 export function roadOf(t) {
   if (!CAR_ROADS.has(t.highway)) return null;
   // Closed to cars but not to the bus that takes hikers there (Moraine Lake Road).
   if (t.highway !== 'service' && t.foot && YES.has(t.foot) && (YES.has(t.bus) || YES.has(t.psv))) return { rough: false, service: false, network: false, bus: true };
-  if (CLOSED.has(t.motor_vehicle) || CLOSED.has(t.vehicle) || CLOSED.has(t.motorcar)) return null;
-  if (t.access && CLOSED.has(t.access) && !YES.has(t.motor_vehicle)) return null;
+  const shut = CLOSED.has(t.motor_vehicle) || CLOSED.has(t.vehicle) || CLOSED.has(t.motorcar);
+  if (t.access && CLOSED.has(t.access) && !YES.has(t.motor_vehicle) || shut) return YES.has(t.foot) || shut && !CLOSED.has(t.access) && !CLOSED.has(t.foot) && t.service !== 'driveway' ? { closed: true } : null;
   if (t.service === 'driveway' || t.service === 'emergency_access' || t.golf_cart === 'designated') return null;
   if (t.ice_road === 'yes' || t.winter_road === 'yes') return null;
   return { rough: t['4wd_only'] === 'yes' || FOREST_ROAD.test(t.name ?? '') || ['bad', 'very_bad', 'horrible', 'very_horrible', 'impassable'].includes(t.smoothness), service: t.highway === 'service', network: NETWORK.has(t.highway) };
