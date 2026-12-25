@@ -73,6 +73,14 @@ export interface Readout {
   color?: string | undefined;
 }
 
+/** A layer's value at a place on the map, with the other number it keeps there: the snow part, the gust. */
+export interface PlaceValue {
+  value: number;
+  second?: number | undefined;
+  /** For what falls as snow: its depth per depth of water there (Kuchera, from the column of air above). */
+  kuchera?: number | undefined;
+}
+
 /**
  * The card's big number (Kaden, Dec 15 2026, Round 5 of the card redesign):
  * one value with its unit, an optional chip under it (feels like, gust,
@@ -261,8 +269,8 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
-  /** How a value of the layer reads on a tag on the map ("−7°"), with its colour on the layer's scale. `second` is the other number the layer keeps for a place: the snow part, the gust. */
-  tag?(value: number, second?: number): { text: string; color?: string | undefined };
+  /** How a value of the layer reads on a tag on the map ("−7°"), with its colour on the layer's scale. */
+  tag?(at: PlaceValue, settings: Record<string, string | boolean>): { text: string; color?: string | undefined };
   /** The layer's chart along the route in use (Round 9); the shell draws it in card up. */
   along?(pin: PinData, route: RouteInUse, settings: Record<string, string | boolean>): AlongChart | null;
   /**

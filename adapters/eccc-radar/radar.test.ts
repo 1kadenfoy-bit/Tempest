@@ -4,7 +4,7 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   COVERAGE, PRODUCTS, TYPE_NEAR_KM, capabilitiesUrl, classWords, durationMs, expandTimes, featureInfoUrl, parseFeatureInfo,
-  parseTimes, radarAt, source, tileUrl,
+  parseTimes, pictureUrl, radarAt, source,
 } from './radar';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
@@ -72,11 +72,12 @@ describe('ECCC radar adapter', () => {
     expect(expandTimes('nonsense')).toEqual([]);
   });
 
-  it('asks GeoMet for capabilities, tiles and points', () => {
+  it('asks GeoMet for capabilities, pictures and points', () => {
     expect(capabilitiesUrl('RADAR_1KM_RRAI')).toBe('https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&request=GetCapabilities&layer=RADAR_1KM_RRAI');
-    const t = tileUrl('RADAR_1KM_RRAI', 'Radar-Rain_14colors', new Date('2026-11-17T13:54:00Z'));
-    expect(t.endsWith('&bbox={bbox-epsg-3857}')).toBe(true);
-    const q = new URL(t.replace('{bbox-epsg-3857}', '0,0,1,1')).searchParams;
+    // One picture a frame for the screen since Dec 24 2026 (Kaden: radar "should play like a movie"); it was map tiles.
+    const q = new URL(pictureUrl('RADAR_1KM_RRAI', 'Radar-Rain_14colors', new Date('2026-11-17T13:54:00Z'), [0.25, 0.25, 0.5, 0.5], 512, 300)).searchParams;
+    expect(q.get('bbox')).toBe('-10018754.17,0.00,0.00,10018754.17');
+    expect(q.get('height')).toBe('300');
     expect(q.get('time')).toBe('2026-11-17T13:54:00Z');
     expect(q.get('crs')).toBe('EPSG:3857');
     expect(q.get('width')).toBe('512');

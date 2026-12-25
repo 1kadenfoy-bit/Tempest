@@ -21,7 +21,7 @@ import { setupNotifications } from '../notify/centre';
 import { allModels, checkAllRuns, mapTime, shownBox, tooOld, viewBox } from '../data/forecast';
 import { placeNote, shownPlan, areaOf } from '../weather/source-plan';
 import { touches } from '../../core/sources/area';
-import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline } from '../radar/frames';
+import { RADAR_REFRESH_MS, radarError, radarFetchedAt, radarFrames, radarHere, radarOffline, radarPlay } from '../radar/frames';
 import { ATES_ICON } from '../avalanche/ates';
 import { el } from './dom';
 import { icons, type IconName } from './icons';
@@ -120,7 +120,7 @@ export function showLayer() {
     drawChart: (ctx, w, h, start, end) => S.active.drawChart(ctx, w, h, app.pinData(), start, end, app.settingsFor(S.active)),
     summary: (start, c, end) => S.active.summary(app.pinData(), start, c, end, app.settingsFor(S.active)),
     ...(weekDay ? { weekDay: (a: Date, b: Date) => weekDay(app.pinData(), a, b) } : {}),
-    frames: S.active.frames,
+    frames: S.active.frames && { ...S.active.frames, play: radarPlay },
     daily: S.active.daily,
     ...(S.active.bars ? { bars: (start: Date, end: Date, binHours: number) => S.active.bars?.(app.pinData(), start, end, binHours, app.settingsFor(S.active)) ?? null } : {}),
     hero: () => heroNow(),
