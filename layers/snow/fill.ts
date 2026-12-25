@@ -1,8 +1,8 @@
 // The Snow layer's colours on the map: how deep the snow lies, or what one
 // bar's hours change it by, coloured on the device from numbers by the
-// two-kind renderer (render/grid-gl/typed-rate-layer.ts). Depth is one kind;
-// a change is a size with its kind, gained or lost, and snow that did not
-// change keeps its own pale colour.
+// grid renderer (render/grid-gl/typed-rate-layer.ts), which fades the picture
+// along a smooth line where the snow ends. Snow that did not change keeps its
+// own pale colour.
 import { lookupStrip, rampColor, type AlphaRamp, type Ramp } from '../../core/color/ramp';
 import { DEPTH, GAIN, LOSS, STILL, type Steps } from '../../core/snow/colours';
 
@@ -23,27 +23,27 @@ const withStill = (steps: Steps): Steps => [[0, STILL], ...steps];
 const depthRamp = ramp(DEPTH), gainRamp = ramp(withStill(GAIN)), lossRamp = ramp(withStill(LOSS));
 const DEEPEST = DEPTH.at(-1)![0], MOST_CHANGE = Math.max(GAIN.at(-1)![0], LOSS.at(-1)![0]);
 
+/** Snow this deep (cm) covers its square wholly; the edge of the snow runs through shallower ones. */
+const COVERS = 2 * BARE;
+
 export function snowRenderStyle(shown: 'depth' | 'change') {
-  if (shown === 'depth') {
-    const row = lookupStrip(ramp(DEPTH, place), 0, place(DEEPEST), 1024, DEPTH_ALPHA);
-    return { strips: [row, row, row] as [typeof row, typeof row, typeof row], max: place(DEEPEST), mixedFrom: 2, secondFrom: 3, opacity: OPACITY };
-  }
-  const row = (r: Ramp) => lookupStrip(r, 0, MOST_CHANGE, 1024);
-  const still = row({ valueStops: [[0, 0], [1, 1]], colors: [STILL, STILL] });
-  // Between a square that gained and one that lost: no change.
-  return { strips: [row(lossRamp), still, row(gainRamp)] as [typeof still, typeof still, typeof still], max: MOST_CHANGE, mixedFrom: 0.2, secondFrom: 0.8, opacity: OPACITY };
+  const row = shown === 'depth'
+    ? lookupStrip(ramp(DEPTH, place), 0, place(DEEPEST), 1024, DEPTH_ALPHA)
+    // From the most lost at the left end to the most gained at the right.
+    : Array.from({ length: 1024 }, (_, i) => { const c = (i / 1023) * 2 * MOST_CHANGE - MOST_CHANGE; return rampColor(c >= 0 ? gainRamp : lossRamp, Math.abs(c)); });
+  return { strips: [row, row, row] as [typeof row, typeof row, typeof row], max: shown === 'depth' ? place(DEEPEST) : 2 * MOST_CHANGE, mixedFrom: 2, secondFrom: 3, opacity: OPACITY, covered: true };
 }
 
-/** Two numbers per square for the GPU, from depths and changes in cm (rows south to north): 0 leaves a square out. */
+/** Two numbers per square for the GPU, from depths and changes in cm (rows south to north): the value on the strip times the cover, and the cover, 0 where there is no snow. */
 export function snowDrawField(f: { bbox: readonly [number, number, number, number]; nx: number; ny: number; depth: Float32Array; change: Float32Array }, shown: 'depth' | 'change', gridKey: string) {
   const data = new Float32Array(f.nx * f.ny * 2);
   for (let i = 0; i < f.nx * f.ny; i++) {
     const d = f.depth[i]!, c = f.change[i]!;
-    if (shown === 'depth') { if (d >= BARE) data[i * 2] = place(d); continue; }
-    if (!Number.isFinite(c) || (Math.abs(c) < 0.5 && !(d >= BARE))) continue;
-    const size = Math.max(0.01, Math.abs(c));
-    data[i * 2] = size;
-    data[i * 2 + 1] = c >= 0 ? size : 0;
+    if (shown === 'change' && !Number.isFinite(c)) continue;
+    // Snow that melted away in these hours still has its loss to show.
+    const lies = Math.max(Number.isFinite(d) ? d : 0, shown === 'change' ? Math.abs(c) : 0), cover = Math.min(1, lies / COVERS);
+    data[i * 2] = (shown === 'depth' ? place(lies) : Math.max(0, Math.min(2 * MOST_CHANGE, c + MOST_CHANGE))) * cover;
+    data[i * 2 + 1] = cover;
   }
   return { gridKey: `${gridKey}|${shown}`, bbox: [...f.bbox] as [number, number, number, number], nx: f.nx, ny: f.ny, data };
 }

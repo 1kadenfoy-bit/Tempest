@@ -202,7 +202,6 @@ S.sun = setupSun(S.map, {
 });
 
 // The Snow layer: the snow lying now, the map's colours and what the pin needs (online only).
-let snowSaid = '';
 S.snow = setupSnow(S.map, {
   settings: () => settingsFor(snow),
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: pinHeight() } : null; },
@@ -210,9 +209,6 @@ S.snow = setupSnow(S.map, {
   barHours: () => S.scrubber.binHours,
   weather: snowWeather,
   ground: (lon, lat) => groundNear(lon, lat, MODEL_SPECS[(S.pinTimeline.segments[0]?.model ?? 'hrdps') as ModelId].gridKm),
-  waiting: (text) => {
-    if (text) { snowSaid = text; S.scrubber.setStatus(text); } else if (snowSaid && S.scrubber.status === snowSaid) S.scrubber.setStatus('');
-  },
   onData: () => { if (S.active === snow) { renderReadout(); S.scrubber.refresh(); } },
   onDrawn: () => peaks.weather(),
 });

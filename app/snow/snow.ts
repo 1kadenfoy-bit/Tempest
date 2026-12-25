@@ -35,8 +35,6 @@ export interface SnowOptions {
   weather(): Weather | null;
   /** The model's own ground at the pin (m). */
   ground(lon: number, lat: number): Promise<number>;
-  /** A message on the card while the map waits or cannot show a part; '' for none. */
-  waiting(text: string): void;
   /** New values at the pin: the readout, chart and details redraw. */
   onData(): void;
   /** New values on the map: the peaks say theirs. */
@@ -122,7 +120,8 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
   let near: { key: string; map: SnowMap } | null = null;
   let nearAsked = '';
   let pinSeries: PinData['series'];
-  let wide: { req: GridRequest; span: SnowSpan } | null = null;
+  /** The forecast's own snow over the screen: two pieces where it crosses the 180° line. */
+  let wide: { req: GridRequest; span: SnowSpan }[] = [];
   let drawn: Cells[] = [];
   let seq = 0, timer = 0;
 
@@ -150,10 +149,14 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
     if (!active || !cursor) return;
     const [from, to] = bar(cursor), mode = shown();
     const out: Cells[] = [], keys: string[] = [];
-    const around = wide ? { bbox: [...wide.req.bbox] as Box, nx: wide.req.nx, ny: wide.req.ny, depth: wide.span.depths.map((v) => v * 100), change: wide.span.whole ? wide.span.change.map((v) => v * 100) : wide.span.change.map(() => NaN) } : null;
+    const pieces = wide.map(({ req, span }) => {
+      const [w, s, e, n] = req.bbox;
+      return { key: req.key, spacing: req.spacing, bbox: [w + req.shift, s, e + req.shift, n] as Box, nx: req.nx, ny: req.ny, depth: span.depths.map((v) => v * 100), change: span.change.map((v) => v * 100) };
+    });
     const usesNear = near && map.getZoom() >= NEAR_ZOOM ? near : null;
     if (usesNear) {
-      const m = usesNear.map, f: Cells = { bbox: [...m.bbox] as Box, nx: m.nx, ny: m.ny, ...mapSlice(m, cursor.getTime(), from, to) };
+      const m = usesNear.map, around = pieces.find((p) => p.bbox[0] <= m.bbox[0] && p.bbox[2] >= m.bbox[2]) ?? pieces[0];
+      const f: Cells = { bbox: [...m.bbox] as Box, nx: m.nx, ny: m.ny, ...mapSlice(m, cursor.getTime(), from, to) };
       if (around) {
         // Towards its edge the near snow turns into the forecast's own around it.
         for (let j = 0; j < f.ny; j++) for (let i = 0; i < f.nx; i++) {
@@ -166,15 +169,13 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
         }
         const [w, s, e, n] = around.bbox, [a, b, c, d] = f.bbox;
         const parts: Box[] = [[w, s, e, Math.min(n, b)], [w, Math.max(s, d), e, n], [w, Math.max(s, b), Math.min(e, a), Math.min(n, d)], [Math.max(w, c), Math.max(s, b), e, Math.min(n, d)]];
-        parts.forEach((q, k) => { const p = part(around, q, wide!.req.spacing); if (p) { out.push(p); keys.push(`${wide!.req.key}|${usesNear.key}|${k}`); } });
+        parts.forEach((q, k) => { const p = part(around, q, around.spacing); if (p) { out.push(p); keys.push(`${around.key}|${usesNear.key}|${k}`); } });
       }
       out.push(f); keys.push(usesNear.key);
-    } else if (around) { out.push(around); keys.push(wide!.req.key); }
+    } else for (const p of pieces) { out.push(p); keys.push(p.key); }
     drawn = out;
     fill.setFields(out.map((f, k) => snowDrawField(f, mode, keys[k]!)));
     document.body.dataset.snowMap = !out.length ? 'none' : usesNear ? 'near' : 'wide';
-    // Zoomed out the forecast's files start at its run: hours before it have no change to show.
-    opts.waiting(!usesNear && around && mode === 'change' && !wide!.span.whole ? 'Zoom in to see the change in past hours' : '');
     opts.onDrawn();
   }
 
@@ -200,11 +201,11 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
 
   async function loadWide(t: Date) {
     const [from, to] = bar(t), box = screen();
-    const req = gridRequests(box, Math.min(map.getZoom(), NEAR_ZOOM))[0];
-    if (!req) return;
-    const mine = ++seq, span = await snowSpan(t, new Date(from), new Date(to), req);
+    const reqs = gridRequests(box, Math.min(map.getZoom(), NEAR_ZOOM));
+    const mine = ++seq, spans = await Promise.all(reqs.map((req) => snowSpan(t, new Date(from), new Date(to), req)));
     if (mine !== seq || !active) return;
-    if (span) wide = { req, span };
+    const got = reqs.flatMap((req, k) => (spans[k] ? [{ req, span: spans[k] }] : []));
+    if (got.length) wide = got;
     draw();
   }
 
@@ -219,7 +220,7 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); ++seq; fill.setFields([]); drawn = []; near = null; wide = null; nearAsked = ''; opts.waiting(''); }
+      if (was) { clearTimeout(timer); ++seq; fill.setFields([]); drawn = []; near = null; wide = []; nearAsked = ''; }
       return;
     }
     setSnowState({ cursor: t, shown: shown(), barHours: opts.barHours() });

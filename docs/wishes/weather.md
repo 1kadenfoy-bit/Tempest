@@ -66,6 +66,7 @@ the old wording moves to "Changed".
 26. (Dec 25) **The direction of the clouds' side view is picked on its card**: "select a direction like E to W or N to S or NE to SW". East–west, north–south and both diagonals; the choice is remembered, and is also in the layer's settings. The west end is on the left, and the north end for north–south.
 27. (Dec 25) **The Snow layer shows how deep the snow lies and what changes it, past, now and ahead**: "Snow depth (past present future). And snow rate/growth (past present and future". It looks and works like the other weather layers and counts "every factor that effects snow depth": snow and rain, wind moving snow, sun melt, settling.
 28. (Dec 25) **One bar chart shows both on the Snow layer**: "the bars show the difference in snow depth and the location of the bar is the depth". Bars are 6, 12 or 24 hours, because "1hr increments is less useful"; 12 first.
+29. (Dec 25) **The Snow map keeps its colours zoomed out, for Depth and Change alike, and the snow ends in a smooth line**, not in squares: "When I zoom out the map seems to loose its color. Depth works but change doesn’t … kinda square boundary for the no snow line".
 
 ## Changed
 
