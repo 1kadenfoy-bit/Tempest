@@ -6,10 +6,10 @@
 // Since Dec 23 2026 they are the Trips tab (Kaden: "You can make the route layer the same as the trip section" of the
 // always-3D mockup): one page with the next trip as a big picture, then the other saved ones, the completed ones and the
 // backup, where there were three tabs on the route card. What the tests check is the same; the places changed.
-import { readFileSync } from 'node:fs';
 //
 // Since Dec 25 2026 the hikes are a set of their own for all of Canada (Kaden: "actually create a true set of complete hikes in Canada"),
 // so the way up Garibaldi Lake Trail is listed by where it goes, Garibaldi Lake; the trail's name still finds it.
+import { readFileSync } from 'node:fs';
 import { expect, findHike, openFind, openTrips, reportDir, test, type Page } from './fixtures';
 
 test.use({ geolocation: { latitude: 49.955, longitude: -123.08 }, permissions: ['geolocation'] });
@@ -66,7 +66,7 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   await more.getByLabel('Name').fill('Lake with Sam');
   await more.getByLabel('Note').fill('Go early, the lot fills up');
   await more.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(card.locator('.route-meta')).toHaveText(/^Hike, out and back(, (easy|moderate|hard|very hard))?, completed$/);
+  await expect(card.locator('.route-meta')).toHaveText('Hike, out and back, hard, completed');
   await expect(card.locator('.route-name')).toHaveText('Lake with Sam');
   await expect(more.getByLabel('Note')).toHaveValue('Go early, the lot fills up');
   await more.getByLabel('Done on').fill('2026-07-04');
@@ -206,7 +206,7 @@ test('a route goes to Garmin as a course file', async ({ page }) => {
   const file = page.waitForEvent('download');
   await send.click();
   const got = await file;
-  expect(got.suggestedFilename()).toBe('Garibaldi-Lake-Trail.fit');
+  expect(got.suggestedFilename()).toBe('Garibaldi-Lake.fit');
   await got.saveAs(`${reportDir('my-hikes')}/garmin.fit`);
   const bytes = readFileSync(await got.path());
   expect(bytes.subarray(8, 12).toString()).toBe('.FIT');

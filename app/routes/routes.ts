@@ -267,7 +267,7 @@ export function setupRoutes(opts: {
     const goes = KIND_LABEL[t.kind], from = t.from && t.from[0]!.toUpperCase() + t.from.slice(1);
     const words = [!from ? goes : t.kind === 'camp' || t.kind === 'hut' ? `${goes} ${t.from}` : from, SHAPE_LABEL[t.shape].toLowerCase(), t.level];
     // Why a hike to a lake is among those to a camp.
-    if (browse.activity === 'camp' && t.flags & FLAGS.camp) words.push('past a camp');
+    if (browse.activity === 'camp' && t.flags & FLAGS.camp) words.push('past a camp or hut');
     return words.join(', ');
   };
   const cardOf = (t: TrailEntry): HikeCard => ({
