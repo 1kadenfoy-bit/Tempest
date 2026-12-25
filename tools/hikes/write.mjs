@@ -7,12 +7,13 @@ import { packLine } from '../../core/routes/packed-line.ts';
 
 /**
  * How hard a hike is, when nobody official says: the energy it takes (Shenandoah
- * National Park's measure, the square root of twice the climb in feet times the miles),
+ * National Park's measure, the square root of twice the climb in feet times the miles,
+ * with the bands set for mountain days: Garibaldi Lake is hard, Panorama Ridge very hard),
  * and never easy where the map marks hands-on or exposed ground.
  */
 export function difficultyOf(h) {
   const effort = Math.sqrt(2 * (h.climb ?? 0) * 3.281 * (h.shape === 'out-and-back' ? 2 * h.m : h.m) / 1609);
-  let k = effort < 60 ? 0 : effort < 120 ? 1 : effort < 200 ? 2 : 3;
+  let k = effort < 60 ? 0 : effort < 130 ? 1 : effort < 280 ? 2 : 3;
   if (h.sac >= 4) k = Math.max(k, 2); else if (h.sac === 3) k = Math.max(k, 1);
   return ['easy', 'moderate', 'hard', 'very hard'][k];
 }
