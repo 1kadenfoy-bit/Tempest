@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { currentAlerts, isFresh, placeFor, type IssuedAlert } from './alerts';
+import { currentAlerts, isFresh, placeFor, textPieces, type IssuedAlert } from './alerts';
 
 const base: IssuedAlert = {
   id: 'a_1', alertId: 'a', type: 'warning', title: 'snowfall warning', area: 'Area 1', colour: 'yellow', status: 'issued',
-  issued: new Date('2026-11-17T00:00:00Z'), expires: new Date('2026-11-17T12:00:00Z'), province: 'BC', link: 'x',
+  issued: new Date('2026-11-17T00:00:00Z'), expires: new Date('2026-11-17T12:00:00Z'), province: 'BC', text: '', link: 'x',
 };
 const at = (o: Partial<IssuedAlert>): IssuedAlert => ({ ...base, ...o });
 const now = new Date('2026-11-17T06:00:00Z');
+
+describe("an alert's message", () => {
+  it('makes its web addresses links and changes no word', () => {
+    const text = 'Road conditions are at https://www.drivebc.ca/.\n\nSee also (https://weather.gc.ca/a?b=1), or email BCstorm@ec.gc.ca.';
+    const got = textPieces(text);
+    expect(got.map((p) => p.text).join('')).toBe(text);
+    expect(got.filter((p) => p.href).map((p) => p.href)).toEqual(['https://www.drivebc.ca/', 'https://weather.gc.ca/a?b=1']);
+  });
+  it('leaves a message without addresses whole, and an empty one empty', () => {
+    expect(textPieces('Snow.')).toEqual([{ text: 'Snow.' }]);
+    expect(textPieces('')).toEqual([]);
+  });
+});
 
 describe('alerts at the pin', () => {
   it('drops expired and ended alerts', () => {

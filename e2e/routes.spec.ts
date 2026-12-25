@@ -264,7 +264,8 @@ test('the pencil: draw a route along the trails, undo, and finish it', async ({ 
   await openFind(page);
   const card = page.locator('#layer-card');
   await page.click('#find-button');
-  await page.getByRole('button', { name: 'Draw a route' }).click();
+  // The window's own button: until the list of hikes has come in, the page behind offers one too.
+  await page.getByRole('dialog', { name: 'Find a trip' }).getByRole('button', { name: 'Draw a route' }).click();
   await expect(card.locator('.route-name')).toHaveText('Draw a route');
   await expect(card.getByRole('radio', { name: 'Follow trails' })).toHaveAttribute('aria-checked', 'true');
   await expect(card.getByRole('button', { name: 'Done' })).toBeDisabled();

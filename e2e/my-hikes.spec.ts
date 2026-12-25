@@ -188,3 +188,27 @@ test('a backup goes to a file and comes back on a phone without the hikes', asyn
   });
   expect(kept.some((n) => n.startsWith('hikes-unread-'))).toBe(true);
 });
+
+// Kaden, Dec 25 2026: "There should be a button to export it to my garmin."
+test('a route goes to Garmin as a course file', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openRoutes(page);
+  const more = page.locator('#layer-card-more');
+  await findHike(page, 'garibaldi lake trail');
+  await made(page);
+  const send = more.getByRole('button', { name: 'Send to Garmin' });
+  await send.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${reportDir('my-hikes')}/garmin.png` });
+
+  const file = page.waitForEvent('download');
+  await send.click();
+  const got = await file;
+  expect(got.suggestedFilename()).toBe('Garibaldi-Lake-Trail.fit');
+  await got.saveAs(`${reportDir('my-hikes')}/garmin.fit`);
+  const bytes = readFileSync(await got.path());
+  expect(bytes.subarray(8, 12).toString()).toBe('.FIT');
+  expect(bytes.includes('Garibaldi Lake Trail')).toBe(true);
+  await expect(more.getByText('The file is made.')).toBeVisible();
+  // 19 bytes a point: the points every 10 m (1,803) and the bends between them.
+  expect(bytes.length / 19).toBeGreaterThan(1900);
+});

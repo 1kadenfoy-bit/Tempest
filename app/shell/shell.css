@@ -740,6 +740,10 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
 .alert-title::first-letter, .alert-level::first-letter { text-transform: uppercase; }
 .alert-level { font: var(--type-secondary); }
 .alert-area, .alert-times { font: var(--type-caption); color: var(--ink-3); line-height: 18px; }
+/* ECCC's full message, with its own line breaks. */
+.alert-message { margin: 8px 0 0; font: var(--type-secondary); line-height: 20px; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.alert-message[hidden] { display: none; }
+.alert-message a { color: inherit; text-underline-offset: 3px; }
 .alert-link {
   align-self: flex-start; min-height: var(--touch-min); display: flex; align-items: center;
   color: var(--ink); font: 600 14px var(--font-body); text-decoration: underline; text-underline-offset: 3px;
