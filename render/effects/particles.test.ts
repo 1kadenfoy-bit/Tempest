@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HeightGrid } from './height-grid';
-import { ParticleSim, TRAIL_POINTS, VERTEX_FLOATS, VERTS_PER_SEGMENT, type ParticleLook, type ParticleView, type WindFn } from './particles';
+import { ParticleSim, TRAIL_POINTS, VERTEX_FLOATS, VERTS_PER_STREAK, type ParticleLook, type ParticleView, type WindFn } from './particles';
 
-const look: ParticleLook = { count: 50, trailSeconds: 0.7, pxPerKmh: 2.2, speedScale: 1, clearance: 50, widthPx: 2, brightness: 1 };
+const look: ParticleLook = { count: 50, trailSeconds: 0.7, longestPx: 80, pxPerKmh: 2.2, speedScale: 1, clearance: 50, widthPx: 2, brightness: 1 };
 const flat = () => 100;
 const unitsPerPx = 1 / (512 * 2 ** 11);
 const windOf = (u: number, v: number): WindFn => (_x, _y, out) => { out[0] = u; out[1] = v; };
@@ -133,22 +133,85 @@ describe('particles', () => {
   it('writes streaks that follow the terrain and fit the buffer; calm wind draws fainter streaks', () => {
     const view = screenOf(0.5, 0.5, 0.1);
     const sim = make(50);
-    const out = new Float32Array(sim.maxVertices * VERTEX_FLOATS);
+    const out = new Float32Array(sim.maxFloats);
     run(sim, windOf(50, 0), 2, view);
     const n = sim.write(out, look, flat);
     expect(n).toBeGreaterThan(0);
-    expect(n % VERTS_PER_SEGMENT).toBe(0);
-    expect(n).toBeLessThanOrEqual(sim.maxVertices);
+    expect(n).toBeLessThanOrEqual(50);
     // Height above the ground, in mercator z: (100 m ground + up to 1.5 × 50 m) / 2.6e7.
     expect(out[2]).toBeGreaterThan(100 / 2.6e7);
     expect(out[2]).toBeLessThan(180 / 2.6e7);
-    const alphaMax = (arr: Float32Array, count: number) => { let m = 0; for (let v = 0; v < count; v++) m = Math.max(m, arr[v * VERTEX_FLOATS + 7]!); return m; };
+    const alphaMax = (arr: Float32Array, streaks: number) => { let m = 0; for (let v = 0; v < streaks * VERTS_PER_STREAK; v++) m = Math.max(m, arr[v * VERTEX_FLOATS + 4]!); return m; };
     const strong = alphaMax(out, n);
     const calm = make(50);
     run(calm, windOf(4, 0), 2, view);
-    const out2 = new Float32Array(calm.maxVertices * VERTEX_FLOATS);
+    const out2 = new Float32Array(calm.maxFloats);
     expect(alphaMax(out2, calm.write(out2, look, flat))).toBeLessThan(strong);
     expect(TRAIL_POINTS).toBeGreaterThan(2);
+  });
+
+  // Kaden, Dec 24, 2026: the streaks looked "all squiggly". Each piece's two edges were swapped at one end, so every
+  // piece was drawn twisted, like a rope.
+  it('draws each streak as one untwisted ribbon that thins and fades to nothing at its tail', () => {
+    const sim = make(50);
+    const out = new Float32Array(sim.maxFloats);
+    run(sim, windOf(50, 0), 3, screenOf(0.5, 0.5, 0.1));
+    const n = sim.write(out, look, flat);
+    let whole = 0;
+    for (let i = 0; i < n; i++) {
+      const at = (p: number, side: number, f: number) => out[((i * VERTS_PER_STREAK) + (p + 1) * 2 + side) * VERTEX_FLOATS + f]!;
+      if (at(0, 0, 4) < 0.5) continue; // still appearing or fading
+      whole++;
+      for (let p = 0; p < TRAIL_POINTS; p++) {
+        expect([at(p, 0, 3), at(p, 1, 3)]).toEqual([-1, 1]);
+        for (let f = 0; f < 3; f++) expect(at(p, 0, f)).toBe(at(p, 1, f));
+        if (p) {
+          expect(at(p, 0, 4)).toBeLessThanOrEqual(at(p - 1, 0, 4));
+          expect(at(p, 0, 5)).toBeLessThanOrEqual(at(p - 1, 0, 5));
+          expect(at(p, 0, 0)).toBeLessThanOrEqual(at(p - 1, 0, 0)); // the tail trails upwind
+        }
+      }
+      expect(at(TRAIL_POINTS - 1, 0, 4)).toBeLessThan(0.02);
+    }
+    expect(whole).toBeGreaterThan(10);
+  });
+
+  it('lays its trails on new ground when finer terrain arrives, and never draws one up a wall', () => {
+    const sim = make(50);
+    const out = new Float32Array(sim.maxFloats);
+    const view = screenOf(0.5, 0.5, 0.001);
+    run(sim, windOf(50, 0), 3, view);
+    const steepest = (n: number) => {
+      let most = 0;
+      for (let i = 0; i < n; i++) for (let p = 1; p < TRAIL_POINTS; p++) {
+        const a = (i * VERTS_PER_STREAK + p * 2) * VERTEX_FLOATS, b = a + 2 * VERTEX_FLOATS;
+        most = Math.max(most, Math.abs(out[a + 2]! - out[b + 2]!) * 2.6e7);
+      }
+      return most;
+    };
+    const higher = () => 900;
+    sim.step(1 / 60, look, windOf(50, 0), higher, unitsPerPx, view);
+    expect(steepest(sim.write(out, look, higher))).toBeLessThan(1);
+    // One side of the view not raised yet.
+    const wall = (x: number) => (x > 0.5 ? 1000 : 0);
+    sim.step(1 / 60, look, windOf(50, 0), wall, unitsPerPx, view);
+    expect(steepest(sim.write(out, look, wall))).toBeLessThan(1);
+  });
+
+  it('writes positions from the origin given, so close in none is rounded off', () => {
+    const sim = make(20);
+    const l = { ...look, count: 20 };
+    const out = new Float32Array(sim.maxFloats);
+    run(sim, windOf(0, 0), 1, screenOf(0.5, 0.5, 1e-6), l);
+    const n = sim.write(out, l, flat, 0.5, 0.5);
+    expect(n).toBeGreaterThan(0);
+    const xs = new Set<number>();
+    for (let i = 0; i < n; i++) {
+      const x = out[(i * VERTS_PER_STREAK + 2) * VERTEX_FLOATS]!;
+      expect(Math.abs(x)).toBeLessThan(1.1e-6);
+      xs.add(x);
+    }
+    expect(xs.size).toBe(n);
   });
 });
 

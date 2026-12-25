@@ -22,8 +22,34 @@ export interface WindShape {
 export interface WindClock {
   /** Seconds, always counting up. */
   seconds: () => number;
-  /** How fast the particles really travel on the ground (metres a second), so gusts ride along with them. */
-  groundMps: () => number;
+  /** How far the streaks have been carried over the ground so far (metres, always counting up), so gusts ride along with them. */
+  carriedM: () => number;
+  /** The way the wind blows on average over the view: a unit vector, east and north. The gusts lie along it. */
+  towards: () => readonly [east: number, north: number];
+}
+
+/**
+ * The clock for a view with this average wind (km/h, and where it comes from
+ * in degrees). `mpsPerKmh` is how fast the streaks cross the ground now for
+ * each km/h; the distance adds up as it changes, so zooming changes the
+ * gusts' pace and never makes them jump.
+ */
+export function windClock(kmh: () => number, fromDeg: () => number, mpsPerKmh: () => number, seconds = () => performance.now() / 1000): WindClock {
+  let last = seconds(), carried = 0;
+  const way: [number, number] = [0, 0];
+  return {
+    seconds,
+    carriedM() {
+      const now = seconds();
+      if (now !== last) { carried += kmh() * mpsPerKmh() * Math.min(0.12, now - last); last = now; }
+      return carried;
+    },
+    towards() {
+      const from = (fromDeg() * Math.PI) / 180;
+      way[0] = -Math.sin(from); way[1] = -Math.cos(from);
+      return way;
+    },
+  };
 }
 
 const smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -41,7 +67,6 @@ export function shapeWind(base: WindFn, p: () => WindShape, grid: HeightGrid, me
     const { terrain, gusty, gust, gustSize } = p();
     base(x, y, out);
     let u = out[0]!, v = out[1]!;
-    const speed = Math.hypot(u, v);
     const h = grid.slope(x, y);
     const m = metresPerUnit();
     if (terrain > 0) {
@@ -58,7 +83,9 @@ export function shapeWind(base: WindFn, p: () => WindShape, grid: HeightGrid, me
           const k = terrain * Math.min(1, steep / STEEP);
           // Blocked flow slides sideways along the slope, on the side it already leans.
           const tE = -nN, tN = nE;
-          const side = Math.sign(u * tE + v * tN) || 1;
+          // Turning over smoothly where the wind meets the slope head on, so neighbours do not part suddenly.
+          const along = u * tE + v * tN;
+          const side = Math.max(-1, Math.min(1, along / (0.3 * into)));
           u += -k * 0.75 * into * nE + k * 0.55 * into * side * tE;
           v += -k * 0.75 * into * nN + k * 0.55 * into * side * tN;
         }
@@ -75,10 +102,11 @@ export function shapeWind(base: WindFn, p: () => WindShape, grid: HeightGrid, me
     }
     if (gust > 0) {
       // Gusts: pockets of faster wind, longer than they are wide, drifting downwind with the particles.
-      // Along-wind and across-wind distance in metres, in a frame that moves with the wind.
-      const east = speed > 0.01 ? u / speed : 0, north = speed > 0.01 ? v / speed : 1;
+      // Along-wind and across-wind distance in metres, in a frame that moves with the wind. One direction for the
+      // whole view: counted along each streak's own, a hair's turn would land it in another gust altogether.
+      const [east, north] = clock.towards();
       const dx = east, dy = -north; // mercator y grows south
-      const s0 = (x * dx + y * dy) * m - clock.groundMps() * clock.seconds();
+      const s0 = (x * dx + y * dy) * m - clock.carriedM();
       const q0 = (-x * dy + y * dx) * m;
       const t = clock.seconds();
       const ls = 2000 * gustSize, lq = 900 * gustSize;

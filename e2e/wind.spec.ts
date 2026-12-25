@@ -51,20 +51,22 @@ test('wind: terrain fill, streaks that pause, readout, chart, cards, settings', 
   });
   await expect.poll(() => moving(page), { timeout: 30_000 }).toBe(true);
 
-  // The streaks get bigger as the map zooms in (Effects rule 9): faster, so longer, and a little wider.
+  // The streaks keep one pace and width at close zooms (Effects rule 9). Changed Dec 24 2026 with Kaden's word ("wind speed seems
+  // to change to much when you zoom in and out ... shouldn't be super noticeable at close zooms"): they went over twice as fast by zoom 15.
   type Look = { pxPerKmh: number; widthPx: number };
   const look = () => page.evaluate(() => ((window as unknown as { tempestWind: { look: Look } }).tempestWind.look));
   const map = (zoom: number) => page.evaluate((z) => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ zoom: z }), zoom);
   const before = await look();
   await map(15);
   const closer = await look();
-  expect(closer.pxPerKmh).toBeGreaterThan(before.pxPerKmh * 2);
-  expect(closer.widthPx).toBeGreaterThan(before.widthPx);
+  expect(closer.pxPerKmh / before.pxPerKmh).toBeGreaterThan(0.95);
+  expect(closer.pxPerKmh / before.pxPerKmh).toBeLessThan(1.05);
+  expect(closer.widthPx).toBe(before.widthPx);
   await page.screenshot({ path: 'test-results/screens/m7-wind-zoomed-in.png' });
   await map(8);
   const farther = await look();
   expect(farther.pxPerKmh).toBeLessThan(before.pxPerKmh);
-  expect(farther.pxPerKmh).toBeGreaterThan(0);
+  expect(farther.pxPerKmh).toBeGreaterThan(before.pxPerKmh * 0.6);
   await map(11);
 
   // Kaden's Round 5 card (Dec 15 2026): the speed is the big number with the gust in its chip, the bars

@@ -11,6 +11,10 @@ import { addTerrain, TERRAIN_3D_SOURCE } from '../map/terrain';
 import { applyTokens } from '../theme/tokens';
 import { CloudLayer } from '../../render/effects/cloud-layer';
 import { WindParticlesLayer } from '../../render/effects/wind-particles-layer';
+import { windClock } from '../effects/shape-wind';
+import { PX_PER_KMH, WIND_LOOK, paceAt } from '../effects/wind-look';
+import { metresPerPoint } from '../../core/geo/mercator';
+import { metresPerUnitAt } from '../../render/globe';
 import { compassName, syntheticWind, type SyntheticWind } from './synthetic-wind';
 
 applyTokens(document);
@@ -42,12 +46,12 @@ interface Settings extends SyntheticWind {
 }
 
 const DEFAULTS: Settings = {
-  fromDeg: 280, speedKmh: 36, terrain: 0.2, gusty: 0.15, gust: 0.5, gustSize: 1,
-  windOn: true, count: 700, trail: 0.4, width: 2, brightness: 0.9, speed: 1, clearance: 50,
+  fromDeg: 280, speedKmh: 36, terrain: 0.2, gusty: 0.15, gust: WIND_LOOK.gust, gustSize: 1,
+  windOn: true, count: WIND_LOOK.count, trail: WIND_LOOK.trailSeconds, width: WIND_LOOK.widthPx, brightness: WIND_LOOK.brightness, speed: 1, clearance: 180,
   cloudsOn: true, coverLow: 40, coverMid: 30, coverHigh: 50, baseLow: 1200, baseMid: 3500, baseHigh: 8000,
   density: 0.75, storminess: 0, detail: 3, cloudDrift: 1, evolve: 1, fluff: 3, lowDepth: 700,
 };
-const KEY = 'tempest-effects-lab';
+const KEY = 'tempest-effects-lab-2'; // the wind's look changed Dec 24, 2026: settings kept before it are left behind
 
 function load(): Settings {
   try {
@@ -84,22 +88,17 @@ async function start(): Promise<void> {
 
   const wind = new WindParticlesLayer();
   const clouds = new CloudLayer();
-  const metresPerUnit = () => 40_075_016.686 * Math.cos((map.getCenter().lat * Math.PI) / 180);
+  const metresPerUnit = () => metresPerUnitAt(map.getCenter().lat);
   // Gusts ride along at the speed the streaks really move on the ground.
-  const clock = {
-    seconds: () => performance.now() / 1000,
-    groundMps: () => {
-      const mPerPx = metresPerUnit() / (512 * 2 ** map.getZoom());
-      return settings.speedKmh * 2.2 * settings.speed * mPerPx;
-    },
-  };
+  const clock = windClock(() => settings.speedKmh, () => settings.fromDeg,
+    () => PX_PER_KMH * settings.speed * paceAt(map.getZoom()) * metresPerPoint(map.getZoom(), map.getCenter().lat));
   wind.setWind(syntheticWind(() => settings, wind.grid, metresPerUnit, clock));
   // Effects fly under the labels, like every weather picture: clouds first, so the streaks draw over them.
   map.addLayer(clouds, firstLabel);
   map.addLayer(wind, firstLabel);
 
   const apply = () => {
-    wind.setLook({ count: settings.count, trailSeconds: settings.trail, widthPx: settings.width, brightness: settings.brightness, speedScale: settings.speed, clearance: settings.clearance });
+    wind.setLook({ pxPerKmh: PX_PER_KMH * paceAt(map.getZoom()), count: settings.count, trailSeconds: settings.trail, longestPx: WIND_LOOK.longestPx, widthPx: settings.width, brightness: settings.brightness, speedScale: settings.speed, clearance: settings.clearance });
     wind.setVisible(settings.windOn);
     clouds.setSheet('low', { cover: settings.coverLow / 100, baseM: settings.baseLow });
     clouds.setSheet('mid', { cover: settings.coverMid / 100, baseM: settings.baseMid });
@@ -118,6 +117,7 @@ async function start(): Promise<void> {
   // The arrow points where the wind is going, as seen on screen.
   const turnArrow = () => { $('arrow').style.transform = `rotate(${settings.fromDeg + 180 - map.getBearing()}deg)`; };
   map.on('rotate', turnArrow);
+  map.on('zoom', () => wind.setLook({ pxPerKmh: PX_PER_KMH * paceAt(map.getZoom()) }));
 
   // The picture of the ground follows the view, once its terrain tiles have arrived.
   let timer = 0;
@@ -190,11 +190,11 @@ const SLIDERS: [string, Slider[]][] = [
   ]],
   ['Wind streaks', [
     { key: 'count', label: 'Streaks', min: 200, max: 4000, step: 100, unit: '' },
-    { key: 'trail', label: 'Streak length (time)', min: 0.2, max: 1.6, step: 0.05, unit: ' s', digits: 2 },
-    { key: 'width', label: 'Line width', min: 1, max: 6, step: 0.2, unit: ' px', digits: 1 },
+    { key: 'trail', label: 'Streak length (time)', min: 0.2, max: 3, step: 0.05, unit: ' s', digits: 2 },
+    { key: 'width', label: 'Line width', min: 0.6, max: 6, step: 0.2, unit: ' px', digits: 1 },
     { key: 'brightness', label: 'Brightness', min: 0.2, max: 1, step: 0.05, unit: '', digits: 2 },
     { key: 'speed', label: 'Movement speed', min: 0.3, max: 3, step: 0.1, unit: '×', digits: 1 },
-    { key: 'clearance', label: 'Height above ground', min: 10, max: 300, step: 10, unit: ' m' },
+    { key: 'clearance', label: 'Height above ground', min: 10, max: 400, step: 10, unit: ' m' },
   ]],
 ];
 

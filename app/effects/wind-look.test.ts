@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { REFERENCE_ZOOM, zoomScale } from './wind-look';
+import { STEADY_FROM, clearanceAt, paceAt } from './wind-look';
 
-describe('zoomScale', () => {
-  it('leaves the look as made at the reference zoom', () => {
-    expect(zoomScale(REFERENCE_ZOOM)).toEqual({ speed: 1, width: 1 });
+// Changed Dec 24, 2026 (Kaden: "wind speed seems to change to much when you zoom in and out ... shouldn't be super
+// noticeable at close zooms"): the streaks no longer go 1.5 times faster, and wider, with every zoom level.
+describe('paceAt', () => {
+  it('is the same at every close zoom', () => {
+    for (const z of [STEADY_FROM, 12, 14, 16, 18, 22]) expect(paceAt(z)).toBe(1);
   });
-  it('makes the streaks faster and wider the further in you zoom', () => {
-    const a = zoomScale(REFERENCE_ZOOM + 1), b = zoomScale(REFERENCE_ZOOM + 2);
-    expect(a.speed).toBeCloseTo(1.5);
-    expect(b.speed).toBeGreaterThan(a.speed);
-    expect(b.width).toBeGreaterThan(a.width);
+  it('eases down a little further out, never to a stop, with no sudden change', () => {
+    expect(paceAt(2)).toBeCloseTo(0.7);
+    for (let z = 2; z < 13; z += 0.5) {
+      const step = paceAt(z + 0.5) / paceAt(z);
+      expect(step).toBeGreaterThanOrEqual(1);
+      expect(step).toBeLessThan(1.05);
+    }
   });
-  it('slows them when zoomed out, but never to a stop, and stops growing at the top', () => {
-    expect(zoomScale(2).speed).toBe(0.6);
-    expect(zoomScale(22).speed).toBe(8);
-    expect(zoomScale(22).width).toBeLessThanOrEqual(2.2);
-    expect(zoomScale(2).width).toBe(1);
+});
+
+describe('clearanceAt', () => {
+  it('keeps the streaks low close in and clear of the ground far out', () => {
+    expect(clearanceAt(0.5)).toBe(20);
+    expect(clearanceAt(12)).toBeCloseTo(96);
+    expect(clearanceAt(5000)).toBe(400);
   });
 });
