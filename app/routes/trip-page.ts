@@ -8,12 +8,14 @@ import { inkOn } from '../../core/color/ink';
 import { compass } from '../../core/wind/wind';
 import { precipColour } from '../../core/precip/colours';
 import { cloudColour } from './cloud-colour';
+import { lightColour, LIGHT_NAME } from './light-colour';
 import { groundText } from '../../core/routes/ground';
 import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type Pace } from '../../core/routes/route';
 import { degreesOf, sampleAt, weatherThere, type AtPoint } from '../../core/routes/day';
+import type { LightAlong } from '../../core/routes/light';
 import { fallAt, stepAt } from '../../core/routes/weather';
 import { MAX_NAME, MAX_NOTE } from '../../core/routes/saved';
-import { formatClock, formatCm, formatDegrees, formatDistance, formatDuration, formatElevation, formatElevationNumber, formatMm, formatSpeed, unitLabel } from '../../core/units/format';
+import { formatClock, formatCm, formatDegrees, formatDistance, formatDuration, formatElevation, formatElevationNumber, formatMm, formatSpeed, formatUvIndex, unitLabel } from '../../core/units/format';
 import { chartLegend, dayChart, smallMountain, tempColour, windColour, type DayLook } from './day-chart';
 import { statRow } from './draw-view';
 import { button, chip, choice, field, holds, iconButton, methodButton, section, SHAPE_LABEL } from './parts';
@@ -27,6 +29,7 @@ let slid = { trip: '', left: 0 };
 
 const LOOKS: [DayLook, string, IconName][] = [
   ['temperature', 'Temperature', 'layer-temperature'], ['wind', 'Wind', 'layer-wind'], ['precipitation', 'Rain and snow', 'layer-precipitation'],
+  ['sun', 'Sun', 'layer-sun'],
   ['avalanche', 'Avalanche danger', 'layer-avalanche'], ['slope', 'Slope', 'mapPeaks'],
 ];
 
@@ -74,8 +77,17 @@ function cell(label: string, value: string, unit: string, colour: string | null)
 }
 
 /** What it is like at a sample, as the cells under the chart. */
-function cellsFor(v: TripView, look: DayLook, i: number, at: AtPoint | null, steep: readonly number[]): HTMLElement[] {
+function cellsFor(v: TripView, look: DayLook, i: number, t: Date, at: AtPoint | null, steep: readonly number[], light: LightAlong | null): HTMLElement[] {
   const slope = cell('Trail slope', `${Math.round(degreesOf(steep[i]!))}°`, '', null);
+  if (look === 'sun') {
+    const now = light?.(i, t), uv = v.uv(t, v.route.samples[i]!.e);
+    const out = [
+      ...(at ? [cell('Feels like', formatDegrees(at.feels, false), '', tempColour(at.feels))] : []),
+      ...(now ? [cell('Sun or shade', LIGHT_NAME[now], '', lightColour(now))] : []),
+      ...(uv === null ? [] : [cell('UV index', formatUvIndex(uv), '', null)]),
+    ];
+    return out.length < 3 ? [...out, slope] : out;
+  }
   if (!at) return [slope];
   const s = v.weather!.series, k = stepAt(s, new Date(v.start.getTime() + v.route.hours[i]! * HOUR)), f = fallAt(s, k, v.route.samples[i]!.e);
   const falling = Number.isFinite(f.mm) && f.mm / Math.max(1, s.stepHours) >= 0.1;
@@ -113,7 +125,8 @@ function mineParts(m: MineView, calls: PageCalls, named: (n: string) => void): H
   return section(m.state === 'done' ? 'Completed' : m.state === 'saved' ? 'Saved trip' : 'Already walked it?', '', card);
 }
 
-export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls: PageCalls): void {
+/** Draws the page; what comes back fills in the numbers under its chart again. */
+export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls: PageCalls): () => void {
   const { route: r, mine } = v;
   const total = r.hours.at(-1)!;
   const walk = { samples: r.samples, hours: r.hours, start: v.start };
@@ -145,7 +158,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   days.addEventListener('scroll', () => { slid = { trip, left: days.scrollLeft }; }, { passive: true });
 
   // Your day.
-  const looks = LOOKS.filter(([id]) => (id === 'avalanche' ? chosen?.danger : id === 'slope' || v.weather));
+  const looks = LOOKS.filter(([id]) => (id === 'avalanche' ? chosen?.danger : id === 'slope' || id === 'sun' || v.weather));
   let look = looks.some(([id]) => id === wanted) ? wanted : v.weather ? 'temperature' : 'slope';
   // What colours the mountain, in the phone's own menu (Kaden, Dec 24 2026: "a drop down menu instead of a swipe to the side").
   const menu = el('label', 'look-menu');
@@ -153,7 +166,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   const list = el('select');
   list.setAttribute('aria-label', 'Colour the mountain by');
   for (const [id, words] of looks) list.append(Object.assign(el('option', '', words), { value: id }));
-  list.addEventListener('change', () => { look = wanted = list.value as DayLook; colour(); follow(); });
+  list.addEventListener('change', () => { look = wanted = list.value as DayLook; colour(); follow(); readLight(); });
   const down = el('span', 'look-menu-down');
   down.innerHTML = icons.chevron;
   menu.append(picked, down, list);
@@ -162,13 +175,16 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   const aside = el('span', 'trip-part-aside route-readout');
   const steep = grades(r.samples, 100);
   let dot = v.dot;
+  /** Where the sun reaches; undefined while it is worked out, null when it could not be. */
+  let shade: LightAlong | null | undefined;
+  const readLight = () => { if (look === 'sun' && !shade) void calls.light().then((l) => { shade = l; if (look === 'sun') { colour(); follow(); } }); };
   const stops = el('div', 'row-card stops');
   const near = () => { const i = sampleAt(walk, new Date(v.start.getTime() + dot * HOUR)); return { i, stop: r.keys.reduce((b, k, n) => (Math.abs(r.hours[k.i]! - dot) < Math.abs(r.hours[r.keys[b]!.i]! - dot) ? n : b), 0) }; };
   const follow = () => {
     const { i, stop } = near(), s = r.samples[i]!, t = new Date(v.start.getTime() + dot * HOUR);
-    chart.draw(look, dot);
+    chart.draw(look, dot, shade ?? null);
     aside.textContent = `${formatDistance(s.d / 1000)}, ${formatElevation(s.e)}`;
-    cells.replaceChildren(...cellsFor(v, look, i, v.weather ? weatherThere(v.weather.series, s.e, t, v.weather.ground) : null, steep));
+    cells.replaceChildren(...cellsFor(v, look, i, t, v.weather ? weatherThere(v.weather.series, s.e, t, v.weather.ground) : null, steep, shade ?? null));
     cells.style.gridTemplateColumns = `repeat(${cells.childElementCount}, auto)`;
     [...stops.children].forEach((c, n) => c.setAttribute('aria-current', String(n === stop && Math.abs(r.hours[r.keys[n]!.i]! - dot) < 0.2)));
   };
@@ -178,13 +194,13 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
     picked.innerHTML = icons[icon];
     picked.append(el('span', '', words));
     list.value = look;
-    legend.replaceChildren(...chartLegend(v, look).map(([c, words]) => {
+    legend.replaceChildren(...(look === 'sun' && !shade ? [] : chartLegend(v, look)).map(([c, words]) => {
       const k = el('span', 'legend-item');
       const sw = el('i', 'swatch');
       sw.style.background = c;
       k.append(sw, words);
       return k;
-    }));
+    }), ...(look !== 'sun' ? [] : [el('span', 'legend-item', shade ? 'If the sky is clear' : shade === null ? 'Where the sun reaches could not be read. Try again with a connection.' : 'Working out where the sun reaches…')]));
   };
   colour();
   const chartCard = el('div', 'card day-card-chart');
@@ -279,6 +295,8 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
     methodButton(calls),
   );
   follow();
+  readLight();
   if (slid.trip === trip) days.scrollLeft = slid.left;
   else { const on = days.querySelector<HTMLElement>('[aria-pressed="true"]'); if (on) days.scrollLeft = on.offsetLeft - days.offsetLeft - 12; }
+  return follow;
 }

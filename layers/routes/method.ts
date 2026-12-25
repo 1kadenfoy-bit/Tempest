@@ -66,6 +66,17 @@ export const method: readonly MethodPart[] = [
     ],
   },
   {
+    title: 'Sun or shade',
+    when: 'a place about every 200 m of the route, at the time you are there',
+    equations: [R`\text{sun} \iff \alpha(t) > \max_{d}\ \arctan\dfrac{z(d) - z_{0} - \frac{0.87\,d^{2}}{2R}}{d}`],
+    terms: [
+      { symbol: R`\alpha(t)`, meaning: 'The sun’s height above the horizon at that place and time' },
+      { symbol: 'z(d)', meaning: 'The ground’s height, or a building’s, at distance d toward the sun, out to 40 km' },
+      { symbol: 'z_{0}, R', meaning: 'Your eyes’ height there, and the Earth’s radius, for its curve' },
+    ],
+    note: 'Full shade is behind a mountain or a building. Partial shade is in forest, where the map has forest. Clouds are not counted. The UV index is the Sun layer’s, for open ground at your height.',
+  },
+  {
     title: 'Check first',
     equations: [R`\text{light left} = t_{\text{last light}} - t_{\text{back}}`],
     terms: [
