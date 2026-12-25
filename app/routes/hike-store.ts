@@ -77,15 +77,15 @@ export function changeHikes(change: (b: HikeBook) => HikeBook, restoring = false
   }));
 }
 
-/** Hands a file to the phone's share sheet, or downloads it where the browser does not share this kind. False when the person closed the sheet. */
-export async function handOver(name: string, text: string): Promise<boolean> {
-  const file = new File([text], name, { type: 'application/json' });
+/** Hands a file to the phone's share sheet, or downloads it where the browser does not share this kind. Null when the person closed the sheet. */
+export async function handOver(name: string, body: BlobPart, type: string): Promise<'shared' | 'downloaded' | null> {
+  const file = new File([body], name, { type });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
-      return true;
+      return 'shared';
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return false;
+      if (e instanceof DOMException && e.name === 'AbortError') return null;
       // Chrome refuses some kinds of file only when asked to share them: download it instead.
     }
   }
@@ -95,5 +95,5 @@ export async function handOver(name: string, text: string): Promise<boolean> {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return true;
+  return 'downloaded';
 }

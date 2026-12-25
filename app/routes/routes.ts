@@ -33,6 +33,7 @@ import { drawDrawing } from './draw-view';
 import { hikePins, type PinHike } from './find-map';
 import { drawFind } from './find-view';
 import { openFilters, rangeText, SLIDERS, type FilterWindow } from './filter-window';
+import { courseFile, courseFileName } from '../../core/routes/garmin';
 import { changeHikes, handOver, loadHikes, Unreadable } from './hike-store';
 import { fineHeights } from './ground';
 import { routeMap } from './map-line';
@@ -204,6 +205,8 @@ export function setupRoutes(opts: {
   /** Hikes in the file that could not be read. */
   let skipped = 0;
   let bookState: 'no' | 'reading' | 'ready' | 'failed' = 'no';
+  /** What came of the last file for Garmin, on the trip page. */
+  let garminSaid = '';
   const my = { busy: false, message: '', removed: null as SavedHike | null, problem: '' };
   const numbers = new Map<string, { at: number; n: ReturnType<typeof hikeNumbers> }>();
 
@@ -508,7 +511,7 @@ export function setupRoutes(opts: {
         avalanche: day.danger && rating ? { rating: `${day.danger.words} avalanche danger`, note: rating.note(hi.e), colour: day.danger.colour } : null,
         alerts: opts.alerts(),
       }),
-      points: shownPoints(), shapes: shapesFor(r.base), shapeNote, mine: mineView(r),
+      points: shownPoints(), shapes: shapesFor(r.base), shapeNote, mine: mineView(r), garmin: garminSaid,
     };
   }
 
@@ -728,6 +731,7 @@ export function setupRoutes(opts: {
     field: (id, value) => void changeField(id, value),
     method: (o) => void openMethod(o, HOW),
     edit: () => startEditing(),
+    garmin: () => { if (route) void toGarmin(route); },
     drawFollow: (on) => { draw.follow = on; redraw(); },
     drawUndo: () => { const last = draw.past.pop(); if (last) { draw.note = ''; useStops(last); } },
     drawRemove: () => { if (draw.picked !== null) changeStops(removed(draw.stops, draw.picked, joinPoints)); },
@@ -881,6 +885,7 @@ export function setupRoutes(opts: {
   /** The page turned to a route: its line, its place on the screen, and the pin at its high point. */
   function openRoute(r: Route, look: boolean) {
     route = r;
+    garminSaid = '';
     mode = 'route';
     showLine(r);
     nameOnPage(r);
@@ -911,6 +916,22 @@ export function setupRoutes(opts: {
     if (!h.ground) void refine(r);
   }
 
+  /** The route as a course file for Garmin Connect. The file is made at once: the share sheet opens only straight from a tap. */
+  async function toGarmin(r: Route) {
+    let said: string;
+    try {
+      const file = courseFile({ ...r, name: mineView(r).name }, r.totals, new Date());
+      const how = await handOver(courseFileName(mineView(r).name), file, 'application/vnd.ant.fit');
+      said = how === 'downloaded' ? 'The file is in your downloads. Open it with Garmin Connect, or import it at connect.garmin.com.' : '';
+    } catch (e) {
+      console.warn('no course file', e);
+      said = 'The file for Garmin could not be made. Try again.';
+    }
+    if (route !== r) return;
+    garminSaid = said;
+    if (mode === 'route' && !typing()) redraw();
+  }
+
   async function makeBackup() {
     my.message = '';
     my.removed = null;
@@ -918,7 +939,7 @@ export function setupRoutes(opts: {
     redraw();
     try {
       ({ book } = await loadHikes());
-      if (await handOver(`tempest-hikes-${formatIsoDay(new Date())}.json`, bookText(book))) {
+      if (await handOver(`tempest-hikes-${formatIsoDay(new Date())}.json`, bookText(book), 'application/json')) {
         await keep((b) => ({ ...b, backedUpAt: Date.now(), changes: 0 }));
         my.message = 'Backup made. Keep the file somewhere other than this phone.';
       }

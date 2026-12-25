@@ -244,6 +244,15 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   }
   go.append(button('route-action route-action-accent', 'See it on the map', () => calls.seeOnMap()));
 
+  // To the watch (Kaden, Dec 25 2026: "There should be a button to export it to my garmin").
+  const watch = el('div', 'card');
+  const send = button('route-action', 'Send to Garmin', () => calls.garmin());
+  const sent = el('p', 'route-note', v.garmin || 'Pick Connect in the list, save the course, then choose Send to Device. If Connect is not in the list, save the file to Files and share it from there.');
+  sent.setAttribute('role', 'status');
+  const sends = el('div', 'route-actions');
+  sends.append(send);
+  watch.append(sends, sent);
+
   // The route itself: its shape, which way round, its points, where its heights come from.
   const routeCard = el('div', 'card');
   if (v.shapes.length) routeCard.append(choice('route-shapes', 'Trip', v.shapes.map((s) => [s, SHAPE_LABEL[s]] as const), r.shape, (s) => calls.shape(s)));
@@ -274,6 +283,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
     ...(v.checks.length ? [section('Check first', '', checks)] : []),
     section('Stops', v.weather ? `Feels like, wind ${unitLabel('speed')}` : '', stops),
     go,
+    watch,
     section('The route', '', routeCard),
     mineParts(mine, calls, (n) => { name.textContent = n; }),
     methodButton(calls),
