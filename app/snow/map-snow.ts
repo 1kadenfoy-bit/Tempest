@@ -16,7 +16,7 @@ import { failureReason } from '../data/kept-fetch';
 import { elevationMosaic } from '../map/elevation';
 import { heightsOn } from '../weather/snow-depth';
 import { snowStart } from './start';
-import type { SnowAnswer, SnowAsk } from './snow-worker';
+import { runSnowMap } from './worker';
 
 type Box = readonly [number, number, number, number];
 
@@ -67,22 +67,6 @@ async function weatherAt(w: Weather, spots: { lat: number; lon: number }[]): Pro
   return spots.map((p) => places.get(keyOf(p))!);
 }
 
-let worker: Worker | null = null;
-let asked = 0;
-const waiting = new Map<number, { done: (m: SnowMap) => void; failed: (e: Error) => void }>();
-function run(job: SnowMapJob): Promise<SnowMap> {
-  if (!worker) {
-    worker = new Worker(new URL('./snow-worker.ts', import.meta.url), { type: 'module', name: 'snow' });
-    worker.onmessage = (e: MessageEvent<SnowAnswer>) => {
-      const w = waiting.get(e.data.id);
-      waiting.delete(e.data.id);
-      if (e.data.map) w?.done(e.data.map); else w?.failed(new Error(e.data.error ?? 'no snow worked out'));
-    };
-  }
-  const id = ++asked;
-  return new Promise((done, failed) => { waiting.set(id, { done, failed }); worker!.postMessage({ id, job } satisfies SnowAsk); });
-}
-
 export interface MapSnow { map: SnowMap; /** Whether the weather is the pin's alone. */ pinOnly: boolean }
 
 /** The snow over a box through the hours of the weather; null where there is no weather for it. */
@@ -120,5 +104,5 @@ export async function mapSnow(box: Box, zoom: number, weather: Weather | null, p
   const job: SnowMapJob = series
     ? { ...squares, lats, lons, series, sky: series.map((s) => ({ times: s.times, shortwave: s.values.shortwave_radiation ?? [] })), ground: spots.map((p) => smooth(p.lat, p.lon)) }
     : { ...squares, lats: [nearPin!.series.lat], lons: [nearPin!.series.lon], series: [nearPin!.series], sky: [nearPin!.sky], ground: [nearPin!.ground] };
-  return { map: await run(job), pinOnly: !series };
+  return { map: await runSnowMap(job), pinOnly: !series };
 }
