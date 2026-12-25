@@ -16,7 +16,7 @@ const lose = (page: Page) => page.evaluate(() => {
   setTimeout(() => lost.restoreContext(), 300);
 }).catch(() => undefined); // the page may be on its way already
 const sameWindow = (page: Page) => page.evaluate(() => (window as unknown as W).first === true).catch(() => true);
-const WEATHER = ['precip-grid', 'temperature-grid', 'wind-grid', 'clouds'];
+const WEATHER = ['precip-grid', 'temperature-grid', 'wind-grid', 'clouds', 'radar-pictures'];
 const drawn = (page: Page) => page.evaluate((ids) => ids.filter((id) => (window as unknown as W).tempestMap?.getLayer(id)), WEATHER).catch(() => []);
 
 test('the weather comes back by itself, with the place and the time', async ({ page }) => {
