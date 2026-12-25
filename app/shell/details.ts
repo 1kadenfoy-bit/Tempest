@@ -13,7 +13,7 @@ import { formatRunAge, runTooOld } from '../../core/time/run-age';
 import { formatDistance } from '../../core/units/format';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { renderCard } from './cards';
-import { wireSum } from './sum-picker';
+import { wirePicker, wireSum } from './sum-picker';
 import { swapParts } from './dom';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
@@ -51,6 +51,8 @@ function renderDetailsUntimed() {
     }
     // The feels-like model picker and what the activity row means (Kaden, Dec 20 2026).
     if (c.kind === 'sum') wireSum(el, c, S.active);
+    // The direction of the clouds' side view (Kaden, Dec 25 2026).
+    if (c.kind === 'cloud-side') wirePicker(el, c.picker, S.active);
     // Charts along time drag time like the main chart (Kaden, Dec 15 2026).
     if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el, undefined, c.kind === 'sky' ? () => c.hours : undefined);
     nodes.push(el);

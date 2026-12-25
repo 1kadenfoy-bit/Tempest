@@ -4,16 +4,17 @@
 // stretch coloured inside by the layer's value there, its number over the
 // ridge. One renderer for every layer. It scrolls sideways on its own; time
 // does not move. A route left from its middle (the pin) opens there, with
-// distances counted out both ways.
+// distances counted out both ways. Clouds stand over the ground at their real
+// heights, on the side view's own scale (Kaden, Dec 25 2026).
 import type { Card } from '../../layers/contract';
 import { barsFor } from '../../core/time/bins';
 import { formatCursorTime, formatDistance, formatElevation } from '../../core/units/format';
 import { drawArrow } from './bars';
-import { GROUND, RIDGE, SKY, words } from './cards-clouds';
-import { canvasFont, css, el, fitCanvas } from './dom';
+import { at, cloudName, GROUND, heightMarks, paintSky, RIDGE, riseOf, SIDE_HEIGHT, SKY, words } from './cards-clouds';
+import { canvasBox, canvasFont, css, el, fitCanvas } from './dom';
 
 /** The picture's height, then the axis under it and the row of cells some layers add (px). */
-const PICTURE = 190, AXIS = 38, ROW = 22;
+const GROUND_PICTURE = 190, AXIS = 38, ROW = 22;
 /** The lowest ground stands this high in the picture, so a valley still has room for its colour. */
 const FOOT = 30;
 /** A stretch the forecast has, with nothing to colour (dry, no sun). */
@@ -26,6 +27,8 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   const card = el('div', 'card along-route');
   const head = el('div', 'card-head');
   const { chart: ch, route: r } = c;
+  const sky = ch.sky;
+  const PICTURE = sky ? SIDE_HEIGHT : GROUND_PICTURE;
   head.append(el('span', 'card-title', 'Along the route'), el('span', 'along-value', ch.value));
   const leave = r.points[r.startAt ?? 0]!;
   card.append(head, el('div', 'along-sub', `${r.fallback ? 'Nearest peak, pin, valley' : r.name} · from ${formatCursorTime(leave.t)}`));
@@ -34,12 +37,20 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', `Along the route: ${ch.value}`);
   scroller.append(canvas);
-  card.append(scroller);
+  const frame = el('div', 'along-frame');
+  frame.append(scroller);
+  // The heights stay at the right edge while the picture scrolls under them.
+  if (sky) {
+    const marks = canvasBox('along-marks', PICTURE, (ctx, w, h) => heightMarks(ctx, w, h, sky.top));
+    marks.setAttribute('aria-hidden', 'true');
+    frame.append(marks);
+  }
+  card.append(frame);
 
   const total = r.points.at(-1)!.d || 1;
   const low = Math.min(...r.points.map((p) => p.e)), high = Math.max(...r.points.map((p) => p.e));
   const over = 34 + (ch.bars.some((b) => b.arrow !== undefined) ? 18 : 0) + (ch.spans ? 16 : 0);
-  const y = (e: number) => PICTURE - FOOT - ((e - low) / Math.max(1, high - low)) * (PICTURE - FOOT - over);
+  const y = (e: number) => sky ? PICTURE * (1 - riseOf(Math.max(0, e), sky.top)) : PICTURE - FOOT - ((e - low) / Math.max(1, high - low)) * (PICTURE - FOOT - over);
   const key = `${r.name}|${leave.lng.toFixed(4)},${leave.lat.toFixed(4)}`;
   let scale = 0;
   const paint = () => {
@@ -62,11 +73,22 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     ctx.beginPath();
     ctx.roundRect(0, 0, W, PICTURE, 12);
     ctx.clip();
-    const sky = ctx.createLinearGradient(0, 0, 0, PICTURE);
-    sky.addColorStop(0, SKY[0]);
-    sky.addColorStop(1, SKY[1]);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, PICTURE);
+    if (sky) {
+      const cols = sky.columns;
+      paintSky(ctx, W, PICTURE, sky.top, 22, (f, z) => {
+        const d = (f * W) / pxPerM;
+        let k = 0;
+        while (k + 1 < cols.length && cols[k + 1]!.d <= d) k++;
+        const a = cols[k]!, b = cols[k + 1] ?? a, p = b === a ? 0 : Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d)));
+        return (a.cover ? at(a.cover, z / sky.top) * (1 - p) : 0) + (b.cover ? at(b.cover, z / sky.top) * p : 0);
+      });
+    } else {
+      const plain = ctx.createLinearGradient(0, 0, 0, PICTURE);
+      plain.addColorStop(0, SKY[0]);
+      plain.addColorStop(1, SKY[1]);
+      ctx.fillStyle = plain;
+      ctx.fillRect(0, 0, W, PICTURE);
+    }
     const ridge = new Path2D(), ground = new Path2D();
     ground.moveTo(0, PICTURE);
     ground.lineTo(0, y(r.points[0]!.e));
@@ -81,7 +103,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     const tops = ch.bars.map((b) => Math.min(...r.points.filter((p) => p.d >= b.from && p.d <= b.to).map((p) => y(p.e)), PICTURE - FOOT));
     ctx.save();
     ctx.clip(ground);
-    ch.bars.forEach((b, k) => {
+    if (!sky) ch.bars.forEach((b, k) => {
       const slot = x(b.to) - x(b.from), gap = Math.min(3, slot * 0.18);
       ctx.fillStyle = b.color ?? NOTHING;
       ctx.fillRect(x(b.from) + gap / 2, tops[k]!, slot - gap, PICTURE - tops[k]!);
@@ -96,6 +118,22 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
     ctx.stroke(ridge);
+    if (sky) {
+      // The ground where the walker is in cloud.
+      ctx.save();
+      ctx.beginPath();
+      for (const b of ch.bars) if (b.color) ctx.rect(x(b.from), 0, x(b.to) - x(b.from), PICTURE);
+      ctx.clip();
+      ctx.strokeStyle = ch.bars.find((b) => b.color)?.color ?? RIDGE;
+      ctx.lineWidth = 4;
+      ctx.stroke(ridge);
+      ctx.restore();
+      for (const l of sky.labels) cloudName(ctx, l.name, l.note, x(l.d), y(l.height), W, PICTURE);
+      // Hours the forecast does not reach are said, not left looking clear.
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      sky.columns.forEach((q, k) => { if (!q.cover && (k === 0 || sky.columns[k - 1]!.cover)) words(ctx, 'No forecast', x(ch.bars[k]!.from) + 8, 14); });
+    }
 
     // The numbers over the ridge, and where the wind blows.
     ch.bars.forEach((b, k) => {

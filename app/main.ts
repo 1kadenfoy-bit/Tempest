@@ -80,6 +80,7 @@ import { setupSun } from './sun/sun';
 import { sunState, uvAtHeight } from '../core/sun/state';
 import { setupClouds } from './clouds/clouds';
 import { clouds } from '../layers/clouds';
+import { isSide } from '../core/clouds/slice';
 import { keepAppCopy } from './offline/app-copy';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
@@ -205,6 +206,7 @@ S.clouds = setupClouds(S.map, {
   run: (m) => runFor(m as ModelId, true),
   mapTime,
   theme: () => mapTheme(),
+  side: () => { const v = settingsFor(clouds).side; return isSide(v) ? v : 'ew'; },
   waiting: (text) => {
     if (text) { cloudsSaid = text; S.scrubber.setStatus(text); } else if (cloudsSaid && S.scrubber.status === cloudsSaid) S.scrubber.setStatus('');
   },
@@ -533,7 +535,7 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (layer.id === 'avalanche') { syncAtesThumb(); renderLegend(); }
   if (layer.id === airQuality.id) { S.air.changed(); renderLegend(); }
   if (layer === sun) S.sun.changed();
-  if (layer === clouds) syncCloudsThumb();
+  if (layer === clouds) { syncCloudsThumb(); S.clouds.sideChanged(); }
   if (key === 'feels') void loadPinSky();
 }
 

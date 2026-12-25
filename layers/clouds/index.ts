@@ -4,12 +4,13 @@
 // template's slots from what the app holds (core/clouds/state); never sees a
 // provider. The map's drawing is render/effects/cloud-volume-layer.ts.
 import { CLOUD_COLORS, coverAtHeight, decksOf, FORM, skyWord, split, type Deck } from '../../core/clouds/clouds';
+import { isSide, type Side } from '../../core/clouds/slice';
 import { cloudState, hoursInCloud, pinSkies, skyIndexAt, type PinSky } from '../../core/clouds/state';
-import { stretches } from '../../core/routes/along';
+import { ALONG_BIN_M, stretches } from '../../core/routes/along';
 import type { RouteInUse } from '../../core/routes/weather';
 import { timeBins } from '../../core/time/bins';
 import { formatDistance, formatElevation, formatElevationNumber, formatPercent, formatTimeRange } from '../../core/units/format';
-import type { AlongChart, Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
+import type { AlongChart, Bars, Card, DetailContext, Fact, Hero, LayerSlots, Picker, Readout, Setting, WindowSummary } from '../contract';
 import { method, sources } from './method';
 
 export const id = 'clouds';
@@ -17,7 +18,25 @@ export const id = 'clouds';
 export const SETTINGS: Setting[] = [
   // Kaden, Dec 22 2026: under heavy cloud the ground must still be readable. The same switch as the button beside the map.
   { key: 'through', title: 'See through the clouds', kind: 'toggle', default: false },
+  // Kaden, Dec 25 2026: "select a direction like E to W or N to S or NE to SW". The same choice as the button on the Side view.
+  { key: 'side', title: 'Side view direction', kind: 'segmented', options: [{ value: 'ew', label: 'E–W' }, { value: 'ns', label: 'N–S' }, { value: 'nesw', label: 'NE–SW' }, { value: 'nwse', label: 'NW–SE' }], default: 'ew' },
 ];
+
+/** Each direction's name, and its two ends as the picture runs. */
+const SIDE_NAMES: Record<Side, { label: string; left: string; right: string; looking: string }> = {
+  ew: { label: 'East–west', left: 'West', right: 'East', looking: 'north' },
+  ns: { label: 'North–south', left: 'North', right: 'South', looking: 'east' },
+  nesw: { label: 'Northeast–southwest', left: 'Southwest', right: 'Northeast', looking: 'northwest' },
+  nwse: { label: 'Northwest–southeast', left: 'Northwest', right: 'Southeast', looking: 'northeast' },
+};
+const sidePicker = (v: unknown): Picker => {
+  const side = isSide(v) ? v : 'ew';
+  return {
+    key: 'side', title: 'Side view direction', value: side, label: SIDE_NAMES[side].label,
+    options: (Object.keys(SIDE_NAMES) as Side[]).map((k) => ({ value: k, label: SIDE_NAMES[k].label, note: `${SIDE_NAMES[k].left} on the left · looking ${SIDE_NAMES[k].looking}` })),
+    note: 'The picture is cut through the pin in this direction.',
+  };
+};
 
 /** Heights are said to the nearest 100 m: the base is not known better than that. */
 const round = (z: number) => Math.round(z / 100) * 100;
@@ -162,12 +181,13 @@ function details(ctx: DetailContext): Card[] {
   const steps = s.air.times.flatMap((time, i) => (time.getTime() >= from && time.getTime() <= to ? [{ time, hours: s.air!.stepHours[i]!, cover: sampled(s.air!.columns[i]!) }] : []));
   if (steps.length) cards.push({ kind: 'cloud-heights', title: 'Cloud heights', start: ctx.start, end: ctx.end, cursor: ctx.cursor, top: PICTURE_TOP, steps, pin });
   if (s.slice && sky) {
-    const { columns, ground, halfKm } = s.slice;
+    const { side, columns, ground, halfKm } = s.slice;
     const over = (i: number) => (ground ? Math.max(0, ground[Math.round((i / Math.max(1, columns.length - 1)) * (ground.length - 1))]!) : 0);
     const far = formatDistance(halfKm, undefined, true);
     cards.push({
       kind: 'cloud-side', title: 'Side view', top: PICTURE_TOP, columns: columns.map(sampled), ground, pin,
-      labels: sliceLabels(columns.map((c, i) => decksOf(c, over(i)))), ends: [`West, ${far}`, 'through the pin', `East, ${far}`],
+      labels: sliceLabels(columns.map((c, i) => decksOf(c, over(i)))), ends: [`${SIDE_NAMES[side].left}, ${far}`, 'through the pin', `${SIDE_NAMES[side].right}, ${far}`],
+      direction: `from ${SIDE_NAMES[side].left.toLowerCase()} to ${SIDE_NAMES[side].right.toLowerCase()}`, picker: sidePicker(ctx.settings.side),
     });
   }
   if (!sky) cards.push({ kind: 'status', icon: 'info', text: 'No clouds are forecast for this hour: it is outside the model’s hours' });
@@ -190,28 +210,43 @@ function footer(): string[] {
   return [...(s.source ? [`Clouds from ${s.source.label}’s humidity by height · ${s.source.gridKm} km`] : []), 'Single clouds’ outlines are a pattern, not a forecast'];
 }
 
-/** Along the route: the lowest cloud above the walker, and where the walker is inside it. */
+/** Names along the route are given afresh every this many stretches: about what the card shows at once. */
+const NAMED_EVERY = 12;
+
+/**
+ * Along the route, drawn like the side view (Kaden, Dec 25 2026): the clouds over the ground the route crosses,
+ * each stretch at the hour the walker is there, and the stretches where the walker is inside a cloud.
+ */
 function along(route: RouteInUse): AlongChart | null {
   const s = cloudState();
   if (!s.air) return null;
-  const skyAt = (p: RouteInUse['points'][number]) => {
-    const i = skyIndexAt(pinSkies(), p.t);
-    return i < 0 ? null : decksOf(s.air!.columns[i]!, p.e);
-  };
+  const { air } = s, skies = pinSkies();
+  const indexAt = (p: RouteInUse['points'][number]) => skyIndexAt(skies, p.t);
+  const covers = new Map<number, number[]>();
+  const coverOf = (i: number) => { let c = covers.get(i); if (!c) covers.set(i, c = sampled(air.columns[i]!)); return c; };
   let inside = 0, n = 0;
-  const bars = stretches(route).map((x) => {
-    const all = x.points.map(skyAt).filter((d): d is Deck[] => d !== null);
-    const within = all.filter((d, k) => d[0] && d[0].base <= x.points[k]!.e + 1 && d[0].cover >= 0.5).length;
+  const parts = stretches(route).map((x) => {
+    const all = x.points.flatMap((p) => { const i = indexAt(p); return i < 0 ? [] : [{ p, decks: decksOf(air.columns[i]!, p.e) }]; });
+    const within = all.filter(({ p, decks: [d] }) => d && d.base <= p.e + 1 && d.cover >= 0.5).length;
     inside += within; n += all.length;
-    const cover = all.length ? Math.max(...all.map((d) => 1 - d.reduce((c, y) => c * (1 - y.cover), 1))) : NaN;
-    const color = within * 2 > all.length ? CLOUD_COLORS.inCloud : cover >= 0.05 ? CLOUD_COLORS.mid : undefined;
-    return { from: x.from, to: x.to, label: Number.isFinite(cover) ? String(Math.round(cover * 100)) : '', color };
+    const middle = x.points[Math.floor(x.points.length / 2)]!, i = indexAt(middle);
+    return { from: x.from, to: x.to, i, decks: i < 0 ? [] : decksOf(air.columns[i]!, middle.e), color: within * 2 > all.length ? CLOUD_COLORS.inCloud : undefined };
   });
   if (!n) return null;
+  const labels: NonNullable<AlongChart['sky']>['labels'] = [];
+  for (let k = 0; k < parts.length; k += NAMED_EVERY) {
+    const some = parts.slice(k, k + NAMED_EVERY), from = some[0]!.from, to = some.at(-1)!.to;
+    for (const { at, ...l } of sliceLabels(some.map((x) => x.decks))) {
+      const d = from + at * (to - from);
+      // A cloud that runs on from the stretches before is not named again beside its last name.
+      if (!labels.some((o) => o.name === l.name && d - o.d < (NAMED_EVERY / 2) * ALONG_BIN_M)) labels.push({ ...l, d });
+    }
+  }
   return {
     value: inside ? `In cloud for ${formatPercent((inside / n) * 100)} of the route` : 'Below or between the clouds',
-    bars,
-    caption: '% of the sky covered when you are there · yellow = you are in cloud',
+    bars: parts.map(({ from, to, color }) => ({ from, to, label: '', color })),
+    sky: { top: PICTURE_TOP, columns: parts.map((x) => ({ d: (x.from + x.to) / 2, cover: x.i < 0 ? null : coverOf(x.i) })), labels },
+    caption: 'The clouds forecast at the pin, for the hour you are at each place · yellow ground = you are in cloud',
   };
 }
 

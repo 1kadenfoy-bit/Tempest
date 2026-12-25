@@ -175,6 +175,18 @@ export interface AlongChart {
   spans?: { from: number; to: number; label: string }[] | undefined;
   /** A row of coloured cells under the axis (avalanche: the ATES rating), by distance; none where nothing is published. */
   row?: { label: string; cells: { from: number; to: number; color: string; name: string }[] } | undefined;
+  /**
+   * The sky over the route, for a layer whose values are at a height (Kaden,
+   * Dec 25 2026: clouds along the route drawn like their side view). `columns`
+   * are as in the cloud-side card, each at its distance; null where there is
+   * no forecast. The heights then use the side view's own scale, and a
+   * stretch's colour is drawn along the ridge.
+   */
+  sky?: {
+    top: number;
+    columns: { d: number; cover: number[] | null }[];
+    labels: { d: number; height: number; name: string; note: string }[];
+  } | undefined;
   caption: string;
 }
 
@@ -313,6 +325,9 @@ export interface Stat { label: string; value: string; unit?: string | undefined;
 /** The elevation bands, as the shell gives them (approximate until agreed). */
 export interface BandsInfo { valleyTop: number; alpineBottom: number; approximate: boolean; region: string }
 
+/** A button beside a card's title that opens a menu; picking sets the layer's setting `key`. */
+export interface Picker { key: string; title: string; value: string; label: string; options: { value: string; label: string; note: string }[]; note: string }
+
 export type Card =
   | { kind: 'headline'; value: string; sentence: string }
   | { kind: 'stats'; title: string; meta?: string | undefined; stats: Stat[]; note?: string | undefined }
@@ -354,7 +369,7 @@ export type Card =
        * A button beside the title that picks how the value is worked out (Kaden, Dec 20 2026:
        * the feels-like model). Picking sets the layer's setting `key`.
        */
-      picker?: { key: string; title: string; value: string; label: string; options: { value: string; label: string; note: string }[]; note: string } | undefined;
+      picker?: Picker | undefined;
       /** A row of boxes under the sum (Standing / Walking / Active), with a line under it and a button that explains. */
       activity?: {
         cells: { label: string; value: string; unit: string; note: string }[];
@@ -452,14 +467,17 @@ export type Card =
     }
   | {
       /**
-       * The clouds along a line through the pin, west to east, over the real
-       * ground (Kaden, Dec 22 2026): `columns` as in cloud-heights, spread
-       * evenly from one end to the other.
+       * The clouds along a line through the pin over the real ground (Kaden,
+       * Dec 22 2026), in the direction the picker gives (Dec 25): `columns` as
+       * in cloud-heights, spread evenly from one end to the other.
        */
       kind: 'cloud-side'; title: string;
       top: number; columns: number[][]; ground: number[] | null; pin: number | null;
       labels: { at: number; height: number; name: string; note: string }[];
-      ends: [west: string, middle: string, east: string];
+      ends: [left: string, middle: string, right: string];
+      /** The line in words, for screen readers ("from west to east"). */
+      direction: string;
+      picker: Picker;
     }
   | {
       /** Each cloud over the pin now, highest first: its likely kind, heights, share of the sky and thickness. */
