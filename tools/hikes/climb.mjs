@@ -14,13 +14,13 @@ const px = (lng) => ((lng + 180) / 360) * N * SIZE;
 const py = (lat) => { const r = lat * Math.PI / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * N * SIZE; };
 
 /** Fetches map pieces, a few dozen to a curl, two at a time: a polite pace for a free server. Missing ones are kept as empty files. */
-async function fetchAll(keys, dir, log) {
+export async function fetchAll(keys, dir, log) {
   mkdirSync(dir, { recursive: true });
   const want = keys.filter((k) => !existsSync(`${dir}/${k}.webp`));
   log(`${keys.length} terrain pieces, ${want.length} to fetch`);
   const lots = []; for (let i = 0; i < want.length; i += 60) lots.push(want.slice(i, i + 60));
   let done = 0;
-  await Promise.all([0, 1, 2].map(async () => {
+  await Promise.all([0, 1].map(async () => {
     for (let lot; (lot = lots.pop());) {
       const args = ['-sS', '--retry', '3', '--retry-all-errors', '-m', '240', '-Z', '--parallel-max', '6', '-w', '%{http_code} %{filename_effective}\\n'];
       for (const k of lot) args.push('-o', `${dir}/${k}.part`, `https://tiles.mapterhorn.com/${k.replaceAll('_', '/')}.webp`);

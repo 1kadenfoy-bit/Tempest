@@ -35,7 +35,7 @@ export class Near {
 }
 
 const centre = (S, nodes) => { let a = 0, b = 0; for (const n of nodes) { a += S.lat[n]; b += S.lon[n]; } return [Math.round(a / nodes.length), Math.round(b / nodes.length)]; };
-export const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+export const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’`]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 /** A name's own words, without those every trail has: "Garibaldi Lake Trail" and "Garibaldi Lake" are one. */
 export const core = (s) => fold(s).replace(/\b(the|trail|trails|hike|route|hiking|path|loop|sentier|du|de|des|la|le|les|mount|mt|mont|lac|lake|to|summit)\b/g, ' ').replace(/\s+/g, ' ').trim() || fold(s);
 
@@ -274,8 +274,12 @@ export function makeHikes(S, official = [], log = () => {}) {
     if (road / m > 0.4) return;
     // Mostly along logging roads and farm tracks: a drive, not a hike.
     if (trail / m < (h.kind === 'peak' ? 0.15 : 0.35) && !h.official && !(m < 2000 && SHORT[h.kind])) return;
+    // A pond down a nameless path off some road: nobody calls that a hike. From a trailhead or a car park they do.
+    const via = viaOf(es);
+    if (!via.length && h.source === 'place' && (trail / m < 0.6 || h.start.kind === 'road' && (trail / m < 0.9 || !['waterfall', 'viewpoint', 'peak'].includes(h.kind)))) return;
     if (NOT_ON_FOOT.test(h.name) && !h.official) return;
-    hikes.push({ ...h, m, trailShare: trail / m, roadShare: road / m, sac, faint: faint / m > 0.2, rough: !!h.start.rough, noDogs, paved: paved / m, via: viaOf(es) });
+    hikes.push({ ...h, m, trailShare: trail / m, roadShare: road / m, sac, faint: faint / m > 0.2, rough: !!h.start.rough, noDogs, paved: paved / m, via });
+    return true;
   };
 
   // 6. A hike to each place: from the best start, and from up to two others that go up another way.
@@ -304,8 +308,8 @@ export function makeHikes(S, official = [], log = () => {}) {
       if (s.kind === 'lift' ? taken.some((t) => m > 0.8 * t.m) : taken.some((t) => { let same = 0; for (const e of es) if (t.set.has(e)) same += g.len[e]; return same > 0.4 * Math.min(m, t.m); })) continue;
       // Another car park on the same road end is not another hike.
       if (s.kind !== 'lift' && taken.some((t) => t.s.kind !== 'lift' && gap(lat[t.s.node], lon[t.s.node], lat[s.node], lon[s.node]) < 600)) continue;
+      if (!add({ name: goalOf.name, kind: goalOf.kind, shape: 'out-and-back', start: s, p, edges: es, goal: goalOf, source: 'place' })) continue;
       taken.push({ set, m, s });
-      add({ name: goalOf.name, kind: goalOf.kind, shape: 'out-and-back', start: s, p, edges: es, goal: goalOf, source: 'place' });
       if (s.kind === 'lift') break;
       fromRoad++;
     }
@@ -420,10 +424,11 @@ export function makeHikes(S, official = [], log = () => {}) {
     const m = lengthOf(g, es);
     if (m < (grp.official ? 250 : 600)) return;
     const end = endOf(g, near.p, es);
-    // Where it ends must be somewhere: another start, a place, or the end of all trails there. A trail that only joins two others is part of longer hikes.
+    // Where it ends must be somewhere: another start, a place, or the end of all trails there. A trail that only joins two others is part of longer hikes,
+    // unless it sets out from a real start and goes some way.
     const place = goalNear.get(end);
     const dead = g.first[end + 1] - g.first[end] === 1;
-    if (!grp.route && !back && !place && !dead) return;
+    if (!grp.route && !back && !place && !dead && !(near.c < 150 && m > 1500)) return;
     add({ name: grp.name, kind: place?.kind ?? 'trail', shape: back ? 'one-way' : 'out-and-back', start: near.s, p: near.p, edges: es, goal: place, end: back?.s, source: grp.route ? 'route' : 'trail', relation: grp.tags, official: grp.official });
   }
   // A start without a name goes by the named car park beside it, or by its road.

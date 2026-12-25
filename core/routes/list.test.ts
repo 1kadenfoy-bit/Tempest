@@ -52,6 +52,7 @@ describe('city streets', () => {
   // Kaden, Dec 24 2026: "cities need to be improved". Find offered Dunsmuir Street as a hike.
   it('are not offered as hikes, unless a place is at the end', () => {
     expect(isStreet({ name: 'Dunsmuir Street', kind: 'trail' })).toBe(true);
+    expect(isStreet({ name: 'Boulevard Guillaume-Couture', kind: 'trail' })).toBe(true);
     expect(isStreet({ name: 'Seaside Greenway', kind: 'trail' })).toBe(false);
     expect(isStreet({ name: 'Marine Drive', kind: 'beach' })).toBe(false);
   });

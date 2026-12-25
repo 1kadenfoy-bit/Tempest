@@ -101,7 +101,7 @@ export function squaresIn(view: readonly [number, number, number, number]): stri
 }
 
 /** Words to compare names by: lower case, accents and punctuation left out. */
-export const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 export interface FoundName { id: number; name: string; from: string; kind: HikeKind; /** The whole trip, metres. */ trip: number; where: string }
 
@@ -113,7 +113,7 @@ export function namesOf(file: NamesFile, index: HikeIndex): { hike: FoundName; n
     if (square === undefined) return [];
     return rows.map(([names, from, kind, trip, where], i) => {
       const all = names.split('|'), place = file.words[where] ?? '';
-      return { hike: { id: square * IN_SQUARE + i, name: all[0]!, from: from || '', kind, trip: trip * 100, where: place }, names: all.map(fold), words: ` ${fold([...all, from || '', place].join(' '))}`, at: [x! + 0.5, y! + 0.5] as LngLat };
+      return { hike: { id: square * IN_SQUARE + i, name: all[0]!, from: from || '', kind, trip: trip * 100, where: place }, names: all.map((n) => fold(n).replace(/^the /, '')), words: ` ${fold([...all, from || '', place].join(' '))}`, at: [x! + 0.5, y! + 0.5] as LngLat };
     });
   });
 }
@@ -131,7 +131,7 @@ export function findNames(all: ReturnType<typeof namesOf>, query: string, near: 
   const words = (own.length ? own : typed).map((w) => ` ${w}`);
   return all.filter((x) => words.every((w) => x.words.includes(w)))
     .map((x) => {
-      const fit = x.names[0] === q || x.names[0] === own.join(' ') ? 0 : x.names.includes(q) ? 1 : x.names.some((n) => n.startsWith(q)) ? 2 : words.every((w) => ` ${x.names.join(' ')}`.includes(w)) ? 3 : 4;
+      const fit = x.names[0] === q.replace(/^the /, '') || x.names[0] === own.join(' ') ? 0 : x.names.includes(q) ? 1 : x.names.some((n) => n.startsWith(q)) ? 2 : words.every((w) => ` ${x.names.join(' ')}`.includes(w)) ? 3 : 4;
       return { x, fit, d: metres(x.at, near) };
     })
     .sort((a, b) => a.fit - b.fit || a.d - b.d)

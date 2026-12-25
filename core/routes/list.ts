@@ -40,7 +40,7 @@ export const ACTIVITIES: [ActivityFilter, string][] = [['any', 'Anywhere'], ['pe
  * City streets with a walking or cycling lane are in the map's data as trails. They are not offered as hikes
  * (Kaden, Dec 24 2026: "cities need to be improved"); typing the name still finds one.
  */
-const STREET = /\b(Street|Avenue|Boulevard|Bikeway|Bike Route|Viaduct|Highway|Mall|Crescent|Drive)$/;
+const STREET = /\b(Street|Avenue|Boulevard|Bikeway|Bike Route|Viaduct|Highway|Mall|Crescent|Drive)$|^(Boulevard|Rue|Avenue|Chemin) /;
 export const isStreet = (t: Pick<TrailEntry, 'name' | 'kind'>): boolean => (t.kind === 'trail' || t.kind === 'loop') && STREET.test(t.name);
 
 /** How far the trail's nearest point is from a place, metres. */

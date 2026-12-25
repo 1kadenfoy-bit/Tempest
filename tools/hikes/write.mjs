@@ -18,7 +18,7 @@ export function difficultyOf(h) {
 }
 const RATING = { easy: 'easy', moderate: 'moderate', difficult: 'hard' };
 
-export const flagsOf = (h) => (h.sac >= 4 ? FLAGS.scramble : 0) | (h.sac === 3 ? FLAGS.steep : 0) | (h.faint ? FLAGS.faint : 0) | (h.rough ? FLAGS.rough : 0) | (h.noDogs ? FLAGS.noDogs : 0) | (h.paved ? FLAGS.paved : 0);
+export const flagsOf = (h) => (h.sac >= 4 ? FLAGS.scramble : 0) | (h.sac === 3 ? FLAGS.steep : 0) | (h.faint ? FLAGS.faint : 0) | (h.rough ? FLAGS.rough : 0) | (h.noDogs ? FLAGS.noDogs : 0) | (h.paved > 0.5 ? FLAGS.paved : 0);
 
 export function writeHikes(hikes, places, starts, about, dir) {
   rmSync(dir, { recursive: true, force: true });
