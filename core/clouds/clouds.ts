@@ -4,10 +4,11 @@
 // come the share of sky covered at each height, each cloud's base, top and
 // thickness, and the kind it most likely is.
 //
-// The method was checked against airport cloud reports over BC on Dec 21 and
-// 22, 2026 (24 airports, 8 times): it said rightly whether there was cloud
-// below 3,700 m in 112 of 140 reports, with the base off by about 800 m on
-// average (docs/05-data-sources.md, "Clouds"). No UI, no provider.
+// Near the ground, damp air alone is not cloud: the lowest air is stirred, and
+// cloud forms where that air has cooled enough on its way up to condense
+// (overGround). Checked against airports, satellite pictures and cameras:
+// docs/05-data-sources.md, "Clouds". No UI, no provider.
+import { dewPoint } from '../temperature/feels-like';
 
 /** The air at one height. */
 export interface AirLevel { /** Metres above sea level. */ z: number; /** °C. */ t: number; /** Relative humidity over water, %. */ rh: number }
@@ -23,6 +24,9 @@ export const HIGH_FROM = 6000;
 /** The colours of low, middle and high cloud in the card, lightest lowest (Kaden's approved board, Dec 22 2026), and of the hours in cloud. */
 export const CLOUD_COLORS = { low: '#F2F4F6', mid: '#A9B6C4', high: '#5F7388', inCloud: '#F5B83D' } as const;
 
+/** The vapour pressure air at `t` °C can hold over water, hPa. */
+const mostVapour = (t: number): number => 6.112 * Math.exp((17.62 * t) / (243.12 + t));
+
 /**
  * Humidity as cloud sees it: over water when mild, over ice when cold (ice
  * clouds form in drier air), blended from −5 °C to −25 °C. Saturation
@@ -31,7 +35,7 @@ export const CLOUD_COLORS = { low: '#F2F4F6', mid: '#A9B6C4', high: '#5F7388', i
 export function cloudHumidity(rh: number, t: number): number {
   const ice = Math.min(1, Math.max(0, (-5 - t) / 20));
   if (!ice) return rh;
-  const water = 6.112 * Math.exp((17.62 * t) / (243.12 + t));
+  const water = mostVapour(t);
   const frozen = 6.112 * Math.exp((22.46 * t) / (272.62 + t));
   return rh * (1 - ice + (ice * water) / frozen);
 }
@@ -90,6 +94,62 @@ function tempAt(col: readonly AirLevel[], z: number): number {
 
 /** The levels that can be read, lowest first. */
 const tidy = (col: readonly AirLevel[]): AirLevel[] => col.filter((l) => Number.isFinite(l.z) && Number.isFinite(l.t) && Number.isFinite(l.rh)).sort((a, b) => a.z - b.z);
+
+/** The lowest air that is taken as stirred together, m above the model's ground. The one number here found by testing: 300 to 400 m did about equally well. */
+export const MIXED_DEPTH = 300;
+const MIXED_STEP = 50;
+/** Air lifted without cloud cools this much per metre (°C). */
+const LIFTED_LAPSE = 0.0098;
+/** The usual cooling with height (°C per m), to carry the lowest level's temperature down to the ground. */
+const USUAL_LAPSE = 0.0065;
+/** Metres a parcel rises for each °C between its temperature and dew point before it condenses. */
+const RISE_PER_DEGREE = 125;
+/** A level this close to the model's ground, or under it, is not free air. */
+const CLEAR_OF_GROUND = 30;
+
+/** The air at a height, straight lines between levels. */
+function airAt(col: readonly AirLevel[], z: number): AirLevel {
+  let i = 1;
+  while (i < col.length - 1 && col[i]!.z < z) i++;
+  const a = col[i - 1]!, b = col[i]!;
+  const f = Math.min(1, Math.max(0, (z - a.z) / (b.z - a.z || 1)));
+  return { z, t: a.t + (b.t - a.t) * f, rh: a.rh + (b.rh - a.rh) * f };
+}
+
+/**
+ * How far above the ground at `ground` metres the lowest air, stirred
+ * together, must rise before it condenses (the mixed-layer lifting
+ * condensation level), m. `air` starts at the ground.
+ */
+export function condensationRise(air: readonly AirLevel[], ground: number): number {
+  let t = 0, vapour = 0, n = 0;
+  for (let up = 0; up <= MIXED_DEPTH; up += MIXED_STEP) {
+    const l = airAt(air, ground + up);
+    t += l.t + LIFTED_LAPSE * up;
+    vapour += (l.rh / 100) * mostVapour(l.t);
+    n++;
+  }
+  t /= n;
+  return Math.max(0, RISE_PER_DEGREE * (t - dewPoint(t, Math.min(100, (100 * vapour) / n / mostVapour(t)))));
+}
+
+/**
+ * The column as cloud can form in it, over the forecast model's own ground
+ * (m above sea level): levels at or under that ground are left out, and under
+ * the height where the lowest air condenses there is no cloud, however damp
+ * the air. The column starts at that height, with dry air right under it.
+ * `humidity` is the forecast's at 2 m (%); without it the lowest level's is
+ * carried down. Without a known ground, or with too few levels, the column as
+ * it came.
+ */
+export function overGround(column: readonly AirLevel[], ground: number | null, humidity?: number): AirLevel[] {
+  const free = ground === null || !Number.isFinite(ground) ? [] : tidy(column).filter((l) => l.z > ground + CLEAR_OF_GROUND);
+  if (ground === null || free.length < 2) return [...column];
+  const first = free[0]!;
+  const air = [{ z: ground, t: first.t + USUAL_LAPSE * (first.z - ground), rh: humidity !== undefined && Number.isFinite(humidity) ? humidity : first.rh }, ...free];
+  const start = airAt(air, ground + condensationRise(air, ground));
+  return [{ ...start, rh: 0 }, start, ...free.filter((l) => l.z > start.z)];
+}
 
 /**
  * The clouds over ground at `ground` metres, lowest first. Base and top are

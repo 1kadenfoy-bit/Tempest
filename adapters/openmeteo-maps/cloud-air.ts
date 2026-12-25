@@ -5,13 +5,13 @@
 // model's latest.json: HRDPS, RDPS and GDPS (its upper-level files) carry all
 // of them, HRRR, RRFS and GFS too.
 import type { AirLevel } from '../../core/clouds/clouds';
-import type { AirBox } from '../../core/clouds/volume';
-import { CLOUD_LEVELS, type CloudLevel, type CloudVariable } from '../../core/vocabulary';
-import { coveringRanges, readBoxFast, readPointFast, readWideBox } from '../../render/openmeteo-starter/om-reader';
+import { boxOverGround, type AirBox } from '../../core/clouds/volume';
+import { CLOUD_LEVELS, type CloudLevel, type CloudVariable, type VariableName } from '../../core/vocabulary';
+import { cellAtPlace, coveringRanges, GROUND, readBoxFast, readGround, readPointFast, readWideBox } from '../../render/openmeteo-starter/om-reader';
 import type { NativeBox } from '../../render/openmeteo-starter';
 import { regridAsync } from '../../render/openmeteo-starter/regrid';
 import { fetchApiSeries } from '../openmeteo-api/point-series';
-import { stepFileUrl, type RunMetadata } from './run-metadata';
+import { groundFileUrl, stepFileUrl, type RunMetadata } from './run-metadata';
 
 const TEMPERATURE_AT: readonly CloudLevel[] = [1000, 925, 850, 700, 600, 500, 400, 300, 200];
 const HEIGHT_AT: readonly CloudLevel[] = [1000, 850, 700, 500, 300, 200];
@@ -21,6 +21,10 @@ const temp = (l: CloudLevel): CloudVariable => `temperature_${l}hPa`;
 const height = (l: CloudLevel): CloudVariable => `geopotential_height_${l}hPa`;
 
 export const CLOUD_VARIABLES: readonly CloudVariable[] = [...CLOUD_LEVELS.map(rh), ...TEMPERATURE_AT.map(temp), ...HEIGHT_AT.map(height)];
+
+/** The humidity at 2 m, for the air next to the ground; GDPS and GFS keep it in another file, and do without. */
+const NEAR_GROUND = 'relative_humidity_2m' satisfies VariableName;
+const nearGround = (run: RunMetadata): (typeof NEAR_GROUND)[] => (run.variables.includes(NEAR_GROUND) ? [NEAR_GROUND] : []);
 
 /**
  * Read far out, where every cell of a model is read for a whole continent or
@@ -67,34 +71,59 @@ function fill(got: Column, n: number): { z: Float32Array; t: Float32Array; rh: F
   });
 }
 
-/** The air over a box at one step, on a regular grid of nx × ny cells; `mean` (far out) averages the model's cells into them. */
+/** Clouds are still worked out when the model's ground does not come, from the air alone. */
+const noGround = (model: string) => (err: unknown): null => { console.warn(`clouds: no ground height of ${model}`, err); return null; };
+
+/** The height of a model's own ground at a place (m; sea is 0); null when it does not come. */
+export async function fetchModelGround(model: string, lat: number, lon: number): Promise<number | null> {
+  const ranges = coveringRanges(model, [lon, lat, lon, lat], 0.03);
+  const box = await readGround(model, groundFileUrl(model), ranges).catch(noGround(model));
+  const z = box && cellAtPlace(box, GROUND, lat, lon);
+  return Number.isFinite(z) ? z : null;
+}
+
+/**
+ * The air clouds form in over a box at one step, over the model's own ground,
+ * on a regular grid of nx × ny cells; `mean` (far out) averages the model's
+ * cells into them.
+ */
 export async function fetchCloudAir(run: RunMetadata, step: Date, bbox: AirBox['bbox'], nx: number, ny: number, mean: boolean): Promise<AirBox> {
   const all = cloudVariables(run);
   if (!all.length) throw new Error(`${run.model}: no humidity by height`);
   const far = FAR_VARIABLES.filter((v) => all.includes(v));
-  const vars = mean && far.length === FAR_VARIABLES.length ? far : all;
+  const vars = mean && far.length === FAR_VARIABLES.length ? far : [...all, ...nearGround(run)];
   const url = stepFileUrl(run.model, run.referenceTime, step), ranges = coveringRanges(run.model, bbox);
   const fit = (box: NativeBox) => regridAsync(box, vars.filter((v) => box.values[v]?.length), bbox, nx, ny, mean, NaN, true);
-  const values = mean ? await readWideBox(run.model, url, vars, ranges, fit) : await fit(await readBoxFast(run.model, url, vars, ranges));
-  return { bbox, nx, ny, levels: fill((v) => values[v], nx * ny) };
+  const [values, ground] = await Promise.all([
+    mean ? readWideBox(run.model, url, vars, ranges, fit) : readBoxFast(run.model, url, vars, ranges).then(fit),
+    readGround(run.model, groundFileUrl(run.model), ranges, mean).then((box) => regridAsync(box, [GROUND], bbox, nx, ny, mean, NaN, true)).catch(noGround(run.model)),
+  ]);
+  const air: AirBox = { bbox, nx, ny, levels: fill((v) => values[v], nx * ny) };
+  return ground ? boxOverGround(air, ground[GROUND]!, values[NEAR_GROUND]) : air;
 }
 
-const columns = (values: Partial<Record<string, number[]>>, n: number): AirLevel[][] => {
+/** The air over a point, step by step: by height, and the humidity at 2 m where the model's files have it. */
+export interface PointAir { columns: AirLevel[][]; humidity: (number | undefined)[] }
+
+const pointAir = (values: Partial<Record<string, number[]>>, n: number): PointAir => {
   const levels = fill((v) => values[v], n);
-  return Array.from({ length: n }, (_, i) => levels.map((l) => ({ z: l.z[i]!, t: l.t[i]!, rh: l.rh[i]! })));
+  return {
+    columns: Array.from({ length: n }, (_, i) => levels.map((l) => ({ z: l.z[i]!, t: l.t[i]!, rh: l.rh[i]! }))),
+    humidity: Array.from({ length: n }, (_, i) => values[NEAR_GROUND]?.[i]),
+  };
 };
 
 /** The air over a point at every step, from the point service: one request. */
-export async function fetchCloudPointApi(mapModel: string, run: Date, times: Date[], lat: number, lon: number, fetchFn: typeof fetch): Promise<AirLevel[][]> {
-  const [s] = await fetchApiSeries(mapModel, run, [...CLOUD_VARIABLES], [{ lat, lon }], times, fetchFn, [times[0]!, times[times.length - 1]!]);
-  const got = columns(s?.values ?? {}, times.length);
-  if (!got.some((c) => c.some((l) => Number.isFinite(l.rh)))) throw new Error('the point service gave no humidity by height');
+export async function fetchCloudPointApi(run: RunMetadata, times: Date[], lat: number, lon: number, fetchFn: typeof fetch): Promise<PointAir> {
+  const [s] = await fetchApiSeries(run.model, run.referenceTime, [...CLOUD_VARIABLES, ...nearGround(run)], [{ lat, lon }], times, fetchFn, [times[0]!, times[times.length - 1]!]);
+  const got = pointAir(s?.values ?? {}, times.length);
+  if (!got.columns.some((c) => c.some((l) => Number.isFinite(l.rh)))) throw new Error('the point service gave no humidity by height');
   return got;
 }
 
 /** The same from the run's map files, a file per step. */
-export async function fetchCloudPointFiles(run: RunMetadata, times: Date[], lat: number, lon: number): Promise<AirLevel[][]> {
+export async function fetchCloudPointFiles(run: RunMetadata, times: Date[], lat: number, lon: number): Promise<PointAir> {
   const vars = cloudVariables(run);
   if (!vars.length) throw new Error(`${run.model}: no humidity by height`);
-  return columns(await readPointFast(run.model, times.map((t) => stepFileUrl(run.model, run.referenceTime, t)), vars, lat, lon), times.length);
+  return pointAir(await readPointFast(run.model, times.map((t) => stepFileUrl(run.model, run.referenceTime, t)), [...vars, ...nearGround(run)], lat, lon), times.length);
 }

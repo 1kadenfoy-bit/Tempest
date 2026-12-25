@@ -18,13 +18,16 @@ describe('the air the clouds are worked out from', () => {
       const u = new URL(String(input));
       const hourly: Record<string, number[]> = { time: times.map((t) => t.getTime() / 1000) };
       for (const v of u.searchParams.get('hourly')!.split(',')) {
+        if (v === 'relative_humidity_2m') { hourly[v] = [91, 82]; continue; }
         const p = Number(/_(\d+)hPa$/.exec(v)![1]);
         const height = -8000 * Math.log(p / 1000);
         hourly[v] = v.startsWith('geo') ? [height, height] : v.startsWith('temp') ? [10 - height / 200, 8 - height / 200] : [p / 10, p / 20];
       }
       return new Response(JSON.stringify({ latitude: 49, longitude: -123, hourly }));
     };
-    const columns = await fetchCloudPointApi('cmc_gem_hrdps', times[0]!, times, 49, -123, answer);
+    const { columns, humidity } = await fetchCloudPointApi(run([...CLOUD_VARIABLES, 'relative_humidity_2m']), times, 49, -123, answer);
+    // The humidity at 2 m comes in the same request, for the air next to the ground (Kaden, Dec 25 2026: "Implement it").
+    expect(humidity).toEqual([91, 82]);
     expect(asked).toBe(1);
     expect(columns).toHaveLength(2);
     expect(columns[0]).toHaveLength(19);

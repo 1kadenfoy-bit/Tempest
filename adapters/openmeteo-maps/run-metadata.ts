@@ -71,6 +71,15 @@ export function stepFileUrl(model: string, run: Date, valid: Date): string {
   return `${source.baseUrl}/${model}/${r.slice(0, 4)}/${r.slice(5, 7)}/${r.slice(8, 10)}/${r.slice(11, 13)}00Z/${v.slice(0, 13)}00.om`;
 }
 
+/** Models whose ground is with their other file set. */
+const GROUND_WITH: Record<string, string> = { cmc_gem_gdps_15km_upper_level: 'cmc_gem_gdps_15km' };
+/**
+ * URL of the file with the height of a model's own ground, the same for every
+ * run. Checked Dec 25, 2026: there for HRDPS, RDPS, GDPS, HRRR, RRFS, GFS and
+ * ICON, on the grid of the model's other files, -999 for sea.
+ */
+export const groundFileUrl = (model: string): string => `${source.baseUrl.replace('data_spatial', 'data')}/${GROUND_WITH[model] ?? model}/static/HSURF.om`;
+
 export async function fetchRunMetadata(model: string, fetchFn: typeof fetch = fetch): Promise<RunMetadata> {
   const res = await fetchFn(latestUrl(model));
   if (!res.ok) throw new Error(`${model}: latest.json ${res.status}`);

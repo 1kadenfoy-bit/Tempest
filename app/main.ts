@@ -89,7 +89,7 @@ import { keepAppCopy } from './offline/app-copy';
 import { setupSaveEngine } from './offline/engine-setup';
 import { setupEffects } from './effects';
 import { features } from './shell/feature-switches';
-import { loadSummarySeries, refreshSummary, summaryWants, tripWaiting, tripWeather, weatherAtPlace } from './summary/wiring';
+import { loadSummarySeries, refreshSummary, summaryOn, summaryWants, tripWaiting, tripWeather, weatherAtPlace } from './summary/wiring';
 import { bandAtHeight, bandHeightsFor } from '../core/avalanche/slopes';
 import { bandName, bulletinAt, DANGER_COLOURS, dayAt, historyAt, LEVELS, plainName } from '../core/avalanche/danger';
 import { updateFallbackRoute } from './routes/default-route';
@@ -249,7 +249,7 @@ Object.assign(app, {
   settingsFor, setLayerSetting, setActive, pinData, pinHeight, seriesIndex, renderReadout, rememberPin,
   showLayer, renderLegend, renderRunAge,
   scheduleDetails, renderDetails,
-  refreshSummary, loadSummarySeries, summaryWants,
+  refreshSummary, loadSummarySeries, summaryOn, summaryWants,
   rebuildTimeline, loadRun, loadSeries, loadPinGround,
   updateFills, warmLayers,
   loadRadarFrames, scheduleRadarPin, setFrameSteps,

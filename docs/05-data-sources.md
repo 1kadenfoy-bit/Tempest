@@ -425,9 +425,19 @@ Checked Nov 18, 2026 (used by the Air quality layer: `adapters/eccc-geomet/raqdp
 ### Clouds (Dec 22, 2026)
 
 - **Humidity by height** (`adapters/openmeteo-maps/cloud-air.ts`): `relative_humidity_<hPa>` on 19 levels from 1000 to 200 hPa, `temperature_<hPa>` on 9 and `geopotential_height_<hPa>` on 6. In `latest.json` of HRDPS, RDPS, GDPS (its upper-level files), HRRR, RRFS and GFS 0.25° (checked Dec 22, 2026). A model without them says so and draws no clouds.
-- **The map** reads one map file per hour shown (about 2 MB close in). Far out, where whole continents are read, 8 of the 34 variables with standard heights. **The pin** is one point-service request per model on its time line (34 variables, so 4 calls against the free limit). The upper levels' names in the point service are the documented ones, but the free daily limit was used up on Dec 22 when they were to be tried live: where it does not answer, the map files are read, every third hour for two days.
-- **Method** (`core/clouds/clouds.ts`): humidity over ice when cold (from −5 °C, fully by −25 °C); share covered = 1 − √((100 − RH) / 30), cloud where it is 0.3 or more; base and top where the line between levels crosses that.
-- **Checked against airports** (METARs, 24 stations, 8 times, Dec 21 and 22, HRDPS): a ceiling below 3,700 m, yes or no, right 112 of 140 times (HRDPS's own total cover: 81); base off by about 550 to 800 m. Tops and thickness are not checked. The 70 % threshold was tuned on the same days.
+- **The air next to the ground** (Dec 25, 2026): `relative_humidity_2m` from the same files (HRDPS, RDPS, HRRR, RRFS; GDPS and GFS keep it in another file set and do without), and the height of each model's own ground from `https://openmeteo.s3.amazonaws.com/data/<model>/static/HSURF.om`, one field on the model's grid, metres, −999 for sea (checked for HRDPS, RDPS, GDPS, HRRR, RRFS and GFS). If the ground does not come, clouds are worked out from the air alone, as before Dec 25. The 2 m temperature is not used, because the point service fits it to the real ground's height rather than the model's (from memory of its docs; not tried on Dec 25, when the free daily limit was used up): the lowest level's temperature is carried down instead, which tested the same.
+- **The map** reads one map file per hour shown (about 2 MB close in). Far out, where whole continents are read, 8 of the 34 variables with standard heights. **The pin** is one point-service request per model on its time line (35 variables, so 4 calls against the free limit). The upper levels' names in the point service are the documented ones, but the free daily limit was used up on Dec 22 when they were to be tried live: where it does not answer, the map files are read, every third hour for two days.
+- **Method** (`core/clouds/clouds.ts`): humidity over ice when cold (from −5 °C, fully by −25 °C); share covered = 1 − √((100 − RH) / 30), cloud where it is 0.3 or more; base and top where the line between levels crosses that. **No cloud under the height where the lowest air condenses** (Dec 25, 2026; `overGround`): the lowest 300 m over the model's ground stirred together, 125 m for each °C between its temperature and dew point (the mixed-layer lifting condensation level). Until then damp air near the ground was drawn as cloud down to the ground.
+- **Checked** on HRDPS, Nov 26 to Dec 25, 2026, against airport reports (727 stations; a sample of 16,000 pairs per lead time). Before the change → after:
+
+  | | 6–9 h ahead | 24–29 h | 42–47 h |
+  | --- | --- | --- | --- |
+  | Cloud below 1,500 m or not, right | 79 → 83 % | 76 → 80 % | 74 → 77 % |
+  | Right height band (fog, to 1,500 m, to 3,000 m, higher or none) | 47 → 67 % | 43 → 63 % | 41 → 60 % |
+  | Base, on average too low by | 413 → 158 m | 436 → 181 m | 437 → 180 m |
+  | Base, typical miss | 365 → 166 m | 384 → 178 m | 396 → 183 m |
+
+  It misses low cloud somewhat more often (8 → 12 %) and invents it less (29 → 23 %). The 300 m was chosen on a year of GFS and HRRR in 24 climates, not on these. At 56 judged pictures from BC mountains and passes: in cloud 6 of 6 caught, wrongly said 5 of 50. Limits: it does not tell fog from low cloud on flat ground, and valley fog, deserts and US mountain-top stations are its weakest places. Tops, against 98 balloons over six sites, are typically within about 565 m. The 70 % threshold was tuned on Dec 21 and 22 at 24 BC airports.
 - Not in saved areas: offline, the layer says it needs a connection.
 
 ### Snow layer (Dec 25, 2026)

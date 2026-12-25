@@ -1,7 +1,7 @@
 // The clouds over a piece of map, as numbers for the graphics chip: a box of
 // cells, each with the share of sky covered at evenly spaced heights. Made from
 // the forecast's humidity on pressure levels (clouds.ts). Pure sums, no UI.
-import { coverAt, type AirLevel } from './clouds';
+import { coverAt, overGround, type AirLevel } from './clouds';
 
 /** The air over a grid (rows south to north, columns west to east), level by level from the ground up. */
 export interface AirBox {
@@ -30,6 +30,19 @@ export interface CloudVolume {
 export function columnAt(box: AirBox, i: number, j: number): AirLevel[] {
   const k = Math.min(box.ny - 1, Math.max(0, j)) * box.nx + Math.min(box.nx - 1, Math.max(0, i));
   return box.levels.map((l) => ({ z: l.z[k]!, t: l.t[k]!, rh: l.rh[k]! }));
+}
+
+/** The box with every cell's column over the model's own ground there and with its humidity at 2 m (clouds.ts, overGround); two levels longer. */
+export function boxOverGround(box: AirBox, ground: ArrayLike<number>, humidity?: ArrayLike<number>): AirBox {
+  const cells = box.nx * box.ny;
+  const levels = Array.from({ length: box.levels.length + 2 }, () => ({ z: new Float32Array(cells), t: new Float32Array(cells), rh: new Float32Array(cells) }));
+  for (let c = 0; c < cells; c++) {
+    const col = overGround(columnAt(box, c % box.nx, Math.floor(c / box.nx)), ground[c]!, humidity?.[c]);
+    // Every cell needs as many levels as the longest: its lowest one is repeated.
+    const spare = levels.length - col.length;
+    levels.forEach((l, k) => { const a = col[Math.max(0, k - spare)]!; l.z[c] = a.z; l.t[c] = a.t; l.rh[c] = a.rh; });
+  }
+  return { ...box, levels };
 }
 
 /** The cell holding a place, or null outside the box. */

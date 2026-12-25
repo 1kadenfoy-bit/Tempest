@@ -2,7 +2,7 @@
 // and what the day cards compare. Everything is read from the trip's one
 // column of forecast, the one over its high point, at the walker's own height
 // and time, at the forecast step that holds the time. No UI.
-import { coverAtHeight, decksOf, type AirLevel } from '../clouds/clouds';
+import { coverAtHeight, decksOf, overGround, type AirLevel } from '../clouds/clouds';
 import { dewPoint } from '../temperature/feels-like';
 import { feelsValue } from '../temperature/feels/models';
 import { moistProfileAt } from '../temperature/profile';
@@ -43,10 +43,10 @@ export interface AtPoint {
   cloudBase: number | null;
 }
 
-/** The air by height at a step; null where the forecast has no humidity by height. */
-function columnAt(s: PointSeries, i: number): AirLevel[] | null {
+/** The air clouds form in, by height, at a step, over the forecast model's own `ground`; null where the forecast has no humidity by height. */
+export function cloudColumn(s: PointSeries, i: number, ground: number | null): AirLevel[] | null {
   const p = moistProfileAt(s.values, i);
-  return p ? Array.from(p.gh, (z, k) => ({ z, t: p.temp[k]!, rh: p.rh[k]! })) : null;
+  return p ? overGround(Array.from(p.gh, (z, k) => ({ z, t: p.temp[k]!, rh: p.rh[k]! })), ground, s.values.relative_humidity_2m?.[i]) : null;
 }
 
 /** The weather at height `z` and time `t`; `ground` is the forecast model's own ground there. Null outside the forecast. */
@@ -58,7 +58,7 @@ export function weatherThere(s: PointSeries, z: number, t: Date, ground: number)
   const w = windAt(s, i, z, ground);
   const t2 = s.values.temperature_2m?.[i] ?? NaN, rh = s.values.relative_humidity_2m?.[i] ?? NaN;
   const dew = Number.isFinite(t2) && Number.isFinite(rh) ? dewPoint(t2, rh) : -99;
-  const col = columnAt(s, i);
+  const col = cloudColumn(s, i, ground);
   return {
     temp, wind: w.speed, gust: w.gust, dir: w.dir,
     feels: feelsValue('simple', { t: temp, wind: w.speed, rh: Number.isFinite(rh) ? rh : 50, tr: null, dew }),
