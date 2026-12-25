@@ -9,6 +9,8 @@ export const L = {
   groundColour: ['terrain_under', 'zone_forest', 'zone_parkland', 'zone_alpine', 'feather_zone_forest', 'feather_zone_parkland', 'feather_zone_alpine', 'terrain_over', 'feather_osm', 'terrain_urban', 'glaciers-fill'],
   // the landscapes' ground (app/map/landscape.ts), under the snow
   land: 'landscape-ground',
+  // the treetops seen from far off, over the snow
+  woods: 'landscape-woods',
   // snow on the ground, under the cliffs
   snow: 'snow-ground',
   cliffs: 'terrain_cliffs',

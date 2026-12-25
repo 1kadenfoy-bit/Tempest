@@ -98,6 +98,12 @@ Tried by Kaden on the preview the same day: "Okay I like these environments."
 64. One landscape gives way to the next gradually: the treeline and the forest's borders wander up and down the slopes, and the trees of both sides mix. (Kaden, Dec 24, 2026: "The boundary between regions should be a bit more natural. You can see the tree line as a line across the contour line")
 65. Snow shows as soon as anything is known of it: first from the stations that measure it, or from the lines worked out earlier that day, then from the forecast. (Dec 24, 2026, after Kaden found Garibaldi green with snow on the highway)
 
+## Tried in the live app (Dec 24)
+
+66. Zooming in close never ends the app. The 3D ground holds a quarter of the graphics memory it did. (Kaden, Dec 24, 2026: "it crashes if I zoom in close")
+67. The app opens on you. After a crash it opens where the map was, with its pin; left, closed or loaded again by hand, it opens on you. (Kaden, Dec 24, 2026: "if the app crashes it opens where you were last looking")
+68. The ground keeps its colours all the way out: forest, fields, tundra and snow look from the whole country as they do close in, only smaller, with the forest green showing through the snow once its trees are too small to stand alone. Canada only for now; elsewhere the map keeps its flat colours, with the day's snow. (Kaden, Dec 24, 2026: "If it's white from snow it should stay that as it goes out"; "I want to keep that visualization as you zoom way out (all the way)"; "let's just focus on canada for now")
+
 ## Changed
 
 - Rule 1 said: "The compass turns the map north up; a second tap looks straight down." until Dec 24, 2026 (Kaden: fewer buttons on the map, so the compass goes once north is up).

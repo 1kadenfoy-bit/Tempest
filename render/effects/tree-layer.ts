@@ -53,6 +53,8 @@ const HEIGHTS_PX = 1024;
 const NEAR_FROM = 6;
 /** While the map moves, the ground under the trees is read again after this many frames. */
 const REREAD_FRAMES = 12;
+/** A picture of the ground that covers more than it must is kept until it is this many times as large: another turn of the map would need it again. */
+const WASTE = 1.5;
 /** Ground heights the squares on screen may have, in metres, for telling which are in view. */
 const LOWEST_M = -50, HIGHEST_M = 4300;
 /** From a square's middle to its furthest corner, on steep ground, in half sides. */
@@ -172,8 +174,14 @@ const NEAR_SIDE = 1 / 2 ** NEAR_ZOOM / SQUARES;
 interface Held { zoom: number; x: number; y: number; tile: TreeTile; buffer: WebGLBuffer | null }
 interface Piece { held: Held; kind: number; start: number; total: number; count: number; model: Model; x: number; y: number; side: number; all: number; heights: number }
 interface Model { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; vertices: number }
-/** A picture of the ground's height, and what it covers (mercator), or null when it must be drawn again. */
-interface Heights { texture: WebGLTexture; box: [number, number, number, number] | null; age: number }
+/** A picture of the ground's height, what it covers (mercator; null before the first), and whether the ground has changed since. */
+interface Heights { texture: WebGLTexture; box: [number, number, number, number] | null; age: number; stale: boolean }
+
+/** Whether a picture of `had` still serves for `want`: all of it inside, and not too much around it. */
+export function serves(had: readonly number[], want: readonly number[]): boolean {
+  const slack = NEAR_SIDE / 100, area = (b: readonly number[]) => (b[2]! - b[0]!) * (b[3]! - b[1]!);
+  return had[0]! <= want[0]! + slack && had[1]! <= want[1]! + slack && had[2]! >= want[2]! - slack && had[3]! >= want[3]! - slack && area(had) <= WASTE * area(want);
+}
 
 export class TreeLayer implements CustomLayerInterface {
   readonly id = 'trees-3d';
@@ -210,8 +218,8 @@ export class TreeLayer implements CustomLayerInterface {
   }
   /** Bytes of plants held, for the tests. */
   get bytes(): number { return [...this.held.values()].reduce((s, h) => s + h.tile.data.length, 0); }
-  /** The ground changed (a sharper piece of it arrived): its height is read again. */
-  groundChanged(): void { for (const h of this.heights) h.box = null; this.grounds.clear(); if (this.visible && this.held.size) this.map?.triggerRepaint(); }
+  /** The ground changed (a sharper piece of it arrived): its height is read again, in a moment while the map moves. */
+  groundChanged(): void { for (const h of this.heights) h.stale = true; this.grounds.clear(); if (this.visible && this.held.size) this.map?.triggerRepaint(); }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     const g = gl as WebGL2RenderingContext;
@@ -227,7 +235,7 @@ export class TreeLayer implements CustomLayerInterface {
       g.texStorage2D(g.TEXTURE_2D, 1, whole ? g.R32F : g.R16F, HEIGHTS_PX, HEIGHTS_PX);
       for (const p of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, p, g.NEAREST);
       for (const p of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, p, g.CLAMP_TO_EDGE);
-      return { texture, box: null, age: 0 };
+      return { texture, box: null, age: 0, stale: false };
     });
     for (const h of this.held.values()) h.buffer = null;
   }
@@ -346,9 +354,10 @@ export class TreeLayer implements CustomLayerInterface {
       if (!under.length) continue;
       const xs = under.map((p) => p.x + cam.cx), ys = under.map((p) => p.y + cam.cy);
       const box: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...under.map((p) => p.x + p.side)) + cam.cx, Math.max(...under.map((p) => p.y + p.side)) + cam.cy];
-      const same = h.box?.every((v, k) => Math.abs(v - box[k]!) < NEAR_SIDE / 100);
-      if (same && !(moving && ++h.age >= REREAD_FRAMES)) continue;
+      const due = moving ? ++h.age >= REREAD_FRAMES : h.stale || h.age > 0;
+      if (h.box && serves(h.box, box) && !due) continue;
       h.box = box;
+      h.stale = false;
       h.age = 0;
       options.renderTerrainHeightMap({ texture: h.texture, width: HEIGHTS_PX, height: HEIGHTS_PX, bounds: box });
     }

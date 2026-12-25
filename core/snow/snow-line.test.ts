@@ -1,6 +1,6 @@
 // Area: maps
 import { describe, expect, it } from 'vitest';
-import { lineOn, readingFor, snowLineAt, splitHeight, type SnowCells } from './snow-line';
+import { lineOn, readingFor, snowLineAt, splitHeight, type SnowCells, wideLines } from './snow-line';
 
 /** Squares near 50° N, 123° W every 50 m up to 2,000 m, white from `from`. */
 function cells(from: number, lat = 50): SnowCells {
@@ -61,5 +61,27 @@ describe('the snow line', () => {
     expect(readingFor(rows, day + 48 * hour, now)).toEqual({ cm: 11, trust: 0.25 });
     expect(readingFor(rows, day - 48 * hour, now)).toBeNull();
     expect(readingFor([{ time: new Date(now), snowDepth: null }], day, now)).toBeNull();
+  });
+});
+
+describe('the lines over a whole country', () => {
+  /** Ground rising to the east from 0 to 1900 m, white from 1000 m in the south half and everywhere in the north. */
+  const nx = 20, ny = 20, step = 0.2;
+  const heights = Float32Array.from({ length: nx * ny }, (_, k) => (k % nx) * 100);
+  const depths = Float32Array.from({ length: nx * ny }, (_, k) => (Math.floor(k / nx) >= 10 || (k % nx) >= 10 ? 0.6 : 0));
+  const g = wideLines({ west: -120, south: 50, step, nx, ny, heights, depths });
+
+  it('split white ground from bare, in the middle of each square', () => {
+    expect([g.nx, g.ny, g.step]).toEqual([10, 10, 0.4]);
+    expect(g.west).toBeCloseTo(-119.9, 6);
+    expect(lineOn(g, -117.9, 50.9)).toBeGreaterThan(700);
+    expect(lineOn(g, -117.9, 50.9)).toBeLessThan(1200);
+  });
+
+  it('are under the ground where all of it is white, over it where none is, and unknown without a forecast', () => {
+    expect(lineOn(g, -116.3, 53.5)).toBeLessThan(1700);
+    expect(lineOn(g, -119.9, 50.1)).toBeGreaterThan(0);
+    const none = wideLines({ west: -120, south: 50, step, nx, ny, heights, depths: new Float32Array(nx * ny).fill(NaN) });
+    expect(none.lines.every(Number.isNaN)).toBe(true);
   });
 });

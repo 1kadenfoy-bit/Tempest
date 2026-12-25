@@ -5,6 +5,7 @@
 // shared state in app/state.ts.
 import type { LngLatLike, Map as MapLibreMap } from 'maplibre-gl';
 import { S, app, $ } from '../state';
+import { crashedAt, noteView } from './last-view';
 import { maplibregl } from './maplibre';
 import { applyMapSettings } from './map-settings';
 import { registerWaterImages } from './water';
@@ -47,9 +48,9 @@ export function createMap(): MapLibreMap {
   container: 'map',
   // MapLibre's globe (app/map/globe.ts; ?flat for the flat map).
   style: { ...topoStyle(S.basemap.source, mapTheme()), ...globeProjection() },
-  center: S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
-  zoom: startZoom(),
-  pitch: threeDHere() ? leanAt(startZoom()) : 0,
+  center: crashedAt ? crashedAt.center : S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
+  zoom: crashedAt?.zoom ?? startZoom(),
+  pitch: threeDHere() ? leanAt(crashedAt?.zoom ?? startZoom()) : 0,
   maxPitch: MAX_LEAN,
   minZoom: minZoomFor(),
   // Close enough to stand among the trees where the map is in 3D.
@@ -128,6 +129,18 @@ export function startFromLastOrDefault() {
   } else {
     S.pin.set({ lng: NORTH_SHORE[0], lat: NORTH_SHORE[1], kind: 'dropped', name: null });
   }
+}
+
+/** The app has opened: on you, or after a crash where the map was, with its pin. */
+export function openView(): void {
+  if (crashedAt) {
+    const { center, zoom, pitch, bearing, pin } = crashedAt;
+    S.map.jumpTo({ center, zoom, ...(threeDHere() ? { pitch, bearing } : {}) });
+    if (pin && !S.pin.get()) S.pin.set(pin);
+  }
+  // With a pin picked already the phone is not asked.
+  locate(false);
+  noteView(S.map, () => S.pin.get());
 }
 
 export function locate(fly: boolean) {

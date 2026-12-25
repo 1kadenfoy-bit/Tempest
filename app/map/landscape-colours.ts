@@ -95,6 +95,23 @@ export const CROP_SLOT = 20;
 export const SLOTS = 32;
 const SEASONS: Season[] = ['summer', 'fall', 'winter'];
 
+/** The needle trees that make up a landscape's forest, whose green it has from far off; the map's own forest green elsewhere. */
+const CONIFERS: Partial<Record<number, Kind>> = { [DRY]: 'pine', [NORTH]: 'spruce', [ARCTIC]: 'spruce' };
+
+/** How the treetops look from far off, in the ground's own list: the trees' green, not the needles and moss under them. */
+export function woodsPalette(theme: Theme, ground: Uint8Array): Uint8Array {
+  const out = ground.slice(), forest = terrainColour('forest', 'dark');
+  for (let region = 1; region < REGIONS; region++) {
+    const kind = CONIFERS[region], tops = kind ? mix(PLANTS[kind].leaves[0], PLANTS[kind].leaves[2], 0.5) : forest;
+    const green = rgb(theme === 'light' ? mix(tops, '#FFFFFF', 0.12) : tops).map((v) => v * 255), at = (cover: number) => (region * SLOTS + cover) * 3;
+    for (let q = 0; q < 3; q++) {
+      out[at(COVER.needle) + q] = out[at(COVER.taiga) + q] = green[q]!;
+      out[at(COVER.mixed) + q] = (green[q]! + ground[at(COVER.leaf) + q]!) / 2;
+    }
+  }
+  return out;
+}
+
 /** The colour of every class in every landscape, three bytes each (`region * SLOTS + class`; crops by field from CROP_SLOT). */
 export function groundPalette(theme: Theme, look: (region: number) => Look): Uint8Array {
   const out = new Uint8Array(REGIONS * SLOTS * 3);

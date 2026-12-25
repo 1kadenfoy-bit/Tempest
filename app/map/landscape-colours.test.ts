@@ -1,8 +1,8 @@
 // Area: maps
 import { describe, expect, it } from 'vitest';
 import { COVER, KINDS } from '../../core/landscape/plants';
-import { LEAFY, REGIONS, lookOf } from '../../core/landscape/regions';
-import { groundPalette, kindLooks, SLOTS } from './landscape-colours';
+import { LEAFY, NORTH, REGIONS, lookOf } from '../../core/landscape/regions';
+import { groundPalette, kindLooks, SLOTS, woodsPalette } from './landscape-colours';
 
 describe('the landscapes’ colours', () => {
   it('has a colour for every class in every landscape and season', () => {
@@ -21,5 +21,13 @@ describe('the landscapes’ colours', () => {
     expect(at('winter')[maple]!.bare).toBe(true);
     expect(at('winter')[fir]!.bare).toBe(false);
     expect(at('winter')[fir]!.leaves).toEqual(at('summer')[fir]!.leaves);
+  });
+
+  it('keeps the northern forest green from far off in winter, and leaves the open ground as it is', () => {
+    const ground = groundPalette('light', () => lookOf('winter')), woods = woodsPalette('light', ground);
+    const at = (p: Uint8Array, c: number) => [...p.slice((NORTH * SLOTS + c) * 3, (NORTH * SLOTS + c) * 3 + 3)] as [number, number, number];
+    const [r, g] = at(woods, COVER.needle);
+    expect(g).toBeGreaterThan(r + 15);
+    expect(at(woods, COVER.grass)).toEqual(at(ground, COVER.grass));
   });
 });
