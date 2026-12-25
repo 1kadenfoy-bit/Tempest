@@ -14,6 +14,7 @@ import { groundSnow } from './snow';
 import { groundCover } from './landscape';
 import { viewOf, type Spot } from '../../core/geo/route-view';
 import { refreshBloom, setupBloom } from './bloom';
+import { lightFrames } from './light-frames';
 import { showShape, startDrawing } from './draw-shape';
 import { mapTheme } from './map-theme';
 import { applyBaseTheme, topoStyle } from './style';
@@ -191,6 +192,7 @@ export function showMapFor(layer: Pick<LayerSlots, 'id' | 'mapOnly'>): void {
 /** The locate button, the place line and the map panel. */
 export function setupMapControls(): void {
 setupBloom();
+lightFrames(S.map);
 $('locate').addEventListener('click', () => locate(true));
 
 $('place-line').addEventListener('click', () => {
