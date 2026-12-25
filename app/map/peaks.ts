@@ -15,7 +15,7 @@ import { peaksHeld, type PeakInView } from './places';
 /** How many peaks wear a tag at once: enough to compare, few enough to see the mountains. */
 const MOST = 3;
 /** A tag's height with its stalk, and the least space between two (px). */
-const TAG_TALL = 58;
+export const TAG_TALL = 58;
 const GAP = 6;
 /** The height of the lowest button above the card (px, --thumb). */
 const THUMB = 56;
@@ -35,9 +35,24 @@ export interface PeakOptions {
   /** Names on the map that open something when tapped: a tag never stands on one, or it would take the tap. */
   keepClear(): { name: string; lng: number; lat: number }[];
   pick(p: { lng: number; lat: number; name: string }): void;
+  /** Tags that go before the peaks' (a cornice's warning): puts them on the map, and says what room they took. */
+  first(): Box[];
 }
 
 interface Tag { peak: PeakInView; marker: Marker; pill: HTMLElement }
+
+/**
+ * The part of the map free for tags: under what hangs from the layer pill, over the row of the lowest button above the
+ * card. And what stands in it already: the pin's own tag, and the Depth | Change switch, well above the other buttons.
+ */
+export function roomForTags(): { area: Box; taken: Box[] } {
+  const under = ['.topbar', '.under-pill'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0);
+  const buttons = document.querySelector('.thumbs')?.getBoundingClientRect().bottom ?? innerHeight;
+  const own = document.querySelector('.pin-readout')?.getBoundingClientRect(), pill = document.getElementById('map-switch')?.getBoundingClientRect();
+  const taken: Box[] = own?.width ? [{ x0: own.left, y0: own.top, x1: own.right, y1: own.bottom + 26 }] : [];
+  if (pill?.width) taken.push({ x0: pill.left, y0: pill.top, x1: pill.right, y1: pill.bottom });
+  return { area: { x0: GAP, y0: Math.max(...under) + GAP, x1: innerWidth - MAP_EDGE, y1: buttons - THUMB - 12 }, taken };
+}
 
 export function setupPeaks(map: MapLibreMap, opts: PeakOptions) {
   let tags: Tag[] = [];
@@ -56,22 +71,11 @@ export function setupPeaks(map: MapLibreMap, opts: PeakOptions) {
   const mark = (p: PeakInView, tagged: boolean) => { if (map.getSource(p.ref.source)) map.setFeatureState(p.ref, { tagged }); };
   const drop = (t: Tag) => { t.marker.remove(); mark(t.peak, false); };
 
-  /** The part of the map free for tags: under what hangs from the layer pill, over the row of the lowest button above the card. */
-  function free(): Box {
-    const under = ['.topbar', '.under-pill'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0);
-    const buttons = document.querySelector('.thumbs')?.getBoundingClientRect().bottom ?? innerHeight;
-    return { x0: GAP, y0: Math.max(...under) + GAP, x1: innerWidth - MAP_EDGE, y1: buttons - THUMB - 12 };
-  }
-
   function choose() {
     stale = false;
     const pin = opts.pin();
-    const area = free();
-    const own = document.querySelector('.pin-readout')?.getBoundingClientRect();
-    const taken: Box[] = own?.width ? [{ x0: own.left, y0: own.top, x1: own.right, y1: own.bottom + 26 }] : [];
-    // The Depth | Change switch stands well above the other buttons, where a tag would run under it.
-    const pill = document.getElementById('map-switch')?.getBoundingClientRect();
-    if (pill?.width) taken.push({ x0: pill.left, y0: pill.top, x1: pill.right, y1: pill.bottom });
+    const { area, taken } = roomForTags();
+    taken.push(...opts.first());
     pen.font = canvasFont(500, NAME_TEXT, 'body');
     for (const n of opts.keepClear()) {
       const at = map.project([n.lng, n.lat]), long = pen.measureText(n.name).width;

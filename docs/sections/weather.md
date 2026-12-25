@@ -16,7 +16,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Area | Files |
 | --- | --- |
 | The clouds: working them out from the air (`core/clouds/`), wiring (`app/clouds/`), the card (`layers/clouds/`, pictures in `app/shell/cards-clouds.ts`), the drawing on the map (`render/effects/cloud-volume-layer.ts`) | as named |
-| Snow (Dec 25): the snow lying now, the hour-by-hour sum, the map worked out in a worker, the card | `core/snow/` except `snow-line` (Maps), `app/snow/`, `layers/snow/`, `adapters/eccc-geomet/caldas*` |
+| Snow (Dec 25): the snow lying now, the hour-by-hour sum, the map worked out in a worker, the card; cornices: the ridges (`cornice.ts`), the wind over them (`cornice-load.ts`), labels and card (`app/snow/cornice*`), the 3D shape (`render/effects/cornice-layer.ts`, Effects) | `core/snow/` except `snow-line` (Maps), `app/snow/`, `layers/snow/`, `adapters/eccc-geomet/caldas*` |
 | The layers: precipitation, temperature, wind, radar, and new ones | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/radar/pictures.ts` (fetching ahead), `render/grid-gl/picture-layer.ts` (drawing), `adapters/eccc-radar/` |

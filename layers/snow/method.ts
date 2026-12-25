@@ -60,7 +60,16 @@ export const method: readonly MethodPart[] = [
       { symbol: 'u', meaning: 'Wind 10 m over the ground (m/s): it lifts snow only above the first line' },
       { symbol: R`\text{slope}`, meaning: 'How steeply the ground rises into the wind (snow leaves) or falls away from it (snow lands)' },
     ],
-    note: 'Our own simple estimate of where it lands: only lately fallen snow moves, almost none among trees. Cornices, gullies and ridge crests smaller than the map’s squares are not in it.',
+    note: 'Our own simple estimate of where it lands: only lately fallen snow moves, almost none among trees. Gullies and ridge crests smaller than the map’s squares are not in it.',
+  },
+  {
+    title: 'Cornices',
+    equations: [R`Q = \sum_{30\,d} \dfrac{u^{3.8}}{233847}\cdot 3600\,\cos\theta \;\ge\; 2000\ \text{kg/m}`],
+    terms: [
+      { symbol: 'u', meaning: 'Wind at the ridge (m/s), only while it lifts snow and at least 3 mm of water fell as snow in the 72 hours before' },
+      { symbol: R`\theta`, meaning: 'How far the wind turns from blowing straight over the edge' },
+    ],
+    note: 'Shown where the ground falls 31° or steeper on one side of a ridge and not on the other, the snow is at least 60 cm deep, and the wind of the last 30 days carried this much snow over the edge. “Growing” is 400 kg/m in the last 24 hours. The ridges come from terrain 12 m a square. The limits are our own estimate and are not checked against real cornices. They are drawn at least four times life size.',
   },
   {
     title: 'Into the air',
@@ -78,5 +87,7 @@ export const sources = [
   'Pellicciotti and others 2005: melt by temperature and sunlight',
   'Li and Pomeroy 1997: the wind that starts to move snow',
   'Tabler: how much snow the wind carries',
+  'Vogel and others 2012, Hancock and others 2020: cornices grow in storms with wind across the ridge (Svalbard)',
+  'Mapterhorn: terrain heights',
   'Kuz’min 1961: snow into the air',
 ] as const;

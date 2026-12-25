@@ -31,6 +31,27 @@ function geoTiff(w: number, s: number, e: number, n: number, nx: number, ny: num
   return b;
 }
 
+/** A month of storms from the south-west, for the cornices: the recorded weather goes back two days only. */
+async function stormyMonth(page: Page) {
+  await page.route(/api\.open-meteo\.com\/v1\/forecast/, (r) => {
+    const q = new URL(r.request().url()).searchParams, from = Date.parse(`${q.get('start_hour')}Z`), to = Date.parse(`${q.get('end_hour')}Z`);
+    if (!(to - from > 20 * 86_400_000)) return r.fallback();
+    const time: number[] = [];
+    for (let t = from; t <= to; t += 3_600_000) time.push(t / 1000);
+    const storm = (t: number) => t % (6 * 86_400) < 1.5 * 86_400;
+    const value = (v: string, t: number) => {
+      if (v === 'precipitation') return storm(t) ? 1.2 : 0;
+      if (v.startsWith('temperature')) return -6;
+      if (v.startsWith('relative')) return 85;
+      if (v.includes('direction')) return 225;
+      if (v.startsWith('geopotential')) return { 925: 750, 850: 1450, 700: 3000 }[Number(/_(\d+)hPa/.exec(v)![1])]!;
+      return storm(t) ? 60 : 10;
+    };
+    const hourly = Object.fromEntries(q.get('hourly')!.split(',').map((v) => [v, time.map((t) => value(v, t))]));
+    return r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ latitude: 49.5, longitude: -123, hourly: { time, ...hourly } }) });
+  });
+}
+
 async function open(page: Page, metres = 0.6) {
   await page.route(/geo\.weather\.gc\.ca.*CaLDAS/, (r) => {
     const url = decodeURIComponent(r.request().url()), headers = { 'access-control-allow-origin': '*' };
@@ -98,6 +119,28 @@ test('the upright switch turns the map from depth to change, on this layer alone
   await expect(page.locator('#legend-row')).toContainText('−15');
   await pickLayer(page, 'Temperature');
   await expect(pill).toBeHidden();
+});
+
+test('cornices stand on the ridges the wind has loaded, and a warning label opens why', async ({ page }) => {
+  await stormyMonth(page);
+  await open(page, 2);
+  const body = page.locator('body'), pin = await page.locator('.pin-readout').innerText();
+  await expect(body).toHaveAttribute('data-cornice-wind', 'month', { timeout: 60_000 });
+  await expect.poll(async () => Number(await body.getAttribute('data-cornices')), { timeout: 30_000 }).toBeGreaterThan(0);
+  const label = page.locator('.cornice-tag .peak-label').first();
+  await expect(label).toHaveText(/^Cornice (likely|growing)$/, { timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-results/snow-cornices.png' });
+  await label.click();
+  const card = page.getByRole('dialog', { name: /^Cornice likely/ });
+  await expect(card).toContainText(/Strongest wind, last (24 h|30 days)\s*\d+ km\/h from the southwest/);
+  await expect(card).toContainText('It does not know the size, and a ridge without a mark can have one too.');
+  await page.screenshot({ path: 'test-results/snow-cornice-card.png' });
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.pin-readout'), 'the pin stays where it was').toHaveText(pin.replace(/\n/g, ''));
+  // They belong to this layer, and thin snow holds none.
+  await pickLayer(page, 'Temperature');
+  await expect(page.locator('.cornice-tag')).toHaveCount(0);
 });
 
 test('without the snow on the ground the card says so, and shows no depth', async ({ page }) => {

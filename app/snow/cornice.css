@@ -1,0 +1,18 @@
+/* A cornice's label on the map, and the card it opens (app/snow/cornices.ts). */
+.cornice-tag::before { background: var(--surface); }
+/* Hanging under its spot, near the top of the screen. */
+.cornice-tag.below::before { top: 12px; bottom: auto; }
+.cornice-tag.below .peak-label { top: 26px; bottom: auto; }
+.cornice-tag.below .peak-label::after { inset: -32px 0 -5px; }
+.cornice-mark { min-width: 24px; padding: 0; background: var(--warning-soft); color: var(--warning); }
+.cornice-mark svg { width: 16px; height: 16px; }
+.cornice-cut { display: block; width: 100%; height: auto; padding: 8px 0; }
+.cornice-cut text { font: 500 12px var(--font-body); fill: var(--ink); }
+.cornice-cut .soft { fill: var(--ink-3); }
+.cornice-cut .rock { fill: color-mix(in srgb, var(--ink-3) 55%, var(--on-data)); }
+.cornice-cut .snow { fill: var(--on-fill); stroke: var(--ink-2); stroke-width: 1.5; }
+.cornice-cut .wind { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.cornice-facts { margin: 0; }
+.cornice-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font: var(--type-secondary); }
+.cornice-facts dt { color: var(--ink-2); }
+.cornice-facts dd { margin: 0; font-weight: 600; text-align: right; }

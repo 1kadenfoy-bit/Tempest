@@ -211,6 +211,7 @@ S.snow = setupSnow(S.map, {
   ground: (lon, lat) => groundNear(lon, lat, MODEL_SPECS[(S.pinTimeline.segments[0]?.model ?? 'hrdps') as ModelId].gridKm),
   onData: () => { if (S.active === snow) { renderReadout(); S.scrubber.refresh(); } },
   onDrawn: () => peaks.weather(),
+  tagsChanged: () => peaks.again(),
 });
 
 // The forecast's clouds: their own layer, and the map panel's switch over any other (Kaden, Dec 22 2026). Online only.
@@ -404,6 +405,7 @@ const peaks = setupPeaks(S.map, {
   pin: () => S.pin.get(),
   keepClear: () => ski.names(),
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
+  first: () => S.snow.cornices.label(),
 });
 onDrawnWeather(() => peaks.weather());
 function rememberPin(p: { lng: number; lat: number; name: string | null }) {
@@ -499,6 +501,8 @@ S.map.on('click', (e) => {
   if (routesPart.tapped(e.point, e.originalEvent.target)) return;
   // A tap on a weather station opens it; the pin stays.
   if (S.stations.hit(e.originalEvent.target)) return;
+  // Snow: a tap on a cornice's label opens its card; the pin stays.
+  if (S.snow.cornices.hit(e.originalEvent.target)) return;
   // A tap on a peak's tag puts the pin on it.
   if (peaks.hit(e.originalEvent.target)) return;
   // So does a tap on a camera.
@@ -668,6 +672,7 @@ S.map.on('load', () => {
   if (S.active.ownData) void updateFills();
   applyThreeD();
   addRadarLayer(map, firstLabel);
+  S.snow.cornices.addLayer(firstLabel);
   setupTrees3d(map, firstLabel);
   // The forecast's clouds, under the labels; then the 3D wind streaks (the Wind layer holds them on), from Effects.
   S.clouds.addLayers(firstLabel);

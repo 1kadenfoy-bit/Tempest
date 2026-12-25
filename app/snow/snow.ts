@@ -21,7 +21,9 @@ import { snowSpan, type SnowSpan } from '../weather/snow-depth';
 import { savedOnlyActive } from '../data/connection';
 import { failureReason } from '../data/kept-fetch';
 import { mapSnow, type Weather } from './map-snow';
+import { setupCornices } from './cornices';
 import { snowStart } from './start';
+import './cornice.css';
 
 type Box = [number, number, number, number];
 
@@ -39,6 +41,8 @@ export interface SnowOptions {
   onData(): void;
   /** New values on the map: the peaks say theirs. */
   onDrawn(): void;
+  /** The cornices changed: the tags on the map are to be placed again. */
+  tagsChanged(): void;
 }
 
 /** From this zoom the terrain's own snow is worked out. */
@@ -127,6 +131,14 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
   let drawn: Cells[] = [];
   let seq = 0, timer = 0;
 
+  /** The cornices along the ridges: on the snow the map shows, by the wind of the last month. */
+  const cornices = setupCornices(map, {
+    weather: opts.weather,
+    pin: () => { const s = opts.pinData().series; return s ? { series: s, ground: snowState().ground ?? opts.pin()?.elevation ?? 0 } : null; },
+    depth: (lng, lat) => { const f = drawn.at(-1); return f && near && map.getZoom() >= NEAR_ZOOM ? sample(f, f.depth, lng, lat) : NaN; },
+    changed: opts.tagsChanged,
+  });
+
   /** The bar holding the cursor, as the card counts it. */
   function bar(t: Date): [number, number] { return barHolding(t.getTime(), dayStart(t).getTime(), opts.barHours()); }
 
@@ -178,6 +190,7 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
     drawn = out;
     fill.setFields(out.map((f, k) => snowDrawField(f, mode, keys[k]!)));
     document.body.dataset.snowMap = !out.length ? 'none' : usesNear ? 'near' : 'wide';
+    cornices.again(cursor);
     opts.onDrawn();
   }
 
@@ -221,6 +234,7 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
     const was = active;
     active = isActive;
     cursor = t;
+    if (!active || !moving) cornices.update(active, t);
     if (!active) {
       if (was) { clearTimeout(timer); ++seq; fill.setFields([]); drawn = []; near = null; wide = []; nearAsked = ''; }
       return;
@@ -234,6 +248,7 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
   }
 
   return {
+    cornices,
     addLayers(before?: string) { map.addLayer(fill, before); },
     update,
     /** The time line's cursor moved, or the card's bar size changed (the readout reads both). */
