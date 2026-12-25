@@ -1,6 +1,7 @@
 // What the Clouds layer holds, set by the app's wiring (app/clouds) and read by
 // the layer (layers/clouds), so the layer never sees a provider. Pure state.
 import { decksOf, inCloud, skyCover, type AirLevel, type Deck, type SkyCover } from './clouds';
+import type { Side } from './slice';
 
 /** The air over the pin, step by step. */
 export interface PinAir {
@@ -10,8 +11,9 @@ export interface PinAir {
   columns: AirLevel[][];
 }
 
-/** The slice through the pin, west to east, at the cursor's step. */
+/** The slice through the pin, in the direction picked, at the cursor's step. */
 export interface SideSlice {
+  side: Side;
   time: Date;
   /** Kilometres from the pin at each end. */
   halfKm: number;

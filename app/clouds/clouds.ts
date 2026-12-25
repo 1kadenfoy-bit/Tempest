@@ -19,6 +19,7 @@ import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { decksOf, skyCover, type AirLevel, type Deck } from '../../core/clouds/clouds';
 import { cellAt, columnAt, makeVolume, type AirBox, type CloudVolume } from '../../core/clouds/volume';
+import { boxAround, columnsAlong, sidePlaces, type Side } from '../../core/clouds/slice';
 import { cloudState, setCloudState } from '../../core/clouds/state';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { nearestStep } from '../../core/sources/plan';
@@ -41,6 +42,8 @@ export interface CloudOptions {
   /** The hour the map shows for a cursor time. */
   mapTime(t: Date): Date;
   theme(): Theme;
+  /** The direction the card's side view runs. */
+  side(): Side;
   /** Says the map's clouds are on their way; null once they are not. */
   waiting(text: string | null): void;
   /** New values: the readout, chart and details redraw. */
@@ -340,40 +343,41 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
   }
 
   let sliceKey = '';
-  /** The slice through the pin at the cursor's hour: a strip of cells west to east, and the ground under it. */
+  let sliceGround: { place: string; heights: number[] | null } = { place: '', heights: null };
+  /** The slice through the pin at the cursor's hour, in the direction picked: the air along the line, and the ground under it. */
   async function loadSlice() {
     const p = opts.pin();
     const src = cursor && online() ? source(opts.pinTimeline(), opts.mapTime(cursor)) : null;
     if (!p || !src || !cloudVariables(src.run).length) return;
-    const place = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+    const side = opts.side();
+    const place = `${p.lat.toFixed(4)},${p.lon.toFixed(4)},${side}`;
     const key = `${place}|${src.run.model}@${src.run.referenceTime.toISOString()}|${src.step.toISOString()}`;
     if (key === sliceKey) return;
     sliceKey = key;
-    const half = HALF_KM / (111.32 * Math.cos((p.lat * Math.PI) / 180));
-    const box: Box = [p.lon - half, p.lat - 0.01, p.lon + half, p.lat + 0.01];
+    const places = sidePlaces(p, side, HALF_KM, SLICE_CELLS);
+    const box = boxAround(places);
+    // A line along a row or a column of the map needs one cell across; a slanting one needs the square round it.
+    const nx = side === 'ns' ? 1 : SLICE_CELLS, ny = side === 'ew' ? 1 : SLICE_CELLS;
     try {
-      const air = await airOver(src.run, src.step, box, SLICE_CELLS, 1, false);
+      const air = await airOver(src.run, src.step, box, nx, ny, false);
       if (key !== sliceKey) return;
-      const same = cloudState().slice && sliceGround.place === place ? sliceGround.heights : null;
-      setCloudState({ slice: { time: src.step, halfKm: HALF_KM, columns: Array.from({ length: SLICE_CELLS }, (_, i) => columnAt(air, i, 0)), ground: same } });
+      const same = sliceGround.place === place ? sliceGround.heights : null;
+      setCloudState({ slice: { side, time: src.step, halfKm: HALF_KM, columns: columnsAlong(air, places), ground: same } });
       opts.onData();
       if (same) return;
       const m = await elevationMosaic(box, 10);
-      const y = Math.min(m.height - 1, Math.max(0, Math.floor(((mercY(p.lat) - m.merc[1]) / (m.merc[3] - m.merc[1])) * m.height)));
-      const heights = Array.from({ length: GROUND_POINTS }, (_, k) => {
-        const lon = box[0] + (k / (GROUND_POINTS - 1)) * (box[2] - box[0]);
-        const x = Math.min(m.width - 1, Math.max(0, Math.floor(((mercX(lon) - m.merc[0]) / (m.merc[2] - m.merc[0])) * m.width)));
-        return Math.max(0, m.data[y * m.width + x]!);
-      });
+      const pixel = (v: number, from: number, to: number, size: number) => Math.min(size - 1, Math.max(0, Math.floor(((v - from) / (to - from)) * size)));
+      const heights = sidePlaces(p, side, HALF_KM, GROUND_POINTS).map((g) =>
+        Math.max(0, m.data[pixel(mercY(g.lat), m.merc[1], m.merc[3], m.height) * m.width + pixel(mercX(g.lon), m.merc[0], m.merc[2], m.width)]!));
+      if (key !== sliceKey) return;
       sliceGround = { place, heights };
       const s = cloudState().slice;
-      if (key === sliceKey && s) { setCloudState({ slice: { ...s, ground: heights } }); opts.onData(); }
+      if (s) { setCloudState({ slice: { ...s, ground: heights } }); opts.onData(); }
     } catch (err) {
-      if (key === sliceKey) { sliceKey = ''; setCloudState({ slice: null }); }
+      if (key === sliceKey) { sliceKey = ''; setCloudState({ slice: null }); opts.onData(); }
       console.warn('no side view of the clouds', failureReason(err));
     }
   }
-  let sliceGround: { place: string; heights: number[] | null } = { place: '', heights: null };
 
   function syncPin() {
     const p = opts.pin();
@@ -417,6 +421,8 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     },
     /** Called with every readout: the time, and the pin's height once it is known. */
     setCursor(t: Date | null) { cursor = t; setCloudState({ cursor: t }); syncPin(); },
+    /** Another direction for the side view: the old picture stays until the new one is here. */
+    sideChanged() { if (active) void loadSlice(); },
     pinMoved() { syncPin(); if (active) { void loadPin(); void loadSlice(); } },
     /** Solid clouds, or see-through. */
     setThrough(on: boolean) { layer.setSolid(!on); if (drawn) look(); document.body.dataset.cloudsThrough = String(on); },
