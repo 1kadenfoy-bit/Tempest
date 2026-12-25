@@ -71,7 +71,7 @@ Not Maps', though they sit in `app/map/`:
 ## Ideas waiting
 
 Most need a design or decision from Kaden first.
-- Routes: sending a hike to a Garmin and adding a recorded activity (Kaden, Dec 22), the temperature at each key
+- Routes: adding a recorded activity (Kaden, Dec 22), the temperature at each key
   point, a slope ramp of its own in the design tokens (the graph borrows the
   warm ends of the wind and temperature ramps, `app/routes/slope.ts`), trails outside the detail areas, ski tours and paddling routes
   (not in the map's data).

@@ -66,6 +66,7 @@ the old wording moves to "Changed".
 43. Any route, drawn and edited ones too, can be saved for later ("like a favourites, or bucket list"). (Kaden, Dec 22, 2026)
 44. There is a list of completed hikes. (Kaden, Dec 22, 2026)
 45. The map and a picked route use the finest ground there is, everywhere in the world: detailed government surveys where they exist, and elsewhere a worldwide model. Recording a hike with the watch is not a way to fill gaps: the app is for planning trips not yet done. (Kaden, Dec 22 to 23, 2026)
+69. A route's trip page has a button that sends it to Garmin Connect, for the watch: the whole walk with its heights and stops, and every bend of the trail. (Kaden, Dec 25, 2026: "There should be a button to export it to my garmin"; "look at how course the saved file is vs the garmin trail")
 
 ## Like the mockup (Dec 23)
 
