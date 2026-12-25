@@ -35,6 +35,9 @@ export interface ParticleView {
   topNdcY: number;
   /** The exact ground the streaks lie along, where it differs from the coarse one used to spread them. */
   surface?: GroundFn;
+  /** The screen's size in CSS pixels. */
+  width: number;
+  height: number;
   /** A mercator position under a random point of the usable screen. */
   spawn(out: Float64Array): void;
 }
@@ -42,9 +45,9 @@ export interface ParticleView {
 export interface ParticleLook {
   /** Particles drawn (up to the sim's maximum). */
   count: number;
-  /** Seconds of travel the streak spans. */
+  /** Seconds of travel the streak spans in a light wind. */
   trailSeconds: number;
-  /** The longest a streak gets, in screen pixels: a strong wind's spans less time. */
+  /** The length a streak nears in a strong wind, in screen pixels (it then spans less time). */
   longestPx: number;
   /** Screen pixels per second a 1 km/h wind moves a particle at the map's current zoom (before `speedScale`). */
   pxPerKmh: number;
@@ -80,8 +83,11 @@ const CELLS_Y = 14;
 const CROWD = 1.5;
 /** Chance per frame that an extra particle in a crowded cell starts fading, to be moved. */
 const MOVE_CHANCE = 0.25;
-/** Past the screen's edge by this much (clip units) a particle counts as off screen. */
-const EDGE = 0.02;
+/** Streaks keep to lanes of their own, squares of the screen this many pixels wide (wider on a big screen, to stay within MAX_LANES). */
+const LANE_PX = 10;
+const MAX_LANES = 16_384;
+/** The lanes are looked over once in this many frames. */
+const LANES_EVERY = 4;
 
 const MIN_LIFE = 4;
 const MAX_LIFE = 8;
@@ -118,6 +124,14 @@ export class ParticleSim {
   /** Metres per mercator unit at the view's latitude, for turning heights into z. */
   private metresPerUnit = 1;
   private clipOut = new Float64Array(3);
+  /** The point last projected, in clip space. */
+  private nx = 0;
+  private ny = 0;
+  /** Which streak (its number + 1) lies in each lane square, 0 for none. */
+  private lanes = new Uint16Array(MAX_LANES);
+  private lanesX = 1;
+  private lanesY = 1;
+  private turn = 0;
   private seed = 0x9e3779b9;
 
   constructor(max: number) {
@@ -155,47 +169,126 @@ export class ParticleSim {
   /** The scale the heights were written with (metres per mercator unit). */
   get unitMetres(): number { return this.metresPerUnit; }
 
-  /** Put particle `i` at a fresh spot on the screen: of a few tries, the one in the emptiest cell. */
+  /**
+   * Put particle `i` at a fresh spot on the screen: of a few tries, the one in
+   * the emptiest cell with no other streak beside it. With no room anywhere it
+   * waits, unseen, and tries again next frame.
+   */
   private spawn(i: number, view: ParticleView, stagger: boolean, ground: GroundFn, look: ParticleLook): void {
-    let best = -1, bx = 0, by = 0;
-    for (let t = 0; t < 3; t++) {
+    let best = Infinity, bx = 0, by = 0, at = -1;
+    for (let t = 0; t < 4; t++) {
       view.spawn(this.spot);
-      const c = this.cellOf(view, this.spot[0]!, this.spot[1]!, ground, look);
-      const load = c < 0 ? 1e9 : this.cells[c]!;
-      if (best < 0 || load < best) { best = load; bx = this.spot[0]!; by = this.spot[1]!; }
+      const x = this.spot[0]!, y = this.spot[1]!;
+      if (t === 0) { bx = x; by = y; }
+      const c = this.cellOf(view, x, y, ground, look);
+      if (c < 0 || this.cells[c]! >= best) continue;
+      const lane = this.laneAt(view);
+      if (lane < 0 || this.besideAnother(lane)) continue;
+      best = this.cells[c]!; bx = x; by = y; at = lane;
     }
     this.x[i] = bx;
     this.y[i] = by;
-    this.life[i] = MIN_LIFE + this.rand() * (MAX_LIFE - MIN_LIFE);
-    this.age[i] = stagger ? this.rand() * this.life[i]! : 0;
-    this.lift[i] = 0.5 + this.rand();
     this.shown[i] = 0;
     this.filled[i] = 0;
     this.head[i] = 0;
+    this.lift[i] = 0.5 + this.rand();
+    if (at < 0) { this.life[i] = 0; this.age[i] = 0; return; }
+    this.lanes[at] = i + 1;
+    this.life[i] = MIN_LIFE + this.rand() * (MAX_LIFE - MIN_LIFE);
+    this.age[i] = stagger ? this.rand() * this.life[i]! : 0;
+  }
+
+  /** Finds where a position (z in mercator units) lands on the screen, into `nx` and `ny` (clip space); false behind the camera. */
+  private project(view: ParticleView, x: number, y: number, z: number): boolean {
+    const m = view.matrix;
+    let cx: number, cy: number, w: number;
+    if (view.clip) {
+      const c = this.clipOut;
+      view.clip(x, y, z, c);
+      cx = c[0]!; cy = c[1]!; w = c[2]!;
+    } else {
+      cx = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+      cy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+      w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+    }
+    if (!(w > 0)) return false;
+    this.nx = cx / w;
+    this.ny = cy / w;
+    return true;
+  }
+
+  /** Whether the point last projected is on the usable screen. */
+  private onScreen(view: ParticleView): boolean {
+    return this.nx >= -1 && this.nx <= 1 && this.ny >= -1 && this.ny <= view.topNdcY;
   }
 
   /** The screen cell a mercator position falls in (and flying height there), or -1 when off screen. */
   private cellOf(view: ParticleView, x: number, y: number, ground: GroundFn, look: ParticleLook): number {
-    const m = view.matrix;
-    const z = (ground(x, y) + look.clearance) / this.metresPerUnit;
-    let w: number, nx: number, ny: number;
-    if (view.clip) {
-      const c = this.clipOut;
-      view.clip(x, y, z, c);
-      w = c[2]!;
-      if (!(w > 0)) return -1;
-      nx = c[0]! / w;
-      ny = c[1]! / w;
-    } else {
-      w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
-      if (!(w > 0)) return -1;
-      nx = (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w;
-      ny = (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w;
-    }
-    if (nx < -1 + EDGE || nx > 1 - EDGE || ny < -1 + EDGE || ny > view.topNdcY - EDGE) return -1;
-    const cx = Math.min(CELLS_X - 1, Math.floor(((nx + 1) / 2) * CELLS_X));
-    const cy = Math.min(CELLS_Y - 1, Math.floor(((ny + 1) / (view.topNdcY + 1)) * CELLS_Y));
+    if (!this.project(view, x, y, (ground(x, y) + look.clearance) / this.metresPerUnit) || !this.onScreen(view)) return -1;
+    const cx = Math.min(CELLS_X - 1, Math.floor(((this.nx + 1) / 2) * CELLS_X));
+    const cy = Math.min(CELLS_Y - 1, Math.floor(((this.ny + 1) / (view.topNdcY + 1)) * CELLS_Y));
     return cy * CELLS_X + cx;
+  }
+
+  /** The lane square (LANE_PX wide) the point last projected is in, or -1 off screen. */
+  private laneAt(view: ParticleView): number {
+    if (!this.onScreen(view)) return -1;
+    const c = Math.min(this.lanesX - 1, Math.floor(((this.nx + 1) / 2) * this.lanesX));
+    const r = Math.min(this.lanesY - 1, Math.floor(((this.ny + 1) / 2) * this.lanesY));
+    return r * this.lanesX + c;
+  }
+
+  /** Whether a streak lies in this lane square or one touching it. */
+  private besideAnother(lane: number): boolean {
+    const c0 = lane % this.lanesX, r0 = (lane - c0) / this.lanesX;
+    for (let r = Math.max(0, r0 - 1); r <= Math.min(this.lanesY - 1, r0 + 1); r++)
+      for (let c = Math.max(0, c0 - 1); c <= Math.min(this.lanesX - 1, c0 + 1); c++) if (this.lanes[r * this.lanesX + c]) return true;
+    return false;
+  }
+
+  /** Seconds of travel particle `i`'s streak spans: less for a strong wind, and while a new one is still growing. */
+  private spanOf(i: number, look: ParticleLook): number {
+    const oldest = i * KEPT + ((this.head[i]! - (this.filled[i]! - 1) + KEPT) % KEPT);
+    // Pixels a second. The length grows with the wind all the way, ever more slowly towards longestPx.
+    const pace = Math.max(0.1, this.speed[i]! * look.pxPerKmh * look.speedScale);
+    const length = look.longestPx * (1 - Math.exp((-pace * look.trailSeconds) / look.longestPx));
+    return Math.max(1e-3, Math.min(length / pace, this.age[i]! - this.ta[oldest]!));
+  }
+
+  /** Whether any of particle `i`'s streak is still on screen: one whose head has left goes on until its tail has too. */
+  private trailOnScreen(i: number, view: ParticleView, look: ParticleLook): boolean {
+    const span = this.spanOf(i, look);
+    for (let b = 0; b < this.filled[i]!; b++) {
+      const o = i * KEPT + ((this.head[i]! - b + KEPT) % KEPT);
+      if (this.project(view, this.tx[o]!, this.ty[o]!, this.tz[o]!) && this.onScreen(view)) return true;
+      if (this.age[i]! - this.ta[o]! >= span) return false;
+    }
+    return false;
+  }
+
+  /**
+   * Mark the lane squares each streak lies in. One that would lie over a
+   * streak already there fades out, so none overlap where the wind draws them
+   * together.
+   */
+  private keepApart(n: number, view: ParticleView, look: ParticleLook): void {
+    const square = Math.max(LANE_PX, Math.sqrt((view.width * view.height) / MAX_LANES));
+    this.lanesX = Math.max(1, Math.floor(view.width / square));
+    this.lanesY = Math.max(1, Math.floor(view.height / square));
+    this.lanes.fill(0);
+    for (let i = 0; i < n; i++) {
+      if (this.age[i]! >= this.life[i]! || !this.filled[i]) continue;
+      const span = this.spanOf(i, look);
+      for (let b = 0; b < this.filled[i]!; b++) {
+        const o = i * KEPT + ((this.head[i]! - b + KEPT) % KEPT);
+        if (this.age[i]! - this.ta[o]! > span) break;
+        const lane = this.project(view, this.tx[o]!, this.ty[o]!, this.tz[o]!) ? this.laneAt(view) : -1;
+        if (lane < 0) continue;
+        const there = this.lanes[lane]!;
+        if (there && there !== i + 1) { this.life[i] = this.age[i]!; break; }
+        this.lanes[lane] = i + 1;
+      }
+    }
   }
 
   /** Move every active particle by `dt` seconds. */
@@ -205,13 +298,14 @@ export class ParticleSim {
     // One point fewer than are kept, so the oldest is always past the streak's end.
     const interval = look.trailSeconds / (KEPT - 1);
     const k = look.pxPerKmh * look.speedScale * unitsPerPx;
-    // Where everyone is on screen now. Faded and off-screen particles are moved first.
+    // Where everyone is on screen now. Those that have faded, or left the screen tail and all, are moved first.
     this.cells.fill(0);
+    if (this.turn++ % LANES_EVERY === 0) this.keepApart(n, view, look);
     for (let i = 0; i < n; i++) {
       const fresh = this.age[i] === 1e6;
       let c = fresh ? -1 : this.cellOf(view, this.x[i]!, this.y[i]!, ground, look);
       const over = this.age[i]! >= this.life[i]!;
-      if (fresh || c < 0 || (over && this.shown[i]! <= 0)) {
+      if (fresh || (over && this.shown[i]! <= 0) || (c < 0 && !this.trailOnScreen(i, view, look))) {
         this.spawn(i, view, fresh, ground, look);
         this.record(i, look, surface);
         c = this.cellOf(view, this.x[i]!, this.y[i]!, ground, look);
@@ -291,9 +385,7 @@ export class ParticleSim {
       if (headAlpha <= 0.01 || count < 1) continue;
       const headWidth = 0.75 + 0.5 * strength;
       const age = this.age[i]!, z0 = this.heightAt(i, this.x[i]!, this.y[i]!, look, ground);
-      // Seconds the streak spans: a new one is still growing to its full length, and fades out at its end all the same.
-      const oldest = i * KEPT + ((this.head[i]! - (count - 1) + KEPT) % KEPT);
-      const span = Math.max(1e-3, Math.min(look.trailSeconds, look.longestPx / Math.max(0.1, this.speed[i]! * look.pxPerKmh * look.speedScale), age - this.ta[oldest]!));
+      const span = this.spanOf(i, look);
       let o = streaks * VERTS_PER_STREAK * VERTEX_FLOATS;
       let last = count, px = this.x[i]!, py = this.y[i]!, pz = z0;
       for (let b = 1; b <= last; b++) {

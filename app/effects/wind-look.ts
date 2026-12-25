@@ -5,11 +5,11 @@
 import type { WindShape } from './shape-wind';
 
 export interface WindLook extends WindShape {
-  /** Streaks on screen. */
+  /** Streaks on screen, at most: fewer where they would lie over each other. */
   count: number;
-  /** Seconds of travel a streak spans (its length). */
+  /** Seconds of travel a streak spans in a light wind (its length). */
   trailSeconds: number;
-  /** The longest a streak gets, screen pixels. */
+  /** The length it nears in a strong wind, screen pixels. */
   longestPx: number;
   /** Line width, CSS pixels, at the middle of the view in a moderate wind. */
   widthPx: number;
@@ -20,7 +20,7 @@ export interface WindLook extends WindShape {
 }
 
 /** The look (docs/wishes/effects.md, rules 3 and 10). */
-export const WIND_LOOK: WindLook = { count: 700, trailSeconds: 1.8, longestPx: 80, widthPx: 1.6, brightness: 0.9, speedScale: 1, terrain: 0.2, gusty: 0.15, gust: 0.25, gustSize: 1 };
+export const WIND_LOOK: WindLook = { count: 450, trailSeconds: 1.8, longestPx: 55, widthPx: 1.6, brightness: 0.9, speedScale: 1, terrain: 0.2, gusty: 0.15, gust: 0.25, gustSize: 1 };
 
 /**
  * Screen pixels a second for each km/h of wind, close in. Always in

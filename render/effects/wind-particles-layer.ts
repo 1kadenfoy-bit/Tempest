@@ -137,6 +137,8 @@ export class WindParticlesLayer implements CustomLayerInterface {
   private view: ParticleView = {
     matrix: new Float64Array(16),
     topNdcY: 1,
+    width: 1,
+    height: 1,
     surface: (x, y) => this.drawnGround(x, y),
     spawn: (out) => this.spawnOnScreen(out),
   };
@@ -201,6 +203,8 @@ export class WindParticlesLayer implements CustomLayerInterface {
     if (!map) return;
     this.camera = cameraOf(map);
     this.topPx = groundTop(this.camera);
+    this.view.width = this.camera.width;
+    this.view.height = this.camera.height;
     this.view.topNdcY = 1 - (2 * this.topPx) / this.camera.height;
   }
 

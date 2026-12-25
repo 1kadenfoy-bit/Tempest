@@ -19,6 +19,8 @@ function screenOf(cx: number, cy: number, half: number): ParticleView {
   return {
     matrix: m,
     topNdcY: 1,
+    width: 390,
+    height: 844,
     spawn: (out) => { out[0] = cx + (rand() * 2 - 1) * half; out[1] = cy + (rand() * 2 - 1) * half; },
   };
 }
@@ -196,6 +198,45 @@ describe('particles', () => {
     const wall = (x: number) => (x > 0.5 ? 1000 : 0);
     sim.step(1 / 60, look, windOf(50, 0), wall, unitsPerPx, view);
     expect(steepest(sim.write(out, look, wall))).toBeLessThan(1);
+  });
+
+  // Kaden, Dec 24, 2026: "The wind just hits the end of the screen and disappears. It should travel off."
+  it('lets a streak travel off the edge, tail and all, before it is moved', () => {
+    const half = 0.0002;
+    const view = screenOf(0.5, 0.5, half);
+    const sim = make(60);
+    const l = { ...look, count: 60 };
+    const wind = windOf(40, 0);
+    run(sim, wind, 2, view, l);
+    let left = 0, furthest = 0;
+    let before = Array.from({ length: 60 }, (_, i) => sim.position(i)[0]);
+    for (let f = 0; f < 600; f++) {
+      sim.step(1 / 60, l, wind, flat, unitsPerPx, view);
+      const now = Array.from({ length: 60 }, (_, i) => sim.position(i)[0]);
+      for (let i = 0; i < 60; i++) if (now[i]! < before[i]! && before[i]! > 0.5 + half) { left++; furthest = Math.max(furthest, before[i]! - 0.5 - half); }
+      before = now;
+    }
+    expect(left).toBeGreaterThan(5);
+    expect(furthest).toBeGreaterThan(20 * unitsPerPx);
+  });
+
+  // Kaden, the same day: "There are a lot that are overlapping."
+  it('keeps streaks from lying over each other where the wind draws them together', () => {
+    const half = 422 * unitsPerPx;
+    const view = { ...screenOf(0.5, 0.5, half), width: 844, height: 844 };
+    const sim = make(300);
+    const l = { ...look, count: 300 };
+    const together: WindFn = (_x, y, out) => { out[0] = 25; out[1] = ((y - 0.5) / half) * 25; }; // north and south flow to the middle
+    const out = new Float32Array(sim.maxFloats);
+    run(sim, together, 6, view, l);
+    const n = sim.write(out, l, flat, 0.5, 0.5);
+    expect(n).toBeGreaterThan(60);
+    // Heads of clearly drawn streaks that sit almost on top of another's.
+    const heads: [number, number][] = [];
+    for (let i = 0; i < n; i++) { const o = (i * VERTS_PER_STREAK + 2) * VERTEX_FLOATS; if (out[o + 4]! > 0.6) heads.push([out[o]! / unitsPerPx, out[o + 1]! / unitsPerPx]); }
+    let close = 0;
+    heads.forEach(([x, y], i) => { if (heads.some(([a, b], j) => j < i && Math.hypot(a - x, b - y) < 4)) close++; });
+    expect(close / heads.length).toBeLessThan(0.05);
   });
 
   it('writes positions from the origin given, so close in none is rounded off', () => {

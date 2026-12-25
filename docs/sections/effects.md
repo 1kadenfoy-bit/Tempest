@@ -44,6 +44,9 @@ globe.
   trail is laid again when finer terrain arrives under it. The coarse height
   picture (`height-grid.ts`) only spreads the streaks and shapes the wind.
 - Pace, length and height above the ground: `app/effects/wind-look.ts`.
+- Streaks keep to lanes: small squares of the screen, each holding one streak.
+  A new one starts only where there is room, and one that would lie over
+  another fades. So a strong wind shows fewer, longer streaks.
 - Gusts lie along the view's average wind and ride the distance the streaks
   have gone (`windClock`), so neither a turn in the wind nor a zoom shuffles them.
 
