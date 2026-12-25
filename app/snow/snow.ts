@@ -83,6 +83,8 @@ function part(f: Cells, bbox: Box, spacing: number): Cells | null {
 export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
   const shown = (): 'depth' | 'change' => (opts.settings().shown === 'change' ? 'change' : 'depth');
   const fill = new TypedRateLayer('snow-grid', snowRenderStyle(shown()));
+  // The scale on the card is drawn before the map's first colours.
+  setSnowState({ shown: shown() });
   let active = false, cursor: Date | null = null;
   const online = () => navigator.onLine && !savedOnlyActive();
 

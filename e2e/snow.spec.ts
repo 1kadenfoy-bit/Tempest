@@ -92,6 +92,10 @@ test('the upright switch turns the map from depth to change, on this layer alone
   await expect(page.locator('.pin-readout')).toContainText(/([+−]\d+|0) cm/);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/snow-change.png' });
+  // Opened again, the map and its scale come back as they were left.
+  await page.reload();
+  await expect(change).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#legend-row')).toContainText('−15');
   await pickLayer(page, 'Temperature');
   await expect(pill).toBeHidden();
 });
