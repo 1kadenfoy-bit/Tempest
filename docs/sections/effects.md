@@ -14,7 +14,7 @@ The exact list is `effects` in `docs/sections/sections.json`.
 | Area | Files |
 | --- | --- |
 | The effects (MapLibre custom layers, WebGL): wind streaks, clouds, rain and snow | `render/effects/` (programs built with `render/webgl.ts`, shared with the weather renderer) |
-| The wind streaks' look (fixed values settled with Kaden, Effects rules 3 and 7) and the forecast wind they follow | `app/effects/wind-look.ts`, `app/effects/index.ts` |
+| The wind streaks' look (fixed values settled with Kaden, Effects rules 3, 7, 9 and 10) and the forecast wind they follow | `app/effects/wind-look.ts`, `app/effects/index.ts` |
 | How the hills, patchiness and gusts shape the wind, for the app and the lab (moved out of the lab Dec 11: the app never imports a test page) | `app/effects/shape-wind.ts` |
 | Wiring the effects into the app | `app/effects/` |
 | The effects lab, to build and judge effects on their own | `effects.html`, `app/effects-lab/` |
@@ -33,6 +33,24 @@ the map leans over raised ground; See-through cuts a round space out of them
 there. `e2e/globe.spec.ts` and
 `e2e/clouds.spec.ts` check they draw there. The effects lab has no
 globe.
+
+## How a streak is drawn
+
+- One ribbon per streak: two vertices a point, each seeing its neighbours in
+  the same buffer. Both edges keep their side all the way along; when they
+  swapped at one end of each piece (until Dec 24, 2026) every streak looked
+  like a twisted rope.
+- Positions are written from the view's middle, not from the edge of the
+  world: 32 bits cannot hold the last pixel close in.
+- The points lie on the ground the map draws (`queryTerrainElevation`); a
+  trail is laid again when finer terrain arrives under it. The coarse height
+  picture (`height-grid.ts`) only spreads the streaks and shapes the wind.
+- Pace, length and height above the ground: `app/effects/wind-look.ts`.
+- Streaks keep to lanes: small squares of the screen, each holding one streak.
+  A new one starts only where there is room, and one that would lie over
+  another fades. So a strong wind shows fewer, longer streaks.
+- Gusts lie along the view's average wind and ride the distance the streaks
+  have gone (`windClock`), so neither a turn in the wind nor a zoom shuffles them.
 
 ## The effects lab
 
