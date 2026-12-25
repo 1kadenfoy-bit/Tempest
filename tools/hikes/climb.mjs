@@ -79,25 +79,28 @@ export function piecesOf(line) {
 export async function climbs(hikes, dir, log) {
   const need = hikes.map((h) => [...piecesOf(h.line)]);
   await fetchAll([...new Set(need.flat())], dir, log);
-  // Neighbours one after the other, so a piece is decoded once.
+  // Neighbours one after the other, so a piece is decoded once; in three parts at a time.
   const order = hikes.map((_, i) => i).sort((a, b) => (need[a][0] < need[b][0] ? -1 : 1));
-  const R = await reader(dir);
   let n = 0;
-  for (const i of order) {
-    const h = hikes[i], got = new Map();
-    for (const k of need[i]) got.set(k, await R.get(k));
-    if ([...got.values()].some((x) => !x)) continue;
-    const pixel = (x, y) => { const v = got.get(`${Z}_${Math.floor(x / SIZE)}_${Math.floor(y / SIZE)}`); return v ? v[(((y % SIZE) + SIZE) % SIZE | 0) * SIZE + (x % SIZE | 0)] : NaN; };
-    const heightAt = (lng, lat) => {
-      const x = px(lng) - 0.5, y = py(lat) - 0.5, fx = x - Math.floor(x), fy = y - Math.floor(y);
-      const q = [pixel(x, y), pixel(x + 1, y), pixel(x, y + 1), pixel(x + 1, y + 1)];
-      return (q[0] * (1 - fx) + q[1] * fx) * (1 - fy) + (q[2] * (1 - fx) + q[3] * fx) * fy;
-    };
-    const { samples } = routeSamples(h.line, heightAt, STEP_M, false, true, h.shape), t = totals(samples);
-    if (!Number.isFinite(t.up)) continue;
-    h.climb = Math.round(t.up); h.high = Math.round(t.hi); h.hours = +hoursAlong(samples, 'hike', 'moderate').at(-1).toFixed(2);
-    if (++n % 5000 === 0) log(`${n} of ${hikes.length} measured`);
-  }
-  await R.close();
+  const part = Math.ceil(order.length / 3);
+  await Promise.all([0, 1, 2].map(async (k) => {
+    const R = await reader(dir);
+    for (const i of order.slice(k * part, (k + 1) * part)) {
+      const h = hikes[i], got = new Map();
+      for (const k of need[i]) got.set(k, await R.get(k));
+      if ([...got.values()].some((x) => !x)) continue;
+      const pixel = (x, y) => { const v = got.get(`${Z}_${Math.floor(x / SIZE)}_${Math.floor(y / SIZE)}`); return v ? v[(((y % SIZE) + SIZE) % SIZE | 0) * SIZE + (x % SIZE | 0)] : NaN; };
+      const heightAt = (lng, lat) => {
+        const x = px(lng) - 0.5, y = py(lat) - 0.5, fx = x - Math.floor(x), fy = y - Math.floor(y);
+        const q = [pixel(x, y), pixel(x + 1, y), pixel(x, y + 1), pixel(x + 1, y + 1)];
+        return (q[0] * (1 - fx) + q[1] * fx) * (1 - fy) + (q[2] * (1 - fx) + q[3] * fx) * fy;
+      };
+      const { samples } = routeSamples(h.line, heightAt, STEP_M, false, true, h.shape), t = totals(samples);
+      if (!Number.isFinite(t.up)) continue;
+      h.climb = Math.round(t.up); h.high = Math.round(t.hi); h.hours = +hoursAlong(samples, 'hike', 'moderate').at(-1).toFixed(2);
+      if (++n % 5000 === 0) log(`${n} of ${hikes.length} measured`);
+    }
+    await R.close();
+  }));
   log(`${n} of ${hikes.length} hikes measured`);
 }

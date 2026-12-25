@@ -10,10 +10,11 @@ export type HikeShape = 'loop' | 'out-and-back' | 'one-way';
 export type Level = 'easy' | 'moderate' | 'hard' | 'very hard';
 
 /** What a hiker should know before setting out, as bits of one number. */
-export const FLAGS = { scramble: 1, steep: 2, faint: 4, rough: 8, noDogs: 16, paved: 32 } as const;
+export const FLAGS = { scramble: 1, steep: 2, faint: 4, rough: 8, noDogs: 16, paved: 32, camp: 64 } as const;
 const FLAG_WORDS: [number, string][] = [
   [FLAGS.scramble, 'Hands needed: part of it is a scramble'], [FLAGS.steep, 'Steep or exposed in places'], [FLAGS.faint, 'The trail is faint in places'],
   [FLAGS.rough, 'The start is on a rough road'], [FLAGS.noDogs, 'No dogs'], [FLAGS.paved, 'Mostly paved'],
+  [FLAGS.camp, 'Passes a campsite or hut'],
 ];
 export const notesOf = (flags: number): string[] => FLAG_WORDS.filter(([bit]) => flags & bit).map(([, words]) => words);
 
@@ -86,7 +87,7 @@ export function entryOf(row: HikeRow, square: number, at: number): TrailEntry {
   let line: LngLat[] | null = null;
   return {
     id: square * IN_SQUARE + at, name: row.n, from: row.f ?? '', also: row.a ?? [], kind: row.k, m: row.m, bbox: boundsOf(row.l), shape: row.s, via: row.v ?? [],
-    climb: row.c, hours: row.h, high: row.t, level: row.d, rated: row.r === 1, start: row.b ?? '', park: row.p ?? '', province: row.q ?? '',
+    climb: row.c, hours: row.h, high: row.t, level: row.d, rated: row.r === 1, start: row.bk === 'lift' ? `Top of ${row.b ?? 'the lift'}` : row.b ?? '', park: row.p ?? '', province: row.q ?? '',
     flags: row.g ?? 0, publisher: PUBLISHERS[row.o ?? '']?.name ?? '', url: row.u?.startsWith('https://') ? row.u : '',
     get line() { return (line ??= unpackLine(row.l)); },
   };

@@ -153,3 +153,18 @@ export function matchPublished(hikes, published, boxes) {
   }
   return report;
 }
+
+/** Words on the map that name no hike: map codes ("28", "LR-2"), a bare "Lookout", a city's whole network, routes for bikes, canoes or snowmobiles. */
+const NO_NAME = /^(the )?(lookout|look out|view ?point|scenic view|viewing platform|observation (deck|tower|platform)|site d observation|point de vue|belvedere|water tower|warming (shelter|hut)|picnic shelter|shelter|connect(or|ing)( trail)?|access( trail)?|pack out your garbage)$/;
+const NOT_A_HIKE = /\b(snowmobile|motoneige|canoe route|multi use trails|route verte|veloroute|side trails|pluz)\b|^(gdt|cdt|pct) /;
+export const wellNamed = (name) => /\p{L}{3}/u.test(name) && !NO_NAME.test(fold(name)) && !NOT_A_HIKE.test(fold(name));
+/** Hikes people can call by a name, in Canada at one end at least. One that goes by a map code takes its other name where it has one. */
+export function withNames(hikes) {
+  return hikes.filter((h) => {
+    if (!h.where || NOT_A_HIKE.test(fold(h.name))) return false;
+    if (wellNamed(h.name)) return true;
+    const other = h.also?.find(wellNamed);
+    if (other) { h.also = h.also.filter((n) => n !== other); h.name = other; }
+    return !!other;
+  });
+}

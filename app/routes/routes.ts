@@ -14,7 +14,7 @@ import { mercX, mercY, metresPerPoint } from '../../core/geo/mercator';
 import { directionTo, type Spot } from '../../core/geo/route-view';
 import { addedAtEnd, cutTo, insertedAt, isClosed, lineOf, moved, removed, spotOn, stopsAlong, type Join, type Stops } from '../../core/routes/edit';
 import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
-import type { FoundName, TrailEntry } from '../../core/routes/hike-files';
+import { FLAGS, type FoundName, type TrailEntry } from '../../core/routes/hike-files';
 import { ACTIVITIES, ANY, isAny, listTrails, tripMetres, type ActivityFilter, type Range } from '../../core/routes/list';
 import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Place, type PointKind, type Sample, type Shape } from '../../core/routes/route';
 import { lightAlong, lightPlaces, type LightAlong } from '../../core/routes/light';
@@ -260,9 +260,17 @@ export function setupRoutes(opts: {
     const b = onScreen(map), c = map.getCenter();
     return { ...browse, view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as [number, number, number, number], centre: [c.lng, c.lat] as LngLat };
   }
+  /** "From Rubble Creek, out and back, hard": where a hike goes or starts, its shape and how hard it is. */
+  const metaOf = (t: TrailEntry) => {
+    const goes = KIND_LABEL[t.kind], from = t.from && t.from[0]!.toUpperCase() + t.from.slice(1);
+    const words = [!from ? goes : t.kind === 'camp' || t.kind === 'hut' ? `${goes} ${t.from}` : from, SHAPE_LABEL[t.shape].toLowerCase(), t.level];
+    // Why a hike to a lake is among those to a camp.
+    if (browse.activity === 'camp' && t.flags & FLAGS.camp) words.push('past a camp');
+    return words.join(', ');
+  };
   const cardOf = (t: TrailEntry): HikeCard => ({
     id: t.id, name: t.name, line: t.line, saved: savedLike(t.line) !== undefined,
-    meta: [t.from ? t.from[0]!.toUpperCase() + t.from.slice(1) : KIND_LABEL[t.kind], SHAPE_LABEL[t.shape].toLowerCase(), t.level].join(', '),
+    meta: metaOf(t),
     numbers: t.climb === undefined || t.hours === undefined ? formatDistance(tripMetres(t) / 1000) : numbersLine(tripMetres(t), t.climb, t.hours),
   });
   const inWords = (n: number, one: string) => `${n >= 50 ? '50+' : n} ${n === 1 ? one : `${one}s`}`;

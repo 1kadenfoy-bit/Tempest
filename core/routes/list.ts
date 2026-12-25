@@ -1,13 +1,13 @@
 // The hikes Find lists: those in the map's area, filtered by length, climb and
 // where they go, closest to the middle of the map first (Kaden's concept D,
 // Dec 12 2026). The hikes come from core/routes/hike-files.ts. No UI here.
-import type { HikeKind, TrailEntry } from './hike-files.ts';
+import { FLAGS, type HikeKind, type TrailEntry } from './hike-files.ts';
 import { metres, type LngLat } from './join.ts';
 
 /** The whole trip's length: out and back is twice the trail. */
 export const tripMetres = (t: TrailEntry): number => (t.shape === 'out-and-back' ? 2 * t.m : t.m);
 
-/** Where a hike goes: to a peak, a lake, falls, a viewpoint, or a campsite or hut to stay at. */
+/** Where a hike goes: to a peak, a lake, falls, a viewpoint, or to or past a campsite or hut to stay at. */
 export type ActivityFilter = 'any' | 'peak' | 'lake' | 'falls' | 'view' | 'camp';
 const GOES: Record<Exclude<ActivityFilter, 'any'>, readonly HikeKind[]> = {
   peak: ['peak'], lake: ['lake'], falls: ['waterfall'], view: ['viewpoint', 'pass', 'glacier', 'sight'], camp: ['camp', 'hut'],
@@ -72,7 +72,7 @@ export function listTrails(all: readonly TrailEntry[], ask: ListAsk, max = 50): 
     if (isStreet(t) || !touches(t.bbox, ask.view)) return false;
     const trip = tripMetres(t);
     if (trip < ask.length[0] || trip > ask.length[1]) return false;
-    if (ask.activity !== 'any' && !GOES[ask.activity].includes(t.kind)) return false;
+    if (ask.activity !== 'any' && !GOES[ask.activity].includes(t.kind) && !(ask.activity === 'camp' && t.flags & FLAGS.camp)) return false;
     return isAny(ask.gain) || t.climb !== undefined && t.climb >= ask.gain[0] && t.climb <= ask.gain[1];
   }).map((t) => ({ t, d: boxDistance(t.bbox, ask.centre) })).sort((a, b) => a.d - b.d);
   // The closest boxes hold the closest trails: lines are measured only until no box left could be closer.

@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { promisify } from 'node:util';
 import { climbs } from './climb.mjs';
 import { cutAll } from './cut.mjs';
-import { matchPublished } from './finish.mjs';
+import { matchPublished, withNames } from './finish.mjs';
 import { officialTrails } from './official.mjs';
 import { readParks, readProvinces } from './parks.mjs';
 import { readSource } from './source.mjs';
@@ -40,7 +40,7 @@ if (does('areas')) {
   }));
 }
 if (does('finish')) {
-  const hikes = [], places = [], starts = [];
+  let hikes = []; const places = [], starts = [];
   for (const f of readdirSync(`${work}/out`)) for (const l of readFileSync(`${work}/out/${f}`, 'utf8').split('\n')) {
     if (!l) continue;
     const r = JSON.parse(l);
@@ -54,6 +54,8 @@ if (does('finish')) {
     h.park = (a && b ? (a.rank <= b.rank ? a : b) : a ?? b)?.name;
     h.where = provinceAt(h.line[0]) ?? provinceAt(end);
   }
+  hikes = withNames(hikes);
+  log(`${hikes.length} of them with a name of their own, in Canada`);
   const { parks } = JSON.parse(readFileSync('tools/hikes/published/parks-canada.json', 'utf8'));
   const published = Object.entries(parks).flatMap(([park, v]) => v.hikes.map((h) => ({ park, ...h })));
   const report = matchPublished(hikes, published, Object.fromEntries(Object.entries(parks).map(([k, v]) => [k, v.box])));
