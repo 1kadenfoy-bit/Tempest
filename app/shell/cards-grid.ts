@@ -1,6 +1,7 @@
 // The pulled-up card's shared parts from Round 5 of the card redesign (Kaden,
 // Dec 15 2026): a calculated value as a sum, the height × time grid, and the
 // small bar chart per height. One renderer for every layer.
+import { inkOn } from '../../core/color/ink';
 import type { Card, Picker } from '../../layers/contract';
 import { formatAxisTime, formatElevation, formatWhen } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
@@ -39,7 +40,7 @@ export function pickerButton(p: Picker): HTMLElement {
  */
 export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
   const card = el('div', 'card card-sum');
-  const h = head(c.title);
+  const h = head(c.title, c.meta);
   if (c.picker) h.append(pickerButton(c.picker));
   card.append(h);
   if (c.message || !c.total || !c.base) {
@@ -50,13 +51,22 @@ export function renderSum(c: Extract<Card, { kind: 'sum' }>): HTMLElement {
   const box = (cls: string, text: string, label: string, color?: string) => {
     const cell = el('div', 'sum-cell');
     const b = el('span', `sum-box ${cls}`, text);
-    if (color) b.style.setProperty('--sum-color', color);
+    if (color) { b.style.setProperty('--sum-color', color); if (inkOn(color) === 'light') b.style.color = 'var(--on-fill)'; }
     cell.append(b, el('span', 'sum-label', label));
     return cell;
   };
   row.append(box('sum-total', c.total.text, c.total.label, c.total.color), el('span', 'sum-op', '='), box('sum-base', c.base.text, c.base.label, c.base.color));
-  for (const f of c.factors ?? []) row.append(el('span', 'sum-op', '+'), box('sum-factor', f.text, f.label));
-  card.append(row);
+  if ((c.factors?.length ?? 0) > MOST_ON_A_LINE) {
+    // Too many to add up on one line: each has its place under it.
+    row.classList.add('sum-start');
+    row.append(el('span', 'sum-op', '+'), el('span', 'sum-all', 'all of these'));
+    const grid = el('div', 'sum-many');
+    grid.append(...c.factors!.map((f) => box('sum-factor', f.text, f.label)));
+    card.append(row, grid);
+  } else {
+    for (const f of c.factors ?? []) row.append(el('span', 'sum-op', '+'), box('sum-factor', f.text, f.label));
+    card.append(row);
+  }
   if (c.activity) {
     const acts = el('div', 'sum-acts');
     for (const a of c.activity.cells) {
@@ -89,7 +99,7 @@ export function axis(start: Date, end: Date, left: number, right: number, edges 
   const hours = span / H;
   // The room one label takes, on the card of a 390 px phone (334 px inside).
   const room = 42 / (334 - left - right);
-  const every = [3, 6, 12, 24].find((e) => e / hours >= room) ?? 24;
+  const every = [3, 6, 12, 24, 48, 72].find((e) => e / hours >= (e > 24 ? room * 1.1 : room)) ?? 72;
   // Ticks on the place's midnight and every few hours after it.
   const d0 = dayStart(start).getTime();
   const t0 = d0 + Math.ceil((start.getTime() - d0) / (every * H)) * every * H;
@@ -105,6 +115,9 @@ export function axis(start: Date, end: Date, left: number, right: number, edges 
   }
   return a;
 }
+
+/** Factors of a sum that fit beside its total and start on a phone. */
+const MOST_ON_A_LINE = 4;
 
 /**
  * Height up the side, time along the bottom: each cell its value's colour.
@@ -160,7 +173,9 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>, star
     const marks = new Map<number, string>([[rows - 1, 'Peak'], [0, 'Valley']]);
     if (Math.abs(c.pinRow - mid) > 1) marks.set(mid, 'Mid');
     marks.set(c.pinRow, 'Pin');
-    for (const [r, n] of marks) if (r >= 0 && r < rows && (n === 'Pin' || Math.abs(r - c.pinRow) > 1)) label(r, n);
+    // Rows that are not heights each have their name.
+    c.names?.forEach((n, r) => { ctx.fillStyle = r === c.pinRow ? ink : ink3; ctx.font = canvasFont(r === c.pinRow ? 700 : 600, 12, 'body'); ctx.fillText(n, 0, yOf(r) + rh / 2); });
+    if (!c.names) for (const [r, n] of marks) if (r >= 0 && r < rows && (n === 'Pin' || Math.abs(r - c.pinRow) > 1)) label(r, n);
     const labels: [string, number][] = [];
     // Key levels (the freezing level), through the columns' middles.
     for (const line of c.lines ?? []) {
@@ -199,11 +214,13 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>, star
       ctx.restore();
     }
     // The pin's row, outlined.
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(LEFT - 1, yOf(c.pinRow), w - LEFT, rh, 5);
-    ctx.stroke();
+    if (c.pinRow >= 0) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(LEFT - 1, yOf(c.pinRow), w - LEFT, rh, 5);
+      ctx.stroke();
+    }
     // The time shown: a line with the orange dot at its top.
     const cx = LEFT + ((c.cursor.getTime() - start.getTime()) / span) * (w - LEFT);
     if (cx > LEFT && cx < w) {

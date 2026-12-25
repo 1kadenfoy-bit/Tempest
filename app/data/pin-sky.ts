@@ -3,7 +3,8 @@
 // layer shows a feels-like model that uses the sky (the Simple one does not).
 // One point-service request per model; where it does not answer, the map
 // files for the next two days (a file per hour is slow). A step with no sky
-// shows a dash for Sky, and the rest is worked out in the shade.
+// shows a dash for Sky, and the rest is worked out in the shade. The Snow layer
+// reads it too, for what the sun melts, from the first hour of the past.
 import { S, app } from '../state';
 import { MODELS as REGISTRY, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { fetchSkyApi, fetchSkyFiles, type SkyPoint } from '../../adapters/openmeteo-maps/sky';
@@ -16,6 +17,7 @@ const FILES_HOURS = 48;
 
 /** Whether the shown layer wants the sky at the pin now. */
 function wanted(): boolean {
+  if (S.active?.sunshine) return true;
   if (S.active?.id !== 'temperature') return false;
   const m = app.settingsFor(S.active).feels;
   return typeof m === 'string' && m !== 'simple';
@@ -26,16 +28,17 @@ export async function loadPinSky(): Promise<void> {
   if (!p || !wanted() || S.usingSaved) return;
   const segs = S.pinTimeline.segments.filter((s) => REGISTRY[s.model as ModelId]);
   if (!segs.length) return;
-  const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${segs.map((s) => `${s.model}@${s.run.toISOString()}`).join(',')}`;
+  const past = S.active.sunshine ? S.pastSteps : [];
+  const key = `${past.length}|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${segs.map((s) => `${s.model}@${s.run.toISOString()}`).join(',')}`;
   if (key === skyKey) return;
   skyKey = key;
   S.pinSky = undefined;
   try {
     const soon = Date.now() + FILES_HOURS * 3_600_000;
-    const parts = await Promise.all(segs.map(async (s) => {
+    const parts = await Promise.all(segs.map(async (s, k) => {
       const model = REGISTRY[s.model as ModelId].mapModel;
       try {
-        return await fetchSkyApi(model, s.run, s.steps, p.lat, p.lng, cachedFetch(s.run));
+        return await fetchSkyApi(model, s.run, k ? s.steps : [...past, ...s.steps], p.lat, p.lng, cachedFetch(s.run));
       } catch (err) {
         console.warn('sky at the pin: point service', s.model, failureReason(err));
       }

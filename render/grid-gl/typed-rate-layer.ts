@@ -38,6 +38,13 @@ export interface TypedRateStyle {
   mixedFrom: number;
   secondFrom: number;
   opacity: number;
+  /**
+   * The two numbers of a cell are then its value times how much of it is
+   * covered, and that cover (0 to 1): colours come from the first strip alone,
+   * and where the cover ends the picture fades along a smooth line instead of
+   * along the cells' sides.
+   */
+  covered?: boolean;
 }
 
 const FRAG = `#version 300 es
@@ -53,6 +60,7 @@ uniform vec2 u_size;
 uniform float u_max;
 uniform float u_opacity;
 uniform vec2 u_share;
+uniform bool u_covered;
 uniform highp sampler2D u_shareTex;
 uniform bool u_hasShare;
 uniform vec4 u_shareBox;
@@ -99,6 +107,14 @@ void main() {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > u_size.x || uv.y > u_size.y) discard;
   vec2 v = bilinear(u_cur, uv);
   if (u_hasPrev) v = mix(bilinear(u_prev, uv), v, u_t);
+  if (u_covered) {
+    if (!(v.y > 0.0)) discard;
+    vec4 c = texture(u_strip, vec2(clamp(v.x / v.y / u_max, 0.0, 1.0), 1.0 / 6.0));
+    float a = c.a * u_opacity * smoothstep(0.2, 0.8, v.y);
+    if (a <= 0.0) discard;
+    fragColor = vec4(c.rgb * a, a);
+    return;
+  }
   float rate = v.x;
   if (!(rate > 0.0)) discard;
   float sf = shareField(v_merc);
@@ -116,7 +132,7 @@ void main() {
   fragColor = vec4(c.rgb * a, a);
 }`;
 
-const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', ...MASK_UNIFORMS];
+const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_covered', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', ...MASK_UNIFORMS];
 
 const sameField = (a: DrawField, b: DrawField): boolean => a.gridKey === b.gridKey && a.maskIndex === b.maskIndex && a.nx === b.nx && a.ny === b.ny && sameNumbers(a.bbox, b.bbox) && sameNumbers(a.data, b.data);
 
@@ -233,6 +249,7 @@ export class TypedRateLayer implements CustomLayerInterface {
     const t = fade ? Math.min(1, (performance.now() - this.fadeStart) / this.fadeMs) : 1;
     const loc = this.surface.begin(g, target);
     g.uniform1f(loc.u_max!, this.style.max);
+    g.uniform1i(loc.u_covered!, this.style.covered ? 1 : 0);
     g.uniform1f(loc.u_opacity!, this.style.opacity);
     g.uniform2f(loc.u_share!, this.style.mixedFrom, this.style.secondFrom);
     g.uniform1f(loc.u_t!, t);

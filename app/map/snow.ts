@@ -18,7 +18,6 @@
 // without a graphics chip has no time for.
 import type { ExpressionSpecification, Map as MapLibreMap, RasterDEMTileSource } from 'maplibre-gl';
 import { S } from '../state';
-import { cellKeys, fetchCell, fetchIndex, type RelayStation } from '../../adapters/station-relay/relay';
 import { CELLS_KM, STATIONS_REACH_KM, lineOn, readingFor, snowLineAt, wideLines, type LineGrid, type SnowCells, type SnowReading } from '../../core/snow/snow-line';
 import { mapTheme } from './map-theme';
 import { dayKey } from '../../core/sun/state';
@@ -28,6 +27,7 @@ import type { Theme } from '../theme/tokens';
 import { savedOnlyActive } from '../data/connection';
 import { heightsOn, snowDepths, wideSnowDepths } from '../weather/snow-depth';
 import { elevationMosaic, tileHeights } from './elevation';
+import { stationRows } from './snow-stations';
 import { latOf } from '../../core/geo/mercator';
 import { L } from './layer-ids';
 import { maplibregl } from './maplibre';
@@ -64,8 +64,6 @@ const KEPT = 24;
 const AGAIN_MS = 60_000;
 /** A leaning view reaches to the horizon: squares further than this from its middle (degrees) wait until they are nearer. */
 const REACH = 2;
-/** Station files are read again after this. */
-const STATIONS_MS = 30 * 60_000;
 
 const PROTOCOL = 'tempest-snow';
 const SOURCE = 'snow-heights';
@@ -74,23 +72,12 @@ const MAX_ZOOM = 12, TILE_PX = 256;
 
 // ---- the stations
 
-let stationIndex: { at: number; cells: Promise<ReadonlySet<string>> } | null = null;
-const stationCells = new Map<string, { at: number; rows: Promise<RelayStation[]> }>();
-
 /** What the stations in a box measure for a day; none when they cannot be read. */
 async function stationsIn(box: [number, number, number, number], day: Date): Promise<SnowReading[]> {
   const now = Date.now();
-  if (!stationIndex || now - stationIndex.at > STATIONS_MS) stationIndex = { at: now, cells: fetchIndex().then((i) => i.cells) };
-  const there = await stationIndex.cells.catch(() => { stationIndex = null; return new Set<string>(); });
-  const lists = await Promise.all(cellKeys(box).filter((k) => there.has(k)).map((k) => {
-    let had = stationCells.get(k);
-    if (!had || now - had.at > STATIONS_MS) stationCells.set(k, had = { at: now, rows: fetchCell(k) });
-    return had.rows.catch(() => { stationCells.delete(k); return []; });
-  }));
-  return lists.flat().flatMap(({ station: s, observations }) => {
-    if (s.elevation === null || s.lon < box[0] || s.lon > box[2] || s.lat < box[1] || s.lat > box[3]) return [];
-    const r = readingFor(observations, day.getTime(), now);
-    return r ? [{ lat: s.lat, lon: s.lon, elevation: s.elevation, ...r }] : [];
+  return (await stationRows(box)).flatMap(({ station: s, observations }) => {
+    const r = s.elevation === null ? null : readingFor(observations, day.getTime(), now);
+    return r ? [{ lat: s.lat, lon: s.lon, elevation: s.elevation!, ...r }] : [];
   });
 }
 

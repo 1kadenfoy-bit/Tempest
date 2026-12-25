@@ -26,6 +26,7 @@ import type { setupCameras } from './cameras/cameras';
 import type { setupAir } from './air/air';
 import type { setupClouds } from './clouds/clouds';
 import type { setupSun } from './sun/sun';
+import type { setupSnow } from './snow/snow';
 import type { setupAvalanche } from './avalanche/avalanche';
 import type { setupThreeD } from './map/three-d';
 
@@ -91,6 +92,7 @@ export interface AppState {
   cameras: ReturnType<typeof setupCameras>;
   air: ReturnType<typeof setupAir>;
   sun: ReturnType<typeof setupSun>;
+  snow: ReturnType<typeof setupSnow>;
   clouds: ReturnType<typeof setupClouds>;
   avy: ReturnType<typeof setupAvalanche>;
   threeD: ReturnType<typeof setupThreeD>;

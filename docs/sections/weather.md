@@ -16,7 +16,8 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Area | Files |
 | --- | --- |
 | The clouds: working them out from the air (`core/clouds/`), wiring (`app/clouds/`), the card (`layers/clouds/`, pictures in `app/shell/cards-clouds.ts`), the drawing on the map (`render/effects/cloud-volume-layer.ts`) | as named |
-| The layers: precipitation, temperature, wind, radar, and new ones (snow…) | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
+| Snow (Dec 25): the snow lying now, the hour-by-hour sum, the map worked out in a worker, the card | `core/snow/` except `snow-line` (Maps), `app/snow/`, `layers/snow/`, `adapters/eccc-geomet/caldas*` |
+| The layers: precipitation, temperature, wind, radar, and new ones | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/radar/pictures.ts` (fetching ahead), `render/grid-gl/picture-layer.ts` (drawing), `adapters/eccc-radar/` |
 | The GPU renderer | `render/grid-gl/` (temperature and wind share `profile-terrain-layer.ts`; every fill draws its boxes through `surface.ts`: flat, into a 3D terrain tile, or on the globe); WebGL helpers shared with Effects in `render/webgl.ts` and, for the globe, `render/globe.ts` |
@@ -27,7 +28,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
 | Sun (Dec 12): the UV fill and the pin's UV from GFS's map files, sun and moon times worked out on the phone; corrected UV for height and snow (Dec 13, `core/sun/correction.ts`, snow depth from HRDPS then GFS) | `app/sun/`, `layers/sun/`, `core/sun/`, `adapters/openmeteo-maps/uv.ts` (Data area) |
 | Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
-| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `cameras.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts`, `weather-lines.spec.ts` |
+| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `cameras.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts`, `snow.spec.ts`, `weather-lines.spec.ts` |
 
 ## Connection points
 
@@ -95,7 +96,7 @@ where it is not asked. Safety data inside its area is unchanged.
 ## Ideas waiting
 
 - **Clouds layer next steps:** a recorded set holding the humidity by height, so the browser tests can check the map's clouds from the files; clouds in saved areas; tops and thickness checked against measurements (only the ceiling has been, see `docs/05-data-sources.md`, "Clouds").
-- **A new-snow totals map.** (Sun and UV: built Dec 12.)
+- **Snow layer next steps:** days of rain take too little off; the wind's part checked against ridge stations; a recorded set holding ECCC's snow analysis and the stations; snow in saved areas; how soft, wet or icy it is.
 - **Sun layer next steps:** a recorded set holding GFS's UV files, so the browser tests can check the UV fill; saving the UV in saved areas.
 - **Colour scheme options** for Kaden to compare, from the same recorded day.
 - **Compare two models,** in `docs/04-milestones.md` and waiting for a design.
