@@ -1,14 +1,15 @@
-// The buttons on a sum card (Kaden, Dec 20 2026): the picker beside the title
-// (the feels-like model) opens a menu like the model menu, and picking sets
-// the layer's setting; the activity row's button opens what it means.
-import type { Card, LayerSlots } from '../../layers/contract';
+// The buttons on the cards: the picker beside a title (the feels-like model,
+// Kaden, Dec 20 2026; the direction of the clouds' side view, Dec 25) opens a
+// menu like the model menu, and picking sets the layer's setting; the button
+// of the feels-like activity row opens what it means.
+import type { Card, LayerSlots, Picker } from '../../layers/contract';
 import { app } from '../state';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 
 type Sum = Extract<Card, { kind: 'sum' }>;
 
-function pickerBody(p: NonNullable<Sum['picker']>, onPick: (v: string) => void): HTMLElement {
+function pickerBody(p: Picker, onPick: (v: string) => void): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'panel-groups';
   const g = document.createElement('div');
@@ -54,19 +55,21 @@ function infoBody(info: NonNullable<Sum['activity']>['info']): HTMLElement {
   return wrap;
 }
 
+/** Wire a rendered card's picker for the layer it belongs to. */
+export function wirePicker(el: HTMLElement, p: Picker, layer: LayerSlots): void {
+  const pick = el.querySelector<HTMLButtonElement>('.sum-picker');
+  pick?.addEventListener('click', () => {
+    if (isOpenFrom(pick)) { closePanel(); return; }
+    openPanel({
+      origin: pick, title: p.title, caption: `For the pin · ${layer.title}`,
+      body: pickerBody(p, (v) => { closePanel(); app.setLayerSetting(layer, p.key, v); }),
+    });
+  });
+}
+
 /** Wire a rendered sum card's buttons for the layer it belongs to. */
 export function wireSum(el: HTMLElement, c: Sum, layer: LayerSlots): void {
-  const pick = el.querySelector<HTMLButtonElement>('.sum-picker');
-  if (pick && c.picker) {
-    const p = c.picker;
-    pick.addEventListener('click', () => {
-      if (isOpenFrom(pick)) { closePanel(); return; }
-      openPanel({
-        origin: pick, title: p.title, caption: `For the pin · ${layer.title}`,
-        body: pickerBody(p, (v) => { closePanel(); app.setLayerSetting(layer, p.key, v); }),
-      });
-    });
-  }
+  if (c.picker) wirePicker(el, c.picker, layer);
   const info = el.querySelector<HTMLButtonElement>('.sum-info');
   if (info && c.activity) {
     const i = c.activity.info;

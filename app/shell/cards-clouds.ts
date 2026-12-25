@@ -1,10 +1,10 @@
 // The Clouds card's pictures (Kaden, Dec 22 2026, the Round 10 board): the
-// clouds over the pin through time, a slice through the pin from west to east,
-// and the list of clouds overhead. Drawn from the forecast's share of sky at
+// clouds over the pin through time, a slice through the pin in the direction
+// picked, and the list of clouds overhead. Drawn from the forecast's share of sky at
 // each height; the soft lumps are a pattern, as on the map.
 import type { Card } from '../../layers/contract';
 import { formatElevation } from '../../core/units/format';
-import { axis, timeDot } from './cards-grid';
+import { axis, pickerButton, timeDot } from './cards-grid';
 import { canvasBox, canvasFont, css, el } from './dom';
 
 type Of<K extends Card['kind']> = Extract<Card, { kind: K }>;
@@ -14,6 +14,8 @@ const SINCE = Date.UTC(2026, 0, 1);
 /** Heights up to here take most of the picture; the high thin clouds above are pressed together (m). */
 const KNEE = 6000;
 const KNEE_AT = 0.8;
+/** The most dots a sky is painted with before it is stretched. */
+const MOST_DOTS = 100_000;
 /** The night-blue sky, from its top to the ground, the ground's dark face and the line along its top: the route's picture has them too. */
 export const SKY = ['rgb(22,31,43)', 'rgb(46,65,84)'] as const;
 export const GROUND = '#1E2826';
@@ -22,7 +24,7 @@ export const RIDGE = 'rgba(214,224,234,0.85)';
 const MARKS = [2000, 4000, 6000, 9000];
 
 /** Where a height falls, 0 at the bottom to 1 at the top. */
-const riseOf = (z: number, top: number) => (z <= KNEE ? (z / KNEE) * KNEE_AT : KNEE_AT + ((z - KNEE) / (top - KNEE)) * (1 - KNEE_AT));
+export const riseOf = (z: number, top: number) => (z <= KNEE ? (z / KNEE) * KNEE_AT : KNEE_AT + ((z - KNEE) / (top - KNEE)) * (1 - KNEE_AT));
 const heightAt = (r: number, top: number) => (r <= KNEE_AT ? (r / KNEE_AT) * KNEE : KNEE + ((r - KNEE_AT) / (1 - KNEE_AT)) * (top - KNEE));
 
 // Smooth random numbers for the clouds' lumps, the same every time.
@@ -36,7 +38,7 @@ function noise(x: number, y: number): number {
 const lumps = (x: number, y: number) => noise(x, y) * 0.6 + noise(x * 2.1 + 5, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3 + 9) * 0.12;
 
 /** Between two values of a list, by position 0 to 1. */
-function at(list: readonly number[], p: number): number {
+export function at(list: readonly number[], p: number): number {
   const x = Math.min(list.length - 1, Math.max(0, p * list.length - 0.5));
   const i = Math.min(list.length - 2, Math.floor(x));
   if (list.length < 2) return list[0] ?? 0;
@@ -47,8 +49,10 @@ function at(list: readonly number[], p: number): number {
  * The sky with its clouds, painted small and stretched smoothly: `cover(x, z)` is the share of sky at a place along
  * the bottom and a height. `shift` moves the clouds' lumps along (px), so a picture that slides carries them with it.
  */
-function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: number, unitPx: number, cover: (x: number, z: number) => number, shift = 0): void {
-  const W = Math.max(2, Math.round(w / 1.5)), HH = Math.max(2, Math.round(h / 1.5));
+export function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: number, unitPx: number, cover: (x: number, z: number) => number, shift = 0): void {
+  // A long picture (a route) is painted a little coarser: it is soft either way, and stays quick on a phone.
+  const px1 = Math.max(1.5, Math.sqrt((w * h) / MOST_DOTS));
+  const W = Math.max(2, Math.round(w / px1)), HH = Math.max(2, Math.round(h / px1));
   const small = document.createElement('canvas');
   small.width = W; small.height = HH;
   const c = small.getContext('2d')!;
@@ -63,7 +67,7 @@ function paintSky(ctx: CanvasRenderingContext2D, w: number, h: number, top: numb
       const v = cover((i + 0.5) / W, z);
       let a = 0, light = 0;
       if (v > 0.02) {
-        const px = (i * 1.5 + shift) / unitPx, py = (j * 1.5) / unitPx;
+        const px = (i * px1 + shift) / unitPx, py = (j * px1) / unitPx;
         const n = high > 0.5 ? lumps(px * 0.35, py * 2.4 + 40) : lumps(px, py * 1.3);
         const need = 0.5 - 0.17 * Math.log(Math.min(0.999, v * 1.04) / Math.max(0.001, 1 - v * 1.04)) / 1.702;
         a = Math.min(1, Math.max(0, (n - need) / 0.12 + 0.5)) * Math.min(1, v / 0.3) * (1 - 0.6 * high);
@@ -91,7 +95,8 @@ export function words(ctx: CanvasRenderingContext2D, text: string, x: number, y:
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(text, x, y);
 }
-function heightMarks(ctx: CanvasRenderingContext2D, w: number, h: number, top: number): void {
+/** The heights up the right side. */
+export function heightMarks(ctx: CanvasRenderingContext2D, w: number, h: number, top: number): void {
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   for (const z of MARKS) words(ctx, formatElevation(z), w - 6, h * (1 - riseOf(z, top)), 500);
@@ -145,9 +150,23 @@ export function renderCloudHeights(c: Of<'cloud-heights'>): HTMLElement {
   return card;
 }
 
+/** A cloud's name over its note, middled on x and kept inside the picture, clear of the heights at the right. */
+export function cloudName(ctx: CanvasRenderingContext2D, name: string, note: string, x: number, y: number, w: number, h: number): void {
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = canvasFont(600, 12, 'body');
+  const tw = Math.max(ctx.measureText(name).width, ctx.measureText(note).width);
+  const left = Math.min(w - tw - 64, Math.max(8, x - tw / 2)), at = Math.min(h - 22, Math.max(12, y));
+  words(ctx, name, left, at - 6);
+  words(ctx, note, left, at + 7, 500);
+}
+
+/** The side view's height; the clouds along the route have the same (px). */
+export const SIDE_HEIGHT = 220;
 export function renderCloudSide(c: Of<'cloud-side'>): HTMLElement {
   const card = section(c.title);
-  const canvas = canvasBox('cloud-canvas', 220, (ctx, w, h) => {
+  card.querySelector('.card-head')!.append(pickerButton(c.picker));
+  const canvas = canvasBox('cloud-canvas', SIDE_HEIGHT, (ctx, w, h) => {
     paintSky(ctx, w, h, c.top, 22, (x, z) => {
       const p = Math.min(c.columns.length - 1, Math.max(0, x * c.columns.length - 0.5));
       const i = Math.floor(p), a = c.columns[i]!, b = c.columns[i + 1] ?? a;
@@ -166,13 +185,7 @@ export function renderCloudSide(c: Of<'cloud-side'>): HTMLElement {
     }
     heightMarks(ctx, w, h, c.top);
     ctx.textBaseline = 'middle';
-    for (const l of c.labels) {
-      ctx.font = canvasFont(600, 12, 'body');
-      const tw = Math.max(ctx.measureText(l.name).width, ctx.measureText(l.note).width);
-      const x = Math.min(w - tw - 64, Math.max(8, l.at * w - tw / 2)), y = Math.min(h - 22, Math.max(12, h * (1 - riseOf(l.height, c.top))));
-      words(ctx, l.name, x, y - 6);
-      words(ctx, l.note, x, y + 7, 500);
-    }
+    for (const l of c.labels) cloudName(ctx, l.name, l.note, l.at * w, h * (1 - riseOf(l.height, c.top)), w, h);
     if (c.pin !== null) {
       const y = h * (1 - riseOf(c.pin, c.top)) - 4;
       ctx.beginPath(); ctx.arc(w / 2, y, 7, 0, 7); ctx.fillStyle = '#11151A'; ctx.fill();
@@ -181,7 +194,7 @@ export function renderCloudSide(c: Of<'cloud-side'>): HTMLElement {
     }
   });
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Clouds and ground from west to east through the pin');
+  canvas.setAttribute('aria-label', `Clouds and ground ${c.direction} through the pin`);
   const ends = el('div', 'cloud-ends');
   ends.append(...c.ends.map((t) => el('span', '', t)));
   card.append(canvas, ends);

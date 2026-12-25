@@ -919,7 +919,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .sum-factor { background: var(--fill-control); }
 .sum-label { font: var(--type-micro); color: var(--ink-3); white-space: nowrap; }
 .sum-op { flex: 0 0 auto; height: 36px; display: flex; align-items: center; font: 600 14px var(--font-body); color: var(--ink-3); }
-.card-sum .card-head { align-items: center; }
+.card-sum .card-head, .card-clouds .card-head { align-items: center; }
 /* The feels-like model picker (Kaden, Dec 20 2026): the model button's look. */
 .sum-picker {
   position: relative; flex: 0 0 auto; height: 36px; padding: 0 9px 0 13px; gap: 4px; border-radius: 18px; background: var(--fill-control);
@@ -1006,6 +1006,8 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .along-scroll { overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; scrollbar-width: none; }
 .along-scroll::-webkit-scrollbar { display: none; }
 .along-canvas { display: block; }
+.along-frame { position: relative; }
+.along-marks { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
 
 /* Clouds (Kaden, Dec 22 2026): the pictures of cloud by height, and the list of clouds over the pin. */
 /* The Clouds chart says itself what it is waiting for. */

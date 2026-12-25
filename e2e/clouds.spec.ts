@@ -83,6 +83,9 @@ test('Clouds: the card at the pin shows cover, heights and when the pin is in cl
   await page.click('#sheet-handle');
   // Not the side view: it is read from the map files, which no set holds.
   for (const title of ['Cloud heights', 'Clouds here now', 'Along the route']) await expect(page.locator('#sheet')).toContainText(new RegExp(title, 'i'));
+  // Along the route the clouds stand over the ground like in the side view (Kaden, Dec 25, 2026), the heights beside them.
+  await expect(page.locator('.along-route')).toContainText('yellow ground = you are in cloud');
+  await expect(page.locator('.along-route .along-marks')).toHaveCount(1);
   // A solid sheet 500 m deep, resting on the pin's own ground.
   await expect(page.locator('#sheet')).toContainText('Stratus1,300 to 1,800 m');
   // A day on, the low cloud is gone.
