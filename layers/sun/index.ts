@@ -10,7 +10,7 @@ import { UV_STOPS, uvCategory, uvPosition } from '../../core/sun/uv';
 import { pinBreakdown, snowOn, sunState, uvIndexAt, uvShown, uvValue, type SunState } from '../../core/sun/state';
 import { lightSpans, type Light } from '../../core/sun/shade';
 import { dayStart } from '../../core/time/window';
-import { formatClock, formatCursorTime, formatTimeRange, formatUvIndex } from '../../core/units/format';
+import { formatClock, formatCursorTime, formatHalfHours, formatTimeRange, formatUvIndex } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
 import type { Bars, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
@@ -193,8 +193,8 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   ctx.setLineDash([]);
 }
 
-/** A UV value's colour, or a quiet grey under the scale's first step. */
-const shade = (v: number) => (v < UV_STOPS[0]!.value ? 'rgba(255,255,255,0.28)' : uvColor(v));
+/** A UV value's colour, or a grey that shows on the light and the dark card under the scale's first step. */
+const shade = (v: number) => (v < UV_STOPS[0]!.value ? '#8A939D' : uvColor(v));
 
 /** The card's bars (Round 5): the highest UV in each bar, a dashed box to what a clear sky would give. */
 export function bars(start: Date, end: Date, binHours: number, settings: Record<string, string | boolean>): Bars | null {
@@ -233,6 +233,12 @@ export function facts(settings: Record<string, string | boolean>): Fact[] {
   ];
 }
 
+/** The hours the UV is known for. */
+function hours(): { from: Date; to: Date } | null {
+  const times = sunState().series?.times ?? [];
+  return !times.length ? null : { from: times[0]!, to: times[times.length - 1]! };
+}
+
 /** The card's big number: the UV at the pin now, with its category in the chip. */
 export function hero(settings: Record<string, string | boolean>): Hero | null {
   const s = sunState();
@@ -250,78 +256,90 @@ export function hero(settings: Record<string, string | boolean>): Hero | null {
 
 /**
  * The corrected UV as a sum (Kaden, Dec 13 and 15 2026): the model's value,
- * plus what the height adds, plus what the snow adds.
+ * plus what the height adds, plus what the snow adds. It is always there, so
+ * the card keeps its height as time moves (Kaden, Dec 24 2026: "I think it
+ * should just stay there"): in the dark the sum is of zeros, and an hour the
+ * model does not reach has dashes.
  */
-function sumCard(s: SunState, i: number, clear: boolean): Card | null {
+function sumCard(s: SunState, i: number, clear: boolean): Card {
+  const title = 'Corrected UV';
+  if (!s.series) return { kind: 'sum', title, message: s.problem ?? 'Loading the UV at the pin…' };
   const b = pinBreakdown(s, i, clear);
-  if (!b) return null;
-  const hAdd = b.model * (b.height - 1);
-  const sAdd = b.total - b.model - hAdd;
-  const plus = (x: number) => `${x < 0 ? '−' : '+'}${formatUvIndex(Math.abs(x))}`;
+  const hAdd = b ? b.model * (b.height - 1) : 0;
+  const sAdd = b ? b.total - b.model - hAdd : 0;
+  const part = (x: number | undefined) => (x === undefined ? { text: '–', color: shade(0) } : { text: formatUvIndex(x), color: shade(x) });
+  const plus = (x: number) => (b ? `${x < 0 ? '−' : '+'}${formatUvIndex(Math.abs(x))}` : '–');
   return {
-    kind: 'sum', title: 'Corrected UV',
-    total: { label: 'Corrected', text: formatUvIndex(b.total), color: shade(b.total) },
-    base: { label: s.source?.short ?? 'Model', text: formatUvIndex(b.model), color: shade(b.model) },
+    kind: 'sum', title,
+    total: { label: 'Corrected', ...part(b?.total) },
+    base: { label: s.source?.short ?? 'Model', ...part(b?.model) },
     factors: [{ label: 'Height', text: plus(hAdd) }, { label: 'Snow', text: plus(sAdd) }],
   };
 }
 
-/** The sun and moon in the sky over the cursor's day, 6 AM to midnight. */
+/** The sky picture reaches this far each side of the time shown: the whole day is in it while the sun is up. */
+const SKY_HOURS = 12;
+
+/** The sun and moon in the sky around the time shown. */
 function skyCard(t: Date, lat: number, lon: number): Card {
-  const d0 = dayStart(t);
-  const start = new Date(d0.getTime() + 6 * 3_600_000);
-  const step = 10;
-  const n = (18 * 60) / step + 1;
-  const times = Array.from({ length: n }, (_, k) => new Date(start.getTime() + k * step * 60_000));
+  const H = 3_600_000, step = 10;
+  const start = new Date(t.getTime() - SKY_HOURS * H), end = new Date(t.getTime() + SKY_HOURS * H);
+  const times = Array.from({ length: (2 * SKY_HOURS * 60) / step + 1 }, (_, k) => new Date(start.getTime() + k * step * 60_000));
   const day = dayAt(t, lat, lon);
   const ph = moonPhase(t);
   const marks: { time: Date; text: string; body: 'sun' | 'moon' }[] = [];
-  if (day.sun.rise) marks.push({ time: day.sun.rise, text: `↑ ${formatClock(day.sun.rise)}`, body: 'sun' });
-  if (day.sun.set) marks.push({ time: day.sun.set, text: `↓ ${formatClock(day.sun.set)}`, body: 'sun' });
-  if (day.moon.rise) marks.push({ time: day.moon.rise, text: `↑ ${formatClock(day.moon.rise)}`, body: 'moon' });
-  if (day.moon.set) marks.push({ time: day.moon.set, text: `↓ ${formatClock(day.moon.set)}`, body: 'moon' });
-  const sunAlt = times.map((x) => sunAltitude(x, lat, lon));
-  const peak = sunAlt.reduce((a, v, k) => (v > sunAlt[a]! ? k : a), 0);
+  // The window lies over two days at most times.
+  const days = [day, ...[start, end].filter((x) => x < day.start || x >= day.end).map((x) => dayAt(x, lat, lon))];
+  for (const d of days) {
+    for (const [body, x] of [['sun', d.sun], ['moon', d.moon]] as const) {
+      if (x.rise) marks.push({ time: x.rise, text: `↑ ${formatClock(x.rise)}`, body });
+      if (x.set) marks.push({ time: x.set, text: `↓ ${formatClock(x.set)}`, body });
+    }
+  }
+  // The scale holds still while the picture slides: the highest either stands within a day either way, in tens of degrees.
+  let most = 18;
+  for (let h = -24; h <= 24; h += 0.5) {
+    const x = new Date(t.getTime() + h * H);
+    most = Math.max(most, sunAltitude(x, lat, lon), moonAltitude(x, lat, lon));
+  }
   return {
     kind: 'sky', title: 'Sun and moon in the sky', meta: 'height above the horizon',
-    start, stepMinutes: step, cursor: t, sun: sunAlt, moon: times.map((x) => moonAltitude(x, lat, lon)),
+    start, hours: 2 * SKY_HOURS, stepMinutes: step, cursor: t, top: Math.ceil((most * 1.1) / 10) * 10,
+    sun: times.map((x) => sunAltitude(x, lat, lon)), moon: times.map((x) => moonAltitude(x, lat, lon)),
     moonLit: ph.lit, waxing: ph.phase < 0.5,
     marks, sunColor: UV_STOPS[2]!.color,
-    key: { sun: `Sun · ${Math.round(sunAlt[peak]!)}° up at ${formatClock(times[peak]!)}`, moon: `Moon · ${Math.round(ph.lit * 100)}% ${ph.phase < 0.5 ? 'growing' : 'shrinking'}` },
+    key: { sun: `Sun · ${Math.round(day.sun.noonAltitude)}° up at ${formatClock(day.sun.noon)}`, moon: `Moon · ${Math.round(ph.lit * 100)}% ${ph.phase < 0.5 ? 'growing' : 'shrinking'}` },
   };
 }
 
-const LIGHT = { sun: 'sun', trees: 'partial', mountain: 'shade', building: 'shade', down: 'shade' } as const satisfies Record<Light, 'sun' | 'partial' | 'shade'>;
-const LIGHT_NAME = { sun: 'Full sun', partial: 'Partial shade', shade: 'Full shade' } as const;
-/** Times to a row before the rest are left to the strip. */
-const MOST_TIMES = 3;
-
-/** Sun or shade at the pin, from sunrise to sunset (Kaden, Dec 24 2026). */
-function shadeCard(s: SunState, t: Date, lat: number, lon: number): Card | null {
-  const title = 'Sun or shade here';
-  if (!s.around) return { kind: 'status', icon: 'info', text: 'Working out what shades the pin…' };
-  if (s.around === 'unknown') return null;
-  const { sun: d } = dayAt(t, lat, lon);
-  if (!d.rise || !d.set || d.set <= d.rise) return null;
-  const spans = lightSpans(d.rise, d.set, lat, lon, s.around).filter((x) => x.light !== 'down');
-  if (!spans.length) return null;
-  const at = spans.find((x) => t >= x.from && t < x.to);
-  const by = { sun: '', trees: ', in the forest', mountain: ', behind the mountain', building: ', behind a building', down: '' };
-  const kinds = (['sun', 'partial', 'shade'] as const).filter((k) => spans.some((x) => LIGHT[x.light] === k));
-  // The same kind of shade from two things is one stretch on the strip.
-  const joined = spans.reduce<{ from: Date; to: Date; light: 'sun' | 'partial' | 'shade' }[]>((out, x) => {
-    const last = out.at(-1), light = LIGHT[x.light];
-    if (last?.light === light) last.to = x.to; else out.push({ from: x.from, to: x.to, light });
-    return out;
-  }, []);
+/**
+ * The day's hours in the sun, in the shade and in the dark at the pin (Kaden,
+ * Dec 24 2026: "It also should just give totals (like 6hr of sun and 2hr of
+ * shade the rest of dark)"). In forest the best a place gets is partial shade.
+ * It keeps its three boxes while the ground around the pin is read.
+ */
+function lightCard(s: SunState, t: Date, lat: number, lon: number): Card {
+  const around = s.around === 'unknown' ? null : s.around;
+  const forest = around?.forest === true;
+  let lit = '–', shaded = '–', dark = '–';
+  if (around) {
+    const { start, end } = dayAt(t, lat, lon);
+    const total: Record<Light, number> = { sun: 0, trees: 0, mountain: 0, building: 0, down: 0 };
+    for (const x of lightSpans(start, end, lat, lon, around)) total[x.light] += (x.to.getTime() - x.from.getTime()) / 3_600_000;
+    const open = total.sun + total.trees, shade = total.mountain + total.building;
+    // Rounded to half hours, and the dark is what is left, so the three make the day.
+    const half = (x: number) => Math.round(x * 2) / 2;
+    lit = `${formatHalfHours(open)} h`;
+    shaded = `${formatHalfHours(shade)} h`;
+    dark = `${formatHalfHours((end.getTime() - start.getTime()) / 3_600_000 - half(open) - half(shade))} h`;
+  }
   return {
-    kind: 'shade', title, now: at ? `${LIGHT_NAME[LIGHT[at.light]]}${by[at.light]}` : 'Sun down',
-    start: new Date(d.rise.getTime() - 30 * 60_000), end: new Date(d.set.getTime() + 30 * 60_000), cursor: t, spans: joined, sunColor: UV_STOPS[2]!.color,
-    totals: kinds.map((k) => {
-      const own = joined.filter((x) => x.light === k), longest = [...own].sort((a, b) => b.to.getTime() - b.from.getTime() - (a.to.getTime() - a.from.getTime())).slice(0, MOST_TIMES);
-      return { light: k, label: LIGHT_NAME[k], text: own.filter((x) => longest.includes(x)).map((x) => `${formatClock(x.from)} – ${formatClock(x.to)}`).join(', ') };
-    }),
-    note: 'If the sky is clear',
+    kind: 'stats', title: 'Sun or shade here', meta: s.around === 'unknown' ? 'the ground here could not be read' : `${formatCursorTime(t).split(' ')[0]!}, if the sky is clear`,
+    stats: [
+      { label: forest ? 'Partial shade' : 'Sun', value: lit },
+      { label: forest ? 'Full shade' : 'Shade', value: shaded },
+      { label: 'Dark', value: dark },
+    ],
   };
 }
 
@@ -337,15 +355,10 @@ export function details(ctx: DetailContext): Card[] {
   const ser = s.series;
   const i = uvIndexAt(ser, t);
   const v = uvShown(s, i, clear, fix);
-  // Round 5 (Kaden, Dec 15 2026): the sum under the bars, then the sun and moon in the sky.
-  if (!isDark(t, p.lat, p.lon) && v !== null && fix) {
-    const card = sumCard(s, i, clear);
-    if (card) cards.push(card);
-  } else if (v === null && !isDark(t, p.lat, p.lon)) {
-    cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No UV value for ${formatCursorTime(t)}` : 'Loading the UV at the pin…') });
-  }
-  const shade = shadeCard(s, t, p.lat, p.lon);
-  if (shade) cards.push(shade);
+  // Round 5 (Kaden, Dec 15 2026): the sum under the bars, then the hours of sun and shade, then the sun and moon in the sky.
+  if (fix) cards.push(sumCard(s, i, clear));
+  else if (v === null && !isDark(t, p.lat, p.lon)) cards.push({ kind: 'status', icon: 'info', text: s.problem ?? (ser ? `No UV value for ${formatCursorTime(t)}` : 'Loading the UV at the pin…') });
+  cards.push(lightCard(s, t, p.lat, p.lon));
   cards.push(skyCard(t, p.lat, p.lon));
   return cards;
 }
@@ -368,7 +381,7 @@ export function footer(now = new Date()): string[] {
   return lines;
 }
 
-export const SETTINGS_NOTE = 'The UV index is NOAA’s GFS model (13 km, hourly to 5 days, then every 3 hours), through Open-Meteo: with the forecast clouds, or what a clear sky would give. It is the only model in the app’s set that forecasts UV. The model gives it at its own smoothed ground; Corrected UV adds about 10% per 1,000 m above that ground, from the terrain, and up to 25% when the land around is under snow (above the local snow line from HRDPS’s snow depth, then GFS’s after two days). Colours follow the international UV index scale (Low, Moderate, High, Very high, Extreme). Sunrise, sunset, the moon and its phase, and their directions around the pin (dashed: rise and set; solid with a dot: where it is at the time shown), are worked out on the phone for any place and day, with or without signal. The UV needs a connection.';
+export const SETTINGS_NOTE = 'The UV index is NOAA’s GFS model (13 km, hourly to 5 days, then every 3 hours), through Open-Meteo: with the forecast clouds, or what a clear sky would give. It is the only model in the app’s set that forecasts UV. The model gives it at its own smoothed ground; Corrected UV adds about 10% per 1,000 m above that ground, from the terrain, and up to 25% when the land around is under snow (above the local snow line from HRDPS’s snow depth, then GFS’s after two days). Colours follow the international UV index scale (Low, Moderate, High, Very high, Extreme). Sunrise, sunset, the moon and its phase, and their directions around the pin (dashed: rise and set; solid with a dot: where it is at the time shown), are worked out on the phone for any place and day, with or without signal. Sun or shade counts the hours of the day the pin is in the sun, in partial shade (forest) and in full shade (behind a mountain or a building), as if the sky were clear. The UV needs a connection.';
 
 /**
  * Along the route (Round 9): the UV at each point when the walker is there,
@@ -417,6 +430,7 @@ export const sun: LayerSlots = {
   drawChart: (ctx, w, h, _pin, start, end) => drawChart(ctx, w, h, start, end),
   along: (_pin, route, settings) => along(route, settings),
   bars: (_pin, start, end, binHours, settings) => bars(start, end, binHours, settings),
+  hours: () => hours(),
   hero: (_pin, _i, settings) => hero(settings),
   facts: (_pin, _i, _start, _end, settings) => facts(settings),
   binOptions: [1, 3, 6],

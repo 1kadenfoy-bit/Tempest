@@ -19,6 +19,7 @@ import { S } from '../state';
 import { NONE_BELOW, readTreeTile, shareFrom, TYPICAL_M, type TreeTile } from '../../core/trees/trees';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { MOUNTAINS, readRegions, regionAt, type RegionGrid } from '../../core/landscape/regions';
+import { CLOUDS } from '../../render/effects/cloud-volume-layer';
 import { FAR_ZOOM, NEAR_ZOOM, SMALL_ZOOM, TreeLayer, type TreeLook } from '../../render/effects/tree-layer';
 import { plantsOver, regionsUrl } from './landscape';
 import { kindLooks, rgb } from './landscape-colours';
@@ -184,7 +185,8 @@ export function setupTrees3d(map: MapLibreMap, beforeId: string | undefined): vo
         fetch(regionsUrl()).then((r) => { if (!r.ok) throw new Error(`landscapes ${r.status}`); return r.arrayBuffer(); }).then((b) => { regions = readRegions(b); }),
       ]).then(() => {
         layer = new TreeLayer();
-        map.addLayer(layer, map.getLayer(beforeId ?? '') ? beforeId : undefined);
+        // Under the clouds, which leave the trees nearer than themselves in front.
+        map.addLayer(layer, [CLOUDS, beforeId].find((id) => id && map.getLayer(id)));
         (window as unknown as { tempestTrees: TreeLayer }).tempestTrees = layer;
         update();
       }).catch(() => { asked = false; });

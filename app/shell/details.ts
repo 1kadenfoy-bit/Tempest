@@ -14,6 +14,7 @@ import { formatDistance } from '../../core/units/format';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { renderCard } from './cards';
 import { wireSum } from './sum-picker';
+import { swapParts } from './dom';
 import { icons } from './icons';
 import { closePanel, isOpenFrom, openPanel } from './panel';
 import { openMethod } from './method';
@@ -31,7 +32,7 @@ export function scheduleDetails() {
   detailsFrame = requestAnimationFrame(() => { detailsFrame = 0; renderDetails(); });
 }
 /** Cards whose X is the card's time window. */
-const TIME_CHARTS = new Set<Card['kind']>(['cloud-heights', 'height-time', 'height-bars', 'elevation-time']);
+const TIME_CHARTS = new Set<Card['kind']>(['cloud-heights', 'height-time', 'height-bars', 'elevation-time', 'sky']);
 function renderDetailsUntimed() {
   const box = document.querySelector<HTMLElement>('.details');
   const t = S.cursor.time;
@@ -51,7 +52,7 @@ function renderDetailsUntimed() {
     // The feels-like model picker and what the activity row means (Kaden, Dec 20 2026).
     if (c.kind === 'sum') wireSum(el, c, S.active);
     // Charts along time drag time like the main chart (Kaden, Dec 15 2026).
-    if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el);
+    if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el, undefined, c.kind === 'sky' ? () => c.hours : undefined);
     nodes.push(el);
   }
   // Along the route (Kaden, Dec 15 2026, Round 9): the layer's value against distance on the route in use.
@@ -116,7 +117,7 @@ function renderDetailsUntimed() {
   actions.append(btn);
   foot.append(title, lines, actions);
   nodes.push(foot);
-  box.replaceChildren(...nodes);
+  swapParts(box, nodes);
   document.body.dataset.details = 'ready';
 }
 /** The active layer's settings panel (v8 17-PrecipSettings, 22-TempSettings), remembered between sessions. */

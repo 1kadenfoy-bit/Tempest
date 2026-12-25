@@ -9,15 +9,16 @@
 // layer's own wind at the terrain over the view, so each streak moves in the
 // direction and at the speed the forecast gives where it is, for the hour on
 // the scrubber. Before the first forecast arrives the streaks wait (no made-up
-// wind is shown). Their look comes from app/effects/wind-look.ts, and grows
-// with the zoom.
+// wind is shown). Their look and pace come from app/effects/wind-look.ts.
 //
 // The clouds are the Clouds layer's (app/clouds, Dec 22 2026).
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { WindParticlesLayer } from '../../render/effects/wind-particles-layer';
-import { shapeWind } from './shape-wind';
+import { shapeWind, windClock } from './shape-wind';
 import type { MercatorWind } from '../map/wind-field';
-import { PX_PER_KMH, WIND_LOOK, zoomScale } from './wind-look';
+import { PX_PER_KMH, WIND_LOOK, clearanceAt, paceAt } from './wind-look';
+import { metresPerPoint } from '../../core/geo/mercator';
+import { metresPerUnitAt } from '../../render/globe';
 import { TERRAIN_3D_SOURCE } from '../map/terrain';
 
 export type EffectId = 'wind';
@@ -53,22 +54,17 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
   // The forecast wind, shaped by the hills and gusts (app/effects/wind-look.ts).
   let forecast: MercatorWind | null = null;
   const look = WIND_LOOK;
-  // The streaks grow with the zoom: faster and a little wider the further in (zoomScale).
-  let speedScale = zoomScale(map.getZoom()).speed;
   const still = (_x: number, _y: number, out: Float32Array) => { out[0] = 0; out[1] = 0; };
   let base = still;
-  const metresPerUnit = () => 40_075_016.686 * Math.cos((map.getCenter().lat * Math.PI) / 180);
-  const clock = {
-    seconds: () => performance.now() / 1000,
-    groundMps: () => (forecast?.meanKmh ?? 0) * PX_PER_KMH * look.speedScale * speedScale * (metresPerUnit() / (512 * 2 ** map.getZoom())),
-  };
+  const metresPerUnit = () => metresPerUnitAt(map.getCenter().lat);
+  const clock = windClock(() => forecast?.meanKmh ?? 0, () => forecast?.meanFromDeg ?? 0,
+    () => PX_PER_KMH * look.speedScale * paceAt(map.getZoom()) * metresPerPoint(map.getZoom(), map.getCenter().lat));
   wind.setWind(shapeWind((x, y, out) => base(x, y, out), () => look, wind.grid, metresPerUnit, clock));
   const applyZoom = () => {
-    const z = zoomScale(map.getZoom());
-    speedScale = z.speed;
-    wind.setLook({ pxPerKmh: PX_PER_KMH * z.speed, widthPx: look.widthPx * z.width });
+    const zoom = map.getZoom();
+    wind.setLook({ pxPerKmh: PX_PER_KMH * paceAt(zoom), clearance: clearanceAt(metresPerPoint(zoom, map.getCenter().lat)) });
   };
-  wind.setLook({ count: look.count, trailSeconds: look.trailSeconds, brightness: look.brightness, speedScale: look.speedScale, clearance: look.clearance });
+  wind.setLook({ count: look.count, trailSeconds: look.trailSeconds, longestPx: look.longestPx, brightness: look.brightness, speedScale: look.speedScale, widthPx: look.widthPx });
   applyZoom();
   map.on('zoom', applyZoom);
   // Nothing to draw until the forecast's wind has arrived.
