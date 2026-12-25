@@ -1,7 +1,8 @@
 /* global window, WebGL2RenderingContext */
 // What makes moving the 3D map slow: moves the same stretch of map with one part switched off at a time, and times the
-// page's own calls to the graphics chip, where the page can be left waiting.
-//   node tools/mac-speed/parts.mjs --url=https://…/Tempest/ --at=<lng>,<lat>,<zoom> [--at=…] [--on=webkit|chromium]
+// page's own calls to the graphics chip, where the page can be left waiting. First over ground it has just been on, then
+// (--new) over new ground each time, where every map piece has still to arrive: that is the slow part on a phone.
+//   node tools/mac-speed/parts.mjs --url=https://…/Tempest/ --at=<lng>,<lat>,<zoom> [--at=…] [--new] [--on=webkit|chromium]
 import { chromium, webkit } from '@playwright/test';
 
 const all = (k) => process.argv.filter((x) => x.startsWith(`--${k}=`)).map((x) => x.slice(k.length + 3));
@@ -18,8 +19,11 @@ const PARTS = {
   'without names': 'symbol',
   'half as sharp': 'sharpness',
   'flat ground': 'flat',
+  'without the wait for the chip': 'wait',
   'everything, again': null,
 };
+/** Rows of new ground, this far apart, and how far east the second round starts. */
+const ROW = 0.2, EAST = 1.1;
 
 const timeCalls = () => {
   const calls = (window.glCalls = new Map()), proto = WebGL2RenderingContext.prototype;
@@ -39,7 +43,7 @@ const timeCalls = () => {
 };
 
 /** Moves the map east and back at a steady speed; the first time, the pictures of that ground are not there yet. */
-const move = async (ms) => {
+const move = async ([ms, back]) => {
   const map = window.tempestMap, c = map.getCenter(), step = 220 * (360 / (512 * 2 ** map.getZoom()));
   window.glCalls.clear();
   const times = [], inFrame = [], whole = map._render;
@@ -47,8 +51,8 @@ const move = async (ms) => {
   map._render = function (...a) { const t = performance.now(); try { return whole.apply(this, a); } finally { inFrame.push(performance.now() - t); } };
   map.on('render', seen);
   const start = performance.now();
-  for (const at of [c.lng + step, c.lng]) {
-    await new Promise((r) => { map.once('moveend', r); map.easeTo({ center: [at, c.lat], duration: ms / 2, easing: (t) => t }); });
+  for (const at of back ? [c.lng + step, c.lng] : [c.lng + step * 2]) {
+    await new Promise((r) => { map.once('moveend', r); map.easeTo({ center: [at, c.lat], duration: back ? ms / 2 : ms, easing: (t) => t }); });
   }
   const took = performance.now() - start, n = Math.max(1, times.length);
   map.off('render', seen);
@@ -59,6 +63,7 @@ const move = async (ms) => {
 
 const change = ([what, off]) => {
   const map = window.tempestMap;
+  if (what === 'wait') { const proto = WebGL2RenderingContext.prototype; if (off) { window.wasFence = proto.fenceSync; proto.fenceSync = () => null; } else proto.fenceSync = window.wasFence; return; }
   if (what === 'sharpness') return void map.setPixelRatio(off ? map.getPixelRatio() / 2 : map.getPixelRatio() * 2);
   if (what === 'flat') { if (off) { window.wasTerrain = map.getTerrain(); map.setTerrain(null); } else map.setTerrain(window.wasTerrain); return; }
   if (!off) { for (const id of window.switchedOff) map.setLayoutProperty(id, 'visibility', 'visible'); return; }
@@ -69,7 +74,7 @@ const change = ([what, off]) => {
   return window.switchedOff.length;
 };
 
-const mac = process.platform === 'darwin';
+const fresh = process.argv.includes('--new'), mac = process.platform === 'darwin';
 const browser = await (on === 'webkit' ? webkit.launch() : chromium.launch({ args: mac ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
 for (const at of all('at')) {
   const [lng, lat, zoom] = at.split(',').map(Number);
@@ -83,11 +88,14 @@ for (const at of all('at')) {
   await p.waitForTimeout(25_000);
   const say = (name, r) => console.log(`${name.padEnd(28)} ${String(r.fps).padStart(5)} a second, page ${r.code} ms a frame, of it in chip calls ${r.chipCalls} ms: ${r.calls.join(', ')}`);
   console.log(`== ${at}`);
-  say('first time over it', await p.evaluate(move, seconds * 1000));
-  for (const [name, what] of Object.entries(PARTS)) {
+  if (!fresh) say('first time over it', await p.evaluate(move, [seconds * 1000, !fresh]));
+  const parts = Object.entries(PARTS);
+  // The second round goes the other way through the parts, so ground and drift fall evenly.
+  for (const [row, [name, what]] of (fresh ? [...parts, ...[...parts].reverse()] : parts).entries()) {
     const n = what && await p.evaluate(change, [what, true]);
-    await p.waitForTimeout(2500);
-    say(name + (n ? ` (${n})` : ''), await p.evaluate(move, seconds * 1000));
+    if (fresh) await p.evaluate((center) => window.tempestMap.jumpTo({ center }), [lng + (row < parts.length ? 0 : EAST), lat + ROW * (row % parts.length)]);
+    await p.waitForTimeout(fresh ? 12_000 : 2500);
+    say(name + (n ? ` (${n})` : ''), await p.evaluate(move, [seconds * 1000, !fresh]));
     if (what) await p.evaluate(change, [what, false]);
   }
   await c.close();
