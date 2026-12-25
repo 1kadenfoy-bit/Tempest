@@ -1,5 +1,5 @@
 // The alert badge and the alerts panel. ECCC's public weather alerts for the
-// pin, shown exactly as issued: ECCC's words, its colour level and legend
+// pin, shown exactly as issued: ECCC's words and its full message, its colour level and legend
 // colour, its issue and expiry times, and a link to its page. Never
 // re-scored, recoloured or summarised. Not a layer.
 //
@@ -10,7 +10,7 @@
 // answer per place is kept for five minutes. Without signal (or with "Saved
 // data only") nothing is asked: the last answer for the place stays, with its
 // age; with no answer at all the button is a plain bell.
-import { currentAlerts, isFresh, placeFor, type IssuedAlert } from '../../core/alerts/alerts';
+import { currentAlerts, isFresh, placeFor, textPieces, type IssuedAlert } from '../../core/alerts/alerts';
 import { savedOnlyActive } from '../data/connection';
 import { formatCursorTime, placeTimeZone, formatRelative, formatWhen } from '../../core/units/format';
 import { fetchAlerts, officialColour, source } from '../../adapters/eccc-alerts/alerts';
@@ -106,6 +106,7 @@ function row(a: IssuedAlert): HTMLElement {
       <span class="alert-level"></span>
       <span class="alert-area"></span>
       <span class="alert-times"></span>
+      <p class="alert-message"></p>
       <a class="alert-link" target="_blank" rel="noopener noreferrer">Read on weather.gc.ca</a>
     </div>`;
   // ECCC's legend colour for this alert; without one, no colour at all.
@@ -116,6 +117,17 @@ function row(a: IssuedAlert): HTMLElement {
   r.querySelector('.alert-level')!.textContent = [a.colour ? `${a.colour} ${a.type}` : a.type, a.status && a.status !== 'issued' ? a.status : ''].filter(Boolean).join(' · ');
   r.querySelector('.alert-area')!.textContent = a.area;
   r.querySelector('.alert-times')!.textContent = `Issued ${formatCursorTime(a.issued, placeTimeZone())} · Expires ${formatCursorTime(a.expires, placeTimeZone())}`;
+  const message = r.querySelector<HTMLElement>('.alert-message')!;
+  message.hidden = !a.text;
+  message.append(...textPieces(a.text).map(({ text, href }) => {
+    if (!href) return text;
+    const link = document.createElement('a');
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = text;
+    return link;
+  }));
   r.querySelector<HTMLAnchorElement>('.alert-link')!.href = a.link;
   return r;
 }

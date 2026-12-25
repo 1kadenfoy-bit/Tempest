@@ -63,11 +63,16 @@ test('alerts at the pin: badge with the count, panel with one row per alert as i
   await expect(rows.nth(0).locator('.alert-area')).toHaveText('City of Lethbridge');
   await expect(rows.nth(0).locator('.alert-times')).toHaveText(/^Issued \w{3} \d{1,2}(:\d\d)? [AP]M · Expires \w{3} \d{1,2}(:\d\d)? [AP]M$/);
   await expect(rows.nth(1).locator('.alert-title')).toHaveText('special weather statement');
+  // ECCC's full message, word for word ("the app should explain what the warning is", Kaden, Dec 25 2026).
+  const message = String(fixture('lethbridge-2026-11-17.json').features[0]!.properties.alert_text_en).trim();
+  expect(await rows.nth(0).locator('.alert-message').textContent()).toBe(message);
+  await expect(rows.nth(0).locator('.alert-message')).toBeVisible();
   // ECCC's legend colours: yellow for the warning, grey for the statement.
   expect(await rows.nth(0).locator('.alert-swatch').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(255, 255, 0)');
   expect(await rows.nth(1).locator('.alert-swatch').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(219, 219, 219)');
   const link = rows.nth(0).getByRole('link', { name: 'Read on weather.gc.ca' });
-  await expect(link).toHaveAttribute('href', 'https://weather.gc.ca/warnings/index_e.html?prov=ab');
+  // ECCC's page for the pin; the province page it linked to is gone ("I get a 404 error", Kaden, Dec 25 2026).
+  await expect(link).toHaveAttribute('href', 'https://weather.gc.ca/en/location/index.html?coords=49.390,-122.948');
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(panel.locator('.alert-source')).toHaveText(/^Environment and Climate Change Canada · fetched \d{1,2}(:\d\d)? [AP]M$/);
   await page.waitForTimeout(400);
