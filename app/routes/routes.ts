@@ -961,7 +961,7 @@ export function setupRoutes(opts: {
       const { name } = mineView(r);
       // No type of its own, so the phone goes by the .fit in the name.
       download(new File([courseFile({ ...r, name, line: wayOf(r) }, r.totals, new Date())], courseFileName(name), { type: 'application/octet-stream' }));
-      garminSaid = 'The file is made. Open it with Connect, save the course, then choose Send to Device.';
+      garminSaid = 'The file is made. Find it in Files under Downloads, tap share and pick Connect. Save the course there, then choose Send to Device.';
     } catch (e) {
       console.warn('no course file', e);
       garminSaid = 'The file for Garmin could not be made. Try again.';

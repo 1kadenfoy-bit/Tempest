@@ -263,7 +263,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   // To the watch (Kaden, Dec 25 2026: "There should be a button to export it to my garmin").
   const watch = el('div', 'card');
   const send = button('route-action', 'Send to Garmin', () => calls.garmin());
-  const sent = el('p', 'route-note', v.garmin || 'Makes a file of the route. Open it with Connect (under More or the share button if it does not show), save the course, then choose Send to Device.');
+  const sent = el('p', 'route-note', v.garmin || 'Downloads the route as a file. Open it in Files, tap share and pick Connect. Save the course there, then choose Send to Device.');
   sent.setAttribute('role', 'status');
   const sends = el('div', 'route-actions');
   sends.append(send);
