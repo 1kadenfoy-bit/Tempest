@@ -28,7 +28,9 @@ globe code MapLibre hands each frame (`render/globe.ts`); on the flat map they
 draw as before. Heights reach the globe code in metres. The streaks' spread
 over the screen uses the same placement on the processor
 (`ParticleView.clip`). The clouds are looked through ray by ray in the ball's
-own space (`render/effects/cloud-volume-layer.ts`). `e2e/globe.spec.ts` and
+own space (`render/effects/cloud-volume-layer.ts`), at their real height where
+the map leans over raised ground; See-through cuts a round space out of them
+there. `e2e/globe.spec.ts` and
 `e2e/clouds.spec.ts` check they draw there. The effects lab has no
 globe.
 

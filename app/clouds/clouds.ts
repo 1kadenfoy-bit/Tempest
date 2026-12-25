@@ -23,8 +23,8 @@ import { cloudState, setCloudState } from '../../core/clouds/state';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { nearestStep } from '../../core/sources/plan';
 import { segmentAt, type Segment, type Timeline } from '../../core/time/timeline';
-import { formatElevation } from '../../core/units/format';
-import { CloudVolumeLayer, type CloudGround } from '../../render/effects/cloud-volume-layer';
+import { formatElevation, formatElevationNumber } from '../../core/units/format';
+import { CloudVolumeLayer, outsideClear, type CloudGround } from '../../render/effects/cloud-volume-layer';
 import { cachedFetch } from '../data/api-cache';
 import { savedOnlyActive } from '../data/connection';
 import { failureReason } from '../data/kept-fetch';
@@ -41,6 +41,8 @@ export interface CloudOptions {
   /** The hour the map shows for a cursor time. */
   mapTime(t: Date): Date;
   theme(): Theme;
+  /** Says the map's clouds are on their way; null once they are not. */
+  waiting(text: string | null): void;
   /** New values: the readout, chart and details redraw. */
   onData(): void;
 }
@@ -54,6 +56,10 @@ const MOST_CELLS = 110;
 const HALF_KM = 22;
 const SLICE_CELLS = 36;
 const GROUND_POINTS = 180;
+/** Heights are said to the nearest 100 m: the forecast does not know them better. */
+const hundred = (m: number) => Math.round(m / 100) * 100;
+/** Clouds slower than this are said to be on their way. */
+const WAIT_MS = 1200;
 const LABELS = 'cloud-names';
 /** A leaning view sees to the next ranges however close it is: clouds are read at least this far out (km). */
 const LEANING_KM = 25;
@@ -137,6 +143,8 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     // During a drag: only what is already here.
     if (moving && !held.has(key)) return;
     document.body.dataset.clouds = 'loading';
+    // About a megabyte in a hundred pieces: several seconds on a phone, with nothing on the map to show for it.
+    const slow = window.setTimeout(() => { if (mine === seq && active && !shown) opts.waiting('Loading the clouds on the map…'); }, WAIT_MS);
     let got: Held;
     try {
       got = await load(src, box, key);
@@ -144,9 +152,14 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
       if (mine !== seq) return;
       console.warn('no clouds for the map', err);
       clear(`The clouds did not come (${failureReason(err)})`, 'error');
+      askAgain();
       return;
+    } finally {
+      window.clearTimeout(slow);
+      if (mine === seq) opts.waiting(null);
     }
     if (mine !== seq || !drawn) return;
+    tries = 0;
     if (shown !== got) {
       shown = got;
       layer.setVolume(got.volume);
@@ -159,9 +172,24 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     if (!moving) void loadGround(got.air.bbox);
   }
 
+  /** Clouds that did not come (a weak signal, the app put away half way) are asked for again: soon, then less often, and when the app or the signal is back. */
+  let tries = 0;
+  let again = 0;
+  function askAgain() {
+    window.clearTimeout(again);
+    if (tries < 3) again = window.setTimeout(() => { if (!document.hidden && drawn && !shown) { tries++; void showMap(false); } }, 20_000 * 3 ** tries);
+  }
+  function back() {
+    if (document.hidden || !drawn) return;
+    if (!shown) { tries = 0; void showMap(false); }
+    if (active) { void loadPin(); void loadSlice(); }
+  }
+  document.addEventListener('visibilitychange', back);
+  window.addEventListener('online', back);
+
   function clear(problem: string | null, state = 'none') {
+    if (shown) layer.setVolume(null);
     shown = null;
-    layer.setVolume(null);
     names([]);
     setCloudState({ view: null, ...(problem ? { problem } : {}) });
     document.body.dataset.clouds = state;
@@ -209,7 +237,7 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     const best: { score: number; name: Name; x: number; y: number }[] = [];
     const pin = opts.pin();
     const at = pin ? map.project([pin.lon, pin.lat]) : null;
-    const placeUnder = placesUnder(map);
+    const placeUnder = placesUnder(map), drawnAt = outsideClear(map, layer.isSolid);
     for (let a = 0; a < 9; a++) {
       for (let b = 0; b < 12; b++) {
         const x = ((a + 0.5) / 9) * W, y = ((b + 0.5) / 12) * H;
@@ -222,8 +250,11 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
         if (decks[0] && (lowest === null || decks[0].base < lowest)) lowest = decks[0].base;
         // Names stay clear of the top bar, the card and the screen's edges.
         if (y < 150 || y > sheet - 40 || a === 0 || a === 8) continue;
-        if (at && Math.abs(at.x - x) < 90 && y > at.y - 80 && y < at.y + 40) continue;
-        for (const deck of decks) best.push({ score: deck.cover * 2 + (deck.top - deck.base) / 4000 - Math.hypot(x / W - 0.45, y / H - 0.35), name: { lon: p.lng, lat: p.lat, deck }, x, y });
+        if (!drawnAt(p.lng, p.lat)) continue;
+        // Over raised ground a place shows above or below where the flat reckoning has it.
+        const q = decks.length && leansOver(map) ? map.project([p.lng, p.lat]) : { x, y };
+        if (at && Math.abs(at.x - q.x) < 90 && q.y > at.y - 80 && q.y < at.y + 40) continue;
+        for (const deck of decks) best.push({ score: deck.cover * 2 + (deck.top - deck.base) / 4000 - Math.hypot(x / W - 0.45, y / H - 0.35), name: { lon: p.lng, lat: p.lat, deck }, x: q.x, y: q.y });
       }
     }
     setCloudState({ view: n ? { covered: covered / n, lowest } : null });
@@ -236,13 +267,18 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     names(active ? picked.map((x) => x.name) : []);
   }
 
+  /** Leaning over the mountains a cloud's name gives the heights it stands between; looking down, how thick it is. */
+  const noteOf = (d: Deck) => (leansOver(map)
+    ? `${formatElevationNumber(hundred(d.base))} to ${formatElevation(hundred(d.top))}`
+    : `${formatElevation(Math.max(100, hundred(d.top - d.base)))} thick`);
+
   function names(list: Name[]) {
     const src = map.getSource<GeoJSONSource>(LABELS);
     void src?.setData({
       type: 'FeatureCollection',
       features: list.map(({ lon, lat, deck }) => ({
         type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] },
-        properties: { name: deck.kind, note: `${formatElevation(Math.max(100, Math.round((deck.top - deck.base) / 100) * 100))} thick` },
+        properties: { name: deck.kind, note: noteOf(deck) },
       })),
     });
   }
@@ -374,7 +410,7 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
       layer.setVisible(drawn);
       setCloudState({ cursor: t });
       syncPin();
-      if (!drawn) { if (shown) { ++seq; shown = null; layer.setVolume(null); names([]); document.body.dataset.clouds = ''; } return; }
+      if (!drawn) { opts.waiting(null); if (shown) { ++seq; shown = null; layer.setVolume(null); names([]); document.body.dataset.clouds = ''; } return; }
       if (!active) names([]);
       void showMap(moving);
       if (active && !moving) { void loadPin(); void loadSlice(); }
@@ -383,7 +419,7 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     setCursor(t: Date | null) { cursor = t; setCloudState({ cursor: t }); syncPin(); },
     pinMoved() { syncPin(); if (active) { void loadPin(); void loadSlice(); } },
     /** Solid clouds, or see-through. */
-    setThrough(on: boolean) { layer.setSolid(!on); document.body.dataset.cloudsThrough = String(on); },
+    setThrough(on: boolean) { layer.setSolid(!on); if (drawn) look(); document.body.dataset.cloudsThrough = String(on); },
     /** For the browser tests: pictures made (none while nothing changes). */
     pictures: () => layer.pictures,
   };
