@@ -1,0 +1,52 @@
+name: Trail source for the hikes
+
+# The OpenStreetMap part the hikes are built from (tools/hikes/): every path and
+# road in Canada, the marked hiking routes, and the places people walk to. Cut
+# out of Geofabrik's daily file of Canada (3 GB) on GitHub's machine and kept as
+# files of the release "trail-source", replaced each time. OpenStreetMap
+# contributors, ODbL.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/trail-source.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trail-source
+  cancel-in-progress: true
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: Canada from Geofabrik
+        run: curl -fL --retry 3 -o canada.osm.pbf https://download.geofabrik.de/north-america/canada-latest.osm.pbf && ls -la
+      - name: Ways, places and marked routes
+        run: |
+          osmium tags-filter canada.osm.pbf -o trails.osm.pbf \
+            w/highway=path,footway,track,bridleway,steps,via_ferrata,cycleway,pedestrian \
+            w/route=ferry w/aerialway r/route=hiking,foot,walking r/type=superroute \
+            n/highway=trailhead,bus_stop nwr/amenity=parking,shelter,ferry_terminal n/railway=station,halt \
+            nwr/natural=peak,saddle,volcano,glacier,beach,cave_entrance,hot_spring,arch,cape \
+            nwr/waterway=waterfall nwr/tourism=viewpoint,alpine_hut,wilderness_hut,camp_site,attraction,information \
+            nwr/man_made=lighthouse,tower nwr/mountain_pass
+          osmium tags-filter canada.osm.pbf -o roads.osm.pbf \
+            w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,service,road
+          osmium tags-filter canada.osm.pbf -o water.osm.pbf nwr/natural=water
+          osmium tags-filter water.osm.pbf -o lakes.osm.pbf nwr/name
+          osmium tags-filter canada.osm.pbf -o land.osm.pbf \
+            wr/boundary=national_park,protected_area wr/leisure=nature_reserve,park wr/landuse=military w/piste:type
+          osmium fileinfo -e canada.osm.pbf | grep -iE 'timestamp|number' > about.txt
+          ls -la
+      - name: Keep them in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view trail-source >/dev/null 2>&1 || gh release create trail-source --prerelease --title 'Trail source for the hikes' --notes 'Paths, roads and places in Canada from OpenStreetMap (contributors, ODbL), cut from the Geofabrik daily file. Used by tools/hikes/.'
+          gh release upload trail-source trails.osm.pbf roads.osm.pbf lakes.osm.pbf land.osm.pbf about.txt --clobber
