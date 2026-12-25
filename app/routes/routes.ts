@@ -235,6 +235,8 @@ export function setupRoutes(opts: {
     } catch {
       trailsFailed = true;
     }
+    // A name typed before the list came in is looked up now.
+    filters?.update(filterView());
     redraw();
   }
 
