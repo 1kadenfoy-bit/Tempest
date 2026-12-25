@@ -64,6 +64,7 @@ the old wording moves to "Changed".
 24. (Dec 24) **Precipitation at a place reads the way each falls: snow in cm/h, rain and mixed in mm/h**, on the map's labels as on the card. A label turns the water into snow with the same snow ratio as the card, so the two agree (it said "9.5 mm/h snow", melted, beside the card's 8 cm/h).
 25. (Dec 24) **Radar plays like a movie**: "I should see each frame move to the next". Every frame is on the map before the next one comes, however slow the source or the phone; the clock never runs ahead of the picture.
 26. (Dec 25) **The direction of the clouds' side view is picked on its card**: "select a direction like E to W or N to S or NE to SW". East–west, north–south and both diagonals; the choice is remembered, and is also in the layer's settings. The west end is on the left, and the north end for north–south.
+27. (Dec 25) **No cloud under the height where the lowest air condenses**: damp air near the ground is not drawn as cloud (Kaden: "Implement it", after the test of seven ways). The same on the map, the card, the side view, routes and the Summary, from the science of rising air, not a hand-picked rule.
 
 ## Changed
 

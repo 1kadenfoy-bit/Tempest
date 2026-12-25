@@ -21,7 +21,7 @@ import { OutsideModelError, fetchApiRun } from '../../adapters/openmeteo-api/poi
 import { fetchObserved, source as observedSource } from '../../adapters/eccc-geomet/hrdpa';
 import { areaContains as areaHolds, boxOfBounds, coverage, touches } from '../../core/sources/area';
 import * as precip from '../../layers/precipitation';
-import { wind, WIND_NEEDS } from '../../layers/wind';
+import { WIND_NEEDS } from '../../layers/wind';
 import { airQuality } from '../../layers/air-quality';
 import { sampleNative } from '../../render/openmeteo-starter';
 import { groundNear } from '../map/elevation';
@@ -310,8 +310,8 @@ export function pinTimelineNow(): Timeline {
 
 export async function loadPinGround() {
   const p = S.pin?.get();
-  // Wind reads it: the layer on the map, or a strip in the forecast summary window.
-  if (!p || (S.active.id !== 'wind' && !app.summaryWants(wind))) return;
+  // Wind reads it: the layer on the map, or a strip in the forecast summary window. So do the clouds in the Summary's picture and on a trip's page.
+  if (!p || (S.active.id !== 'wind' && !app.summaryOn())) return;
   const models = [...new Set(S.pinTimeline.segments.map((x) => x.model as ModelId))];
   const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${models.join(',')}`;
   if (key === S.pinGround.key) return;

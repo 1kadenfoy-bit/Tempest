@@ -94,7 +94,7 @@ where it is not asked. Safety data inside its area is unchanged.
 
 ## Ideas waiting
 
-- **Clouds layer next steps:** a recorded set holding the humidity by height, so the browser tests can check the map's clouds from the files; clouds in saved areas; tops and thickness checked against measurements (only the ceiling has been, see `docs/05-data-sources.md`, "Clouds").
+- **Clouds layer next steps:** a recorded set holding the humidity by height, so the browser tests can check the map's clouds from the files; clouds in saved areas; telling fog from low cloud (`docs/05-data-sources.md`, "Clouds").
 - **A new-snow totals map.** (Sun and UV: built Dec 12.)
 - **Sun layer next steps:** a recorded set holding GFS's UV files, so the browser tests can check the UV fill; saving the UV in saved areas.
 - **Colour scheme options** for Kaden to compare, from the same recorded day.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cloudHumidity, coverAt, coverAtHeight, decksOf, inCloud, kindOf, skyCover, skyWord, split, type AirLevel } from './clouds';
-import { cellAt, columnAt, makeVolume, SLICES, TOP, type AirBox } from './volume';
+import { cloudHumidity, coverAt, coverAtHeight, decksOf, inCloud, kindOf, overGround, skyCover, skyWord, split, type AirLevel } from './clouds';
+import { boxOverGround, cellAt, columnAt, makeVolume, SLICES, TOP, type AirBox } from './volume';
 import { hoursInCloud, pinSkies, setCloudState, skyIndexAt } from './state';
 
 /** A column every 500 m, cooling 6 °C per km from 5 °C at sea level, damp between the heights given. */
@@ -101,5 +101,61 @@ describe('the pin through time', () => {
     expect(skyIndexAt(skies, new Date(t0 + 2.5 * 3_600_000))).toBe(2);
     expect(skyIndexAt(skies, new Date(t0 - 1))).toBe(-1);
     expect(skyIndexAt(skies, new Date(t0 + 9 * 3_600_000))).toBe(-1);
+  });
+});
+
+describe('over the ground: no cloud under the height where the lowest air condenses (Kaden, Dec 25, 2026)', () => {
+  /** Stirred air: 5 °C at the ground, 9.8 °C cooler per km, holding the same vapour (dew point 1 °C there); damp enough to count as cloud from low down. */
+  const stirred = (ground: number): AirLevel[] => Array.from({ length: 40 }, (_, i) => {
+    const up = 40 + i * 100, t = 5 - 0.0098 * up;
+    const most = (x: number) => Math.exp((17.62 * x) / (243.12 + x));
+    return { z: ground + up, t, rh: up > 2000 ? 20 : Math.min(100, (100 * most(1)) / most(t)) };
+  });
+  it('starts at 125 m for each degree between temperature and dew point', () => {
+    // 5 °C and 1 °C: 500 m up. Without the ground the damp air under it is called cloud.
+    expect(decksOf(stirred(0), 0)[0]!.base).toBeLessThan(200);
+    const [d] = decksOf(overGround(stirred(0), 0), 0);
+    expect(d!.base).toBeGreaterThan(470); expect(d!.base).toBeLessThan(520);
+    expect(d!.top).toBeCloseTo(decksOf(stirred(0), 0)[0]!.top, 5);
+  });
+  it('counts from the model\'s ground: a summit above it can stand in the cloud, a valley cannot', () => {
+    const col = overGround(stirred(800), 800);
+    expect(inCloud(decksOf(col, 1600), 1600)).toBe(true);
+    expect(inCloud(decksOf(col, 1000), 1000)).toBe(false);
+    expect(inCloud(decksOf(col, 300), 300)).toBe(false);
+    expect(coverAtHeight(col, 1000)).toBe(0);
+    expect(coverAtHeight(col, 1600)).toBeGreaterThan(0.5);
+  });
+  it('leaves higher cloud alone, and levels under the model\'s ground out', () => {
+    const high = column([[3000, 4000, 95]]);
+    expect(decksOf(overGround(high, 0), 0)).toEqual(decksOf(high, 0));
+    expect(decksOf(overGround(column([[0, 500, 100], [3000, 4000, 95]]), 600), 0)).toHaveLength(1);
+  });
+  it('is within 250 m of the ground when the air is full to the ground: it does not tell fog from low cloud', () => {
+    const [d] = decksOf(overGround(column([[0, 1000, 100]], 5), 0), 0);
+    expect(d!.base).toBeLessThan(250);
+  });
+  it('counts the humidity at 2 m where the forecast has it', () => {
+    const base = (humidity?: number) => decksOf(overGround(stirred(0), 0, humidity), 0)[0]!.base;
+    expect(base(60)).toBeGreaterThan(base());
+    expect(base(95)).toBeLessThan(base());
+    expect(base(NaN)).toBe(base());
+  });
+  it('changes nothing where the ground is not known', () => {
+    const col = column([[0, 1500, 99]]);
+    expect(overGround(col, null)).toEqual(col);
+    expect(overGround(col, NaN)).toEqual(col);
+  });
+  it('gives the map the same clouds as the pin', () => {
+    const col = stirred(0), one = (f: (l: AirLevel) => number) => col.map((l) => Float32Array.of(f(l), f(l)));
+    const z = one((l) => l.z), t = one((l) => l.t), rh = one((l) => l.rh);
+    const air: AirBox = { bbox: [0, 0, 2, 1], nx: 2, ny: 1, levels: col.map((_, k) => ({ z: z[k]!, t: t[k]!, rh: rh[k]! })) };
+    const over = boxOverGround(air, [0, NaN]);
+    expect(decksOf(columnAt(over, 0, 0), 0)[0]!.base).toBeCloseTo(decksOf(overGround(col, 0), 0)[0]!.base, 1);
+    expect(decksOf(columnAt(over, 1, 0), 0)[0]!.base).toBeCloseTo(decksOf(col, 0)[0]!.base, 1);
+    const { data } = makeVolume(over), step = TOP / SLICES;
+    const at = (m: number, cell: number) => data[(Math.floor(m / step) * 2 + cell) * 2]!;
+    expect(at(150, 0)).toBe(0); expect(at(450, 0)).toBe(0); expect(at(750, 0)).toBeGreaterThan(0);
+    expect(at(150, 1)).toBeGreaterThan(0);
   });
 });

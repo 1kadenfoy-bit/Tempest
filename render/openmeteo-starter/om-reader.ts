@@ -121,6 +121,19 @@ export async function readBoxFast(model: string, fileUrl: string, variables: str
   return { model, ranges, values };
 }
 
+/** What the ground files hold for sea. */
+const SEA = -999;
+/** The name readGround gives its values. */
+export const GROUND = 'ground';
+/**
+ * The height of a model's own ground (m; sea is 0) over its cells, from a
+ * file that holds this one field: the file is the field, not a list of them.
+ */
+export async function readGround(model: string, fileUrl: string, ranges: { start: number; end: number }[], wide = false): Promise<NativeBox> {
+  const got = await pool.withReader(fileUrl, wide ? wideCache : cache, (root) => root.read({ type: OmDataType.FloatArray, ranges: fileRanges(root, ranges) })) as Float32Array;
+  return { model, ranges, values: { [GROUND]: got.map((v) => (v <= SEA ? 0 : v)) } };
+}
+
 /**
  * readBoxFast for a wide box (the globe zoomed out), handed to `use`: the
  * pieces are downloaded in large blocks as soon as asked, then the file waits
@@ -166,6 +179,10 @@ export async function readPlaces(model: string, fileUrl: string, variables: stri
   });
   return values;
 }
+
+/** A box's value at a place: its nearest model cell. */
+export const cellAtPlace = (box: NativeBox, variable: string, lat: number, lon: number): number =>
+  GridFactory.create(domainFor(box.model).grid, box.ranges).getInterpolatedValue(box.values[variable]!, lat, lon, 'nearest');
 
 /**
  * Values at one point from many steps' files: the nearest model cell, as the
