@@ -39,6 +39,7 @@ import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { source as gedtm30 } from '../../adapters/gedtm30/heights';
 import { source as nrcanLandCover } from '../../adapters/nrcan-landcover/landcover';
+import { PUBLISHERS } from '../../core/routes/hike-files';
 import { terrainSource } from '../map/terrain-source';
 import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 
@@ -109,6 +110,19 @@ export const OTHER_SOURCES: readonly SourceEntry[] = [
     licence: 'OpenStreetMap data: Open Database Licence (ODbL)', attribution: '© OpenStreetMap contributors, gathered by OpenSkiMap.org',
     link: 'https://openskimap.org',
   },
+  {
+    // The hikes in Find (public/hikes/, tools/hikes/build.mjs): worked out from the map's trails.
+    id: 'openstreetmap-hikes', name: 'OpenStreetMap hikes in Canada', kind: 'basemap', variables: ['hikes'], area: CANADA,
+    time: { kind: 'fixed' }, gridKm: null, offline: true,
+    licence: 'OpenStreetMap data: Open Database Licence (ODbL)', attribution: '© OpenStreetMap contributors, cut by Geofabrik',
+    link: 'https://www.openstreetmap.org/copyright',
+  },
+  // Who names and rates them.
+  ...Object.entries(PUBLISHERS).map(([id, p]): SourceEntry => ({
+    id: `trails-${id}`, name: `${p.name} trails`, kind: 'basemap', variables: ['hikes'], area: CANADA,
+    time: { kind: 'fixed' }, gridKm: null, offline: true,
+    licence: p.licence, attribution: `Contains trails published by ${p.name}, under the ${p.licence}`, link: p.link,
+  })),
   {
     id: 'sentinel-2-cloudless', name: 'Sentinel-2 cloudless (EOX)', kind: 'satellite', variables: ['satellite picture'], area: WORLD,
     time: { kind: 'fixed' }, gridKm: 0.01, offline: false,

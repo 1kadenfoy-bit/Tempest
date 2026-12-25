@@ -50,7 +50,7 @@ const COURSE_FILE = 6, DEVELOPMENT = 255, TIMER = 0, STARTED = 0, STOPPED = 9;
 
 /** Garmin's course point for each kind of stop. */
 const STOP: Record<KeyPoint['kind'], number> = {
-  start: 0, end: 0, turn: 23, peak: 1, high: 1, low: 2, water: 3, lake: 0, camp: 27, hut: 36, trailhead: 0,
+  start: 0, end: 0, turn: 23, peak: 1, high: 1, low: 2, water: 3, lake: 0, camp: 27, hut: 36, sight: 0, trailhead: 0,
 };
 
 /** Words as UTF-8 ending in a zero, cut between letters where they are too long. */

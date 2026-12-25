@@ -18,3 +18,6 @@ recorded/*/fill/
 recorded/*/bodies*.bin
 .cache/
 mac-speed-out/
+
+# The hikes of Canada (tools/hikes/data.json names the release file; npm run hikes:get fetches it)
+public/hikes/

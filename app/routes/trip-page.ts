@@ -12,6 +12,7 @@ import { lightColour, LIGHT_NAME } from './light-colour';
 import { groundText } from '../../core/routes/ground';
 import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type Pace } from '../../core/routes/route';
 import { degreesOf, sampleAt, weatherThere, type AtPoint } from '../../core/routes/day';
+import { notesOf } from '../../core/routes/hike-files';
 import type { LightAlong } from '../../core/routes/light';
 import { fallAt, stepAt } from '../../core/routes/weather';
 import { MAX_NAME, MAX_NOTE } from '../../core/routes/saved';
@@ -136,7 +137,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   const head = el('div', 'route-head');
   const titles = el('div', 'route-titles');
   const name = el('h1', 'route-name', r.name);
-  titles.append(name, el('div', 'route-meta', [r.activity === 'ski' ? 'Ski tour' : 'Hike', SHAPE_LABEL[r.shape].toLowerCase(), ...(r.edited ? ['edited'] : []), ...(mine.state === 'done' ? ['completed'] : [])].join(', ')));
+  titles.append(name, el('div', 'route-meta', [r.activity === 'ski' ? 'Ski tour' : 'Hike', SHAPE_LABEL[r.shape].toLowerCase(), ...(r.facts && !r.edited && r.facts.shape === r.shape ? [r.facts.level] : []), ...(r.edited ? ['edited'] : []), ...(mine.state === 'done' ? ['completed'] : [])].join(', ')));
   if (r.via) titles.append(el('div', 'route-via', r.via));
   const kept = mine.state === 'saved' && !mine.changed;
   const mark = iconButton('route-close route-mark', 'bookmark', mine.state === 'none' ? 'Save the route' : mine.changed ? 'Save the changes' : 'Saved. Remove it from your trips', () => (kept ? calls.remove() : calls.save()));
@@ -290,6 +291,20 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
   const heights = r.refining ? 'Reading the finest heights for this route…' : r.ground ? groundText(r.ground) : 'From the map’s own terrain. The finest heights need a connection.';
   routeCard.append(change, el('h3', 'group-title', 'Stops to show'), toggles, el('h3', 'group-title', 'Heights'), el('p', 'route-note route-ground', heights));
 
+  // What the list knows of it: where it is, how hard, what to know first, and the park's own page.
+  const about = el('div', 'card hike-about'), f = r.edited ? null : r.facts;
+  if (f) {
+    const line = (title: string, words: string) => { if (words) about.append(el('h3', 'group-title', title), el('p', 'route-note', words)); };
+    line('Where', [f.park, f.province].filter(Boolean).join(', '));
+    line('Starts at', f.start);
+    const level = f.level[0]!.toUpperCase() + f.level.slice(1);
+    line('Level', f.rated && f.publisher ? `${level}, as ${f.publisher} rates it` : `${level}, worked out from its length, climb and trail`);
+    line('Good to know', notesOf(f.flags).join('. '));
+    line('Also known as', f.also.join(', '));
+    line('Trail from', f.publisher ? `${f.publisher} and OpenStreetMap` : 'OpenStreetMap');
+    if (f.url) { const a = el('a', 'link-button', `See it at ${f.publisher || 'its park'}`); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; about.append(a); }
+  }
+
   const day = section('Your day', '', menu, chartCard, leave, pace);
   day.querySelector('.trip-part-head')!.append(aside);
   more.replaceChildren(
@@ -297,6 +312,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
     ...(v.days.length ? [days] : []),
     day,
     ...(v.checks.length ? [section('Check first', '', checks)] : []),
+    ...(f ? [section('About this hike', '', about)] : []),
     section('Stops', v.weather ? `Feels like, wind ${unitLabel('speed')}` : '', stops),
     go,
     watch,

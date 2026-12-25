@@ -1,0 +1,52 @@
+name: Hikes of Canada
+
+# Builds the hikes in Find (public/hikes/) from the newest OpenStreetMap and
+# the parks' own open data: tools/hikes/build.mjs, docs/sections/maps.md.
+# Started by hand after "Trail source for the hikes" has cut a new source, or
+# by a change to this file on a chat branch. The built edition goes into the
+# release "hikes-data"; the app uses it once tools/hikes/data.json names it,
+# which the run's summary shows ready to paste.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/hikes.yml']
+
+concurrency:
+  group: hikes
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: The trail source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download trail-source --dir work
+      - name: Cut the country into areas
+        run: node --max-old-space-size=13000 tools/hikes/build.mjs --work=work --step=cut
+      - name: Work out each area's hikes
+        run: node tools/hikes/build.mjs --work=work --step=areas
+      - name: Parks, climbs and the files
+        run: node --max-old-space-size=8000 tools/hikes/build.mjs --work=work --step=finish
+      - name: Keep the edition in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=hikes-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}.tar.gz
+          node tools/hikes/data.mjs pack --out="$RUNNER_TEMP/$file"
+          gh release view hikes-data >/dev/null 2>&1 || gh release create hikes-data --prerelease --title 'Hikes of Canada, built' --notes 'What Find lists (public/hikes), built by tools/hikes from OpenStreetMap (contributors, ODbL) and the open data of Parks Canada, Sépaq, the National Capital Commission and the provinces. tools/hikes/data.json names the edition the app uses.'
+          gh release upload hikes-data "$RUNNER_TEMP/$file"
+          { echo 'tools/hikes/data.json:'; echo '```json'; cat tools/hikes/data.json; echo '```'; du -sh public/hikes; } | tee -a "$GITHUB_STEP_SUMMARY"

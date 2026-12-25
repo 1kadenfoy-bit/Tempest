@@ -5,16 +5,17 @@ import { el } from '../shell/dom';
 import { icons, type IconName } from '../shell/icons';
 import { closePanel, openPanel } from '../shell/panel';
 import { formatDistance, formatElevation } from '../../core/units/format';
+import type { FoundName } from '../../core/routes/hike-files';
 import { ACTIVITIES, clampRange, GAIN_SLIDER, isAny, LENGTH_SLIDER, type ActivityFilter, type Range, type Slider } from '../../core/routes/list';
-import { button, methodButton, picture } from './parts';
-import type { FilterView, HikeId, PageCalls } from './views';
+import { button, KIND_ICON, methodButton } from './parts';
+import type { FilterView, PageCalls } from './views';
 
 export interface FilterCalls {
   query(text: string): void;
   activity(a: ActivityFilter): void;
   range(id: 'length' | 'gain', value: Range): void;
   reset(): void;
-  open(id: HikeId): void;
+  open(hike: FoundName): void;
   draw(): void;
   method: PageCalls['method'];
   closed(): void;
@@ -32,7 +33,7 @@ export const SLIDERS: { id: 'length' | 'gain'; title: string; any: string; slide
   { id: 'length', title: 'Length', any: 'Any length', slider: LENGTH_SLIDER, fmt: (m) => formatDistance(m / 1000) },
   { id: 'gain', title: 'Climb', any: 'Any climb', slider: GAIN_SLIDER, fmt: (m) => formatElevation(m) },
 ];
-const ACTIVITY_ICON: Record<ActivityFilter, IconName> = { any: 'tabFind', peak: 'mapPeaks', lake: 'lake', camp: 'tent' };
+const ACTIVITY_ICON: Record<ActivityFilter, IconName> = { any: 'tabFind', peak: 'mapPeaks', lake: 'lake', falls: 'falls', view: 'view', camp: 'tent' };
 
 /**
  * A two-sided slider (Kaden, Dec 13): two range inputs on one track, each end
@@ -109,23 +110,25 @@ export function openFilters(origin: HTMLElement, shape: HTMLElement, v: FilterVi
   const reset = button('link-button', 'Clear filters', () => calls.reset());
   const how = methodButton(calls);
   foot.append(reset, how);
-  const credit = el('p', 'panel-note', 'Named hikes cover the Sea to Sky, the North Shore and Kootenay Pass. Trails from OpenStreetMap.');
+  const credit = el('p', 'panel-note', 'Hikes all over Canada, from OpenStreetMap and the trails that Parks Canada, Sépaq and the provinces publish.');
   const filters = [what, ...sliders.map((x) => x.box), show, ownCard];
   body.append(search, found, ...filters, foot, credit);
 
   const update = (now: FilterView) => {
-    const typed = now.found !== null;
+    const typed = now.typed;
     found.hidden = !typed;
     for (const f of filters) f.hidden = typed;
-    if (now.found) {
-      found.replaceChildren(...now.found.map((h) => {
-        const b = button('trip-row route-item', '', () => { closePanel(); calls.open(h.id); });
+    if (typed) {
+      const none = now.failed ? 'The names could not be read. Try again with a connection.' : now.found ? 'No hike has that name. Try another, or draw your own.' : 'Looking…';
+      found.replaceChildren(...(now.found ?? []).map((h) => {
+        const b = button('trip-row route-item', '', () => { closePanel(); calls.open(h); });
         b.dataset.id = String(h.id);
-        const text = el('span', 'route-item-text');
-        text.append(el('span', 'route-item-name', h.name), el('span', 'route-item-line', h.numbers));
-        b.append(picture(h, 66, 54), text);
+        const text = el('span', 'route-item-text'), icon = el('span', 'icon-row-icon');
+        icon.innerHTML = icons[KIND_ICON[h.kind]];
+        text.append(el('span', 'route-item-name', h.from ? `${h.name} ${h.from}` : h.name), el('span', 'route-item-line', [formatDistance(h.trip / 1000), h.where].filter(Boolean).join(', ')));
+        b.append(icon, text);
         return b;
-      }), ...(now.found.length ? [] : [el('p', 'route-hint', 'No hike has that name. Try another, or draw your own.')]));
+      }), ...(now.found?.length ? [] : [el('p', 'route-hint', none)]));
     }
     tiles.replaceChildren(...ACTIVITIES.map(([id, label]) => {
       const t = button('find-tile', '', () => calls.activity(id));

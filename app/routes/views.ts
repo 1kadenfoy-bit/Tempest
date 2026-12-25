@@ -2,6 +2,7 @@
 // and what a finger on them asks for. app/routes/routes.ts makes these; the
 // *-view.ts and trip-page.ts files draw them.
 import type { GroundShare } from '../../core/routes/ground';
+import type { FoundName, TrailEntry } from '../../core/routes/hike-files';
 import type { LngLat } from '../../core/routes/join';
 import type { ActivityFilter, Range } from '../../core/routes/list';
 import type { Check } from '../../core/routes/checks';
@@ -43,8 +44,12 @@ export interface FilterView {
   activity: ActivityFilter;
   length: Range;
   gain: Range;
-  /** What the typed name finds; null while nothing is typed. */
-  found: HikeCard[] | null;
+  /** A name is being looked for. */
+  typed: boolean;
+  /** What the typed name finds; null while the names are being read. */
+  found: FoundName[] | null;
+  /** The names could not be read. */
+  failed: boolean;
   /** "Show 12 hikes". */
   show: string;
 }
@@ -107,6 +112,8 @@ export interface TripRoute {
   via: string;
   /** What its heights were measured from; null while that is being read, or when it could not be. */
   ground: GroundShare | null;
+  /** What the list knows of it: its park, how hard it is, what to know first. Null for a drawn or tapped trail, and until it is found. */
+  facts: TrailEntry | null;
   /** The finest heights are on their way. */
   refining: boolean;
 }

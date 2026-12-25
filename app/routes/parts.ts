@@ -4,11 +4,21 @@ import { el } from '../shell/dom';
 import { icons, type IconName } from '../shell/icons';
 import { mapTheme } from '../map/map-theme';
 import { pictureOf } from './picture';
+import type { HikeKind } from '../../core/routes/hike-files';
 import type { Shape } from '../../core/routes/route';
 import type { HikeCard, PageCalls, ValueTag } from './views';
 import { inkOn } from '../../core/color/ink';
 
 export const SHAPE_LABEL: Record<Shape, string> = { loop: 'Loop', 'out-and-back': 'Out and back', 'one-way': 'One way' };
+
+/** What a hike is, by where it goes. */
+export const KIND_LABEL: Record<HikeKind, string> = {
+  peak: 'Hike to a peak', lake: 'Hike to a lake', waterfall: 'Hike to a waterfall', glacier: 'Hike to a glacier', pass: 'Hike to a pass', hut: 'Hike to a hut',
+  beach: 'Hike to a beach', sight: 'Hike to a sight', viewpoint: 'Hike to a viewpoint', camp: 'Hike to a camp', loop: 'Hike', trail: 'Hike',
+};
+export const KIND_ICON: Record<HikeKind, IconName> = {
+  peak: 'mapPeaks', lake: 'lake', waterfall: 'falls', glacier: 'mapPeaks', pass: 'mapPeaks', hut: 'tent', beach: 'lake', sight: 'view', viewpoint: 'view', camp: 'tent', loop: 'hike', trail: 'hike',
+};
 
 export function button(cls: string, text: string, fn: (b: HTMLButtonElement) => void, label?: string): HTMLButtonElement {
   const b = el('button', cls, text);

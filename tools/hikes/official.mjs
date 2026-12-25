@@ -1,21 +1,12 @@
 // The official trails: what Canada's parks and provinces publish as open data,
 // each as { source, name, rating, lines }. They name and rate OpenStreetMap's
-// trails, and add the ones it does not have (tools/hikes/make.mjs).
+// trails, and add the ones it does not have (tools/hikes/make.mjs). Their licences
+// are in PUBLISHERS (core/routes/hike-files.ts), which the credits are made from.
 //
 //   node tools/hikes/official.mjs --out=hikes-data/official.json
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-
-export const SOURCES = {
-  'parks-canada': { title: 'Parks Canada', licence: 'Open Government Licence - Canada', link: 'https://open.canada.ca/data/en/dataset/64a90e8d-5bc0-4027-8645-b5881b4068d4' },
-  sepaq: { title: 'Sépaq', licence: 'CC BY 4.0', link: 'https://www.donneesquebec.ca/recherche/dataset/sentiers-estivaux' },
-  bc: { title: 'Recreation Sites and Trails BC', licence: 'Open Government Licence - British Columbia', link: 'https://catalogue.data.gov.bc.ca/dataset/recreation-line' },
-  ontario: { title: 'Ontario Trail Network', licence: 'Open Government Licence - Ontario', link: 'https://data.ontario.ca/dataset/2bf9f4e2-7fdb-4568-9f55-731ad96c94e2' },
-  alberta: { title: 'Government of Alberta', licence: 'Open Government Licence - Alberta', link: 'https://open.alberta.ca/licence' },
-  ncc: { title: 'National Capital Commission', licence: 'Open Government Licence - Canada', link: 'https://open.canada.ca' },
-  manitoba: { title: 'Government of Manitoba', licence: 'OpenMB Information and Data Use Licence', link: 'https://geoportal.gov.mb.ca' },
-};
 
 // curl, not fetch: it reads the machine's own proxy and certificates.
 const get = (url) => JSON.parse(execFileSync('curl', ['-sSfL', '--retry', '3', '-m', '180', url], { maxBuffer: 1 << 29 }));

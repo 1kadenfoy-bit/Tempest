@@ -27,7 +27,11 @@ function rings(ways) {
   return out;
 }
 
-export function readParks(file) {
+/** The province or territory at [lng, lat], as people write it. */
+export const readProvinces = (file) => { const at = outlines(file, (t) => t.admin_level === '4' && t['ISO3166-2']?.startsWith('CA-')); return (p) => at(p)?.name; };
+export const readParks = (file) => outlines(file, (t) => t.boundary || t.leisure);
+
+function outlines(file, wanted) {
   const at = new Map(), wayOf = new Map(), parks = [];
   const put = (tags, refs) => {
     const name = nameOf(tags);
@@ -40,8 +44,8 @@ export function readParks(file) {
   };
   readOsm(file, {
     node(i, la, lo) { at.set(i, [lo / 1e7, la / 1e7]); },
-    way(i, refs, tags) { wayOf.set(i, refs); if (refs[0] === refs[refs.length - 1] && (tags?.boundary || tags?.leisure)) put(tags, [refs]); },
-    relation(i, members, tags) { if (tags.boundary || tags.leisure) put(tags, rings(members.filter((m) => m.type === 'way' && m.role !== 'inner' && wayOf.has(m.ref)).map((m) => wayOf.get(m.ref)))); },
+    way(i, refs, tags) { wayOf.set(i, refs); if (refs[0] === refs[refs.length - 1] && tags && wanted(tags)) put(tags, [refs]); },
+    relation(i, members, tags) { if (wanted(tags)) put(tags, rings(members.filter((m) => m.type === 'way' && m.role !== 'inner' && wayOf.has(m.ref)).map((m) => wayOf.get(m.ref)))); },
   });
   const cells = new Map();
   for (const p of parks) for (let y = Math.floor(p.box[1] * 4); y <= p.box[3] * 4; y++) for (let x = Math.floor(p.box[0] * 4); x <= p.box[2] * 4; x++) { const k = `${x},${y}`; const l = cells.get(k); if (l) l.push(p); else cells.set(k, [p]); }

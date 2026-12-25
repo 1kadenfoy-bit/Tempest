@@ -83,7 +83,18 @@ export function mergeHikes(R) {
     const to = (named.get(core(h.name)) ?? []).filter((t) => ['peak', 'lake', 'waterfall', 'glacier', 'pass'].includes(t.kind)).find((t) => t.nodes.some((x) => gap(g.lat[x], g.lon[x], g.lat[n], g.lon[n]) < 800));
     if (to) { h.kind = to.kind; if (h.name !== to.name) { h.also.push(h.name); h.name = to.name; } }
   }
-  return out;
+  // "Mount Seymour Trail" that stops short of the top, or goes on past it, beside "Mount Seymour" itself.
+  const alike = new Map(), gone = new Set();
+  for (const h of out) { const k = core(h.name); const l = alike.get(k); if (l) l.push(h); else alike.set(k, [h]); }
+  for (const l of alike.values()) for (const k of l) for (const h of l) {
+    if (h === k || gone.has(h) || gone.has(k) || (k.shape === 'loop') !== (h.shape === 'loop')) continue;
+    if (gap(g.lat[g.node[h.p]], g.lon[g.node[h.p]], g.lat[g.node[k.p]], g.lon[g.node[k.p]]) > 400 || Math.abs(h.m - k.m) > 1200) continue;
+    if (common(g, h, k) < 0.7 * Math.min(h.m, k.m)) continue;
+    // The one that goes to the place itself stays; of two alike, the longer.
+    const goes = (x) => x.group.some((y) => y.source === 'place' && core(y.name) === core(x.name)) ? 1 : 0;
+    if (goes(k) > goes(h) || goes(k) === goes(h) && k.m >= h.m) { gone.add(h); k.official ??= h.official; k.marked ||= h.marked; k.relation ??= h.relation; k.names = [...new Set([...k.names, ...h.names])]; }
+  }
+  return out.filter((h) => !gone.has(h));
 }
 
 /** Two hikes that end at the same place by different ways say which: "from Rubble Creek", "via Helm Creek Trail". */

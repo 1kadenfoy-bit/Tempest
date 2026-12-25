@@ -57,9 +57,10 @@ export function resample(line: readonly LngLat[], stepM = 20, max = 2000): { lng
   const step = Math.max(stepM, total / (max - 1));
   const out: { lng: number; lat: number; d: number }[] = [];
   let seg = 0, segStart = 0, segLen = metres(line[0]!, line[1]!);
-  const n = Math.ceil(total / step);
+  // The last step takes in what is left over: a step of a few centimetres would read as a cliff.
+  const n = Math.max(1, Math.ceil(total / step - 0.25));
   for (let k = 0; k <= n; k++) {
-    const d = Math.min(total, k * step);
+    const d = k === n ? total : k * step;
     while (seg < line.length - 2 && segStart + segLen < d) { segStart += segLen; seg++; segLen = metres(line[seg]!, line[seg + 1]!); }
     const u = segLen ? Math.min(1, Math.max(0, (d - segStart) / segLen)) : 0;
     const a = line[seg]!, b = line[seg + 1]!;
@@ -177,17 +178,17 @@ export function routeSamples(line: readonly LngLat[], heightAt: (lng: number, la
   return { samples: [...there, ...back], shape, turn: there.length - 1 };
 }
 
-export interface Place { name: string; kind: 'peak' | 'hut' | 'camp' | 'lake' | 'trailhead' | 'water'; lng: number; lat: number }
+export interface Place { name: string; kind: 'peak' | 'hut' | 'camp' | 'lake' | 'sight' | 'trailhead' | 'water'; lng: number; lat: number }
 export interface KeyPoint { n: number; i: number; name: string; kind: 'start' | 'end' | 'turn' | 'high' | 'low' | Place['kind'] }
 
 /** The kinds of point the card can mark, each switched on or off on the card (Kaden, Dec 12). */
 export type PointKind = Place['kind'] | 'high' | 'low';
-export const POINT_KINDS: readonly PointKind[] = ['peak', 'camp', 'water', 'hut', 'lake', 'trailhead', 'high', 'low'];
+export const POINT_KINDS: readonly PointKind[] = ['peak', 'camp', 'water', 'hut', 'lake', 'sight', 'trailhead', 'high', 'low'];
 export const POINT_LABEL: Record<PointKind, string> = {
-  peak: 'Peaks', camp: 'Campsites', water: 'Water', hut: 'Huts', lake: 'Lakes', trailhead: 'Trailheads', high: 'Highest point', low: 'Lowest point',
+  peak: 'Peaks', camp: 'Campsites', water: 'Water', hut: 'Huts', lake: 'Lakes', sight: 'Falls, passes and views', trailhead: 'Trailheads', high: 'Highest point', low: 'Lowest point',
 };
 /** On until switched off: every kind but the lowest point (on most trails, the start). */
-export const POINTS_ON: readonly PointKind[] = ['peak', 'camp', 'water', 'hut', 'lake', 'trailhead', 'high'];
+export const POINTS_ON: readonly PointKind[] = ['peak', 'camp', 'water', 'hut', 'lake', 'sight', 'trailhead', 'high'];
 
 /** Places this close to the route are on it. */
 export const NEAR_M = 150;
