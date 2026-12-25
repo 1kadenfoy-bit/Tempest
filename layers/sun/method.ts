@@ -27,6 +27,15 @@ export const method: readonly MethodPart[] = [
     note: 'Worked out on the phone. Sunrise and sunset are when the sun’s top edge crosses the horizon.',
   },
   {
+    title: 'Sun or shade',
+    equations: [R`\text{shade}:\; h_{\text{sun}} < h_{\text{skyline}}`],
+    terms: [
+      { symbol: R`h_{\text{sun}}`, meaning: 'The sun’s height above the horizon, every 5 minutes of the day' },
+      { symbol: R`h_{\text{skyline}}`, meaning: 'How high the mountains (out to 40 km) and the buildings close by stand in the sun’s direction, seen from the pin' },
+    ],
+    note: 'Over the skyline it is sun, or partial shade when the pin stands in forest. The totals are rounded to half hours, and clouds are not counted.',
+  },
+  {
     title: 'Along the route',
     equations: [R`U_{n} = U_{\text{GFS}}(t_{n})\,f_{z}(z_{n})\,f_{\text{snow}}`],
     terms: [

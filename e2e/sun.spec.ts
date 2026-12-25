@@ -57,8 +57,9 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   const titles = await d.locator('.card-title').allTextContents();
   // Titles are in sentence case since Dec 23 2026, and the source line and buttons at the end are a card
   // with a title too (Kaden: the always-3D mockup's scheme).
-  // Kaden, Dec 24 2026: a card for when the pin is in sun, partial shade or full shade.
-  expect(titles).toEqual(['Sun or shade here', 'Sun and moon in the sky', 'Where it comes from']);
+  // Kaden, Dec 24 2026 (evening): "The corrected UV disappears when it's dark out. I think it should just stay
+  // there", and "Just add a element to the card that does sum/shade for that point".
+  expect(titles).toEqual(['Corrected UV', 'Sun or shade here', 'Sun and moon in the sky', 'Where it comes from']);
   // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM (the place's clock).
   const facts = page.locator('#facts .hero-fact');
   await expect(facts.locator('.hero-fact-label')).toHaveText(['Clear sky', 'Sun']);
@@ -70,7 +71,7 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   // The moon on Nov 28, 2026: four days after the full moon of Nov 24, so shrinking.
   await expect(d.locator('.card-sky')).toContainText(/Moon · \d+% shrinking/);
   // Kaden, Dec 13, 2026: the "Higher up and on snow" warning gave way to the corrected UV and its breakdown,
-  // which show only with UV (the recorded weather has no GFS files); at night there is no breakdown.
+  // which shows numbers only with UV (the recorded weather has no GFS files).
   await expect(d).not.toContainText('PREDICTED UV');
   // Kaden, Dec 24 2026: the shade is worked out on the phone too, and the line says so.
   await expect(d.locator('.details-footer')).toContainText('Sun, moon and shade worked out on the phone');
@@ -100,4 +101,26 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   await panel.getByRole('switch', { name: 'Sun and moon directions at the pin' }).click();
   await expect(page.locator('.sun-arrows[data-shown="true"]')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+/** The hours in "6½", "<½" or "0". */
+const hoursIn = (text: string) => (text.startsWith('<') ? 0 : Number.parseInt(text, 10) || 0) + (/^\d*½/.test(text) ? 0.5 : 0);
+
+// Kaden, Dec 24 2026: "It also should just give totals (like 6hr of sun and 2hr of shade the rest of dark)", and
+// "Dont make there a selection for uv vs sun or shade. Just add a element to the card".
+test('Sun layer: the hours of sun, shade and dark at the pin make the day', async ({ page }) => {
+  await page.goto('/?insets=47,34');
+  await expect(page.locator('body')).toHaveAttribute('data-pin', 'ready', { timeout: upTo(240_000) });
+  await pickLayer(page, 'Sun');
+  await page.click('#sheet-handle');
+  await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
+  const card = page.locator('.details .card', { hasText: 'Sun or shade here' });
+  await expect(card.locator('.stat-value').first()).toHaveText(/ h$/, { timeout: 60_000 });
+  await expect(card.locator('.stat-label')).toHaveText([/^(Sun|Partial shade)$/, /^(Shade|Full shade)$/, 'Dark']);
+  // Late November has 8 to 9 hours of daylight at 49° N.
+  const [lit, shade, dark] = (await card.locator('.stat-value').allTextContents()).map(hoursIn);
+  expect(lit! + shade! + dark!).toBe(24);
+  expect(dark).toBeGreaterThanOrEqual(15);
+  expect(dark).toBeLessThanOrEqual(16);
+  await page.screenshot({ path: `${SHOTS}/light.png` });
 });

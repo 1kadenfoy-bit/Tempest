@@ -109,6 +109,12 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.fillText(cloudState().problem ?? 'Working out the clouds at the pin…', w / 2, h / 2);
 }
 
+/** The hours the pin has clouds for. */
+function hours(): { from: Date; to: Date } | null {
+  const { times } = cloudState().air ?? { times: [] };
+  return times.length ? { from: times[0]!, to: times[times.length - 1]! } : null;
+}
+
 function hero(): Hero | null {
   const { sky } = now();
   if (!sky) return null;
@@ -149,13 +155,13 @@ function details(ctx: DetailContext): Card[] {
   const s = cloudState();
   const { sky } = now();
   if (!s.pin) return [{ kind: 'status', icon: 'info', text: 'Place a pin to see the clouds over it' }];
-  if (!s.air || !sky) return [{ kind: 'status', icon: 'info', text: s.problem ?? (s.air ? 'No clouds are forecast for this hour: it is outside the model’s hours' : 'Working out the clouds at the pin…') }];
+  if (!s.air) return [{ kind: 'status', icon: 'info', text: s.problem ?? 'Working out the clouds at the pin…' }];
   const pin = s.pin.elevation;
   const cards: Card[] = [];
   const from = ctx.start.getTime() - 6 * 3_600_000, to = ctx.end.getTime() + 6 * 3_600_000;
   const steps = s.air.times.flatMap((time, i) => (time.getTime() >= from && time.getTime() <= to ? [{ time, hours: s.air!.stepHours[i]!, cover: sampled(s.air!.columns[i]!) }] : []));
   if (steps.length) cards.push({ kind: 'cloud-heights', title: 'Cloud heights', start: ctx.start, end: ctx.end, cursor: ctx.cursor, top: PICTURE_TOP, steps, pin });
-  if (s.slice) {
+  if (s.slice && sky) {
     const { columns, ground, halfKm } = s.slice;
     const over = (i: number) => (ground ? Math.max(0, ground[Math.round((i / Math.max(1, columns.length - 1)) * (ground.length - 1))]!) : 0);
     const far = formatDistance(halfKm, undefined, true);
@@ -164,7 +170,8 @@ function details(ctx: DetailContext): Card[] {
       labels: sliceLabels(columns.map((c, i) => decksOf(c, over(i)))), ends: [`West, ${far}`, 'through the pin', `East, ${far}`],
     });
   }
-  cards.push({
+  if (!sky) cards.push({ kind: 'status', icon: 'info', text: 'No clouds are forecast for this hour: it is outside the model’s hours' });
+  else cards.push({
     kind: 'cloud-list', title: 'Clouds here now', empty: 'No cloud over the pin at this hour',
     rows: [...sky.decks].reverse().map((d) => ({ name: d.kind, form: FORM[d.kind], heights: range(d), cover: formatPercent(d.cover * 100), thickness: thick(d) })),
   });
@@ -225,6 +232,7 @@ export const clouds: LayerSlots = {
   summary: (_pin, start, _cursor, end) => summary(start, end),
   drawChart: (ctx, w, h) => drawChart(ctx, w, h),
   bars: (_pin, start, end, binHours) => bars(start, end, binHours),
+  hours: () => hours(),
   hero: () => hero(),
   facts: () => facts(),
   binOptions: [1, 3, 6],

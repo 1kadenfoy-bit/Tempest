@@ -218,6 +218,13 @@ export function formatDuration(hours: number): string {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
+/** Hours to the nearest half: "6", "6½", "½"; "<½" for a little, "0" for none. */
+export function formatHalfHours(hours: number): string {
+  const n = Math.round(hours * 2);
+  if (!n) return hours > 0 ? '<½' : '0';
+  return `${n > 1 ? Math.floor(n / 2) : ''}${n % 2 ? '½' : ''}`;
+}
+
 /** "now", "in 6 h", "3 h ago", "in 2 d". */
 export function formatRelative(target: Date, now: Date): string {
   const hours = Math.round((target.getTime() - now.getTime()) / 3_600_000);

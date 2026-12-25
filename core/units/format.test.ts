@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatCursorTime, formatDegrees, formatElevation, formatRelative, formatTemp, formatWhen } from './format';
+import { formatCursorTime, formatDegrees, formatElevation, formatHalfHours, formatRelative, formatTemp, formatWhen } from './format';
 
 describe('formatting', () => {
+  it('gives hours to the nearest half, and says when there is only a little', () => {
+    expect([6, 6.3, 0.5, 1.7, 0.1, 0].map(formatHalfHours)).toEqual(['6', '6½', '½', '1½', '<½', '0']);
+  });
   it('formats elevation with a thousands separator', () => {
     expect(formatElevation(1180.4)).toBe('1,180 m');
     expect(formatElevation(12)).toBe('12 m');

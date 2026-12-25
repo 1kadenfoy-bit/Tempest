@@ -224,6 +224,12 @@ export interface LayerSlots extends DetailSlots {
    * the layer draws its own chart.
    */
   bars?(pin: PinData, start: Date, end: Date, binHours: number, settings: Record<string, string | boolean>): Bars | null;
+  /**
+   * The first and last hour the layer has something for at the pin, when that
+   * can be less than the time line's: dragging a chart stops there (Kaden, Dec
+   * 24 2026: "It goes past the models data"). Null: not known, or no end.
+   */
+  hours?(): { from: Date; to: Date } | null;
   /** Small values under a week-strip day (temperature: high and low), or null. */
   weekDay?(pin: PinData, dayStart: Date, dayEnd: Date): string | null;
   /**
@@ -381,30 +387,19 @@ export type Card =
     }
   | {
       /**
-       * The sun and the moon in the sky through a day (Kaden, Dec 15 2026):
-       * height above the horizon in degrees, sampled every `stepMinutes` from
-       * `start`, with rise and set marks and the selected time.
+       * The sun and the moon in the sky (Kaden, Dec 15 2026): height above the
+       * horizon in degrees over `hours`, sampled every `stepMinutes` from
+       * `start`, with rise and set marks and the selected time. As time moves
+       * the picture only slides: `top` is the height its scale reaches.
        */
       kind: 'sky'; title: string; meta?: string | undefined;
-      start: Date; stepMinutes: number; cursor: Date;
+      start: Date; hours: number; stepMinutes: number; cursor: Date; top: number;
       sun: number[]; moon: number[];
       /** The moon's lit share (0–1) and whether it is growing. */
       moonLit: number; waxing: boolean;
       marks: { time: Date; text: string; body: 'sun' | 'moon' }[];
       key: { sun: string; moon: string };
       /** The sun's line colour (the layer's own scale); the moon is drawn in the interface's muted ink. */
-      sunColor: string;
-    }
-  | {
-      /**
-       * Sun or shade at the pin through its day (Kaden, Dec 24 2026): `now` in
-       * words, then the day as one strip, tall in the sun, half as tall in
-       * partial shade and a line in full shade; the times of each below it.
-       */
-      kind: 'shade'; title: string; now: string; note?: string | undefined;
-      start: Date; end: Date; cursor: Date;
-      spans: { from: Date; to: Date; light: 'sun' | 'partial' | 'shade' }[];
-      totals: { light: 'sun' | 'partial' | 'shade'; label: string; text: string }[];
       sunColor: string;
     }
   | {

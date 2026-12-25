@@ -9,7 +9,7 @@ import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, for
 import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
 import { barsKey, drawBars } from './bars';
 import { icons } from './icons';
-import { fitCanvas } from './dom';
+import { fitCanvas, setUnderFinger, swapParts } from './dom';
 import { stopwatch } from '../../core/perf/stopwatch';
 
 /** What Play waits for when a layer's frames are pictures that have to be fetched and drawn. */
@@ -41,6 +41,8 @@ export interface ScrubberLayer {
   facts?(start: Date, end: Date): Fact[];
   /** What card down shows in place of the chart (Avalanche: the danger table), or null. */
   peek?(start: Date, end: Date): HTMLElement | null;
+  /** The first and last hour the layer has something for at the pin, or null when it does not say: a drag stops there. */
+  hours?(): { from: Date; to: Date } | null;
   /** The layer's bar size in hours (remembered per layer, Kaden Dec 15 2026). */
   /** Issued by the day (Avalanche): the time row names the day, not the hour. */
   daily?: boolean | undefined;
@@ -84,8 +86,6 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   /** The chart's span: the bars' span, or an observed layer's own span. */
   const chartHours = () => layer?.frames?.windowHours ?? spanHours();
   const windowHoursNow = () => spanHours();
-  /** Hours between the cursor's steps while dragging (forecast steps are treated as hourly). */
-  const stepHours = () => (layer?.frames ? layer.frames.stepMinutes / 60 : 1);
 
   let shownBin = 0;
   let lastSpan = 0;
@@ -200,7 +200,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     $('chart-block').hidden = Boolean(peek);
     // A picture as tall as the screen is for card up (sheet.ts, shell.css).
     $('card-peek').dataset.tall = String(Boolean(peek?.classList.contains('picture')));
-    if (peek) $('card-peek').replaceChildren(peek);
+    if (peek) swapParts($('card-peek'), [peek]);
 
     // Summary
     const sum: WindowSummary = layer?.summary(start, t, end) ?? { kind: 'split', before: [], after: [] };
@@ -360,55 +360,85 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   /** Where the now line sits in the chart: observed layers look back, forecasts mostly ahead. */
   function lookback(): number { return layer?.frames ? OBSERVED_LOOKBACK : CARD_LOOKBACK; }
 
+  /** A finger dragging time: where it went down, the time then, and how much time a pixel is. */
+  interface Drag { pointer: number; x: number; y: number; time: number; msPerPx: number; from: number; to: number }
+  function startDrag(e: PointerEvent, width: number, hours: number): Drag | null {
+    const t = cursor.time?.getTime();
+    if (t === undefined || !width) return null;
+    // Never past the layer's own hours; a time already outside them can stay, or come back.
+    const own = layer?.hours?.() ?? null;
+    return {
+      pointer: e.pointerId, x: e.clientX, y: e.clientY, time: t, msPerPx: (hours * H) / width,
+      from: own ? Math.min(t, own.from.getTime()) : -Infinity, to: own ? Math.max(t, own.to.getTime()) : Infinity,
+    };
+  }
+  /** The data stays under the finger, whatever the model's steps are (hourly, then every 3 or 6 hours). */
+  function dragTo(d: Drag, x: number) {
+    cursor.setTime(new Date(Math.min(d.to, Math.max(d.from, d.time - (x - d.x) * d.msPerPx))));
+  }
+
   /**
    * Any time chart under the main one drags time the same way (Kaden, Dec 15 2026): a sideways
    * drag moves the cursor; a tap still reaches the chart (a grid cell's value), and up and down
-   * still scroll the card.
+   * still scroll the card. The card is drawn again as time moves, so everything the drag needs is
+   * read as the finger goes down. `hours` is the chart's span when it is not the card's window.
    */
-  function dragTime(el: HTMLElement, when: () => boolean = () => true) {
-    let x0 = 0, i0 = 0, down = false, moved = false;
+  function dragTime(el: HTMLElement, when: () => boolean = () => true, hours: () => number = chartHours) {
+    let from: Drag | null = null, moved = false;
     el.style.touchAction = 'pan-y';
-    el.addEventListener('pointerdown', (e) => { down = when(); moved = false; x0 = e.clientX; i0 = cursor.index; });
+    el.addEventListener('pointerdown', (e) => {
+      moved = false;
+      // The time line under the chart is as wide as the chart itself, without the room for its heights.
+      const plot = el.querySelector<HTMLElement>('.grid-axis') ?? el;
+      from = when() ? startDrag(e, plot.clientWidth, hours()) : null;
+      if (!from) return;
+      setUnderFinger(e.target as Node);
+      // Lifted anywhere: the card may have taken the finger to move itself.
+      const lift = (up: PointerEvent) => {
+        if (up.pointerId !== e.pointerId) return;
+        removeEventListener('pointerup', lift, true);
+        removeEventListener('pointercancel', lift, true);
+        from = null;
+        // After the tap that may follow the lift.
+        window.setTimeout(() => { if (!from) setUnderFinger(null); });
+      };
+      addEventListener('pointerup', lift, true);
+      addEventListener('pointercancel', lift, true);
+    });
     el.addEventListener('pointermove', (e) => {
-      if (!down) return;
-      const dx = e.clientX - x0;
+      if (!from || e.pointerId !== from.pointer) return;
       if (!moved) {
-        if (Math.abs(dx) < 6) return;
+        const dx = Math.abs(e.clientX - from.x), dy = Math.abs(e.clientY - from.y);
+        if (dx < 6 && dy < 6) return;
+        // The first direction decides: up and down is the card's.
+        if (dy > dx) { from = null; return; }
         moved = true;
         el.setPointerCapture(e.pointerId);
         stopPlay();
       }
-      cursor.setIndex(i0 - dx * (chartHours() / el.clientWidth / stepHours()));
+      dragTo(from, e.clientX);
     });
-    const end = () => { down = false; };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
     // A drag is not a tap: the chart's own tap (a cell's value) waits for a still finger.
     el.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);
   }
 
   // Drag the chart: the data moves under the fixed needle.
-  let dragX = 0;
-  let dragIndex = 0;
-  let dragging = false;
+  let drag: Drag | null = null;
   let sideways = false;
   chart.addEventListener('pointerdown', (e) => {
-    dragging = true;
+    drag = startDrag(e, chart.clientWidth, chartHours());
     sideways = false;
-    dragX = e.clientX;
-    dragIndex = cursor.index;
     chart.setPointerCapture(e.pointerId);
     stopPlay();
   });
   chart.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!drag) return;
     // Until the finger has gone sideways it may still be moving the card (app/shell/sheet.ts).
-    if (!sideways && Math.abs(e.clientX - dragX) < 6) return;
+    if (!sideways && Math.abs(e.clientX - drag.x) < 6) return;
     sideways = true;
-    const hoursPerPx = chartHours() / chart.clientWidth / stepHours();
-    cursor.setIndex(dragIndex - (e.clientX - dragX) * hoursPerPx);
+    dragTo(drag, e.clientX);
   });
-  const endDrag = () => { dragging = false; };
+  const endDrag = () => { drag = null; };
   chart.addEventListener('pointerup', endDrag);
   chart.addEventListener('pointercancel', endDrag);
   // The card took the finger.
