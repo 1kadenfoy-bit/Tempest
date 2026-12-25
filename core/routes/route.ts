@@ -2,7 +2,7 @@
 // the time it takes at a pace, the arrival time at each point along it, and the
 // key points the card names (start, places on the way, turnaround, end).
 // No UI here: app/routes draws it.
-import { lineLength, metres, type LngLat } from './join';
+import { lineLength, metres, type LngLat } from './join.ts';
 import type { Ground } from './ground';
 
 export type Activity = 'hike' | 'ski';

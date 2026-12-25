@@ -41,6 +41,7 @@ jobs:
           osmium tags-filter water.osm.pbf -o lakes.osm.pbf nwr/name
           osmium tags-filter canada.osm.pbf -o land.osm.pbf \
             wr/boundary=national_park,protected_area wr/leisure=nature_reserve,park wr/landuse=military w/piste:type
+          osmium tags-filter canada.osm.pbf -o provinces.osm.pbf r/admin_level=4
           osmium fileinfo -e canada.osm.pbf | grep -iE 'timestamp|number' > about.txt
           ls -la
       - name: Keep them in the release
@@ -49,4 +50,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release view trail-source >/dev/null 2>&1 || gh release create trail-source --prerelease --title 'Trail source for the hikes' --notes 'Paths, roads and places in Canada from OpenStreetMap (contributors, ODbL), cut from the Geofabrik daily file. Used by tools/hikes/.'
-          gh release upload trail-source trails.osm.pbf roads.osm.pbf lakes.osm.pbf land.osm.pbf about.txt --clobber
+          gh release upload trail-source trails.osm.pbf roads.osm.pbf lakes.osm.pbf land.osm.pbf provinces.osm.pbf about.txt --clobber

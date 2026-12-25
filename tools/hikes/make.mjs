@@ -417,6 +417,17 @@ export function makeHikes(S, official = [], log = () => {}) {
     if (!grp.route && !back && !place && !dead) return;
     add({ name: grp.name, kind: place?.kind ?? 'trail', shape: back ? 'one-way' : 'out-and-back', start: near.s, p: near.p, edges: es, goal: place, end: back?.s, source: grp.route ? 'route' : 'trail', relation: grp.tags, official: grp.official });
   }
+  // A start without a name goes by the named car park beside it, or by its road.
+  const called = new Near(lat, lon, [...starts.values()].filter((s) => s.name && s.kind !== 'road' && s.kind !== 'lift').map((s) => s.node));
+  const byRoadName = new Map();
+  for (const w of reached) { const nm = nameOf(w.tags) || (w.tags.ref ? `Highway ${w.tags.ref}` : ''); if (nm) for (const n of w.nodes) byRoadName.set(n, nm); }
+  const nearNamed = new Near(lat, lon, byRoadName.keys());
+  for (const s of new Set(hikes.map((h) => h.start))) {
+    if (s.name) continue;
+    const by = s.kind === 'lift' ? null : called.within(lat[s.node], lon[s.node], 250)[0];
+    if (by) s.name = starts.get(by[0]).name;
+    else { const r = nearNamed.within(lat[s.node], lon[s.node], 300)[0]; if (r) s.road = byRoadName.get(r[0]); }
+  }
   return { hikes, g, walk, startAt, goals };
 }
 

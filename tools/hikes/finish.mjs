@@ -74,6 +74,15 @@ export function mergeHikes(R) {
       out.push(k);
     }
   }
+  // "Garibaldi Lake Trail" ends at the campsite on Garibaldi Lake: it is the way to the lake.
+  const named = new Map();
+  for (const t of R.goals) { const k = core(t.name); const l = named.get(k); if (l) l.push(t); else named.set(k, [t]); }
+  for (const h of out) {
+    if (!h.endAt || ['peak', 'lake', 'waterfall', 'glacier', 'pass'].includes(h.kind)) continue;
+    const n = g.node[h.endAt];
+    const to = (named.get(core(h.name)) ?? []).filter((t) => ['peak', 'lake', 'waterfall', 'glacier', 'pass'].includes(t.kind)).find((t) => t.nodes.some((x) => gap(g.lat[x], g.lon[x], g.lat[n], g.lon[n]) < 800));
+    if (to) { h.kind = to.kind; if (h.name !== to.name) { h.also.push(h.name); h.name = to.name; } }
+  }
   return out;
 }
 
@@ -86,14 +95,16 @@ export function tellApart(hikes) {
       h.from = '';
       const near = same.filter((o) => o !== h && gap(o.la, o.lo, h.la, h.lo) < 40_000);
       if (!near.length) continue;
-      const start = tidyStart(h.start.name);
+      const start = tidyStart(h.start.name) || tidyStart(startBy(h));
       const own = h.via.find((v) => core(v) !== core(h.name) && !near.some((o) => o.via.includes(v)));
-      if (start && core(start) !== core(h.name) && !near.some((o) => tidyStart(o.start.name) === start)) h.from = `from ${start}`;
+      if (start && core(start) !== core(h.name) && !near.some((o) => (tidyStart(o.start.name) || tidyStart(startBy(o))) === start)) h.from = `from ${start}`;
       else if (own) h.from = `by ${own}`;
     }
   }
   return hikes;
 }
+/** A car park without a name goes by its road's, when that is known. */
+const startBy = (h) => h.start.road ?? '';
 /** "Rubble Creek Trailhead" as a place to set out from: "Rubble Creek". */
 export const tidyStart = (s) => (s ?? '').replace(/\s*(-\s*)?(trail\s?head|trail\s+head|parking( lot| area)?|stationnement|car park|day use( area)?|public parking)\s*$/i, '').replace(/^(parking( lot)?|stationnement|p\d+)\s*(-|–|:|du|de la|de)?\s*/i, '').trim();
 
