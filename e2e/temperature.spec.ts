@@ -23,7 +23,8 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   // Kaden, Dec 22 2026: Clouds is a layer of its own, after Radar.
   // Kaden, Dec 23 2026: "You can make the route layer the same as the trip section": Routes is the Find and Trips tabs.
   // Kaden, Dec 24 2026: a plain map with no weather, as a layer of its own, comes first.
-  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']);
+  // Kaden, Dec 25 2026: "implement this snow layer into the app": Snow is a layer of its own, after Wind.
+  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Precipitation', 'Temperature', 'Wind', 'Snow', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']);
   await expect(menu.getByRole('button', { name: 'Precipitation' })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Temperature' }).click();
 
