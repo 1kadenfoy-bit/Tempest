@@ -57,8 +57,9 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   const titles = await d.locator('.card-title').allTextContents();
   // Titles are in sentence case since Dec 23 2026, and the source line and buttons at the end are a card
   // with a title too (Kaden: the always-3D mockup's scheme).
-  // Kaden, Dec 24 2026: a card for when the pin is in sun, partial shade or full shade.
-  expect(titles).toEqual(['Sun or shade here', 'Sun and moon in the sky', 'Where it comes from']);
+  // Kaden, Dec 24 2026 (evening): "The corrected UV disappears when it's dark out. I think it should just stay
+  // there", and "Sun or shade should be a different view": the shade card became the card's other view.
+  expect(titles).toEqual(['Corrected UV', 'Sun and moon in the sky', 'Where it comes from']);
   // Late November at 49° N: sunrise between 7 and 9 AM, sunset between 4 and 6 PM (the place's clock).
   const facts = page.locator('#facts .hero-fact');
   await expect(facts.locator('.hero-fact-label')).toHaveText(['Clear sky', 'Sun']);
@@ -70,7 +71,7 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   // The moon on Nov 28, 2026: four days after the full moon of Nov 24, so shrinking.
   await expect(d.locator('.card-sky')).toContainText(/Moon · \d+% shrinking/);
   // Kaden, Dec 13, 2026: the "Higher up and on snow" warning gave way to the corrected UV and its breakdown,
-  // which show only with UV (the recorded weather has no GFS files); at night there is no breakdown.
+  // which shows numbers only with UV (the recorded weather has no GFS files).
   await expect(d).not.toContainText('PREDICTED UV');
   // Kaden, Dec 24 2026: the shade is worked out on the phone too, and the line says so.
   await expect(d.locator('.details-footer')).toContainText('Sun, moon and shade worked out on the phone');
@@ -100,4 +101,35 @@ test('Sun layer: sun and moon at the pin, night readout, UV source named', async
   await panel.getByRole('switch', { name: 'Sun and moon directions at the pin' }).click();
   await expect(page.locator('.sun-arrows[data-shown="true"]')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+/** The hours in "6½", "<½" or "0". */
+const hoursIn = (text: string) => (text.startsWith('<') ? 0 : Number.parseInt(text, 10) || 0) + (/^\d*½/.test(text) ? 0.5 : 0);
+
+// Kaden, Dec 24 2026: "Sun or shade should be a different view. It also should just give totals (like 6hr of sun and 2hr of shade the rest of dark)."
+test('Sun layer: sun or shade is a view of its own, with the day\'s totals', async ({ page }) => {
+  await page.goto('/?insets=47,34');
+  await expect(page.locator('body')).toHaveAttribute('data-pin', 'ready', { timeout: upTo(240_000) });
+  await pickLayer(page, 'Sun');
+  await page.click('#sheet-handle');
+  await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
+  const views = page.getByRole('group', { name: 'What the card shows' });
+  await expect(views.getByRole('button', { name: 'UV' })).toHaveAttribute('aria-pressed', 'true');
+  await views.getByRole('button', { name: 'Sun or shade' }).click();
+  await expect(page.locator('#hero-unit')).toHaveText(/^h (sun|part shade)$/, { timeout: 60_000 });
+  await expect(page.locator('#facts .hero-fact-label')).toHaveText([/hade$/, 'Dark']);
+  await expect(page.locator('.details .card-title')).toHaveText(['Sun and moon in the sky', 'Where it comes from']);
+  // The three make the day: late November has 8 to 9 hours of daylight at 49° N.
+  const lit = hoursIn((await page.locator('#hero-value').textContent())!);
+  const [shade, dark] = (await page.locator('#facts .hero-fact-value').allTextContents()).map(hoursIn);
+  expect(lit + shade! + dark!).toBe(24);
+  expect(dark).toBeGreaterThanOrEqual(15);
+  expect(dark).toBeLessThanOrEqual(16);
+  await page.screenshot({ path: `${SHOTS}/light.png` });
+  // Remembered, and back.
+  await page.reload();
+  await expect(page.locator('#hero-unit')).toHaveText(/^h (sun|part shade)$/, { timeout: 60_000 });
+  await page.click('#sheet-handle');
+  await views.getByRole('button', { name: 'UV' }).click();
+  await expect(page.locator('.details .card-title').first()).toHaveText('Corrected UV');
 });

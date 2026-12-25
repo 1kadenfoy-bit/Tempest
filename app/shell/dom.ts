@@ -54,3 +54,26 @@ export function canvasBox(cls: string, height: number, draw: (ctx: CanvasRenderi
   c.addEventListener('repaint', paint);
   return c;
 }
+
+/** What the finger moving a chart's time went down on, while it is down. */
+let underFinger: Node | null = null;
+
+/** A finger went down on a chart (its target), or was lifted (null): a part kept only for it goes. */
+export function setUnderFinger(target: Node | null): void {
+  underFinger = target;
+  document.querySelectorAll('.finger-part').forEach((x) => { if (!target || !x.contains(target)) x.remove(); });
+}
+
+/**
+ * New parts in place of a box's old ones. A phone sends a finger's moves to the
+ * element it went down on, for as long as that element is on the page: so the
+ * old part under a finger stays, unseen, until the finger is lifted.
+ */
+export function swapParts(box: HTMLElement, parts: readonly HTMLElement[]): void {
+  const kept = [...box.children].find((x) => underFinger && x.contains(underFinger));
+  if (!kept) { box.replaceChildren(...parts); return; }
+  for (const x of [...box.children]) if (x !== kept) x.remove();
+  kept.classList.add('finger-part');
+  kept.setAttribute('aria-hidden', 'true');
+  kept.before(...parts);
+}

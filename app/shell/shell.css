@@ -469,7 +469,9 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row) { display: none; 
 
 /* ── The page under the card: one white card per part. ── */
 .sheet:not([data-state='up']):not([data-dragging]) .details { visibility: hidden; }
-.details { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.details { position: relative; margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+/* A chart that was drawn again under a finger still moving time: kept for the finger, not to be seen (dom.ts). */
+.finger-part { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; }
 .card {
   border-radius: var(--radius-card);
   background: var(--card); box-shadow: var(--shadow-card);
@@ -969,10 +971,6 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-savin
 .sky-key { display: flex; gap: 14px; font: var(--type-caption); color: var(--ink-3); }
 .sky-key-item { display: inline-flex; align-items: center; gap: 6px; }
 .sky-swatch-sun { width: 14px; height: 4px; border-radius: 2px; }
-.shade-rows { display: grid; gap: 6px; margin-top: 4px; }
-.shade-row { display: grid; grid-template-columns: 14px auto 1fr; align-items: center; gap: 8px; font: var(--type-caption); color: var(--ink-2); }
-.shade-chip { width: 14px; }
-.shade-times { text-align: right; color: var(--ink); }
 .sky-swatch-moon { width: 14px; height: 0; border-top: 2px dotted var(--ink); }
 
 /* Danger by elevation, in Avalanche Canada's own colours */
@@ -993,6 +991,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-savin
 
 /* Avalanche cards (Round 5, Kaden, Dec 15 2026): laid out like Avalanche Canada's forecast page. */
 .danger-note { font: var(--type-caption); line-height: 17px; color: var(--ink-3); }
+.card-peek { position: relative; }
 .card-peek .card { background: none; box-shadow: none; padding: 0; }
 .avy-problem-head { display: flex; align-items: baseline; gap: 8px; }
 .avy-problem-title { font: var(--type-time); letter-spacing: -0.01em; color: var(--ink); }

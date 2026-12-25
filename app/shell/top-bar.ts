@@ -124,6 +124,7 @@ export function showLayer() {
     daily: S.active.daily,
     ...(S.active.bars ? { bars: (start: Date, end: Date, binHours: number) => S.active.bars?.(app.pinData(), start, end, binHours, app.settingsFor(S.active)) ?? null } : {}),
     hero: () => heroNow(),
+    ...(S.active.hours ? { hours: () => S.active.hours?.(app.settingsFor(S.active)) ?? null } : {}),
     ...(S.active.facts ? { facts: (start: Date, end: Date) => S.active.facts?.(app.pinData(), app.seriesIndex(), start, end, app.settingsFor(S.active)) ?? [] } : {}),
     ...(S.active.peek ? { peek: (start: Date, end: Date) => peekCard(start, end) } : {}),
     bin: {

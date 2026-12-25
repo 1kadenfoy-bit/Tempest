@@ -8,7 +8,7 @@ import { formatAxisTime, formatElevation } from '../../core/units/format';
 import { dayStart } from '../../core/time/window';
 import { icons } from './icons';
 import { canvasBox, canvasFont, css, el } from './dom';
-import { renderDangerTable, renderHeightBars, renderHeightTime, renderSky, renderShade, renderSum } from './cards-grid';
+import { renderDangerTable, renderHeightBars, renderHeightTime, renderSky, renderSum } from './cards-grid';
 import { renderAlongRoute } from './cards-route';
 import { renderPicture } from './cards-picture';
 import { renderIssued, renderLink, renderProblem } from './cards-avalanche';
@@ -286,8 +286,18 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
       return renderHeightBars(c, start, end);
     case 'sky':
       return renderSky(c);
-    case 'shade':
-      return renderShade(c);
+    case 'views': {
+      const seg = el('div', 'segmented card-views');
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', c.label);
+      for (const o of c.options) {
+        const b = el('button', '', o.label);
+        b.value = o.value;
+        b.setAttribute('aria-pressed', String(o.value === c.value));
+        seg.append(b);
+      }
+      return seg;
+    }
     case 'danger-table':
       return renderDangerTable(c);
     case 'along-route':
