@@ -15,6 +15,8 @@
   --topbar-top: calc(var(--safe-top) + 8px);
   --topbar-h: 56px;
   --sheet-up-top: calc(var(--topbar-top) + var(--topbar-h) + 16px);
+  /* The band a page scrolled to the top of the screen gets there. */
+  --page-band: calc(var(--topbar-top) + var(--topbar-h) + 6px);
   /* The row of buttons over the card: Map, Find, Trips, search and locate. */
   --row-h: var(--thumb);
   --row-gap: 10px;
@@ -124,7 +126,7 @@ body[data-page='find'] .find-pill { display: flex; padding: 0 18px 0 22px; text-
 body[data-page='find'] #find-view, body[data-page='trip'] #trip-back { display: flex; }
 /* The compass hangs under the pill, only while the map is turned or lies flat. */
 #reset-view { position: absolute; right: 0; top: calc(var(--topbar-h) + 8px); width: 48px; height: 48px; }
-body[data-sheet='up']:not([data-page='trip'], [data-page='trips']) #reset-view, body[data-page-at-top='true'] #reset-view { display: none; }
+body[data-sheet='up']:not([data-page='trip'], [data-page='trips']) #reset-view, body[data-page='trip']:not([data-page-top='clear']) #reset-view { display: none; }
 body[data-page='trip'] .topbar, body[data-page='draw'] .topbar { justify-content: space-between; }
 body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) :is(.under-pill, .pin:not(.peak-tag)) { display: none; }
 /* The row stands at the bottom of a tab's own page, and leaves a drawing its locate button alone. */
@@ -144,6 +146,8 @@ body:is([data-page='trips'], [data-page='trip']) .sheet-content {
   display: block; position: relative; min-height: 100%; padding: var(--handle-h) var(--screen-edge) calc(var(--bottom-inset) + 24px);
   border-radius: var(--radius-sheet-top) var(--radius-sheet-top) 0 0;
 }
+/* A trip still waiting for its heights has little on it, and comes up under a finger all the same. */
+body[data-page='trip'] .sheet-content { min-height: 100lvh; }
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] { pointer-events: none; }
 /* Scrolled up, the whole page takes the finger; at its top, the map above it does. */
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'][data-scrolled='true'] .sheet-scroll { pointer-events: auto; }
@@ -156,15 +160,15 @@ body[data-page='trips'] .sheet-handle, body[data-page='trip'] .sheet[data-scroll
 
 /* A page scrolled up to the top of the screen gets a band there, so its words do not run under the back button and the clock. */
 body:is([data-page='trips'], [data-page='trip'])::after {
-  content: ''; position: fixed; z-index: 2; left: 0; right: 0; top: 0; height: calc(var(--topbar-top) + var(--topbar-h) + 6px);
+  content: ''; position: fixed; z-index: 2; left: 0; right: 0; top: 0; height: var(--page-band);
   background: var(--page); opacity: 0; pointer-events: none; transition: opacity 160ms ease;
 }
-body[data-page='trips']::after { height: var(--safe-top); }
-body[data-page-at-top='true']:is([data-page='trips'], [data-page='trip'])::after { opacity: 1; }
+body[data-page='trips'] { --page-band: var(--safe-top); }
+body:is([data-page-top='band'], [data-page-top='name']):is([data-page='trips'], [data-page='trip'])::after { opacity: 1; }
 
-/* There the trip is named beside the back button. */
+/* There the trip is named beside the back button, once its own name has gone under. */
 .trip-title { display: none; }
-body[data-page='trip'][data-page-at-top='true'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body[data-page='trip'][data-page-top='name'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Round buttons on the map, over the row: the map options above the locate button, and a layer's own switches (the clouds, the terrain ratings) beside them. */
 .thumbs {
@@ -276,10 +280,9 @@ body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: no
   overscroll-behavior: contain;
   transition: opacity 200ms ease;
 }
+.sheet[data-at-top='true'] .sheet-scroll { overscroll-behavior: none; }
 .sheet[data-state='up'] .sheet-scroll { overflow-y: auto; touch-action: pan-y; }
 .sheet[data-state='up'] .chart { touch-action: pan-y; }
-.sheet[data-dragging='true'] .sheet-scroll { overflow: hidden; }
-.sheet[data-dragging='true']:not([data-state='up']) .sheet-scroll { overflow: visible; }
 /* Phones overlay their scrollbars; keep desktop browsers the same. */
 .sheet-scroll, .panel-body { scrollbar-width: none; }
 .sheet-scroll::-webkit-scrollbar, .panel-body::-webkit-scrollbar { display: none; }

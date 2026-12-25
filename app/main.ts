@@ -77,6 +77,7 @@ import { setupCameras } from './cameras/cameras';
 import { setupAvalanche } from './avalanche/avalanche';
 import { setupAir } from './air/air';
 import { setupSun } from './sun/sun';
+import { sunState, uvAtHeight } from '../core/sun/state';
 import { setupClouds } from './clouds/clouds';
 import { clouds } from '../layers/clouds';
 import { keepAppCopy } from './offline/app-copy';
@@ -428,6 +429,7 @@ const routesPart = setupRoutes({
       note: (z) => `${bandName(b, bandAtHeight(heights, z))}, ${AVALANCHE_SOURCES[0].label}`,
     };
   },
+  uv: { read: () => void S.sun.forSummary(), at: (t, height) => uvAtHeight(sunState(), t, height) },
   alerts: () => { const a = alertsSummary(); return a.count ? a.text : null; },
 });
 app.routesRedraw = () => routesPart.dataCame();

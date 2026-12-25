@@ -21,6 +21,8 @@ const EARTH_M = 40_075_017;
 type Ring = { x: number; y: number }[];
 interface Shape { kind: string; height: number; rings: Ring[] }
 
+type Shapes = ReturnType<typeof shapes>;
+
 /** A layer's shapes, or none where the piece has no such layer. */
 function shapes(data: ArrayBuffer | null, name: string): { extent: number; list: Shape[] } {
   const layer = data?.byteLength ? new VectorTile(new PbfReader(new Uint8Array(data))).layers[name] : undefined;
@@ -50,28 +52,55 @@ const pieceOf = (lng: number, lat: number, z: number) => {
 
 export interface GroundAt { forest: boolean | null; blocks: Block[] }
 
-/** Forest as the map paints it: woods from OpenStreetMap, else BC's forest zone, unless something open or built is mapped there. */
-export async function groundAt(lng: number, lat: number): Promise<GroundAt> {
-  const at = pieceOf(lng, lat, LAND_ZOOM), zoneAt = pieceOf(lng, lat, ZONES_MAXZOOM), coverAt = pieceOf(lng, lat, LAND_COVER_ZOOM);
-  const [land, zones, cover] = await Promise.all([
-    mapPiece(LAND_ZOOM, at.x, at.y).catch(() => null), terrainPiece(ZONES_MAXZOOM, zoneAt.x, zoneAt.y).catch(() => null), mapPiece(LAND_COVER_ZOOM, coverAt.x, coverAt.y).catch(() => null),
-  ]);
-  if (!land) return { forest: null, blocks: [] };
-  const kinds = (name: string, data: ArrayBuffer | null, p: { u: number; v: number }) => {
-    const s = shapes(data, name);
-    return s.list.filter((x) => inside(x.rings, p.u * s.extent, p.v * s.extent)).map((x) => x.kind);
+/**
+ * Forest as the map paints it: woods from OpenStreetMap, else BC's forest zone, unless something open or built is
+ * mapped there. A reader is for places close together, such as a route's: it unpacks each piece of the map once.
+ */
+export function groundReader(): (lng: number, lat: number) => Promise<GroundAt> {
+  const unpacked = new WeakMap<ArrayBuffer, Map<string, Shapes>>();
+  const outlines = new WeakMap<ArrayBuffer, ReturnType<typeof builtUp>['outlines']>();
+  const read = new Map<string, Promise<ArrayBuffer | null>>();
+  const once = (key: string, get: () => Promise<ArrayBuffer | null>) => {
+    let p = read.get(key);
+    if (!p) read.set(key, p = get().catch(() => null));
+    return p;
   };
-  const use = kinds('landuse', land, at), water = kinds('water', land, at).length > 0;
-  const zone = kinds('zones', zones, zoneAt), ice = kinds('glaciers', zones, zoneAt).length > 0;
-  const town = cover ? inside(builtUp(cover).outlines, coverAt.u, coverAt.v) : false;
-  const woods = use.some((k) => TERRAIN.forest.kinds.includes(k));
-  const other = use.some((k) => !TERRAIN.forest.kinds.includes(k) && Object.values(TERRAIN).some((c) => c.kinds.includes(k)));
-  const forest = !water && !ice && (woods || (zone.includes('forest') && !town && !other));
+  const shapesOf = (data: ArrayBuffer | null, name: string): Shapes => {
+    if (!data) return shapes(data, name);
+    let known = unpacked.get(data);
+    if (!known) unpacked.set(data, known = new Map());
+    let s = known.get(name);
+    if (!s) known.set(name, s = shapes(data, name));
+    return s;
+  };
+  const townsOf = (cover: ArrayBuffer) => {
+    let o = outlines.get(cover);
+    if (!o) outlines.set(cover, o = builtUp(cover).outlines);
+    return o;
+  };
+  return async (lng, lat) => {
+    const at = pieceOf(lng, lat, LAND_ZOOM), zoneAt = pieceOf(lng, lat, ZONES_MAXZOOM), coverAt = pieceOf(lng, lat, LAND_COVER_ZOOM);
+    const [land, zones, cover] = await Promise.all([
+      once(`land/${at.x}/${at.y}`, () => mapPiece(LAND_ZOOM, at.x, at.y)), once(`zones/${zoneAt.x}/${zoneAt.y}`, () => terrainPiece(ZONES_MAXZOOM, zoneAt.x, zoneAt.y)),
+      once(`cover/${coverAt.x}/${coverAt.y}`, () => mapPiece(LAND_COVER_ZOOM, coverAt.x, coverAt.y)),
+    ]);
+    if (!land) return { forest: null, blocks: [] };
+    const kinds = (name: string, data: ArrayBuffer | null, p: { u: number; v: number }) => {
+      const s = shapesOf(data, name);
+      return s.list.filter((x) => inside(x.rings, p.u * s.extent, p.v * s.extent)).map((x) => x.kind);
+    };
+    const use = kinds('landuse', land, at), water = kinds('water', land, at).length > 0;
+    const zone = kinds('zones', zones, zoneAt), ice = kinds('glaciers', zones, zoneAt).length > 0;
+    const town = cover ? inside(townsOf(cover), coverAt.u, coverAt.v) : false;
+    const woods = use.some((k) => TERRAIN.forest.kinds.includes(k));
+    const other = use.some((k) => !TERRAIN.forest.kinds.includes(k) && Object.values(TERRAIN).some((c) => c.kinds.includes(k)));
+    const forest = !water && !ice && (woods || (zone.includes('forest') && !town && !other));
 
-  const b = shapes(land, 'buildings'), metres = EARTH_M / 2 ** LAND_ZOOM * Math.cos((lat * Math.PI) / 180) / b.extent;
-  const blocks = b.list.flatMap((s): Block[] => {
-    const ring = (s.rings[0] ?? []).map((q) => [(q.x - at.u * b.extent) * metres, (at.v * b.extent - q.y) * metres] as [number, number]);
-    return ring.some(([x, y]) => Math.hypot(x, y) < NEAR_M) ? [{ ring, height: s.height }] : [];
-  });
-  return { forest, blocks };
+    const b = shapesOf(land, 'buildings'), metres = EARTH_M / 2 ** LAND_ZOOM * Math.cos((lat * Math.PI) / 180) / b.extent;
+    const blocks = b.list.flatMap((s): Block[] => {
+      const ring = (s.rings[0] ?? []).map((q) => [(q.x - at.u * b.extent) * metres, (at.v * b.extent - q.y) * metres] as [number, number]);
+      return ring.some(([x, y]) => Math.hypot(x, y) < NEAR_M) ? [{ ring, height: s.height }] : [];
+    });
+    return { forest, blocks };
+  };
 }
