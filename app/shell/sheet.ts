@@ -21,12 +21,12 @@ export type SheetState = 'tucked' | 'collapsed' | 'up';
 const MAP_BOTTOM = 286;
 /** The tucked card's handle, a strip along the bottom of the screen (px). */
 const TUCKED_HANDLE = 24;
-/** The buttons at the top of the screen reach this far down on a phone with a notch (px). */
-const TOP_BUTTONS = 119;
+/** The compass reaches this far below the band at the top of the screen (px, app/shell/shell.css). */
+const COMPASS = 50;
+/** The page's name reaches this far below its first line's top (px). */
+const NAME = 36;
 /** A phone sends a tap this soon after the finger lifts, if it sends one (ms). */
 const AFTER_DRAG_MS = 100;
-/** A finger moves this far before its direction is believed (px). */
-const TREMBLE = 3;
 
 export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s: SheetState) => void) {
   const scroll = sheet.querySelector<HTMLElement>('.sheet-scroll')!;
@@ -43,6 +43,10 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   const probe = probeOf('var(--bottom-inset)');
   /** What the card adds under its last line to clear the phone's home bar. */
   const foot = probeOf('var(--card-foot)');
+  /** The band a page gets at the top of the screen, and the page's own rounded top edge above its first line. */
+  const band = probeOf('var(--page-band)');
+  const corner = probeOf('var(--radius-sheet-top)');
+  const edge = probeOf('var(--handle-h)');
   const root = document.documentElement;
 
   /** The visible part of the sheet in each lower position, in px. */
@@ -93,7 +97,7 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     document.body.dataset.sheet = s;
     handle.setAttribute('aria-label', labels[s]);
     if (s !== 'up') scroll.scrollTop = 0;
-    listenAtTop();
+    scrolled();
     place();
     onChange(s);
   };
@@ -109,7 +113,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   let velocity = 0;
   let dragging = false;
   let moved = false;
-  let pointerId = 0;
+  /** The mouse or finger to hold on to; null for a finger the page's own scrolling has. */
+  let pointerId: number | null = null;
   /** The finger is on the page, at its top: only a pull down moves the card, the rest scrolls. */
   let pull = false;
 
@@ -127,24 +132,34 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     delete document.body.dataset.sheetDragging;
     root.style.removeProperty('--thumbs-fade');
   };
-  const onDown = (e: PointerEvent) => {
-    const target = e.target as HTMLElement;
-    // Each finger starts afresh: one whose lift never came (the page was drawn again under it) must not hold the next.
-    dragging = false;
+  type Place = Pick<Touch, 'clientX' | 'clientY'>;
+  /** Whether a finger put down here may move the card. */
+  const takes = (target: HTMLElement) => {
     // Typing and the week strip keep the finger.
-    if (target.closest('input, textarea, .week')) return;
+    if (target.closest('input, textarea, .week')) return false;
     pull = state === 'up' && !handle.contains(target);
     // Pulled up, the page scrolls; at its top a pull down can lower the card.
-    if (pull && (scroll.scrollTop > 0 || allowed.length < 2)) return;
+    return !pull || (scroll.scrollTop <= 0 && allowed.length > 1);
+  };
+  const begin = (at: Place, time: number, id: number | null) => {
     dragging = true;
     moved = false;
-    startY = lastY = e.clientY;
-    startX = e.clientX;
-    lastT = e.timeStamp;
+    startY = lastY = at.clientY;
+    startX = at.clientX;
+    lastT = time;
+    velocity = 0;
     startOffset = offsetFor(state);
-    pointerId = e.pointerId;
+    pointerId = id;
   };
-  const onMove = (e: PointerEvent) => {
+  const onDown = (e: PointerEvent) => {
+    if (!e.isPrimary) return;
+    // Each finger starts afresh: one whose lift never came (the page was drawn again under it) must not hold the next.
+    dragging = false;
+    if (sheet.dataset.dragging) { delete sheet.dataset.dragging; unfollow(); place(); }
+    // A finger on a pulled up page is followed by its touches (below).
+    if (takes(e.target as HTMLElement) && !(pull && e.pointerType === 'touch')) begin(e, e.timeStamp, e.pointerId);
+  };
+  const move = (e: Place, time: number) => {
     if (!dragging) return;
     const dy = e.clientY - startY;
     // Sideways first: it stays with what is under the finger, however it drifts after.
@@ -152,7 +167,7 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     // Elsewhere on the sheet, only a clearly vertical drag moves it.
     if (!moved && (Math.abs(e.clientX - startX) > Math.abs(dy) || (pull && dy < 0))) { dragging = false; return; }
     if (!moved) {
-      sheet.setPointerCapture(pointerId);
+      if (pointerId !== null) sheet.setPointerCapture(pointerId);
       // What the card shows below the fold is drawn now, so it is there as it slides into view.
       sheet.dispatchEvent(new CustomEvent('sheet-drag-start'));
     }
@@ -161,11 +176,11 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     const offset = Math.min(offsetFor('tucked'), Math.max(0, startOffset + dy));
     sheet.style.transform = `translateY(${offset}px)`;
     follow(offset);
-    velocity = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT);
+    velocity = (e.clientY - lastY) / Math.max(1, time - lastT);
     lastY = e.clientY;
-    lastT = e.timeStamp;
+    lastT = time;
   };
-  const onUp = (e: PointerEvent) => {
+  const lift = (e: Place) => {
     if (!dragging) return;
     dragging = false;
     delete sheet.dataset.dragging;
@@ -187,46 +202,54 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
     set(next);
   };
   sheet.addEventListener('pointerdown', onDown);
-  sheet.addEventListener('pointermove', onMove);
-  sheet.addEventListener('pointerup', onUp);
-  sheet.addEventListener('pointercancel', onUp);
+  // Another finger beside the first moves nothing. A finger followed by its touches has no pointer here.
+  const own = (e: PointerEvent) => e.pointerId === pointerId;
+  sheet.addEventListener('pointermove', (e) => { if (own(e)) move(e, e.timeStamp); });
+  for (const end of ['pointerup', 'pointercancel'] as const) sheet.addEventListener(end, (e) => { if (own(e)) lift(e); });
   sheet.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
-  // A pull down at the top of the page is the card's: the browser is told before it takes the finger to scroll.
-  // A finger's first tremble says nothing yet: refusing it would refuse the whole scroll that follows.
-  const refusePull = (e: TouchEvent) => {
-    const t = e.touches[0];
-    if (!dragging || !pull || !t || !e.cancelable) return;
-    const dy = t.clientY - startY;
-    if (moved || (dy >= TREMBLE && dy >= Math.abs(t.clientX - startX))) e.preventDefault();
-  };
-  // Listening for that makes the phone ask the app before every scroll, and a busy app answers late. So it
-  // listens only at the top of a page that can be lowered; anywhere else the phone scrolls by itself
-  // (Kaden, Dec 24 2026: "after my first scroll up and down on this page it's really hard to scroll again").
-  let asking = false;
-  const listenAtTop = () => {
-    const want = state === 'up' && allowed.length > 1 && scroll.scrollTop <= 0;
-    if (want === asking) return;
-    asking = want;
-    if (want) sheet.addEventListener('touchmove', refusePull, { passive: false });
-    else sheet.removeEventListener('touchmove', refusePull);
-  };
+  // A pull down at the top of a page lowers the card. The phone scrolls the page by itself, without asking the app
+  // first: asked, a busy app (a trip just opened: the map flying there, its heights and weather coming in) answers
+  // late, and the page would not move (Kaden, Dec 24 2026: "I can't seem to scroll down. I tried again and now it's
+  // working"). So these touches are only watched. They are followed on the element the finger went down on, which
+  // goes on hearing them when the page is drawn again without it.
+  sheet.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0]!, on = e.target as HTMLElement;
+    if (e.touches.length > 1 || state !== 'up' || !takes(on) || !pull) return;
+    begin(t, e.timeStamp, null);
+    const mine = (x: TouchEvent) => [...x.changedTouches].find((q) => q.identifier === t.identifier);
+    const onMove = (x: TouchEvent) => { const q = mine(x); if (q) move(q, x.timeStamp); };
+    const onEnd = (x: TouchEvent) => {
+      const q = mine(x);
+      if (!q) return;
+      on.removeEventListener('touchmove', onMove);
+      for (const end of ['touchend', 'touchcancel'] as const) on.removeEventListener(end, onEnd);
+      lift(q);
+    };
+    on.addEventListener('touchmove', onMove, { passive: true });
+    for (const end of ['touchend', 'touchcancel'] as const) on.addEventListener(end, onEnd, { passive: true });
+  }, { passive: true });
   handle.addEventListener('click', () => {
     set(state === 'collapsed' ? 'up' : 'collapsed');
   });
   // Scrolled, a page runs under its own handle, which is out of the way until the top comes back.
-  const scrolled = () => {
-    listenAtTop();
+  function scrolled() {
     sheet.dataset.scrolled = String(scroll.scrollTop > 6);
-    // The page has come up under the buttons at the top of the screen.
-    document.body.dataset.pageAtTop = String(state === 'up' && scrubber.getBoundingClientRect().top < TOP_BUTTONS);
-  };
+    // At the top the page has no spring of its own: a pull down there moves the card.
+    sheet.dataset.atTop = String(scroll.scrollTop <= 0 && allowed.length > 1);
+    // How far the page has come up under the top of the screen: beside the compass; under the back button, where it
+    // gets a band, once its rounded corners are behind the band, so no map shows between the two; its name gone too.
+    const first = scrubber.getBoundingClientRect().top, under = band.offsetHeight, top = first - edge.offsetHeight;
+    document.body.dataset.pageTop = state !== 'up' || top >= under + COMPASS ? 'clear'
+      : top + corner.offsetHeight > under ? 'compass'
+        : first + NAME > under ? 'band' : 'name';
+  }
   scroll.addEventListener('scroll', scrolled, { passive: true });
   set('collapsed');
   return {
     set,
     get: () => state,
     /** The positions the page now shown has, and the one it starts in. */
-    allow(states: readonly SheetState[], start: SheetState) { allowed = states; set(start); scroll.scrollTop = 0; listenAtTop(); },
+    allow(states: readonly SheetState[], start: SheetState) { allowed = states; set(start); scroll.scrollTop = 0; scrolled(); },
     /** How much of the screen's bottom the sheet covers: as it stands, or as the card for a page that hides the map when up. */
     covered: (hides: boolean) => (hides && state === 'up' ? visibleHeights().collapsed : Math.max(0, screenHeight() - (parseFloat(getComputedStyle(sheet).top) || 0) - offsetFor(state))),
     /** Visible height of the collapsed sheet. */

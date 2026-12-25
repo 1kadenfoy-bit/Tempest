@@ -14,10 +14,13 @@ import { dayStart } from '../../core/time/window';
 import tokens from '../../design/tokens.json';
 import { canvasBox, canvasFont, css, el } from '../shell/dom';
 import { smoothLine, type Point } from '../shell/smooth';
+import type { LightAlong } from '../../core/routes/light';
+import type { Light } from '../../core/sun/shade';
+import { LIGHT_KEY, LIGHT_NAME, lightColour } from './light-colour';
 import { SLOPE_FROM, SLOPE_STOPS, slopeColour, themeNow } from './slope';
 import type { TripView } from './views';
 
-export type DayLook = 'temperature' | 'wind' | 'precipitation' | 'avalanche' | 'slope';
+export type DayLook = 'temperature' | 'wind' | 'precipitation' | 'sun' | 'avalanche' | 'slope';
 
 const HOUR = 3_600_000;
 const TALL = 214;
@@ -76,6 +79,7 @@ export function chartLegend(v: TripView, look: DayLook): [colour: string, words:
   if (look === 'temperature') return [-12, -6, -3, 0, 3, 8].map((c) => [tempColour(c), formatDegrees(c, false)]);
   if (look === 'wind') return [0, 10, 25, 40, 60].map((k, n, all) => [windColour(k), `${formatSpeed(k, n === all.length - 1)}${n === all.length - 1 ? '+' : ''}`]);
   if (look === 'precipitation') return [[precipColour('rain', 1), 'Rain'], [precipColour('mixed', 1), 'Mixed'], [precipColour('snow', 1), 'Snow']];
+  if (look === 'sun') return LIGHT_KEY.map((l) => [lightColour(l) ?? css('--fill-control'), LIGHT_NAME[l]]);
   if (look === 'slope') return SLOPE_STOPS.map((g, k) => [slopeColour(g, themeNow())!, `${g}%${k === SLOPE_STOPS.length - 1 ? '+' : ''}`]);
   const seen = new Map<string, string>();
   for (let i = 0; i < v.route.samples.length; i += 10) {
@@ -85,7 +89,7 @@ export function chartLegend(v: TripView, look: DayLook): [colour: string, words:
   return [...seen];
 }
 
-export interface DayChart { box: HTMLElement; draw(look: DayLook, dot: number): void }
+export interface DayChart { box: HTMLElement; /** `light`: where the sun reaches, once it is known. */ draw(look: DayLook, dot: number, light: LightAlong | null): void }
 
 /** The chart; `move` hears the dot's hours from the start while a finger drags it, and once more when it lets go. */
 export function dayChart(v: TripView, move: (hours: number, done: boolean) => void): DayChart {
@@ -97,7 +101,7 @@ export function dayChart(v: TripView, move: (hours: number, done: boolean) => vo
   const heightAt = (py: number) => r.totals.lo + ((FOOT - py) / (FOOT - TOP - 12)) * span;
   const xOf = (w: number) => (t: number) => ((t - from) / (to - from)) * w;
   const steep = grades(r.samples, 100);
-  let look: DayLook = 'temperature', dot = v.dot;
+  let look: DayLook = 'temperature', dot = v.dot, light: LightAlong | null = null;
 
   /** The colours at every few points, drawn once for each look and size, then stretched smoothly. */
   let made: { key: string; canvas: HTMLCanvasElement } | null = null;
@@ -116,6 +120,19 @@ export function dayChart(v: TripView, move: (hours: number, done: boolean) => vo
     g.putImageData(img, 0, 0);
     made = { key, canvas: c };
     return c;
+  };
+
+  /** What the sun does where the walker is then, across the chart: it says nothing about other heights. Worked out once for a size. */
+  let spans: { w: number; along: LightAlong; list: { from: number; to: number; light: Light }[] } | null = null;
+  const sunny = (w: number, along: LightAlong) => {
+    if (spans?.w === w && spans.along === along) return spans.list;
+    const list: { from: number; to: number; light: Light }[] = [], walk = { samples: r.samples, hours: r.hours, start: v.start };
+    for (let k = 0; k < w; k += 2) {
+      const t = new Date(from + ((k + 1) / w) * (to - from)), now = along(sampleAt(walk, t), t), last = list.at(-1);
+      if (last?.light === now) last.to = k + 2; else list.push({ from: k, to: k + 2, light: now });
+    }
+    spans = { w, along, list };
+    return list;
   };
 
   const canvas = canvasBox('day-canvas', TALL, (g, w) => {
@@ -147,6 +164,13 @@ export function dayChart(v: TripView, move: (hours: number, done: boolean) => vo
         if (!colour || grade < SLOPE_FROM) continue;
         g.fillStyle = colour;
         g.fillRect(px(ids[k - 1]!), 0, px(ids[k]!) - px(ids[k - 1]!) + 0.6, BASE);
+      }
+    } else if (look === 'sun') {
+      for (const s of light ? sunny(w, light) : []) {
+        const c = lightColour(s.light);
+        if (!c) continue;
+        g.fillStyle = c;
+        g.fillRect(s.from, 0, s.to - s.from, BASE);
       }
     } else g.drawImage(inside(w), 0, TOP, w, BASE - TOP);
     g.restore();
@@ -270,8 +294,9 @@ export function dayChart(v: TripView, move: (hours: number, done: boolean) => vo
   });
   return {
     box,
-    draw(l, d) {
+    draw(l, d, sun) {
       look = l;
+      light = sun;
       dot = d;
       box.setAttribute('aria-valuenow', String(Math.round(d * 60)));
       box.setAttribute('aria-valuetext', formatClock(new Date(start + d * HOUR)));
