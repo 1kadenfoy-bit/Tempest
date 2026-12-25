@@ -36,7 +36,7 @@ the old wording moves to "Changed".
 
 ## The Map panel
 
-11. The Map options panel has Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. Light, buildings and clouds: day/night sync, 3D buildings, clouds. Ground, on Find and Trips only: Terrain or Satellite (one at a time). (Nov 22, 2026; Dec 22; Dec 23)
+11. The Map options panel has Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. Light, buildings and clouds: day/night sync, 3D buildings, clouds. Ground, on Find, Trips and the plain Map layer only: Terrain or Satellite (one at a time). (Nov 22, 2026; Dec 22; Dec 23)
 12. Day and night with shadows: the sun lights the terrain and the map darkens at night, following the time scrubber. (Nov 20, 2026; the cast shadows are done, see rule 20)
 13. The rain/snow line and freezing line hold still when zooming, like contour lines (built Dec 22: Weather rule 20). (Nov 20, 2026)
 39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on Find, Trips and the plain Map layer only, where no weather covers the map. (Dec 22, 2026; Dec 23, Dec 24)
@@ -53,9 +53,9 @@ the old wording moves to "Changed".
 
 ## Routes
 
-30. Hikes, like AllTrails or Garmin, live in the Find and Trips tabs. Picking or making a route opens its trip page (Interface rule 67): the route highlighted on the map, the walk drawn over the clock with arrival times at the stops (from a pace estimate), and the route's own numbers. A 3D picture of the mountain, drawn from the real terrain, stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026; Dec 23)
+30. Hikes, like AllTrails or Garmin, live on Find and Trips, opened from the Map layer's card (Interface rule 63). Picking or making a route opens its trip page (Interface rule 67): the route highlighted on the map, the walk drawn over the clock with arrival times at the stops (from a pace estimate), and the route's own numbers. A 3D picture of the mountain, drawn from the real terrain, stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026; Dec 23)
 31. Find has a filter window: a search that looks up all hikes, where to (peak, lake, hut or camp), length and climb. The list is the hikes near the middle of the map, closest first. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; Dec 23)
-32. Find and Trips show the map alone, with no weather over it: the Map tab has a plain Map layer too (rule 53). (Kaden, Dec 12, 2026: "the route layer is all that's needed"; tabs since Dec 23)
+32. Find and Trips show the map alone, with no weather over it, and so does the plain Map layer they open from (rule 53). (Kaden, Dec 12, 2026: "the route layer is all that's needed"; pages since Dec 23)
 33. Drawing with Follow trails puts each point on the trail, so the route never has short pieces off the trail, and it finds a way along the trails between points rather than giving up. The route's distance, climb, descent and time show live while drawing. (Kaden, Dec 12, 2026)
 34. The search finds hikes, not only single trails: most hikes use several trails named differently, so a hike to a place (a peak, lake, hut or campsite) is listed by the place's name with the trails it follows. (Kaden, Dec 12, 2026)
 35. The route's stops include peaks, campsites, water sources, the highest point and the lowest point, and each kind can be switched on or off on the trip page. (Kaden, Dec 12, 2026)
@@ -104,7 +104,7 @@ Tried by Kaden on the preview the same day: "Okay I like these environments."
 66. Zooming in close never ends the app. The 3D ground holds a quarter of the graphics memory it did. (Kaden, Dec 24, 2026: "it crashes if I zoom in close")
 67. The app opens on you. After a crash it opens where the map was, with its pin; left, closed or loaded again by hand, it opens on you. (Kaden, Dec 24, 2026: "if the app crashes it opens where you were last looking")
 68. The ground keeps its colours all the way out: forest, fields, tundra and snow look from the whole country as they do close in, only smaller, with the forest green showing through the snow once its trees are too small to stand alone. Canada only for now; elsewhere the map keeps its flat colours, with the day's snow. (Kaden, Dec 24, 2026: "If it's white from snow it should stay that as it goes out"; "I want to keep that visualization as you zoom way out (all the way)"; "let's just focus on canada for now")
-69. The weather never stays gone from the map. When the phone takes the map's drawing away (short of graphics memory, most often in the background), the app loads itself again by itself and comes back with the same layer, place and time; with Find or a trip open it waits for the Map tab. (Kaden, Dec 24, 2026: "The cloud seems back now that it reloaded")
+69. The weather never stays gone from the map. When the phone takes the map's drawing away (short of graphics memory, most often in the background), the app loads itself again by itself and comes back with the same layer, place and time; with Find or a trip open it waits for the map. (Kaden, Dec 24, 2026: "The cloud seems back now that it reloaded")
 
 ## Changed
 

@@ -17,6 +17,8 @@ const MOST = 3;
 /** A tag's height with its stalk, and the least space between two (px). */
 const TAG_TALL = 58;
 const GAP = 6;
+/** The height of the lowest button above the card (px, --thumb). */
+const THUMB = 56;
 /** A name on the map to keep clear of: its text's size, and where it breaks into another line (px). */
 const NAME_TEXT = 13, NAME_WIDE = 104;
 /** Closer to the pin than this, the pin's own tag names the peak (m). */
@@ -54,11 +56,11 @@ export function setupPeaks(map: MapLibreMap, opts: PeakOptions) {
   const mark = (p: PeakInView, tagged: boolean) => { if (map.getSource(p.ref.source)) map.setFeatureState(p.ref, { tagged }); };
   const drop = (t: Tag) => { t.marker.remove(); mark(t.peak, false); };
 
-  /** The part of the map free for tags: under what hangs from the layer pill, over the row of buttons above the card. */
+  /** The part of the map free for tags: under what hangs from the layer pill, over the row of the lowest button above the card. */
   function free(): Box {
     const under = ['.topbar', '.under-pill'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0);
-    const row = document.querySelector('.tabs')?.getBoundingClientRect().top ?? innerHeight;
-    return { x0: GAP, y0: Math.max(...under) + GAP, x1: innerWidth - MAP_EDGE, y1: row - 12 };
+    const buttons = document.querySelector('.thumbs')?.getBoundingClientRect().bottom ?? innerHeight;
+    return { x0: GAP, y0: Math.max(...under) + GAP, x1: innerWidth - MAP_EDGE, y1: buttons - THUMB - 12 };
   }
 
   function choose() {

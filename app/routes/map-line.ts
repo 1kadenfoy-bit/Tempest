@@ -23,7 +23,7 @@ export interface RouteMap {
   addLayers(before: string | undefined, theme: Theme): void;
   show(line: [number, number][] | null, points: { lng: number; lat: number; n: string; /** Picked while editing: drawn the other way round. */ picked?: boolean }[], drawing: boolean): void;
   cursor(at: { lng: number; lat: number } | null): void;
-  /** The stops' names, which the Map tab leaves to its own tags. */
+  /** The stops' names, which the map leaves to its own tags. */
   names(on: boolean): void;
   recolour(theme: Theme): void;
 }

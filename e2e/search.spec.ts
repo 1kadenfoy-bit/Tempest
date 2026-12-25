@@ -34,11 +34,11 @@ test('search: type a name, pick the peak, the pin moves there and takes its name
   await page.goto('/?insets=47,34');
   const button = page.locator('#search-button');
   await expect(button).toBeVisible({ timeout: 45_000 });
-  // A round button at the right of the layer pill (Kaden, Dec 24 2026: "Move the search to the right of the layer
-  // selection"; it sat beside the Map, Find and Trips bar from Dec 23, and above locate from Nov 20; interface rule 8).
-  const [b, pill] = await page.evaluate(() => ['#search-button', '.layer-title'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })) as [DOMRect, DOMRect];
-  expect(b.x).toBeGreaterThan(pill.x + pill.width);
-  expect(Math.abs(b.y + b.height / 2 - (pill.y + pill.height / 2))).toBeLessThanOrEqual(1);
+  // A round button right under locate, near the finger (Kaden, Dec 25 2026: "Move the search down closer to the finger
+  // below to locate button"; it was at the right of the layer pill for part of Dec 24; interface rule 8).
+  const [b, locate] = await page.evaluate(() => ['#search-button', '#locate'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })) as [DOMRect, DOMRect];
+  expect(b.x).toBe(locate.x);
+  expect(Math.round(b.y - locate.y - locate.height)).toBe(10);
   expect(b.width).toBeGreaterThanOrEqual(56);
   await page.waitForFunction(() => document.body.dataset.idle === 'true', null, { timeout: 45_000 });
 

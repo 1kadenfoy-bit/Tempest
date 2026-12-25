@@ -46,7 +46,7 @@ test('the weather comes back by itself, with the place and the time', async ({ p
   await expect(place).toHaveText(time!, { timeout: 30_000 });
 });
 
-test('with Find open it waits for the Map tab', async ({ page }) => {
+test('with Find open it waits for the map', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-idle', 'true', { timeout: 60_000 });
   await openFind(page);
@@ -54,7 +54,8 @@ test('with Find open it waits for the Map tab', async ({ page }) => {
   await page.waitForTimeout(4500);
   expect(await sameWindow(page)).toBe(true);
   await expect(page.locator('body')).toHaveAttribute('data-page', 'find');
-  await page.click('#tab-map');
+  // The way back to the map is Find's back button (Kaden, Dec 25 2026: no Map, Find and Trips bar).
+  await page.click('#trip-back');
   await expect.poll(() => sameWindow(page), { timeout: 30_000 }).toBe(false);
   await expect.poll(() => drawn(page), { timeout: 60_000 }).toEqual(WEATHER);
 });
