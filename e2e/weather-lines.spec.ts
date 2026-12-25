@@ -1,6 +1,6 @@
 // Area: weather
 import type { Page } from '@playwright/test';
-import { expect, openFind, pickLayer, test, openMapOptions } from './fixtures';
+import { expect, openFind, openMapLayer, pickLayer, test, openMapOptions } from './fixtures';
 import { HOME, YOU, jump, settled } from './readings';
 
 // The freezing line and the rain/snow line (Kaden, Dec 22 2026; Weather rule 20):
@@ -63,10 +63,10 @@ test('the freezing and rain/snow lines show on every layer', async ({ page }) =>
     await expect.poll(async () => (await line(page, 'freezing-line')).length, { message: `${name}: freezing line`, timeout: 60_000 }).toBeGreaterThan(0);
     await expect.poll(async () => (await line(page, 'snow-line')).length, { message: `${name}: rain/snow line`, timeout: 60_000 }).toBeGreaterThan(0);
   };
-  // Routes is the Find tab since Dec 23, 2026 (Kaden: "make the route layer the same as the trip section").
   await openFind(page);
   await both('Find');
-  await page.click('#tab-map');
+  await openMapLayer(page);
+  await both('Map');
   for (const name of ['Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']) {
     await pickLayer(page, name);
     await both(name);

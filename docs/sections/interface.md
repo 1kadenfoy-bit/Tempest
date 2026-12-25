@@ -1,7 +1,7 @@
 # Area guide: Interface
 
 Everything around the map that Kaden touches:
-- the layer pill and Layers window, the tab bar, the pin's label, the card and its time scrubber and chart;
+- the layer pill and Layers window, the way to Find and Trips, the pin's label, the card and its time scrubber and chart;
 - panels and menus;
 - the detail cards;
 - app settings, the Summary layer, the theme (light and dark), and
@@ -17,7 +17,7 @@ The exact list is `interface` in `docs/sections/sections.json`.
 | Area | Files |
 | --- | --- |
 | Layer pill and its swipe, Layers window, model and source menus, run age, legend row | `app/shell/top-bar.ts`, `layer-menu.ts`, `model-menu.ts`, `map-source.ts` (the status line of the pages with no weather: the map's) |
-| Tab bar: Map, Find, Trips (what the last two show is Maps') | `app/shell/tabs.ts` |
+| The way between the map, Find and Trips (what the last two show is Maps') | `app/shell/pages.ts` |
 | How it's calculated: the button and the page | `app/shell/method.ts`; each area's words are in its own `method.ts` |
 | Card, scrubber, chart frame, Now and Play | `app/shell/sheet.ts`, `scrubber.ts` |
 | Detail cards and the layer settings panel | `app/shell/details.ts`, `cards.ts` |

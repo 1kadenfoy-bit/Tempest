@@ -1,4 +1,4 @@
-// The Trips tab (Routes): the next trip as a big picture, the other saved
+// The Trips page (Routes): the next trip as a big picture, the other saved
 // hikes and the ones done, each opening its page, and the backup of both.
 import { el } from '../shell/dom';
 import { button, chip, methodButton, picture, section } from './parts';

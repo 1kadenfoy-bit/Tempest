@@ -1,4 +1,4 @@
-// The Find tab's card (Routes): the hike picked on the map as a picture card,
+// The Find page's card (Routes): the hike picked on the map as a picture card,
 // and, pulled up, the others in view as the same cards, closest first. The
 // filters are in a window of their own (filter-window.ts), opened from the pill.
 import { el } from '../shell/dom';

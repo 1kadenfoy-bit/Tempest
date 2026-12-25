@@ -48,15 +48,33 @@ export async function openSettings(page: Page) {
   return panel;
 }
 
-/** The map options, from their button above locate (Kaden, Dec 24 2026: "Add the map selection back (above the locate button)"). */
+/** The map options, from their button at the right of the layer pill (Kaden, Dec 25 2026: "move the map layers … beside the weather layer right"). */
 export async function openMapOptions(page: Page) {
   await page.click('#map-layers');
 }
 
-/** The Find tab: the hikes on the map (Kaden, Dec 23 2026: the Routes layer became the Find and Trips tabs). */
+/**
+ * Find: the hikes on the map, opened from the plain Map layer's card (Kaden, Dec 25 2026: "I want to get rid of the 3
+ * selector map/find/trip … Make the map layer in the weather layer do those jobs"; the Find tab from Dec 23).
+ */
 export async function openFind(page: Page) {
-  await page.click('#tab-find');
+  await openMapLayer(page);
+  await page.click('#open-find');
   await expect(page.locator('body')).toHaveAttribute('data-page', 'find');
+}
+
+/** Your trips, from the same card. */
+export async function openTrips(page: Page) {
+  await openMapLayer(page);
+  await page.click('#open-trips');
+  await expect(page.locator('body')).toHaveAttribute('data-page', 'trips');
+}
+
+/** The plain Map layer: from Find, Trips or a trip with their back button, from a weather layer in the Layers window. */
+export async function openMapLayer(page: Page) {
+  if (await page.evaluate(() => document.body.dataset.routes === 'route')) await page.click('#trip-back');
+  if (await page.evaluate(() => document.body.dataset.layer === 'routes')) await page.click('#trip-back');
+  if (await page.evaluate(() => document.body.dataset.layer !== 'map')) await pickLayer(page, 'Map');
 }
 
 /** Types a hike's name in Find's window and opens the first one found. */

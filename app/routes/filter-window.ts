@@ -1,4 +1,4 @@
-// The Find tab's filters (Routes), in a window that grows out of the pill: a
+// The Find page's filters (Routes), in a window that grows out of the pill: a
 // name to look for, where to, how long and how much climb, or a
 // route of your own. The window stays put while its answers change.
 import { el } from '../shell/dom';

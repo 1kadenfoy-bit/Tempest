@@ -17,12 +17,9 @@
   --sheet-up-top: calc(var(--topbar-top) + var(--topbar-h) + 16px);
   /* The band a page scrolled to the top of the screen gets there. */
   --page-band: calc(var(--topbar-top) + var(--topbar-h) + 6px);
-  /* The row of buttons over the card: Map, Find, Trips, search and locate. */
+  /* The round buttons over the card: locate, and search under it. */
   --row-h: var(--thumb);
   --row-gap: 10px;
-  /* Where the row stands on a page with no card (Trips, Find's list), and the room it takes there. */
-  --tabs-bottom: max(calc(var(--safe-bottom) - 12px), 12px);
-  --tabs-space: calc(var(--tabs-bottom) + var(--row-h) + 10px);
   /* What the card adds at its foot, so its last line clears the phone's home bar. */
   --card-foot: max(calc(var(--safe-bottom) - 12px), 0px);
   --handle-h: 20px;
@@ -61,7 +58,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* ── The top: notifications, the layer pill and the place search (Kaden, Dec 24 2026). ── */
+/* ── The top: notifications, the layer pill and the map options (Kaden, Dec 25 2026). ── */
 .topbar {
   position: fixed; z-index: 3;
   left: var(--screen-edge); right: var(--screen-edge);
@@ -119,24 +116,29 @@ body[data-sheet='up'] .under-pill > * { pointer-events: none; }
 body[data-sheet-dragging] .under-pill { opacity: var(--thumbs-fade, 1); }
 .legend-row { display: flex; flex-direction: column; gap: 6px; }
 
-/* ── The pages of the Find and Trips tabs, and a trip's own page (app/routes/routes.css has what is on them). ── */
+/* ── The Find and Trips pages, and a trip's own page (app/routes/routes.css has what is on them). ── */
 .topbar > .find-pill, #find-view, #trip-back { display: none; }
-body[data-page='find'] .topbar > .topbar-main:not(.find-pill), body[data-page='trip'] .topbar-main, body[data-page='draw'] .topbar-main, body[data-page='trips'] .topbar { display: none; }
+body[data-page='find'] .topbar > .topbar-main:not(.find-pill), body[data-page='trip'] .topbar-main, body[data-page='draw'] .topbar-main, body[data-page='trips'] .topbar-main, body[data-page='trips'] #map-layers, body[data-page='trip'][data-sheet='up'] #map-layers { display: none; }
 body[data-page='find'] .find-pill { display: flex; padding: 0 18px 0 22px; text-align: left; }
-body[data-page='find'] #find-view, body[data-page='trip'] #trip-back { display: flex; }
+body[data-page='find'] #find-view, body:is([data-page='find'], [data-page='trips'], [data-page='trip']) #trip-back { display: flex; }
+/* Over the map, Find's list button is the top one of the round buttons above the card; on the list, it takes the map options' place. */
+body[data-page='find']:not([data-sheet='up']) #find-view {
+  position: fixed; right: var(--screen-edge); bottom: calc(var(--sheet-visible) + 3 * var(--row-gap) + 2 * var(--row-h));
+  opacity: var(--thumbs-fade, 1); transition: bottom 320ms var(--ease);
+}
+body[data-sheet-dragging] #find-view { transition: none; }
+body[data-page='find'][data-sheet='up'] #map-layers { display: none; }
 /* The compass hangs under the pill, only while the map is turned or lies flat. */
 #reset-view { position: absolute; right: 0; top: calc(var(--topbar-h) + 8px); width: 48px; height: 48px; }
 body[data-sheet='up']:not([data-page='trip'], [data-page='trips']) #reset-view, body[data-page='trip']:not([data-page-top='clear']) #reset-view { display: none; }
 body[data-page='trip'] .topbar, body[data-page='draw'] .topbar { justify-content: space-between; }
+body[data-page='draw'] #map-layers { margin-left: auto; }
 body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) :is(.under-pill, .pin:not(.peak-tag)) { display: none; }
-/* The row stands at the bottom of a tab's own page, and leaves a drawing its locate button alone. */
-body[data-page='find'][data-sheet='up'] .tabs, body[data-page='trips'][data-sheet] .tabs { opacity: 1; bottom: var(--tabs-bottom); }
-body[data-page='find'][data-sheet='up'] .tabs > *, body[data-page='trips'][data-sheet] .tabs > * { pointer-events: auto; }
-body[data-page='draw'] :is(.tab-bar, #search-button), body[data-page='trip'][data-sheet='up'] #search-button { display: none; }
-body:is([data-page='find'], [data-page='trip'], [data-page='draw']) #alert-badge { display: none; }
+body[data-page='draw'] #search-button { display: none; }
+body:is([data-page='find'], [data-page='trips'], [data-page='trip'], [data-page='draw']) #alert-badge { display: none; }
 /* Find's list covers the map up to the top of the screen. */
 body[data-page='find'] .sheet-page { top: calc(-1 * var(--sheet-up-top)); border-radius: 0; }
-body[data-page='find'] .sheet-scroll { padding-bottom: calc(var(--tabs-space) + 16px); }
+body[data-page='find'] .sheet-scroll { padding-bottom: calc(var(--bottom-inset) + 24px); }
 /* Trips and a trip's page: the map stays above, and the page slides up over it when it is scrolled. */
 body[data-page='trips'] .sheet { --sheet-up-top: 300px; }
 body[data-page='trip'] .sheet { --sheet-up-top: 46lvh; }
@@ -152,7 +154,6 @@ body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] { point
 /* Scrolled up, the whole page takes the finger; at its top, the map above it does. */
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'][data-scrolled='true'] .sheet-scroll { pointer-events: auto; }
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] .sheet-content { background: var(--page); pointer-events: auto; }
-body[data-page='trips'] .sheet-content { padding-bottom: calc(var(--tabs-space) + 16px); }
 body:is([data-page='trips'], [data-page='trip']) .sheet-page, body:is([data-page='trips'], [data-page='trip']) .sheet-handle::after { display: none; }
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] .sheet-scrubber { padding: 4px 0 0; }
 body:is([data-page='trips'], [data-page='trip']) .sheet[data-state='up'] .sheet-scrubber::before { opacity: 0; }
@@ -163,25 +164,24 @@ body:is([data-page='trips'], [data-page='trip'])::after {
   content: ''; position: fixed; z-index: 2; left: 0; right: 0; top: 0; height: var(--page-band);
   background: var(--page); opacity: 0; pointer-events: none; transition: opacity 160ms ease;
 }
-body[data-page='trips'] { --page-band: var(--safe-top); }
 body:is([data-page-top='band'], [data-page-top='name']):is([data-page='trips'], [data-page='trip'])::after { opacity: 1; }
 
 /* There the trip is named beside the back button, once its own name has gone under. */
 .trip-title { display: none; }
 body[data-page='trip'][data-page-top='name'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Round buttons on the map, over the row: the map options above the locate button, and a layer's own switches (the clouds, the terrain ratings) beside them. */
+/* Round buttons over the card, riding on it: locate, with a layer's own switches (the clouds, the terrain ratings) beside it, and search under it. */
 .thumbs {
   position: fixed; z-index: 2;
   right: var(--screen-edge);
-  bottom: calc(var(--sheet-visible) + 2 * var(--row-gap) + var(--row-h));
-  display: flex; gap: 10px;
+  bottom: calc(var(--sheet-visible) + var(--row-gap));
+  display: flex; flex-direction: column; align-items: flex-end; gap: var(--row-gap);
   transition: opacity 200ms ease, bottom 320ms var(--ease);
   /* Only the buttons take taps: the gaps between them belong to the map. */
   pointer-events: none;
 }
-.thumbs > * { pointer-events: auto; }
-.thumbs > .thumb { width: var(--row-h); height: var(--row-h); }
+.thumb-row { display: flex; gap: var(--row-gap); }
+.thumbs .thumb { width: var(--row-h); height: var(--row-h); pointer-events: auto; }
 .thumb {
   flex: 0 0 auto; width: var(--thumb); height: var(--thumb); border-radius: 50%;
   background: var(--surface); box-shadow: var(--shadow-float);
@@ -191,31 +191,10 @@ body[data-page='trip'][data-page-top='name'] .trip-title { display: block; flex:
 .thumb[data-busy='true'] svg { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 body[data-sheet='up'] .thumbs { opacity: 0; pointer-events: none; }
-body[data-sheet='up'] .thumbs > * { pointer-events: none; }
+body[data-sheet='up'] .thumbs .thumb { pointer-events: none; }
 /* While the sheet is dragged, what rides on it moves with the finger, no easing. */
 body[data-sheet-dragging] .thumbs { opacity: var(--thumbs-fade, 1); transition: none; }
 body[data-sheet-dragging] .maplibregl-ctrl-bottom-left { transition: none; }
-
-/* ── The row over the card: Map, Find, Trips, and locate at the right. It rides on the card. ── */
-.tabs {
-  position: fixed; z-index: 2; left: var(--screen-edge); right: var(--screen-edge);
-  bottom: calc(var(--sheet-visible) + var(--row-gap)); height: var(--row-h);
-  display: flex; justify-content: flex-end; gap: var(--gap-controls);
-  transition: opacity 200ms ease, bottom 320ms var(--ease); pointer-events: none;
-}
-.tabs > * { pointer-events: auto; }
-.tab-bar { flex: 0 0 auto; margin-right: auto; display: flex; padding: 4px; border-radius: calc(var(--row-h) / 2); background: var(--surface); box-shadow: var(--shadow-float); }
-.tab {
-  position: relative; min-width: 62px; padding: 0 12px; border-radius: calc(var(--row-h) / 2 - 4px);
-  display: flex; align-items: center; justify-content: center; font: 600 15px var(--font-body); color: var(--ink-2);
-}
-/* The bar's whole height to the finger. */
-.tab::after { content: ''; position: absolute; inset: -4px 0; }
-.tab[aria-current='page'] { background: var(--ink); color: var(--on-ink); }
-.tabs > .thumb { width: var(--row-h); height: var(--row-h); }
-body[data-sheet='up'] .tabs { opacity: 0; }
-body[data-sheet='up'] .tabs > * { pointer-events: none; }
-body[data-sheet-dragging] .tabs { opacity: var(--thumbs-fade, 1); transition: none; }
 
 /* ── Pin and readout ── */
 .pin { position: relative; width: 16px; height: 16px; }
@@ -320,8 +299,8 @@ body[data-own-card='true'] .layer-card, body[data-own-card='true'] .layer-card-m
 .sheet:not([data-state='up']):not([data-dragging]) .layer-card-more { visibility: hidden; }
 body[data-own-card='true'] .sheet-scrubber > :not(.layer-card), body[data-own-card='true'] .details { display: none; }
 
-/* The plain map: the pin's place, and nothing about time or weather. */
-body[data-map-only='true'] .sheet-scrubber > :not(.window-row) { display: none; }
+/* The plain map: the pin's place and the way to Find and Trips, and nothing about time or weather. */
+body[data-map-only='true'] .sheet-scrubber > :not(.window-row, #map-pages), body:not([data-map-only='true']) #map-pages { display: none; }
 
 /* The card's first row: how much time a bar holds, the model, now and play. */
 .time-row { height: 36px; display: flex; align-items: center; gap: 8px; }
@@ -643,8 +622,8 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row) { display: none; 
 .layer-tile[aria-pressed='true'] .layer-tile-icon { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
 .layer-tile-name { max-width: 100%; font: 600 13px var(--font-body); line-height: 16px; }
 
-/* Map attribution, kept clear of the card and the row over it */
-.maplibregl-ctrl-bottom-left { bottom: calc(var(--sheet-visible) + var(--row-gap) + var(--row-h)); transition: bottom 320ms var(--ease); }
+/* Map attribution, at the left of the lowest round button, just over the card */
+.maplibregl-ctrl-bottom-left { bottom: var(--sheet-visible); transition: bottom 320ms var(--ease); }
 .maplibregl-ctrl-attrib { font-size: 11px; }
 .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--surface); color: var(--ink-2); }
 /* Open, it stops short of the round buttons on its right. */
@@ -671,7 +650,6 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row) { display: none; 
 body[data-save-mode='true'] .topbar,
 body[data-save-mode='true'] .under-pill,
 body[data-save-mode='true'] .thumbs,
-body[data-save-mode='true'] .tabs,
 body[data-save-mode='true'] .sheet,
 body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
 .save-mode { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
@@ -855,7 +833,7 @@ body[data-save-mode='true'] .maplibregl-marker { visibility: hidden; }
 .notice-dismiss { flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); display: flex; align-items: center; justify-content: center; color: var(--ink-3); }
 
 /* ── Save for offline: the card, which pulls up like the weather card, and the tracing pad. ── */
-body[data-saving='true'] .sheet, body[data-saving='true'] .tabs, body[data-saving='true'] .thumbs { visibility: hidden; }
+body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: hidden; }
 .draw-pad { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; touch-action: none; }
 .ofl-card {
   position: fixed; z-index: 9; left: 0; right: 0; top: var(--sheet-up-top); height: calc(100lvh - var(--sheet-up-top));

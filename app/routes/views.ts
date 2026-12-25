@@ -1,4 +1,4 @@
-// What the Find tab, the Trips tab, a trip's page and the drawing panel show,
+// What the Find page, the Trips page, a trip's page and the drawing panel show,
 // and what a finger on them asks for. app/routes/routes.ts makes these; the
 // *-view.ts and trip-page.ts files draw them.
 import type { GroundShare } from '../../core/routes/ground';

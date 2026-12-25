@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 //
 // Since Dec 25 2026 the hikes are a set of their own for all of Canada (Kaden: "actually create a true set of complete hikes in Canada"),
 // so the way up Garibaldi Lake Trail is listed by where it goes, Garibaldi Lake; the trail's name still finds it.
-import { expect, findHike, openFind, reportDir, test, type Page } from './fixtures';
+import { expect, findHike, openFind, openTrips, reportDir, test, type Page } from './fixtures';
 
 test.use({ geolocation: { latitude: 49.955, longitude: -123.08 }, permissions: ['geolocation'] });
 
@@ -20,7 +20,7 @@ async function openRoutes(page: Page) {
   await openFind(page);
 }
 const made = (page: Page) => page.waitForFunction(() => !!document.body.dataset.route, null, { timeout: 90_000 });
-const trips = async (page: Page) => { await page.click('#tab-trips'); await expect(page.locator('body')).toHaveAttribute('data-page', 'trips'); };
+const trips = openTrips;
 /** A part of the Trips tab ("Saved", "Completed", "Backup"), or of a trip's page. */
 const part = (page: Page, title: string) => page.locator('.trip-part', { has: page.getByRole('heading', { name: title, exact: true }) });
 
@@ -30,8 +30,8 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   const card = page.locator('#layer-card'), more = page.locator('#layer-card-more');
   await trips(page);
   await expect(card.locator('.route-hint')).toContainText('Save a hike in Find');
-  // The tab bar stays on this page, so there is always a way back to the map.
-  await expect(page.locator('#tab-map')).toBeInViewport({ ratio: 1 });
+  // The back button is always on this page, the way back to the map (Kaden, Dec 25 2026: no Map, Find and Trips bar).
+  await expect(page.getByRole('button', { name: 'Back to the map' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: `${reportDir('my-hikes')}/empty.png` });
   await card.getByRole('button', { name: 'Find a hike' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-page', 'find');

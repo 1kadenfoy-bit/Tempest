@@ -313,7 +313,7 @@ atesThumb.className = 'thumb';
 atesThumb.id = 'ates-toggle';
 atesThumb.setAttribute('aria-label', 'Terrain complexity (ATES)');
 atesThumb.innerHTML = ATES_ICON;
-document.querySelector<HTMLElement>('.thumbs')!.prepend(atesThumb);
+document.querySelector<HTMLElement>('.thumb-row')!.prepend(atesThumb);
 atesThumb.addEventListener('click', () => app.setLayerSetting(avalanche, 'ates', app.settingsFor(avalanche).ates !== true));
 syncAtesThumb();
 // See through the clouds: one tap to a faint veil with the clouds' edges, one tap back. The same setting as the layer settings' switch.
@@ -321,11 +321,11 @@ cloudsThumb.className = 'thumb';
 cloudsThumb.id = 'clouds-through';
 cloudsThumb.setAttribute('aria-label', 'See through the clouds');
 cloudsThumb.innerHTML = icons.cloudThrough;
-document.querySelector<HTMLElement>('.thumbs')!.prepend(cloudsThumb);
+document.querySelector<HTMLElement>('.thumb-row')!.prepend(cloudsThumb);
 cloudsThumb.addEventListener('click', () => app.setLayerSetting(clouds, 'through', app.settingsFor(clouds).through !== true));
 syncCloudsThumb();
 // The Layers window: grows from the layer pill; built layers only. A layer with a card of
-// its own (Routes) is the Find and Trips tabs.
+// its own (Routes) is the Find and Trips pages, opened from the plain Map layer's card.
 $('scale-strip').addEventListener('click', () => openLegend(true));
 $('map-legend').addEventListener('click', () => openLegend(false));
 const layerBtn = $('layer-button');

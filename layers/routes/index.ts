@@ -1,5 +1,5 @@
 // The map alone (Routes section): the ground in its own colours, with no weather
-// over it. It is what the Find and Trips tabs draw on, so it is not in the
+// over it. It is what the Find and Trips pages draw on, so it is not in the
 // Layers window; the hikes, the trip pages and drawing a route are app/routes.
 //
 // Every slot is the plainest one. Trails come from the base map (OpenStreetMap
