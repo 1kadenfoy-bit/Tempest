@@ -135,6 +135,21 @@ test('tap a trail: its page gives its numbers, chart and arrival times, and the 
 
 // Concept D (Kaden, Dec 12 2026): a search of every listed hike, filters for where to, length and climb, the hikes in view
 // closest first, each with its picture; picking one opens its page.
+test('Your day by the sun: full sun, forest and mountain shade along the walk', async ({ page }) => {
+  // Kaden, Dec 24 2026: "Your day in the route should also have sun", "As a layer".
+  await page.goto('/?insets=47,34');
+  await openFind(page);
+  await findHike(page, 'Garibaldi Lake Trail');
+  const day = page.locator('.day-card-chart');
+  await expect(day).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('Colour the mountain by').selectOption({ label: 'Sun' });
+  await expect(day.locator('.day-legend')).toContainText('If the sky is clear', { timeout: 60_000 });
+  for (const kind of ['Full sun', 'Partial shade', 'Full shade', 'Sun down']) await expect(day.locator('.day-legend')).toContainText(kind);
+  await expect(day.locator('.day-cells')).toContainText(/Sun or shade\s*(Full sun|Partial shade|Full shade|Sun down)/);
+  await day.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${reportDir('routes')}/your-day-sun.png` });
+});
+
 test('the list: hikes in view, search, filters, and picking one opens its page', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/?insets=47,34');
@@ -464,16 +479,21 @@ test('finest ground: close terrain only where it was surveyed in detail, and the
   await expect(heights).toHaveText('Satellite, which can read the treetops.', { timeout: 60_000 });
 });
 
-test('a hike name typed before the list of hikes has come in is found once it has', async ({ page }) => {
-  let come = () => {};
-  const list = new Promise<void>((r) => { come = r; });
-  await page.route('**/places/trails.json', async (route) => { await list; await route.fallback(); });
-  await page.goto('/?insets=47,34');
-  await openFind(page);
-  await page.click('#find-button');
-  const find = page.getByRole('dialog', { name: 'Find a trip' });
-  await find.getByRole('searchbox', { name: 'Search all hikes' }).fill('Garibaldi Lake Trail');
-  await expect(find.locator('.find-found .route-item')).toHaveCount(0);
-  come();
-  await expect(find.locator('.find-found .route-item').first()).toContainText('Garibaldi Lake');
+test.describe('the list of hikes held back', () => {
+  // The app's saved copy holds the list too, and answers from it on a slow machine, past the hold below.
+  test.use({ serviceWorkers: 'block' });
+
+  test('a hike name typed before the list of hikes has come in is found once it has', async ({ page }) => {
+    let come = () => {};
+    const list = new Promise<void>((r) => { come = r; });
+    await page.route('**/places/trails.json', async (route) => { await list; await route.fallback(); });
+    await page.goto('/?insets=47,34');
+    await openFind(page);
+    await page.click('#find-button');
+    const find = page.getByRole('dialog', { name: 'Find a trip' });
+    await find.getByRole('searchbox', { name: 'Search all hikes' }).fill('Garibaldi Lake Trail');
+    await expect(find.locator('.find-found .route-item')).toHaveCount(0);
+    come();
+    await expect(find.locator('.find-found .route-item').first()).toContainText('Garibaldi Lake');
+  });
 });

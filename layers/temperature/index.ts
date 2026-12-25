@@ -355,7 +355,7 @@ export const temperature: LayerSlots = {
       color: color(t),
     };
   },
-  tag: (t) => ({ text: formatDegrees(t, false), color: color(t) }),
+  tag: ({ value: t }) => ({ text: formatDegrees(t, false), color: color(t) }),
   summary,
   drawChart,
   bars,

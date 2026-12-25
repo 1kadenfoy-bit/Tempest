@@ -51,7 +51,7 @@ Left to right:
 
 - **There is always a pin.** It starts on the user's location, labelled "You". Tapping the map moves it. Clearing it snaps it back to the user's location.
 - If location is off or there is no fix yet, the pin falls back to the last pin used, labelled as such.
-- The readout is one line in a dark pill beside the pin: a bold value, then secondary details from the layer. Example: **2.4 mm/h snow** You · 1,180 m · snow line 1,000 m.
+- The readout is one line in a dark pill beside the pin: a bold value, then secondary details from the layer. Example: **2.4 cm/h snow** You · 1,180 m · snow line 1,000 m.
 - Everything in the sheet describes the pin. There is no "map centre" mode and no "no pin" state.
 
 ### Thumb buttons
