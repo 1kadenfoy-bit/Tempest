@@ -8,10 +8,10 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "predev": "node tools/recorded-weather.mjs get",
+    "predev": "node tools/recorded-weather.mjs get && node tools/hikes/data.mjs get",
     "dev": "vite",
     "tiles": "node --experimental-strip-types tools/build-basemap.mjs --only=overview,bc-6-10-21,detail-sea-to-sky,detail-north-shore",
-    "prebuild": "node --experimental-strip-types tools/build-basemap.mjs --only=overview,bc-6-10-21,detail-sea-to-sky,detail-north-shore",
+    "prebuild": "node --experimental-strip-types tools/build-basemap.mjs --only=overview,bc-6-10-21,detail-sea-to-sky,detail-north-shore && node tools/hikes/data.mjs get",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc",
@@ -23,6 +23,7 @@
     "check:section": "node tools/check-section.mjs",
     "weather:record": "node tools/record-weather.mjs",
     "weather:get": "node tools/recorded-weather.mjs get",
+    "hikes:get": "node tools/hikes/data.mjs get",
     "tiles:all": "node --experimental-strip-types tools/build-basemap.mjs",
     "screenshots:failed": "playwright test --trace off --last-failed",
     "test:plan": "node tools/test-plan.mjs"

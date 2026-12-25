@@ -54,7 +54,7 @@ the old wording moves to "Changed".
 ## Routes
 
 30. Hikes, like AllTrails or Garmin, live on Find and Trips, opened from the Map layer's card (Interface rule 63). Picking or making a route opens its trip page (Interface rule 67): the route highlighted on the map, the walk drawn over the clock with arrival times at the stops (from a pace estimate), and the route's own numbers. A 3D picture of the mountain, drawn from the real terrain, stands for each route, as there are no photos. (Kaden, Dec 11 to 12, 2026; Dec 23)
-31. Find has a filter window: a search that looks up all hikes, where to (peak, lake, hut or camp), length and climb. The list is the hikes near the middle of the map, closest first. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; Dec 23)
+31. Find has a filter window: a search that looks up all hikes, where to (peak, lake, waterfall, view, hut or camp), length and climb. The list is the hikes near the middle of the map, closest first. A pencil draws your own route: tap points on the map, following the trails or in straight lines. (Kaden, Dec 11, 2026, concept D; Dec 23; waterfall and view added Dec 25, our choice with rule 70)
 32. Find and Trips show the map alone, with no weather over it, and so does the plain Map layer they open from (rule 53). (Kaden, Dec 12, 2026: "the route layer is all that's needed"; pages since Dec 23)
 33. Drawing with Follow trails puts each point on the trail, so the route never has short pieces off the trail, and it finds a way along the trails between points rather than giving up. The route's distance, climb, descent and time show live while drawing. (Kaden, Dec 12, 2026)
 34. The search finds hikes, not only single trails: most hikes use several trails named differently, so a hike to a place (a peak, lake, hut or campsite) is listed by the place's name with the trails it follows. (Kaden, Dec 12, 2026)
@@ -67,6 +67,7 @@ the old wording moves to "Changed".
 44. There is a list of completed hikes. (Kaden, Dec 22, 2026)
 45. The map and a picked route use the finest ground there is, everywhere in the world: detailed government surveys where they exist, and elsewhere a worldwide model. Recording a hike with the watch is not a way to fill gaps: the app is for planning trips not yet done. (Kaden, Dec 22 to 23, 2026)
 69. A route's trip page has a button that sends it to Garmin Connect, for the watch: the whole walk with its heights and stops, and every bend of the trail. (Kaden, Dec 25, 2026: "There should be a button to export it to my garmin"; "look at how course the saved file is vs the garmin trail")
+70. The hikes are complete ones, all over Canada, with proper names: each starts where people really start (a trailhead, a car park, a bus stop, a ferry, the top of a gondola), goes to a real place, round a loop or along a named trail to its end, and stays on mapped trails. Never one that starts half way up a mountain and goes to a random ridge. The parks' own trails, names and ratings are used where they publish them. (Kaden, Dec 25, 2026: "actually create a true set of complete hikes in Canada! It should be better than alltrails or garmin trails"; "Parks Canada could also be a good resource")
 
 ## Like the mockup (Dec 23)
 

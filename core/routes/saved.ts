@@ -183,7 +183,7 @@ function stopsOf(x: unknown): Stops | null {
   return { points: pts, legs };
 }
 
-const KINDS: readonly Place['kind'][] = ['peak', 'hut', 'camp', 'lake', 'trailhead', 'water'];
+const KINDS: readonly Place['kind'][] = ['peak', 'hut', 'camp', 'lake', 'sight', 'trailhead', 'water'];
 const SHAPES: readonly Shape[] = ['loop', 'out-and-back', 'one-way'];
 const placesOf = (x: unknown): Place[] => (Array.isArray(x) ? x : []).slice(0, MAX_PLACES).flatMap((p: unknown): Place[] => {
   if (!isObject(p) || !KINDS.includes(p.kind as Place['kind']) || typeof p.lng !== 'number' || typeof p.lat !== 'number' || !onEarth(p.lng, p.lat)) return [];

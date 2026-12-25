@@ -14,7 +14,8 @@ import { mercX, mercY, metresPerPoint } from '../../core/geo/mercator';
 import { directionTo, type Spot } from '../../core/geo/route-view';
 import { addedAtEnd, cutTo, insertedAt, isClosed, lineOf, moved, removed, spotOn, stopsAlong, type Join, type Stops } from '../../core/routes/edit';
 import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
-import { ACTIVITIES, ANY, isAny, listTrails, parsePlaces, parseStarts, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
+import { FLAGS, type FoundName, type TrailEntry } from '../../core/routes/hike-files';
+import { ACTIVITIES, ANY, isAny, listTrails, tripMetres, type ActivityFilter, type Range } from '../../core/routes/list';
 import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Place, type PointKind, type Sample, type Shape } from '../../core/routes/route';
 import { lightAlong, lightPlaces, type LightAlong } from '../../core/routes/light';
 import { checksFor } from '../../core/routes/checks';
@@ -36,10 +37,11 @@ import { hikePins, type PinHike } from './find-map';
 import { drawFind } from './find-view';
 import { openFilters, rangeText, SLIDERS, type FilterWindow } from './filter-window';
 import { courseFile, courseFileName } from '../../core/routes/garmin';
+import { hikeLoader, pointKind } from './hike-loader';
 import { changeHikes, download, handOver, loadHikes, Unreadable } from './hike-store';
 import { fineHeights } from './ground';
 import { routeMap } from './map-line';
-import { button, SHAPE_LABEL } from './parts';
+import { button, KIND_LABEL, SHAPE_LABEL } from './parts';
 import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
 import { say } from './said';
 import { drawTrip } from './trip-page';
@@ -68,26 +70,13 @@ function boxOf(line: readonly LngLat[], padDeg = 0): [number, number, number, nu
   return [w - padDeg, s - padDeg, e + padDeg, n + padDeg];
 }
 
-/**
- * A line's heights from the terrain: zoom 12 (a height about every 12 m) for a
- * route on its card, until its finest ones are in (ground.ts), and zoom 11 for the list's estimates, which needs a
- * quarter of the terrain for each trail.
- */
-async function heightsFor(line: readonly LngLat[], zoom = 12) {
-  return heightsFrom(await elevationMosaic(boxOf(line, 0.002), zoom));
+/** A line's heights from the terrain at zoom 12 (a height about every 12 m), shown until its finest ones are in (ground.ts). */
+async function heightsFor(line: readonly LngLat[]) {
+  return heightsFrom(await elevationMosaic(boxOf(line, 0.002), 12));
 }
 
-/** What a hike to a place is called. */
-const PLACE_HIKE: Record<NonNullable<TrailEntry['place']>, string> = { peak: 'Hike to a peak', lake: 'Hike to a lake', hut: 'Hike to a hut', camp: 'Hike to a camp' };
-
-/**
- * Heights are read for this many of the closest trails in the list, one at a
- * time. It was 30 at zoom 12 until Dec 13: with the hikes (long, so many
- * terrain pieces each) that held hundreds of megabytes at once, more than an
- * iPhone gives a web app, and it stopped the app from opening (Kaden, Dec 13).
- */
-const MEASURED = 12;
-const LIST_ZOOM = 11;
+/** Pins on the map in Find, at most: those that stand clear of each other. */
+const PINS = 12;
 /** A trail's end this close to a logical start is one. */
 const START_M = 250;
 /** What a drawn route is called. */
@@ -194,18 +183,11 @@ export function setupRoutes(opts: {
     return new Set(POINT_KINDS.filter((k) => (typeof saved[k] === 'boolean' ? saved[k] : POINTS_ON.includes(k))));
   };
 
-  let trails: TrailEntry[] | null = null;
-  /** Named places from the trails file: key points are named even where the map has not loaded its places. */
-  let filePlaces: Place[] = [];
-  /** Logical starts from the trails file (car parks, trailheads, lodges, ski areas, campsites, trail ends at roads). */
-  let fileStarts: LngLat[] = [];
-  let trailsFailed = false;
+  /** The hikes of Canada, a square degree at a time (hike-loader.ts). */
+  const files = hikeLoader(() => { filters?.update(filterView()); if (finding()) redraw(); });
   const browse = { query: '', activity: 'any' as ActivityFilter, length: ANY as Range, gain: ANY as Range };
   let chosen: number | null = null;
   let filters: FilterWindow | null = null;
-  const measured = new Map<number, Measured>();
-  const queue: TrailEntry[] = [];
-  let measuring = false;
 
   // My hikes (Kaden, Dec 22 2026): saved for later, and done. Kept on this phone only (hike-store.ts).
   let book: HikeBook = emptyBook();
@@ -222,69 +204,6 @@ export function setupRoutes(opts: {
   const none = (): Stops => ({ points: [], legs: [] });
   const draw = { follow: true, stops: none(), past: [] as Stops[], picked: null as number | null, edit: null as { route: Route; line: LngLat[] } | null, note: '', stats: null as Measured & { m: number; down: number } | null, reading: false };
   let drawSeq = 0;
-
-  /**
-   * Reads the list of trails once. Every redraw asks for it until it arrives;
-   * before Dec 13 each ask started another read of the whole file, so a phone
-   * busy drawing the map read and parsed it many times over (Kaden, Dec 13:
-   * the app stuck on "Reading the trails…"). A read that takes over 30 s gives up.
-   */
-  let reading: Promise<void> | null = null;
-  function loadTrails() {
-    reading ??= readTrails();
-    return reading;
-  }
-  async function readTrails() {
-    try {
-      const r = await fetch(new URL('places/trails.json', document.baseURI).href, { signal: AbortSignal.timeout(30_000) });
-      if (!r.ok) throw new Error(String(r.status));
-      const file = await r.json() as TrailsFile;
-      trails = parseTrails(file);
-      filePlaces = parsePlaces(file);
-      fileStarts = parseStarts(file);
-    } catch {
-      trailsFailed = true;
-    }
-    // A name typed before the list came in is looked up now.
-    filters?.update(filterView());
-    redraw();
-  }
-
-  /**
-   * Read the heights of the closest trails, one at a time, while the map is
-   * still. A move stops it; the list asks again for what is closest once the
-   * map stops. Before Dec 13 every pan added trails to the queue and they were
-   * all read, with the list rebuilt after each one, even while the map was
-   * moving: fast panning on a phone piled up terrain reads and froze the app
-   * (Kaden, Dec 13).
-   */
-  async function measure() {
-    if (measuring) return;
-    measuring = true;
-    while (queue.length && !map.isMoving()) {
-      const t = queue.shift()!;
-      if (measured.has(t.id)) continue;
-      try {
-        const { samples } = routeSamples(t.line, await heightsFor(t.line, LIST_ZOOM), 25, false, t.place !== null);
-        const hrs = hoursAlong(samples, 'hike', 'moderate');
-        measured.set(t.id, { up: totals(samples).up, hours: hrs[hrs.length - 1]! });
-      } catch {
-        measured.set(t.id, { up: NaN, hours: NaN });
-      }
-      if (finding()) redrawSoon();
-    }
-    measuring = false;
-  }
-
-  /** One redraw for a few heights arriving close together, never while the map moves. */
-  let soon = 0;
-  function redrawSoon() {
-    if (soon) return;
-    soon = window.setTimeout(() => {
-      soon = 0;
-      if (finding() && !map.isMoving()) redraw();
-    }, 400);
-  }
 
   const finding = () => opts.active() && mode === 'browse' && home === 'find';
 
@@ -332,40 +251,36 @@ export function setupRoutes(opts: {
    * saved (up to 2% shorter before Dec 25 2026).
    */
   const endsOf = (l: readonly LngLat[]) => [l[0]!, l[l.length - 1]!].map(([x, y]) => `${x.toFixed(4)},${y.toFixed(4)}`).sort().join('|');
-  const savedLike = (l: readonly LngLat[]): SavedHike | undefined => {
-    const ends = endsOf(l);
-    return savedOnes(book).find((h) => { const o = h.out ?? h.line; return endsOf(o) === ends && Math.abs(lineLength(o) / lineLength(l) - 1) < 0.03; });
-  };
+  const alike = (a: readonly LngLat[], b: readonly LngLat[]) => endsOf(a) === endsOf(b) && Math.abs(lineLength(a) / lineLength(b) - 1) < 0.03;
+  const savedLike = (l: readonly LngLat[]): SavedHike | undefined => savedOnes(book).find((h) => alike(h.out ?? h.line, l));
   const numbersLine = (m: number, up: number, hours: number) => `${formatDistance(m / 1000)}, ${formatElevation(up)} up, ${formatDuration(hours)}`;
 
   // ── Find ──
 
   /** The hikes for what is asked, closest to the middle of the map first. */
-  function askNow(query = '') {
+  function askNow() {
     const b = onScreen(map), c = map.getCenter();
-    return { ...browse, query, view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as [number, number, number, number], centre: [c.lng, c.lat] as LngLat, climbOf: (t: TrailEntry) => measured.get(t.id)?.up };
+    return { ...browse, view: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as [number, number, number, number], centre: [c.lng, c.lat] as LngLat };
   }
-  const cardOf = (t: TrailEntry): HikeCard => {
-    const m = measured.get(t.id);
-    return {
-      id: t.id, name: t.name, line: t.line, saved: savedLike(t.line) !== undefined,
-      meta: `${t.place ? PLACE_HIKE[t.place] : t.camp ? 'Hike with a camp' : 'Hike'}, ${SHAPE_LABEL[t.shape].toLowerCase()}`,
-      numbers: m && Number.isFinite(m.up) ? numbersLine(tripMetres(t), m.up, m.hours) : formatDistance(tripMetres(t) / 1000),
-    };
+  /** "From Rubble Creek, out and back, hard": where a hike goes or starts, its shape and how hard it is. */
+  const metaOf = (t: TrailEntry) => {
+    const goes = KIND_LABEL[t.kind], from = t.from && t.from[0]!.toUpperCase() + t.from.slice(1);
+    const words = [!from ? goes : t.kind === 'camp' || t.kind === 'hut' ? `${goes} ${t.from}` : from, SHAPE_LABEL[t.shape].toLowerCase(), t.level];
+    // Why a hike to a lake is among those to a camp.
+    if (browse.activity === 'camp' && t.flags & FLAGS.camp) words.push('past a camp or hut');
+    return words.join(', ');
   };
+  const cardOf = (t: TrailEntry): HikeCard => ({
+    id: t.id, name: t.name, line: t.line, saved: savedLike(t.line) !== undefined,
+    meta: metaOf(t),
+    numbers: t.climb === undefined || t.hours === undefined ? formatDistance(tripMetres(t) / 1000) : numbersLine(tripMetres(t), t.climb, t.hours),
+  });
   const inWords = (n: number, one: string) => `${n >= 50 ? '50+' : n} ${n === 1 ? one : `${one}s`}`;
 
-  /** The hikes in view, and the closest ones queued for their heights whatever the climb filter, so it can sort them. */
+  /** The hikes in view that fit the filters. */
   function hikesInView(): TrailEntry[] {
-    if (!trails) { if (!trailsFailed) void loadTrails(); return []; }
     const ask = askNow();
-    const found = listTrails(trails, ask);
-    queue.length = 0;
-    for (const t of listTrails(trails, { ...ask, gain: ANY }, MEASURED)) if (!measured.has(t.id)) queue.push(t);
-    const now = trails.find((t) => t.id === chosen);
-    if (now && !measured.has(now.id) && !queue.includes(now)) queue.unshift(now);
-    void measure();
-    return found;
+    return listTrails(files.near(ask.view), ask);
   }
 
   function findView(): FindView {
@@ -375,29 +290,32 @@ export function setupRoutes(opts: {
     if (!found.some((t) => t.id === chosen)) chosen = found[0]?.id ?? null;
     const lake = ACTIVITIES.find(([id]) => id === browse.activity)![1].toLowerCase();
     const parts = [browse.activity === 'any' ? '' : `To ${lake}`, ...SLIDERS.map((s) => (isAny(browse[s.id]) ? '' : `${rangeText(browse[s.id], s.any, s.fmt)}${s.id === 'gain' ? ' up' : ''}`))].filter(Boolean);
-    const count = trailsFailed ? 'The list could not be read' : !trails ? 'Reading the hikes…' : found.length ? `${inWords(found.length, 'hike')} in view, closest first` : 'None in view';
-    const empty = trailsFailed ? 'The list of hikes could not be read. You can still tap a trail on the map, or draw your own.'
-      : !trails ? '' : parts.length ? 'No hike in view fits. Move the map, or loosen the filters.'
-        : 'No named hikes here. They cover the Sea to Sky, the North Shore and Kootenay Pass. Tap a trail on the map, or draw your own.';
+    const state = files.state(askNow().view);
+    const count = found.length ? `${inWords(found.length, 'hike')} in view, closest first` : state === 'failed' ? 'The hikes could not be read' : state === 'reading' ? 'Reading the hikes…' : 'None in view';
+    const empty = state === 'failed' ? 'The hikes here could not be read. Try again with a connection, tap a trail on the map, or draw your own.'
+      : state === 'reading' ? '' : parts.length ? 'No hike in view fits. Move the map, or loosen the filters.'
+        : 'No hikes here. They cover Canada. Move the map, tap a trail on it, or draw your own.';
     return { kind: 'find', hikes: found.map(cardOf), chosen, title: parts.join(', ') || 'All hikes', count, empty };
   }
 
   function filterView(): FilterView {
-    const n = trails ? listTrails(trails, askNow()).length : 0;
-    const typed = browse.query.trim().length > 0;
-    return { ...browse, // A name finds its hike whatever the filters say.
-      found: typed && trails ? listTrails(trails, { ...askNow(browse.query), activity: 'any', length: ANY, gain: ANY }, 20).map(cardOf) : null, show: n ? `Show ${inWords(n, 'hike')}` : 'Nothing fits here' };
+    const n = hikesInView().length;
+    const typed = browse.query.trim().length > 0, c = map.getCenter();
+    // A name finds its hike whatever the filters say, anywhere in Canada.
+    const got = typed ? files.find(browse.query, [c.lng, c.lat]) : null;
+    return { ...browse, typed, found: got === 'failed' ? null : got, failed: got === 'failed', show: n ? `Show ${inWords(n, 'hike')}` : 'Nothing fits here' };
   }
 
   const pill = document.getElementById('find-button')!;
   pill.addEventListener('click', () => {
+    files.retry();
     const again = () => { if (filters) filters.update(filterView()); redraw(); };
     filters = openFilters(pill, pill, filterView(), {
       query: (text) => { browse.query = text; filters?.update(filterView()); },
       activity: (a) => { browse.activity = a; again(); },
       range: (id, value) => { browse[id] = value; again(); },
       reset: () => { browse.activity = 'any'; browse.length = ANY; browse.gain = ANY; again(); },
-      open: (id) => open(id),
+      open: (f) => void openFound(f),
       draw: () => startDrawing(),
       method: (o) => void openMethod(o, HOW),
       closed: () => { filters = null; browse.query = ''; },
@@ -641,7 +559,7 @@ export function setupRoutes(opts: {
   /** The hikes' pins and lines for the page shown: the closest ones on Find, my trips on Trips and on the map far out. */
   function drawPins(found?: FindView) {
     const p = page();
-    if (p === 'find' && found) pins.show(pins.apart(found.hikes, found.chosen, MEASURED).map((h) => pinOf(h, trails?.[h.id as number]?.camp ? 'tent' : 'hike', h.saved ? 'saved' : null)), found.chosen, true);
+    if (p === 'find' && found) pins.show(pins.apart(found.hikes, found.chosen, PINS).map((h) => pinOf(h, ['camp', 'hut'].includes(files.byId(h.id as number)?.kind ?? '') ? 'tent' : 'hike', h.saved ? 'saved' : null)), found.chosen, true);
     else if (p === 'trips') pins.show(tripPins(), null, true);
     else if (p === 'map' && map.getZoom() < TRIPS_FROM && book.hikes.length) pins.show(tripPins(), null, false);
     else pins.show([], null, false);
@@ -849,12 +767,12 @@ export function setupRoutes(opts: {
 
   /** A listed hike's bookmark on Find: saved with no day yet, or taken off again. */
   async function markListed(id: number) {
-    const t = trails?.[id];
+    const t = files.byId(id);
     if (!t) return;
     const have = savedLike(t.line);
     if (have) { const off = await keep((b) => withoutHike(b, have.id)); say(off ? 'Removed from Trips' : my.problem, off); redraw(); return; }
     try {
-      const r = routeFrom(t.name, await heightsFor(t.line), ownBase(t), undefined);
+      const r = routeFrom(t.name, await heightsFor(t.line), ownBase(t), t.shape);
       const on = await keep((b) => withHike(b, hikeFrom(r, crypto.randomUUID(), undefined, null, null)));
       say(on ? 'Saved to Trips' : my.problem, on);
     } catch { say('Not saved: its heights could not be read. Try again with a connection.', false); }
@@ -904,11 +822,35 @@ export function setupRoutes(opts: {
   /** A hike opened from a card, a list or its pin: a saved one with its own day, a listed one as it is in the list. */
   function open(id: HikeId) {
     if (typeof id === 'string') { const h = book.hikes.find((x) => x.id === id); if (h) openHike(h); return; }
-    const t = trails?.[id];
-    if (!t) return;
-    chosen = id;
+    const t = files.byId(id);
+    if (t) openListed(t);
+  }
+  function openListed(t: TrailEntry) {
+    chosen = t.id;
     const have = savedLike(t.line);
     if (have) openHike(have); else void openEntry(t);
+  }
+
+  /** A hike the search found, wherever in Canada it is. */
+  async function openFound(f: FoundName) {
+    const mine = startBusy(f.name);
+    const t = await files.open(f);
+    if (mine !== seq) return;
+    if (t) { openListed(t); return; }
+    mode = 'failed';
+    failedText = 'This hike could not be read. Try again with a connection.';
+    redraw();
+  }
+
+  /** What is known of a listed hike whose line this is: its park, level and notes, for its page. A trip saved from the list has them too. */
+  async function nameFacts(r: Route) {
+    const own = r.base.line, [x, y] = own[0]!;
+    await files.ready([x, y, x, y]);
+    const close = files.hikes().filter((t) => x >= t.bbox[0] - 1e-4 && x <= t.bbox[2] + 1e-4 && y >= t.bbox[1] - 1e-4 && y <= t.bbox[3] + 1e-4);
+    const t = close.find((h) => alike(h.line, own));
+    if (!t || route !== r) return;
+    r.facts = t;
+    if (mode === 'route' && !typing()) redraw();
   }
 
   /** Leaves the list for a trip's page, remembering where Find was. */
@@ -933,6 +875,7 @@ export function setupRoutes(opts: {
     if (look) lookAtRoute(r);
     redraw();
     followDot(true);
+    void nameFacts(r);
   }
 
   /** A saved or completed hike with the heights kept with it, on the day it is planned for. */
@@ -947,8 +890,8 @@ export function setupRoutes(opts: {
     dot = null;
     const { samples, turn: turnAt } = walked(h);
     const base: Base = { name: h.name, line: h.out ?? h.line, places: h.places, asDrawn: h.asDrawn, via: h.via, fromStart: h.fromStart, edited: h.edited, hike: h.id, ...(h.stops ? { stops: h.stops } : {}) };
-    const all = [...h.places, ...filePlaces];
-    const r: Route = { name: h.name, activity: h.activity, shape: h.shape, edited: h.edited, samples, totals: totals(samples), keys: keyPoints(samples, h.shape, turnAt, all, shownPoints()), hours: hoursAlong(samples, h.activity, plan.pace), line: h.line, places: all, turn: turnAt, via: h.via, base, changed: false, ground: h.ground, refining: h.ground === null };
+    const all = [...h.places, ...files.places()];
+    const r: Route = { name: h.name, activity: h.activity, shape: h.shape, edited: h.edited, samples, totals: totals(samples), keys: keyPoints(samples, h.shape, turnAt, all, shownPoints()), hours: hoursAlong(samples, h.activity, plan.pace), line: h.line, places: all, turn: turnAt, via: h.via, facts: null, base, changed: false, ground: h.ground, refining: h.ground === null };
     openRoute(r, true);
     // Kept before the finest heights were read, or without a signal: read now, and kept with it.
     if (!h.ground) void refine(r);
@@ -1018,10 +961,10 @@ export function setupRoutes(opts: {
   /** A route with its heights, stops and times, at the plan's pace. */
   function routeFrom(name: string, heights: (lng: number, lat: number) => number, b: Base, force?: Shape, trail = b.line): Route {
     const { samples, shape, turn: turnAt } = routeSamples(trail, heights, ROUTE_STEP_M, b.asDrawn, b.fromStart, force);
-    const all = [...b.places, ...filePlaces, ...streamCrossings(trail, streamsIn(map))];
+    const all = [...b.places, ...files.places(), ...streamCrossings(trail, streamsIn(map))];
     return {
       name, activity: 'hike', shape, edited: b.edited ?? false, samples, totals: totals(samples), keys: keyPoints(samples, shape, turnAt, all, shownPoints()),
-      hours: hoursAlong(samples, 'hike', plan.pace), line: trail, places: all, turn: turnAt, via: b.via, base: b, changed: b.hike !== undefined, ground: null, refining: true,
+      hours: hoursAlong(samples, 'hike', plan.pace), line: trail, places: all, turn: turnAt, via: b.via, facts: null, base: b, changed: b.hike !== undefined, ground: null, refining: true,
     };
   }
 
@@ -1029,7 +972,11 @@ export function setupRoutes(opts: {
   async function show(name: string, trail: LngLat[], places: Place[], asDrawn: boolean, mine: number, via = '', fromStart = false, force?: Shape, base?: Base) {
     // A trail starts at the end that is a logical place to start (Kaden, Dec 15 2026: parking and roads,
     // lodges and ski areas, campsites); with neither or both ends at one, at its lower end as before.
-    if (!asDrawn && !fromStart && trail.length > 1 && fileStarts.length) {
+    if (!asDrawn && !fromStart && trail.length > 1) {
+      const [x, y] = trail[0]!;
+      await files.ready([x, y, x, y]);
+      if (mine !== seq) return;
+      const fileStarts = files.starts();
       const near = (p: LngLat) => fileStarts.reduce((m, s) => (Math.abs(s[1] - p[1]) > 0.01 ? m : Math.min(m, metres(s, p))), Infinity);
       const a = near(trail[0]!) <= START_M, b = near(trail[trail.length - 1]!) <= START_M;
       if (a !== b) { trail = a ? trail : [...trail].reverse(); fromStart = true; }
@@ -1153,13 +1100,13 @@ export function setupRoutes(opts: {
 
   /** What a listed hike is made from: it ends at its place, which names the turnaround. */
   function ownBase(t: TrailEntry): Base {
-    const end = t.line[t.line.length - 1]!;
-    return { name: t.name, line: t.line, places: t.place ? [{ name: t.name, kind: t.place, lng: end[0], lat: end[1] }] : [], asDrawn: false, via: t.via.length ? `Via ${t.via.join(', ')}` : '', fromStart: t.place !== null };
+    const end = t.line[t.line.length - 1]!, kind = pointKind(t.kind);
+    return { name: t.name, line: t.line, places: kind ? [{ name: t.name, kind, lng: end[0], lat: end[1] }] : [], asDrawn: false, via: t.via.length ? `Via ${t.via.join(', ')}` : '', fromStart: true };
   }
   async function openEntry(t: TrailEntry) {
     const mine = startBusy(t.name), b = ownBase(t);
     opts.lookAt(spots(t.line.map(([lng, lat]) => ({ lng, lat }))), { bearing: 0, lean: 0.6, around: AROUND, from: 8, to: 13 });
-    await show(t.name, t.line, b.places, false, mine, b.via, b.fromStart);
+    await show(t.name, t.line, b.places, false, mine, b.via, b.fromStart, t.shape);
   }
 
   /** Lines a drawn route can follow near two points: the paths and roads the map has loaded, and the listed trails (whole, so a way can leave the screen). */
@@ -1172,7 +1119,7 @@ export function setupRoutes(opts: {
     const w = Math.min(a[0], b[0]) - pad, e = Math.max(a[0], b[0]) + pad, so = Math.min(a[1], b[1]) - pad, n = Math.max(a[1], b[1]) + pad;
     const near = (l: readonly LngLat[]) => l.some(([x, y]) => x > w && x < e && y > so && y < n);
     const listed: LngLat[][] = [];
-    for (const t of trails ?? []) if (t.bbox[0] < e && t.bbox[2] > w && t.bbox[1] < n && t.bbox[3] > so) listed.push(t.line);
+    for (const t of files.hikes().sort((p, q) => p.m - q.m)) if (listed.length < 60 && t.bbox[0] < e && t.bbox[2] > w && t.bbox[1] < n && t.bbox[3] > so) listed.push(t.line);
     return { map: lines.filter(near), listed };
   }
 

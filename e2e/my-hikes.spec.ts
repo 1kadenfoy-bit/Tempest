@@ -6,6 +6,9 @@
 // Since Dec 23 2026 they are the Trips tab (Kaden: "You can make the route layer the same as the trip section" of the
 // always-3D mockup): one page with the next trip as a big picture, then the other saved ones, the completed ones and the
 // backup, where there were three tabs on the route card. What the tests check is the same; the places changed.
+//
+// Since Dec 25 2026 the hikes are a set of their own for all of Canada (Kaden: "actually create a true set of complete hikes in Canada"),
+// so the way up Garibaldi Lake Trail is listed by where it goes, Garibaldi Lake; the trail's name still finds it.
 import { readFileSync } from 'node:fs';
 import { expect, findHike, openFind, openTrips, reportDir, test, type Page } from './fixtures';
 
@@ -51,7 +54,7 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   await page.route(/mapterhorn/, (r) => r.abort());
   await trips(page);
   await expect(card.locator('.trip-hero')).toHaveCount(1);
-  await expect(card.locator('.trip-hero .route-item-name')).toHaveText('Garibaldi Lake Trail');
+  await expect(card.locator('.trip-hero .route-item-name')).toHaveText('Garibaldi Lake');
   await page.screenshot({ path: `${reportDir('my-hikes')}/saved.png` });
   await card.locator('.trip-hero').click();
   await made(page);
@@ -63,7 +66,7 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   await more.getByLabel('Name').fill('Lake with Sam');
   await more.getByLabel('Note').fill('Go early, the lot fills up');
   await more.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(card.locator('.route-meta')).toHaveText('Hike, out and back, completed');
+  await expect(card.locator('.route-meta')).toHaveText('Hike, out and back, hard, completed');
   await expect(card.locator('.route-name')).toHaveText('Lake with Sam');
   await expect(more.getByLabel('Note')).toHaveValue('Go early, the lot fills up');
   await more.getByLabel('Done on').fill('2026-07-04');
@@ -179,7 +182,7 @@ test('a backup goes to a file and comes back on a phone without the hikes', asyn
   await expect(card.locator('.route-said')).toHaveText('That file is not a Tempest backup.');
   await more.getByLabel('Backup file').setInputFiles(path);
   await expect(card.locator('.route-said')).toHaveText('1 hike added.');
-  await expect(card.locator('.trip-hero .route-item-name')).toHaveText('Garibaldi Lake Trail');
+  await expect(card.locator('.trip-hero .route-item-name')).toHaveText('Garibaldi Lake');
   // The one that could not be read is still there.
   const kept = await page.evaluate(async () => {
     const names: string[] = [];
@@ -203,11 +206,11 @@ test('a route goes to Garmin as a course file', async ({ page }) => {
   const file = page.waitForEvent('download');
   await send.click();
   const got = await file;
-  expect(got.suggestedFilename()).toBe('Garibaldi-Lake-Trail.fit');
+  expect(got.suggestedFilename()).toBe('Garibaldi-Lake.fit');
   await got.saveAs(`${reportDir('my-hikes')}/garmin.fit`);
   const bytes = readFileSync(await got.path());
   expect(bytes.subarray(8, 12).toString()).toBe('.FIT');
-  expect(bytes.includes('Garibaldi Lake Trail')).toBe(true);
+  expect(bytes.includes('Garibaldi Lake')).toBe(true);
   await expect(more.getByText('The file is made.')).toBeVisible();
   // 19 bytes a point: the points every 10 m (1,803) and the bends between them.
   expect(bytes.length / 19).toBeGreaterThan(1900);

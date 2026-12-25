@@ -10,6 +10,10 @@
 // tiles), where the base map has trails and their names. Its pieces cross
 // several tiles and a bridge with no name, so the joined trail also checks the
 // joining. Heights come from the map's terrain (Mapterhorn), as for the pin.
+//
+// Since Dec 25 2026 the hikes are a set of their own for all of Canada (Kaden: "actually create a true set of complete hikes in Canada"),
+// so the way up Garibaldi Lake Trail is listed by where it goes, Garibaldi Lake; the trail's name still finds it.
+import { unpackLine } from '../core/routes/packed-line';
 import { expect, findHike, openFind, pickLayer, reportDir, test, upTo, type Page } from './fixtures';
 
 test.use({ geolocation: { latitude: 49.955, longitude: -123.08 }, permissions: ['geolocation'] });
@@ -200,12 +204,13 @@ test('the list: hikes in view, search, filters, and picking one opens its page',
 
   // The search looks through every listed trail, not only those in view.
   await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ center: [-123.3, 49.4], zoom: 12 }));
-  // "garibaldi lake trail", not "garibaldi lake": since Kaden's Dec 12 ask for hikes over several
-  // trails, the hike to Garibaldi Lake itself is listed first for the shorter words.
   await findHike(page, 'garibaldi lake trail');
   await page.waitForFunction(() => !!document.body.dataset.route, null, { timeout: 90_000 });
-  expect((await page.evaluate(() => document.body.dataset.route!)).split('|')[0]).toBe('Garibaldi Lake Trail');
-  await expect(sheet.locator('.route-name')).toHaveText('Garibaldi Lake Trail');
+  expect((await page.evaluate(() => document.body.dataset.route!)).split('|')[0]).toBe('Garibaldi Lake');
+  await expect(sheet.locator('.route-name')).toHaveText('Garibaldi Lake');
+  // What the list knows of it (Dec 25): its park, where it starts, how hard it is.
+  await expect(sheet.locator('.hike-about')).toContainText('Garibaldi Provincial Park, British Columbia');
+  await expect(sheet.locator('.hike-about')).toContainText('Rubble Creek');
   await expect(sheet.locator('.stop').first()).toBeAttached();
 });
 
@@ -252,7 +257,7 @@ test('a hike over several trails: found by its place, with its trails named, and
   await expect(more.getByRole('radio', { name: 'Loop' })).toHaveAttribute('aria-checked', 'true');
   await page.screenshot({ path: `${reportDir('routes')}/loop.png` });
   await more.getByRole('radio', { name: 'Out and back' }).click();
-  await expect(card.locator('.route-meta')).toHaveText('Hike, out and back');
+  await expect(card.locator('.route-meta')).toHaveText(/^Hike, out and back(, (easy|moderate|hard|very hard))?$/);
 });
 
 // The pencil (concept D): tap points on the map; with Follow trails on, the
@@ -270,14 +275,12 @@ test('the pencil: draw a route along the trails, undo, and finish it', async ({ 
   await expect(card.getByRole('radio', { name: 'Follow trails' })).toHaveAttribute('aria-checked', 'true');
   await expect(card.getByRole('button', { name: 'Done' })).toBeDisabled();
 
-  // Two points on Garibaldi Lake Trail's switchbacks, from the app's own list of trails: the drawn
+  // Two points on Garibaldi Lake Trail's switchbacks, from the app's own list of hikes: the drawn
   // line follows the trail between them, so it is longer than the straight line.
   const [a, b] = await page.evaluate(async () => {
-    const t = await (await fetch(new URL('places/trails.json', document.baseURI).href)).json() as { trails: [string, number, number, number[]][] };
-    const l = t.trails.find((x) => x[0] === 'Garibaldi Lake Trail')![3];
-    const n = l.length / 2, at = (f: number): [number, number] => [l[2 * Math.floor(n * f)]!, l[2 * Math.floor(n * f) + 1]!];
-    return [at(0.3), at(0.45)];
-  });
+    const t = await (await fetch(new URL('hikes/-124_49.json', document.baseURI).href)).json() as { hikes: { n: string; m: number; l: string }[] };
+    return t.hikes.filter((x) => x.n === 'Garibaldi Lake').sort((p, q) => p.m - q.m)[0]!.l;
+  }).then((l) => { const line = unpackLine(l), at = (f: number) => line[Math.floor(line.length * f)]!; return [at(0.3), at(0.45)] as const; });
   const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   await page.evaluate((mid) => (window as unknown as Win).tempestMap.jumpTo({ center: mid, zoom: 14.6 }), mid);
   await idle(page);
@@ -363,7 +366,7 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
   };
 
   await page.getByRole('button', { name: 'Edit the route' }).click();
-  await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake Trail');
+  await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake');
   await expect(card.locator('.route-meta')).toHaveText('Editing, out and back');
   await expect(card.getByRole('button', { name: 'Undo' })).toBeDisabled();
   await expect(card.getByRole('button', { name: 'Remove the point' })).toBeDisabled();
@@ -394,7 +397,7 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
 
   // Stopping leaves the route as it was.
   await card.getByRole('button', { name: 'Stop editing' }).click();
-  await expect(card.locator('.route-meta')).toHaveText('Hike, out and back');
+  await expect(card.locator('.route-meta')).toHaveText(/^Hike, out and back(, (easy|moderate|hard|very hard))?$/);
   expect(await said()).toBe(before);
 
   // The end dragged back onto the trail shortens the route to there, and Done keeps it.
@@ -405,7 +408,7 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
   await card.getByRole('button', { name: 'Done' }).click();
   await made();
   await expect(card.locator('.route-meta')).toHaveText('Hike, out and back, edited');
-  await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake Trail');
+  await expect(card.locator('.route-name')).toHaveText('Garibaldi Lake');
   expect(await metres()).toBeLessThan(whole * 0.8);
   expect(await metres()).toBeGreaterThan(whole * 0.4);
   await page.screenshot({ path: `${reportDir('routes')}/edited.png` });
@@ -487,7 +490,7 @@ test.describe('the list of hikes held back', () => {
   test('a hike name typed before the list of hikes has come in is found once it has', async ({ page }) => {
     let come = () => {};
     const list = new Promise<void>((r) => { come = r; });
-    await page.route('**/places/trails.json', async (route) => { await list; await route.fallback(); });
+    await page.route('**/hikes/names.json', async (route) => { await list; await route.fallback(); });
     await page.goto('/?insets=47,34');
     await openFind(page);
     await page.click('#find-button');

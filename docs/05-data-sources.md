@@ -535,6 +535,8 @@ OpenStreetMap is the only source both open and broad, and it is the same raw mat
 | 4 | [Trailforks](https://www.trailforks.com/about/api) | Large community database | API by approval; not usually granted to individuals |
 | 5 | AllTrails | The experience to match | No public API; terms restrict automated access; a scraping project was [shut down at its request](https://mcpservers.org/servers/srinath1510/alltrails_mcp_server) in January 2026. Do not build on it |
 
+Used since Dec 25, 2026 for the hikes in Find (`tools/hikes/`): OpenStreetMap for all of Canada (Geofabrik's daily file, ODbL), and the trails that these publish as open data, all without a key: Parks Canada (504), Sépaq (360, CC BY 4.0), Recreation Sites and Trails BC (480), the Ontario Trail Network (5,646), Alberta (652), the National Capital Commission (153) and Manitoba (60). Counts are named trails for walking, read Dec 25. Parks Canada's web pages gave the published distance, climb and rating of 610 hikes, kept as facts with a link (`tools/hikes/published/`). BC's trailhead dataset is "Access Only", so it is not used.
+
 AllTrails [documents](https://support.alltrails.com/hc/en-us/articles/360019246411) building its trail segments from OpenStreetMap ways pulled through Overpass, so the geometry gap is small.
 
 | AllTrails-style feature | How it gets built |

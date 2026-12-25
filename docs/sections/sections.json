@@ -27,6 +27,8 @@
         "core/geo/shape-tiles*",
         "public/zones/**",
         "public/places/**",
+        "public/hikes/**",
+        "tools/hikes/**",
         "public/ski/**",
         "core/ski/**",
         "tools/build-ski.mjs",
