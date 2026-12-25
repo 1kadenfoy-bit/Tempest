@@ -83,9 +83,12 @@ function graphicsName(): string {
 export function drawsIn3d(search: string, graphics: string): boolean {
   return new URLSearchParams(search).has('3d') || !NO_CHIP.test(graphics);
 }
-let here: boolean | null = null;
-/** The answer for this device, asked for once. */
-export const threeDHere = (): boolean => (here ??= drawsIn3d(location.search, graphicsName()));
+let graphics: string | null = null;
+const ownGraphics = (): string => (graphics ??= graphicsName()); // asked for once
+/** The answer for this device. */
+export const threeDHere = (): boolean => drawsIn3d(location.search, ownGraphics());
+/** Whether the processor does the drawing here, for want of a graphics chip. */
+export const drawnByProcessor = (): boolean => NO_CHIP.test(ownGraphics());
 
 /** The lean of a zoom, in degrees. */
 export function leanAt(zoom: number): number {

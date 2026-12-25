@@ -58,12 +58,12 @@ weather, with his own setup. Add one of these to the address:
   (fix 14): "Weather file: fit to the map grid, hand over" (busy) and "…, in
   a worker" (a wait); "Weather file: fit to the map grid" itself only when no
   worker could start.
-  The glow is drawn on the graphics chip since Dec 11 (fix 1), and the map's
-  frames are paced to it: a new frame waits while two are still being drawn
-  (`app/map/frame-pace.ts`; without it, GitHub's software drawing fell behind
-  the page). Its check is timed as "Frame: pace check": on Safari, asking
-  whether a frame is drawn may make the page wait for the browser's graphics
-  process.
+  The glow is drawn on the graphics chip since Dec 11 (fix 1), and where
+  the processor does the drawing, as on GitHub's test machines, a new frame
+  waits while two are still being drawn (`app/map/frame-pace.ts`; without it,
+  the drawing there fell behind the page). Its check is timed as "Frame: pace
+  check". Until Dec 24 every device did so; in Safari it made the page wait
+  for the browser's graphics process in each frame.
   Terrain heights come from the map's terrain worker since Dec 11 (task 4):
   "Terrain heights: from the map's terrain worker" (a wait) and "…: piece
   together" (busy, now copying rows); "…: download a picture" and "…: unpack
