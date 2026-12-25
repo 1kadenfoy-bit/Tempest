@@ -25,10 +25,10 @@ function capabilities(layer: string): string {
   return fixture(file).toString('utf8').replace(/(<Dimension name="time"[^>]*default=")[^"]*("[^>]*>)[^<]*/, `$1${iso(end)}$2${iso(end - 3 * 3_600_000)}/${iso(end)}/PT6M`);
 }
 
-async function stubGeoMet(context: BrowserContext) {
+async function stubGeoMet(context: BrowserContext, answerMs = 0) {
   const asked: URL[] = [];
   await context.route('**/api.open-meteo.com/**', (r) => r.abort());
-  await context.route('**/geo.weather.gc.ca/geomet**', (r) => {
+  await context.route('**/geo.weather.gc.ca/geomet**', async (r) => {
     const u = new URL(r.request().url());
     asked.push(u);
     const q = (k: string) => u.searchParams.get(k) ?? u.searchParams.get(k.toUpperCase()) ?? '';
@@ -36,6 +36,7 @@ async function stubGeoMet(context: BrowserContext) {
     const request = q('request');
     if (request === 'GetCapabilities') return r.fulfill({ status: 200, contentType: 'text/xml', headers, body: capabilities(q('layer')) });
     if (request === 'GetMap') {
+      if (answerMs) await new Promise((done) => setTimeout(done, answerMs));
       const layer = q('layers');
       if (layer.startsWith('RADAR_COVERAGE')) return r.fulfill({ status: 200, contentType: 'image/png', headers, body: fixture('tile-coverage-empty.png') });
       return r.fulfill({ status: 200, contentType: 'image/png', headers, body: fixture(layer === 'Radar_1km_SfcPrecipType' ? 'tile-Radar_1km_SfcPrecipType-2026-11-17.png' : 'tile-RADAR_1KM_RRAI-2026-11-17.png') });
@@ -79,7 +80,7 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   await expect(page.locator('.pin-readout strong')).toHaveText('Light rain', { timeout: 15_000 });
   // The pin shows only name · value · elevation, no source note (Kaden's interface rule, Nov 21).
 
-  // Tiles: ECCC's own WMS pictures, at the cursor's frame, in 3857. The map asks for them while it
+  // ECCC's own WMS pictures, at the cursor's frame, in 3857. The map asks for them while it
   // draws a frame; on GitHub's software drawing a frame can come after the pin's value (frames are
   // paced to the drawing since Dec 11, fix 1), so the asking is waited for, as the readout is.
   const tiles = () => asked.filter((u) => u.searchParams.get('request') === 'GetMap' && u.searchParams.get('layers') === 'Radar_1km_SfcPrecipType');
@@ -92,7 +93,7 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   await page.screenshot({ path: 'test-results/screens/radar.png' });
 
   // Play from the newest frame starts the loop an hour back, then steps forward.
-  // Every frame shown is recorded in the page (a frame lasts 0.5 s, too short to catch by polling on a busy machine).
+  // Every frame shown is recorded in the page (a frame lasts under half a second, too short to catch by polling on a busy machine).
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as unknown as { seenFrames: string[] }).seenFrames = seen;
@@ -105,7 +106,7 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   const seen = () => page.evaluate(() => (window as unknown as { seenFrames: string[] }).seenFrames);
   await expect.poll(async () => { const f = await seen(); const i = f.indexOf(loopStart); return i >= 0 && f[i + 1] === next; }, { timeout: 10_000 }).toBe(true);
   await page.click('#play-button');
-  // Polite: frames load only around the cursor (a few, not all 31). Since frames are paced to the
+  // Polite: only the hour that Play goes through is loaded (11 frames, not all 31; since Dec 24). Since frames are paced to the
   // drawing (Dec 11, fix 1), play draws more of the frames it passes, so up to 11 are asked; Kaden
   // raised the limit from under 10 to at most 15 (Dec 11): 8 to 11 were seen in 22 runs, and 15, under
   // half of 31, still proves the loop never asks for all of them.
@@ -127,6 +128,39 @@ test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, onli
   await page.screenshot({ path: 'test-results/screens/radar-save.png' });
   await page.locator('.ofl-close').click();
   await expect(page.locator('.ofl-card')).toBeHidden();
+});
+
+test('radar: plays like a movie, every frame on the map before the next, however slow the source (Kaden, Dec 24 2026)', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  // ECCC takes about a second an answer.
+  await stubGeoMet(context, 1200);
+  await page.goto('/?insets=47,34');
+  await expect(page.locator('body')).toHaveAttribute('data-run', 'ready', { timeout: 60_000 });
+  await pickLayer(page, 'Radar');
+  const typeNewest = newest - STEP;
+  await expect(page.locator('body')).toHaveAttribute('data-radar-frame', new Date(typeNewest).toISOString(), { timeout: 30_000 });
+  // Every frame drawn, with the time the card showed when the next one came.
+  await page.evaluate(() => {
+    const seen: { frame: string; clock: string }[] = [];
+    (window as unknown as { movie: typeof seen }).movie = seen;
+    const look = () => {
+      const frame = document.body.dataset.radarFrame!, clock = document.querySelector('#cursor-time')!.textContent!;
+      if (seen.at(-1)?.frame !== frame) seen.push({ frame, clock }); else seen.at(-1)!.clock = clock;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.click('#play-button');
+  const hour = Array.from({ length: 11 }, (_, i) => new Date(typeNewest - 3_600_000 + i * STEP).toISOString());
+  const movie = () => page.evaluate(() => (window as unknown as { movie: { frame: string; clock: string }[] }).movie);
+  // The newest, the whole hour in order with none left out, and the start of the hour again.
+  await expect.poll(async () => (await movie()).length, { timeout: 60_000 }).toBeGreaterThan(12);
+  const seen = await movie();
+  expect(seen.slice(0, 13).map((s) => s.frame)).toEqual([hour[10], ...hour, hour[0]]);
+  // The clock never ran on without the picture: each frame had a time of its own.
+  expect(new Set(seen.slice(1, 12).map((s) => s.clock)).size).toBe(11);
+  await page.click('#play-button');
+  await expect(page.locator('#play-button')).toHaveAttribute('aria-label', 'Play through time');
 });
 
 test('radar: a labelled line where ECCC’s radar network ends (Dec 5)', async ({ page, context }) => {

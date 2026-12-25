@@ -53,7 +53,6 @@
       "except": [
         "app/map/freezing-line.ts",
         "app/map/wind-field.ts",
-        "app/map/image-frames.ts",
         "app/map/source-border.ts",
         "tools/lib/sections.mjs"
       ]
@@ -102,7 +101,6 @@
         "app/map/freezing-line.ts",
         "app/map/source-border.ts",
         "app/map/wind-field.ts",
-        "app/map/image-frames.ts",
         "core/color/**",
         "core/precip/**",
         "core/temperature/**",

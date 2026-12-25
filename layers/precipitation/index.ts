@@ -28,6 +28,10 @@ const series = (s: PointSeries) => ({ p: s.values.precipitation ?? [], w: s.valu
 
 /** Default snow ratio: Kuchera, the most accurate in the studies found (docs/06). */
 export const DEFAULT_RATIO: SnowRatio = 'kuchera';
+/** The snow ratio chosen in the layer's settings. */
+const chosenRatio = (set: Record<string, string | boolean> | undefined): SnowRatio => (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO;
+/** Snow depth per water depth where the column that Kuchera needs is missing. */
+const PLAIN_RATIO = 10;
 
 /**
  * Snow share at the pin for step i: the wet-bulb at the pin's height when
@@ -38,21 +42,29 @@ export function pinShare(s: PointSeries, i: number, ground: number): number {
   return shareAtHeight(s, i, ground) ?? snowShare(s.values.precipitation?.[i] ?? 0, s.values.snowfall_water_equivalent?.[i] ?? 0);
 }
 
-/** How a rate (mm/h) reads with the part of it that is snow: "2.4 mm/h snow" in the map's colour, or "Dry". */
-export function rateTag(rate: number, share: number): { text: string; color?: string } {
+/** A rate of water (mm/h) that falls as snow, as the depth it lies at, with its unit: "8" and "cm/h". `ratio`: snow depth per water depth. */
+const snowRate = (rate: number, ratio: number) => ({ value: formatCmNumber((rate * ratio) / 10), unit: `${unitLabel('snow')}/h` });
+
+/**
+ * How a rate of water (mm/h) reads with the part of it that is snow, in the
+ * map's colour: "8 cm/h snow" (Kaden, Dec 24 2026: snow in cm/h, rain and mixed
+ * in mm/h, as on the card), "2.4 mm/h rain", "2.4 mm/h mixed", or "Dry".
+ */
+export function rateTag(rate: number, share: number, ratio: number): { text: string; color?: string } {
   if (rate < PRECIP_CUTOFF) return { text: 'Dry' };
   const type = typeFromShare(share);
-  return { text: `${formatRate(rate)} ${type}`, color: precipColour(type, rate) };
+  const snow = snowRate(rate, ratio);
+  return { text: `${type === 'snow' ? `${snow.value} ${snow.unit}` : formatRate(rate)} ${type}`, color: precipColour(type, rate) };
 }
 
-/** Readout's bold value for the step at index i: "2.4 mm/h snow", or "Dry". */
-export function readoutValue(s: PointSeries | null, i: number, ground = 0): string {
+/** Readout's bold value for the step at index i: "8 cm/h snow", "2.4 mm/h rain", or "Dry". */
+export function readoutValue(s: PointSeries | null, i: number, ground = 0, ratio: SnowRatio = DEFAULT_RATIO): string {
   if (!s) return '…';
   const { p } = series(s);
   const mm = p[i];
   if (mm === undefined || Number.isNaN(mm)) return '–';
   if (mm < PRECIP_CUTOFF) return 'Dry';
-  return rateTag(mm / s.stepHours, pinShare(s, i, ground)).text;
+  return rateTag(mm / s.stepHours, pinShare(s, i, ground), ratioFor(ratio, s, i, ground) ?? PLAIN_RATIO).text;
 }
 
 /** Totals as rain and snow, one part each: ["4 mm rain", "12 cm snow"], or ["Dry"]. Mixed hours are split between them. */
@@ -60,7 +72,7 @@ export function totalsParts(s: PointSeries | null, start: Date, end: Date, ratio
   if (!s) return ['…'];
   const { p, w } = series(s);
   // The chosen snow ratio; Kuchera per hour from that hour's profile (10:1 where it is missing).
-  const t = precipTotals(s.times, p, w, start, end, (i) => ratioFor(ratio, s, i, ground) ?? 10, (i) => pinShare(s, i, ground));
+  const t = precipTotals(s.times, p, w, start, end, (i) => ratioFor(ratio, s, i, ground) ?? PLAIN_RATIO, (i) => pinShare(s, i, ground));
   const parts: string[] = [];
   if (t.rainMm >= 0.5) parts.push(`${formatMm(t.rainMm)} rain`);
   if (t.snowCm >= 0.5) parts.push(`${formatCm(t.snowCm)} snow`);
@@ -132,7 +144,7 @@ export function bars(pin: PinData, start: Date, end: Date, binHours: number, rat
   const ground = Math.max(0, pin.elevation ?? 0);
   const { p, w } = series(s);
   const bins = timeBins(s.times, start, end, binHours).map((b) => {
-    const t = precipTotals(s.times, p, w, b.start, b.end, (i) => ratioFor(ratio, s, i, ground) ?? 10, (i) => pinShare(s, i, ground));
+    const t = precipTotals(s.times, p, w, b.start, b.end, (i) => ratioFor(ratio, s, i, ground) ?? PLAIN_RATIO, (i) => pinShare(s, i, ground));
     const water = t.rainMm + t.snowMm;
     const kind: PrecipType = t.mixedMm > Math.max(t.rainMm - t.mixedMm, t.snowMm - t.mixedMm) ? 'mixed' : t.snowMm > t.rainMm ? 'snow' : 'rain';
     const c = rgb(kind, water / binHours);
@@ -154,7 +166,7 @@ export function facts(pin: PinData, i: number, ratio: SnowRatio = DEFAULT_RATIO)
   const ground = Math.max(0, pin.elevation ?? 0);
   const { p, w } = series(s);
   const t0 = s.times[i]!;
-  const t = precipTotals(s.times, p, w, t0, new Date(t0.getTime() + 24 * 3_600_000), (k) => ratioFor(ratio, s, k, ground) ?? 10, (k) => pinShare(s, k, ground));
+  const t = precipTotals(s.times, p, w, t0, new Date(t0.getTime() + 24 * 3_600_000), (k) => ratioFor(ratio, s, k, ground) ?? PLAIN_RATIO, (k) => pinShare(s, k, ground));
   const parts = [t.snowCm >= 0.5 ? formatCm(t.snowCm) : '', t.rainMm >= PRECIP_CUTOFF ? formatMm(t.rainMm) : ''].filter(Boolean);
   const sl = pin.series ? snowLines(pin.series)[i] : null;
   return [
@@ -174,8 +186,7 @@ export function hero(pin: PinData, i: number, ratio: SnowRatio = DEFAULT_RATIO):
   const kind = typeFromShare(pinShare(s, i, ground));
   const name = kind[0]!.toUpperCase() + kind.slice(1);
   if (kind === 'snow') {
-    const cm = (rate * (ratioFor(ratio, s, i, ground) ?? 10)) / 10;
-    return { value: formatCmNumber(cm), unit: `${unitLabel('snow')}/h`, chip: { text: name, color: rgb('snow', rate) } };
+    return { ...snowRate(rate, ratioFor(ratio, s, i, ground) ?? PLAIN_RATIO), chip: { text: name, color: rgb('snow', rate) } };
   }
   return { value: formatRateNumber(rate), unit: unitLabel('rate'), chip: { text: name, color: rgb(kind, rate) } };
 }
@@ -255,30 +266,33 @@ export const precipitation: LayerSlots = {
   chartLabel: 'Hourly precipitation across the window. Drag to move through time.',
   legend,
   scale: () => rateScale(),
-  readout: (pin, i) => {
+  readout: (pin, i, set) => {
     const sl = pin.series && i >= 0 ? snowLines(pin.series)[i] : undefined;
     const s = pin.series, ground = Math.max(0, pin.elevation ?? 0);
     const mm = s && i >= 0 ? s.values.precipitation?.[i] : undefined;
     return {
-      value: readoutValue(s, i, ground),
+      value: readoutValue(s, i, ground, chosenRatio(set)),
       extra: sl !== undefined && sl !== null ? `snow line ${formatElevation(Math.round(sl / 10) * 10)}` : undefined,
-      color: s && mm !== undefined && Number.isFinite(mm) ? rateTag(mm / s.stepHours, pinShare(s, i, ground)).color : undefined,
+      color: s && mm !== undefined && Number.isFinite(mm) ? rateTag(mm / s.stepHours, pinShare(s, i, ground), PLAIN_RATIO).color : undefined,
     };
   },
-  // The second number is the snow part, in the same mm/h.
-  tag: (rate, snow = 0) => rateTag(rate, rate > 0 ? snow / rate : 0),
+  // The second number is the snow part, in the same mm/h of water.
+  tag: ({ value: rate, second: snow = 0, kuchera }, set) => {
+    const ratio = chosenRatio(set);
+    return rateTag(rate, rate > 0 ? snow / rate : 0, ratio === '7:1' ? 7 : ratio === '10:1' ? 10 : kuchera ?? PLAIN_RATIO);
+  },
   // Totals use what was observed where it covers the hours.
   summary: (pin, start, cursor, end, set) => ({
     kind: 'split',
-    ...windowSummary(withObserved(pin.series, pin.observed), start, cursor, end, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO, Math.max(0, pin.elevation ?? 0)),
+    ...windowSummary(withObserved(pin.series, pin.observed), start, cursor, end, chosenRatio(set), Math.max(0, pin.elevation ?? 0)),
     // Say when what fell is measured (analysis), not forecast.
     beforeNote: pin.observed?.some((o) => o.end > start && o.end.getTime() - o.hours * 3_600_000 < cursor.getTime()) ? 'observed' : undefined,
   }),
   drawChart: (ctx, w, h, pin, start, end) => drawChart(ctx, w, h, pin.series, start, end, Math.max(0, pin.elevation ?? 0), pin.observed),
   along: (pin, route) => along(pin, route),
-  bars: (pin, start, end, binHours, set) => bars(pin, start, end, binHours, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
-  hero: (pin, i, set) => hero(pin, i, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
-  facts: (pin, i, _start, _end, set) => facts(pin, i, (set?.ratio as SnowRatio | undefined) ?? DEFAULT_RATIO),
+  bars: (pin, start, end, binHours, set) => bars(pin, start, end, binHours, chosenRatio(set)),
+  hero: (pin, i, set) => hero(pin, i, chosenRatio(set)),
+  facts: (pin, i, _start, _end, set) => facts(pin, i, chosenRatio(set)),
   details: (ctx) => precipDetails(ctx),
   inView: (view) => precipInView(view),
   footer: (ctx) => precipFooter(ctx),

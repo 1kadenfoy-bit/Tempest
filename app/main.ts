@@ -50,7 +50,7 @@ import { groundCover } from './map/landscape';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
 import { setupPeaks } from './map/peaks';
 import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, lookAt, openView, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
-import { setupRadar, radar, radarBefore, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
+import { addRadarLayer, radar, showRadarFrame, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { weatherAt } from './weather/at-place';
 import { addFreezingLineLayers, onDrawnWeather, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
@@ -304,8 +304,7 @@ function seriesIndex(): number {
   return S.series.times.findIndex((s) => s.getTime() === t.getTime());
 }
 
-// Radar's pictures and the weather fills.
-setupRadar();
+// The weather fills.
 setupFills();
 S.threeD = setupThreeD(S.map, document.querySelector<HTMLElement>('.topbar')!, () => mapTheme());
 // The avalanche layer's regions, report pins and panels (online only).
@@ -323,7 +322,10 @@ setupTopBar();
 S.cursor.subscribe(() => {
   renderReadout();
   renderRunAge();
-  scheduleFills(60);
+  // A layer of ready pictures shows the new one at once; the rest of the map's weather waits until the time rests,
+  // so nothing else is worked out between the frames of a movie.
+  if (S.mapReady && S.active.frames) showRadarFrame();
+  scheduleFills(S.active.frames ? 900 : 60);
   scheduleDetails();
   scheduleRadarPin();
 });
@@ -378,7 +380,7 @@ S.pin = createPin(S.map, renderPlace);
 
 // The peaks in view, each with its own value.
 const peaks = setupPeaks(S.map, {
-  value: (p) => { const w = S.active.tag && weatherAt(p.lng, p.lat, p.height); return w ? S.active.tag!(w.value, w.second) : null; },
+  value: (p) => { const w = S.active.tag && weatherAt(p.lng, p.lat, p.height); return w ? S.active.tag!(w, settingsFor(S.active)) : null; },
   pin: () => S.pin.get(),
   keepClear: () => ski.names(),
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
@@ -638,7 +640,7 @@ S.map.on('load', () => {
   drawMadeUpLine();
   if (S.active.ownData) void updateFills();
   applyThreeD();
-  radarBefore(firstLabel);
+  addRadarLayer(map, firstLabel);
   setupTrees3d(map, firstLabel);
   // The forecast's clouds, under the labels; then the 3D wind streaks (the Wind layer holds them on), from Effects.
   S.clouds.addLayers(firstLabel);
