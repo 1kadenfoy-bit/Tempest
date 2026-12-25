@@ -154,6 +154,7 @@ Kaden: "comments could apply to multiple parts so make sure when you read the co
 81. (Dec 24) **Saving a route says so**: a short message at the top of the screen ("Saved to Trips for Saturday, Dec 26") that goes by itself. The same for a change, a move to another day, marking as done, taking it off, and when it could not be saved. (Kaden: "When you click save you should get some sort of indicator that the route saved")
 82. (Dec 24) **A sideways finger moves time on every chart along time, on every layer** except Avalanche. Time moves as far as the finger does, and stops where the layer's data stops. (Kaden, of the cloud graphs: "it like jumps really far! … It goes past the models data")
 83. (Dec 24) **The Corrected UV stays on the Sun card in the dark**, at zero, so the card keeps its height through the day. (Kaden: "as you scan through the day the card gets short then longer")
+84. (Dec 25) **A weather alert says what it is**: under its name, the Notification Centre shows Environment Canada's full message, word for word, and its link opens Environment Canada's page for the pin. (Kaden: "the app should explain what the warning is anyway")
 
 ## Changed
 

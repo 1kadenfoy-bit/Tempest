@@ -153,6 +153,8 @@ export interface TripView {
   shapes: Shape[];
   shapeNote: string;
   mine: MineView;
+  /** What came of the last file made for Garmin; empty before one. */
+  garmin: string;
 }
 
 export interface DrawView {
@@ -200,6 +202,8 @@ export interface PageCalls {
   reverse(): void;
   point(kind: PointKind): void;
   edit(): void;
+  /** The route as a course file, to Garmin Connect. */
+  garmin(): void;
   save(): void;
   markDone(day?: string): void;
   remove(): void;

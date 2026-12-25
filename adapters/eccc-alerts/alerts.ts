@@ -12,8 +12,8 @@
 //   alert_name_en ("snowfall warning"), feature_name_en (area),
 //   risk_colour_en (yellow, orange, red; null for statements),
 //   publication_datetime, expiration_datetime, status_en (issued,
-//   continued…), province. There is no link field: the link is ECCC's
-//   provincial warnings page for the alert's province.
+//   continued…), province, alert_text_en (the full message). There is no link field: the link is ECCC's
+//   own page for the pin's point, which carries the alerts in force there.
 // - ECCC colour-codes warnings, watches and advisories since Nov 26, 2025;
 //   statements have no colour.
 
@@ -72,16 +72,15 @@ export function alertsUrl(lat: number, lon: number): string {
   return `${source.baseUrl}?${params}`;
 }
 
-/** ECCC's alerts page for a province or territory ("BC" → …?prov=bc). */
-export function warningsPage(province: string): string {
-  const p = province.trim().toLowerCase();
-  return /^[a-z]{2}$/.test(p) ? `https://weather.gc.ca/warnings/index_e.html?prov=${p}` : 'https://weather.gc.ca/warnings/index_e.html';
+/** ECCC's page for a point: its forecast, under the alerts in force there. */
+export function alertsPage(lat: number, lon: number): string {
+  return `https://weather.gc.ca/en/location/index.html?coords=${lat.toFixed(3)},${lon.toFixed(3)}`;
 }
 
 type Props = Record<string, unknown>;
 
-/** The alerts in an items answer, as issued. Features missing their times or title are skipped. */
-export function parseAlerts(json: unknown): IssuedAlert[] {
+/** The alerts in an items answer for the point, as issued. Features missing their times or title are skipped. */
+export function parseAlerts(json: unknown, lat: number, lon: number): IssuedAlert[] {
   const features = (json as { features?: { id?: unknown; properties?: Props }[] })?.features;
   if (!Array.isArray(features)) return [];
   const out: IssuedAlert[] = [];
@@ -104,7 +103,8 @@ export function parseAlerts(json: unknown): IssuedAlert[] {
       issued,
       expires,
       province: str(p.province),
-      link: warningsPage(str(p.province)),
+      text: str(p.alert_text_en).trim(),
+      link: alertsPage(lat, lon),
     });
   }
   return out;
@@ -114,5 +114,5 @@ export function parseAlerts(json: unknown): IssuedAlert[] {
 export async function fetchAlerts(lat: number, lon: number, fetchFn: typeof fetch = fetch): Promise<IssuedAlert[]> {
   const res = await fetchFn(alertsUrl(lat, lon));
   if (!res.ok) throw new Error(`ECCC alerts: HTTP ${res.status}`);
-  return parseAlerts(await res.json());
+  return parseAlerts(await res.json(), lat, lon);
 }
