@@ -40,7 +40,10 @@ test('save a hike, open it again, mark it as done, and take it off the list and 
   const stats = await card.locator('.route-stats').innerText();
   await card.getByRole('button', { name: 'Save the route' }).click();
   await expect(card.getByRole('button', { name: /^Saved\./ })).toHaveAttribute('aria-pressed', 'true');
+  // It says so (Kaden, Dec 24 2026: "When you click save you should get some sort of indicator that the route saved"), then goes.
+  await expect(page.getByRole('status').filter({ hasText: /^Saved to Trips for / })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: `${reportDir('my-hikes')}/route-saved.png` });
+  await expect(page.locator('.said-line')).toHaveCount(0, { timeout: 10_000 });
 
   // After the app is opened again, it is the next trip, and opens with the same numbers though no terrain can be read.
   await page.reload();

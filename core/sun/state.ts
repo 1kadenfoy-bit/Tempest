@@ -96,6 +96,14 @@ export function pinBreakdown(s: SunState, i: number, clear = false): UvBreakdown
   return breakdown(v, gap, snowOn(s, s.series.times[i]!)?.share ?? null);
 }
 
+/** The UV at time t for someone at a height near the pin, as the layer shows it (the model's, or corrected for that height and the snow around); null with no value. */
+export function uvAtHeight(s: SunState, t: Date, height: number): number | null {
+  const v = uvValue(s.series, uvIndexAt(s.series, t));
+  if (v === null || !s.corrected) return v;
+  const ground = s.adjust?.ground ?? null;
+  return breakdown(v, ground === null ? null : height - ground, snowOn(s, t)?.share ?? null).total;
+}
+
 /** The value shown at step i: the model's, or the corrected one. */
 export function uvShown(s: SunState, i: number, clear: boolean, corrected: boolean): number | null {
   return corrected ? (pinBreakdown(s, i, clear)?.total ?? null) : uvValue(s.series, i, clear);

@@ -15,7 +15,8 @@ import { directionTo, type Spot } from '../../core/geo/route-view';
 import { addedAtEnd, cutTo, insertedAt, isClosed, lineOf, moved, removed, spotOn, stopsAlong, type Join, type Stops } from '../../core/routes/edit';
 import { closestOn, lineLength, metres, wayAlong, wayBack, type LngLat } from '../../core/routes/join';
 import { ACTIVITIES, ANY, isAny, listTrails, parsePlaces, parseStarts, parseTrails, tripMetres, type ActivityFilter, type Range, type TrailEntry, type TrailsFile } from '../../core/routes/list';
-import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Place, type PointKind, type Shape } from '../../core/routes/route';
+import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Place, type PointKind, type Sample, type Shape } from '../../core/routes/route';
+import { lightAlong, lightPlaces, type LightAlong } from '../../core/routes/light';
 import { checksFor } from '../../core/routes/checks';
 import { highPoint, lightLeft, sampleAt, tripDay, type Walk } from '../../core/routes/day';
 import { formatCalendarDay, formatDegrees, formatDistance, formatDuration, formatElevation, formatIsoDay, formatSpeed } from '../../core/units/format';
@@ -24,6 +25,7 @@ import type { Theme } from '../theme/tokens';
 import { doneOnes, emptyBook, hikeNumbers, isDay, MAX_FILE_BYTES, MAX_HIKES, MAX_NAME, MAX_NOTE, bookText, merged, nextTrip, NotKept, readBook, savedOnes, walked, withHike, withoutHike, type HikeBook, type SavedHike, type TripPlan } from '../../core/routes/saved';
 import { setRouteInUse, stepAt } from '../../core/routes/weather';
 import type { PointSeries } from '../../core/vocabulary';
+import { surroundingsAlong } from '../sun/surroundings';
 import { el } from '../shell/dom';
 import { openMethod } from '../shell/method';
 import type { SheetState } from '../shell/sheet';
@@ -39,6 +41,7 @@ import { fineHeights } from './ground';
 import { routeMap } from './map-line';
 import { button, SHAPE_LABEL } from './parts';
 import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
+import { say } from './said';
 import { drawTrip } from './trip-page';
 import { drawTrips } from './trips-view';
 import type { DangerAt, DayView, DrawView, FilterView, FindView, HikeCard, HikeId, MineView, PageCalls, PageView, TripRoute, TripRow, TripsView, TripView, ValueTag } from './views';
@@ -156,6 +159,8 @@ export function setupRoutes(opts: {
   weatherAt: (lng: number, lat: number, height: number) => Promise<{ series: PointSeries; ground: number } | null>;
   /** Avalanche danger at a place as issued, by height and time; null where nobody rates it. */
   danger: (lng: number, lat: number) => { at: DangerAt; note: (height: number) => string } | null;
+  /** The UV index on the trip: asks for it, and reads what is in. */
+  uv: { read: () => void; at: (t: Date, height: number) => number | null };
   /** Weather alerts in force at the pin, in words; null for none. */
   alerts: () => string | null;
 }): Routes {
@@ -511,7 +516,7 @@ export function setupRoutes(opts: {
     return {
       kind: 'trip', route: r, days, day: plan.day, start: walk.start, pace: plan.pace,
       canEarlier: plan.start >= LEAVE_STEP, canLater: plan.start < 24 * 60 - LEAVE_STEP,
-      dot: dotOf(r), weather: w, waiting: w ? '' : opts.waiting(), rated: rating !== null, danger,
+      dot: dotOf(r), weather: w, waiting: w ? '' : opts.waiting(), rated: rating !== null, danger, uv: opts.uv.at,
       checks: checksFor({
         light: lightLeft(walk, lastLight), lastLight, gust: day.day?.gust ?? null, rainMm: day.day?.rainMm ?? NaN, snowLying: (depth ?? 0) >= 0.05,
         avalanche: day.danger && rating ? { rating: `${day.danger.words} avalanche danger`, note: rating.note(hi.e), colour: day.danger.colour } : null,
@@ -668,6 +673,8 @@ export function setupRoutes(opts: {
   /** What the trip's page says that can change as data comes in. */
   const saysNow = () => { const w = opts.weather(); return JSON.stringify([seq, w ? [numberOf(w.series), w.ground] : opts.waiting(), opts.alerts(), route && opts.danger(route.samples[0]!.lng, route.samples[0]!.lat) !== null, today()]); };
   let said = '';
+  /** Fills in the numbers under the open trip's chart again. */
+  let refreshDay = () => {};
   /** A field of the page is being typed in: drawing the page again would take it from under the keyboard. */
   const typing = () => document.activeElement?.classList.contains('route-field-input') ?? false;
   /**
@@ -676,7 +683,8 @@ export function setupRoutes(opts: {
    */
   function dataCame() {
     if (!opts.active() || typing()) return;
-    if (mode === 'route' ? saysNow() === said : mode !== 'browse' || home !== 'trips') return;
+    if (mode === 'route' && saysNow() === said) { refreshDay(); return; }
+    if (mode !== 'route' && (mode !== 'browse' || home !== 'trips')) return;
     redraw();
   }
 
@@ -696,6 +704,21 @@ export function setupRoutes(opts: {
     publish();
     followDot(true);
     redraw();
+  }
+
+  /** Where the sun reaches along each walk, by its samples: read once, and asked again when it could not be. */
+  const lights = new WeakMap<Sample[], Promise<LightAlong | null>>();
+  function lightOf(r: Route): Promise<LightAlong | null> {
+    const samples = r.samples, known = lights.get(samples);
+    if (known) return known;
+    const at = lightPlaces(samples);
+    const p = surroundingsAlong(at.places).then((around) => lightAlong(at, around), (err: unknown) => {
+      console.warn('no skyline along the route', err);
+      lights.delete(samples);
+      return null;
+    });
+    lights.set(samples, p);
+    return p;
   }
 
   const calls: PageCalls = {
@@ -719,6 +742,7 @@ export function setupRoutes(opts: {
     later: () => { if (plan.start < 24 * 60 - LEAVE_STEP) replan({ start: plan.start + LEAVE_STEP }); },
     pace: (p) => replan({ pace: p }),
     dot: (h, done) => { dot = h; followDot(done); },
+    light: () => { opts.uv.read(); return route ? lightOf(route) : Promise.resolve(null); },
     seeOnMap: () => { onMap = true; opts.goTo('map'); if (route) lookAtRoute(route); },
     shape: (to) => reshape(to),
     reverse: () => reverse(),
@@ -758,7 +782,7 @@ export function setupRoutes(opts: {
     } else {
       drawPins();
       if (v.kind === 'trips') drawTrips(card, more, v, calls);
-      else if (v.kind === 'trip') { drawTrip(card, more, v, calls); publish(); }
+      else if (v.kind === 'trip') { refreshDay = drawTrip(card, more, v, calls); publish(); }
       else {
         if (v.kind === 'draw') drawDrawing(card, v, calls);
         else card.replaceChildren(...(v.kind === 'busy' ? [el('div', 'route-name', v.name), el('p', 'route-hint', 'Reading the heights…')] : [el('p', 'route-hint', v.text), button('secondary-button', 'Back', () => back())]));
@@ -807,14 +831,16 @@ export function setupRoutes(opts: {
   async function keepRoute(done: string | null = null) {
     const r = route;
     if (!r) return;
-    const id = r.base.hike ?? crypto.randomUUID(), when = { ...plan };
+    const id = r.base.hike ?? crypto.randomUUID(), when = { ...plan }, was = book.hikes.find((x) => x.id === id);
     // Made from the list as it is when its turn comes: a note typed a moment before is still being kept.
     if (await keep((b) => withHike(b, hikeFrom(r, id, b.hikes.find((x) => x.id === id), done, when)))) {
       r.base.hike = id;
       r.changed = false;
       r.name = r.base.name = book.hikes.find((x) => x.id === id)!.name;
       if (route === r) nameOnPage(r);
-    }
+      const day = new Date(`${when.day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      say(done && !was?.done ? 'Marked as done' : was?.done ? 'Changes saved' : was?.plan && was.plan.day !== when.day ? `Moved to ${day}` : was?.plan ? 'Changes saved' : when.day ? `Saved to Trips for ${day}` : 'Saved to Trips');
+    } else say(my.problem, false);
     redraw();
   }
 
@@ -823,11 +849,12 @@ export function setupRoutes(opts: {
     const t = trails?.[id];
     if (!t) return;
     const have = savedLike(t.line);
-    if (have) { await keep((b) => withoutHike(b, have.id)); redraw(); return; }
+    if (have) { const off = await keep((b) => withoutHike(b, have.id)); say(off ? 'Removed from Trips' : my.problem, off); redraw(); return; }
     try {
       const r = routeFrom(t.name, await heightsFor(t.line), ownBase(t), undefined);
-      await keep((b) => withHike(b, hikeFrom(r, crypto.randomUUID(), undefined, null, null)));
-    } catch { /* No heights without a connection: the bookmark stays empty. */ }
+      const on = await keep((b) => withHike(b, hikeFrom(r, crypto.randomUUID(), undefined, null, null)));
+      say(on ? 'Saved to Trips' : my.problem, on);
+    } catch { say('Not saved: its heights could not be read. Try again with a connection.', false); }
     redraw();
   }
 
@@ -835,14 +862,14 @@ export function setupRoutes(opts: {
     const r = route, id = r?.base.hike;
     if (!r || !id) return;
     let h: SavedHike | undefined;
-    if (!(await keep((b) => { h = b.hikes.find((x) => x.id === id); return withoutHike(b, id); }))) { redraw(); return; }
+    if (!(await keep((b) => { h = b.hikes.find((x) => x.id === id); return withoutHike(b, id); }))) { say(my.problem, false); redraw(); return; }
     if (!h) return;
     delete r.base.hike;
     r.changed = false;
     my.removed = h;
     my.message = `Removed ${h.name}.`;
     // From Trips, the page goes back there, where Undo is; otherwise the route stays open, unsaved.
-    if (route === r && home === 'trips') back(); else redraw();
+    if (route === r && home === 'trips') back(); else { say('Removed from Trips'); redraw(); }
   }
 
   /** A completed hike put on the saved list as well, as a trip of its own. */
@@ -890,6 +917,7 @@ export function setupRoutes(opts: {
 
   /** The page turned to a route: its line, its place on the screen, and the pin at its high point. */
   function openRoute(r: Route, look: boolean) {
+    const waited = mode === 'busy';
     route = r;
     garminSaid = '';
     mode = 'route';
@@ -897,7 +925,8 @@ export function setupRoutes(opts: {
     nameOnPage(r);
     const hi = r.samples[highPoint(r.samples)]!;
     opts.pinTo({ lng: hi.lng, lat: hi.lat, name: r.name });
-    turn('up');
+    // Waiting for its heights, the page was open already: it stays where a finger has moved it since.
+    turn(waited ? null : 'up');
     if (look) lookAtRoute(r);
     redraw();
     followDot(true);

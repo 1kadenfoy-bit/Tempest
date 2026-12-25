@@ -7,6 +7,7 @@ import type { ActivityFilter, Range } from '../../core/routes/list';
 import type { Check } from '../../core/routes/checks';
 import type { TripDay } from '../../core/routes/day';
 import type { Activity, KeyPoint, Pace, PointKind, Sample, Shape, Totals } from '../../core/routes/route';
+import type { LightAlong } from '../../core/routes/light';
 import type { PointSeries } from '../../core/vocabulary';
 
 /** A listed trail's number, or a saved hike's id. */
@@ -145,6 +146,8 @@ export interface TripView {
   /** Whether anyone rates avalanche danger here. */
   rated: boolean;
   danger: DangerAt;
+  /** The UV index at a time and height on the trip; null until it is in, or where there is none. */
+  uv: (t: Date, height: number) => number | null;
   checks: Check[];
   points: ReadonlySet<PointKind>;
   shapes: Shape[];
@@ -192,6 +195,8 @@ export interface PageCalls {
   pace(p: Pace): void;
   /** The dot moved: hours from the start. `done` when the finger has let go. */
   dot(hours: number, done: boolean): void;
+  /** Where the sun reaches along the trip, worked out when first asked for; null when it could not be read. */
+  light(): Promise<LightAlong | null>;
   seeOnMap(): void;
   shape(to: Shape): void;
   reverse(): void;
