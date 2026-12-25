@@ -17,6 +17,8 @@
     <div id="map" aria-label="Map"></div>
 
     <header class="topbar" aria-label="Layer">
+      <button class="thumb" id="trip-back" aria-label="Close the route" data-icon="back"></button>
+      <span class="trip-title" id="trip-title" aria-hidden="true"></span>
       <button class="thumb alert-badge" id="alert-badge" aria-haspopup="dialog" aria-expanded="false" aria-label="Notification Centre"><span class="alert-bell" data-icon="bell"></span><span class="alert-icon"></span><span class="alert-count"></span></button>
       <div class="topbar-main">
         <button class="layer-title" id="layer-button" aria-haspopup="dialog" aria-expanded="false">
@@ -28,17 +30,18 @@
         <span class="layer-words"><span class="layer-name" id="find-title">All hikes</span><span class="run-age route-count-text" id="find-count" role="status"></span></span>
         <span class="layer-stack" data-icon="options" aria-hidden="true"></span>
       </button>
-      <button class="thumb" id="search-button" data-panel-anchor="top" aria-haspopup="dialog" aria-expanded="false" aria-label="Search for a place"></button>
+      <button class="thumb" id="map-layers" aria-label="Map options" data-icon="layers" aria-haspopup="dialog" aria-expanded="false"></button>
       <button class="thumb" id="find-view"></button>
-      <button class="thumb" id="trip-back" aria-label="Close the route" data-icon="back"></button>
-      <span class="trip-title" id="trip-title" aria-hidden="true"></span>
     </header>
     <div class="under-pill">
       <div class="trip-chip" id="trip-chip" hidden></div>
     </div>
 
     <div class="thumbs">
-      <button class="thumb" id="map-layers" data-panel-anchor="bottom" aria-label="Map options" data-icon="options" aria-haspopup="dialog" aria-expanded="false"></button>
+      <div class="thumb-row">
+        <button class="thumb" id="locate" aria-label="Go to my location" data-icon="locate"></button>
+      </div>
+      <button class="thumb" id="search-button" data-panel-anchor="top" aria-haspopup="dialog" aria-expanded="false" aria-label="Search for a place"></button>
     </div>
 
     <section class="sheet" id="sheet" aria-label="Details for the pin" data-state="collapsed">
@@ -65,6 +68,10 @@
               <span class="hero-chip" id="hero-chip" hidden><span class="hero-chip-dot" id="hero-chip-dot"></span><span id="hero-chip-text"></span></span>
             </div>
             <div class="hero-mountain" id="hero-mountain" aria-hidden="true"></div>
+          </div>
+          <div class="route-actions" id="map-pages">
+            <button class="route-action" id="open-find"><span class="route-action-icon" data-icon="tabFind"></span>Find a hike</button>
+            <button class="route-action" id="open-trips"><span class="route-action-icon" data-icon="bookmark"></span>Your trips</button>
           </div>
           <div class="hero-trio" id="hero-trio"></div>
           <div class="facts" id="facts"></div>
@@ -105,15 +112,6 @@
         <div class="details"></div>
       </div></div>
     </section>
-
-    <nav class="tabs" aria-label="Map, find a trip, your trips">
-      <div class="tab-bar">
-        <button class="tab" id="tab-map" aria-current="page">Map</button>
-        <button class="tab" id="tab-find">Find</button>
-        <button class="tab" id="tab-trips">Trips</button>
-      </div>
-      <button class="thumb" id="locate" aria-label="Go to my location" data-icon="locate"></button>
-    </nav>
 
     <script type="module" src="/app/main.ts"></script>
   </body>

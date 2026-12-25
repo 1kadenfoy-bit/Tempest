@@ -1,7 +1,7 @@
 // The plain map (Kaden, Dec 24 2026: "add a map layer … like turning off the
 // weather layers"): the ground in its own colours with its trails and names, and
-// no weather over it. Its card is the pin's place and height, nothing more. The
-// ground's light still follows the app's one time.
+// no weather over it. Its card is the pin's place and height, with the
+// way to Find and Trips (Kaden, Dec 25 2026). The ground's light still follows the app's one time.
 import type { LayerSlots } from '../contract';
 
 export const map: LayerSlots = {
@@ -20,5 +20,5 @@ export const map: LayerSlots = {
   inView: () => null,
   footer: () => [],
   settings: [],
-  settingsNote: 'The map alone has no settings here. What is drawn on it is in Map options, in the Layers window.',
+  settingsNote: 'The map alone has no settings here. What is drawn on it is in Map options, beside the layer’s name.',
 };

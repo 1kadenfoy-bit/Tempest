@@ -6,7 +6,7 @@ const NOW = 1_800_000_000_000;
 const lost = (change: Partial<Lost> = {}): Lost => ({ hidden: false, saving: false, away: false, restored: true, emptyFor: 0, before: [], now: NOW, ...change });
 
 describe('loading again after the phone took the drawing away', () => {
-  it('does so at once on the Map tab', () => {
+  it('does so at once on the map', () => {
     expect(loadsAgain(lost())).toBe(true);
     expect(loadsAgain(lost({ restored: false }))).toBe(true);
   });

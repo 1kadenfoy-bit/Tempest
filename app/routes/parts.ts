@@ -1,4 +1,4 @@
-// The pieces the Find tab, the Trips tab and a trip's page are built from:
+// The pieces the Find page, the Trips page and a trip's page are built from:
 // buttons, choices, the picture card of a hike, a labelled field.
 import { el } from '../shell/dom';
 import { icons, type IconName } from '../shell/icons';

@@ -64,7 +64,7 @@ import { loadPrefs, savePrefs } from './shell/prefs';
 import { setupScrubber } from './shell/scrubber';
 import { setupSheet, type SheetState } from './shell/sheet';
 import { closePanel } from './shell/panel';
-import { setupTabs } from './shell/tabs';
+import { setupPages } from './shell/pages';
 import { setupViewport } from './shell/viewport';
 import { AVALANCHE_SOURCES, renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb } from './shell/top-bar';
 import { renderDetails, scheduleDetails } from './shell/details';
@@ -140,11 +140,11 @@ S.basemap = await loadBasemap(document.baseURI);
 // Saved areas: their base map files are read first, inside their boxes.
 await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
-// Routes is the Find and Trips tabs; Map is the ground alone, without weather.
+// Routes is the Find and Trips pages; Map is the ground alone, without weather.
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
 const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, radar, clouds, avalanche, airQuality, sun];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
-/** The layer a saved choice names: one of the Layers window's, as the app opens on the Map tab. */
+/** The layer a saved choice names: one of the Layers window's, as the app opens on the map. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard) ?? precipitation;
 showMapFor(savedLayer(S.prefs.layer));
 S.map = createMap();
@@ -391,7 +391,7 @@ function rememberPin(p: { lng: number; lat: number; name: string | null }) {
   savePrefs(S.prefs);
 }
 
-// The hikes and trips: the Find and Trips tabs, and a trip's page (app/routes).
+// The hikes and trips: the Find and Trips pages, and a trip's page (app/routes).
 const routesPart = setupRoutes({
   map: S.map, cursor: S.cursor, card: $('layer-card'), more: $('layer-card-more'),
   active: () => S.active === routesLayer,
@@ -405,7 +405,9 @@ const routesPart = setupRoutes({
   sheet: () => S.sheet?.get() ?? 'collapsed',
   onCardSize: () => fitPadding(),
   lookAt,
-  goTo: (tab) => tabs.go(tab),
+  goTo: (to) => pages.go(to),
+  // The map to see a trip on is one with weather: the last weather layer, not the plain map Find was opened from.
+  toWeather: () => { if (shownLayer.mapOnly) shownLayer = lastWeather; pages.go('map'); },
   // Which stops a trip's page marks, switched on the page itself; remembered with the layer's settings.
   points: () => S.prefs.layerSettings[routesLayer.id] ?? {},
   setPoints: (on) => { S.prefs.layerSettings[routesLayer.id] = { ...(S.prefs.layerSettings[routesLayer.id] ?? {}), ...on }; savePrefs(S.prefs); },
@@ -437,11 +439,12 @@ const routesPart = setupRoutes({
 app.routesRedraw = () => routesPart.dataCame();
 onTimeZoneChange(() => routesPart.redraw());
 
-/** The layer the Map tab shows, and where its map was when it was left. */
+/** The layer the map shows, the last one with weather, and where the map was when it was left. */
 let shownLayer: LayerSlots = S.active;
+let lastWeather: LayerSlots = S.active.mapOnly ? precipitation : S.active;
 let mapView: { center: [number, number]; zoom: number; bearing: number; pitch: number; pin: string } | null = null;
 const pinSpot = () => { const p = S.pin.get(); return p ? `${p.lng},${p.lat}` : ''; };
-const tabs = setupTabs((to, from) => {
+const pages = setupPages((to, from) => {
   closePanel();
   if (to === 'map') {
     if (from === 'map') { S.sheet?.set('collapsed'); return; }
@@ -472,7 +475,7 @@ setupMapControls();
 S.map.on('click', (e) => {
   // While an area is chosen for saving, a finger on the map traces it: no pin moves.
   if (document.body.dataset.saving === 'true') return;
-  // Find and Trips: a hike's pin, a trail, a drawn point. A trip's own pin far out on the Map tab too.
+  // Find and Trips: a hike's pin, a trail, a drawn point. A trip's own pin far out on the map too.
   if (routesPart.tapped(e.point, e.originalEvent.target)) return;
   // A tap on a weather station opens it; the pin stays.
   if (S.stations.hit(e.originalEvent.target)) return;
@@ -548,7 +551,8 @@ function setActive(l: LayerSlots) {
   showMapFor(l);
   holdWindAnimation();
   syncStreaks();
-  // The app opens on the last layer of the Map tab, never on a tab's page.
+  if (!l.mapOnly) lastWeather = l;
+  // The app opens on the last layer of the map, never on Find or Trips.
   if (!l.ownCard) { S.prefs.layer = l.id; savePrefs(S.prefs); }
   S.stations.setLayer(l.id);
   S.series = null;

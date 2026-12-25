@@ -1,5 +1,5 @@
-// The routes part of the app: the Find tab's hikes on the map, a trip's page,
-// the Trips tab, and drawing a route of one's own. Find lists every named hike
+// The routes part of the app: the Find page's hikes on the map, a trip's page,
+// the Trips page, and drawing a route of one's own. Find lists every named hike
 // near the middle of the map; a hike opens its page, where its heights are read
 // from the map's terrain and its day is worked out from the forecast over its
 // high point. A trip keeps its own day, start and pace; the app's one time
@@ -110,11 +110,11 @@ const DAYS_WAITING = 7;
 const AROUND = { x: 44, top: 46, bottom: 26 };
 /** Find opens no closer than this, so more than one valley's hikes are in view. */
 const FIND_ZOOM = 10.6;
-/** The Map tab shows a pin per trip from this zoom out. */
+/** The map shows a pin per trip from this zoom out. */
 const TRIPS_FROM = 9.5;
 
 export type Tab = 'find' | 'trips';
-/** What the routes part shows: a tab's page, a trip's page, the drawing card, or nothing on the Map tab. */
+/** What the routes part shows: Find or Trips, a trip's page, the drawing card, or nothing on the map. */
 export type Page = 'map' | Tab | 'trip' | 'draw';
 
 /** Looks at places from a direction: into the free part of the screen, leaning by this share of the zoom's own lean. */
@@ -125,9 +125,9 @@ export interface Routes {
   tapped(point: { x: number; y: number }, target: EventTarget | null): boolean;
   addLayers(before: string | undefined, theme: Theme): void;
   recolour(theme: Theme): void;
-  /** Opens a tab at its page; asked again while it is showing, back to its list. */
+  /** Opens Find or Trips; asked again while it is showing, back to its list. */
   open(tab: Tab): void;
-  /** The Map tab shows: the open trip's line stays under the weather. */
+  /** The map shows: the open trip's line stays under the weather. */
   leave(): void;
   /** Draw the page again (time zone, units). */
   redraw(): void;
@@ -139,15 +139,17 @@ interface Measured { up: number; hours: number }
 
 export function setupRoutes(opts: {
   map: MapLibreMap; cursor: TimeCursor; card: HTMLElement; more: HTMLElement;
-  /** On while Find or Trips is the tab shown. */
+  /** On while Find or Trips is shown. */
   active: () => boolean;
   /** The page changed: how the card stands on it. */
   onPage: (page: Page, sheet: SheetState | null) => void;
   sheet: () => SheetState;
   onCardSize: () => void;
   lookAt: LookAt;
-  /** Goes to a tab. */
+  /** Goes to the map, Find or Trips. */
   goTo: (tab: 'map' | Tab) => void;
+  /** To the map with its weather, under the open trip. */
+  toWeather: () => void;
   points: () => Record<string, string | boolean>; setPoints: (on: Record<string, boolean>) => void;
   /** Puts the app's pin on the trip's high point, where its forecast is read. */
   pinTo: (at: { lng: number; lat: number; name: string }) => void;
@@ -167,7 +169,7 @@ export function setupRoutes(opts: {
   const line = routeMap(map);
   const pins = hikePins(map);
   let mode: 'browse' | 'busy' | 'failed' | 'route' | 'draw' = 'browse';
-  /** The tab the page belongs to, and goes back to. */
+  /** The page a trip was opened from, and goes back to. */
   let home: Tab = 'find';
   /** What a route was made from, so its shape can be changed (Kaden, Dec 13): the way out, as picked or drawn. */
   interface Base { name: string; line: LngLat[]; places: Place[]; asDrawn: boolean; via: string; fromStart: boolean; /** The points it was drawn or edited with. */ stops?: Stops; edited?: boolean; /** The saved hike it came from. */ hike?: string }
@@ -176,7 +178,7 @@ export function setupRoutes(opts: {
   /** When the open trip is walked, and where the dot is on it (hours from the start; null for its high point). */
   let plan: TripPlan = { day: '', start: LEAVE, pace: 'moderate' };
   let dot: number | null = null;
-  /** The open trip stays on the Map tab until it is taken off there. */
+  /** The open trip stays on the map until it is taken off there. */
   let onMap = false;
   /** Where Find was before a hike was opened, to come back to. */
   let before: { center: [number, number]; zoom: number; bearing: number; pitch: number; sheet: SheetState } | null = null;
@@ -578,6 +580,7 @@ export function setupRoutes(opts: {
   function turn(sheet: SheetState | null = null) {
     const p = page();
     document.body.dataset.routes = mode;
+    document.getElementById('trip-back')!.setAttribute('aria-label', mode === 'browse' ? 'Back to the map' : 'Close the route');
     if (p === shownPage && !sheet) return;
     shownPage = p;
     document.body.dataset.page = p;
@@ -610,7 +613,7 @@ export function setupRoutes(opts: {
     document.body.dataset.route = '';
     chipOnMap();
   }
-  /** Back from a trip or a drawing to its tab, where it was left. */
+  /** Back from a trip or a drawing to its page, where it was left. */
   function back() {
     putAway();
     mode = 'browse';
@@ -626,7 +629,7 @@ export function setupRoutes(opts: {
 
   const pinOf = (h: HikeCard, activity: PinHike['icon'], badge: PinHike['badge'] = null): PinHike => ({ id: h.id, name: h.name, line: h.line, icon: activity, badge });
   const tripPins = () => [...savedOnes(book), ...doneOnes(book)].map((h) => pinOf(rowOf(h), h.activity === 'ski' ? 'ski' : 'hike', h.done ? 'done' : null));
-  /** The hikes' pins and lines for the page shown: the closest ones on Find, my trips on Trips and on the Map tab far out. */
+  /** The hikes' pins and lines for the page shown: the closest ones on Find, my trips on Trips and on the map far out. */
   function drawPins(found?: FindView) {
     const p = page();
     if (p === 'find' && found) pins.show(pins.apart(found.hikes, found.chosen, MEASURED).map((h) => pinOf(h, trails?.[h.id as number]?.camp ? 'tent' : 'hike', h.saved ? 'saved' : null)), found.chosen, true);
@@ -734,7 +737,7 @@ export function setupRoutes(opts: {
     pace: (p) => replan({ pace: p }),
     dot: (h, done) => { dot = h; followDot(done); },
     light: () => { opts.uv.read(); return route ? lightOf(route) : Promise.resolve(null); },
-    seeOnMap: () => { onMap = true; opts.goTo('map'); if (route) lookAtRoute(route); },
+    seeOnMap: () => { onMap = true; opts.toWeather(); if (route) lookAtRoute(route); },
     shape: (to) => reshape(to),
     reverse: () => reverse(),
     point: (kind) => {
@@ -1345,7 +1348,7 @@ export function setupRoutes(opts: {
   window.addEventListener('touchend', () => letGo(true));
 
   map.on('moveend', () => { if (typing()) return; if (finding()) redraw(); else drawPins(); });
-  document.getElementById('trip-back')!.addEventListener('click', () => back());
+  document.getElementById('trip-back')!.addEventListener('click', () => { if (mode === 'browse') opts.goTo('map'); else back(); });
 
   return {
     tapped(point, target) {
@@ -1364,7 +1367,7 @@ export function setupRoutes(opts: {
         if (draw.edit) tapEditing(point, [g.lng, g.lat]); else addPoint([g.lng, g.lat]);
         return true;
       }
-      // The pin stays at the trip or the place the Map tab was left at.
+      // The pin stays at the trip or the place the map was left at.
       if (page() === 'find' && trailUnder(map, point)) void pick([g.lng, g.lat]);
       return true;
     },
@@ -1373,7 +1376,7 @@ export function setupRoutes(opts: {
     open(to) {
       const kept = mode === 'route' && route && shownPage === 'map';
       line.names(true);
-      // Back from the Map tab, an open trip is where it was; asked for again, the tab is at its list.
+      // Back from the map, an open trip is where it was; asked for again, the page is at its list.
       if (kept && onMap && to === home) {
         const r = route!;
         onMap = false;
@@ -1395,7 +1398,7 @@ export function setupRoutes(opts: {
       redraw();
     },
     leave() {
-      // A drawing or a read in hand ends with its tab; an open trip goes on under the weather.
+      // A drawing or a read in hand ends with its page; an open trip goes on under the weather.
       if (mode === 'draw' || mode === 'busy' || mode === 'failed') { ++drawSeq; putAway(); mode = 'browse'; }
       onMap = route !== null;
       line.cursor(null);

@@ -7,7 +7,7 @@ the old wording moves to "Changed".
 
 ## Top bar
 
-1. (Nov 20, changed Dec 23 and 24) The **Notification Centre** is the round button **at the left of the layer pill**, always there on the Map tab: a bell, or a warning triangle with a count while weather alerts are in force at the pin. A dot says a notice of the app's own is unread.
+1. (Nov 20, changed Dec 23 and 24) The **Notification Centre** is the round button **at the left of the layer pill**, always there on the map: a bell, or a warning triangle with a count while weather alerts are in force at the pin. A dot says a notice of the app's own is unread.
 2. (Nov 20, changed Dec 23 and 24) The **layer pill** at the top names the layer it is on. Below the name: how old the data is, and when the next update should arrive. The run number is dropped. Layers we can refresh whenever show when the next refresh will happen. A tap opens the Layers window; a **sideways swipe** goes to the next layer or the one before. The colours of the layer are not in the pill: they are on the card (rule 79).
 3. (Nov 20, changed Dec 23 and 24) The **source button** is on the card beside the bar sizes, always shown, even with only one source. It lists the sources that can be used for the layer. On the pin's forecast it **names the source in use** ("HRDPS"), with Auto too.
 4. (Nov 20, widened Nov 21 and Dec 3) The source list **always has Auto** as its first choice, even for layers with one source today. Auto works three ways: (1) it picks the best model for each time (high resolution first, lower resolution once the high resolution ones stop predicting); (2) it picks the best model for the area being looked at, anywhere in the world (docs/tasks/globe.md); (3) it uses every source that has good data for the area, so two avalanche forecasts that cover different regions would both show.
@@ -18,7 +18,7 @@ the old wording moves to "Changed".
 
 ## Map buttons
 
-8. (Nov 20, changed Dec 23 and 24) **Search** is the round button **at the right of the layer pill** (and of Find's own pill). **Map options** is the round button **above the locate button**; it opens a panel with **On the map** (toggle tiles: Trails, huts and campsites; Peaks; Contour lines; Small roads; Ski resorts; Park boundaries; Regional boundaries; Municipal boundaries; Weather stations; Rain/snow line; Freezing line) and **Light, buildings and clouds** (rule 27). There is no 2D | 3D switch: the map is always in 3D (Maps rule 1). **Ground** (Terrain | Satellite) is there only on Find and Trips, where no weather covers the map (rule 26).
+8. (Nov 20, changed Dec 23, 24 and 25) **Search** is the round button **right below the locate button**, near the finger. **Map options** is the round button **at the right of the layer pill** (and of Find's own pill); it opens a panel with **On the map** (toggle tiles: Trails, huts and campsites; Peaks; Contour lines; Small roads; Ski resorts; Park boundaries; Regional boundaries; Municipal boundaries; Weather stations; Rain/snow line; Freezing line) and **Light, buildings and clouds** (rule 27). There is no 2D | 3D switch: the map is always in 3D (Maps rule 1). **Ground** (Terrain | Satellite) is there only where no weather covers the map (rule 26).
 8a. (Nov 20, changed Dec 23) A **Sync map day/night time** toggle: the map's sun and shadows follow the time scrubber. It works on Terrain and on Satellite. The panel remembers its choices. Nothing in the panel appears or disappears when a button is pressed.
 
 ## Pin
@@ -37,7 +37,7 @@ the old wording moves to "Changed".
 
 ## Layer menu
 
-14. (Nov 21, changed Dec 23 and 24) The **Layers window** lists the layers as tiles, each with its **icon in a disc of the layer's own colours and its name**, then the rows Map options and Settings. The first tile is **Map**: the map with no weather (Maps rule 53).
+14. (Nov 21, changed Dec 23 and 24) The **Layers window** lists the layers as tiles, each with its **icon in a disc of the layer's own colours and its name**, then the row Settings. The first tile is **Map**: the map with no weather (Maps rule 53), with the way to Find and Trips (rule 63).
 
 ## Opening and closing windows
 
@@ -69,13 +69,13 @@ the old wording moves to "Changed".
 28. (Nov 22) The settings window's buttons have **icons**.
 
 29. (Nov 22, changed Dec 23) In the map options, **3D buildings is a tile beside day/night sync and clouds**. The Terrain and Satellite tiles are the same compact size as the other tiles. Every panel has extra room at the bottom so the last row can always be scrolled into view. Every button has an icon beside its name (approved Nov 22): Terrain mountain, Satellite globe with orbit, Trails/huts/camps tent, Peaks flagged mountain, Contour lines rings, Small roads dashed road, Ski resorts gondola, Park boundaries pine in a dashed ring, Regional boundaries dashed region, Municipal boundaries city skyline, Weather stations mast with wind cups, Rain/snow line (snowflake above, drop below), Freezing line, Day/night sync half sun half moon, 3D buildings, Clouds.
-30. (Nov 22) The map layers panel opens the same way whatever state the weather card is in: anchored to the bottom, fully scrollable.
-31. (Nov 26) The map layers, locate and search buttons ride with the weather card while it is dragged (no waiting for release), and fade out as it nears full height.
+30. (Nov 22, changed Dec 25) The map options panel opens the same way whatever state the weather card is in: from its button at the top, like the Layers window, fully scrollable.
+31. (Nov 26, changed Dec 25) The locate and search buttons ride with the weather card while it is dragged (no waiting for release), and fade out as it nears full height.
 32. (Nov 26) Each weather layer's icon sits in a circle filled with that layer's own colours (from the token ramps; radar uses precipitation's). Avalanche and air quality stay neutral until Kaden picks colours.
 
 ## The world (Dec 3)
 
-33. (Dec 12, changed Dec 23) **Routes** is not in the layer list any more: it is the **Find** and **Trips** tabs (rule 63), the map in its own colours with its trails and no weather.
+33. (Dec 12, changed Dec 23) **Routes** is not in the layer list any more: it is **Find** and **Trips** (rule 63), the map in its own colours with its trails and no weather.
 34. (Dec 3) Layer tiles are **never greyed out**. A layer with no data where you are looking shows the plain map there (for now).
 35. (Dec 3) Times are shown in the **local time of the place** (the pin's) by default. A setting in app settings ("Time": Place's time or UTC, Dec 5) shows every time in UTC, named "UTC". (Dec 4) When that clock differs from the phone's, the time carries the zone's short name ("Wed 9 AM CET"). Safety bulletins keep their issue times as issued, in the issuer's own zone.
 
@@ -121,8 +121,8 @@ From Kaden's comments on the Round 6 to Round 9 boards (canvas, Dec 15 2026), bu
 
 From the always-3D mockup (Design canvas, Dec 23 2026) and Kaden's answers the same evening: "I want to make the current app have the same scheme", "make the map like the mock up", "You can change that around however you want". How it all works, with diagrams, is in the plan he asked for (the Claude Doc "How the new Tempest works").
 
-63. (Dec 23, changed Dec 24) **Three tabs : Map, Find, Trips**, with Search and Locate beside them, in one row right above the card. The place, the time and an open trip are shared by all three.
-64. (Dec 23, changed Dec 24) **Everything floats**: the layer pill, the round buttons and the tabs are rounded shapes over the map, 12 px from the edges. The **card stands at the very bottom**, the full width of the screen, with rounded top corners. Light or dark **follows the phone** until one is chosen in Settings.
+63. (Dec 23, changed Dec 24 and 25) **No bar for Map, Find and Trips.** The **Map layer** in the Layers window does those jobs: its card has the pin's place and two buttons, **Find a hike** and **Your trips**. Each has a back button at the top left that returns to the map; "See it on the map" on a trip shows it under the last weather layer. The place, the time and an open trip are shared by all three. (Kaden: "I want to get rid of the 3 selector map/find/trip. It's in the way and feels out of place. Make the map layer in the weather layer do those jobs")
+64. (Dec 23, changed Dec 24) **Everything floats**: the layer pill and the round buttons are rounded shapes over the map, 12 px from the edges. The **card stands at the very bottom**, the full width of the screen, with rounded top corners. Light or dark **follows the phone** until one is chosen in Settings.
 65. (Dec 23) **The graphs stay as they were, a bit nicer**: the same bars and the same facts, cleaner. ("The graphs of the current app are pretty good just need to be made a bit nicer.")
 66. (Dec 23) **Find** shows the hikes closest to the middle of the map as orange lines with a pin each, and the one picked as a card with a 3D picture of its mountain. The filters are in a window of their own. A list and map button switches between the cards and the map. A tap on any trail picks it, and a route can be drawn by hand.
 67. (Dec 23, changed Dec 24) **A hike opens a trip page**: the days side by side, **Your day** (the walk drawn as a mountain over the clock, coloured by the layer chosen in a drop-down menu, with the freezing level as a dashed line that says so; **Sun** is one of the layers: full sun, partial shade and full shade where you are at that hour, and the UV index), the time you leave, **Check first**, the stops with their arrival times, the route itself, then saving, marking as done and How it's calculated. A saved trip keeps its day and its start.
@@ -141,7 +141,7 @@ From the always-3D mockup (Design canvas, Dec 23 2026) and Kaden's answers the s
 
 Kaden: "comments could apply to multiple parts so make sure when you read the comment you determine every element it applies to."
 
-71. (Dec 24) **As few buttons on the map as possible.** No height slider and no button for the whole region. The ones that stay on the main page: notifications, layers and search along the top, map options and locate at the lower right.
+71. (Dec 24) **As few buttons on the map as possible.** No height slider and no button for the whole region. The ones that stay on the main page: notifications, layers and map options along the top, locate and search at the lower right.
 72. (Dec 24) **No "Dry", "None" or "Nothing seen" written over a graph**: a time with nothing has a small bar at zero.
 73. (Dec 24) **Wind arrows have an outline** wherever they are drawn over bars, so they can be read on white.
 74. (Dec 24) **The cloud height graph only slides** as the time moves; its shape and scale stay the same.
@@ -157,6 +157,8 @@ Kaden: "comments could apply to multiple parts so make sure when you read the co
 
 ## Changed
 
+- Rule 8 began: "**Search** is the round button **at the right of the layer pill** (and of Find's own pill). **Map options** is the round button **above the locate button**" until Dec 25, 2026 (Kaden: "move the map layers (like overlays for the map) beside the weather layer right. Move the search down closer to the finger below to locate button").
+- Rule 63 was: "(Dec 23, changed Dec 24) **Three tabs : Map, Find, Trips**, with Search and Locate beside them, in one row right above the card. The place, the time and an open trip are shared by all three." until Dec 25, 2026.
 - The Sun card showed sun, partial shade and full shade as a strip with their times, under the UV, for some hours until the evening of Dec 24, 2026 (rule 77).
 - The sky picture on the Sun card showed one day from 6 AM to midnight, until Dec 24, 2026; it now slides with the time, 12 hours each way (rule 82).
 - Rule 1 was: "(Nov 20, changed Dec 23 and 24) The warning icon is the **Notification Centre**. A warning in force stands on the map itself, under the layer pill, **in words**: a warning icon, what is warned of and how many more ("Snowfall warning +1"). A bell is there while a notice is unread. **Alerts and notices** is also a row in Settings, not in the Layers window." for part of Dec 24, 2026 (Kaden: "Move the notification icon back to the left of the layer selection").
