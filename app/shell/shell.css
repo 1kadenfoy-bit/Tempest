@@ -187,6 +187,16 @@ body[data-page='trip'][data-page-top='name'] .trip-title { display: block; flex:
   background: var(--surface); box-shadow: var(--shadow-float);
   display: flex; align-items: center; justify-content: center;
 }
+/* A layer's own switch over the map, upright on top of the round buttons, each choice's word turned to read upwards. */
+.map-switch.segmented {
+  pointer-events: auto; display: flex; flex-direction: column-reverse; width: 44px; margin-right: calc((var(--row-h) - 44px) / 2);
+  padding: 4px; gap: 2px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-float);
+}
+.map-switch.segmented[hidden] { display: none; }
+.map-switch.segmented button { position: relative; width: 36px; height: 74px; border-radius: 18px; writing-mode: vertical-rl; transform: rotate(180deg); }
+.map-switch.segmented button::after { content: ''; position: absolute; inset: -1px -4px; }
+.map-switch.segmented button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+body[data-sheet='up'] .map-switch.segmented { pointer-events: none; }
 #clouds-through[aria-pressed='true'], #ates-toggle[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
 .thumb[data-busy='true'] svg { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
@@ -921,6 +931,9 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .sum-op { flex: 0 0 auto; height: 36px; display: flex; align-items: center; font: 600 14px var(--font-body); color: var(--ink-3); }
 .card-sum .card-head, .card-clouds .card-head { align-items: center; }
 /* The feels-like model picker (Kaden, Dec 20 2026): the model button's look. */
+.sum-start .sum-cell { flex: 0 0 104px; }
+.sum-all { height: 36px; display: flex; align-items: center; margin-left: 6px; font: var(--type-caption); color: var(--ink-2); }
+.sum-many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; margin-top: 12px; }
 .sum-picker {
   position: relative; flex: 0 0 auto; height: 36px; padding: 0 9px 0 13px; gap: 4px; border-radius: 18px; background: var(--fill-control);
   display: flex; align-items: center; font: 600 14px var(--font-body); color: var(--ink);

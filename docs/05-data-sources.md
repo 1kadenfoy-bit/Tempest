@@ -430,6 +430,17 @@ Checked Nov 18, 2026 (used by the Air quality layer: `adapters/eccc-geomet/raqdp
 - **Checked against airports** (METARs, 24 stations, 8 times, Dec 21 and 22, HRDPS): a ceiling below 3,700 m, yes or no, right 112 of 140 times (HRDPS's own total cover: 81); base off by about 550 to 800 m. Tops and thickness are not checked. The 70 % threshold was tuned on the same days.
 - Not in saved areas: offline, the layer says it needs a connection.
 
+### Snow layer (Dec 25, 2026)
+
+- **The snow lying now** (`adapters/eccc-geomet/caldas.ts`): ECCC's analysis of the snow on the ground, `CaLDAS-NSRPS_2.5km_SnowDepth` on GeoMet, metres on 2.5 km squares over Canada and the northern US, a new one every 3 hours, out about 6 hours later. GeoMet keeps the newest hour only for this layer; another hour is refused with a small XML text and HTTP 200. WCS GeoTIFF, CORS `*`, no key, Open Government Licence – Canada. Outside it, the forecast's own `snow_depth`.
+- **To the real height** (`core/snow/ground-depth.ts`): the change of depth with height in the squares within about 14 km, then the stations within about 60 km and 800 m of height. Stations read more than 6 hours from the analysis are left out, and BC's fire weather stations always (their snow sensors proved unreliable). Each of 102 BC stations over 900 m left out in turn, Dec 25, 12 UTC: the plain analysis missed by 17 cm (median; mean 27), at the real height 15 (21), with stations 11 (19). Of 51 lower stations: 7.5, then 6.6. ECCC may use some of these stations itself.
+- **Hour by hour** (`core/snow/terms.ts`, `core/snow/budget.ts`): published formulas, named in `layers/snow/method.ts`. Tried against BC's Automated Snow Weather Stations' current season (`https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data/`, `SD.csv`, `SW.csv`, `TA.csv`, `PC.csv`; hourly, no CORS header, so for checking only): 1,743 days at 68 stations, run on the temperature and precipitation the stations measured.
+  - Anderson's settling, meant for thin layers, took 8 to 18% a day off a whole old pack; the stations lose about 1.6% a day in dry cold, whatever the density. That measured rate is used for old snow, and Anderson's for new snow. Snow in rain settles 7 times faster, tuned on the same days.
+  - Then half of all days came within 1.7 cm of the measured change; 5 to 15 mm of water falling as cold snow: 2.1 cm (6 to 7 cm fell on average); 15 mm and more: 4.4 cm (15 to 18). **Weak: days of rain** (37 of them): the stations lost 9 cm on average, the sum nearly none.
+  - This checks the sum, not the forecast it runs on. Sunshine and humidity were assumed, and wind was left out: how it moves snow is an estimate of ours and unchecked.
+- **The weather for the map** (`app/snow/map-snow.ts`): one point-service request for the places around the view, 24 variables, past two days included, from the maker's blend of its own models (`gem_seamless`, `gfs_seamless`, `icon_seamless`). About 9 to 20 places a view, so it counts against the free daily limit more than most layers. Where the service does not answer, the pin's own weather stands for the map around it. The free limit was used up on Dec 25 when this was built, so the request itself is only tested on made-up answers.
+- Not in saved areas: offline, the layer says it needs a connection.
+
 ### Sun and UV (Dec 12, 2026)
 
 Checked Dec 12, 2026 against the point service at North Vancouver and each model's `latest.json` in the map files.

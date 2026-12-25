@@ -155,6 +155,7 @@ Kaden: "comments could apply to multiple parts so make sure when you read the co
 82. (Dec 24) **A sideways finger moves time on every chart along time, on every layer** except Avalanche. Time moves as far as the finger does, and stops where the layer's data stops. (Kaden, of the cloud graphs: "it like jumps really far! … It goes past the models data")
 83. (Dec 24) **The Corrected UV stays on the Sun card in the dark**, at zero, so the card keeps its height through the day. (Kaden: "as you scan through the day the card gets short then longer")
 84. (Dec 25) **A weather alert says what it is**: under its name, the Notification Centre shows Environment Canada's full message, word for word, and its link opens Environment Canada's page for the pin. (Kaden: "the app should explain what the warning is anyway")
+85. (Dec 25) **The Snow layer's map switches between Depth and Change with a vertical switch on the map** ("Move the toggle to this location. And rotate it so it's vertical"). It stands at the right edge, on top of the locate button: the exact spot Kaden pointed at could not be read, so the place is our guess until told otherwise.
 
 ## Changed
 

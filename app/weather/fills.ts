@@ -768,6 +768,7 @@ async function updateFillsUntimed(moving = false) {
   stopReadingAhead();
   S.air.update(S.active.id === airQuality.id, S.cursor.time ?? null, moving);
   S.sun.update(S.active === sun, S.cursor.time ?? null, moving);
+  S.snow.update(S.active.id === 'snow', S.cursor.time ?? null, moving);
   S.clouds.update(S.active.id === 'clouds' || features.get('clouds'), S.active.id === 'clouds', S.cursor.time ?? null, moving);
   // Before the radar's way out below, so its colours and reports leave the map for the radar too.
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());
@@ -788,7 +789,7 @@ async function updateFillsUntimed(moving = false) {
   }
   hideRadar();
   // Avalanche: issued bulletins, not model grids; the weather fills step aside. The Map layer: no weather at all.
-  if (S.active.ownData || S.active.mapOnly) {
+  if (S.active.ownData || S.active.ownFill || S.active.mapOnly) {
     // Weather still on its way for the layer left behind is dropped.
     ++fillSeq;
     setDrawn(null);

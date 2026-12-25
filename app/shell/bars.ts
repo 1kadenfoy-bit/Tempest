@@ -20,6 +20,10 @@ const GAP = 7;
 const STRIP = 7;
 /** A bar is never thinner than this, so a steady value still shows. */
 const THINNEST = 8;
+/** Bars that stand at their own value keep their place: a hardly changed one is a thin line. */
+const THINNEST_FLOATING = 4;
+/** The room the names of value lines take at the left edge (px). */
+const LEVEL_NAMES = 44;
 /** The height of a bar with nothing in it: the value is there, and it is zero. */
 export const ZERO = 3;
 
@@ -75,6 +79,11 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
     ctx.restore();
   }
 
+  for (const l of b.levels ?? []) {
+    ctx.fillStyle = css('--stroke');
+    ctx.fillRect(0, Math.round(y(l.at)), w, 1);
+  }
+
   b.bins.forEach((bin, k) => {
     const x0 = x(bin.start), x1 = x(bin.end);
     const slot = x1 - x0;
@@ -115,9 +124,10 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
     if (zero) drawZero(ctx, bx, bottom, bw);
     if (!empty) {
       let y0 = y(bin.lo), y1 = y(bin.hi);
-      if (y0 - y1 < THINNEST) {
-        const m = Math.min(bottom - THINNEST / 2, (y0 + y1) / 2);
-        y0 = m + THINNEST / 2; y1 = m - THINNEST / 2;
+      const thin = b.levels ? THINNEST_FLOATING : THINNEST;
+      if (y0 - y1 < thin) {
+        const m = Math.min(bottom - thin / 2, (y0 + y1) / 2);
+        y0 = m + thin / 2; y1 = m - thin / 2;
       }
       barTop = y1;
       ctx.beginPath();
@@ -160,7 +170,8 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
         ctx.fill();
       }
     }
-    if (bin.label) {
+    // The lines' names stand at the left edge: no number under them.
+    if (bin.label && !(b.levels && bx + bw / 2 < LEVEL_NAMES)) {
       ctx.font = canvasFont(current ? 700 : 600, current ? 14 : 12);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
@@ -180,6 +191,18 @@ export function drawBars(ctx: CanvasRenderingContext2D, w: number, h: number, b:
     if (a !== undefined && Number.isFinite(a)) drawArrow(ctx, bx + bw / 2, 7, a, current ? ink : ink3, 5, css('--card'));
     ctx.globalAlpha = 1;
   });
+
+  ctx.font = canvasFont(600, 12);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  for (const l of b.levels ?? []) {
+    const ly = Math.max(8, y(l.at));
+    ctx.strokeStyle = css('--card'); ctx.lineWidth = 4;
+    ctx.strokeText(l.text, 10, ly);
+    ctx.fillStyle = css('--ink-2');
+    ctx.fillText(l.text, 10, ly);
+  }
 }
 
 /** What the colours of stacked bars, and of the strip under them, mean. */

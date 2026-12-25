@@ -69,6 +69,9 @@ export function setupPeaks(map: MapLibreMap, opts: PeakOptions) {
     const area = free();
     const own = document.querySelector('.pin-readout')?.getBoundingClientRect();
     const taken: Box[] = own?.width ? [{ x0: own.left, y0: own.top, x1: own.right, y1: own.bottom + 26 }] : [];
+    // The Depth | Change switch stands well above the other buttons, where a tag would run under it.
+    const pill = document.getElementById('map-switch')?.getBoundingClientRect();
+    if (pill?.width) taken.push({ x0: pill.left, y0: pill.top, x1: pill.right, y1: pill.bottom });
     pen.font = canvasFont(500, NAME_TEXT, 'body');
     for (const n of opts.keepClear()) {
       const at = map.project([n.lng, n.lat]), long = pen.measureText(n.name).width;

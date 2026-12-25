@@ -43,6 +43,44 @@ export interface SnowDepths {
   depths: Float32Array;
   /** The model or models it came from. */
   model: string;
+  /** The hour the depths stand for. */
+  at: Date;
+}
+
+/** Depths at a time, and what they change by between two others, all from one model's run; NaN where it does not reach. */
+export interface SnowSpan { depths: Float32Array; change: Float32Array; /** False where the run does not reach back to the first time: no change is known. */ whole: boolean }
+
+/** Single hours read for the wide map, kept in memory. */
+const steps = new Map<string, Promise<Float32Array>>();
+
+/** A model's own snow over a grid at a time and its change from one time to another: HRDPS within its two days, else GFS. Null with neither. */
+export async function snowSpan(t: Date, from: Date, to: Date, req: GridRequest): Promise<SnowSpan | null> {
+  const [near, far] = await Promise.all([nearRun(), farRun()]);
+  const at = (r: RunMetadata, x: Date): Date => {
+    const first = r.validTimes[0]!, last = r.validTimes.at(-1)!;
+    return x <= first ? first : x >= last ? last : uv.stepFor(r, x) ?? last;
+  };
+  for (const r of [near, far]) {
+    if (!r?.validTimes.length) continue;
+    const last = r.validTimes.at(-1)!;
+    if (r === near && far && (t > last || to > last)) continue;
+    const read = (x: Date) => {
+      const step = at(r, x), key = `${r === near ? 'near' : 'far'}|${r.referenceTime.toISOString()}|${step.toISOString()}|${req.key}`;
+      let had = steps.get(key);
+      if (!had) {
+        steps.set(key, had = uv.fetchSnowField(r, step, req).then((f) => Float32Array.from(f.values.snow_depth ?? [])));
+        had.catch(() => steps.delete(key));
+        if (steps.size > KEPT) steps.delete(steps.keys().next().value!);
+      }
+      return had;
+    };
+    try {
+      const [depths, a, b] = await Promise.all([read(t), read(from), read(to)]);
+      if (!depths.length || !depths.some(Number.isFinite)) continue;
+      return { depths, change: b.map((v, i) => v - a[i]!), whole: from >= r.validTimes[0]! };
+    } catch (err) { console.warn('no snow for the wide map', err); }
+  }
+  return null;
 }
 
 const kept = new Map<string, Promise<SnowDepths | null>>();
@@ -73,10 +111,11 @@ async function read(t: Date, req: GridRequest): Promise<SnowDepths | null> {
   const [near, far] = await Promise.all([nearRun(), farRun()]);
   let depths: Float32Array | null = null;
   let model = '';
+  let at = t;
   const nearStep = near ? noonStep(near, t) : null;
   if (near && nearStep) {
     const f = await uv.fetchSnowField(near, nearStep, req).catch(() => null);
-    if (f?.values.snow_depth) { depths = Float32Array.from(f.values.snow_depth); model = 'HRDPS'; }
+    if (f?.values.snow_depth) { depths = Float32Array.from(f.values.snow_depth); model = 'HRDPS'; at = nearStep; }
   }
   const gaps = !depths || depths.some((d) => !Number.isFinite(d));
   const farStep = far ? noonStep(far, t) : null;
@@ -84,11 +123,11 @@ async function read(t: Date, req: GridRequest): Promise<SnowDepths | null> {
     const f = await uv.fetchSnowField(far, farStep, req).catch(() => null);
     const g = f?.values.snow_depth;
     if (g) {
-      if (!depths) { depths = Float32Array.from(g); model = 'GFS'; }
+      if (!depths) { depths = Float32Array.from(g); model = 'GFS'; at = farStep; }
       else { for (let i = 0; i < depths.length; i++) if (!Number.isFinite(depths[i]!)) depths[i] = g[i]!; model = 'HRDPS and GFS'; }
     }
   }
-  return depths ? { depths, model } : null;
+  return depths ? { depths, model, at } : null;
 }
 
 /** Places read each way for the average of a square of ground. */

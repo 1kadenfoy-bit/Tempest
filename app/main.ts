@@ -66,7 +66,7 @@ import { setupSheet, type SheetState } from './shell/sheet';
 import { closePanel } from './shell/panel';
 import { setupPages } from './shell/pages';
 import { setupViewport } from './shell/viewport';
-import { AVALANCHE_SOURCES, renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb } from './shell/top-bar';
+import { AVALANCHE_SOURCES, renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb, syncMapSwitch } from './shell/top-bar';
 import { renderDetails, scheduleDetails } from './shell/details';
 import { mapTheme, mapThemeChanged } from './map/map-theme';
 import { startAppSettings } from './settings/app-settings';
@@ -78,6 +78,10 @@ import { setupAvalanche } from './avalanche/avalanche';
 import { setupAir } from './air/air';
 import { setupSun } from './sun/sun';
 import { sunState, uvAtHeight } from '../core/sun/state';
+import { setupSnow } from './snow/snow';
+import { snowWeather } from './snow/around';
+import { groundNear } from './map/elevation';
+import { snow } from '../layers/snow';
 import { setupClouds } from './clouds/clouds';
 import { clouds } from '../layers/clouds';
 import { isSide } from '../core/clouds/slice';
@@ -143,7 +147,7 @@ await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
 // Routes is the Find and Trips pages; Map is the ground alone, without weather.
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
-const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, radar, clouds, avalanche, airQuality, sun];
+const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, snow, temperature, wind, radar, clouds, avalanche, airQuality, sun];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names: one of the Layers window's, as the app opens on the map. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard) ?? precipitation;
@@ -195,6 +199,22 @@ S.sun = setupSun(S.map, {
   settings: () => settingsFor(sun),
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   onData: () => { if (S.active === sun) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } refreshSummary(); },
+});
+
+// The Snow layer: the snow lying now, the map's colours and what the pin needs (online only).
+let snowSaid = '';
+S.snow = setupSnow(S.map, {
+  settings: () => settingsFor(snow),
+  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: pinHeight() } : null; },
+  pinData,
+  barHours: () => S.scrubber.binHours,
+  weather: snowWeather,
+  ground: (lon, lat) => groundNear(lon, lat, MODEL_SPECS[(S.pinTimeline.segments[0]?.model ?? 'hrdps') as ModelId].gridKm),
+  waiting: (text) => {
+    if (text) { snowSaid = text; S.scrubber.setStatus(text); } else if (snowSaid && S.scrubber.status === snowSaid) S.scrubber.setStatus('');
+  },
+  onData: () => { if (S.active === snow) { renderReadout(); S.scrubber.refresh(); } },
+  onDrawn: () => peaks.weather(),
 });
 
 // The forecast's clouds: their own layer, and the map panel's switch over any other (Kaden, Dec 22 2026). Online only.
@@ -277,6 +297,7 @@ function renderReadout() {
   S.air.setCursor(S.cursor.time ?? null);
   S.sun.setCursor(S.cursor.time ?? null);
   S.clouds.setCursor(S.cursor.time ?? null);
+  if (S.active === snow) S.snow.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
   // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
@@ -369,6 +390,7 @@ const renderPlace = (p: PinState) => {
     pastMoved();
     S.air.pinMoved();
     S.sun.pinMoved();
+    S.snow.pinMoved();
     S.clouds.pinMoved();
     // The avalanche band at the pin depends on which way its slope faces.
     void facingAt(p.lng, p.lat).then((f) => { setPinFacing(p.lng, p.lat, f); renderReadout(); scheduleDetails(); });
@@ -382,7 +404,7 @@ S.pin = createPin(S.map, renderPlace);
 
 // The peaks in view, each with its own value.
 const peaks = setupPeaks(S.map, {
-  value: (p) => { const w = S.active.tag && weatherAt(p.lng, p.lat, p.height); return w ? S.active.tag!(w, settingsFor(S.active)) : null; },
+  value: (p) => { const w = S.active.tag && (S.active === snow ? S.snow.at(p.lng, p.lat, p.height) : weatherAt(p.lng, p.lat, p.height)); return w ? S.active.tag!(w, settingsFor(S.active)) : null; },
   pin: () => S.pin.get(),
   keepClear: () => ski.names(),
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
@@ -538,6 +560,8 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (layer.id === 'avalanche') { syncAtesThumb(); renderLegend(); }
   if (layer.id === airQuality.id) { S.air.changed(); renderLegend(); }
   if (layer === sun) S.sun.changed();
+  if (layer === snow) { S.snow.changed(); renderLegend(); }
+  if (key === layer.mapSwitch) syncMapSwitch();
   if (layer === clouds) { syncCloudsThumb(); S.clouds.sideChanged(); }
   if (key === 'feels') void loadPinSky();
 }
@@ -638,6 +662,7 @@ S.map.on('load', () => {
   S.avy.addLayers(underShading, firstLabel);
   S.air.addLayers(underShading, firstLabel);
   S.sun.addLayers(underShading);
+  S.snow.addLayers(underShading);
   // Ski resorts (Map panel): the snow under the weather, the runs and lifts over it.
   ski.addLayers(precipLayer.id, firstLabel);
   // The picked route: its line under the labels, its numbered points on top (Routes layer).
