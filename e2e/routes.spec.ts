@@ -416,19 +416,20 @@ test('the pencil on a picked route: shorten it, move a point, undo, and keep or 
 
 // Kaden, Dec 22 2026: with no route picked, the charts run peak ← pin → base.
 test.describe('no route picked', () => {
-  // Mt Seymour area, where the recorded weather holds the pin's forecast.
-  // On a narrower phone: the card is wider since Dec 23 2026 (Kaden: the always-3D mockup's scheme), and
-  // at 390 px this route now fits on it whole, with nothing to scroll.
-  test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 }, viewport: { width: 350, height: 844 } });
+  // In the valley under Frosty Mountain (Manning Park), where the recorded weather holds the pin's forecast, on a very
+  // narrow phone: the line is just wider than the card. Until Dec 26 2026 it was a pin on Mount Seymour, 350 px wide;
+  // there the peak is now the one right over the pin (Kaden: "it often just finds a higher peak to go to"), and the
+  // line fits on the card whole, with nothing to scroll.
+  test.use({ geolocation: { latitude: 49.0615, longitude: -120.7983 }, viewport: { width: 280, height: 844 } });
 
-  test('along the route: opens on the pin, the peak one way and the valley the other', async ({ page }) => {
+  test('along the route: opens on the pin in the valley, with the peak the other way', async ({ page }) => {
     await page.goto('/?insets=47,34');
     await pickLayer(page, 'Temperature');
     await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: upTo(360_000) });
     await page.click('#sheet-handle');
     const card = page.locator('.along-route');
     // In words since Dec 24 2026 (Kaden: the route's graphs are drawn like the clouds' view, which names its ends).
-    await expect(card.locator('.along-sub')).toContainText('Nearest peak, pin, valley');
+    await expect(card.locator('.along-sub')).toContainText('Nearest peak, pin in the valley');
     // The card is drawn again as answers come in, so the scroll may need another go.
     await expect(() => card.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass();
     const scroller = card.locator('.along-scroll');

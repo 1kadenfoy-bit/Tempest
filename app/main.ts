@@ -287,7 +287,7 @@ function renderReadout() {
   // The time dragged back before today: the past bulletins, as issued.
   if (S.active.id === 'avalanche' && S.cursor.time && S.cursor.time.getTime() < dayStart(new Date()).getTime()) S.avy?.history();
   setSummaryCursor(S.cursor.time ?? null);
-  // The route the "Along the route" charts read when none is picked: nearest peak ← pin → valley floor.
+  // The route the "Along the route" charts read when none is picked: peak ← pin → valley floor.
   const pinNow = S.pin?.get();
   drawMadeUpLine();
   void updateFallbackRoute(pinNow ? { lng: pinNow.lng, lat: pinNow.lat, elevation: pinNow.elevation } : null, S.cursor.time ?? new Date(), () => { drawMadeUpLine(); scheduleDetails(); });

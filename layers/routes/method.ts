@@ -116,10 +116,10 @@ export const method: readonly MethodPart[] = [
     title: 'No trip open',
     equations: [R`\text{nearest peak} \leftarrow \text{pin} \to \text{valley floor}`],
     terms: [
-      { symbol: R`\text{peak}`, meaning: 'The nearest named peak within 15 km, at least 150 m higher than the pin and 400 m away' },
-      { symbol: R`\text{valley floor}`, meaning: 'The lowest ground within 3 km of the pin' },
+      { symbol: R`\text{peak}`, meaning: 'Straight on uphill from the pin, the first top with a dip of at least 25 m before higher ground (15 m for a named peak), 100 m or more over the lowest ground within 1.5 km, and a climb of at least 5 % for the way there' },
+      { symbol: R`\text{valley floor}`, meaning: 'Where water from the pin runs down to: the first spot that drains 3 km² or more, at most 3 km away' },
     ],
-    note: 'Every layer’s Along the route chart reads this route until a trip is on the map. Distances and arrival times count from the pin, up to the peak one way and down to the valley the other.',
+    note: 'Every layer’s Along the route chart reads this route until a trip is on the map. Distances and arrival times count from the pin, up to the peak one way and down to the valley the other. A pin on the peak or in the valley is that end itself.',
   },
 ];
 
