@@ -297,6 +297,7 @@ export const airQuality: LayerSlots = {
   methodSources: sources,
   id,
   ownData: true,
+  ownHours: true,
   title,
   swatches: [airGradient()],
   pinNeeds: [],

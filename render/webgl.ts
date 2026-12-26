@@ -101,6 +101,16 @@ export function floatTexture(g: WebGL2RenderingContext, tex: WebGLTexture | null
   return t;
 }
 
+/** Upload one byte a texel (0 to 1 in the shader), blended between texels, into a texture, made when `tex` is null. */
+export function byteTexture(g: WebGL2RenderingContext, tex: WebGLTexture | null, width: number, height: number, data: Uint8Array): WebGLTexture {
+  const t = tex ?? g.createTexture()!;
+  g.bindTexture(g.TEXTURE_2D, t);
+  g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+  g.texImage2D(g.TEXTURE_2D, 0, g.R8, width, height, 0, g.RED, g.UNSIGNED_BYTE, data);
+  clampToEdge(g, g.LINEAR);
+  return t;
+}
+
 /** Upload colour lookup strips (rows of the same length, alpha 0..1), one texture row each, made when `tex` is null. */
 export function stripTexture(g: WebGL2RenderingContext, tex: WebGLTexture | null, rows: readonly RGBA[][]): WebGLTexture {
   const w = rows[0]!.length;

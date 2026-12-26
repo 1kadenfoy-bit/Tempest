@@ -1,0 +1,330 @@
+// The Tides layer's wiring: the stations that come with the app, the sea's
+// forecast, the river gauges and the currents, for the pin and for the map. It
+// hands what it holds to the layer through core/tide/state; the layer never
+// sees a provider. The heights work without signal, from the stations alone.
+import type { Map as MapLibreMap } from 'maplibre-gl';
+import { fetchStations } from '../../adapters/tide-stations/stations';
+import { gridRequests, type BBox, type GridRequest } from '../../core/geo/grid-request';
+import { heightsAt, planMap, type Plan } from '../../core/tide/map';
+import { SECHELT_STATION, showsRivers } from '../../core/tide/places';
+import { at, type Series } from '../../core/tide/series';
+import { setTideState, tideState } from '../../core/tide/state';
+import { stationNamed, stationTide, type TideStation, type TideStations } from '../../core/tide/stations';
+import { middleOf, waterAt } from '../../core/tide/water';
+import { stationTag, tideDrawField, tideRenderStyle } from '../../layers/tide';
+import { TypedRateLayer } from '../../render/grid-gl/typed-rate-layer';
+import { mercX, mercY } from '../../core/geo/mercator';
+import type { MercatorWind } from '../map/wind-field';
+import { ageText, runAgeHours } from '../../core/time/run-age';
+import { formatMinutesAgo } from '../../core/units/format';
+import { onScreen } from '../map/on-screen';
+import { savedOnlyActive } from '../data/connection';
+import { setupMarks } from './marks';
+import { fewAtATime } from './kept';
+import { loadRivers, riverFailure, type Rivers } from './rivers';
+import * as sea from './sea';
+import { waterShape } from './water-shape';
+
+export interface TideOptions {
+  settings(): Record<string, string | boolean>;
+  pin(): { lat: number; lon: number; elevation: number | null } | null;
+  /** New values at the pin: the readout, chart and details redraw. */
+  onData(): void;
+  /** The hours the time line has changed. */
+  onSteps(): void;
+  /** The water's run over the view for the moving streaks, or null for none. */
+  onFlow(w: MercatorWind | null): void;
+  /** A station's tag was tapped. */
+  pick(p: { lng: number; lat: number; name: string }): void;
+}
+
+const H = 3_600_000, DAY = 24 * H;
+/** How far back and ahead the time line goes. */
+const BACK = 24 * H, AHEAD = 10 * DAY;
+/** Below this zoom the forecast's sea is drawn as it is: a station is a point there. */
+const STATIONS_FROM = 5;
+/** Squares across the finest map grid. */
+const SQUARES = 220;
+/** Hours read ahead once the map rests, so that Play and the time line follow at once. */
+const READ_AHEAD = 24;
+const SETTLE_MS = 250;
+/** How long the card waits for the weather's part before it shows the tide alone. */
+const WAIT_MS = 6_000;
+/** The pin's part is asked for again after this long; what is still fresh comes from memory. */
+const PIN_AGAIN_MS = 60_000;
+/** Margin of the water's shape round the screen, as a share of it. */
+const MARGIN = 0.12;
+/** What a streak shows for each knot, as km/h of wind: water is slow, and must still be seen to move. */
+const STREAK_KMH = 28;
+const KNOT = 1.943844;
+/** Older than this, a source is behind: the gauges send every hour or so, the sea forecast runs twice a day, the currents four times. */
+const STALE_GAUGE = 6 * H, STALE_SEA = 30 * H, STALE_FLOW = 18 * H;
+
+export function setupTide(map: MapLibreMap, opts: TideOptions) {
+  const shown = (): 'height' | 'flow' => (opts.settings().shown === 'flow' ? 'flow' : 'height');
+  const fill = new TypedRateLayer('tide-grid', tideRenderStyle(shown()));
+  setTideState({ shown: shown() });
+  let active = false, cursor: Date | null = null;
+  const online = () => navigator.onLine && !savedOnlyActive();
+
+  // ---- the stations: read when the layer is first shown
+  let all: TideStations | null = null, reading: Promise<void> | null = null, stationsFailed = false;
+  function readStations(): Promise<void> {
+    reading ??= fetchStations(import.meta.env.BASE_URL).then((got) => { all = got; stationsFailed = false; setTideState({ all: got }); })
+      .catch((err) => { console.warn('tide stations unavailable', err); stationsFailed = true; reading = null; setTideState({ problem: 'The tide stations did not load' }); });
+    return reading;
+  }
+
+  // ---- the pin
+  let pinKey = '', pinSeq = 0, pinAt = 0;
+  /** The pin's part being read now: the map's hours ahead wait for it. */
+  let pinJob: Promise<void> = Promise.resolve();
+  const loadPin = () => (pinJob = readPin());
+  async function readPin() {
+    const p = opts.pin();
+    if (!p || !all) return;
+    const water = waterAt(all, p.lat, p.lon, p.elevation), key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`, place = `${key}|${water.kind}|${water.name}`;
+    const moved = place !== pinKey, mine = ++pinSeq;
+    pinAt = Date.now();
+    pinKey = place;
+    if (moved) { setTideState({ water, surge: null, surgeRun: null, flow: null, problem: null, waiting: water.kind === 'sea' && online() }); opts.onData(); }
+    if (!online()) { setTideState({ problem: 'Tide only: the weather’s part needs a connection', waiting: false }); done(); return; }
+    const jobs: Promise<void>[] = [];
+    if (water.kind === 'river' || water.kind === 'lake') jobs.push(rivers());
+    if (water.kind === 'sea') jobs.push((async () => {
+      // The tide alone would stand for a moment, then jump: the card waits a little for the weather's part, not for long.
+      const wait = window.setTimeout(() => { if (mine === pinSeq && tideState().waiting) { setTideState({ waiting: false }); opts.onData(); } }, WAIT_MS);
+      const run = await sea.levelRun(), surge = run && await sea.surgeAt(run, water.station!.lat, water.station!.lon, (s) => { if (mine === pinSeq && !tideState().surge) { setTideState({ surge: s, surgeRun: run.run, waiting: false, problem: null }); opts.onData(); } });
+      clearTimeout(wait);
+      if (mine !== pinSeq) return;
+      setTideState({ waiting: false });
+      setTideState(surge ? { surge, surgeRun: run!.run, problem: null } : { problem: `Tide only: no word on the weather’s part (${sea.seaFailure() ?? 'no answer'})` });
+    })());
+    if (shown() === 'flow') jobs.push((async () => {
+      const run = await sea.currentRun(), box = sea.currentBox([p.lon, p.lat, p.lon + 1e-6, p.lat + 1e-6]);
+      const flow = run && box ? await sea.flowAt(run, p.lat, p.lon, (f) => { if (mine === pinSeq && tideState().flow === null) { setTideState({ flow: f, flowRun: run.run }); opts.onData(); } }) : null;
+      if (mine !== pinSeq) return;
+      setTideState({ flow: flow?.east.values.length ? flow : flow || !box ? 'none' : null, flowRun: run?.run ?? null, ...(box && !flow ? { problem: `No word on the currents (${sea.seaFailure() ?? 'no answer'})` } : {}) });
+    })());
+    await Promise.all(jobs);
+    if (mine === pinSeq) done();
+  }
+  function done() {
+    document.body.dataset.tidePin = tideState().water?.kind ?? 'none';
+    opts.onData();
+  }
+
+  // ---- the rivers
+  let river: Rivers | null = null, riverAt = 0, riverAsked: Promise<void> | null = null;
+  function rivers(): Promise<void> {
+    if (!all || !online() || (river && Date.now() - riverAt < 20 * 60_000)) return Promise.resolve();
+    riverAsked ??= loadRivers(all).then((got) => {
+      if (got) { river = got; riverAt = Date.now(); setTideState({ rivers: got.levels, read: got.read }); } else setTideState({ problem: `The river gauges did not answer (${riverFailure() ?? 'no readings'})` });
+    }).finally(() => { riverAsked = null; });
+    return riverAsked;
+  }
+
+  // ---- the map
+  let timer = 0, shapeTimer = 0, seq = 0;
+  const plans = new Map<string, Plan>();
+  const flat = (): BBox => { const b = onScreen(map); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
+  function planOf(req: GridRequest): Plan {
+    let p = plans.get(req.key);
+    if (!p) {
+      const [w, s, e, n] = req.bbox, step = Math.max(req.spacing, Math.max(e - w, n - s) / SQUARES);
+      p = planMap(all!, req.bbox, Math.min(SQUARES, Math.max(2, Math.round((e - w) / step))), Math.min(SQUARES, Math.max(2, Math.round((n - s) / step))));
+      plans.set(req.key, p);
+      if (plans.size > 4) plans.delete(plans.keys().next().value!);
+    }
+    return p;
+  }
+  const requests = () => gridRequests(flat(), map.getZoom());
+  const inlet = () => stationNamed(all!, SECHELT_STATION, 49.48, -123.76);
+  /** The level of a river gauge, Pitt Lake or Sechelt Inlet from its own middle. */
+  function own(t: number, surge: Series | null): (of: string) => number {
+    return (of) => {
+      if (of === 'Sechelt Inlet') { const s = inlet(), w = at(surge, t); return s ? stationTide(all!, s, t) + (Number.isFinite(w) ? w : 0) : NaN; }
+      const s = river?.levels.get(of);
+      return s ? at(s, t) - middleOf(s).middle : NaN;
+    };
+  }
+
+  function draw() {
+    if (!active || !cursor || !all) return;
+    const t = new Date(Math.round(cursor.getTime() / H) * H);
+    if (shown() === 'flow') { drawFlow(t); return; }
+    const run = online() ? sea.heldLevelRun() : null, far = map.getZoom() < STATIONS_FROM, about = tideState();
+    let forecast = 0;
+    const reqs = requests(), fields = reqs.map((req) => {
+      const got = sea.covers(run, t) ? sea.heldSea(run, req, t, far) : null;
+      if (got) forecast++;
+      if (far) return got ? tideDrawField({ ...got.sea, bbox: shifted(got.sea.bbox, req) }, 'height', req.key) : null;
+      const f = heightsAt(all!, planOf(req), t.getTime(), got?.sea ?? null, got?.surge ?? null, own(t.getTime(), about.surge));
+      return tideDrawField({ ...f, bbox: shifted(req.bbox, req) }, 'height', req.key);
+    });
+    fill.setFields(fields.filter((f) => f !== null));
+    document.body.dataset.tideMap = forecast ? 'forecast' : far ? 'none' : 'stations';
+  }
+  const shifted = (b: readonly [number, number, number, number], req: GridRequest): [number, number, number, number] => [b[0] + req.shift, b[1], b[2] + req.shift, b[3]];
+
+  function drawFlow(t: Date) {
+    const run = online() ? sea.heldCurrentRun() : null, box = sea.currentBox(flat()), got = box && sea.covers(run, t) ? sea.heldCurrents(run, box, t) : null;
+    if (!got) { fill.setFields([]); opts.onFlow(null); document.body.dataset.tideMap = 'none'; return; }
+    const values = got.east.map((u, k) => Math.hypot(u, got.north[k]!) * KNOT);
+    fill.setFields([tideDrawField({ ...got, values }, 'flow', box!.join(','))]);
+    opts.onFlow(streaks(got));
+    document.body.dataset.tideMap = 'forecast';
+  }
+  /** The currents as the streaks read them: even steps of the map, still where there is no water. */
+  function streaks(c: sea.Currents): MercatorWind {
+    const [w, s, e, n] = flat(), x0 = mercX(w), x1 = mercX(e), y0 = mercY(n), y1 = mercY(s), size = 96, u = new Float32Array(size * size), v = new Float32Array(size * size);
+    let su = 0, sv = 0, ss = 0, k = 0;
+    for (let r = 0; r < size; r++) for (let q = 0; q < size; q++) {
+      const lon = w + (q / (size - 1)) * (e - w), y = y0 + (r / (size - 1)) * (y1 - y0), lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+      const i = Math.floor(((lon - c.bbox[0]) / (c.bbox[2] - c.bbox[0])) * c.nx), j = Math.floor(((lat - c.bbox[1]) / (c.bbox[3] - c.bbox[1])) * c.ny);
+      if (i < 0 || j < 0 || i >= c.nx || j >= c.ny) continue;
+      const a = c.east[j * c.nx + i]!, b = c.north[j * c.nx + i]!;
+      if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+      u[r * size + q] = a * KNOT * STREAK_KMH; v[r * size + q] = b * KNOT * STREAK_KMH;
+      su += u[r * size + q]!; sv += v[r * size + q]!; ss += Math.hypot(a, b) * KNOT * STREAK_KMH; k++;
+    }
+    return { x0, y0, x1, y1, cols: size, rows: size, u, v, meanKmh: k ? ss / k : 0, meanFromDeg: ((Math.atan2(-su, -sv) * 180) / Math.PI + 360) % 360 };
+  }
+
+  /** The hour looked at first, then the hours after it, for as long as the map and the layer stay. */
+  async function load(t0: Date) {
+    const mine = ++seq, t = new Date(Math.round(t0.getTime() / H) * H), here = () => mine === seq && active;
+    if (!online()) { draw(); return; }
+    if (shown() === 'height' && showsRivers(flat())) void rivers().then(() => { if (here()) draw(); });
+    const flow = shown() === 'flow', run = flow ? await sea.currentRun() : await sea.levelRun();
+    if (!run || !here()) { if (here()) { draw(); opts.onData(); } return; }
+    opts.onSteps();
+    const box = sea.currentBox(flat()), reqs = requests(), far = map.getZoom() < STATIONS_FROM;
+    const read = async (h: Date) => { if (!here() || !sea.covers(run, h)) return; if (!flow) await Promise.all(reqs.map((r) => sea.seaAt(run, r, h, far))); else if (box) await sea.currentsAt(run, box, h); };
+    await read(t);
+    if (!here()) return;
+    draw();
+    opts.onData();
+    await pinJob;
+    await fewAtATime(Array.from({ length: READ_AHEAD }, (_, k) => new Date(t.getTime() + (k + 1) * H)), 2, read);
+    if (here()) document.body.dataset.tideAhead = 'ready';
+  }
+
+  /** The water's shape and the stations' tags, for where the map is now. */
+  function shape() {
+    if (!active) return;
+    const [w, s, e, n] = flat(), mx = (e - w) * MARGIN, my = (n - s) * MARGIN;
+    fill.setShape(waterShape(map, [w - mx, Math.max(-85, s - my), e + mx, Math.min(85, n + my)]));
+    tagStations();
+  }
+  function shapeSoon() { clearTimeout(shapeTimer); shapeTimer = window.setTimeout(shape, SETTLE_MS); }
+  map.on('moveend', () => { if (active) shapeSoon(); });
+  map.on('sourcedata', (e) => { if (active && e.sourceId === 'protomaps' && e.tile) shapeSoon(); });
+
+  const levelNow = (s: TideStation, t: number): number => {
+    const run = sea.heldLevelRun(), hour = new Date(Math.round(t / H) * H);
+    const req = requests().find((r) => s.lon + r.shift >= r.bbox[0] + r.shift && s.lon <= r.bbox[2] && s.lat >= r.bbox[1] && s.lat <= r.bbox[3]);
+    const surge = req && sea.covers(run, hour) ? sea.heldSea(run, req, hour, false)?.surge : null;
+    if (!surge) return stationTide(all!, s, t);
+    const i = Math.min(surge.nx - 1, Math.max(0, Math.floor(((s.lon - surge.bbox[0]) / (surge.bbox[2] - surge.bbox[0])) * surge.nx))), j = Math.min(surge.ny - 1, Math.max(0, Math.floor(((s.lat - surge.bbox[1]) / (surge.bbox[3] - surge.bbox[1])) * surge.ny)));
+    const added = surge.values[j * surge.nx + i]!;
+    return stationTide(all!, s, t) + (Number.isFinite(added) ? added : 0);
+  };
+  const marks = setupMarks(map, {
+    value: (s) => { const t = (cursor ?? new Date()).getTime(); return stationTag(levelNow(s, t), s.middle, stationTide(all!, s, t + H / 4) >= stationTide(all!, s, t - H / 4)); },
+    pick: (s) => opts.pick({ lng: s.lon, lat: s.lat, name: s.name }),
+  });
+  function tagStations() {
+    if (!active || !all || shown() === 'flow') { marks.clear(); return; }
+    const [w, s, e, n] = flat(), at = tideState().water?.station;
+    marks.choose(all.list.filter((x) => x !== at && x.lon > w && x.lon < e && x.lat > s && x.lat < n));
+  }
+
+  /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
+  function update(isActive: boolean, t: Date | null, moving = false) {
+    const was = active;
+    active = isActive;
+    cursor = t;
+    if (!active) {
+      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; fill.setFields([]); fill.setShape(null); marks.clear(); opts.onFlow(null); }
+      return;
+    }
+    setTideState({ cursor: t, shown: shown() });
+    if (!was) { fill.setStyle(tideRenderStyle(shown())); shapeSoon(); }
+    if (!all) {
+      if (!stationsFailed || !moving) void readStations().then(() => { if (!active) return; void loadPin(); draw(); if (cursor) load(cursor).catch(console.error); tagStations(); });
+      return;
+    }
+    if (!was) void loadPin().then(tagStations);
+    if (!t) return;
+    draw();
+    marks.values();
+    if (moving) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (!active) return;
+      load(t).catch(console.error);
+      // Newer runs and readings, or what did not come the last time.
+      if (Date.now() - pinAt > PIN_AGAIN_MS) void loadPin();
+    }, SETTLE_MS);
+  }
+
+  // The signal came back, or went.
+  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active || !all) return; void loadPin(); if (cursor) load(cursor).catch(console.error); });
+
+  return {
+    addLayers(before?: string) { map.addLayer(fill, before); },
+    update,
+    setCursor(t: Date | null) { cursor = t; setTideState({ cursor: t, shown: shown() }); },
+    pinMoved() { if (active) void loadPin().then(tagStations); },
+    /** Height or flow was picked. */
+    changed() {
+      setTideState({ shown: shown() });
+      fill.setFields([]);
+      fill.setStyle(tideRenderStyle(shown()));
+      if (shown() === 'height') opts.onFlow(null);
+      void loadPin();
+      draw();
+      tagStations();
+      if (cursor) load(cursor).catch(console.error);
+    },
+    /** The hours of the time line: a day back and as far as the sea's forecast goes; the currents end sooner, and their chart says so. */
+    steps(): Date[] {
+      const from = Math.floor((Date.now() - BACK) / H) * H, end = sea.heldLevelRun()?.to.getTime() ?? from + BACK + AHEAD;
+      return Array.from({ length: Math.round((end - from) / H) + 1 }, (_, k) => new Date(from + k * H));
+    },
+    /** What the line under the layer's name says: how old the forecast or the gauges' reading is, or that the tide alone is shown. */
+    ageLine(now = new Date()): { text: string; stale: boolean } {
+      const st = tideState(), flow = shown() === 'flow';
+      if (stationsFailed) return { text: 'Tide stations did not load · tap to retry', stale: true };
+      if (!flow && (st.water?.kind === 'river' || st.water?.kind === 'lake')) {
+        if (!st.read) return { text: online() ? riverFailure() ?? 'Reading the river gauges…' : 'River gauges · needs a connection', stale: !online() || !!riverFailure() };
+        return { text: `Gauges read ${formatMinutesAgo(st.read, now)}`, stale: now.getTime() - st.read.getTime() > STALE_GAUGE };
+      }
+      if (!flow && st.water?.kind === 'none') return { text: 'No tide at the pin', stale: false };
+      if (!flow && online() && st.water && !st.surge && !st.waiting && !st.problem) return { text: 'Tide only · finding the weather’s part', stale: false };
+      const run = flow ? sea.heldCurrentRun() : sea.heldLevelRun();
+      if (run && (flow || st.surge || !st.problem)) return { text: `${ageText(runAgeHours(run.run, now))}${online() ? '' : ' · offline'}`, stale: now.getTime() - run.run.getTime() > (flow ? STALE_FLOW : STALE_SEA) };
+      if (!online()) return { text: flow ? 'Flow · needs a connection' : 'Tide only · works offline', stale: flow };
+      return sea.seaFailure() ? { text: flow ? 'No word on the currents' : 'Tide only · no sea forecast', stale: true }
+        : !flow && st.problem ? { text: 'Tide only · no weather part', stale: true } : { text: 'Finding the sea forecast…', stale: false };
+    },
+    /** The card's source button. */
+    short(): string {
+      const kind = tideState().water?.kind;
+      return shown() === 'flow' ? 'CIOPS' : kind === 'river' || kind === 'lake' ? 'River gauges' : tideState().surge || tideState().waiting ? 'Tide + weather' : 'Tide';
+    },
+    /** The parts it is made of, for the source menu. */
+    sourceRows(now = new Date()) {
+      const age = (r: { run: Date } | null) => (r ? ageText(runAgeHours(r.run, now)) : 'not loaded'), read = tideState().read, here = sea.currentBox(flat()) !== null;
+      return [
+        { id: 'tide-stations', label: 'Tide stations', detail: 'TICON-4 and NOAA · worked out on the phone', age: 'any date' },
+        { id: 'eccc-gdsps', label: 'ECCC GDSPS', detail: 'Sea level and the weather’s part · 15 km · 10 days', age: age(sea.heldLevelRun()) },
+        { id: 'eccc-ciops', label: 'ECCC CIOPS', detail: 'Flow in the Salish Sea · 500 m · 2 days', age: age(sea.heldCurrentRun()), elsewhere: !here },
+        { id: 'eccc-gauges', label: 'River gauges', detail: 'Water Survey of Canada · the Fraser and the Pitt', age: read ? formatMinutesAgo(read, now) : 'not loaded', elsewhere: !showsRivers(flat()) },
+      ];
+    },
+    needsRetry: () => stationsFailed,
+    retry() { void readStations().then(() => { void loadPin(); if (cursor) load(cursor).catch(console.error); }); },
+  };
+}

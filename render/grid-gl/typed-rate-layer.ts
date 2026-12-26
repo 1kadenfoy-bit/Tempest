@@ -11,7 +11,7 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from 'maplibre-gl';
 import { DrapeRevision, sameNumbers, tileMatrix } from './terrain-drape';
 import { GridSurface, frameTarget, type DrawTarget } from './surface';
-import { GLSL_LON_LAT, bindTexture, blendOver, floatTexture, stripTexture, toMercX, toMercY, type RGBA } from '../webgl';
+import { GLSL_LON_LAT, bindTexture, blendOver, byteTexture, floatTexture, stripTexture, toMercX, toMercY, type RGBA } from '../webgl';
 import { GLSL_MASK, MASK_UNIFORMS, MaskTexture, type MaskData } from './source-mask';
 
 export interface DrawField {
@@ -47,6 +47,9 @@ export interface TypedRateStyle {
   covered?: boolean;
 }
 
+/** Where a layer may colour (the water, for the tides): 0 to 255 over a Web Mercator box (west x, north y, east x, south y), rows north to south. Nothing outside it. */
+export interface ShapeField { merc: [number, number, number, number]; width: number; height: number; data: Uint8Array }
+
 const FRAG = `#version 300 es
 precision highp float;
 in vec2 v_merc;
@@ -65,6 +68,9 @@ uniform highp sampler2D u_shareTex;
 uniform bool u_hasShare;
 uniform vec4 u_shareBox;
 uniform vec2 u_shareSize;
+uniform sampler2D u_shapeTex;
+uniform bool u_hasShape;
+uniform vec4 u_shapeBox;
 out vec4 fragColor;
 ${GLSL_LON_LAT}
 ${GLSL_MASK}
@@ -84,6 +90,14 @@ float shareField(vec2 merc) {
   float c = texelFetch(u_shareTex, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0).r;
   float d = texelFetch(u_shareTex, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0).r;
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// How much of this pixel the layer may colour: all of it without a shape.
+float shapeAt(vec2 merc) {
+  if (!u_hasShape) return 1.0;
+  vec2 uv = (merc - u_shapeBox.xy) / (u_shapeBox.zw - u_shapeBox.xy);
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+  return texture(u_shapeTex, uv).r;
 }
 
 vec2 bilinear(highp sampler2D tex, vec2 uv) {
@@ -110,7 +124,7 @@ void main() {
   if (u_covered) {
     if (!(v.y > 0.0)) discard;
     vec4 c = texture(u_strip, vec2(clamp(v.x / v.y / u_max, 0.0, 1.0), 1.0 / 6.0));
-    float a = c.a * u_opacity * smoothstep(0.2, 0.8, v.y);
+    float a = c.a * u_opacity * smoothstep(0.2, 0.8, v.y) * shapeAt(v_merc);
     if (a <= 0.0) discard;
     fragColor = vec4(c.rgb * a, a);
     return;
@@ -132,7 +146,7 @@ void main() {
   fragColor = vec4(c.rgb * a, a);
 }`;
 
-const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_covered', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', ...MASK_UNIFORMS];
+const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_covered', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', 'u_shapeTex', 'u_hasShape', 'u_shapeBox', ...MASK_UNIFORMS];
 
 const sameField = (a: DrawField, b: DrawField): boolean => a.gridKey === b.gridKey && a.maskIndex === b.maskIndex && a.nx === b.nx && a.ny === b.ny && sameNumbers(a.bbox, b.bbox) && sameNumbers(a.data, b.data);
 
@@ -163,6 +177,7 @@ export class TypedRateLayer implements CustomLayerInterface {
     this.previous = [];
     this.surface.onAdd(g);
     this.uploadStrip();
+    if (this.shape) this.shapeTex = byteTexture(g, null, this.shape.width, this.shape.height, this.shape.data);
   }
 
   onRemove(): void {
@@ -172,6 +187,8 @@ export class TypedRateLayer implements CustomLayerInterface {
     if (this.strip) g.deleteTexture(this.strip);
     if (this.shareTex) g.deleteTexture(this.shareTex);
     this.shareTex = null;
+    if (this.shapeTex) g.deleteTexture(this.shapeTex);
+    this.shapeTex = null;
     this.mask.dispose(g);
     this.surface.dispose();
     this.current = [];
@@ -195,6 +212,17 @@ export class TypedRateLayer implements CustomLayerInterface {
     if (!g) return;
     if (!f) { this.drape.changed(this.map, this.current.length > 0); return; }
     this.shareTex = floatTexture(g, this.shareTex, 1, f.width, f.height, f.data);
+    this.drape.changed(this.map, this.current.length > 0);
+  }
+
+  private shapeTex: WebGLTexture | null = null;
+  private shape: ShapeField | null = null;
+
+  /** Colour only inside this shape (a layer with `covered` colours). Null: everywhere. */
+  setShape(f: ShapeField | null): void {
+    if (this.shape === f) return;
+    this.shape = f;
+    if (this.gl && f) this.shapeTex = byteTexture(this.gl, this.shapeTex, f.width, f.height, f.data);
     this.drape.changed(this.map, this.current.length > 0);
   }
 
@@ -261,6 +289,10 @@ export class TypedRateLayer implements CustomLayerInterface {
       g.uniform4f(loc.u_shareBox!, ...sf.merc);
       g.uniform2f(loc.u_shareSize!, sf.width, sf.height);
     }
+    const shape = this.shape;
+    g.uniform1i(loc.u_hasShape!, shape && this.shapeTex ? 1 : 0);
+    bindTexture(g, 5, this.shapeTex ?? this.strip, loc.u_shapeTex);
+    if (shape) g.uniform4f(loc.u_shapeBox!, ...shape.merc);
     blendOver(g);
 
     for (const cur of this.current) {

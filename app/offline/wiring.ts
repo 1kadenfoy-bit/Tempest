@@ -36,6 +36,7 @@ export const onlineOnly = (l: LayerSlots): string | undefined =>
   : l.id === airQuality.id ? 'Not to be copied in bulk; the latest fires are kept automatically'
   : l.id === 'clouds' ? 'The clouds need a connection'
   : l.id === 'snow' ? 'The snow on the ground needs a connection'
+  : l.id === 'tide' ? 'The tide works anywhere; the weather’s part, the rivers and the flow need a connection'
   : l === sun ? 'The UV needs a connection; sun and moon times work anywhere'
   : undefined;
 export async function registerSavedAreas() {

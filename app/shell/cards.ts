@@ -11,6 +11,7 @@ import { canvasBox, canvasFont, css, el } from './dom';
 import { renderDangerTable, renderHeightBars, renderHeightTime, renderSky, renderSum } from './cards-grid';
 import { renderAlongRoute } from './cards-route';
 import { renderPicture } from './cards-picture';
+import { renderMonth, renderRows, renderTurns } from './cards-tide';
 import { renderIssued, renderLink, renderProblem } from './cards-avalanche';
 
 const H = 3_600_000;
@@ -298,6 +299,12 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
       return renderCloudList(c);
     case 'picture':
       return renderPicture(c);
+    case 'rows':
+      return renderRows(c);
+    case 'turns':
+      return renderTurns(c);
+    case 'month':
+      return renderMonth(c);
     case 'avy-problem':
       return renderProblem(c);
     case 'issued':
