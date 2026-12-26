@@ -1,6 +1,7 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, openSettings, pickLayer, test, type BrowserContext } from './fixtures';
+import { expect, openSettings, pickLayer, test, type BrowserContext, type Page } from './fixtures';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 
 // Radar (no v8 design): ECCC's GeoMet is stubbed with answers saved on
 // Nov 17, 2026, moved to the present, so the test never depends on live
@@ -52,13 +53,36 @@ async function stubGeoMet(context: BrowserContext, answerMs = 0) {
   return asked;
 }
 
+/**
+ * How many textures each piece of the raised ground is painted in: one for each run of layers painted onto the ground,
+ * among the layers on show. Each is 5.6 MB a piece, and the phone's browser stops when graphics memory runs out.
+ */
+const paintings = (page: Page) => page.evaluate(() => {
+  const map = (window as unknown as { tempestMap: MapLibreMap }).tempestMap, zoom = map.getZoom();
+  const onGround = new Set(['background', 'fill', 'line', 'raster', 'hillshade', 'color-relief']);
+  let runs = 0, before = false;
+  for (const id of map.getLayersOrder()) {
+    const l = map.getLayer(id) as unknown as { type: string; isHidden(zoom: number): boolean; implementation?: { renderToTerrainTile?: unknown } };
+    if (l.isHidden(zoom)) continue;
+    const now = onGround.has(l.type) || !!l.implementation?.renderToTerrainTile;
+    if (now && !before) runs++;
+    before = now;
+  }
+  return runs;
+});
+
 test('radar: ECCC frames on the one cursor, loop, legend, value at the pin, online only', async ({ page, context }) => {
   test.setTimeout(120_000);
   const asked = await stubGeoMet(context);
   await page.goto('/?insets=47,34');
   await expect(page.locator('body')).toHaveAttribute('data-run', 'ready', { timeout: 60_000 });
+  // The base map and the weather: with no radar on show, its layer adds no third painting of the ground (Dec 26 2026).
+  const radarOn = () => page.evaluate(() => (window as unknown as { tempestMap: MapLibreMap }).tempestMap.getLayoutProperty('radar-pictures', 'visibility') as string);
+  await expect.poll(radarOn).toBe('none');
+  await expect.poll(() => paintings(page)).toBe(2);
   await pickLayer(page, 'Radar');
   await expect(page.locator('body')).toHaveAttribute('data-radar', 'ready', { timeout: 30_000 });
+  await expect.poll(radarOn).toBe('visible');
 
   // Legend: the same rain, mixed and snow colours as Precipitation (Kaden, Dec 15 2026, Round 6
   // comment: radar and precipitation share smooth colours; was ECCC's own classes).

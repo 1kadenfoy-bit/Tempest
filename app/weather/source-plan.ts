@@ -75,7 +75,9 @@ function crosses(ring: Ring, [w, s, e, n]: Box): boolean {
   return false;
 }
 
-let last: { key: string; plan: ViewPlan } | null = null;
+/** Plans kept: a view asks for several in turn (rain, and the lines or the profile over it), and a switch of layer asks for the others again. */
+const PLANS_KEPT = 6;
+const plans = new Map<string, ViewPlan>();
 
 /**
  * The plan for the active layer at time `when` over `box` (the view with its
@@ -99,8 +101,13 @@ function viewPlanUntimed(layer: LayerSlots, when: Date, box: Box, forProfile: bo
   const across = Math.max(64, Math.min(640, Math.round((canvas.clientWidth * 1.7) / 1.25)));
   const merc: [number, number, number, number] = [mercX(box[0]), mercY(box[3]), mercX(box[2]), mercY(box[1])];
   const width = across, height = Math.max(32, Math.min(1024, Math.round((across * (merc[3] - merc[1])) / Math.max(1e-9, merc[2] - merc[0]))));
-  const key = `${layer.id}|${choice}|${forProfile}|${box.map((x) => x.toFixed(4)).join(',')}|${[...serving].map(([m, v]) => `${m}@${v.run.referenceTime.getTime()}`).join(',')}|${width}x${height}`;
-  if (last?.key === key) return withSteps(last.plan, when, serving, cursorStep);
+  const key = `${choice}|${forProfile}|${box.map((x) => x.toFixed(4)).join(',')}|${[...serving].map(([m, v]) => `${m}@${v.run.referenceTime.getTime()}`).join(',')}|${width}x${height}`;
+  const kept = plans.get(key);
+  if (kept) {
+    plans.delete(key);
+    plans.set(key, kept);
+    return withSteps(kept, when, serving, cursorStep);
+  }
   const choose: Chooser = hand ? handChooser(hand, areaOf(hand), serving.has(hand)) : autoChooser(catalogue(), (id) => serving.has(id as ModelId));
   // The outlines where the choice can change: every model the layer could show.
   const rings = (hand ? [hand] : layerModels()).flatMap((m) => areaOf(m).rings);
@@ -126,7 +133,8 @@ function viewPlanUntimed(layer: LayerSlots, when: Date, box: Box, forProfile: bo
     when, box, mask, single, hand, gap: hasGap(mask), pieces,
     sources: order.map((id) => ({ id: id as ModelId, index: single ? -1 : mask.ids.indexOf(id), run: serving.get(id as ModelId)!.run, step: serving.get(id as ModelId)!.step, coarser: null })),
   };
-  last = { key, plan };
+  plans.set(key, plan);
+  if (plans.size > PLANS_KEPT) plans.delete(plans.keys().next().value!);
   return withSteps(plan, when, serving, cursorStep);
 }
 
