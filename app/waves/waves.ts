@@ -71,8 +71,14 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     return Array.from({ length: Math.max(1, Math.round((to - from) / STEP) + 1) }, (_, k) => new Date(from + k * STEP));
   }
 
+  let line = '';
+  /** Tells the time line only when its hours are others: it redraws the fills, which come back here. */
+  function tellSteps() { const l = steps(), k = `${l[0]!.getTime()}|${l.length}`; if (k !== line) { line = k; opts.onSteps(); } }
+
   // ---- the pin
-  let pinSeq = 0, pinAt = 0, pinKey = '';
+  let pinSeq = 0, pinAt = 0, pinKey = '', told = () => {};
+  /** The pin's first hours are in, or it has none. */
+  let pinFirst: Promise<void> = Promise.resolve();
   async function readPin(): Promise<void> {
     const p = opts.pin();
     if (!p) return;
@@ -83,12 +89,12 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (!online()) { if (!waveState().hours.length) setWaveState({ problem: 'The waves need a connection' }); done(); return; }
     await src.filesRun();
     if (mine !== pinSeq) return;
-    opts.onSteps();
-    await loadPin({ ...p, times: steps().map((t) => t.getTime()), runs: opts.windRuns(p.lat, p.lon), current: () => mine === pinSeq, changed: opts.onData });
+    tellSteps();
+    await loadPin({ ...p, times: steps().map((t) => t.getTime()), runs: opts.windRuns(p.lat, p.lon), current: () => mine === pinSeq, changed: () => { if (waveState().hours.length) told(); opts.onData(); } });
     if (mine === pinSeq) done();
   }
-  function done() { document.body.dataset.wavesPin = waveState().water ?? 'none'; opts.onData(); }
-  const loadPinSafely = () => { readPin().catch((err) => { console.warn('waves at the pin unavailable', err); setWaveState({ problem: 'The wave forecast did not answer' }); done(); }); };
+  function done() { document.body.dataset.wavesPin = waveState().water ?? 'none'; told(); opts.onData(); }
+  const loadPinSafely = () => { pinFirst = new Promise((r) => { told = r; }); readPin().catch((err) => { console.warn('waves at the pin unavailable', err); setWaveState({ problem: 'The wave forecast did not answer' }); done(); }); };
 
   // ---- the map
   let timer = 0, shapeTimer = 0, seq = 0;
@@ -117,7 +123,12 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   let openings: { key: string; box: BBox; got: Openings } | null = null;
   const sizeOf = (b: BBox) => { if (b === src.WHOLE) return { nx: 360, ny: 164 }; const wide = (b[2] - b[0]) * Math.max(0.2, Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180)), tall = b[3] - b[1], k = SQUARES / Math.max(wide, tall); return { nx: Math.max(2, Math.round(wide * k)), ny: Math.max(2, Math.round(tall * k)) }; };
   const middle = (b: BBox) => [(b[1] + b[3]) / 2, (b[0] + b[2]) / 2] as const;
-  const back = (t: number) => Array.from({ length: HOURS_BACK }, (_, k) => t - k * H);
+  /**
+   * The wind that made a step's waves, read at the step itself and the three
+   * before it: each stands for the hours round it. The hours between would cost
+   * three times the reading (Dec 26); the pin reads every one.
+   */
+  const back = (t: number) => Array.from({ length: Math.round((HOURS_BACK - 1) / 3) + 1 }, (_, k) => t - k * STEP);
 
   let picture: { key: string; got: WavePicture } | null = null, shapes: readonly (ShapeField | null)[] = [], drawnAt = 0;
   /** What is held for the view now, put together and drawn; the last picture stands while nothing is. */
@@ -128,8 +139,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     const world = missing ? src.heldGrid(src.wholeAsk(part(), globalStep(t))) : null;
     if (world) models.push(world);
     const runs = opts.windRuns(...middle(box)), open = openings && openings.key.startsWith(box.join(',')) ? openings : null;
-    const grids = open ? back(t).map((h) => src.heldWind(runs, box, zoom, h)) : [];
-    const windy = open && grids[0] ? { openings: open.got, winds: (lon: number, lat: number) => grids.map((g) => src.windOf(g, lon, lat)) } : null;
+    const grids = open ? back(t).map((h) => src.heldWind(runs, box, zoom, h)) : [], hourly = Array.from({ length: HOURS_BACK }, (_, k) => grids[Math.round(k / 3)] ?? null);
+    const windy = open && grids[0] ? { openings: open.got, winds: (lon: number, lat: number) => hourly.map((g) => src.windOf(g, lon, lat)) } : null;
     if (!models.length && !windy) { if (!picture) { fill.setFields([]); document.body.dataset.wavesMap = 'none'; } return; }
     const key = `${box.join(',')}|${t}|${part()}|${asked.map((a, i) => (src.heldGrid(a) ? i : '-')).join('')}|${world ? 'w' : ''}|${open?.key}|${grids.filter(Boolean).length}`;
     if (picture?.key !== key) {
@@ -175,6 +186,9 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (map.getZoom() < LAKES_FROM || box === src.WHOLE) return;
     const zoom = map.getZoom(), runs = opts.windRuns(...middle(box));
     if (!runs.length) return;
+    // The pin's own hours come first.
+    await Promise.race([pinFirst, new Promise((r) => { setTimeout(r, 6000); })]);
+    if (!here()) return;
     const wind = fewAtATime(back(t), 4, async (h) => { if (here()) await src.windGrid(runs, box, zoom, h); });
     const round = await lakesRound(box);
     if (!round || !here()) return;
@@ -199,15 +213,21 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (here()) draw();
   }
 
+  let loading = '', loadedAt = 0;
   /** The step looked at first, then the steps after it, for as long as the map and the layer stay. */
-  async function load(t0: Date) {
+  async function load(t0: Date, again = false) {
+    // The same view and step, on its way or done: nothing to ask.
+    const want = [...boxOf(flat()), map.getZoom().toFixed(1), stepOf(t0), part(), online(), opts.windRuns(...middle(boxOf(flat()))).length > 0].join(' ');
+    if (!again && want === loading && performance.now() - loadedAt < PIN_AGAIN_MS) return;
+    loading = want;
+    loadedAt = performance.now();
     const mine = ++seq, t = stepOf(t0), here = () => mine === seq && active;
     delete document.body.dataset.wavesAhead;
     if (!online()) { draw(); return; }
     const far = map.getZoom() < FINE_FROM;
     await Promise.all(far ? [src.globalRun(), src.filesRun()] : [src.coastalRun(), src.filesRun()]);
     if (!here()) return;
-    opts.onSteps();
+    tellSteps();
     const box = boxOf(flat()), read1 = async (h: number) => { if (here()) await Promise.all(wanted(box, h).map(src.grid)); };
     const wave = read1(t), world = src.globalRun().then(() => (here() ? src.grid(src.wholeAsk(part(), globalStep(t))) : null)).then(() => { if (here()) draw(); });
     await wave;
@@ -218,7 +238,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (!here()) return;
     document.body.dataset.wavesReady = String(t);
     const last = steps().at(-1)!.getTime(), ahead = Array.from({ length: READ_AHEAD }, (_, k) => t + (k + 1) * STEP).filter((h) => h <= last), runs = opts.windRuns(...middle(box)), zoom = map.getZoom();
-    await fewAtATime(ahead, 2, async (h) => { await read1(h); if (openings && here()) await fewAtATime(back(h).slice(0, 3), 3, (x) => src.windGrid(runs, box, zoom, x)); });
+    await fewAtATime(ahead, 2, async (h) => { await read1(h); if (openings && here()) await src.windGrid(runs, box, zoom, h); });
     if (here()) document.body.dataset.wavesAhead = 'ready';
   }
 
@@ -239,7 +259,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); }
+      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); }
       return;
     }
     setWaveState({ cursor: t, shown: part() });
@@ -257,7 +277,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   }
 
   // The signal came back, or went.
-  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active) return; shapeSoon(); loadPinSafely(); if (cursor) load(cursor).catch(console.error); });
+  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active) return; shapeSoon(); loadPinSafely(); if (cursor) load(cursor, true).catch(console.error); });
 
   return {
     /** The colours under the shading of the ground, the crests over it and under the labels. */
@@ -270,7 +290,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
       setWaveState({ shown: part() });
       draw();
       opts.onData();
-      if (cursor) load(cursor).catch(console.error);
+      if (cursor) load(cursor, true).catch(console.error);
     },
     steps,
     /** What the line under the layer's name says: how old the pin's forecast is. */
@@ -300,6 +320,6 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
       ];
     },
     needsRetry: () => !!waveState().problem && src.waveFailure() !== null,
-    retry() { loadPinSafely(); if (cursor) load(cursor).catch(console.error); },
+    retry() { loadPinSafely(); if (cursor) load(cursor, true).catch(console.error); },
   };
 }

@@ -18,7 +18,7 @@ import { coastalRun, covers, filesRun, H, windStep } from './sources';
 /** Requests under way at once, for each source. */
 const AT_ONCE = 6;
 /** Hours round now that come first. */
-const NEAR_BACK = 4 * H, NEAR_ON = 24 * H;
+const NEAR_BACK = 3 * H, NEAR_ON = 12 * H;
 /** The coastal model's water is looked for this near (km), the global one's this near. */
 const COASTAL_KM = 11, GLOBAL_KM = 22;
 /** Places down a lake on the card, and the shortest lake that has them (km). */
@@ -61,24 +61,23 @@ export async function loadPin({ lat, lon, times, runs, current, changed }: PinJo
   // ---- from the models
   const byCoast = new Map<number, Sea>(), byGlobe = new Map<number, Sea>();
   let coastShare = 0, globeShare = 0, failed: string | null = null, coastal: SeaRun | null = null, files: RunMetadata | null = null;
-  let nearCoast: { lat: number; lon: number } | null = null, nearGlobe: { lat: number; lon: number } | null = null;
+  let findGlobe: Promise<void> = Promise.resolve(), nearCoast: { lat: number; lon: number } | null = null, nearGlobe: { lat: number; lon: number } | null = null;
   if (!fresh) {
     [coastal, files] = await Promise.all([coastalRun(), filesRun()]);
     const inCoastal = coastal && lon > -152 && lon < -41 && lat > 28 && lat < 70;
-    const [a, b] = await Promise.all([
-      inCoastal ? coastalPlace(coastal!, lat, lon).catch(() => { failed = 'The coastal wave forecast did not answer'; return null; }) : null,
-      files ? nearestWaves(files, files.validTimes[Math.floor(files.validTimes.length / 4)]!, lat, lon, GLOBAL_KM).catch(() => null) : null,
-    ]);
+    // On the open sea off Canada the coastal model speaks at once; only elsewhere is the global one waited for.
+    findGlobe = files ? nearestWaves(files, files.validTimes[Math.floor(files.validTimes.length / 4)]!, lat, lon, GLOBAL_KM).catch(() => null).then((b) => { if (b) { nearGlobe = b; globeShare = modelShare(b.km, 8); } }) : Promise.resolve();
+    const a = inCoastal ? await coastalPlace(coastal!, lat, lon).catch(() => { failed = 'The coastal wave forecast did not answer'; return null; }) : null;
     if (!coastal && !files) failed = 'The wave forecasts did not answer';
     if (a) { nearCoast = a; coastShare = modelShare(a.km, 2.5); }
-    if (b) { nearGlobe = b; globeShare = modelShare(b.km, 8); }
+    if (coastShare < 1) await findGlobe;
   }
   if (!current()) return;
 
   // ---- from the wind
   // A pin the coastal model just misses lies in an inlet for the global one too, whatever its larger squares say.
-  if (nearCoast) globeShare = Math.min(globeShare, coastShare);
-  const wants = fresh || Math.min(nearCoast ? coastShare : 1, nearGlobe ? globeShare : nearCoast ? 1 : 0) < 1;
+  if (nearCoast && coastShare < 1) globeShare = Math.min(globeShare, coastShare);
+  const wants = fresh || (nearCoast ? coastShare : nearGlobe ? globeShare : 0) < 1;
   const round: Lakes | null = wants ? await lakesRound([lon - 0.02, lat - 0.02, lon + 0.02, lat + 0.02]) : null;
   if (!current()) return;
   let open: Float32Array | null = null;
@@ -130,6 +129,7 @@ export async function loadPin({ lat, lon, times, runs, current, changed }: PinJo
     await fewAtATime(ts.filter((t) => covers(run, t)), 2, async (t) => { if (!current()) return; const s = await coastalHour(p, t).catch(() => null); if (s) byCoast.set(t, s); });
   };
   const loadGlobe = async (ts: number[]) => {
+    await findGlobe;
     if (!nearGlobe || !files) return;
     const have = new Set(files.validTimes.map((v) => v.getTime())), got = await fetchWavePoint(files, ts.filter((t) => have.has(t)).map((t) => new Date(t)), nearGlobe.lat, nearGlobe.lon).catch(() => []);
     for (const { time, ...sea } of got) byGlobe.set(time, sea);
@@ -140,13 +140,15 @@ export async function loadPin({ lat, lon, times, runs, current, changed }: PinJo
     for (let t = from; t <= to; t += H) if (!winds.has(t)) hours.push(t);
     // Several hours read from one step of a coarse model: asked for once.
     const steps = new Map<string, { run: RunMetadata; time: Date; hours: number[] }>();
-    for (const t of hours) { const s = windStep(runs, t); if (!s) continue; const k = `${s.run.model}|${s.time.getTime()}`, had = steps.get(k); if (had) had.hours.push(t); else steps.set(k, { ...s, hours: [t] }); }
+    // Every hour round now; further off, and where only the surf's wind is wanted, every third stands for its neighbours.
+    const read = (t: number) => (wants && t > now - 12 * H && t < now + 24 * H ? t : Math.round(t / (3 * H)) * 3 * H);
+    for (const t of hours) { const s = windStep(runs, read(t)) ?? windStep(runs, t); if (!s) continue; const k = `${s.run.model}|${s.time.getTime()}`, had = steps.get(k); if (had) had.hours.push(t); else steps.set(k, { ...s, hours: [t] }); }
     await fewAtATime([...steps.values()], AT_ONCE, async (s) => { if (!current()) return; const got = await fetchPlacesWind(s.run, s.time, here).catch(() => null); if (got && Number.isFinite(got[0]!.u)) for (const t of s.hours) winds.set(t, got); });
   };
   const near = list(isNear), first = near[0] ?? now, last = near.at(-1) ?? now;
   // The global model and the wind answer first; the coastal one, finer, takes its place as it comes.
   const coast = loadCoast(near);
-  await Promise.all([nearCoast ? null : loadGlobe(near), loadWind(first - (HOURS_BACK - 1) * H, last)]);
+  await Promise.all([nearCoast ? null : loadGlobe(near), wants && loadWind(first - (HOURS_BACK - 1) * H, last)]);
   if (nearCoast) await coast;
   if (!current()) return;
   tell(false);
