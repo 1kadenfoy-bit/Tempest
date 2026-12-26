@@ -72,6 +72,8 @@ the old wording moves to "Changed".
 32. (Dec 26) **The Tides layer shows how high the water stands and how it runs**, at the pin and on the map, past and ahead, and "bc has tidal lakes": Pitt Lake has its own tide, and other places whose tide depends on more than the open sea have theirs (the Fraser and the Pitt, Sechelt Inlet). Kaden, of the mockup: "The tide mockup looks great please implement".
 33. (Dec 26) **The tide is drawn as bars**, not as a smooth curve (Kaden, shown both: "Bar").
 34. (Dec 26) **The tide's colours stay on the water while the map zooms** (Kaden, of the live app: "Every time you own the color goes blank", read as "zoom"). They may be coarser for a moment, never gone.
+35. (Dec 26) **Flow and tide cover at least the whole ocean round Canada**, on the map and at the pin (Kaden: "It should cover the whole ocean around Canada at a min. So should tide").
+36. (Dec 26) **A pin on land has no tide and no flow** (Kaden: "I can click the land and still get a ride reading. That doesn't make sense", read as "tide"). It says "On land".
 
 ## Changed
 

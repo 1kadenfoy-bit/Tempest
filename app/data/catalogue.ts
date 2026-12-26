@@ -40,6 +40,7 @@ import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
+import { source as openMeteoOcean } from '../../adapters/openmeteo-maps/ocean';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { source as gedtm30 } from '../../adapters/gedtm30/heights';
 import { source as nrcanLandCover } from '../../adapters/nrcan-landcover/landcover';
@@ -49,7 +50,7 @@ import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 
 /** Every adapter's own declaration. */
 export const ADAPTER_SOURCES: readonly SourceEntry[] = [
-  openMeteoMaps, openMeteoApi, ecccHrdpa, ecccCaldas, tideStations, ecccSeaLevel, ecccCurrents, ecccGauges, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
+  openMeteoMaps, openMeteoApi, ecccHrdpa, ecccCaldas, tideStations, ecccSeaLevel, ecccCurrents, openMeteoOcean, ecccGauges, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
   ...relayed, nwsStations, ...madis, snotel, geosphere, drivebcCameras, resortCameras, ...copiedCameras, avalancheCanada, avalancheMin,
   avalancheMcr, avalancheSpaw, avalancheIncidents,
   avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames, gedtm30, nrcanLandCover,

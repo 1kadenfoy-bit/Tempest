@@ -16,12 +16,14 @@ const PLACES = {
   bay: { lng: -123.23, lat: 49.3, label: 'English Bay' },
   pitt: { lng: -122.575, lat: 49.42, label: 'Pitt Lake' },
   harrison: { lng: -121.8, lat: 49.37, label: 'Harrison Lake' },
+  city: { lng: -123.12, lat: 49.26, label: 'Vancouver' },
+  halifax: { lng: -62, lat: 43.5, label: 'Off Halifax' },
 };
 const RUN = '2026-11-28T00:00:00Z', headers = { 'access-control-allow-origin': '*' };
 const valueOf = (url: string) => (url.includes('SeaSfcHeight') ? 0.5 : url.includes('StormSurge') ? 0.3 : 0.6);
 
 async function open(page: Page, at: keyof typeof PLACES, sources = true) {
-  await page.route(/geo\.weather\.gc\.ca.*(GDSPS|CIOPS)/, (r) => {
+  await page.route(/geo\.weather\.gc\.ca.*(GDSPS|CIOPS|CAPS-Ocean)/, (r) => {
     if (!sources) return r.abort();
     const url = decodeURIComponent(r.request().url());
     if (url.includes('GetCapabilities')) {
@@ -141,4 +143,24 @@ for (const shown of ['Height', 'Flow'] as const) test(`the water keeps its colou
   });
   expect(blank.seen, 'looks at open water').toBeGreaterThan(20);
   expect(blank.out, 'open water without the tide’s colours').toEqual([]);
+});
+
+// Kaden, Dec 26, 2026: "I can click the land and still get a [tide] reading. That doesn't make sense."
+test('a pin on land has no tide and no flow', async ({ page }) => {
+  await open(page, 'city');
+  await expect(hero(page)).toHaveText('No tide', { timeout: 60_000 });
+  await expect(page.locator('#hero-chip-text')).toHaveText('On land');
+  await page.locator('#map-switch').getByRole('button', { name: 'Flow' }).click();
+  await expect(hero(page)).toHaveText('–');
+  await expect(page.locator('#hero-chip-text')).toHaveText('On land');
+});
+
+// Kaden, Dec 26, 2026: flow "should cover the whole ocean around Canada at a min".
+test('the flow is there off the Atlantic coast too', async ({ page }) => {
+  await open(page, 'halifax');
+  await page.locator('#map-switch').getByRole('button', { name: 'Flow' }).click();
+  await expect(hero(page)).toHaveText('1.6', { timeout: 60_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-tide-map', 'forecast', { timeout: 60_000 });
+  await page.click('#sheet-handle');
+  await expect(page.getByText(/ECCC CIOPS East, 2 km/)).toBeVisible();
 });

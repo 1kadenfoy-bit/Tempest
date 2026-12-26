@@ -71,7 +71,7 @@ describe('the Tides card', () => {
 describe('the flow', () => {
   it('says how fast and which way, and nothing past its forecast', () => {
     const wave = (k: number) => Array.from({ length: 49 }, (_, i) => k * Math.sin((i / 12.4) * 2 * Math.PI));
-    setTideState({ shown: 'flow', flow: { east: { from: now.getTime() - H, step: H, values: wave(0) }, north: { from: now.getTime() - H, step: H, values: wave(1) } } });
+    setTideState({ shown: 'flow', flow: { east: { from: now.getTime() - H, step: H, values: wave(0) }, north: { from: now.getTime() - H, step: H, values: wave(1) }, of: { first: { name: 'ECCC CIOPS West', short: 'CIOPS', km: 2, run: now }, then: null } } });
     const h = tide.hero!(pin, -1, set)!;
     expect(h.unit).toBe('kn');
     expect(h.chip!.text).toBe('Running north');
