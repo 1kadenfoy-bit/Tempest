@@ -4,6 +4,10 @@ import type { Series } from './series';
 import type { TideStations } from './stations';
 import type { Water } from './water';
 
+/** What a current comes from: a forecast, and the one that takes over before and after its hours. */
+export interface Forecast { name: string; short: string; km: number; run: Date }
+export interface FlowSource { first: Forecast; then: Forecast | null }
+
 export interface TideState {
   all: TideStations | null;
   /** The water at the pin; null until the stations are read and the pin's height is known. */
@@ -18,15 +22,17 @@ export interface TideState {
   /** The last reading of the gauges. */
   read: Date | null;
   /** The current at the pin, metres a second towards the east and north; `none`: no current forecast there. */
-  flow: { east: Series; north: Series } | null | 'none';
-  flowRun: Date | null;
+  flow: { east: Series; north: Series; of: FlowSource } | null | 'none';
+  /** The open sea's level at the pin, where no station is near, and the run it is from. */
+  open: Series | null;
+  openRun: Date | null;
   /** Why something is missing, in plain words, or null. */
   problem: string | null;
   cursor: Date | null;
   shown: 'height' | 'flow';
 }
 
-let state: TideState = { all: null, water: null, surge: null, surgeRun: null, waiting: false, rivers: new Map(), read: null, flow: null, flowRun: null, problem: null, cursor: null, shown: 'height' };
+let state: TideState = { all: null, water: null, surge: null, surgeRun: null, waiting: false, rivers: new Map(), read: null, flow: null, open: null, openRun: null, problem: null, cursor: null, shown: 'height' };
 
 export const tideState = (): TideState => state;
 export function setTideState(patch: Partial<TideState>): void { state = { ...state, ...patch }; }

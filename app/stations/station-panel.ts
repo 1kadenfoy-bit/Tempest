@@ -7,7 +7,7 @@ import { distanceKm, hasValues, isStale, timeline } from '../../core/stations/st
 import { compass } from '../../core/wind/wind';
 import {
   formatAgo, formatCm, formatCmNumber, formatCursorTime, formatDegrees, formatDistance, formatDistanceNumber, formatElevation, formatMm, formatSpeed,
-  formatMmNumber, formatPercent, formatTemp, unitLabel,
+  formatMmNumber, formatPercent, formatTemp, formatWaterNumber, unitLabel,
 } from '../../core/units/format';
 import { timeBins } from '../../core/time/bins';
 import { rampColor } from '../../core/color/ramp';
@@ -49,6 +49,9 @@ export function valueTiles(o: StationObservation): HTMLElement {
   if (o.gust !== null) grid.append(fact('Gust', formatSpeed(o.gust)));
   if (o.precip1h !== null) grid.append(fact('Past hour', formatMm(o.precip1h)));
   if (o.snowDepth !== null) grid.append(fact('Snow depth', formatCm(o.snowDepth)));
+  if (o.waveHeight !== null) grid.append(fact('Waves', `${formatWaterNumber(o.waveHeight)} ${unitLabel('elevation')}`));
+  if (o.wavePeriod !== null) grid.append(fact('Between waves', `${Math.round(o.wavePeriod)} s`));
+  if (o.waterTemp !== null) grid.append(fact('Water', formatTemp(o.waterTemp)));
   if (o.humidity !== null) grid.append(fact('Humidity', formatPercent(o.humidity)));
   if (o.visibility !== null) grid.append(fact('Visibility', formatDistance(o.visibility)));
   return grid;
@@ -170,17 +173,20 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     box.append(g);
   };
 
-  const temp: Bin[] = bins.flatMap((b) => {
-    const t = b.idx.map((i) => obs[i]!.airTemp).filter((v): v is number => v !== null);
-    if (!t.length) return [];
-    const lo = Math.min(...t), hi = Math.max(...t), avg = t.reduce((a, x) => a + x, 0) / t.length;
-    return [{ start: b.start, end: b.end, lo, hi, avg, label: formatDegrees(avg, false), colorLo: rgb(rampColor(temperatureRamp(), lo)), colorHi: rgb(rampColor(temperatureRamp(), hi)) }];
-  });
-  if (temp.length) {
-    let lo = Math.min(...temp.map((b) => b.lo)), hi = Math.max(...temp.map((b) => b.hi));
-    if (hi - lo < 6) { const m = (hi + lo) / 2; hi = m + 3; lo = m - 3; }
-    chart('air', 'Air', 'low to high · tick = average', { bins: temp, min: lo - 1, max: hi + 1, guide: 0 });
-  }
+  const warmth = (key: string, title: string, of: (o: StationObservation) => number | null) => {
+    const temp: Bin[] = bins.flatMap((b) => {
+      const t = b.idx.map((i) => of(obs[i]!)).filter((v): v is number => v !== null);
+      if (!t.length) return [];
+      const lo = Math.min(...t), hi = Math.max(...t), avg = t.reduce((a, x) => a + x, 0) / t.length;
+      return [{ start: b.start, end: b.end, lo, hi, avg, label: formatDegrees(avg, false), colorLo: rgb(rampColor(temperatureRamp(), lo)), colorHi: rgb(rampColor(temperatureRamp(), hi)) }];
+    });
+    if (temp.length) {
+      let lo = Math.min(...temp.map((b) => b.lo)), hi = Math.max(...temp.map((b) => b.hi));
+      if (hi - lo < 6) { const m = (hi + lo) / 2; hi = m + 3; lo = m - 3; }
+      chart(key, title, 'low to high · tick = average', { bins: temp, min: lo - 1, max: hi + 1, guide: 0 });
+    }
+  };
+  warmth('air', 'Air', (o) => o.airTemp);
 
   const arrows: number[] = [];
   const wind: Bin[] = bins.flatMap((b) => {
@@ -229,6 +235,13 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
     const avg = v.reduce((a, x) => a + x, 0) / v.length;
     return [{ start: b.start, end: b.end, lo: Math.min(...v), hi: Math.max(...v), avg, label: label(avg), colorLo: css('--ink-3'), colorHi: css('--ink-3') }];
   });
+  // Each bar is as high as the highest waves reported in its 3 hours.
+  const waves: Bin[] = bins.flatMap((b) => {
+    const m = b.idx.map((i) => obs[i]!.waveHeight).filter((v): v is number => v !== null);
+    return m.length ? [{ start: b.start, end: b.end, lo: 0, hi: Math.max(...m), label: formatWaterNumber(Math.max(...m)), colorLo: css('--ink-3'), colorHi: css('--ink-3') }] : [];
+  });
+  if (waves.length) chart('waves', 'Waves', `${unitLabel('elevation')} · the highest in ${BIN_HOURS} h`, { bins: waves, min: 0, max: Math.max(1, ...waves.map((b) => b.hi)) * 1.05 });
+  warmth('water', 'Water', (o) => o.waterTemp);
   const humidity = plain((o) => o.humidity, (v) => String(Math.round(v)));
   if (humidity.length) chart('humidity', 'Humidity', '% · low to high · tick = average', { bins: humidity, min: 0, max: 105 });
   const sight = plain((o) => o.visibility, (v) => formatDistanceNumber(v));

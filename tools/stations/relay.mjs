@@ -26,6 +26,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { gunzipSync } from 'node:zlib';
 import { join as pathJoin } from 'node:path';
 import * as lib from './lib.mjs';
+import * as sea from './sea.mjs';
 import * as world from './world.mjs';
 import { openNetcdf } from './netcdf.mjs';
 
@@ -89,6 +90,8 @@ const MAX_FILES = 3;
 const PARTNERS_EVERY = 70 * 60_000;
 /** Read once an hour too: a large file, and one request per station. */
 const HOURLY = new Set([...Object.keys(PARTNERS), 'hydro-quebec', 'meteoswiss']);
+/** Buoys and coast stations whose past days are asked for in one run. */
+const PAST_A_RUN = 250;
 const DEADLINE = NOW + 20 * 60_000;
 /** Heights of Italian stations asked for in one run. */
 const HEIGHTS_A_RUN = 150;
@@ -195,6 +198,17 @@ const jobs = {
     const got = lib.parseMadis(openNetcdf(await must(`https://madis-data.ncep.noaa.gov/madisPublic1/data/LDAD/mesonet/netCDF/${stamp}00.gz`, 'gz-bytes')));
     freshLatest.push(...got);
     return got.map((e) => ({ station: e.station, rows: [e.row], latestOnly: true }));
+  },
+  // Buoys, platforms and coast stations: every one's newest reading in one file, and for one not held yet its past days.
+  ndbc: async () => {
+    const root = 'https://www.ndbc.noaa.gov';
+    const got = sea.parseNewest(await must(`${root}/data/latest_obs/latest_obs.txt`), sea.parseSeaStations(await must(`${root}/activestations.xml`)));
+    const asked = new Set(held.filter((e) => e.station.asked).map((e) => `${e.station.src}:${e.station.id}`));
+    for (const { station: s } of got) if (asked.has(`${s.src}:${s.id}`)) s.asked = true;
+    await each(sea.unasked(got).slice(0, PAST_A_RUN), 4, async (e) => {
+      try { e.rows.push(...sea.parsePast((await get(`${root}/data/5day2/${e.station.id}_5day.txt`)) ?? '', NOW, lib.KEEP_H)); e.station.asked = true; } catch { /* next run */ }
+    });
+    return got;
   },
   japan: async () => {
     const root = 'https://www.jma.go.jp/bosai/amedas';

@@ -37,6 +37,7 @@ import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
+import { source as openMeteoOcean } from '../../adapters/openmeteo-maps/ocean';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { source as gedtm30 } from '../../adapters/gedtm30/heights';
 import { source as nrcanLandCover } from '../../adapters/nrcan-landcover/landcover';
@@ -87,6 +88,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(tideStations),
     adapter(ecccSeaLevel),
     adapter(ecccCurrents),
+    adapter(openMeteoOcean),
     adapter(ecccGauges),
     adapter(ecccCoastalWaves),
     adapter(openMeteoWaves),

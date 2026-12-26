@@ -215,3 +215,30 @@ export function cellCentres(model: string, ranges: { start: number; end: number 
   grid.forEachPoint((p) => { out[p.index] = { lat: p.lat, lon: p.lon }; });
   return out;
 }
+
+/**
+ * Values at one place from files that keep a model's times together (Open-Meteo's
+ * `data/<model>/<variable>/chunk_<n>.om`, [y, x, time]): one small read gives
+ * two weeks. The nearest cell with values, within `reach` cells of the place's
+ * own; empty where there is none (land, for an ocean model). For models on a
+ * plain latitude/longitude grid.
+ */
+export async function readTimesAt(model: string, fileUrls: readonly string[], lat: number, lon: number, reach: number): Promise<Float32Array[]> {
+  const grid = domainFor(model).grid;
+  if (grid.type !== 'regular') throw new Error(`${model}: not on a plain grid`);
+  const { latMin = -90, lonMin = -180, dx = 1, dy = 1 } = grid;
+  const y = Math.round((lat - latMin) / dy), x = Math.round((lon - lonMin) / dx), narrow = Math.cos((lat * Math.PI) / 180);
+  const cells: { y: number; x: number; far: number }[] = [];
+  for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) if (y + b >= 0 && y + b < grid.ny) cells.push({ y: y + b, x: (((x + a) % grid.nx) + grid.nx) % grid.nx, far: Math.hypot(b, a * narrow) });
+  cells.sort((a, b) => a.far - b.far);
+  const at = (url: string, c: { y: number; x: number }) => pool.withReader(url, cache, (root) => {
+    const times = root.getDimensions()[2];
+    if (!times) throw new Error(`${url}: no times`);
+    return root.read({ type: OmDataType.FloatArray, ranges: [{ start: c.y, end: c.y + 1 }, { start: c.x, end: c.x + 1 }, { start: 0, end: times }] }) as Promise<Float32Array>;
+  });
+  for (const c of cells) {
+    const first = await at(fileUrls[0]!, c);
+    if (first.some((v) => Number.isFinite(v))) return [first, ...await Promise.all(fileUrls.slice(1).map((u) => at(u, c)))];
+  }
+  return [];
+}

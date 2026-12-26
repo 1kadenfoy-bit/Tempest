@@ -50,3 +50,25 @@ export function turnsOf(level: (t: number) => number, from: number, to: number):
   }
   return out;
 }
+
+/** The values at closer times, `times` as many, along a smooth curve through them: an hourly tide keeps the height and the moment of its turns. */
+export function finer(s: Series, times: number): Series {
+  const n = s.values.length, values = new Float64Array((n - 1) * times + 1), v = s.values;
+  for (let k = 0; k < values.length; k++) {
+    const i = Math.min(n - 2, Math.floor(k / times)), x = k / times - i, b = v[i]!, c = v[i + 1]!, a = i ? v[i - 1]! : NaN, d = i < n - 2 ? v[i + 2]! : NaN;
+    const from = Number.isFinite(a) ? (c - a) / 2 : c - b, to = Number.isFinite(d) ? (d - b) / 2 : c - b;
+    values[k] = x === 0 ? b : b + x * (from + x * (3 * (c - b) - 2 * from - to + x * (2 * (b - c) + from + to)));
+  }
+  return { from: s.from, step: s.step / times, values };
+}
+
+/** Two series as one: `first` where it has a value, else `then`. Both on the same even times. */
+export function joined(first: Series, then: Series | null): Series {
+  if (!then) return first;
+  const step = first.step, from = Math.min(first.from, then.from), end = Math.max(first.from + (first.values.length - 1) * step, then.from + (then.values.length - 1) * step);
+  const values = Array.from({ length: Math.round((end - from) / step) + 1 }, (_, k) => {
+    const t = from + k * step, a = first.values[Math.round((t - first.from) / step)];
+    return a !== undefined && Number.isFinite(a) ? a : then.values[Math.round((t - then.from) / step)] ?? NaN;
+  });
+  return { from, step, values };
+}
