@@ -17,6 +17,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | --- | --- |
 | The clouds: working them out from the air (`core/clouds/`), wiring (`app/clouds/`), the card (`layers/clouds/`, pictures in `app/shell/cards-clouds.ts`), the drawing on the map (`render/effects/cloud-volume-layer.ts`) | as named |
 | Snow (Dec 25): the snow lying now, the hour-by-hour sum, the map worked out in a worker, the card; cornices: the ridges (`cornice.ts`), the wind over them (`cornice-load.ts`), labels and card (`app/snow/cornice*`), the 3D shape (`render/effects/cornice-layer.ts`, Effects) | `core/snow/` except `snow-line` (Maps), `app/snow/`, `layers/snow/`, `adapters/eccc-geomet/caldas*` |
+| Tides (Dec 26): the tide stations and their waves, the river method, Pitt Lake, the map's heights (`core/tide/`), wiring (`app/tide/`), the card (`layers/tide/`, pictures in `app/shell/cards-tide.ts`), the stations file (`tools/tides/build-stations.mjs` makes `public/tides/stations.bin`); its streaks are the wind's (`render/effects/`, Effects) | `core/tide/`, `app/tide/`, `layers/tide/`, `adapters/tide-stations/`, `adapters/eccc-geomet/sea*`, `adapters/eccc-hydrometric/` |
 | The layers: precipitation, temperature, wind, radar, and new ones | `layers/precipitation/`, `layers/temperature/`, `layers/wind/`, `layers/radar/`, new `layers/<id>/` |
 | The fills on the map, the line, In view, what the map holds | `app/weather/fills.ts` |
 | Radar frames and pictures | `app/radar/frames.ts`, `app/radar/pictures.ts` (fetching ahead), `render/grid-gl/picture-layer.ts` (drawing), `adapters/eccc-radar/` |
@@ -28,7 +29,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
 | Sun (Dec 12): the UV fill and the pin's UV from GFS's map files, sun and moon times worked out on the phone; corrected UV for height and snow (Dec 13, `core/sun/correction.ts`, snow depth from HRDPS then GFS) | `app/sun/`, `layers/sun/`, `core/sun/`, `adapters/openmeteo-maps/uv.ts` (Data area) |
 | Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
-| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `cameras.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts`, `snow.spec.ts`, `weather-lines.spec.ts` |
+| Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `cameras.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts`, `tide.spec.ts`, `snow.spec.ts`, `weather-lines.spec.ts` |
 
 ## Connection points
 
@@ -97,6 +98,7 @@ where it is not asked. Safety data inside its area is unchanged.
 
 - **Clouds layer next steps:** a recorded set holding the humidity by height, so the browser tests can check the map's clouds from the files; clouds in saved areas; telling fog from low cloud (`docs/05-data-sources.md`, "Clouds").
 - **Snow layer next steps:** days of rain take too little off; the wind's part checked against ridge stations; a recorded set holding ECCC's snow analysis and the stations; snow in saved areas; how soft, wet or icy it is.
+- **Tides layer next steps:** the narrow passes (Skookumchuck, Seymour), whose published times come from the Canadian Hydrographic Service under a licence not read yet; a gauge or a measured day on Pitt Lake to check our estimate; the weather's part checked over a stormy month; a recorded set holding the sea forecasts and gauges.
 - **Sun layer next steps:** a recorded set holding GFS's UV files, so the browser tests can check the UV fill; saving the UV in saved areas.
 - **Colour scheme options** for Kaden to compare, from the same recorded day.
 - **Compare two models,** in `docs/04-milestones.md` and waiting for a design.

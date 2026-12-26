@@ -239,6 +239,12 @@ describe('particles', () => {
     expect(close / heads.length).toBeLessThan(0.05);
   });
 
+  it('draws no streak where nothing moves when told so: land, beside running water', () => {
+    const sim = make(20), l = { ...look, count: 20 }, out = new Float32Array(sim.maxFloats);
+    run(sim, windOf(0, 0), 1, screenOf(0.5, 0.5, 1e-6), l);
+    expect(sim.write(out, l, flat)).toBeGreaterThan(0);
+    expect(sim.write(out, { ...l, hideStill: true }, flat)).toBe(0);
+  });
   it('writes positions from the origin given, so close in none is rounded off', () => {
     const sim = make(20);
     const l = { ...look, count: 20 };

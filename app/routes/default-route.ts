@@ -1,8 +1,8 @@
 // The route every "Along the route" chart reads when none is picked (Kaden,
-// Dec 15 2026, Round 9): the nearest peak ← the pin → the valley floor
+// Dec 15 2026, Round 9): the peak over the pin ← the pin → the valley floor
 // (core/routes/default-route.ts). Worked out again when the pin moves;
 // its arrival times follow the time cursor.
-import { nearestPeak, peakPinValley, PEAK_KM, type Peak } from '../../core/routes/default-route';
+import { peakPinValley, REACH_M, slopeOf, type Peak } from '../../core/routes/default-route';
 import { setFallbackRoute, type RouteInUse } from '../../core/routes/weather';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
@@ -49,17 +49,22 @@ export async function updateFallbackRoute(pin: { lng: number; lat: number; eleva
   const mine = ++seq;
   try {
     const all = await loadPeaks();
-    const pad = PEAK_KM / 111;
-    const near = all.filter((p) => Math.abs(p.lat - pin.lat) < pad && Math.abs(p.lng - pin.lng) < pad / Math.cos((pin.lat * Math.PI) / 180));
-    // Only the nearest peak's terrain is read (a phone's memory is short: trails-routes notes, Dec 13).
-    const peak = nearestPeak(pin, pin.elevation ?? 0, near);
-    if (!peak) { made = { key, route: null, start: start.getTime() }; setFallbackRoute(null); onChange(); return; }
-    // The terrain over the pin, its valley and the peak (zoom 11: a height about every 40 m).
-    const lats = [pin.lat - 0.03, pin.lat + 0.03, peak.lat];
-    const lngs = [pin.lng - 0.045, pin.lng + 0.045, peak.lng];
-    const mosaic = await elevationMosaic([Math.min(...lngs) - 0.005, Math.min(...lats) - 0.005, Math.max(...lngs) + 0.005, Math.max(...lats) + 0.005], 11);
     if (mine !== seq) return;
-    const route = peakPinValley(pin, [peak], heightsFrom(mosaic), start);
+    // The ground round the pin, at zoom 10 (a height about every 50 m): one to four pieces, most of them on the map already.
+    const dLat = (REACH_M + 200) / 111_320, dLng = dLat / Math.max(0.05, Math.cos((pin.lat * Math.PI) / 180));
+    const near = all.filter((p) => Math.abs(p.lat - pin.lat) < dLat && Math.abs(p.lng - pin.lng) < dLng);
+    const wide = await elevationMosaic([pin.lng - dLng, pin.lat - dLat, pin.lng + dLng, pin.lat + dLat], 10);
+    if (mine !== seq) return;
+    const slope = slopeOf(pin, near, heightsFrom(wide));
+    let route: RouteInUse | null = null;
+    if (slope) {
+      // The heights along the line itself, closer (zoom 11: about every 25 m).
+      const ends = [pin, ...(slope.peak === 'here' ? [] : [slope.peak]), ...(slope.valley === 'here' ? [] : [slope.valley])];
+      const lats = ends.map((p) => p.lat), lngs = ends.map((p) => p.lng);
+      const close = await elevationMosaic([Math.min(...lngs) - 0.005, Math.min(...lats) - 0.005, Math.max(...lngs) + 0.005, Math.max(...lats) + 0.005], 11);
+      if (mine !== seq) return;
+      route = peakPinValley(pin, slope, heightsFrom(close), start);
+    }
     made = { key, route, start: start.getTime() };
     setFallbackRoute(route);
     onChange();

@@ -56,7 +56,8 @@ const upToThree = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
 
 /** "1,180" or "3,871": a height's number in the shown unit, whole. */
 export function formatElevationNumber(metres: number, u: UnitSystem = current): string {
-  return intl.format(Math.round(elevationValue(metres, u)));
+  // A hair under the sea's level is 0, not −0.
+  return intl.format(Math.round(elevationValue(metres, u)) || 0);
 }
 
 /** "1,180 m" or "3,871 ft". Rounds to the metre (or foot). */
@@ -299,6 +300,24 @@ export function formatCmSigned(cm: number, u: UnitSystem = current): string {
   const v = Math.round(u === 'imperial' ? cmToIn(cm) : cm);
   return v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0';
 }
+/** How high the water stands, to the tenth of a metre or a foot (`digits` more for a sum): "3.4", "−0.2". The unit is unitLabel('elevation')'s. */
+export function formatWaterNumber(m: number, digits = 1, u: UnitSystem = current): string {
+  const v = Number(elevationValue(m, u).toFixed(digits));
+  return `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
+}
+/** The same with its sign, for a part of a sum or a height from the middle level: "+0.31", "−1.2", "0.0". */
+export function formatWaterSigned(m: number, digits = 1, u: UnitSystem = current): string {
+  return `${Number(elevationValue(m, u).toFixed(digits)) > 0 ? '+' : ''}${formatWaterNumber(m, digits, u)}`;
+}
+/** How fast the water rises or falls, whole, without its sign: "35 cm an hour", "14 in an hour". */
+export function formatWaterRate(mPerHour: number, u: UnitSystem = current): string {
+  return `${formatCmNumber(Math.round(Math.abs(mPerHour) * 100), u, true)} ${unitLabel('snow', u)} an hour`;
+}
+/** How fast the water runs, in knots, as at sea everywhere: "2.4". */
+export function formatKnots(knots: number): string {
+  return knots.toFixed(1);
+}
+
 /** "21 cm", or "0.7 cm" below 1; "8 in". */
 export function formatCm(cm: number, u: UnitSystem = current): string {
   return `${formatCmNumber(cm, u)} ${unitLabel('snow', u)}`;

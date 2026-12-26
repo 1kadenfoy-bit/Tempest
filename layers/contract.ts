@@ -269,6 +269,8 @@ export interface LayerSlots extends DetailSlots {
    * layer's name (Dec 11, 2026).
    */
   ownData?: boolean | undefined;
+  /** An `ownData` layer whose time line is its source's own hours, not the forecast models' (air quality, tides). */
+  ownHours?: boolean | undefined;
   /**
    * The pin's numbers come from the models' series as usual, but the map's
    * colours are worked out by the layer's own part of the app (snow).
@@ -534,6 +536,28 @@ export type Card =
       html?: string | undefined; items?: string[] | undefined;
       /** Collapsed behind its title (long summaries). */
       folded?: boolean | undefined;
+    }
+  | {
+      /** Plain facts, one a line: what it is at the left, the value at the right. */
+      kind: 'rows'; title: string; meta?: string | undefined;
+      rows: { label: string; value: string }[];
+      note?: string | undefined;
+    }
+  | {
+      /** The turns of the tide, a row a day (Tides, Kaden, Dec 26 2026): each its height, its time and its colour. */
+      kind: 'turns'; title: string; meta?: string | undefined;
+      days: { label: string; turns: { high: boolean; text: string; time: string; color: string; past: boolean }[] }[];
+    }
+  | {
+      /**
+       * A bar a day from its lowest to its highest water (Tides, Kaden, Dec 26
+       * 2026), with the full and new moons over it. `lines` go across at round
+       * heights; the highest bar has its number.
+       */
+      kind: 'month'; title: string; meta?: string | undefined;
+      days: { label: string; lo: number; hi: number; /** From its low to its high end, evenly spaced. */ colors: string[]; moon?: 'full' | 'new' | undefined; text?: string | undefined }[];
+      lines: number[];
+      caption: string;
     }
   | { kind: 'link'; text: string; href: string; note?: string | undefined }
   | { kind: 'status'; icon: 'snowflake' | 'info' | 'shift' | 'calm'; text: string; note?: string | undefined }

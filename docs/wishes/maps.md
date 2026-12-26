@@ -82,7 +82,7 @@ the old wording moves to "Changed".
 ## From the 29 comments (Dec 24)
 
 53. **Map** is the first layer: the map in its own colours with no weather on it. (Kaden, Dec 24, 2026)
-54. With no route picked, the route the cards make up (nearest peak, the pin, the valley floor) is on the map as a thin dashed line, from about zoom 10, on the layers with an Along the route graph. (Kaden, Dec 24, 2026)
+54. With no route picked, the route the cards make up is on the map as a thin dashed line, from about zoom 10, on the layers with an Along the route graph. It goes from the pin up to the top of the slope it stands on, and down to the valley under it. A pin on a peak or in a valley stays there: it never goes on to a higher peak or a lower valley. (Kaden, Dec 24 and 26, 2026)
 55. In the dark look the map itself is sunny while the sun is up at the time shown, and dark after sunset; the cards and buttons stay dark. (Kaden, Dec 24, 2026)
 
 ## 3D landscapes (Dec 24)
@@ -109,6 +109,7 @@ Tried by Kaden on the preview the same day: "Okay I like these environments."
 
 ## Changed
 
+- Rule 54's line went to the nearest named peak at least 150 m higher within 15 km, and to the lowest ground within 3 km, until Dec 26, 2026 (Kaden: "If you select a peak it often just finds a higher peak to go to, same with the valley. Instead it should just have the pin be at the peak or valley. Also sometimes it finds mountains and valleys that make no sense").
 - Rule 1 said: "The compass turns the map north up; a second tap looks straight down." until Dec 24, 2026 (Kaden: fewer buttons on the map, so the compass goes once north is up).
 - Rule 39 was: "The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on Find and Trips only, where no weather covers the map. (Dec 22, 2026; Dec 23)" until Dec 24, 2026 (the plain Map layer has no weather either).
 - Rule 32 was: "Find and Trips show the map alone, with no weather over it: there is no separate Map layer. (Kaden, Dec 12, 2026: "the route layer is all that's needed"; tabs since Dec 23)" until Dec 24, 2026 (Kaden: a plain map with no weather, as its own layer).

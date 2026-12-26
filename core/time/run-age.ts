@@ -7,6 +7,11 @@ export function runAgeHours(referenceTime: Date, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - referenceTime.getTime()) / HOUR));
 }
 
+/** "2 h old", or "new" for a run that has just arrived. */
+export function ageText(hours: number): string {
+  return hours >= 48 ? `${Math.floor(hours / 24)} d old` : hours < 1 ? 'new' : `${hours} h old`;
+}
+
 /** "12Z run · 3 h old"; days once a run is 48 h or older. */
 export function formatRunAge(referenceTime: Date, now: Date): string {
   const hh = String(referenceTime.getUTCHours()).padStart(2, '0');

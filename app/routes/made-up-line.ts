@@ -1,8 +1,9 @@
-// The route the "Along the route" charts read when no trip is picked (the nearest peak, the
-// pin, the valley floor: default-route.ts), drawn on the map so it can be seen where the chart
+// The route the "Along the route" charts read when no trip is picked (the peak over the pin,
+// the pin, the valley floor: default-route.ts), drawn on the map so it can be seen where the chart
 // goes (Kaden, Dec 24 2026). A trip's own line is solid; this one is thin and dashed, because
 // the app made it up and nobody walks it.
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { UNNAMED, VALLEY } from '../../core/routes/default-route';
 import type { RouteInUse } from '../../core/routes/weather';
 import { colorToken, type Theme } from '../theme/tokens';
 
@@ -17,7 +18,7 @@ const FROM_ZOOM = 10;
 const colours = (theme: Theme) => ({ line: colorToken('accent', theme), edge: colorToken('on-fill', theme), ink: colorToken('ink', theme), surface: colorToken('surface', theme) });
 const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
 
-/** The peaks have names on the map already: only the valley's end says what it is. */
+/** Named peaks have their name on the map already: only the valley's end, and a top with no name, say what they are. */
 const SAID: ExpressionSpecification = ['get', 'name'];
 
 export interface MadeUpLine {
@@ -52,9 +53,9 @@ export function madeUpLine(map: MapLibreMap): MadeUpLine {
       drawn = key;
       const end = (at: number, name: string): GeoJSON.Feature => ({ type: 'Feature', properties: { name }, geometry: { type: 'Point', coordinates: line[at]! } });
       (map.getSource(LINE) as GeoJSONSource).setData(collection(line.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } }] : []));
-      // The pin marks its own place; the valley floor is the third key point, where there is one.
-      const valley = route?.keys[2];
-      (map.getSource(ENDS) as GeoJSONSource).setData(collection(line.length ? [end(0, ''), ...(valley ? [end(valley.i, valley.name)] : [])] : []));
+      // The pin marks its own place; the others get a dot, and a name where the map has none there.
+      const ends = (route?.keys ?? []).filter((k) => k.i !== route!.startAt).map((k) => end(k.i, k.name === VALLEY || k.name === UNNAMED ? k.name : ''));
+      (map.getSource(ENDS) as GeoJSONSource).setData(collection(ends));
     },
     recolour(theme) {
       if (!map.getLayer(LINE)) return;
