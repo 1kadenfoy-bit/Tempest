@@ -1,6 +1,6 @@
 // Area: weather
 import { existsSync, readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page, reportDir } from './fixtures';
+import { aboveLocate, expect, test, type BrowserContext, type Page, reportDir } from './fixtures';
 
 // Terrain complexity (ATES) inside the avalanche layer. Avalanche Canada's
 // answers are stubbed: the bulletins from the saved Nov 17 answers, and the
@@ -96,6 +96,7 @@ test('ATES: the round button, outlines, zones on demand, taps', async ({ page, c
   // Off by default; the round button shows only with the avalanche layer.
   const button = page.locator('#ates-toggle');
   await expect(button).toBeVisible();
+  await aboveLocate(page, '#ates-toggle');
   await expect(button).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('body')).toHaveAttribute('data-ates', 'off');
 

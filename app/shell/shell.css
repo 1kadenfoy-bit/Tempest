@@ -130,6 +130,8 @@ body[data-sheet-dragging] #find-view { transition: none; }
 body[data-page='find'][data-sheet='up'] #map-layers { display: none; }
 /* The compass hangs under the pill, only while the map is turned or lies flat. */
 #reset-view { position: absolute; right: 0; top: calc(var(--topbar-h) + 8px); width: 48px; height: 48px; }
+/* Two switches of a layer's own over locate reach up to it: it steps aside. */
+body:has(#clouds-through:not([hidden])):has(:is(#ates-toggle, #map-switch):not([hidden])) #reset-view { right: calc(var(--thumb) + 8px); }
 body[data-sheet='up']:not([data-page='trip'], [data-page='trips']) #reset-view, body[data-page='trip']:not([data-page-top='clear']) #reset-view { display: none; }
 body[data-page='trip'] .topbar, body[data-page='draw'] .topbar { justify-content: space-between; }
 body[data-page='draw'] #map-layers { margin-left: auto; }
@@ -170,7 +172,7 @@ body:is([data-page-top='band'], [data-page-top='name']):is([data-page='trips'], 
 .trip-title { display: none; }
 body[data-page='trip'][data-page-top='name'] .trip-title { display: block; flex: 1 1 0; min-width: 0; font: 700 18px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Round buttons over the card, riding on it: locate, with a layer's own switches (the clouds, the terrain ratings) beside it, and search under it. */
+/* Round buttons over the card, riding on it: a layer's own switches (the clouds, the terrain ratings), locate under them, and search at the bottom. */
 .thumbs {
   position: fixed; z-index: 2;
   right: var(--screen-edge);
@@ -180,7 +182,9 @@ body[data-page='trip'][data-page-top='name'] .trip-title { display: block; flex:
   /* Only the buttons take taps: the gaps between them belong to the map. */
   pointer-events: none;
 }
-.thumb-row { display: flex; gap: var(--row-gap); }
+.thumb-column { display: flex; flex-direction: column; gap: var(--row-gap); }
+/* On Find's map, its list button stands right above locate: a layer's own switches go above that one. */
+body[data-page='find'] #locate { margin-top: calc(var(--row-h) + var(--row-gap)); }
 .thumbs .thumb { width: var(--row-h); height: var(--row-h); pointer-events: auto; }
 .thumb {
   flex: 0 0 auto; width: var(--thumb); height: var(--thumb); border-radius: 50%;

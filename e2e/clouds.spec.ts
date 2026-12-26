@@ -6,7 +6,7 @@
 // No recorded set holds the humidity by height, so the pin's answer is made up
 // here in the point service's own shape, and the map's clouds are handed to the
 // layer's drawing: a full overcast over the whole view.
-import { expect, test, type Page, pickLayer } from './fixtures';
+import { aboveLocate, expect, test, type Page, pickLayer } from './fixtures';
 
 const SEYMOUR = { lng: -122.948, lat: 49.3895 };
 test.use({ serviceWorkers: 'block' });
@@ -164,6 +164,7 @@ test('Clouds in 3D: See-through clears a round space to past the middle, and the
 
 test('Clouds: See-through is remembered, and is also in the layer settings', async ({ page }) => {
   await open(page);
+  await aboveLocate(page, '#clouds-through');
   await page.click('#clouds-through');
   await page.reload();
   await expect(page.locator('#layer-name')).toHaveText('Clouds');

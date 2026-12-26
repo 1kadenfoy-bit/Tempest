@@ -93,6 +93,13 @@ export async function pickLayer(page: Page, name: string) {
   await expect(page.locator('#layer-name')).toHaveText(name);
 }
 
+/** A layer's own round button stands straight above the locate button (Kaden, Dec 25 2026: "they should go to the right. Above the locate button"). */
+export async function aboveLocate(page: Page, button: string) {
+  const own = (await page.locator(button).boundingBox())!, locate = (await page.locator('#locate').boundingBox())!;
+  expect(Math.round(own.x)).toBe(Math.round(locate.x));
+  expect(Math.round(locate.y - own.y - own.height)).toBe(10);
+}
+
 /**
  * Where a test's report pictures go: test-results/reports/<name> on every run,
  * docs/reports/<name> only with REPORTS=1, so a test run never leaves

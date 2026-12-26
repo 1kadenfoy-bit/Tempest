@@ -43,14 +43,17 @@ interface Tag { peak: PeakInView; marker: Marker; pill: HTMLElement }
 
 /**
  * The part of the map free for tags: under what hangs from the layer pill, over the row of the lowest button above the
- * card. And what stands in it already: the pin's own tag, and the Depth | Change switch, well above the other buttons.
+ * card. And what stands in it already: the pin's own tag, and the buttons at the right (locate, and a layer's own switches over it).
  */
 export function roomForTags(): { area: Box; taken: Box[] } {
   const under = ['.topbar', '.under-pill'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0);
   const buttons = document.querySelector('.thumbs')?.getBoundingClientRect().bottom ?? innerHeight;
-  const own = document.querySelector('.pin-readout')?.getBoundingClientRect(), pill = document.getElementById('map-switch')?.getBoundingClientRect();
+  const own = document.querySelector('.pin-readout')?.getBoundingClientRect();
   const taken: Box[] = own?.width ? [{ x0: own.left, y0: own.top, x1: own.right, y1: own.bottom + 26 }] : [];
-  if (pill?.width) taken.push({ x0: pill.left, y0: pill.top, x1: pill.right, y1: pill.bottom });
+  for (const b of document.querySelectorAll('.thumbs :is(.map-switch, .thumb)')) {
+    const r = b.getBoundingClientRect();
+    if (r.width) taken.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+  }
   return { area: { x0: GAP, y0: Math.max(...under) + GAP, x1: innerWidth - MAP_EDGE, y1: buttons - THUMB - 12 }, taken };
 }
 
