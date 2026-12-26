@@ -208,3 +208,24 @@ Each line after the number is what to paste after the starter prompt.
   where that picture leaves ground in sight: outside Canada, offline, with 3D
   landscapes off, or where a piece did not come (app/map/landscape.ts,
   `showUnder`).
+- [x] **20. The ground painted three times over in 3D** (Maps and Weather).
+  Added Dec 26: Kaden's phone closed the app low and tilted in the mountains.
+  That view holds the most graphics memory: about 280 MB of textures over
+  Whistler (zoom 15, tilted 75°) on the build machine, 201 MB of them the
+  painted ground. The radar's layer stands over the buildings, apart from the
+  other painted ones, so every piece of ground had one texture more for it,
+  also with another layer on show. It is now off while it shows nothing: 210
+  MB, and the ground 134 MB (e2e/radar.spec.ts counts the paintings). The
+  camera backing into a slope added nothing. That this was what closed the app
+  is likely, not proven: Safari does not say why it reloads.
+- [x] **21. Two hitches from the phone's speed test** (Snow and Data). Added
+  Dec 26. The cornices' shapes were worked out again in one go each time new
+  ground came in (22 to 47 ms a time): now at most about 3 ms in a picture, the
+  old ones staying until the new are done. "Auto by area: plan the screen"
+  (114 to 133 ms on a change of layer): the last six plans are kept, so a plan
+  made for one layer serves the others for the same view.
+- [ ] **22. Map pictures let go as soon as they are used** (Maps). Added Dec 26.
+  The map library leaves each picture it has put on the graphics chip to the
+  browser's own clean-up (up to 60 held, 30 MB, after a flight to Whistler),
+  and keeps up to 50 spare textures of each size. Measure on the phone's kind
+  of browser first.

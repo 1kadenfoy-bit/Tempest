@@ -77,6 +77,9 @@ void main() {
 type Vec = [number, number, number];
 const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+/** Time in a frame for working out shapes, and how soon ground that was missing is tried again (ms). */
+const SLICE_MS = 3, AGAIN_MS = 250;
+
 export class CorniceLayer implements CustomLayerInterface {
   readonly id = 'cornices-3d';
   readonly type = 'custom' as const;
@@ -90,13 +93,17 @@ export class CorniceLayer implements CustomLayerInterface {
   private look: CorniceLook = { light: [-0.5, 0.4, 0.75], night: [0, 0, 0], nightShare: 0 };
   private origin: [number, number] = [0, 0];
   private stale = false;
+  /** Shapes being worked out, a little in each frame. */
+  private work: Generator<void, void> | null = null;
+  /** Ground that was not in yet is asked for again from then on (performance.now()). */
+  private notBefore = 0;
   private shades = 0;
   private solids = 0;
 
-  set(lines: readonly CorniceLine[]): void { this.lines = lines; this.stale = true; this.map?.triggerRepaint(); }
+  set(lines: readonly CorniceLine[]): void { this.lines = lines; this.work = null; this.notBefore = 0; this.stale = true; this.map?.triggerRepaint(); }
   setLook(look: CorniceLook): void { this.look = look; if (this.lines.length) this.map?.triggerRepaint(); }
   /** A sharper piece of the ground arrived: they are set on it again. */
-  groundChanged(): void { if (this.lines.length) { this.stale = true; this.map?.triggerRepaint(); } }
+  groundChanged(): void { if (this.lines.length) { this.stale = true; this.notBefore = 0; this.map?.triggerRepaint(); } }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     const g = gl as WebGL2RenderingContext;
@@ -120,24 +127,23 @@ export class CorniceLayer implements CustomLayerInterface {
       g.deleteVertexArray(this.vao);
       for (const b of this.buffers) g.deleteBuffer(b);
     }
+    this.work = null;
     this.map = this.gl = this.program = this.vao = null;
     this.buffers = [];
   }
 
-  /** The shapes, on the ground as the map has it now. */
-  private build(g: WebGL2RenderingContext, map: MapLibreMap): void {
+  /** The shapes, on the ground as the map has it now, stopping after every edge. The ones before stay until these are done. */
+  private *build(g: WebGL2RenderingContext, map: MapLibreMap): Generator<void, void> {
     this.stale = false;
-    this.shades = this.solids = 0;
-    const first = this.lines[0];
-    if (!first) return;
+    const lines = this.lines, first = lines[0];
+    if (!first) { this.shades = this.solids = 0; return; }
     const ox = mercX(first.lng[0]!), oy = mercY(first.lat[0]!), unit = 1 / metresPerUnitAt(first.lat[0]!), raised = Boolean(map.getTerrain());
-    this.origin = [ox, oy];
     const out: number[] = [], shades: number[] = [], solids: number[] = [];
     const ground = (x: number, y: number): number | null => (raised ? map.queryTerrainElevation([lonOf(x), latOf(y)]) : 0);
-    for (const l of this.lines) {
+    for (const l of lines) {
       const n = l.lng.length, at = l.lng.map((lng, i) => [mercX(lng), mercY(l.lat[i]!)] as const);
       const high = at.map(([x, y]) => ground(x, y));
-      if (high.some((h) => h === null)) { this.stale = true; continue; }
+      if (high.some((h) => h === null)) { this.stale = true; this.notBefore = performance.now() + AGAIN_MS; continue; }
       const z = high.map((_, i) => { let s = 0, c = 0; for (let q = Math.max(0, i - 1); q <= Math.min(n - 1, i + 1); q++) { s += high[q]!; c++; } return s / c; });
       // The steep side turns gently along the ridge: turned from point to point, the enlarged lip comes out in spikes.
       const side = at.map((_, i) => {
@@ -181,7 +187,9 @@ export class CorniceLayer implements CustomLayerInterface {
       };
       quads(base, m, solids);
       quads(under, SHADE.length, shades);
+      yield;
     }
+    this.origin = [ox, oy];
     g.bindVertexArray(null);
     g.bindBuffer(g.ARRAY_BUFFER, this.buffers[0]!);
     g.bufferData(g.ARRAY_BUFFER, new Float32Array(out), g.STATIC_DRAW);
@@ -192,7 +200,17 @@ export class CorniceLayer implements CustomLayerInterface {
   }
 
   /** Before the map draws, so asking it for the ground never falls into the middle of a frame. */
-  prerender(): void { if (this.stale && this.gl && this.map) this.build(this.gl, this.map); }
+  prerender(): void {
+    if (!this.gl || !this.map) return;
+    if (!this.work) {
+      if (!this.stale || performance.now() < this.notBefore) return;
+      this.work = this.build(this.gl, this.map);
+    }
+    const until = performance.now() + SLICE_MS;
+    do if (this.work.next().done) { this.work = null; break; } while (performance.now() < until);
+    // More to do, or the ground changed while these were worked out.
+    if (this.work || (this.stale && performance.now() >= this.notBefore)) this.map.triggerRepaint();
+  }
 
   render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     const g = this.gl, map = this.map;

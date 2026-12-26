@@ -46,7 +46,7 @@ const pictures = new RadarPictures(pictureLayer, (time) => { document.body.datas
 const boxOf = (w: number, s: number, e: number, n: number): MercBox => [mercX(w), mercY(Math.min(85, n)), mercX(e), mercY(Math.max(-85, s))];
 const PICTURES_REACH = boxOf(...PICTURE_BOX);
 /** Adds the radar's pictures to the map, under this layer (the labels). */
-export function addRadarLayer(map: MapLibreMap, beforeId: string | undefined): void { map.addLayer(pictureLayer, beforeId); }
+export function addRadarLayer(map: MapLibreMap, beforeId: string | undefined): void { map.addLayer(pictureLayer, beforeId); pictureLayer.offWhenEmpty(); }
 /** Another layer fills the map: no radar picture. */
 export function hideRadar(): void { clearTimeout(loopTimer); pictures.clear(); }
 

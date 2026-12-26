@@ -26,8 +26,8 @@ export interface PanelOptions {
 
 // A calmer curve than the pop-up's, so the button can be seen turning into the window.
 const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
-/** How long a window takes to grow out of its button (Kaden settled on 0.4 s, Nov 21). Closing takes 80% of it. */
-const GROW_MS = 400;
+/** How long a window takes to grow out of its button (Kaden chose about 0.25 s, Dec 26 2026; 0.4 s before). Closing takes 80% of it. */
+const GROW_MS = 250;
 
 let current: { close: (instant?: boolean) => void; origin: HTMLElement; panel: HTMLElement } | null = null;
 
@@ -156,14 +156,14 @@ export function openPanel(opts: PanelOptions): void {
     panel.animate([box(from, rb), box(to, parseFloat(getComputedStyle(panel).borderRadius) || 28)], { duration: ms, easing: EASE })
       .finished.then(() => kids.forEach((c) => { c.style.width = ''; })).catch(() => undefined);
     const inner = [...panel.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
-    inner.forEach((c) => c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: ms, easing: 'linear' }));
+    inner.forEach((c) => c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1 }], { duration: ms, easing: 'linear' }));
     // What was on the button fades away over the first part of the growth.
     const ghost = shape.cloneNode(true) as HTMLElement;
     ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
     ghost.removeAttribute('id');
     ghost.style.cssText = `position:fixed;z-index:12;left:${from.left}px;top:${from.top}px;margin:0;width:${from.width}px;height:${from.height}px;pointer-events:none;background:transparent;border-color:transparent;`;
     document.body.append(ghost);
-    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(ms * 0.35, 400), fill: 'forwards' }).finished.then(() => ghost.remove()).catch(() => ghost.remove());
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.35, fill: 'forwards' }).finished.then(() => ghost.remove()).catch(() => ghost.remove());
     shape.style.visibility = 'hidden';
     if (replacing) scrim.style.transition = 'none';
     scrim.dataset.open = 'true';
@@ -192,7 +192,7 @@ export function openPanel(opts: PanelOptions): void {
       const now = panel.getBoundingClientRect();
       const rb = originRadiusPx(shape, back);
       const ms = Math.round(GROW_MS * 0.8);
-      [...panel.children].forEach((c) => { (c as HTMLElement).style.width = `${now.width}px`; (c as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(ms * 0.4, 300), fill: 'forwards' }); });
+      [...panel.children].forEach((c) => { (c as HTMLElement).style.width = `${now.width}px`; (c as HTMLElement).animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.4, fill: 'forwards' }); });
       const shrink = panel.animate([box(now, parseFloat(getComputedStyle(panel).borderRadius) || 28), box(back, rb)], { duration: ms, easing: EASE, fill: 'forwards' });
       // A window that replaced this one on the same button keeps the button hidden.
       const done = () => { scrim.remove(); panel.remove(); if (current?.origin !== opts.origin) { shape.style.visibility = ''; opts.origin.focus({ preventScroll: true }); } };

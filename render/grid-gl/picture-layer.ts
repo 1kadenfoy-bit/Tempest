@@ -93,7 +93,17 @@ export class PictureLayer implements CustomLayerInterface {
   show(list: ShownPicture[]): void {
     if (list.length === this.shown.length && list.every((s, i) => s.id === this.shown[i]!.id && s.opacity === this.shown[i]!.opacity)) return;
     this.shown = list;
+    this.offWhenEmpty();
     this.changed();
+  }
+
+  /**
+   * Off the map's list while it shows nothing. A layer painted onto the raised ground that stands apart from the other
+   * ones (over the buildings) costs a texture of its own for every piece of ground, also with nothing in it: 12 of
+   * them, 67 MB, low over Whistler.
+   */
+  offWhenEmpty(): void {
+    if (this.map?.getLayer(this.id)) this.map.setLayoutProperty(this.id, 'visibility', this.shown.length ? 'visible' : 'none');
   }
 
   private changed(): void { this.drape.changed(this.map, this.shown.some((s) => this.held.has(s.id))); }
