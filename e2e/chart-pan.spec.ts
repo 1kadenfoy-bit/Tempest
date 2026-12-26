@@ -73,7 +73,9 @@ for (const [layer, chart, hours] of [
     await page.locator('#sheet').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
     const b = (await box.boundingBox())!;
     // The chart's own width: the time line under it, without the room for the heights.
-    const plot = await box.evaluate((e) => (e.closest('.card')?.querySelector('.grid-axis') ?? e).clientWidth);
+    // The cards are drawn again as answers land: a chart replaced just as it is measured has no width, so the new one is measured.
+    let plot = 0;
+    await expect.poll(async () => (plot = await box.evaluate((e) => (e.closest('.card')?.querySelector('.grid-axis') ?? e).clientWidth))).toBeGreaterThan(0);
     const span = hours || Number(/^(\d)/.exec((await page.locator('#bin-picker [aria-pressed="true"]').textContent())!)![1]) * Math.max(8, Math.round((await page.locator('#chart').evaluate((e) => e.clientWidth || 334)) / 21));
     expect(await hoursAway(page)).toBe(0);
 
