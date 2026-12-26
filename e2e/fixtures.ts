@@ -95,9 +95,12 @@ export async function pickLayer(page: Page, name: string) {
 
 /** A layer's own round button stands straight above the locate button (Kaden, Dec 25 2026: "they should go to the right. Above the locate button"). */
 export async function aboveLocate(page: Page, button: string) {
-  const own = (await page.locator(button).boundingBox())!, locate = (await page.locator('#locate').boundingBox())!;
-  expect(Math.round(own.x)).toBe(Math.round(locate.x));
-  expect(Math.round(locate.y - own.y - own.height)).toBe(10);
+  await expect(page.locator(button)).toBeVisible();
+  // Both places in one look: the buttons ride on the card, which may still be sliding.
+  await expect.poll(() => page.evaluate((own) => {
+    const [a, b] = [own, '#locate'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+    return { left: Math.round(a!.x - b!.x), gap: Math.round(b!.y - a!.bottom) };
+  }, button)).toEqual({ left: 0, gap: 10 });
 }
 
 /**
