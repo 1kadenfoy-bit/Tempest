@@ -157,6 +157,13 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>, star
         ctx.beginPath();
         ctx.roundRect(left + k * cw + gap / 2, yOf(r) + gap / 2, cw - gap, rh - gap, 3.5);
         ctx.fill();
+        if (!cell.say) continue;
+        ctx.font = canvasFont(700, 12);
+        if (ctx.measureText(cell.say).width > cw - gap - 1) continue;
+        ctx.fillStyle = inkOn(cell.color) === 'light' ? pale : dark;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(cell.say, left + (k + 0.5) * cw, yOf(r) + rh / 2 + 0.5);
+        ctx.textAlign = 'left';
       }
     }
     ctx.restore();
@@ -254,7 +261,7 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>, star
     if (!cell) return;
     picked = [r, k];
     tip.hidden = false;
-    tip.textContent = `${formatWhen(c.times[k]!, c.cursor)} · ${formatElevation(c.heights[r]!)} · ${cell.text}`;
+    tip.textContent = `${formatWhen(c.times[k]!, c.cursor)} · ${c.names?.[r] ?? formatElevation(c.heights[r]!)} · ${cell.text}`;
     tip.style.left = `${Math.min(r0.width - 10, Math.max(10, x))}px`;
     tip.style.top = `${Math.max(0, y - 34)}px`;
     canvas.dispatchEvent(new Event('repaint'));
@@ -273,6 +280,7 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>, star
     lg.append(unit, track);
     card.append(lg);
   }
+  if (c.note) card.append(el('div', 'card-note', c.note));
   return card;
 }
 

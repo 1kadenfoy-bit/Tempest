@@ -36,26 +36,34 @@ export function tidal(kind: string, detail: string, outline: readonly (readonly 
   return on >= ON_RIVER * outline.length ? 'river' : null;
 }
 
+/** Which water a picture shows: by its kind, its detail and its outline. Named, as each sort's pieces are kept apart. */
+export interface Sort { id: string; of: (kind: string, detail: string, outline: readonly (readonly number[])[]) => Tidal }
+const TIDAL: Sort = { id: 'tides', of: tidal };
+/** Water that lies still enough for waves of its own: the sea, inlets and lakes, not rivers. */
+export const openWaters: Sort = { id: 'open', of: (kind, detail) => (RUNNING.has(kind) || RUNNING.has(detail) ? null : 'sea') };
+/** Lakes alone. */
+export const lakes: Sort = { id: 'lakes', of: (kind, detail, outline) => (SEA.has(kind) || SEA.has(detail) ? null : openWaters.of(kind, detail, outline)) };
+
 /** Pieces of the map read for one picture, at most: the picture shows no more than they hold. */
 const PIECES = 16;
 /** The map's closest pieces. */
 const CLOSEST = 15;
 /** Pieces whose water is kept, for the next picture over the same place. */
-const KEPT = 48;
+const KEPT = 96;
 
 interface Water { has: 'sea' | 'river'; rings: Ring[] }
 const kept = new Map<string, Promise<Water[] | null>>();
 
-/** The tidal water of a piece of the map, its corners in shares of the piece; null where the map has no such piece. */
-function waterOf(z: number, x: number, y: number): Promise<Water[] | null> {
-  const key = `${z}/${x}/${y}`;
+/** The water of a piece of the map, sorted, its corners in shares of the piece; null where the map has no such piece. */
+function waterOf(z: number, x: number, y: number, sort: Sort): Promise<Water[] | null> {
+  const key = `${sort.id}/${z}/${x}/${y}`;
   let p = kept.get(key);
   kept.delete(key);
   if (!p) {
     p = mapPiece(z, x, y).then((data) => {
       // Nothing came (no signal, or a place outside the stored map): asked again the next time.
       if (!data.byteLength) { kept.delete(key); return null; }
-      return tidalWater(data, z, x, y);
+      return sortedWater(data, z, x, y, sort);
     });
     p.catch(() => kept.delete(key));
   }
@@ -64,14 +72,14 @@ function waterOf(z: number, x: number, y: number): Promise<Water[] | null> {
   return p;
 }
 
-function tidalWater(data: ArrayBuffer, z: number, x: number, y: number): Water[] {
+function sortedWater(data: ArrayBuffer, z: number, x: number, y: number, sort: Sort): Water[] {
   const layer = new VectorTile(new PbfReader(new Uint8Array(data))).layers.water, out: Water[] = [];
   for (let i = 0; layer && i < layer.length; i++) {
     const f = layer.feature(i);
     if (f.type !== 3) continue;
     for (const polygon of classifyRings(f.loadGeometry())) {
       const rings = polygon.map((r) => r.map((q): [number, number] => [q.x / layer.extent, q.y / layer.extent]));
-      const has = tidal(String(f.properties.kind ?? ''), String(f.properties.kind_detail ?? ''), rings[0]!.map(([a, b]) => [lonOf((x + a) / 2 ** z), latOf((y + b) / 2 ** z)]));
+      const has = sort.of(String(f.properties.kind ?? ''), String(f.properties.kind_detail ?? ''), rings[0]!.map(([a, b]) => [lonOf((x + a) / 2 ** z), latOf((y + b) / 2 ** z)]));
       if (has) out.push({ has, rings });
     }
   }
@@ -82,9 +90,9 @@ function tidalWater(data: ArrayBuffer, z: number, x: number, y: number): Water[]
 const UP = 4;
 interface Piece { x: number; y: number; n: number; water: Water[] }
 /** A piece's water, or, where the map has no such piece, the larger piece round it with the part (`only`) it stands in for. */
-async function pieceAt(z: number, x: number, y: number): Promise<Piece & { only?: { x: number; y: number; n: number } }> {
+async function pieceAt(z: number, x: number, y: number, sort: Sort): Promise<Piece & { only?: { x: number; y: number; n: number } }> {
   for (let up = 0; up <= Math.min(UP, z); up++) {
-    const k = 2 ** up, n = 2 ** (z - up), px = Math.floor(x / k), py = Math.floor(y / k), water = await waterOf(z - up, ((px % n) + n) % n, py);
+    const k = 2 ** up, n = 2 ** (z - up), px = Math.floor(x / k), py = Math.floor(y / k), water = await waterOf(z - up, ((px % n) + n) % n, py, sort);
     if (water) return { x: px, y: py, n, water, ...(up ? { only: { x, y, n: 2 ** z } } : {}) };
   }
   return { x, y, n: 2 ** z, water: [] };
@@ -102,13 +110,13 @@ export function piecesFor(merc: readonly [number, number, number, number], zoom:
 }
 
 /**
- * The tidal water over a box (degrees), `side` px along its longer side. It is
+ * The tidal water over a box (degrees), or another `sort`, `side` px along its longer side. It is
  * made from whole pieces of the map, all of them in, so a picture is never
  * half empty; it rejects when a piece cannot be read.
  */
-export async function waterShape([w, s, e, n]: BBox, zoom: number, side = 2048): Promise<ShapeField> {
+export async function waterShape([w, s, e, n]: BBox, zoom: number, side = 2048, sort: Sort = TIDAL): Promise<ShapeField> {
   const merc: [number, number, number, number] = [mercX(w), mercY(n), mercX(e), mercY(s)], wide = merc[2] - merc[0], tall = merc[3] - merc[1];
-  const pieces = await Promise.all(piecesFor(merc, zoom).map(({ z, x, y }) => pieceAt(z, x, y)));
+  const pieces = await Promise.all(piecesFor(merc, zoom).map(({ z, x, y }) => pieceAt(z, x, y, sort)));
   const k = side / Math.max(wide, tall), width = Math.max(2, Math.round(wide * k)), height = Math.max(2, Math.round(tall * k));
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
@@ -164,22 +172,22 @@ const TOO_WIDE = 30;
  * one is there; and the whole world's beneath both. An old picture stays until
  * the next one is whole.
  */
-export function waterShapes(show: (shapes: (ShapeField | null)[]) => void) {
+export function waterShapes(show: (shapes: (ShapeField | null)[]) => void, sort: Sort = TIDAL) {
   let near: ShapeField | null = null, around: ShapeField | null = null, world: ShapeField | null = null;
   let aroundBox: BBox | null = null, seq = 0, makingAround = false, makingWorld = false;
   const now = () => show([near, around, world]);
-  const failed = (err: unknown) => console.warn('tides: the water’s shape did not load', err);
+  const failed = (err: unknown) => console.warn('the water’s shape did not load', err);
 
   async function wide(view: BBox, zoom: number) {
     const box = grown(view, AROUND);
     if (makingAround || widthOf(box) >= 360) return;
     makingAround = true;
-    try { around = await waterShape(box, zoom); aroundBox = box; now(); } catch (err) { failed(err); } finally { makingAround = false; }
+    try { around = await waterShape(box, zoom, undefined, sort); aroundBox = box; now(); } catch (err) { failed(err); } finally { makingAround = false; }
   }
   async function whole() {
     if (world || makingWorld) return;
     makingWorld = true;
-    try { world = await waterShape([-180, -LAT, 180, LAT], 2, 1024); now(); } catch (err) { failed(err); } finally { makingWorld = false; }
+    try { world = await waterShape([-180, -LAT, 180, LAT], 2, 1024, sort); now(); } catch (err) { failed(err); } finally { makingWorld = false; }
   }
   return {
     /** What is held, shown again at once. */
@@ -190,7 +198,7 @@ export function waterShapes(show: (shapes: (ShapeField | null)[]) => void) {
     async settled(view: BBox, zoom: number): Promise<void> {
       const mine = ++seq;
       try {
-        const got = await waterShape(grown(view, MARGIN), zoom);
+        const got = await waterShape(grown(view, MARGIN), zoom, undefined, sort);
         if (mine !== seq) return;
         near = got;
         now();
@@ -199,4 +207,29 @@ export function waterShapes(show: (shapes: (ShapeField | null)[]) => void) {
       if (mine === seq && (!aroundBox || !holds(aroundBox, grown(view, 1)) || widthOf(aroundBox) > TOO_WIDE * widthOf(view))) await wide(view, zoom);
     },
   };
+}
+
+/** What the map shows at a place: the sea or an inlet, a lake, running water, or land. Null when the map cannot be read. */
+export async function waterAtPlace(lat: number, lon: number): Promise<'sea' | 'lake' | 'river' | 'land' | null> {
+  const n = 2 ** AT_PLACE, gx = mercX(lon - 360 * Math.floor((lon + 180) / 360)) * n, gy = mercY(lat) * n;
+  for (let up = 0; up <= AT_PLACE; up += 2) {
+    const k = 2 ** up, x = Math.floor(gx / k), y = Math.floor(gy / k), data = await mapPiece(AT_PLACE - up, x, y).catch(() => null);
+    if (!data?.byteLength) continue;
+    const layer = new VectorTile(new PbfReader(new Uint8Array(data))).layers.water, px = gx / k - x, py = gy / k - y;
+    for (let i = 0; layer && i < layer.length; i++) {
+      const f = layer.feature(i);
+      if (f.type !== 3 || !inside(f.loadGeometry(), px * layer.extent, py * layer.extent)) continue;
+      const kind = String(f.properties.kind ?? ''), detail = String(f.properties.kind_detail ?? '');
+      return SEA.has(kind) || SEA.has(detail) ? 'sea' : RUNNING.has(kind) || RUNNING.has(detail) ? 'river' : 'lake';
+    }
+    return 'land';
+  }
+  return null;
+}
+/** Close enough to tell a small lake, and not so close that the stored map has no piece. */
+const AT_PLACE = 13;
+function inside(rings: { x: number; y: number }[][], px: number, py: number): boolean {
+  let is = false;
+  for (const r of rings) for (let a = 0, b = r.length - 1; a < r.length; b = a++) { const p = r[a]!, q = r[b]!; if (p.y > py !== q.y > py && px < ((q.x - p.x) * (py - p.y)) / (q.y - p.y) + p.x) is = !is; }
+  return is;
 }

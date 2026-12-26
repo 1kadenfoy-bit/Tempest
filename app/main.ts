@@ -37,7 +37,7 @@ import { handOutside, leaveSeries, loadPinGround, loadRun, loadSeries, mapTime, 
 import { loadPinSky } from './data/pin-sky';
 import { MODELS as MODEL_SPECS, modelForMapModel, type ModelId } from '../adapters/openmeteo-maps/models';
 import { clearBorder } from './map/source-border';
-import { autoChain } from './data/catalogue';
+import { autoChain, chainAt } from './data/catalogue';
 import { loadBasemap } from './map/basemap-router';
 import { leaveView, leftTime } from './map/last-view';
 import { watchDrawing } from './map/lost-graphics';
@@ -85,6 +85,8 @@ import { snow } from '../layers/snow';
 import type { MercatorWind } from './map/wind-field';
 import { setupTide } from './tide/tide';
 import { tide } from '../layers/tide';
+import { setupWaves } from './waves/waves';
+import { waves } from '../layers/waves';
 import { setupClouds } from './clouds/clouds';
 import { clouds } from '../layers/clouds';
 import { isSide } from '../core/clouds/slice';
@@ -150,7 +152,7 @@ await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
 // Routes is the Find and Trips pages; Map is the ground alone, without weather.
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
-const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, snow, radar, clouds, avalanche, airQuality, sun, tide];
+const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, waves, snow, radar, clouds, avalanche, airQuality, sun, tide];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names: one of the Layers window's, as the app opens on the map. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard) ?? precipitation;
@@ -226,6 +228,15 @@ S.tide = setupTide(S.map, {
   onSteps: () => { if (S.active === tide) rebuildTimeline(); },
   onFlow: (w) => syncWater(w),
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
+});
+
+// The Waves layer: the wave models where they reach, and the forecast's wind over the other lakes and inlets.
+S.waves = setupWaves(S.map, {
+  settings: () => settingsFor(waves),
+  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
+  windRuns: (lat, lon) => chainAt(lon, lat).flatMap((m) => runFor(m, false) ?? []),
+  onData: () => { if (S.active === waves) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } },
+  onSteps: () => { if (S.active === waves) rebuildTimeline(); },
 });
 
 // The forecast's clouds: their own layer, and the map panel's switch over any other (Kaden, Dec 22 2026). Online only.
@@ -310,6 +321,7 @@ function renderReadout() {
   S.clouds.setCursor(S.cursor.time ?? null);
   if (S.active === snow) S.snow.setCursor(S.cursor.time ?? null);
   if (S.active === tide) S.tide.setCursor(S.cursor.time ?? null);
+  if (S.active === waves) S.waves.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
   // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
@@ -397,6 +409,7 @@ const renderPlace = (p: PinState) => {
   refreshSummary();
   // The pin's water needs its height too, which comes a moment later.
   S.tide.pinMoved();
+  S.waves.pinMoved();
   // A new place: fetch its series, at once for a single tap, once the pin settles for several in a row.
   if (where !== lastPlace) {
     lastPlace = where;
@@ -580,6 +593,7 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (layer === sun) S.sun.changed();
   if (layer === snow) { S.snow.changed(); renderLegend(); }
   if (layer === tide && key === 'shown') { S.tide.changed(); renderLegend(); renderRunAge(); }
+  if (layer === waves && key === 'shown') { S.waves.changed(); renderLegend(); }
   if (key === layer.mapSwitch) syncMapSwitch();
   if (layer === clouds) { syncCloudsThumb(); S.clouds.sideChanged(); }
   if (key === 'feels') void loadPinSky();
@@ -706,6 +720,7 @@ function dressMap(): void {
   S.sun.addLayers(underShading);
   S.snow.addLayers(underShading);
   S.tide.addLayers(underShading);
+  S.waves.addLayers(underShading, firstLabel);
   // Ski resorts (Map panel): the snow under the weather, the runs and lifts over it.
   ski.addLayers(precipLayer.id, firstLabel);
   // The picked route: its line under the labels, its numbered points on top (Routes layer).

@@ -1,0 +1,160 @@
+// The waves seen from a distance (the Waves layer): short curved crests that
+// run the way the waves go, as a MapLibre custom layer (Kaden, Dec 26 2026:
+// "I like the semi circle wave animations for at a distance"; "have the
+// relative size and direction and frequency as the forecast"). A longer
+// period draws a longer crest that comes round less often; higher waves are
+// drawn stronger. The movement is worked out on the graphics chip, so a frame
+// costs the page nothing; hidden or on a page out of sight, no frame is asked for.
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
+import { crestLength, type Crest } from '../../core/waves/crests';
+import { mercX, mercY } from '../../core/geo/mercator';
+import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, scaleZ, setGlobeUniforms } from '../globe';
+import { linkProgram, type Uniforms } from '../webgl';
+
+/** Points along a crest. */
+const POINTS = 11;
+/** Numbers a crest: place (2), height above the sea, way (2), wave height, period, phase, half length. */
+const FLOATS = 9;
+/** How much faster than life the crests come round: at life's pace the map would seem to stand still. */
+const FASTER = 3;
+/** Time between frames (ms): waves are slow, and the map is redrawn with them. */
+const FRAME_MS = 30;
+
+const BODY = `layout(location = 0) in vec2 a_on;      // along the crest -1 to 1, and its side
+layout(location = 1) in vec3 a_at;      // from u_origin (mercator), and metres up
+layout(location = 2) in vec2 a_way;
+layout(location = 3) in vec4 a_sea;     // height (m), period (s), phase, half length (points)
+uniform vec2 u_origin;
+uniform float u_px;                     // mercator units a point
+uniform float u_up;                     // metres clear of the water
+uniform float u_time;
+uniform float u_show;
+out float v_alpha;
+out float v_across;
+out float v_half;
+void main() {
+  float h = a_sea.x, t = a_sea.y, len = a_sea.w, s = a_on.x;
+  float life = fract(a_sea.z + u_time * ${FASTER.toFixed(1)} / max(t, 1.5));
+  float bend = len * 0.24, wide = min(2.4, 1.1 + h * 0.16);
+  vec2 side = vec2(-a_way.y, a_way.x);
+  vec2 out_ = normalize(a_way * len + side * 2.0 * bend * s);
+  v_half = wide * 0.5;
+  v_across = a_on.y * (v_half + 0.8);
+  vec2 p = a_way * ((life - 0.5) * (8.0 + t * 1.6) + bend * (1.0 - s * s)) + side * len * s + out_ * v_across;
+  v_alpha = u_show * sin(life * 3.14159265) * min(0.95, 0.45 + h * 0.12) * (1.0 - 0.55 * pow(abs(s), 4.0));
+  gl_Position = projectTileFor3D(u_origin + a_at.xy + p * u_px, a_at.z + u_up);
+}`;
+
+const FRAG = `#version 300 es
+precision mediump float;
+in float v_alpha;
+in float v_across;
+in float v_half;
+out vec4 outColor;
+void main() {
+  float a = v_alpha * clamp(v_half + 0.5 - abs(v_across), 0.0, 1.0);
+  if (a < 0.004) discard;
+  outColor = vec4(a);
+}`;
+
+interface Program { program: WebGLProgram; loc: Uniforms }
+
+export class WaveCrestsLayer implements CustomLayerInterface {
+  readonly id = 'wave-crests';
+  readonly type = 'custom' as const;
+  readonly renderingMode = '3d' as const;
+  private map: MapLibreMap | null = null;
+  private gl: WebGL2RenderingContext | null = null;
+  private programs: VariantPrograms<Program> | null = null;
+  private vao: WebGLVertexArrayObject | null = null;
+  private buffers: WebGLBuffer[] = [];
+  private data = new Float32Array(0);
+  private origin: [number, number] = [0, 0];
+  private count = 0;
+  private stale = false;
+  private visible = false;
+  private show = 1;
+  private timer = 0;
+  private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
+  /** Frames drawn moving so far; stands still while hidden (for tests). */
+  frames = 0;
+
+  /** `still`: the crests stand where they are (a phone set to less motion). */
+  constructor(private readonly still = false) {}
+
+  /** The crests over the view; `up` gives the height of the water under each (m). */
+  set(crests: readonly Crest[], up: (c: Crest) => number): void {
+    this.count = crests.length;
+    this.data = new Float32Array(crests.length * FLOATS);
+    if (crests[0]) this.origin = [crests[0].x, crests[0].y];
+    crests.forEach((c, i) => this.data.set([c.x - this.origin[0], c.y - this.origin[1], up(c), c.dx, c.dy, c.h, c.t, c.phase, crestLength(c.t)], i * FLOATS));
+    this.stale = true;
+    this.map?.triggerRepaint();
+  }
+  get size(): number { return this.count; }
+  setVisible(on: boolean): void { if (on === this.visible) return; this.visible = on; this.map?.triggerRepaint(); }
+  /** How strongly they show, 0 to 1: they give way to the sea drawn in 3D close in. */
+  setShow(k: number): void { this.show = k; }
+
+  onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
+    const g = gl as WebGL2RenderingContext;
+    this.map = map; this.gl = g;
+    this.programs = new VariantPrograms((sd) => linkProgram(g, globeVertex(sd, BODY), FRAG, [...GLOBE_UNIFORMS, 'u_origin', 'u_px', 'u_up', 'u_time', 'u_show'], 'wave crests'), (p) => g.deleteProgram(p.program));
+    this.vao = g.createVertexArray();
+    this.buffers = [g.createBuffer()!, g.createBuffer()!];
+    const strip = new Float32Array(POINTS * 4);
+    for (let i = 0; i < POINTS; i++) { const s = (i / (POINTS - 1)) * 2 - 1; strip.set([s, -1, s, 1], i * 4); }
+    g.bindVertexArray(this.vao);
+    g.bindBuffer(g.ARRAY_BUFFER, this.buffers[0]!);
+    g.bufferData(g.ARRAY_BUFFER, strip, g.STATIC_DRAW);
+    g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+    g.bindBuffer(g.ARRAY_BUFFER, this.buffers[1]!);
+    [[1, 3, 0], [2, 2, 3], [3, 4, 5]].forEach(([at, size, from]) => { g.enableVertexAttribArray(at!); g.vertexAttribPointer(at!, size!, g.FLOAT, false, FLOATS * 4, from! * 4); g.vertexAttribDivisor(at!, 1); });
+    g.bindVertexArray(null);
+    this.stale = true;
+    document.addEventListener('visibilitychange', this.again);
+  }
+
+  onRemove(): void {
+    clearTimeout(this.timer);
+    document.removeEventListener('visibilitychange', this.again);
+    this.programs?.dispose();
+    if (this.gl) { this.gl.deleteVertexArray(this.vao); for (const b of this.buffers) this.gl.deleteBuffer(b); }
+    this.map = this.gl = this.programs = this.vao = null;
+    this.buffers = [];
+  }
+
+  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
+    const g = this.gl, map = this.map;
+    if (!g || !map || !this.programs || !this.visible || !this.count || this.show <= 0) return;
+    const { program, loc } = this.programs.get(options.shaderData), { lng, lat } = map.getCenter(), px = 1 / (512 * 2 ** map.getZoom()), unit = metresPerUnitAt(lat);
+    g.useProgram(program);
+    if (isGlobe(options)) setGlobeUniforms(g, loc, options.defaultProjectionData, unit);
+    else {
+      // The flat map's own matrix takes heights in map units, not metres.
+      const m = new Float32Array(options.defaultProjectionData.mainMatrix as ArrayLike<number>);
+      scaleZ(m, 1 / unit);
+      g.uniformMatrix4fv(loc.u_projection_matrix!, false, m);
+    }
+    g.uniform2f(loc.u_origin!, this.origin[0] + Math.round(mercX(lng) - this.origin[0]), this.origin[1]);
+    g.uniform1f(loc.u_px!, px);
+    g.uniform1f(loc.u_up!, 1.5 * px * metresPerUnitAt(Math.abs(mercY(lat) - this.origin[1]) < 0.1 ? lat : 0));
+    g.uniform1f(loc.u_time!, this.still ? 0 : (performance.now() / 1000) % 3600);
+    g.uniform1f(loc.u_show!, this.show);
+    g.bindVertexArray(this.vao);
+    if (this.stale) { g.bindBuffer(g.ARRAY_BUFFER, this.buffers[1]!); g.bufferData(g.ARRAY_BUFFER, this.data, g.DYNAMIC_DRAW); this.stale = false; }
+    g.enable(g.BLEND);
+    g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    g.disable(g.CULL_FACE);
+    g.enable(g.DEPTH_TEST);
+    g.depthFunc(g.LEQUAL);
+    g.depthMask(false);
+    g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, POINTS * 2, this.count);
+    g.depthMask(true);
+    g.bindVertexArray(null);
+    if (this.still || document.hidden) return;
+    this.frames++;
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(this.again, FRAME_MS);
+  }
+}

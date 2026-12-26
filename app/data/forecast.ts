@@ -288,8 +288,8 @@ function rebuildTimelineUntimed(pinOnly = false) {
   // Air quality: its source's own hours.
   // Outside ECCC's area it has no hours: the cursor steps through the forecast's, so the time and the details still work.
   if (S.active.id === airQuality.id) { S.cursor.setSteps(S.air.outside() ? S.timeline.steps : S.air.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
-  // Tides: a day back, and as far as the sea's forecast goes.
-  if (S.active.ownHours) { S.cursor.setSteps(S.tide.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
+  // Tides and Waves: a little back, and as far as the sea's forecast goes.
+  if (S.active.ownHours) { S.cursor.setSteps(S.active.id === 'waves' ? S.waves.steps() : S.tide.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
   S.cursor.setSteps([...S.pastSteps, ...S.timeline.steps], S.cursor.time ?? new Date());
   S.scrubber.setTimeline({
     // The Map layer has no weather: the time bar moves the time only, so no model hand-overs are marked.

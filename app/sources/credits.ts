@@ -8,6 +8,8 @@ import { source as openMeteoApi } from '../../adapters/openmeteo-api/point-serie
 import { source as ecccHrdpa } from '../../adapters/eccc-geomet/hrdpa';
 import { source as ecccCaldas } from '../../adapters/eccc-geomet/caldas';
 import { currentSource as ecccCurrents, levelSource as ecccSeaLevel } from '../../adapters/eccc-geomet/sea';
+import { coastalSource as ecccCoastalWaves, globalSource as ecccGlobalWaves } from '../../adapters/eccc-geomet/waves';
+import { source as openMeteoWaves } from '../../adapters/openmeteo-maps/waves';
 import { source as ecccGauges } from '../../adapters/eccc-hydrometric/gauges';
 import { source as tideStations } from '../../adapters/tide-stations/stations';
 import { source as ecccAlerts } from '../../adapters/eccc-alerts/alerts';
@@ -86,6 +88,9 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(ecccSeaLevel),
     adapter(ecccCurrents),
     adapter(ecccGauges),
+    adapter(ecccCoastalWaves),
+    adapter(openMeteoWaves),
+    adapter(ecccGlobalWaves),
     adapter(ecccAlerts),
     adapter(ecccRadar),
     adapter(ecccSwob),

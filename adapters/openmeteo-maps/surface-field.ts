@@ -14,7 +14,7 @@ import type { GridField, VariableName } from '../../core/vocabulary';
 import { coveringRanges } from '../../render/openmeteo-starter';
 import { regridAsync } from '../../render/openmeteo-starter/regrid';
 import type { NativeBox } from '../../render/openmeteo-starter';
-import { readBoxFast, readWideBox } from '../../render/openmeteo-starter/om-reader';
+import { cellAtPlace, readBoxFast, readWideBox } from '../../render/openmeteo-starter/om-reader';
 import { MODELS } from './point-series';
 import { source, stepFileUrl, type RunMetadata } from './run-metadata';
 
@@ -109,4 +109,15 @@ export async function fetchSurfaceField(run: RunMetadata, validTime: Date, asked
     ny: req.ny,
     values: values as GridField['values'],
   };
+}
+
+/** The 10 m wind at places close together (one lake), at one hour: km/h towards the east and north, not a number outside the model. */
+export async function fetchPlacesWind(run: RunMetadata, time: Date, places: readonly { lat: number; lon: number }[]): Promise<{ u: number; v: number }[]> {
+  const lats = places.map((p) => p.lat), lons = places.map((p) => p.lon), ranges = coveringRanges(run.model, [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]);
+  if (ranges.some((r) => r.end <= r.start)) return places.map(() => ({ u: NaN, v: NaN }));
+  const box = await readBoxFast(run.model, stepFileUrl(run.model, run.referenceTime, time), fileVariables(run, ['wind_speed_10m', 'wind_direction_10m']), ranges);
+  return places.map((p) => {
+    const w = windParts(Object.fromEntries(Object.keys(box.values).map((k) => [k, Float32Array.of(cellAtPlace(box, k, p.lat, p.lon))])));
+    return w ? { u: w.u[0]!, v: w.v[0]! } : { u: NaN, v: NaN };
+  });
 }

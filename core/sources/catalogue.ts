@@ -20,6 +20,7 @@ export type SourceKind =
   | 'snow-analysis'
   | 'tide-stations'
   | 'sea-model'
+  | 'wave-model'
   | 'river-gauges'
   | 'radar'
   | 'stations'

@@ -13,6 +13,8 @@ import { source as openMeteoApi } from '../../adapters/openmeteo-api/point-serie
 import { source as ecccHrdpa } from '../../adapters/eccc-geomet/hrdpa';
 import { source as ecccCaldas } from '../../adapters/eccc-geomet/caldas';
 import { currentSource as ecccCurrents, levelSource as ecccSeaLevel } from '../../adapters/eccc-geomet/sea';
+import { coastalSource as ecccCoastalWaves, globalSource as ecccGlobalWaves } from '../../adapters/eccc-geomet/waves';
+import { source as openMeteoWaves } from '../../adapters/openmeteo-maps/waves';
 import { source as ecccGauges } from '../../adapters/eccc-hydrometric/gauges';
 import { source as tideStations } from '../../adapters/tide-stations/stations';
 import { source as ecccAlerts } from '../../adapters/eccc-alerts/alerts';
@@ -49,7 +51,7 @@ import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 
 /** Every adapter's own declaration. */
 export const ADAPTER_SOURCES: readonly SourceEntry[] = [
-  openMeteoMaps, openMeteoApi, ecccHrdpa, ecccCaldas, tideStations, ecccSeaLevel, ecccCurrents, ecccGauges, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
+  openMeteoMaps, openMeteoApi, ecccHrdpa, ecccCaldas, tideStations, ecccSeaLevel, ecccCurrents, ecccGauges, ecccCoastalWaves, openMeteoWaves, ecccGlobalWaves, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
   ...relayed, nwsStations, ...madis, snotel, geosphere, drivebcCameras, resortCameras, ...copiedCameras, avalancheCanada, avalancheMin,
   avalancheMcr, avalancheSpaw, avalancheIncidents,
   avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames, gedtm30, nrcanLandCover,
