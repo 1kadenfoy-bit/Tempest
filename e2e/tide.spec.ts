@@ -104,3 +104,41 @@ test('with none of its sources answering, the tide still shows, and says it is t
   await page.click('#sheet-handle');
   await expect(page.locator('.sum-factor').last()).toContainText('–');
 });
+
+// Kaden, Dec 26, 2026: "Every time you [zoom] the color goes blank". The sea's
+// next answers are held back, so only what the app keeps ready can fill the map.
+for (const shown of ['Height', 'Flow'] as const) test(`the water keeps its colours while the map zooms: ${shown}`, async ({ page }) => {
+  await open(page, 'bay');
+  if (shown === 'Flow') await page.locator('#map-switch').getByRole('button', { name: 'Flow' }).click();
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-tide-map', 'forecast', { timeout: 60_000 });
+  await expect(body).toHaveAttribute('data-tide-ahead', 'ready', { timeout: 60_000 });
+  await page.route(/geo\.weather\.gc\.ca/, async (r) => { await new Promise((go) => setTimeout(go, 20_000)); await r.abort().catch(() => {}); });
+  const blank = await page.evaluate(async () => {
+    const map = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap, canvas = map.getCanvas(), gl = canvas.getContext('webgl2')!;
+    // Open water: the Strait of Georgia in two places, and Juan de Fuca Strait. The tide's colours are greener than blue; the bare map's water and ground are not.
+    const water: [number, number][] = [[-123.6, 49.2], [-123.45, 49.1], [-123.7, 48.25]], px = new Uint8Array(4), out: string[] = [];
+    // A name over the water would be read as a colour.
+    for (const l of map.getStyle().layers) if (l.type === 'symbol') map.setLayoutProperty(l.id, 'visibility', 'none');
+    let seen = 0;
+    const look = () => {
+      const k = canvas.width / canvas.clientWidth;
+      for (const at of water) {
+        const p = map.project(at);
+        if (p.x < 5 || p.y < 115 || p.x > 310 || p.y > 480) continue;
+        gl.readPixels(Math.floor(p.x * k), canvas.height - Math.floor(p.y * k), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        seen++;
+        if (px[1]! <= px[2]! + 4) out.push(`${at.join()} at zoom ${map.getZoom().toFixed(1)}: ${px.join()}`);
+      }
+    };
+    for (const zoom of [8, 6.5, 5.2, 7]) {
+      map.on('render', look);
+      map.easeTo({ center: [-123.45, 49], zoom, duration: 600 });
+      await new Promise((go) => setTimeout(go, 2_500));
+      map.off('render', look);
+    }
+    return { seen, out };
+  });
+  expect(blank.seen, 'looks at open water').toBeGreaterThan(20);
+  expect(blank.out, 'open water without the tide’s colours').toEqual([]);
+});

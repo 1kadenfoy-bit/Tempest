@@ -1,15 +1,16 @@
 // The shape of the water on screen, from the base map's own water, as a
 // picture the tide's colours are cut to: the sea, the tidal part of the Fraser
 // and the Pitt, and Pitt Lake. Other lakes and rivers have no tide and keep
-// the map's blue. Drawn again once the map has settled and its pieces are in.
-import type { Map as MapLibreMap } from 'maplibre-gl';
+// the map's blue. Read from the map's pieces themselves, not from what the map
+// has drawn so far, so that the colours never go blank while it zooms.
+import { VectorTile, classifyRings } from '@mapbox/vector-tile';
+import { PbfReader } from 'pbf';
 import type { BBox } from '../../core/geo/grid-request';
-import { mercX, mercY } from '../../core/geo/mercator';
+import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
 import { basinAt, onRiver } from '../../core/tide/places';
 import type { ShapeField } from '../../render/grid-gl/typed-rate-layer';
+import { mapPiece } from '../map/town-tiles';
 
-/** The picture's longer side, px. */
-const SIDE = 2048;
 type Ring = [number, number][];
 
 /** What the base map calls salt water. */
@@ -35,47 +36,167 @@ export function tidal(kind: string, detail: string, outline: readonly (readonly 
   return on >= ON_RIVER * outline.length ? 'river' : null;
 }
 
-let canvas: HTMLCanvasElement | null = null;
+/** Pieces of the map read for one picture, at most: the picture shows no more than they hold. */
+const PIECES = 16;
+/** The map's closest pieces. */
+const CLOSEST = 15;
+/** Pieces whose water is kept, for the next picture over the same place. */
+const KEPT = 48;
 
-/** The water over a box (degrees): empty where the map shows none, so that land is never coloured; null before there is a map. */
-export function waterShape(map: MapLibreMap, [w, s, e, n]: BBox): ShapeField | null {
-  const merc: [number, number, number, number] = [mercX(w), mercY(n), mercX(e), mercY(s)], wide = merc[2] - merc[0], tall = merc[3] - merc[1];
-  if (!(wide > 0) || !(tall > 0) || !map.getSource('protomaps')) return null;
-  const k = SIDE / Math.max(wide, tall), width = Math.max(2, Math.round(wide * k)), height = Math.max(2, Math.round(tall * k));
-  canvas ??= document.createElement('canvas');
-  canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  const features = map.querySourceFeatures('protomaps', { sourceLayer: 'water' });
-  const middle = (w + e) / 2;
-  const paths = { sea: new Path2D(), river: new Path2D() }, x = (lon: number) => (mercX(lon) - merc[0]) * k, y = (lat: number) => (mercY(lat) - merc[1]) * k;
-  for (const f of features) {
-    const g = f.geometry, polygons = g.type === 'Polygon' ? [g.coordinates as Ring[]] : g.type === 'MultiPolygon' ? (g.coordinates as Ring[][]) : [];
-    const kind = String(f.properties.kind ?? ''), detail = String(f.properties.kind_detail ?? '');
-    for (const rings of polygons) {
-      const outer = rings[0];
-      if (!outer?.length) continue;
-      const has = tidal(kind, detail, outer);
-      if (!has) continue;
-      const path = paths[has];
-      // Where the screen shows it: a view past the 180° line, or all the way round, has it a turn further on.
-      const turn = 360 * Math.round((middle - outer[0]![0]) / 360);
-      for (const by of wide > 0.6 ? [turn - 360, turn, turn + 360] : [turn]) for (const ring of rings) {
-        ring.forEach((p, i) => { if (i) path.lineTo(x(p[0] + by), y(p[1])); else path.moveTo(x(p[0] + by), y(p[1])); });
-        path.closePath();
-      }
+interface Water { has: 'sea' | 'river'; rings: Ring[] }
+const kept = new Map<string, Promise<Water[] | null>>();
+
+/** The tidal water of a piece of the map, its corners in shares of the piece; null where the map has no such piece. */
+function waterOf(z: number, x: number, y: number): Promise<Water[] | null> {
+  const key = `${z}/${x}/${y}`;
+  let p = kept.get(key);
+  kept.delete(key);
+  if (!p) {
+    p = mapPiece(z, x, y).then((data) => {
+      // Nothing came (no signal, or a place outside the stored map): asked again the next time.
+      if (!data.byteLength) { kept.delete(key); return null; }
+      return tidalWater(data, z, x, y);
+    });
+    p.catch(() => kept.delete(key));
+  }
+  kept.set(key, p);
+  if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
+  return p;
+}
+
+function tidalWater(data: ArrayBuffer, z: number, x: number, y: number): Water[] {
+  const layer = new VectorTile(new PbfReader(new Uint8Array(data))).layers.water, out: Water[] = [];
+  for (let i = 0; layer && i < layer.length; i++) {
+    const f = layer.feature(i);
+    if (f.type !== 3) continue;
+    for (const polygon of classifyRings(f.loadGeometry())) {
+      const rings = polygon.map((r) => r.map((q): [number, number] => [q.x / layer.extent, q.y / layer.extent]));
+      const has = tidal(String(f.properties.kind ?? ''), String(f.properties.kind_detail ?? ''), rings[0]!.map(([a, b]) => [lonOf((x + a) / 2 ** z), latOf((y + b) / 2 ** z)]));
+      if (has) out.push({ has, rings });
     }
   }
+  return out;
+}
+
+/** How many zooms up a missing piece is looked for in a larger one. */
+const UP = 4;
+interface Piece { x: number; y: number; n: number; water: Water[] }
+/** A piece's water, or, where the map has no such piece, the larger piece round it with the part (`only`) it stands in for. */
+async function pieceAt(z: number, x: number, y: number): Promise<Piece & { only?: { x: number; y: number; n: number } }> {
+  for (let up = 0; up <= Math.min(UP, z); up++) {
+    const k = 2 ** up, n = 2 ** (z - up), px = Math.floor(x / k), py = Math.floor(y / k), water = await waterOf(z - up, ((px % n) + n) % n, py);
+    if (water) return { x: px, y: py, n, water, ...(up ? { only: { x, y, n: 2 ** z } } : {}) };
+  }
+  return { x, y, n: 2 ** z, water: [] };
+}
+
+/** The pieces of the map a picture of a box is made from: the ones the map draws at this zoom, or larger ones where those would be too many. */
+export function piecesFor(merc: readonly [number, number, number, number], zoom: number): { z: number; x: number; y: number }[] {
+  for (let z = Math.min(CLOSEST, Math.max(0, Math.floor(zoom))); ; z--) {
+    const n = 2 ** z, x0 = Math.floor(merc[0] * n), x1 = Math.ceil(merc[2] * n), y0 = Math.max(0, Math.floor(merc[1] * n)), y1 = Math.min(n, Math.ceil(merc[3] * n));
+    if (z && (x1 - x0) * (y1 - y0) > PIECES) continue;
+    const out = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) out.push({ z, x, y });
+    return out;
+  }
+}
+
+/**
+ * The tidal water over a box (degrees), `side` px along its longer side. It is
+ * made from whole pieces of the map, all of them in, so a picture is never
+ * half empty; it rejects when a piece cannot be read.
+ */
+export async function waterShape([w, s, e, n]: BBox, zoom: number, side = 2048): Promise<ShapeField> {
+  const merc: [number, number, number, number] = [mercX(w), mercY(n), mercX(e), mercY(s)], wide = merc[2] - merc[0], tall = merc[3] - merc[1];
+  const pieces = await Promise.all(piecesFor(merc, zoom).map(({ z, x, y }) => pieceAt(z, x, y)));
+  const k = side / Math.max(wide, tall), width = Math.max(2, Math.round(wide * k)), height = Math.max(2, Math.round(tall * k));
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.fillStyle = 'white';
-  // Pieces of the map overlap a little at their edges: holes stay holes, overlaps stay water.
-  ctx.fill(paths.sea, 'nonzero');
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x(RIVERS[0]), y(RIVERS[3]), x(RIVERS[2]) - x(RIVERS[0]), y(RIVERS[1]) - y(RIVERS[3]));
-  ctx.clip();
-  ctx.fill(paths.river, 'nonzero');
-  ctx.restore();
+  const x = (lon: number) => (mercX(lon) - merc[0]) * k, y = (lat: number) => (mercY(lat) - merc[1]) * k;
+  const fill = (list: readonly Piece[]) => {
+    const paths = { sea: new Path2D(), river: new Path2D() };
+    for (const p of list) for (const { has, rings } of p.water) for (const ring of rings) {
+      ring.forEach(([a, b], i) => paths[has][i ? 'lineTo' : 'moveTo'](((p.x + a) / p.n - merc[0]) * k, ((p.y + b) / p.n - merc[1]) * k));
+      paths[has].closePath();
+    }
+    ctx.save();
+    // Pieces of the map overlap a little at their edges: holes stay holes, overlaps stay water.
+    ctx.fill(paths.sea, 'nonzero');
+    ctx.beginPath();
+    ctx.rect(x(RIVERS[0]), y(RIVERS[3]), x(RIVERS[2]) - x(RIVERS[0]), y(RIVERS[1]) - y(RIVERS[3]));
+    ctx.clip();
+    ctx.fill(paths.river, 'nonzero');
+    ctx.restore();
+  };
+  fill(pieces.filter((p) => !p.only));
+  for (const p of pieces) if (p.only) {
+    const { x: px, y: py, n: of } = p.only;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect((px / of - merc[0]) * k, (py / of - merc[1]) * k, k / of, k / of);
+    ctx.clip();
+    fill([p]);
+    ctx.restore();
+  }
   const px = ctx.getImageData(0, 0, width, height).data, data = new Uint8Array(width * height);
   for (let i = 0; i < data.length; i++) data[i] = px[i * 4 + 3]!;
+  // Safari frees a canvas late: the memory goes back now.
+  canvas.width = canvas.height = 0;
   return { merc, width, height, data };
+}
+
+const widthOf = (b: BBox) => b[2] - b[0];
+const holds = (a: BBox, b: BBox) => a[0] <= b[0] && a[1] <= Math.max(-LAT, b[1]) && a[2] >= b[2] && a[3] >= Math.min(LAT, b[3]);
+const LAT = 85;
+/** A box grown by a share of itself on every side, inside the map. */
+const grown = ([w, s, e, n]: BBox, by: number): BBox => [w - (e - w) * by, Math.max(-LAT, s - (n - s) * by), e + (e - w) * by, Math.min(LAT, n + (n - s) * by)];
+
+/** Margin of the finest picture round the screen, and of the wide one beneath it, as shares of the screen. */
+const MARGIN = 0.12, AROUND = 4.5;
+/** The wide picture is made again once the screen is this much smaller than it. */
+const TOO_WIDE = 30;
+
+/**
+ * The water where the map is, kept ahead of the map: the screen's own, sharp;
+ * a wide one round it, for a map that zooms out or is dragged before the sharp
+ * one is there; and the whole world's beneath both. An old picture stays until
+ * the next one is whole.
+ */
+export function waterShapes(show: (shapes: (ShapeField | null)[]) => void) {
+  let near: ShapeField | null = null, around: ShapeField | null = null, world: ShapeField | null = null;
+  let aroundBox: BBox | null = null, seq = 0, makingAround = false, makingWorld = false;
+  const now = () => show([near, around, world]);
+  const failed = (err: unknown) => console.warn('tides: the water’s shape did not load', err);
+
+  async function wide(view: BBox, zoom: number) {
+    const box = grown(view, AROUND);
+    if (makingAround || widthOf(box) >= 360) return;
+    makingAround = true;
+    try { around = await waterShape(box, zoom); aroundBox = box; now(); } catch (err) { failed(err); } finally { makingAround = false; }
+  }
+  async function whole() {
+    if (world || makingWorld) return;
+    makingWorld = true;
+    try { world = await waterShape([-180, -LAT, 180, LAT], 2, 1024); now(); } catch (err) { failed(err); } finally { makingWorld = false; }
+  }
+  return {
+    /** What is held, shown again at once. */
+    now,
+    /** The map moves: only a view that leaves the wide picture asks for another. */
+    moving(view: BBox, zoom: number) { if (!aroundBox || !holds(aroundBox, view)) void wide(view, zoom); },
+    /** The map rests here. */
+    async settled(view: BBox, zoom: number): Promise<void> {
+      const mine = ++seq;
+      try {
+        const got = await waterShape(grown(view, MARGIN), zoom);
+        if (mine !== seq) return;
+        near = got;
+        now();
+      } catch (err) { failed(err); }
+      await whole();
+      if (mine === seq && (!aroundBox || !holds(aroundBox, grown(view, 1)) || widthOf(aroundBox) > TOO_WIDE * widthOf(view))) await wide(view, zoom);
+    },
+  };
 }

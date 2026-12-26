@@ -68,9 +68,14 @@ uniform highp sampler2D u_shareTex;
 uniform bool u_hasShare;
 uniform vec4 u_shareBox;
 uniform vec2 u_shareSize;
-uniform sampler2D u_shapeTex;
-uniform bool u_hasShape;
-uniform vec4 u_shapeBox;
+uniform sampler2D u_shapeTex0;
+uniform sampler2D u_shapeTex1;
+uniform sampler2D u_shapeTex2;
+uniform bool u_shaped;
+uniform bvec3 u_hasShape;
+uniform vec4 u_shapeBox0;
+uniform vec4 u_shapeBox1;
+uniform vec4 u_shapeBox2;
 out vec4 fragColor;
 ${GLSL_LON_LAT}
 ${GLSL_MASK}
@@ -92,12 +97,21 @@ float shareField(vec2 merc) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// How much of this pixel the layer may colour: all of it without a shape.
+// Where a place falls in a shape's box, whichever turn round the world the map shows; outside 0 to 1 where it does not.
+vec2 inShape(vec2 merc, vec4 box) {
+  vec2 d = merc - box.xy;
+  return vec2(d.x - floor(d.x), d.y) / (box.zw - box.xy);
+}
+bool within(vec2 uv) { return uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0; }
+
+// How much of this pixel the layer may colour: the first shape that reaches here says so; all of it without any.
 float shapeAt(vec2 merc) {
-  if (!u_hasShape) return 1.0;
-  vec2 uv = (merc - u_shapeBox.xy) / (u_shapeBox.zw - u_shapeBox.xy);
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
-  return texture(u_shapeTex, uv).r;
+  if (!u_shaped) return 1.0;
+  vec2 a = inShape(merc, u_shapeBox0), b = inShape(merc, u_shapeBox1), c = inShape(merc, u_shapeBox2);
+  if (u_hasShape.x && within(a)) return textureLod(u_shapeTex0, a, 0.0).r;
+  if (u_hasShape.y && within(b)) return textureLod(u_shapeTex1, b, 0.0).r;
+  if (u_hasShape.z && within(c)) return textureLod(u_shapeTex2, c, 0.0).r;
+  return 0.0;
 }
 
 vec2 bilinear(highp sampler2D tex, vec2 uv) {
@@ -146,7 +160,7 @@ void main() {
   fragColor = vec4(c.rgb * a, a);
 }`;
 
-const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_covered', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', 'u_shapeTex', 'u_hasShape', 'u_shapeBox', ...MASK_UNIFORMS];
+const UNIFORMS = ['u_cur', 'u_prev', 'u_strip', 'u_t', 'u_hasPrev', 'u_bbox', 'u_size', 'u_max', 'u_opacity', 'u_covered', 'u_share', 'u_shareTex', 'u_hasShare', 'u_shareBox', 'u_shareSize', 'u_shaped', 'u_hasShape', 'u_shapeTex0', 'u_shapeTex1', 'u_shapeTex2', 'u_shapeBox0', 'u_shapeBox1', 'u_shapeBox2', ...MASK_UNIFORMS];
 
 const sameField = (a: DrawField, b: DrawField): boolean => a.gridKey === b.gridKey && a.maskIndex === b.maskIndex && a.nx === b.nx && a.ny === b.ny && sameNumbers(a.bbox, b.bbox) && sameNumbers(a.data, b.data);
 
@@ -177,7 +191,7 @@ export class TypedRateLayer implements CustomLayerInterface {
     this.previous = [];
     this.surface.onAdd(g);
     this.uploadStrip();
-    if (this.shape) this.shapeTex = byteTexture(g, null, this.shape.width, this.shape.height, this.shape.data);
+    this.shapeTex = [0, 1, 2].map((i) => { const f = this.shapes?.[i]; return f ? byteTexture(g, null, f.width, f.height, f.data) : null; });
   }
 
   onRemove(): void {
@@ -187,8 +201,8 @@ export class TypedRateLayer implements CustomLayerInterface {
     if (this.strip) g.deleteTexture(this.strip);
     if (this.shareTex) g.deleteTexture(this.shareTex);
     this.shareTex = null;
-    if (this.shapeTex) g.deleteTexture(this.shapeTex);
-    this.shapeTex = null;
+    for (const t of this.shapeTex) if (t) g.deleteTexture(t);
+    this.shapeTex = [null, null, null];
     this.mask.dispose(g);
     this.surface.dispose();
     this.current = [];
@@ -215,14 +229,19 @@ export class TypedRateLayer implements CustomLayerInterface {
     this.drape.changed(this.map, this.current.length > 0);
   }
 
-  private shapeTex: WebGLTexture | null = null;
-  private shape: ShapeField | null = null;
+  private shapeTex: (WebGLTexture | null)[] = [null, null, null];
+  private shapes: readonly (ShapeField | null)[] | null = null;
 
-  /** Colour only inside this shape (a layer with `covered` colours). Null: everywhere. */
-  setShape(f: ShapeField | null): void {
-    if (this.shape === f) return;
-    this.shape = f;
-    if (this.gl && f) this.shapeTex = byteTexture(this.gl, this.shapeTex, f.width, f.height, f.data);
+  /**
+   * Colour only inside these shapes (a layer with `covered` colours), up to
+   * three: the finest first, each next one for the places the ones before it do
+   * not reach. Null: everywhere.
+   */
+  setShapes(next: readonly (ShapeField | null)[] | null): void {
+    const had = this.shapes;
+    if (had === next || (had && next && [0, 1, 2].every((i) => (had[i] ?? null) === (next[i] ?? null)))) return;
+    this.shapes = next;
+    if (this.gl && next) for (let i = 0; i < 3; i++) { const f = next[i]; if (f && f !== had?.[i]) this.shapeTex[i] = byteTexture(this.gl, this.shapeTex[i]!, f.width, f.height, f.data); }
     this.drape.changed(this.map, this.current.length > 0);
   }
 
@@ -289,10 +308,13 @@ export class TypedRateLayer implements CustomLayerInterface {
       g.uniform4f(loc.u_shareBox!, ...sf.merc);
       g.uniform2f(loc.u_shareSize!, sf.width, sf.height);
     }
-    const shape = this.shape;
-    g.uniform1i(loc.u_hasShape!, shape && this.shapeTex ? 1 : 0);
-    bindTexture(g, 5, this.shapeTex ?? this.strip, loc.u_shapeTex);
-    if (shape) g.uniform4f(loc.u_shapeBox!, ...shape.merc);
+    const has = [0, 1, 2].map((i) => (this.shapes?.[i] && this.shapeTex[i] ? 1 : 0));
+    g.uniform1i(loc.u_shaped!, this.shapes ? 1 : 0);
+    g.uniform3i(loc.u_hasShape!, has[0]!, has[1]!, has[2]!);
+    for (let i = 0; i < 3; i++) {
+      bindTexture(g, 5 + i, this.shapeTex[i] ?? this.strip, loc[`u_shapeTex${i}`]);
+      if (has[i]) g.uniform4f(loc[`u_shapeBox${i}`]!, ...this.shapes![i]!.merc);
+    }
     blendOver(g);
 
     for (const cur of this.current) {
