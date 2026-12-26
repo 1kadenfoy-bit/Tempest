@@ -162,7 +162,8 @@ export function locate(fly: boolean) {
       S.pin.set({ lng, lat, kind: 'you', name: null });
       app.rememberPin({ lng, lat, name: null });
       if (fly) S.map.easeTo({ center: [lng, lat] as LngLatLike, zoom: Math.max(S.map.getZoom(), startZoom()), duration: 600 });
-      else S.map.jumpTo({ center: [lng, lat] });
+      // The zoom is said too: while the globe is still being set up, a move north or south would change it by itself.
+      else S.map.jumpTo({ center: [lng, lat], zoom: S.map.getZoom() });
     },
     () => {
       delete $('locate').dataset.busy;
