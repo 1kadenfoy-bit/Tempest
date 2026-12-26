@@ -75,7 +75,7 @@ if (due) {
     } catch (e) { failed++; console.error(e.message); if (mine) next[g.id] = mine; }
   });
   // Its hours all gone: nothing left to show.
-  for (const [id, f] of Object.entries(next)) if (f.from + (f.q.length - 1) * STEP < NOW / H) delete next[id];
-  save('forecast.json', { made: NOW, asked: NOW, step: STEP, gauges: next });
+  const ahead = Object.fromEntries(Object.entries(next).filter(([, f]) => f.from + (f.q.length - 1) * STEP >= NOW / H));
+  save('forecast.json', { made: NOW, asked: NOW, step: STEP, gauges: ahead });
 }
 console.log(`${Object.keys(past).length} gauges, ${missing.length} hours asked, forecast ${due ? 'asked' : 'held'}, ${failed} failures`);

@@ -63,6 +63,8 @@ const CARRY = 240;
 const MOST = 4;
 /** Readings this far apart (hours) are still one line. */
 const GAP = 3;
+/** Readings come up to two hours late: the last one stands for now this long (hours) where no forecast goes on from it. */
+const HELD = 6;
 
 function filled(values: readonly (number | null)[]): Float32Array {
   const out = Float32Array.from(values, (v) => v ?? NaN);
@@ -89,10 +91,11 @@ export function joinLine(g: RiverGauge, from: number, past: Readings | null, for
   const cut = (v: (number | null)[] | undefined) => filled(Array.from({ length: Math.max(0, past ? past.from + past.flow.length - from : 0) }, (_, i) => v?.[from + i - past!.from] ?? null));
   const q = cut(past?.flow), h = cut(past?.level);
   const lastOf = (v: Float32Array) => { for (let i = v.length - 1; i >= 0; i--) if (Number.isFinite(v[i])) return i; return -1; };
-  const lq = lastOf(q), lh = lastOf(h), read = Math.max(lq, lh), until = forecast ? forecast.from + (forecast.q.length - 1) * forecast.step - from + 1 : 0, n = Math.max(q.length, until, 1);
+  const lq = lastOf(q), lh = lastOf(h), read = Math.max(lq, lh), until = forecast ? forecast.from + (forecast.q.length - 1) * forecast.step - from + 1 : 0, n = Math.max(q.length + 1, until);
   const line: GaugeLine = { from, read: read >= 0 ? from + read : NaN, end: lq >= 0 ? from + lq : NaN, issued: null, flow: new Float32Array(n).fill(NaN), lo: new Float32Array(n).fill(NaN), hi: new Float32Array(n).fill(NaN), level: new Float32Array(n).fill(NaN) };
   line.flow.set(q); line.level.set(h);
-  if (!forecast) return line;
+  const hold = () => { for (const [v, last] of [[line.flow, lq], [line.level, lh]] as const) if (last >= 0 && last + HELD >= q.length) for (let i = last + 1; i <= q.length; i++) if (!Number.isFinite(v[i])) v[i] = v[last]!; };
+  if (!forecast) { hold(); return line; }
   const at = lq >= 0 ? between(forecast.q, forecast.from, forecast.step, from + lq) : NaN;
   const off = lq >= 0 && q[lq]! > 0 && at > 0 ? Math.min(Math.log(MOST), Math.max(-Math.log(MOST), Math.log(q[lq]! / at))) : 0;
   const meets = lq >= 0 && lh >= 0 && g.rate && q[lq]! > 0 && Number.isFinite(h[lq]) ? h[lq]! - levelFromFlow(g.rate, q[lq]!) : 0;
@@ -104,6 +107,7 @@ export function joinLine(g: RiverGauge, from: number, past: Readings | null, for
     line.end = from + i;
     line.issued = forecast.issued;
   }
+  hold();
   return line;
 }
 
@@ -123,5 +127,5 @@ export function levelAtFlow(g: RiverGauge, line: GaugeLine, q: number): number {
 /** The change of flow over the day after a time (%); NaN where the day is not covered. */
 export function changeAt(line: GaugeLine, t: number): number {
   const a = lineAt(line, 'flow', t), b = lineAt(line, 'flow', t + 24 * HOUR);
-  return a > 0 && Number.isFinite(b) ? (b / a - 1) * 100 : NaN;
+  return a > 0 && Number.isFinite(b) && t / HOUR + 24 <= line.end ? (b / a - 1) * 100 : NaN;
 }

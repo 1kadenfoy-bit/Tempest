@@ -1,0 +1,66 @@
+// Area: weather
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { atHour, bcTime, flowNumber, parseClever } from './forecast.mjs';
+import { fitRating, nameOf, record } from './lib.mjs';
+
+const H = 3_600_000;
+const file = (rows: string[]) => `CLEVER,ISSUED AT: 9:30 AM PST 2026-12-24\nDATE,HOUR,Q,LOWER,UPPER\n${rows.join('\n')}\n`;
+
+describe('the forecast’s files', () => {
+  it('are read in BC’s own time, every third hour', () => {
+    const rows = Array.from({ length: 24 }, (_, h) => `2026-12-24,${h},${100 + h}.44,${90 + h},${120 + h}`), f = parseClever(file(rows));
+    expect(f.issued).toBe(bcTime('2026-12-24', 9, 30));
+    expect(f.from % 3).toBe(0);
+    expect(f.q.length).toBe(8);
+    expect(f.q[1]! - f.q[0]!).toBe(3);
+    expect(f.lo[0]).toBeLessThan(f.q[0]!);
+  });
+  it('are refused when hours are missing or it is another page', () => {
+    expect(() => parseClever('<html>Not found</html>')).toThrow('no issue time');
+    expect(() => parseClever(file(['2026-12-24,2,1,1,1', '2026-12-24,20,1,1,1', '2026-12-25,2,1,1,1', '2026-12-24,5,1,1,1']))).toThrow();
+  });
+  it('summer time is an hour nearer', () => expect((bcTime('2026-07-01', 12) - Date.UTC(2026, 6, 1)) / H).toBe(19));
+  it('three figures at most', () => expect([0.12345, 12.345, 123.4, 4567].map(flowNumber)).toEqual([0.123, 12.3, 123, 4570]));
+});
+
+it('an hour takes the reading nearest to it, and no flow below zero', () => {
+  const at = (id: string, min: number, LEVEL: number | null, DISCHARGE: number | null) => ({ properties: { STATION_NUMBER: id, DATETIME: new Date(10 * H + min * 60_000).toISOString(), LEVEL, DISCHARGE } });
+  const got = atHour([at('a', -5, 1, 10), at('a', 0, 1.234, 12.34), at('a', 5, 3, 30), at('b', 5, 2, -1)], 10);
+  expect(got.get('a')).toEqual([1.23, 12.3]);
+  expect(got.get('b')).toEqual([2, null]);
+});
+
+describe('a gauge’s record', () => {
+  const day = (i: number) => new Date(Date.UTC(2020, 0, 1) + i * 24 * H).toISOString().slice(0, 10);
+  it('is its days in order, and none when it is short', () => {
+    const r = record(Array.from({ length: 1001 }, (_, i) => [day(i), null, i]))!;
+    expect(r.pct[0]).toBe(0);
+    expect(r.pct[4]).toBe(500);
+    expect(r.pct.at(-1)).toBe(1000);
+    expect(r.mon.length).toBe(12);
+    expect(record(Array.from({ length: 300 }, (_, i) => [day(i), null, i]))).toBeNull();
+  });
+  it('gives the level of a flow within a few centimetres', () => {
+    const rows = Array.from({ length: 1400 }, (_, i) => { const h = 1 + (i % 200) / 80; return [day(i), h, 8 * (h - 0.4) ** 2]; });
+    const [a, b, h0, miss] = fitRating(rows)!;
+    expect(miss).toBeLessThan(2);
+    expect(h0! + Math.exp((Math.log(8 * 1.6 ** 2) - a!) / b!)).toBeCloseTo(2, 1);
+  });
+  it('is named as people say it', () => {
+    expect(nameOf('SQUAMISH RIVER NEAR BRACKENDALE')).toEqual({ short: 'Squamish River', spot: 'near Brackendale' });
+    expect(nameOf('B.B. CREEK')).toEqual({ short: 'B.B. Creek', spot: '' });
+  });
+});
+
+it('the file that comes with the app holds what the layer reads', () => {
+  const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; lat: number; lon: number; pct?: number[]; rate?: number[]; basin?: number[][] }[] };
+  expect(gauges.length).toBeGreaterThan(400);
+  expect(new Set(gauges.map((g) => g.id)).size).toBe(gauges.length);
+  for (const g of gauges) {
+    expect(g.lat > 48 && g.lat < 60.1 && g.lon > -139.1 && g.lon < -114, g.id).toBe(true);
+    if (g.pct) expect(g.pct.length === 11 && g.pct.every((v, i) => !i || v >= g.pct![i - 1]!), g.id).toBe(true);
+    if (g.rate) expect(g.rate.length, g.id).toBe(4);
+    if (g.basin) expect(g.basin.every((p) => p.length === 3), g.id).toBe(true);
+  }
+});

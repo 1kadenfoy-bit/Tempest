@@ -10,7 +10,7 @@
 //   node --experimental-strip-types tools/rivers/build.mjs <cache folder>
 //
 // The cache folder keeps what was downloaded, so a second run is quick; a fresh
-// one takes about ten minutes. Sources, read December 26, 2026:
+// one takes a few minutes. Sources, read December 26, 2026:
 // - Water Survey of Canada, daily means since 2014 (api.weather.gc.ca), Open
 //   Government Licence – Canada.
 // - GEOGLOWS v2 river lines (TDX-Hydro), CC BY-SA 4.0: the tiles made here are

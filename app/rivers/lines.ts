@@ -41,9 +41,22 @@ function mark(theme: Theme): ImageData {
   return x.getImageData(0, 0, 48, 44);
 }
 
+/** New colours wait for the last ones to be on the map, but no longer than this (ms). */
+const WAIT_MS = 500, LOOK_MS = 40;
+
 export function setupLines(map: MapLibreMap) {
-  let on = false, asked = '';
+  let on = false, asked = '', since = 0, waiting = 0, latest: { values: readonly number[]; shown: 'level' | 'change' } | null = null;
   const layers = [EDGE, LINE, RAPIDS];
+  /** Each new colouring goes through every river on screen again, so while time plays the ones that come too fast are passed over. */
+  function paint(): void {
+    waiting = 0;
+    if (!latest || !map.getLayer(LINE)) return;
+    if (!map.isSourceLoaded(SOURCE) && performance.now() - since < WAIT_MS) { waiting = window.setTimeout(paint, LOOK_MS); return; }
+    const next = lineColour(latest.values, latest.shown), key = JSON.stringify(next);
+    if (key === asked) return;
+    asked = key; since = performance.now();
+    map.setPaintProperty(LINE, 'line-color', next);
+  }
   return {
     addLayers(before: string | undefined, theme: Theme): void {
       ensureRiversProtocol();
@@ -64,11 +77,8 @@ export function setupLines(map: MapLibreMap) {
       for (const id of layers) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     },
     colour(values: readonly number[], shown: 'level' | 'change'): void {
-      if (!map.getLayer(LINE)) return;
-      const next = lineColour(values, shown), key = JSON.stringify(next);
-      if (key === asked) return;
-      asked = key;
-      map.setPaintProperty(LINE, 'line-color', next);
+      latest = { values, shown };
+      if (!waiting) paint();
     },
     recolour(theme: Theme): void {
       if (!map.getLayer(RAPIDS)) return;
