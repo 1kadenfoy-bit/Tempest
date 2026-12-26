@@ -15,8 +15,8 @@ export type LandscapeAsk = Place & (
   | { what: 'plants'; small: boolean; season: Season; most: number; larches: boolean; map: ArrayBuffer | null }
   /** Colours as groundPalette and woodsPalette (app/map/landscape-colours.ts) list them. */
   | { what: 'ground'; palette: Uint8Array; treetops: Uint8Array; slots: number; cropSlot: number; side: number });
-/** `woods`: the forest alone, as its treetops look from far off, to lie over the snow. */
-export interface LandscapeAnswer { id: number; plants?: TreeTile; ground?: Uint8ClampedArray; woods?: Uint8ClampedArray; error?: string }
+/** `woods`: the forest alone, as its treetops look from far off, to lie over the snow. `gaps`: some land in the piece has no land cover (another country). */
+export interface LandscapeAnswer { id: number; plants?: TreeTile; ground?: Uint8ClampedArray; woods?: Uint8ClampedArray; gaps?: boolean; error?: string }
 
 const EARTH_M = 40_075_016.686;
 let regions: Promise<RegionGrid> | null = null;
@@ -144,16 +144,22 @@ function steepAt(a: Place, u: number, v: number, metres: number): boolean {
   return Math.hypot(h[k + 1]! - h[k - 1]!, h[k + n]! - h[k - n]!) > (LAKE_SLOPE * 2 * metres) / n;
 }
 
-async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: Uint8ClampedArray; woods: Uint8ClampedArray }> {
+/** Whether a place without land cover is land: the open sea has none, and the map's own water lies over it. */
+const landAt = (a: Place, u: number, v: number): boolean =>
+  !a.heights || a.heights[Math.floor(v * a.heightsSide) * a.heightsSide + Math.floor(u * a.heightsSide)]! > SEA_M;
+const SEA_M = 1;
+
+async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: Uint8ClampedArray; woods: Uint8ClampedArray; gaps: boolean }> {
   const { side, palette, treetops } = a, n = 2 ** a.z, metres = (EARTH_M * Math.cos((latOf((a.y + 0.5) / n) * Math.PI) / 180)) / n / side;
   const rim = Math.max(1, Math.round(TOWN_M / metres)), wide = side + 2 * rim;
   const [g, cover] = await Promise.all([regionsFrom(a.regions), coverOn(a, side, rim)]);
   const { parts, shares, treelines } = sharesOn(a, g), town = builtUp(cover, side, rim), out = new Uint8ClampedArray(side * side * 4), woods = new Uint8ClampedArray(side * side * 4), share = new Float32Array(REGIONS);
+  let gaps = false;
   for (let j = 0; j < side; j++) {
     const v = (j + 0.5) / side, lat = latOf((a.y + v) / n), down = Math.floor(v * parts), fv = v * parts - down;
     for (let i = 0; i < side; i++) {
       const k = j * side + i, seen = cover[(j + rim) * wide + i + rim]!;
-      if (!seen) continue;
+      if (!seen) { gaps ||= landAt(a, (i + 0.5) / side, (j + 0.5) / side); continue; }
       const c = seen === COVER.water && steepAt(a, i / side, j / side, metres * side) ? COVER.bare : seen;
       const u = (i + 0.5) / side, height = a.heights ? a.heights[Math.floor(v * a.heightsSide) * a.heightsSide + Math.floor(u * a.heightsSide)]! : 0;
       const along = Math.floor(u * parts), fu = u * parts - along, q = down * (parts + 1) + along, treeline = treelines[q]!;
@@ -174,14 +180,14 @@ async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: U
         red += s * mixed(0); green += s * mixed(1); blue += s * mixed(2); sum += s; bare += s * open;
         if (tops) { topRed += s * treetops[at]!; topGreen += s * treetops[at + 1]!; topBlue += s * treetops[at + 2]!; }
       }
-      if (sum <= 0) continue;
+      if (sum <= 0) { gaps = true; continue; }
       // No ground is one flat colour: lighter and darker patches, the same wherever the pieces are cut.
       const x = ((a.x + u) / n) * PATCHES, y = ((a.y + v) / n) * PATCHES, tone = c === COVER.water || c === COVER.ice || metres > PATCHY_M ? 1 / sum : (0.88 + 0.16 * patch(x, y) + 0.08 * patch(x * 3.1, y * 3.1)) / sum;
       out[k * 4] = red * tone; out[k * 4 + 1] = green * tone; out[k * 4 + 2] = blue * tone; out[k * 4 + 3] = 255;
       if (tops) { woods[k * 4] = topRed * tone; woods[k * 4 + 1] = topGreen * tone; woods[k * 4 + 2] = topBlue * tone; woods[k * 4 + 3] = 255 * tops * (1 - bare / sum); }
     }
   }
-  return { ground: out, woods };
+  return { ground: out, woods, gaps };
 }
 
 self.onmessage = async (e: MessageEvent<LandscapeAsk & { id: number }>) => {

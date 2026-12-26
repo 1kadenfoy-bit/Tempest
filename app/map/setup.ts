@@ -7,7 +7,7 @@ import type { LngLatLike, Map as MapLibreMap } from 'maplibre-gl';
 import { S, app, $ } from '../state';
 import { crashedAt, noteView } from './last-view';
 import { maplibregl } from './maplibre';
-import { applyMapSettings } from './map-settings';
+import { applyMapSettings, mapSettings } from './map-settings';
 import { registerWaterImages } from './water';
 import { registerTreeImages } from './trees';
 import { groundSnow } from './snow';
@@ -45,11 +45,13 @@ export const applyThreeD = () => S.threeD.apply({ terrain: threeDHere(), buildin
 
 /** The map over the base map, centred on the last pin (or the North Shore). */
 export function createMap(): MapLibreMap {
+  const style = topoStyle(S.basemap.source, mapTheme());
+  const openingAt: [number, number] = crashedAt ? crashedAt.center : S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE;
   const map = new maplibregl.Map({
   container: 'map',
   // MapLibre's globe (app/map/globe.ts; ?flat for the flat map).
-  style: { ...topoStyle(S.basemap.source, mapTheme()), ...globeProjection() },
-  center: crashedAt ? crashedAt.center : S.prefs.lastPin ? [S.prefs.lastPin.lng, S.prefs.lastPin.lat] : NORTH_SHORE,
+  style: { ...(mapSettings.get().trees3d ? groundCover.startStyle(style, openingAt) : style), ...globeProjection() },
+  center: openingAt,
   zoom: crashedAt?.zoom ?? startZoom(),
   pitch: threeDHere() ? leanAt(crashedAt?.zoom ?? startZoom()) : 0,
   maxPitch: MAX_LEAN,

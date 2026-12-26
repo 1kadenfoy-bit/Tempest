@@ -88,6 +88,8 @@ interface Square { made: Promise<LineGrid | null>; grid: LineGrid | null; final:
 const kept = new Map<string, Square>();
 /** Squares worked out so far, first guesses included, and who hears of each new one. */
 let worked = 0;
+/** Times the wide lines were worked out: they change only the pieces far out, and those that had no other. */
+let wideWorked = 0;
 let onWorked = () => {};
 
 /** Lines worked out stay on the phone, so the snow is there at once when the app is opened again that day. */
@@ -103,17 +105,29 @@ function keepLines(key: string, g: LineGrid): void {
   try { localStorage.setItem(STORED, JSON.stringify(all.slice(-MOST_STORED))); } catch { /* full, or not allowed: worked out again next time */ }
 }
 
+/** Closer than this (m) two lines draw the same snow: a small part of its soft edge. */
+const SAME_M = 10;
+export const sameLines = (a: Pick<LineGrid, 'lines'>, b: Pick<LineGrid, 'lines'>): boolean =>
+  a.lines.length === b.lines.length && a.lines.every((v, i) => (Number.isFinite(v) ? Math.abs(v - b.lines[i]!) < SAME_M : !Number.isFinite(b.lines[i]!)));
+
 /** The lines over the square of country whose south-west corner is given, for a day; null when no forecast answers. */
 function linesOver(west: number, south: number, day: Date): Square {
   const key = `${dayKey(day)}|${west}|${south}`;
   let q = kept.get(key);
   kept.delete(key);
   if (!q) {
-    const guess = (g: LineGrid | null) => { if (g && !fresh.final) { fresh.grid = g; worked++; onWorked(); } };
+    // Lines kept from earlier in the day have the forecast in them: better than the stations' own.
+    const guess = (g: LineGrid | null) => { if (g && !fresh.grid) { fresh.grid = g; worked++; onWorked(); } };
     const fresh: Square = q = { grid: readLines(key), final: false, made: Promise.resolve(null) };
     fresh.made = work(west, south, day, guess).catch((err) => { console.warn('no snow line', err); return null; });
     void fresh.made.then((got) => {
-      if (got) { fresh.final = true; fresh.grid = got; worked++; keepLines(key, got); onWorked(); }
+      if (got) {
+        fresh.final = true;
+        // The forecast often only confirms the first guess, or yesterday's lines: the map keeps the snow it has.
+        if (!fresh.grid || !sameLines(fresh.grid, got)) { fresh.grid = got; worked++; }
+        keepLines(key, got);
+        onWorked();
+      }
       else setTimeout(() => { if (kept.get(key) === fresh) kept.delete(key); onWorked(); }, AGAIN_MS);
     });
   }
@@ -181,7 +195,7 @@ function wideOver(day: Date): LineGrid | null {
       const [depths, ground] = await Promise.all([wideSnowDepths(day, req), elevationMosaic(WIDE, 4)]);
       if (!depths?.length) throw new Error('no snow depths for the country');
       fresh.grid = wideLines({ west: w, south: s, step: WIDE_STEP, nx, ny, heights: heightsOn(ground, req, WIDE_KM), depths });
-      worked++;
+      wideWorked++;
       onWorked();
     })().catch((err) => { console.warn('no snow line from far off', err); setTimeout(() => { if (wide === fresh) wide = null; onWorked(); }, AGAIN_MS); });
   }
@@ -246,6 +260,7 @@ class GroundSnow {
   private missed = false;
   /** Squares worked out when the map was last told to ask. */
   private drawnOf = 0;
+  private wideDrawnOf = 0;
   /** Asks again for pieces that failed, a little later each time until the map moves. */
   private again = 0;
   private patience = RETRY_MS;
@@ -305,7 +320,7 @@ class GroundSnow {
     const middle = near ? linesOver(corner(c.lng), corner(c.lat), at) : null;
     const far = !middle || middle.final ? wideOver(at) : wideKnown(at), g = middle?.grid ?? far;
     const squares = !near ? [] : squaresIn(c.lng - reach(b.getWest(), map.getCenter().lng), c.lat - reach(b.getSouth(), c.lat), c.lng + reach(b.getEast(), map.getCenter().lng), c.lat + reach(b.getNorth(), c.lat), at);
-    if ((far || squares.some((q) => q.grid)) && (day !== this.day || worked > this.drawnOf || (this.missed && this.due))) this.point(map, day);
+    if ((far || squares.some((q) => q.grid)) && (day !== this.day || worked > this.drawnOf || (wideWorked > this.wideDrawnOf && (!near || this.missed)) || (this.missed && this.due))) this.point(map, day);
     const line = g && (g !== far || inWide(c.lng, c.lat)) ? lineOn(g, c.lng, c.lat) : NaN;
     this.line = Number.isFinite(line) ? Math.round(line) : null;
     this.draw();
@@ -317,6 +332,7 @@ class GroundSnow {
     if (this.due) this.patience = Math.min(RETRY_MOST_MS, this.patience * 2);
     this.missed = this.due = false;
     this.drawnOf = worked;
+    this.wideDrawnOf = wideWorked;
     const tiles = [`${PROTOCOL}://${new Date(day).getTime()}/{z}/{x}/{y}?${++this.asked}`];
     const source = map.getSource(SOURCE) as RasterDEMTileSource | undefined;
     if (source) { source.setTiles(tiles); return; }

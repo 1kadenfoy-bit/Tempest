@@ -6,7 +6,10 @@ export const L = {
   underWeather: 'under-weather',
   contours: 'contour-lines',
   // ground colours
-  groundColour: ['terrain_under', 'zone_forest', 'zone_parkland', 'zone_alpine', 'feather_zone_forest', 'feather_zone_parkland', 'feather_zone_alpine', 'terrain_over', 'feather_osm', 'terrain_urban', 'glaciers-fill'],
+  groundColour: ['terrain_under', 'zone_forest', 'zone_parkland', 'zone_alpine', 'terrain_over', 'terrain_urban', 'glaciers-fill'],
+  // finer parts of the flat ground (soft edges, the forest's grain, towns grown over their streets), which the landscapes'
+  // ground covers whole: drawn only where it does not (app/map/landscape.ts)
+  underLand: ['feather_zone_forest', 'feather_zone_parkland', 'feather_zone_alpine', 'feather_osm', 'feather_town', 'trees-zones', 'trees-osm', 'trees-town', 'town_ground', 'town_streets', 'town_yards', 'town_land'],
   // the landscapes' ground (app/map/landscape.ts), under the snow
   land: 'landscape-ground',
   // the treetops seen from far off, over the snow
@@ -14,7 +17,7 @@ export const L = {
   // snow on the ground, under the cliffs
   snow: 'snow-ground',
   cliffs: 'terrain_cliffs',
-  // the forest's grain, over the snow
+  // the forest's grain
   trees: ['trees-zones', 'trees-osm', 'trees-town'],
   // trails, huts, camps
   trails: 'trails',

@@ -112,7 +112,18 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
     };
     render();
     nameIt();
-    if (!next.name) map.once('idle', nameIt);
+    if (!next.name) {
+      map.once('idle', nameIt);
+      // The ground's word as soon as the base map is drawn; a place's name can still take over once everything is.
+      if (!map.isSourceLoaded('protomaps')) {
+        const groundIn = () => {
+          if (mine === seq && !map.isSourceLoaded('protomaps')) return;
+          map.off('render', groundIn);
+          nameIt();
+        };
+        map.on('render', groundIn);
+      }
+    }
     // The height under the pin. Without signal, or when its terrain piece did
     // not come, it is asked again when the signal is back, or soon (then less
     // often): before Nov 28 a drop mid-load left the pin's wheel spinning for good.

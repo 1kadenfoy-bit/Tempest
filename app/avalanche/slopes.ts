@@ -14,8 +14,8 @@ import { onScreen } from '../map/on-screen';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 import { latOf, lonOf } from '../../core/geo/mercator';
 import { DANGER_COLOURS, dayAt, type Band, type Bulletin, type ForecastRegion } from '../../core/avalanche/danger';
-import { bandHeightsFor, hexRgb, rasterRegions, slopePicture, thin, treelinePicture, type Polygons, type RegionPaint } from '../../core/avalanche/slopes';
-import { treeline } from '../../core/avalanche/treeline';
+import { bandHeightsFor, hexRgb, rasterRegions, slopePicture, thin, treelineRows, type Polygons, type RegionPaint } from '../../core/avalanche/slopes';
+import { treeline, type TreelineGrid } from '../../core/avalanche/treeline';
 
 const SOURCE = 'avy-slopes';
 export const SLOPES_LAYER = 'avy-slopes';
@@ -47,6 +47,20 @@ function coloursFor(b: Bulletin | null | undefined, t: Date): Record<Band, [numb
 /** In from zoom 8; with terrain ratings on, faded from zoom 8.5 to 10, where the zones appear, so they read clearly. */
 const opacity = (atesShown: boolean): unknown[] =>
   ['interpolate', ['linear'], ['zoom'], SLOPES_FROM_ZOOM - 0.5, 0, SLOPES_FROM_ZOOM + 0.5, OPACITY, 10, atesShown ? 0.12 : OPACITY];
+
+/** Work on the page stops this often to let it draw (ms): the whole picture is a quarter of a second of it. */
+const SLICE_MS = 6;
+/** The last picture's treelines: another day has the same trees. */
+let lastTrees: { key: string; picture: Float32Array } | null = null;
+async function treesOver(key: string, grid: TreelineGrid, g: { data: Float32Array; width: number; height: number }, merc: [number, number, number, number]): Promise<Float32Array> {
+  if (lastTrees?.key === key) return lastTrees.picture;
+  const rows = treelineRows(grid, g.data, merc, g.width, g.height);
+  for (let since = performance.now(); ;) {
+    const r = rows.next();
+    if (r.done) { lastTrees = { key, picture: r.value }; return r.value; }
+    if (performance.now() - since > SLICE_MS) { await new Promise((next) => setTimeout(next)); since = performance.now(); }
+  }
+}
 
 export function setupSlopes(map: MapLibreMap) {
   let shown = false;
@@ -114,7 +128,8 @@ export function setupSlopes(map: MapLibreMap) {
         };
       });
       const grid = treeline();
-      const trees = grid && paint.some((p) => p.fromTrees && p.colours) ? treelinePicture(grid, g.data, merc, g.width, g.height) : undefined;
+      const trees = grid && paint.some((p) => p.fromTrees && p.colours) ? await treesOver(`${m.key}#${grid.built}`, grid, g, merc) : undefined;
+      if (!shown) return;
       const rgba = slopePicture(g.data, regionOf, g.width, g.height, paint, trees);
       const src = map.getSource(SOURCE) as { updateImage?: (o: { image: ImageData; coordinates: number[][] }) => void } | undefined;
       src?.updateImage?.({

@@ -78,8 +78,10 @@ Each line after the number is what to paste after the starter prompt.
   thread went from 1.1 s to 0.19 s (copying rows into the view's mosaic).
   The fills and the shadows still build their own mosaic (their margins and
   sharpness differ); they share the tiles.
-- [ ] **5. The time slider draws each step it already has** (app start and
-  timers, with Weather; Sonnet).
+- [x] **5. The time slider draws each step it already has** (app start and
+  timers, with Weather; Sonnet). Done Dec 26: precipitation, temperature and wind
+  are drawn at most every 0.1 s while the time is dragged, from memory only
+  (`drawHeldStep`, app/weather/fills.ts).
   Performance fix 5: when a step's weather is already in memory, draw it at
   once while dragging or playing. Keep the short wait only for steps that must
   be downloaded. Same steps; one time cursor.
@@ -91,8 +93,10 @@ Each line after the number is what to paste after the starter prompt.
 - [x] **7. Try a failed weather picture again by itself** (Weather, Sonnet). Done Dec 10: a piece that did not come is asked again after 3, 6, 12, 24, 48 and 96 s (app/weather/fills.ts, pieceMissing).
   Performance fix 7: a failed fill (updateFills) asks again with the same
   back-off the pin's forecast uses.
-- [ ] **8. Start the weather while the map loads** (app start, with Data;
-  Sonnet).
+- [x] **8. Start the weather while the map loads** (app start, with Data;
+  Sonnet). Done Dec 26: the place, the runs and the pin's forecast are asked
+  for as soon as the map exists, and the weather is drawn once the plain ground
+  is in, or 1.2 s later on a slow connection (app/main.ts).
   Performance fix 8: ask for the newest runs, HRDPS's description, the decoder
   and the location at start, not after the map's first picture. Nothing is
   drawn before the map exists; one read path.
@@ -197,3 +201,10 @@ Each line after the number is what to paste after the starter prompt.
   (adapters/openmeteo-maps/plan-index.test.ts compares with the old test on
   every model's outline); the screen's mask at Whistler, 108 ms before, 6 ms
   now on the build machine.
+- [x] **19. Map layers nobody sees** (Maps). Added Dec 26: Kaden noticed layers
+  loading on top of each other. In 3D over Canada, twelve finer parts of the
+  flat ground (soft zone edges, the forest's grain, towns) were loaded and
+  painted, then covered whole by the landscape picture. They are now drawn only
+  where that picture leaves ground in sight: outside Canada, offline, with 3D
+  landscapes off, or where a piece did not come (app/map/landscape.ts,
+  `showUnder`).

@@ -7,15 +7,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBodies } from '../record/bodies.mjs';
+import { makeReplay } from '../../app/data/recorded-replay.ts';
 
 const NEVER_LIVE = new Set(['api.open-meteo.com', 'air-quality-api.open-meteo.com']);
-const keyOf = (method, url, range) => `${method} ${url}${range ? ` ${range}` : ''}`;
 
 export async function useRecordedWeather(context, set = 'default') {
   const dir = join('recorded', set);
   const meta = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'));
   const { entries } = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
   const bodies = readBodies(dir);
+  const replay = makeReplay(entries);
   await context.addInitScript((fixed) => {
     const Real = Date;
     class Frozen extends Real {
@@ -26,12 +27,11 @@ export async function useRecordedWeather(context, set = 'default') {
   }, new Date(meta.now).getTime());
   await context.route((url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1', async (route) => {
     const req = route.request();
-    const hit = entries[keyOf(req.method(), req.url(), await req.headerValue('range') ?? undefined)];
+    const hit = replay.find(req.method(), req.url(), await req.headerValue('range'));
     const host = new URL(req.url()).hostname;
     if (hit) {
       const headers = { ...hit.headers, 'access-control-allow-origin': '*' };
-      if (hit.offset === undefined || hit.length === undefined) return route.fulfill({ status: hit.status, headers });
-      return route.fulfill({ status: hit.status, headers, body: bodies.subarray(hit.offset, hit.offset + hit.length) });
+      return route.fulfill({ status: hit.status, headers, ...(hit.parts.length ? { body: Buffer.concat(hit.parts.map((p) => bodies.subarray(p.offset, p.offset + p.length))) } : {}) });
     }
     if (NEVER_LIVE.has(host)) {
       return route.fulfill({ status: 503, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: 'Not in the recorded weather' });

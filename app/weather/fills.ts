@@ -920,6 +920,31 @@ function shifted<T extends { gridKey: string; bbox: [number, number, number, num
   return { ...f, gridKey: `${f.gridKey}+${shift}`, bbox: [w + shift, s, e + shift, n] };
 }
 export const scheduleFills = (ms: number) => { clearTimeout(fillTimer); fillTimer = window.setTimeout(() => void updateFills(), ms); };
+/** While time is dragged the map draws a step this often at most. */
+const HELD_EVERY = 100;
+let lastHeld = 0, holding = false;
+/**
+ * The time moved: a step whose weather is already here is drawn at once, so the map keeps up with the finger
+ * (Performance rule 3). One that is not waits until the time rests (scheduleFills), and asks for nothing here.
+ */
+export function drawHeldStep(): void {
+  const now = performance.now();
+  if (!S.mapReady || !S.cursor.time || holding || S.map.isMoving() || now - lastHeld < HELD_EVERY || runsPending()) return;
+  const id = S.active.id;
+  // Temperature and wind look in memory themselves, and keep the picture they have when it is not there.
+  if (zoomedOut() || !(id === 'temperature' || id === 'wind' || (id === 'precipitation' && rainHeld(mapTime(S.cursor.time))))) return;
+  lastHeld = now;
+  holding = true;
+  void updateFills(true).finally(() => { holding = false; });
+}
+/** Whether every piece of the rain's picture for this step is in memory. */
+function rainHeld(when: Date): boolean {
+  const view = marginView();
+  if (!view || !runAt(when)) return false;
+  const plan = viewPlan(precipitation, when, view, false), b = onScreen(S.map), zoom = S.map.getZoom();
+  const asks = plan.sources.flatMap((src) => pieceRequests(plan, src, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], zoom).map((req) => fieldKey(src.run, src.step, req.key)));
+  return asks.length > 0 && asks.every((k) => fieldStore.get(k));
+}
 let lastMoveFill = 0;
 let moveFilling = false;
 function watchMoves(): void {

@@ -125,9 +125,8 @@ export function applyMapSettings(map: MapLibreMap): void {
   // The satellite picture belongs to the Routes layer (Kaden, Dec 22 2026).
   const sat = s.ground === 'satellite' && mapAlone();
   showAll(L.groundColour, !sat);
-  showAll(L.trees, !sat);
   groundSnow.setShown(s.snow && !sat);
-  groundCover.setShown(s.trees3d && !sat);
+  groundCover.setShown(map, s.trees3d && !sat, !sat);
   show(L.hillshade, prefOn('hillshade'));
   // Satellite: the picture replaces the colours, the sea, and the low-zoom land cover (it already shows them); the relief lighting stays.
   show(SATELLITE_LAYER, sat);
