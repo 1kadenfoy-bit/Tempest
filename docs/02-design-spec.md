@@ -18,7 +18,7 @@ One full-screen map, always in 3D, with everything else floating over it, 12 px 
 | Map | Full screen | The mountains in their own colours, leaning towards the ridges. One weather layer is drawn over them, or none (the Map layer) |
 | Layer pill | Top, 8 px below the status bar, 56 px tall | The layer's name, the data's age and the next update. Tap: the Layers window, with alerts, notices and settings. Swipe sideways: the next layer |
 | Legend | Under the pill | The layer's scale |
-| Round buttons | Right edge, 56 px | Compass (while turned or leaning), zoom out to the region, the bell (only when there is something to tell); right of the pill: map options; above the card: locate me, and search under it |
+| Round buttons | Right edge, 56 px | Compass (while turned or leaning), zoom out to the region, the bell (only when there is something to tell); right of the pill: map options; above the card: locate me, search under it, and a layer's own buttons (see through the clouds, terrain ratings) over it |
 | Height tag | Right edge | The pin's place higher or lower, on layers whose value depends on height |
 | Pin and peaks | On the map | The value on its own colour, then the name |
 | Card | Bottom | Down: bar size, model, Now and Play, the place, the big number with two facts, the bars. Pulled up: the layer's parts, the legend, one source line, How it's calculated. It can be pushed down to its handle |

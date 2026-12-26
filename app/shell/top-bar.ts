@@ -263,13 +263,13 @@ export function renderRunAge() {
   document.body.dataset.ageRun = `${seg?.model ?? r.model}@${r.referenceTime.toISOString()}`;
 }
 export function syncAtesThumb() {
-  atesThumb.style.display = S.active.id === 'avalanche' ? '' : 'none';
+  atesThumb.hidden = S.active.id !== 'avalanche';
   atesThumb.setAttribute('aria-pressed', String(app.settingsFor(avalanche).ates === true));
 }
 /** The see-through button shows while clouds are on the map: their layer, or the map panel's switch. */
 export function syncCloudsThumb() {
   const through = app.settingsFor(clouds).through === true;
-  cloudsThumb.style.display = S.active === clouds || features.get('clouds') ? '' : 'none';
+  cloudsThumb.hidden = S.active !== clouds && !features.get('clouds');
   cloudsThumb.setAttribute('aria-pressed', String(through));
   S.clouds.setThrough(through);
 }
@@ -330,7 +330,7 @@ atesThumb.className = 'thumb';
 atesThumb.id = 'ates-toggle';
 atesThumb.setAttribute('aria-label', 'Terrain complexity (ATES)');
 atesThumb.innerHTML = ATES_ICON;
-document.querySelector<HTMLElement>('.thumb-row')!.prepend(atesThumb);
+document.querySelector<HTMLElement>('.thumb-column')!.prepend(atesThumb);
 atesThumb.addEventListener('click', () => app.setLayerSetting(avalanche, 'ates', app.settingsFor(avalanche).ates !== true));
 syncAtesThumb();
 // See through the clouds: one tap to a faint veil with the clouds' edges, one tap back. The same setting as the layer settings' switch.
@@ -338,7 +338,7 @@ cloudsThumb.className = 'thumb';
 cloudsThumb.id = 'clouds-through';
 cloudsThumb.setAttribute('aria-label', 'See through the clouds');
 cloudsThumb.innerHTML = icons.cloudThrough;
-document.querySelector<HTMLElement>('.thumb-row')!.prepend(cloudsThumb);
+document.querySelector<HTMLElement>('.thumb-column')!.prepend(cloudsThumb);
 cloudsThumb.addEventListener('click', () => app.setLayerSetting(clouds, 'through', app.settingsFor(clouds).through !== true));
 syncCloudsThumb();
 // The Layers window: grows from the layer pill; built layers only. A layer with a card of

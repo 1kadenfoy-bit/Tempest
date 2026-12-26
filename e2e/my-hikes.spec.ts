@@ -200,7 +200,8 @@ test('a route goes to Garmin as a course file', async ({ page }) => {
   await findHike(page, 'garibaldi lake trail');
   await made(page);
   const send = more.getByRole('button', { name: 'Send to Garmin' });
-  await send.scrollIntoViewIfNeeded();
+  // The page builds its cards again as each answer lands, so the button found a moment ago can be gone: find and scroll as one step.
+  await expect(() => send.scrollIntoViewIfNeeded({ timeout: 5_000 })).toPass({ timeout: 30_000 });
   await page.screenshot({ path: `${reportDir('my-hikes')}/garmin.png` });
 
   const file = page.waitForEvent('download');
