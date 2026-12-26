@@ -31,7 +31,7 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   const PICTURE = sky ? SIDE_HEIGHT : GROUND_PICTURE;
   head.append(el('span', 'card-title', 'Along the route'), el('span', 'along-value', ch.value));
   const leave = r.points[r.startAt ?? 0]!;
-  card.append(head, el('div', 'along-sub', `${r.fallback ? 'Nearest peak, pin, valley' : r.name} · from ${formatCursorTime(leave.t)}`));
+  card.append(head, el('div', 'along-sub', `${r.name} · from ${formatCursorTime(leave.t)}`));
   const scroller = el('div', 'along-scroll');
   const canvas = el('canvas', 'along-canvas');
   canvas.setAttribute('role', 'img');
