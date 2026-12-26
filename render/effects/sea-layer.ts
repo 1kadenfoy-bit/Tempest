@@ -46,7 +46,8 @@ void main() {
   }
   float lift = mix(0.12, 1.0, deep);
   v_p = p;
-  v_at = vec3(p + off * lift, (z + sum * 0.5) * lift + 0.6);
+  // Lifted so that the deepest troughs stay clear of the flat water the map draws.
+  v_at = vec3(p + off * lift, (z + sum * 0.85) * lift + 0.6);
   v_fade = (1.0 - smoothstep(0.72, 0.97, length(a_p.xy))) * (1.0 - smoothstep(0.92, 0.99, max(abs(at.x), abs(at.y))));
   gl_Position = u_matrix * vec4(v_at, 1.0);
 }`;
