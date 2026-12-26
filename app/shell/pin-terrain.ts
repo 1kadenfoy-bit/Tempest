@@ -29,6 +29,8 @@ export function terrainAt(map: MapLibreMap, lng: number, lat: number): string | 
   const layers = ORDER.filter((id) => map.getLayer(id));
   if (!layers.length) return null;
   const pt = map.project([lng, lat]);
+  // The forest zones run on under the inlets: water on top of them is water.
+  if (map.getLayer('water') && map.queryRenderedFeatures([pt.x, pt.y], { layers: ['water'] }).length) return null;
   const found = map.queryRenderedFeatures([pt.x, pt.y], { layers });
   for (const id of ORDER) {
     const f = found.find((x) => x.layer.id === id);

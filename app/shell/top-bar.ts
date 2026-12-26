@@ -6,11 +6,12 @@
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import { formatMinutesAgo } from '../../core/units/format';
-import { formatRunAge, runAgeHours } from '../../core/time/run-age';
+import { ageText, formatRunAge, runAgeHours } from '../../core/time/run-age';
 import { segmentAt } from '../../core/time/timeline';
 import type { Hero } from '../../layers/contract';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
 import { avalanche } from '../../layers/avalanche';
+import { tide } from '../../layers/tide';
 import { airQuality } from '../../layers/air-quality';
 import { clouds } from '../../layers/clouds';
 import { sun } from '../../layers/sun';
@@ -66,10 +67,6 @@ function openLegend(open: boolean): void {
   $('scale-strip').setAttribute('aria-expanded', String(open));
 }
 
-/** "2 h old", or "new" for a run that has just arrived. */
-function ageText(hours: number): string {
-  return hours >= 48 ? `${Math.floor(hours / 24)} d old` : hours < 1 ? 'new' : `${hours} h old`;
-}
 /** When the next update is due, in the top bar's words: "in ≈ 2 h", "any minute now", "late ≈ 1 h". */
 export function nextText(dueMs: number, now = Date.now()): string {
   const min = Math.round((dueMs - now) / 60_000);
@@ -166,6 +163,7 @@ function ownSource(): string | null {
   if (S.active.frames) return 'ECCC radar';
   if (S.active.id === 'avalanche') return AVALANCHE_SOURCES[0]!.label;
   if (S.active.id === airQuality.id) return S.air.short();
+  if (S.active === tide) return S.tide.short();
   // The Sun layer's UV comes from one model.
   if (S.active === sun) return 'GFS';
   // The ground alone: Protomaps, or the satellite picture's maker.
@@ -218,6 +216,13 @@ export function renderRunAge() {
   }
   if (S.active === sun) {
     const a = S.sun.ageLine();
+    $('run-age').textContent = a.text;
+    $('run-age').dataset.stale = String(a.stale);
+    return;
+  }
+  if (S.active === tide) {
+    const a = S.tide.ageLine();
+    nameSource(S.tide.short());
     $('run-age').textContent = a.text;
     $('run-age').dataset.stale = String(a.stale);
     return;
@@ -373,6 +378,7 @@ layerBtn.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === 'avalanche' && S.avy.needsRetry()) { S.avy.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active.id === airQuality.id && S.air.needsRetry()) { S.air.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active === sun && S.sun.needsRetry()) { S.sun.retry(); return; }
+  if ((e.target as HTMLElement).closest('#run-age') && S.active === tide && S.tide.needsRetry()) { S.tide.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && document.body.dataset.run === 'error') { void app.loadRun(); return; }
   if (isOpenFrom(layerBtn)) { closePanel(); return; }
   app.warmLayers();
@@ -435,6 +441,11 @@ modelBtn().addEventListener('click', () => {
     openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody([
       { id: 'gfs-uv', label: 'NOAA GFS', detail: 'UV index with clouds and clear sky · 13 km · 16 days', age: S.sun.ageLine().text, current: !autoOn(layer.id) },
     ], (id) => { closePanel(); rememberSource(layer.id, id); showLayer(); renderRunAge(); }, autoRow(layer.id, () => { closePanel(); rememberSource(layer.id, null); showLayer(); renderRunAge(); }), 'The only model in the app’s set that forecasts the UV. Sun and moon times are worked out on the phone.') });
+    return;
+  }
+  if (layer === tide) {
+    // Every part has one source; Auto uses each where it has data.
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(S.tide.sourceRows().map((r) => ({ ...r, current: false })), () => closePanel(), { current: true, onPick: () => closePanel() }, 'They work together: the tide from the stations, the weather’s part from the forecast, and the gauges up the river.') });
     return;
   }
   if (layer.frames) {

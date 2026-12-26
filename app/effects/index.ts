@@ -17,6 +17,8 @@ import { WindParticlesLayer } from '../../render/effects/wind-particles-layer';
 import { shapeWind, windClock } from './shape-wind';
 import type { MercatorWind } from '../map/wind-field';
 import { PX_PER_KMH, WIND_LOOK, clearanceAt, paceAt } from './wind-look';
+import { solidToken } from '../theme/tokens';
+import { hexRgb } from '../../core/avalanche/slopes';
 import { metresPerPoint } from '../../core/geo/mercator';
 import { metresPerUnitAt } from '../../render/globe';
 import { TERRAIN_3D_SOURCE } from '../map/terrain';
@@ -29,6 +31,8 @@ export interface Effects {
   isOn(id: EffectId): boolean;
   /** The forecast's wind over the view, for the streaks. */
   setForecastWind(w: MercatorWind): void;
+  /** Running water over the view (Tides): the streaks follow it in place of the wind, on any layer, until null. */
+  setWater(w: MercatorWind | null): void;
 }
 
 /** The forecast wind at a map position: bilinear between grid cells, the edge's wind outside the grid. */
@@ -53,13 +57,18 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
 
   // The forecast wind, shaped by the hills and gusts (app/effects/wind-look.ts).
   let forecast: MercatorWind | null = null;
+  let water: MercatorWind | null = null;
   const look = WIND_LOOK;
+  /** Hills and gusts shape the wind; water runs as the forecast has it. */
+  const waterLook = { ...look, terrain: 0, gusty: 0, gust: 0 };
   const still = (_x: number, _y: number, out: Float32Array) => { out[0] = 0; out[1] = 0; };
-  let base = still;
+  /** White over the wind's colours; dark over the water's, which start pale in both themes. */
+  const WHITE = [1, 1, 1] as const, DARK = hexRgb(solidToken('ink', 'light')).map((v) => v / 255) as [number, number, number];
+  let base = still, run = still;
   const metresPerUnit = () => metresPerUnitAt(map.getCenter().lat);
-  const clock = windClock(() => forecast?.meanKmh ?? 0, () => forecast?.meanFromDeg ?? 0,
+  const clock = windClock(() => (water ?? forecast)?.meanKmh ?? 0, () => (water ?? forecast)?.meanFromDeg ?? 0,
     () => PX_PER_KMH * look.speedScale * paceAt(map.getZoom()) * metresPerPoint(map.getZoom(), map.getCenter().lat));
-  wind.setWind(shapeWind((x, y, out) => base(x, y, out), () => look, wind.grid, metresPerUnit, clock));
+  wind.setWind(shapeWind((x, y, out) => (water ? run : base)(x, y, out), () => (water ? waterLook : look), wind.grid, metresPerUnit, clock));
   const applyZoom = () => {
     const zoom = map.getZoom();
     wind.setLook({ pxPerKmh: PX_PER_KMH * paceAt(zoom), clearance: clearanceAt(metresPerPoint(zoom, map.getCenter().lat)) });
@@ -68,7 +77,7 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
   applyZoom();
   map.on('zoom', applyZoom);
   // Nothing to draw until the forecast's wind has arrived.
-  const syncWind = () => wind.setVisible(on.wind && forecast !== null);
+  const syncWind = () => wind.setVisible(water !== null || (on.wind && forecast !== null));
   wind.setVisible(false);
 
   map.addLayer(wind, beforeId);
@@ -88,7 +97,7 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
   // The streaks follow the ground's height, read once the view has settled and its terrain has arrived.
   let timer = 0;
   const refreshSoon = () => {
-    if (!on.wind) return;
+    if (!on.wind && !water) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => wind.refreshGround(), 300);
   };
@@ -107,6 +116,15 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
       forecast = w;
       base = sampler(w);
       if (first) syncWind();
+    },
+    setWater(w) {
+      if (!w && !water) return;
+      const first = !water;
+      water = w;
+      run = w ? sampler(w) : still;
+      wind.setInk(w ? DARK : WHITE);
+      syncWind();
+      if (w && first) wind.refreshGround();
     },
   };
 }

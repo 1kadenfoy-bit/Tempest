@@ -105,7 +105,7 @@ export function observedHere(): boolean {
 let pastWas = true;
 export function pastMoved(): void {
   if (S.usingSaved || observedHere() === pastWas || !S.timeline) return;
-  if (S.active.frames || S.active.id === airQuality.id) return;
+  if (S.active.frames || S.active.ownHours) return;
   rebuildTimeline();
   app.renderRunAge();
   void app.updateFills();
@@ -141,7 +141,7 @@ export function viewSettled(): void {
   const afterRuns = rebuildAfterRuns;
   rebuildAfterRuns = false;
   // These keep their own time line; the freezing and snow lines over them waited for the runs.
-  if (S.active.frames || S.active.id === airQuality.id) { if (afterRuns) void app.updateFills(); return; }
+  if (S.active.frames || S.active.ownHours) { if (afterRuns) void app.updateFills(); return; }
   const was = S.timeline.segments.map((x) => x.model).join(',');
   rebuildTimeline();
   // The fill waited for these runs (runsPending): drawn now, whatever they brought.
@@ -288,6 +288,8 @@ function rebuildTimelineUntimed(pinOnly = false) {
   // Air quality: its source's own hours.
   // Outside ECCC's area it has no hours: the cursor steps through the forecast's, so the time and the details still work.
   if (S.active.id === airQuality.id) { S.cursor.setSteps(S.air.outside() ? S.timeline.steps : S.air.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
+  // Tides: a day back, and as far as the sea's forecast goes.
+  if (S.active.ownHours) { S.cursor.setSteps(S.tide.steps(), S.cursor.time ?? new Date()); S.scrubber.setTimeline({ seams: [] }); return; }
   S.cursor.setSteps([...S.pastSteps, ...S.timeline.steps], S.cursor.time ?? new Date());
   S.scrubber.setTimeline({
     // The Map layer has no weather: the time bar moves the time only, so no model hand-overs are marked.
@@ -725,7 +727,7 @@ export function leaveSeries(lat: number, lng: number): void {
 export async function loadSeries() {
   // Radar has no forecast at the pin, air quality reads its own, and the Map layer has no weather: drop any series still on its way.
   // The Summary reads its own series for every layer it shows (app/summary/wiring.ts).
-  if (S.active.frames || S.active.id === airQuality.id || S.active.mapOnly || S.active.combines) { ++seriesSeq; S.scrubber.setStatus(''); if (S.active.combines || S.active.ownCard) void app.loadSummarySeries(); return; }
+  if (S.active.frames || S.active.ownHours || S.active.mapOnly || S.active.combines) { ++seriesSeq; S.scrubber.setStatus(''); if (S.active.combines || S.active.ownCard) void app.loadSummarySeries(); return; }
   const p = S.pin.get();
   if (!p) return;
   // The pin's models follow it (task 6): runs not read yet are asked for first (loadRun comes back here).

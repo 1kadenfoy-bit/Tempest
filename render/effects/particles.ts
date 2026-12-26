@@ -382,7 +382,8 @@ export class ParticleSim {
       const strength = Math.min(1, this.speed[i]! / FULL_KMH);
       const headAlpha = look.brightness * this.shown[i]! * (0.5 + 0.5 * strength);
       const count = this.filled[i]!;
-      if (headAlpha <= 0.01 || count < 1) continue;
+      // Nothing moves here (land, where the streaks follow water): no streak.
+      if (headAlpha <= 0.01 || count < 1 || this.speed[i] === 0) continue;
       const headWidth = 0.75 + 0.5 * strength;
       const age = this.age[i]!, z0 = this.heightAt(i, this.x[i]!, this.y[i]!, look, ground);
       const span = this.spanOf(i, look);

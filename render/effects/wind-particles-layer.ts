@@ -83,10 +83,11 @@ precision mediump float;
 in float v_alpha;
 in float v_across;
 in float v_half;
+uniform vec3 u_ink;
 out vec4 outColor;
 void main() {
   float a = v_alpha * clamp(v_half + 0.5 - abs(v_across), 0.0, 1.0);
-  outColor = vec4(vec3(a), a);
+  outColor = vec4(u_ink * a, a);
 }`;
 
 export interface WindLayerStats {
@@ -157,6 +158,10 @@ export class WindParticlesLayer implements CustomLayerInterface {
     this.map?.triggerRepaint(); // on: start the loop; off: one last draw keeps the picture as it is
   }
   get isRunning(): boolean { return this.running; }
+
+  private ink: readonly [number, number, number] = [1, 1, 1];
+  /** The streaks' colour, 0 to 1 a part; white until said. */
+  setInk(rgb: readonly [number, number, number]): void { this.ink = rgb; this.map?.triggerRepaint(); }
 
   /** Show or hide the streaks. Hidden, nothing is moved or drawn and no frames are asked for. */
   setVisible(on: boolean): void {
@@ -238,9 +243,9 @@ export class WindParticlesLayer implements CustomLayerInterface {
     this.map = map;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
-    ({ program: this.program, loc: this.loc } = linkProgram(g, VERT, FRAG, ['u_matrix', 'u_viewport', 'u_widthPx', 'u_middleW'], 'wind particles'));
+    ({ program: this.program, loc: this.loc } = linkProgram(g, VERT, FRAG, ['u_matrix', 'u_viewport', 'u_widthPx', 'u_middleW', 'u_ink'], 'wind particles'));
     this.globe = new VariantPrograms(
-      (sd) => linkProgram(g, globeVertex(sd, GLOBE_BODY), FRAG, [...GLOBE_UNIFORMS, 'u_viewport', 'u_widthPx', 'u_middleW', 'u_metresPerUnit', 'u_origin'], 'wind particles (globe)'),
+      (sd) => linkProgram(g, globeVertex(sd, GLOBE_BODY), FRAG, [...GLOBE_UNIFORMS, 'u_viewport', 'u_widthPx', 'u_middleW', 'u_ink', 'u_metresPerUnit', 'u_origin'], 'wind particles (globe)'),
       (p) => g.deleteProgram(p.program),
     );
 
@@ -328,6 +333,7 @@ export class WindParticlesLayer implements CustomLayerInterface {
       g.uniform2f(loc.u_viewport!, w, h);
       g.uniform1f(loc.u_widthPx!, this.look.widthPx * (w / Math.max(1, map.getCanvas().clientWidth)));
       g.uniform1f(loc.u_middleW!, this.depthAt(originX, originY));
+      g.uniform3fv(loc.u_ink!, this.ink);
       g.bindVertexArray(this.vao);
       g.bindBuffer(g.ARRAY_BUFFER, this.vbo);
       g.bufferSubData(g.ARRAY_BUFFER, 0, this.verts, 0, count * VERTS_PER_STREAK * VERTEX_FLOATS);

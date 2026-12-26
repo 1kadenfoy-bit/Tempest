@@ -67,7 +67,7 @@ test('the freezing and rain/snow lines show on every layer', async ({ page }) =>
   await both('Find');
   await openMapLayer(page);
   await both('Map');
-  for (const name of ['Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Summary']) {
+  for (const name of ['Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Tides', 'Summary']) {
     await pickLayer(page, name);
     await both(name);
   }

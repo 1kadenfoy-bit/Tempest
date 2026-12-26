@@ -490,6 +490,20 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row, #map-pages), body
 .stat-value { font: var(--type-stat); line-height: 24px; letter-spacing: -0.01em; white-space: nowrap; }
 .stat-sub { font: var(--type-caption); line-height: 17px; color: var(--ink-3); }
 .card-note { font: var(--type-caption); color: var(--ink-3); line-height: 18px; }
+
+/* Plain facts, one a line; the highs and lows of the tide, a row a day. */
+.fact-rows { display: flex; flex-direction: column; }
+.fact-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--stroke); font: 400 15px/20px var(--font-body); color: var(--ink-2); }
+.fact-row:first-child { border-top: 0; }
+.fact-row strong { font-weight: 600; color: var(--ink); text-align: right; }
+.turn-days { display: flex; flex-direction: column; gap: 8px; }
+.turn-day { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 6px; }
+.turn-day-name { font: 600 14px var(--font-body); color: var(--ink-2); }
+.turn-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.turn { position: relative; display: flex; flex-direction: column; align-items: center; padding: 7px 2px 6px; border-radius: 9px; background: var(--fill-control); font: 500 12px/16px var(--font-number); color: var(--ink-2); overflow: hidden; white-space: nowrap; }
+.turn i { position: absolute; left: 0; right: 0; top: 0; height: 4px; }
+.turn strong { font: 700 14px/18px var(--font-number); color: var(--ink); }
+.turn[data-past='true'] { opacity: 0.5; }
 .card-canvas { display: block; width: 100%; }
 .band-table { width: 100%; border-collapse: collapse; font: var(--type-secondary); }
 .band-table th, .band-table td { padding: 5px 2px; text-align: center; font-weight: 500; }
