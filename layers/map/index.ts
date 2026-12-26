@@ -11,6 +11,7 @@ export const map: LayerSlots = {
   pinNeeds: [],
   saveNeeds: [],
   mapOnly: true,
+  stationReading: 'any',
   chartLabel: 'No chart: the map alone, without weather.',
   legend: (doc) => doc.createElement('div'),
   readout: () => ({ value: '' }),

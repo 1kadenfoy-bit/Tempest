@@ -167,7 +167,7 @@ watchDrawing(S.map, {
 // Weather stations: an overlay over every layer (map panel), online only.
 S.stations = setupStations(S.map, {
   enabled: S.prefs.stations,
-  layerId: S.prefs.layer,
+  reading: savedLayer(S.prefs.layer).stationReading ?? null,
   // Read only on a tap, after the pin exists.
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   savedOnly: () => savedOnlyActive(),
@@ -599,7 +599,7 @@ function setActive(l: LayerSlots) {
   if (!l.mapOnly) lastWeather = l;
   // The app opens on the last layer of the map, never on Find or Trips.
   if (!l.ownCard) { S.prefs.layer = l.id; savePrefs(S.prefs); }
-  S.stations.setLayer(l.id);
+  S.stations.setReading(l.stationReading ?? null);
   S.series = null;
   document.body.dataset.fill = '';
   document.body.dataset.series = '';

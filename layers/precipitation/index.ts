@@ -256,6 +256,7 @@ export const precipitation: LayerSlots = {
   method,
   methodSources: sources,
   id,
+  stationReading: 'precip',
   title,
   swatches: PRECIP_TYPES.map(gradient),
   // The profile (with humidity) gives the snow line and freezing level in the details.

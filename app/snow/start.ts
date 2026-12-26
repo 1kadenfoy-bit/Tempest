@@ -8,6 +8,7 @@ import { depthField, STATION_KM, type DepthField, type SnowStation } from '../..
 import type { GridRequest } from '../../core/geo/grid-request';
 import { elevationMosaic } from '../map/elevation';
 import { stationRows } from '../map/snow-stations';
+import { UNSURE_SNOW } from '../../adapters/station-relay/relay';
 import { heightsOn, snowDepths } from '../weather/snow-depth';
 
 export interface SnowStart { field: DepthField; at: Date; source: string; bbox: Box }
@@ -23,8 +24,6 @@ const LINES = 0.5, BEYOND = 0.2;
 const TIME_MS = 30 * 60_000;
 /** A station's reading counts when it is this near the start's hour. */
 const NEAR_MS = 6 * 3_600_000;
-/** Fire weather stations' snow sensors read 0 or 600 cm where others nearby read 100 (checked Dec 25, 2026): not used. */
-const UNSURE = /^bc-fire/;
 const KEPT = 6;
 
 let hour: { asked: number; time: Promise<Date> } | null = null;
@@ -40,7 +39,7 @@ async function stationsAt(bbox: Box, at: Date): Promise<SnowStation[]> {
   const more = STATION_KM / 111, wide = more / Math.cos((((bbox[1] + bbox[3]) / 2) * Math.PI) / 180);
   const rows = await stationRows([bbox[0] - wide, bbox[1] - more, bbox[2] + wide, bbox[3] + more]);
   return rows.flatMap(({ station: s, observations }) => {
-    if (s.elevation === null || UNSURE.test(s.id)) return [];
+    if (s.elevation === null || UNSURE_SNOW.test(s.id)) return [];
     const cm = observations.filter((o) => o.snowDepth !== null && o.snowDepth >= 0 && Math.abs(o.time.getTime() - at.getTime()) <= NEAR_MS).map((o) => o.snowDepth!).sort((a, b) => a - b);
     return cm.length ? [{ lat: s.lat, lon: s.lon, elevation: s.elevation, cm: cm[Math.floor(cm.length / 2)]! }] : [];
   });

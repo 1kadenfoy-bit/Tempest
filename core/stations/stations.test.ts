@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cellsFor, distanceKm, hourly, inBox, isStale, markerKind, markerLabel, newest, NOT_AT_SEA, spread, timeline, type StationObservation } from './stations';
+import { cellsFor, distanceKm, hourly, inBox, isStale, markerLabel, newest, NOT_AT_SEA, readingFor, spread, timeline, type StationLatest, type StationObservation } from './stations';
 import { formatAgo, setUnitSystem } from '../units/format';
 
 const obs = (time: string, o: Partial<StationObservation> = {}): StationObservation => ({
@@ -11,18 +11,10 @@ afterEach(() => setUnitSystem('metric'));
 describe('station marker labels', () => {
   const o = obs('2026-11-17T13:00:00Z', { airTemp: -0.9, windSpeed: 9.4, windDir: 79, gust: 13.3, precip1h: 0.4 });
 
-  it('matches the condition layer', () => {
-    expect(markerKind('temperature')).toBe('temp');
-    expect(markerKind('wind')).toBe('wind');
-    expect(markerKind('precipitation')).toBe('precip');
-    expect(markerKind('avalanche')).toBeNull();
-    expect(markerLabel(o, 'radar')).toBeNull();
-  });
-
   it('temperature: air temperature, whole degrees with a real minus', () => {
-    expect(markerLabel(o, 'temperature')).toEqual({ text: '−1°', arrow: null, spoken: 'air −1°' });
+    expect(markerLabel(o, 'air')).toEqual({ text: '−1°', arrow: null, spoken: 'air −1°' });
     setUnitSystem('imperial');
-    expect(markerLabel(o, 'temperature')!.text).toBe('30°');
+    expect(markerLabel(o, 'air')!.text).toBe('30°');
   });
 
   it('wind: speed, and an arrow pointing where the wind goes', () => {
@@ -34,16 +26,49 @@ describe('station marker labels', () => {
   });
 
   it('precipitation: the past hour, in the unit setting', () => {
-    expect(markerLabel(o, 'precipitation')!.text).toBe('0.4 mm');
+    expect(markerLabel(o, 'precip')!.text).toBe('0.4 mm');
     setUnitSystem('imperial');
-    expect(markerLabel(o, 'precipitation')!.text).toBe('0.02 in');
+    expect(markerLabel(o, 'precip')!.text).toBe('0.02 in');
   });
 
   it('nothing when the station did not measure it', () => {
     const bare = obs('2026-11-17T13:00:00Z', { airTemp: 4 });
     expect(markerLabel(bare, 'wind')).toBeNull();
-    expect(markerLabel(bare, 'precipitation')).toBeNull();
-    expect(markerLabel(null, 'temperature')).toBeNull();
+    expect(markerLabel(bare, 'precip')).toBeNull();
+    expect(markerLabel(null, 'air')).toBeNull();
+  });
+});
+
+// Kaden, Dec 26 2026: "on precip layer. Every weather station that has precip is visible on the map. Same for tides or wind".
+describe('which stations a layer shows', () => {
+  const at = (latest: StationObservation | null, ...before: StationObservation[]): StationLatest => ({
+    station: { id: 's:1', name: 'S', provider: 'P', sourceId: 's', lat: 50, lon: -123, elevation: 900, attribution: '', link: '' },
+    latest, observations: latest ? [...before, latest] : before,
+  });
+  const bare = obs('2026-12-26T18:00:00Z', { airTemp: -3 });
+
+  it('only those that measure what it shows; dry and calm are readings too', () => {
+    expect(readingFor(at(bare), 'air')).toBe(bare);
+    expect(readingFor(at(bare), 'precip')).toBeNull();
+    expect(readingFor(at(bare), 'wind')).toBeNull();
+    expect(readingFor(at(bare), 'snow')).toBeNull();
+    const calm = obs('2026-12-26T18:00:00Z', { windSpeed: 0, precip1h: 0, snowDepth: 0 });
+    for (const r of ['wind', 'precip', 'snow'] as const) expect(readingFor(at(calm), r)).toBe(calm);
+    expect(markerLabel(calm, 'snow')!.spoken).toBe('0 cm of snow on the ground');
+  });
+
+  it('every station on the map alone, none where stations measure nothing of the layer', () => {
+    expect(readingFor(at(bare), 'any')).toBe(bare);
+    expect(markerLabel(bare, 'any')).toBeNull();
+    expect(readingFor(at(bare), null)).toBeNull();
+    expect(readingFor(at(null), 'any')).toBeNull();
+  });
+
+  it('a value sent with some reports only comes from the last report that had it, not from long before', () => {
+    const rain = obs('2026-12-26T17:00:00Z', { precip1h: 1.2 }), old = obs('2026-12-26T12:00:00Z', { precip1h: 5, snowDepth: 80 });
+    expect(readingFor(at(bare, old, rain), 'precip')).toBe(rain);
+    expect(readingFor(at(bare, old), 'precip')).toBeNull();
+    expect(readingFor(at(bare, old), 'snow')).toBe(old);
   });
 });
 

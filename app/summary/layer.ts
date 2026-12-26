@@ -163,6 +163,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     pinNeeds: [],
     saveNeeds: [],
     combines: true,
+    stationReading: 'any',
     ownData: true,
     chartLabel: 'The sky, temperature, freezing level, rain and snow, wind and avalanche danger on one time line.',
     legend: (doc) => doc.createElement('div'),
