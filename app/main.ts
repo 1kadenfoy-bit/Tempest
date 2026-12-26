@@ -82,6 +82,8 @@ import { setupSnow } from './snow/snow';
 import { snowWeather } from './snow/around';
 import { groundNear } from './map/elevation';
 import { snow } from '../layers/snow';
+import { waves } from '../layers/waves';
+import { setupWaves, tick } from './waves-mock';
 import { setupClouds } from './clouds/clouds';
 import { clouds } from '../layers/clouds';
 import { isSide } from '../core/clouds/slice';
@@ -147,7 +149,7 @@ await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
 // Routes is the Find and Trips pages; Map is the ground alone, without weather.
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
-const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, snow, radar, clouds, avalanche, airQuality, sun];
+const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, waves, snow, radar, clouds, avalanche, airQuality, sun];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names: one of the Layers window's, as the app opens on the map. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard) ?? precipitation;
@@ -295,6 +297,7 @@ function renderReadout() {
   S.sun.setCursor(S.cursor.time ?? null);
   S.clouds.setCursor(S.cursor.time ?? null);
   if (S.active === snow) S.snow.setCursor(S.cursor.time ?? null);
+  if (S.active === waves) tick();
   const i = seriesIndex();
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
   // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
@@ -707,6 +710,7 @@ function dressMap(): void {
   features.onChange((id) => { if (id === 'clouds') { syncCloudsThumb(); void updateFills(); } if (id === 'wind') syncStreaks(); });
   onForecastWind((w) => effects.setForecastWind(w));
   S.mapReady = true;
+  void setupWaves();
   void loadRadarFrames();
   drawSavedOutlines();
   // The weather that came before the map could draw it.

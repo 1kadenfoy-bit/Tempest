@@ -2,6 +2,7 @@
 // card data. One renderer for every layer, so cards look alike and keep the
 // fixed order. The two shared visuals (elevation over time; value against
 // elevation) are drawn on canvas here.
+import { renderWaveCard } from '../waves-mock';
 import { renderCloudHeights, renderCloudList, renderCloudSide } from './cards-clouds';
 import type { BandsInfo, Card } from '../../layers/contract';
 import { formatAxisTime, formatElevation } from '../../core/units/format';
@@ -182,6 +183,7 @@ function drawValueElevation(c: Extract<Card, { kind: 'value-elevation' }>, bands
 }
 
 export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): HTMLElement {
+  const own = renderWaveCard(c as never); if (own) return own;
   switch (c.kind) {
     case 'headline': {
       const card = el('div', 'card card-headline');

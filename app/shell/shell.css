@@ -1040,3 +1040,6 @@ body[data-layer='clouds'] .chart-status { display: none; }
 .cloud-cover, .cloud-thick { text-align: right; }
 .cloud-high, .cloud-thick { display: block; font: var(--type-caption); line-height: 18px; color: var(--ink-3); }
 .cloud-empty { font: var(--type-caption); color: var(--ink-3); padding: 10px 0; border-top: 1px solid var(--stroke); }
+
+.wave-facts{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-top:8px}.wave-facts span{display:block}.wave-facts .cloud-name{font-size:14px;line-height:18px}.wave-key{display:flex;align-items:center;gap:6px;font:var(--type-caption);color:var(--ink-2)}.wave-key i{display:inline-block}.wave-key i+i,.wave-key i:nth-of-type(2){margin-left:10px}
+.wave-buoy{display:none;flex-direction:column;align-items:center;pointer-events:none}body[data-buoys] .wave-buoy{display:flex}.wave-buoy b{font:700 14px/24px var(--font-number);min-width:34px;padding:0 6px;text-align:center;border-radius:12px;border:2px solid #fff;box-shadow:var(--shadow-small)}.wave-buoy span{font:600 11px/14px var(--font-body);color:#0E1B24;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
