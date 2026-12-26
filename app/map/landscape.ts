@@ -8,11 +8,13 @@
 //
 // Drawn in 3D only, like the snow: one more picture over the whole screen is
 // too much for a machine without a graphics chip.
-import type { Map as MapLibreMap, RasterTileSource } from 'maplibre-gl';
+import type { Map as MapLibreMap, RasterTileSource, StyleSpecification } from 'maplibre-gl';
 import { S } from '../state';
 import { latOf, lonOf } from '../../core/geo/mercator';
 import { treelineAt, type Season } from '../../core/landscape/regions';
 import type { TreeTile } from '../../core/trees/trees';
+import { CANADA } from '../../core/sources/areas';
+import { areaContains } from '../../core/sources/area';
 import { savedOnlyActive } from '../data/connection';
 import { tileHeights, type Heights } from './elevation';
 import { CROP_SLOT, groundPalette, SLOTS, woodsPalette } from './landscape-colours';
@@ -91,6 +93,10 @@ const WOODS_ZOOM: readonly [number, number] = [12.8, 14.5];
 /** Pictures of the treetops waiting to be asked for: they are made along with the ground's. */
 const MOST_WAITING = 12;
 const SETTLE_MS = 300, AGAIN_MS = 30_000;
+/** Pieces this many zooms further out than the map are at the horizon: what they lack is not seen. */
+const NEAR_PIECES = 2;
+/** Pieces remembered as not covering their ground. */
+const MOST_OPEN = 200;
 
 class GroundCover {
   private map: MapLibreMap | null = null;
@@ -103,6 +109,10 @@ class GroundCover {
   /** When a piece last could not be made: asked for again a while later, not at once. */
   private missed = 0;
 
+  /** Pieces the picture leaves some ground of uncovered, or that could not be made: their zoom and box. */
+  private readonly open = new Map<string, { z: number; box: [number, number, number, number] }>();
+  private reviewing = 0;
+
   attach(map: MapLibreMap): void {
     if (!threeDHere()) return;
     this.map = map;
@@ -111,8 +121,10 @@ class GroundCover {
       if (!m) throw new Error(`not a landscape piece: ${req.url}`);
       try {
         const a = await this.piece(m[2]!, m[1]!, Number(m[3]), Number(m[4]), Number(m[5]));
+        this.covers(Number(m[3]), Number(m[4]), Number(m[5]), !a.gaps);
         return { data: await createImageBitmap(new ImageData((m[1] === 'woods' ? a.woods : a.ground) as Uint8ClampedArray<ArrayBuffer>, TILE_PX, TILE_PX)) };
       } catch (err) {
+        this.covers(Number(m[3]), Number(m[4]), Number(m[5]), false);
         // Told as an absent piece: the map keeps its own ground there.
         if (!this.missed) { this.missed = Date.now(); window.setTimeout(() => this.later(), AGAIN_MS + SETTLE_MS); }
         throw Object.assign(err instanceof Error ? err : new Error(String(err)), { status: 404 });
@@ -120,8 +132,9 @@ class GroundCover {
     });
     S.cursor.subscribe(() => this.later());
     onSeason(() => this.draw());
-    map.on('moveend', () => this.later());
+    map.on('moveend', () => { this.later(); this.showUnder(); });
     this.draw();
+    this.showUnder();
   }
 
   /** The ground and the treetops of a piece are made in one go: the first of the two asked for leaves the other's here. */
@@ -141,7 +154,52 @@ class GroundCover {
     this.timer ||= window.setTimeout(() => { this.timer = 0; this.draw(); }, SETTLE_MS);
   }
 
-  setShown(on: boolean): void { this.wanted = on; this.draw(); }
+  /** `on`: the landscapes are wanted. `flat`: the map's own ground is (not the satellite picture). */
+  setShown(map: MapLibreMap, on: boolean, flat: boolean): void {
+    this.wanted = on;
+    this.flat = flat;
+    this.showUnder(map);
+    this.draw();
+  }
+  private flat = true;
+
+  /** The base map's style as the app opens: the finer flat ground is left out where the landscapes are about to cover it. */
+  startStyle(style: StyleSpecification, at: [number, number]): StyleSpecification {
+    if (!threeDHere() || !navigator.onLine || savedOnlyActive() || !areaContains(CANADA, ...at)) return style;
+    const under: readonly string[] = L.underLand;
+    return { ...style, layers: style.layers.map((l) => (under.includes(l.id) ? { ...l, layout: { ...l.layout, visibility: 'none' } } as typeof l : l)) };
+  }
+
+  /** A piece came, or did not: whether it hides all the ground under it. */
+  private covers(z: number, x: number, y: number, whole: boolean): void {
+    const key = `${z}/${x}/${y}`, n = 2 ** z;
+    if (whole ? !this.open.delete(key) : this.open.has(key)) return;
+    if (!whole) {
+      this.open.set(key, { z, box: [lonOf(x / n), latOf((y + 1) / n), lonOf((x + 1) / n), latOf(y / n)] });
+      if (this.open.size > MOST_OPEN) this.open.delete(this.open.keys().next().value!);
+    }
+    this.reviewing ||= window.setTimeout(() => { this.reviewing = 0; this.showUnder(); }, SETTLE_MS);
+  }
+
+  /** Whether the landscapes' ground hides everything under it in this view, or will once its pieces are in. */
+  private hidesGround(map: MapLibreMap): boolean {
+    if (!this.map || !this.wanted || !navigator.onLine || savedOnlyActive()) return false;
+    const c = map.getCenter().wrap(), b = map.getBounds(), near = Math.min(MAX_ZOOM, Math.floor(map.getZoom())) - NEAR_PIECES;
+    if (!areaContains(CANADA, c.lng, c.lat)) return false;
+    const [w, s, e, n] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    return ![...this.open.values()].some(({ z, box }) => z >= near && box[0] < e && box[2] > w && box[1] < n && box[3] > s);
+  }
+
+  /**
+   * The finer parts of the flat ground are drawn only where the picture leaves them in sight. Under it they were a dozen
+   * layers and two sources loaded, cut and painted for every piece of the map, and never seen (Kaden, Dec 26 2026).
+   * The flat colours stay: they are what shows until the picture is in.
+   */
+  private showUnder(map: MapLibreMap | null = this.map): void {
+    if (!map) return;
+    const to = this.flat && !this.hidesGround(map) ? 'visible' : 'none';
+    for (const id of L.underLand) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', to);
+  }
 
   /** Draws the ground as it stands: after a change of the season, the theme or the switch. */
   draw(): void {

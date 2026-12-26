@@ -84,6 +84,17 @@ self.addEventListener('message', (event) => {
   })());
 });
 
+// How long the app waits for the network before it opens from its own copy: on
+// a weak signal an answer can take many seconds, and the copy is here. With a
+// good signal the newest page and indexes still come first.
+const PATIENCE_MS = 1000;
+/** The network's answer; the kept one (when there is one) if it fails or takes longer than that. */
+async function soonest(network, kept) {
+  const answer = network.catch(() => null);
+  const first = await Promise.race([answer, new Promise((r) => setTimeout(() => r(null), PATIENCE_MS))]);
+  return first ?? (await kept()) ?? (await answer) ?? Response.error();
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
@@ -114,34 +125,27 @@ self.addEventListener('fetch', (event) => {
   if (req.headers.has('range') || url.pathname.endsWith('.pmtiles')) return;
 
   // Pages: the network first (an update shows at once), this version's own
-  // page without signal. A page fetched here is not kept: it can belong to a
+  // page without signal or on a weak one. A page fetched here is not kept: it can belong to a
   // newer version whose files this copy does not have (the new worker keeps
   // it, with them).
   if (req.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        return await fetch(req);
-      } catch {
-        const cache = await caches.open(CACHE);
-        return (await cache.match(req.url, { ignoreSearch: true })) ?? (await cache.match(new URL('./', self.registration.scope).href)) ?? Response.error();
-      }
-    })());
+    event.respondWith(soonest(fetch(req), async () => {
+      const cache = await caches.open(CACHE);
+      return (await cache.match(req.url, { ignoreSearch: true })) ?? (await cache.match(new URL('./', self.registration.scope).href));
+    }));
     return;
   }
 
   // The manifest, the base map index and the other indexes (not hashed,
-  // refreshed by hand): newest first, the kept copy without signal.
+  // refreshed by hand): newest first, the kept copy without signal or on a weak one.
   if (url.pathname.endsWith('.webmanifest') || INDEXES.some((f) => url.pathname.endsWith(`/${f}`))) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      try {
-        const res = await fetch(req);
-        if (res.ok) cache.put(req.url, res.clone());
-        return res;
-      } catch {
-        return (await cache.match(req.url, { ignoreSearch: true, ignoreVary: true })) ?? Response.error();
-      }
-    })());
+    const newest = fetch(req).then(async (res) => {
+      if (res.ok) await (await caches.open(CACHE)).put(req.url, res.clone());
+      return res;
+    });
+    // Late, it is still kept, for the next time.
+    event.waitUntil(newest.catch(() => undefined));
+    event.respondWith(soonest(newest, async () => (await caches.open(CACHE)).match(req.url, { ignoreSearch: true, ignoreVary: true })));
     return;
   }
 

@@ -52,7 +52,7 @@ import { setupPeaks } from './map/peaks';
 import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, lookAt, openView, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
 import { addRadarLayer, radar, showRadarFrame, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { weatherAt } from './weather/at-place';
-import { addFreezingLineLayers, onDrawnWeather, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
+import { addFreezingLineLayers, drawHeldStep, onDrawnWeather, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
 import { el } from './shell/dom';
 import { hydrateIcons, icons } from './shell/icons';
@@ -346,6 +346,7 @@ S.cursor.subscribe(() => {
   // so nothing else is worked out between the frames of a movie.
   if (S.mapReady && S.active.frames) showRadarFrame();
   scheduleFills(S.active.frames ? 900 : 60);
+  drawHeldStep();
   scheduleDetails();
   scheduleRadarPin();
 });
@@ -642,7 +643,30 @@ function recolourForTheme() {
 // The map's stacking order, bottom to top: the base map's ground and water,
 // the weather fills, the hillshade and contours, the lines (freezing or snow
 // line, saved areas), the labels. Every area adds to it here.
-S.map.on('load', () => {
+// They go on as soon as the plain ground is in, so the map is not blank while the rest arrives, and no later than
+// MAP_PATIENCE_MS after the map can take them: a slow connection does not hold up the weather.
+const MAP_PATIENCE_MS = 1200;
+S.map.once('style.load', () => {
+  const map = S.map;
+  // The place, the runs and the forecast need no ground: asked for at once.
+  fitPadding();
+  // Auto by area (task 6): the models for the screen, then their runs; chosen again each time the map comes to rest.
+  map.on('moveend', () => viewSettled());
+  openView();
+  viewSettled();
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    clearTimeout(patience);
+    map.off('sourcedata', groundIn);
+    dressMap();
+  };
+  const groundIn = () => { if (map.isSourceLoaded('protomaps')) start(); };
+  const patience = setTimeout(start, MAP_PATIENCE_MS);
+  map.on('sourcedata', groundIn);
+});
+function dressMap(): void {
   const map = S.map;
   const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
   addTerrain(map, firstLabel, mapTheme());
@@ -685,17 +709,14 @@ S.map.on('load', () => {
   S.mapReady = true;
   void loadRadarFrames();
   drawSavedOutlines();
-  fitPadding();
-  openView();
-  // Auto by area (task 6): the models for the screen, then their runs; chosen again each time the map comes to rest.
-  viewSettled();
-  map.on('moveend', () => viewSettled());
+  // The weather that came before the map could draw it.
+  void updateFills();
   // The time or the place looked at moved past sunrise or sunset: the map turns light or dark with it.
   const lookAgain = () => { if (mapThemeChanged()) recolourMapLook(); };
   map.on('moveend', lookAgain);
   S.cursor.subscribe(lookAgain);
   lookAgain();
-});
+}
 window.addEventListener('resize', fitPadding);
 S.map.on('idle', () => { document.body.dataset.idle = 'true'; });
 // The wind streaks keep the map redrawing, so its 'idle' never comes while they animate. The map has

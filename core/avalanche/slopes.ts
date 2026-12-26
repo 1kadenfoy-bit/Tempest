@@ -52,6 +52,12 @@ export function bandHeightsSource(b: Pick<Bulletin, 'bandHeights'> | null | unde
  * neighbours' heights; flat ground takes all directions together.
  */
 export function treelinePicture(g: TreelineGrid, heights: Float32Array, merc: readonly [number, number, number, number], width: number, height: number): Float32Array {
+  const rows = treelineRows(g, heights, merc, width, height);
+  for (;;) { const r = rows.next(); if (r.done) return r.value; }
+}
+
+/** The same, stopping after every row, so a page can draw in between. */
+export function* treelineRows(g: TreelineGrid, heights: Float32Array, merc: readonly [number, number, number, number], width: number, height: number): Generator<void, Float32Array> {
   const out = new Float32Array(width * height * 2).fill(NaN);
   const [x0, y0, x1, y1] = merc;
   // Metres per pixel east-west at the equator; north-south is the same in Mercator, both shrink by cos(lat).
@@ -70,6 +76,7 @@ export function treelinePicture(g: TreelineGrid, heights: Float32Array, merc: re
       const h = treelineWith(g, lat, lon, aspectWeights(facing));
       if (h) { out[(j * width + i) * 2] = h.treeline; out[(j * width + i) * 2 + 1] = h.alpine; }
     }
+    yield;
   }
   return out;
 }

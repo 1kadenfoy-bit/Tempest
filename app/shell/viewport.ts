@@ -29,4 +29,6 @@ export function setupViewport(doc: Document): void {
   const block = (e: Event) => e.preventDefault();
   doc.addEventListener('gesturestart', block);
   doc.addEventListener('gesturechange', block);
+  // Safari shows a button pressed (shell.css, button:active) only where the page listens for touches. Passive, so no scroll waits for it.
+  doc.addEventListener('touchstart', () => undefined, { passive: true });
 }
