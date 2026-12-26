@@ -39,7 +39,7 @@
 //   hourly reports is about 25 kB.
 
 import type { Box, Station, StationLatest, StationObservation } from '../../core/stations/stations';
-import { newest } from '../../core/stations/stations';
+import { newest, NOT_AT_SEA } from '../../core/stations/stations';
 import { CANADA } from '../../core/sources/areas';
 
 export const source = {
@@ -136,7 +136,7 @@ function observation(p: Props): StationObservation | null {
     precip1h: first(p, 'pcpn_amt_pst1hr', 'rnfl_amt_pst1hr'),
     snowDepth: first(p, 'snw_dpth', 'avg_snw_dpth_pst5mts'),
     humidity: first(p, 'rel_hum', 'avg_rel_hum_pst1hr'),
-    visibility: first(p, 'vis', 'avg_vis_pst10mts'),
+    visibility: first(p, 'vis', 'avg_vis_pst10mts'), ...NOT_AT_SEA,
   };
 }
 

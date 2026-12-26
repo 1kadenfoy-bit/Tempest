@@ -17,7 +17,7 @@
 // - Public domain (US government work); some values are provisional.
 
 import type { Station, StationObservation } from '../../core/stations/stations';
-import { timeline } from '../../core/stations/stations';
+import { NOT_AT_SEA, timeline } from '../../core/stations/stations';
 import { US } from '../../core/sources/areas';
 import type { UsRow } from '../station-relay/relay';
 
@@ -82,7 +82,7 @@ export function parseData(json: unknown, offsets: ReadonlyMap<string, number>): 
       for (const v of d.values ?? []) {
         const t = Date.parse(`${String(v.date).replace(' ', 'T')}:00Z`) - offset * 3_600_000;
         if (Number.isNaN(t) || typeof v.value !== 'number') continue;
-        const o = byTime.get(t) ?? { time: new Date(t), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, humidity: null, visibility: null };
+        const o = byTime.get(t) ?? { time: new Date(t), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, humidity: null, visibility: null, ...NOT_AT_SEA };
         o[field] = convert(v.value);
         byTime.set(t, o);
       }

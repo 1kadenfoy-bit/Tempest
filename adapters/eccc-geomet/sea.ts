@@ -1,6 +1,6 @@
 // Adapter: ECCC's forecasts of the sea, through GeoMet: how high it stands
 // everywhere (GDSPS, tide and weather together, 15 km, 10 days) and how the
-// water runs in the Salish Sea (CIOPS, 500 m, 2 days).
+// water runs round Canada (CIOPS and CAPS, 500 m to 3 km, 2 days).
 //
 // Checked Dec 26, 2026 from the build machine:
 // - GDSPS_15km_SeaSfcHeight (tide and weather) and GDSPS_15km_StormSurge (the
@@ -11,6 +11,13 @@
 // - CIOPS-SalishSea_500m_SeaWaterVelocityX_0.5m and …Y_0.5m, metres a second
 //   towards the east and north at half a metre deep, hourly to 48 h, four runs
 //   a day, 47 to 51° N and 126.2 to 121.1° W. Called experimental by ECCC.
+// - CIOPS-West_2km_… (140 to 122° W, 44.3 to 60° N) and CIOPS-East_2km_… (77 to
+//   37° W, 34.9 to 54.5° N) the same way. CAPS-Ocean_3km_… (the Arctic, Hudson
+//   Bay and both oceans north of 44° N, experimental, two runs a day) keeps its
+//   parts along its own turned grid, not east and north: its files name the
+//   grid's north pole at 0° N, 83.875° E, and turned by it they agree in
+//   direction with CIOPS East and West within 2° on average (before: 42° to
+//   52° off).
 // - WCS answers a GeoTIFF of 32-bit floats (geotiff.ts), CORS *; exactly 0
 //   where there is no sea. One hour a request; GetFeatureInfo likewise takes
 //   one layer and one hour.
@@ -19,7 +26,8 @@ import { WORLD, type Area } from '../../core/sources/area';
 import { readGeoTiff } from './geotiff';
 
 const BASE = 'https://geo.weather.gc.ca/geomet';
-const SALISH_SEA: Area = { name: 'The Salish Sea', rings: [[[-126.2, 47], [-121.11, 47], [-121.11, 50.99], [-126.2, 50.99], [-126.2, 47]]] };
+const box = (w: number, s: number, e: number, n: number): Area['rings'][number] => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+const CANADAS_SEAS: Area = { name: 'The seas round Canada', rings: [box(-140, 44.3, -121.11, 60), box(-77, 34.9, -37.1, 54.4), box(-180, 44, 180, 89.9)] };
 const COMMON = { baseUrl: BASE, licence: 'Open Government Licence – Canada', offline: false } as const;
 
 export const levelSource = {
@@ -39,21 +47,35 @@ export const levelSource = {
 export const currentSource = {
   ...COMMON,
   id: 'eccc-ciops',
-  name: 'ECCC Salish Sea currents (CIOPS)',
-  provides: 'How fast and which way the water runs, from Puget Sound to Campbell River',
-  attribution: 'Contains information from Environment and Climate Change Canada (Coastal Ice Ocean Prediction System, Salish Sea)',
+  name: 'ECCC currents (CIOPS and CAPS)',
+  provides: 'How fast and which way the water runs in the Pacific, the Arctic and the Atlantic round Canada',
+  attribution: 'Contains information from Environment and Climate Change Canada (Coastal Ice Ocean Prediction System; Canadian Arctic Prediction System)',
   link: 'https://eccc-msc.github.io/open-data/msc-data/nwp_ciops/readme_ciops_en/',
   kind: 'sea-model',
   variables: ['surface current'],
-  area: SALISH_SEA,
+  area: CANADAS_SEAS,
   time: { kind: 'forecast', reachHours: 48, stepMinutes: 60, perDay: 4 },
   gridKm: 0.5,
 } as const;
 
 export const LEVEL = 'GDSPS_15km_SeaSfcHeight', SURGE = 'GDSPS_15km_StormSurge';
 export const EASTWARD = 'CIOPS-SalishSea_500m_SeaWaterVelocityX_0.5m', NORTHWARD = 'CIOPS-SalishSea_500m_SeaWaterVelocityY_0.5m';
-/** The box the currents cover: west, south, east, north. */
-export const CURRENT_BOX: [number, number, number, number] = [-126.2, 47, -121.11, 50.99];
+/** A forecast of the currents: its two layers, the box it covers, its squares (degrees), and where its grid's north pole lies if its parts follow the grid. */
+export interface CurrentModel {
+  id: 'salish' | 'west' | 'east' | 'arctic';
+  name: string; short: string; km: number;
+  x: string; y: string;
+  box: readonly [number, number, number, number];
+  step: readonly [number, number];
+  pole?: { lat: number; lon: number };
+}
+/** The finest first. */
+export const CURRENT_MODELS: readonly CurrentModel[] = [
+  { id: 'salish', name: 'ECCC CIOPS Salish Sea', short: 'CIOPS', km: 0.5, x: EASTWARD, y: NORTHWARD, box: [-126.2, 47, -121.11, 50.99], step: [0.0069, 0.0045] },
+  { id: 'west', name: 'ECCC CIOPS West', short: 'CIOPS', km: 2, x: 'CIOPS-West_2km_SeaWaterVelocityX_0.5m', y: 'CIOPS-West_2km_SeaWaterVelocityY_0.5m', box: [-140, 44.3, -122.02, 59.98], step: [0.03, 0.02] },
+  { id: 'east', name: 'ECCC CIOPS East', short: 'CIOPS', km: 2, x: 'CIOPS-East_2km_SeaWaterVelocityX_0.5m', y: 'CIOPS-East_2km_SeaWaterVelocityY_0.5m', box: [-77, 34.88, -37.03, 54.46], step: [0.03, 0.02] },
+  { id: 'arctic', name: 'ECCC CAPS', short: 'CAPS', km: 3, x: 'CAPS-Ocean_3km_SeaWaterVelocityX_0.5m', y: 'CAPS-Ocean_3km_SeaWaterVelocityY_0.5m', box: [-180, 44, 180, 89.9], step: [0.05, 0.027], pole: { lat: 0, lon: 83.875 } },
+];
 
 type Box = readonly [number, number, number, number];
 export interface SeaRun { run: Date; from: Date; to: Date }

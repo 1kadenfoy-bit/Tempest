@@ -1,7 +1,6 @@
 // The forecasts of the sea, as the Tides layer asks for them: the runs, the
-// grids over the map one hour at a time, the weather's part at a station, and
-// the current at a place. Online only, a few requests at a time.
-import { CURRENT_BOX, EASTWARD, fetchSeaGrid, fetchSeaPoint, fetchSeaRun, LEVEL, NORTHWARD, SURGE, type SeaGrid, type SeaRun } from '../../adapters/eccc-geomet/sea';
+// grids over the map one hour at a time, and the weather's part at a station. Online only, a few requests at a time.
+import { fetchSeaGrid, fetchSeaPoint, fetchSeaRun, LEVEL, SURGE, type SeaGrid, type SeaRun } from '../../adapters/eccc-geomet/sea';
 import type { GridRequest } from '../../core/geo/grid-request';
 import { spread } from '../../core/tide/map';
 import { evenly, type Series } from '../../core/tide/series';
@@ -14,8 +13,6 @@ const points = new Kept<Series>(12 * H, 12);
 
 export const levelRun = (): Promise<SeaRun | null> => runs.ask(LEVEL, () => fetchSeaRun(LEVEL));
 export const heldLevelRun = (): SeaRun | null => runs.held(LEVEL);
-export const currentRun = (): Promise<SeaRun | null> => runs.ask(EASTWARD, () => fetchSeaRun(EASTWARD));
-export const heldCurrentRun = (): SeaRun | null => runs.held(EASTWARD);
 /** Why the last ask for a run or a grid failed, or null. */
 export const seaFailure = (): string | null => runs.failure ?? grids.failure;
 
@@ -86,59 +83,4 @@ export function surgeAt(r: SeaRun, lat: number, lon: number, soon?: (s: Series) 
     if (got.length < hours.length / 2) throw failed ?? new Error('no weather part at this station');
     return series(48 * H);
   });
-}
-
-type Box = readonly [number, number, number, number];
-export interface Currents { bbox: [number, number, number, number]; nx: number; ny: number; east: Float32Array; north: Float32Array }
-/** The part of a box the currents cover, on a steady lattice so small moves reuse it; null outside. */
-export function currentBox([w, s, e, n]: Box): [number, number, number, number] | null {
-  const snap = e - w > 2 ? 1 : 0.5, out: [number, number, number, number] = [
-    Math.max(CURRENT_BOX[0], Math.floor(w / snap) * snap), Math.max(CURRENT_BOX[1], Math.floor(s / snap) * snap),
-    Math.min(CURRENT_BOX[2], Math.ceil(e / snap) * snap), Math.min(CURRENT_BOX[3], Math.ceil(n / snap) * snap)];
-  return out[0] < out[2] - 0.05 && out[1] < out[3] - 0.05 ? out : null;
-}
-/** Squares of currents across a box, at most: the forecast's own are 500 m. */
-const MOST_SQUARES = 260;
-/** The same for the whole area's currents, which stand in while a view's own are on their way. */
-const WHOLE_SQUARES = 130;
-const WHOLE: [number, number, number, number] = [CURRENT_BOX[0], CURRENT_BOX[1], CURRENT_BOX[2], CURRENT_BOX[3]];
-const currentKey = (r: SeaRun, layer: string, b: Box, t: Date, most = MOST_SQUARES) => `${layer}|${r.run.getTime()}|${b.join(',')}|${most}|${t.getTime()}`;
-const joined = (u: SeaGrid | null, v: SeaGrid | null): Currents | null => (u && v && u.nx === v.nx && u.ny === v.ny ? { bbox: u.bbox, nx: u.nx, ny: u.ny, east: u.values, north: v.values } : null);
-
-export async function currentsAt(r: SeaRun, b: [number, number, number, number], t: Date, most = MOST_SQUARES): Promise<Currents | null> {
-  const nx = Math.min(most, Math.round((b[2] - b[0]) / 0.0069)), ny = Math.min(most, Math.round((b[3] - b[1]) / 0.0045));
-  const [u, v] = await Promise.all([EASTWARD, NORTHWARD].map((l) => grids.ask(currentKey(r, l, b, t, most), async () => {
-    const got = await fetchSeaGrid(l, b, nx, ny, t);
-    // A square or two into the shore: the forecast's coast is cut in 500 m steps, the map's is not.
-    return { ...got, ...spread(got, 2), bbox: got.bbox };
-  })));
-  return joined(u!, v!);
-}
-export const heldCurrents = (r: SeaRun, b: Box, t: Date, most = MOST_SQUARES): Currents | null => joined(grids.held(currentKey(r, EASTWARD, b, t, most)), grids.held(currentKey(r, NORTHWARD, b, t, most)));
-export const wholeCurrentsAt = (r: SeaRun, t: Date): Promise<Currents | null> => currentsAt(r, WHOLE, t, WHOLE_SQUARES);
-export const heldWholeCurrents = (r: SeaRun, t: Date): Currents | null => heldCurrents(r, WHOLE, t, WHOLE_SQUARES);
-
-export interface Flow { east: Series; north: Series }
-/**
- * The current at a place, hour by hour through the run (m/s, towards the east
- * and north); empty series where the forecast has none. The hours round now
- * come first, and are handed to `soon` while the rest is on its way.
- */
-export async function flowAt(r: SeaRun, lat: number, lon: number, soon?: (f: Flow) => void): Promise<Flow | null> {
-  const count = Math.round((r.to.getTime() - r.from.getTime()) / H) + 1, hours = Array.from({ length: count }, (_, k) => new Date(r.from.getTime() + k * H));
-  const key = `current at the pin|${r.run.getTime()}|${lat.toFixed(4)},${lon.toFixed(4)}`;
-  const now = Date.now(), near = (t: Date) => t.getTime() > now - 4 * H && t.getTime() < now + 13 * H;
-  const first: Partial<Flow> = {};
-  const series = (part: 'east' | 'north', layer: string) => points.ask(`${key}|${layer}`, async () => {
-    const values = new Array<number>(count).fill(NaN), of = (v: number[]): Series => ({ from: r.from.getTime(), step: H, values: v });
-    if (!Number.isFinite(await fetchSeaPoint(layer, lat, lon, hours[0]!))) return of([]);
-    const read = (list: Date[]) => fewAtATime(list, AT_ONCE, async (t) => { values[Math.round((t.getTime() - r.from.getTime()) / H)] = await fetchSeaPoint(layer, lat, lon, t).catch(() => NaN); });
-    await read(hours.filter(near));
-    first[part] = of([...values]);
-    if (first.east && first.north) soon?.({ east: first.east, north: first.north });
-    await read(hours.filter((t) => !near(t)));
-    return of(values);
-  });
-  const [east, north] = await Promise.all([series('east', EASTWARD), series('north', NORTHWARD)]);
-  return east && north ? { east, north } : null;
 }

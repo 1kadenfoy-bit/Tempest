@@ -34,6 +34,14 @@ export const STATION_METHOD: MethodPage = {
       ],
     },
     {
+      title: 'Waves, at a buoy',
+      equations: [R`H = \overline{H_{\text{highest third}}}`],
+      terms: [
+        { symbol: 'H', meaning: 'The wave height a buoy reports: the average of the highest third of the waves. Single waves can be nearly twice as high' },
+      ],
+      note: 'Each bar is the highest height reported in its 3 hours. “Between waves” is the time between the waves that carry the most energy.',
+    },
+    {
       title: 'Distance from the pin',
       equations: [R`d = 2r \arcsin \sqrt{\sin^{2}\tfrac{\Delta\varphi}{2} + \cos\varphi_{1}\cos\varphi_{2}\sin^{2}\tfrac{\Delta\lambda}{2}}`],
       terms: [

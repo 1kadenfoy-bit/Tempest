@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { NOT_AT_SEA } from '../../core/stations/stations';
 import { FIELDS, fetchLatest, latestUrl, networkId, parseLatest, parseSeries, seriesUrl, titleCase } from './swob';
 
 // Saved real answers from api.weather.gc.ca, Nov 17, 2026 (about 14:03 UTC).
@@ -37,6 +38,8 @@ describe('ECCC surface weather stations (swob-realtime)', () => {
     // Kaden, Dec 21 2026 ("add humidity, visibility"): a reading carries both.
     expect(observations[0]).toEqual({
       time: new Date('2026-11-15T14:00:00Z'), airTemp: 5, windSpeed: 4.8, windDir: 92, gust: 19.5, precip1h: 3.8, snowDepth: 3, humidity: null, visibility: null,
+      // Kaden, Dec 26 2026 (buoys): a reading also has what only a buoy measures, null on land.
+      ...NOT_AT_SEA,
     });
     const cayley = parseSeries(fixture('series-mount-cayley-2026-11-17.json'));
     expect(cayley.station).toMatchObject({ name: 'Mount Cayley', elevation: 1592, provider: 'BC-FOR' });

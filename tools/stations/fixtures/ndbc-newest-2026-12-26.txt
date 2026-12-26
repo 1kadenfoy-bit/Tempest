@@ -1,0 +1,8 @@
+#STN       LAT      LON  YYYY MM DD hh mm WDIR WSPD   GST WVHT  DPD APD MWD   PRES  PTDY  ATMP  WTMP  DEWP  VIS   TIDE
+#text      deg      deg   yr mo day hr mn degT  m/s   m/s   m   sec sec degT   hPa   hPa  degC  degC  degC  nmi     ft
+14049   -12.000   65.000 2026 12 26 19 00  MM    MM    MM   MM  MM   MM  MM     MM    MM    MM  29.6    MM   MM     MM
+44025    40.258  -73.175 2026 12 26 18 40  MM    MM    MM  1.6  11  4.7 135     MM    MM    MM  10.9    MM   MM     MM
+46146    49.340 -123.730 2026 12 26 20 00 100  12.0  15.0  1.7   5   MM  MM  999.8  +1.5   8.6   8.1    MM   MM     MM
+46207    50.870 -129.920 2026 12 26 20 00 140  25.0  32.0 13.1  14   MM  MM  970.0  -5.3   8.7   9.5    MM   MM     MM
+CWCI     47.334  -85.833 2026 12 26 19 00 290  16.5  19.6   MM  MM   MM  MM 1011.7    MM   1.8    MM  -0.2   MM     MM
+FRDW1    48.545 -123.012 2026 12 26 19 36 160   5.1   8.8   MM  MM   MM  MM 1002.6    MM   8.5    MM    MM   MM     MM
