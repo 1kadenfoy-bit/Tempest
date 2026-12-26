@@ -12,6 +12,7 @@ import { renderDangerTable, renderHeightBars, renderHeightTime, renderSky, rende
 import { renderAlongRoute } from './cards-route';
 import { renderPicture } from './cards-picture';
 import { renderMonth, renderRows, renderTurns } from './cards-tide';
+import { renderMeasuredForecast, renderRapids, renderShares, renderYear } from './cards-rivers';
 import { renderIssued, renderLink, renderProblem } from './cards-avalanche';
 
 const H = 3_600_000;
@@ -305,6 +306,14 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
       return renderTurns(c);
     case 'month':
       return renderMonth(c);
+    case 'rapids':
+      return renderRapids(c);
+    case 'measured-forecast':
+      return renderMeasuredForecast(c);
+    case 'year':
+      return renderYear(c);
+    case 'shares':
+      return renderShares(c);
     case 'avy-problem':
       return renderProblem(c);
     case 'issued':

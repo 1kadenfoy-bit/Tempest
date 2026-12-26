@@ -213,10 +213,12 @@ function openMapOptions(origin: HTMLElement): void {
     caption: '',
     body: mapPanelBody({
       hillshade: S.prefs.hillshade, contours: S.prefs.contours, buildings3d: threeDHere() && buildingsOk() ? S.prefs.buildings3d : undefined,
-      stations: S.prefs.stations, cameras: S.prefs.cameras, stationsOffline: !navigator.onLine || savedOnlyActive(),
+      stations: S.prefs.stations, gauges: S.prefs.gauges, cameras: S.prefs.cameras, stationsOffline: !navigator.onLine || savedOnlyActive(),
     }, (s) => {
       if (s.stations !== S.prefs.stations) S.stations.setEnabled(s.stations);
       S.prefs.stations = s.stations;
+      if (s.gauges !== S.prefs.gauges) S.rivers.setGauges(s.gauges);
+      S.prefs.gauges = s.gauges;
       if (s.cameras !== S.prefs.cameras) S.cameras.setEnabled(s.cameras);
       S.prefs.cameras = s.cameras;
       S.prefs.hillshade = s.hillshade;

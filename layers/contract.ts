@@ -559,6 +559,43 @@ export type Card =
       lines: number[];
       caption: string;
     }
+  | {
+      /**
+       * The rapids at the pin (Rivers, Kaden, Dec 26 2026: "It should say the
+       * what the rapids are!"): their class at this flow on a scale, the days
+       * ahead, then each rapid with its own class. Without a run on record,
+       * only the rapids nearby.
+       */
+      kind: 'rapids'; title: string; meta?: string | undefined;
+      now?: { text: string; note: string } | undefined;
+      /** `at` and `to` (a day on) are places along the scale, 0 to 1; `marks` stand between its steps. */
+      scale?: { steps: string[]; marks: string[]; at: number; to: number | null } | undefined;
+      days?: { label: string; text: string; note: string }[] | undefined;
+      list: { badge: string | null; name: string; note: string }[];
+      note: string;
+    }
+  | {
+      /** A value measured, then forecast with its likely range, on the card's time line (Rivers). */
+      kind: 'measured-forecast'; title: string; meta?: string | undefined;
+      start: Date; end: Date; cursor: Date; now: Date;
+      points: { at: Date; value: number; lo: number; hi: number }[];
+      /** The value's words at a height of the scale. */
+      format(v: number): string;
+      color: string;
+    }
+  | {
+      /** A box a month from a low to a high day with its middle day, and today's value (Rivers). */
+      kind: 'year'; title: string; meta?: string | undefined;
+      months: ({ lo: number; mid: number; hi: number; color: string } | null)[];
+      at: { month: number; value: number; text: string } | null;
+      note: string;
+    }
+  | {
+      /** What an estimate is made of, each part with its share. */
+      kind: 'shares'; title: string; meta?: string | undefined;
+      rows: { name: string; note: string; share: string; color: string }[];
+      note?: string | undefined;
+    }
   | { kind: 'link'; text: string; href: string; note?: string | undefined }
   | { kind: 'status'; icon: 'snowflake' | 'info' | 'shift' | 'calm'; text: string; note?: string | undefined }
   | { kind: 'expandable'; title: string; caption: string; header: string[]; rows: string[][] }
