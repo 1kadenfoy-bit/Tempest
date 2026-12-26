@@ -16,7 +16,7 @@
 // - CC BY 4.0, credit "GeoSphere Austria".
 
 import type { Station, StationObservation } from '../../core/stations/stations';
-import { hourly } from '../../core/stations/stations';
+import { hourly, NOT_AT_SEA } from '../../core/stations/stations';
 import { AUSTRIA } from '../../core/sources/areas';
 
 export const source = {
@@ -77,7 +77,7 @@ export function parseReadings(json: unknown): Map<string, StationObservation[]> 
       return [{
         time, airTemp: at('TL', i), windSpeed: kmh(at('FF', i)), windDir: at('DD', i), gust: kmh(at('FFX', i)),
         precip1h: whole ? six.reduce((a, v) => a + v, 0) : null, snowDepth: at('SCHNEE', i),
-        humidity: at('RF', i), visibility: null,
+        humidity: at('RF', i), visibility: null, ...NOT_AT_SEA,
       }];
     }));
   }

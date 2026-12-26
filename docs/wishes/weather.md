@@ -74,6 +74,7 @@ the old wording moves to "Changed".
 34. (Dec 26) **The tide's colours stay on the water while the map zooms** (Kaden, of the live app: "Every time you own the color goes blank", read as "zoom"). They may be coarser for a moment, never gone.
 35. (Dec 26) **Flow and tide cover at least the whole ocean round Canada**, on the map and at the pin (Kaden: "It should cover the whole ocean around Canada at a min. So should tide").
 36. (Dec 26) **A pin on land has no tide and no flow** (Kaden: "I can click the land and still get a ride reading. That doesn't make sense", read as "tide"). It says "On land".
+37. (Dec 26) **Buoys and weather stations in the water are weather stations like the others** (Kaden: "Bouyus and weather stations in the water should be added like weather stations"): the same marker and window, with their waves and the water's temperature as well.
 
 ## Changed
 

@@ -33,6 +33,7 @@
 // the measurements come as a bare list, hourly. No rate limit is published.
 
 import type { Station, StationObservation } from '../../core/stations/stations';
+import { NOT_AT_SEA } from '../../core/stations/stations';
 import { CANADA } from '../../core/sources/areas';
 
 export const source = {
@@ -106,7 +107,7 @@ export function parseMeasurements(json: unknown): StationObservation[] {
       precip1h: num(m.hourlyPrecip),
       snowDepth: num(m.snowHeight),
       humidity: num(m.relativeHumidity),
-      visibility: null,
+      visibility: null, ...NOT_AT_SEA,
     });
   }
   return out;
