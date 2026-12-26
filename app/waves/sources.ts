@@ -41,7 +41,7 @@ function pieces([w, s, e, n]: BBox): BBox[] {
   const a = wrapLon(w), b = a + (e - w);
   return b <= 180 ? [[a, s, b, n]] : [[a, s, 180, n], [-180, s, b - 360, n]];
 }
-const overlap = (a: BBox, b: BBox): BBox | null => { const o: BBox = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return o[2] - o[0] > 0.05 && o[3] - o[1] > 0.05 ? o : null; };
+const overlap = (a: BBox, b: BBox): BBox | null => { const o: BBox = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return o[2] - o[0] > 0 && o[3] - o[1] > 0 ? o : null; };
 
 export type Source = 'coastal' | 'files' | 'global';
 /** One grid to ask for. */

@@ -48,6 +48,8 @@ const LAKES_FROM = 7.3;
 const SQUARES = 200;
 /** Steps read ahead once the map rests, so that Play follows at once. */
 const READ_AHEAD = 8;
+/** The smallest side of the picture's box, before its margins (degrees). */
+const LEAST_BOX = 0.2;
 const SETTLE_MS = 250, SHAPE_MS = 80, MOVING_MS = 250, PIN_AGAIN_MS = 60_000;
 /** The pin's own waves are the ones drawn in 3D this near to it (km). */
 const PIN_NEAR_KM = 12;
@@ -106,7 +108,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   /** The box of the picture for a view: wider than the screen, on a steady lattice so that small moves reuse it. */
   function boxOf([w, s, e, n]: BBox): BBox {
     if (map.getZoom() < WHOLE_TO || e - w >= 200) return src.WHOLE;
-    const size = Math.max(e - w, n - s), snap = 2 ** Math.round(Math.log2(size / 3));
+    // Close in, the squares round the view: the models' own are kilometres wide.
+    const size = Math.max(e - w, n - s, LEAST_BOX), snap = 2 ** Math.round(Math.log2(size / 3));
     return [Math.floor((w - size * 0.25) / snap) * snap, Math.max(-80, Math.floor((s - size * 0.25) / snap) * snap), Math.ceil((e + size * 0.25) / snap) * snap, Math.min(84, Math.ceil((n + size * 0.25) / snap) * snap)];
   }
   /** The grids a box needs at a step, finest first. */
@@ -144,7 +147,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     const runs = opts.windRuns(...middle(box)), open = openings && openings.key.startsWith(box.join(',')) ? openings : null;
     const grids = open ? back(t).map((h) => src.heldWind(runs, box, zoom, h)) : [], hourly = Array.from({ length: HOURS_BACK }, (_, k) => grids[Math.round(k / 3)] ?? null);
     const windy = open && grids[0] ? { openings: open.got, winds: (lon: number, lat: number) => hourly.map((g) => src.windOf(g, lon, lat)) } : null;
-    if (!models.length && !windy) { if (!picture) { fill.setFields([]); document.body.dataset.wavesMap = 'none'; } return; }
+    if (!models.length && !windy) { if (!picture) { fill.setFields([]); document.body.dataset.wavesMap = 'none'; } stand(); return; }
     const key = `${box.join(',')}|${t}|${part()}|${asked.map((a, i) => (src.heldGrid(a) ? i : '-')).join('')}|${world ? 'w' : ''}|${open?.key}|${grids.filter(Boolean).length}`;
     if (picture?.key !== key) {
       picture = { key, got: compose(box, nx, ny, models, windy) };
@@ -305,8 +308,10 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active) return; shapeSoon(); loadPinSafely(); if (cursor) load(cursor, true).catch(console.error); });
 
   return {
-    /** The colours under the shading of the ground, the crests over it and under the labels. */
-    addLayers(under?: string, labels?: string) { map.addLayer(fill, under); map.addLayer(crests, labels); map.addLayer(close.layer, labels); },
+    /** The colours, under the shading of the ground. */
+    addLayers(under?: string) { map.addLayer(fill, under); },
+    /** The crests and the 3D sea, under the labels: over everything painted on the ground, or the ground is painted in one more texture. */
+    addWaves(labels?: string) { map.addLayer(crests, labels); map.addLayer(close.layer, labels); },
     update,
     setCursor(t: Date | null) { cursor = t; setWaveState({ cursor: t, shown: part() }); },
     pinMoved() { if (active) loadPinSafely(); },

@@ -21,20 +21,28 @@ const LEAST_POINTS = 22;
 /** How far the wash and the surf reach from the shore (m); less close in. */
 const WASH = 26, SURF = 150, FULL_REACH = 3000;
 
+/** After a failure the shore is asked for again (ms). */
+const RETRY_MS = 5000;
+
 /** What the forecast has at the middle of the map: height, the waves it is made of, and the wind (km/h). */
 export interface SeaHere { h: number; trains: readonly DrawnTrain[]; wind: number }
 
 export function setupClose(map: MapLibreMap, still: boolean) {
   const layer = new SeaLayer(still);
-  let made: { x: number; y: number; zoom: number; half: number } | null = null, seq = 0;
+  interface Made { x: number; y: number; zoom: number; half: number }
+  let made: Made | null = null, making: Made | null = null, seq = 0;
+  /** Whether the 3D sea is called for now. */
+  let wanted = false;
   const share = () => Math.min(1, Math.max(0, (map.getZoom() - CLOSE_FROM) / (CLOSE_TO - CLOSE_FROM)));
 
   /** The shore round the middle, unless the one held still reaches. */
   async function shore(): Promise<void> {
     const c = map.getCenter(), zoom = map.getZoom(), x = mercX(c.lng), y = mercY(c.lat);
-    if (made && Math.abs(made.zoom - zoom) < 0.4 && Math.hypot(made.x - x, made.y - y) < made.half * 0.2) return;
+    // One on its way for the same view is left to finish.
+    if ([making ?? made].some((m) => m && Math.abs(m.zoom - zoom) < 0.4 && Math.hypot(m.x - x, m.y - y) < m.half * 0.2)) return;
     const mine = ++seq, reach = REACH * metresPerPoint(zoom, c.lat), metre = metresPerUnitAt(c.lat), half = (reach * WIDER) / metre;
-    const got = await waterShape([lonOf(x - half), latOf(y + half), lonOf(x + half), latOf(y - half)], zoom, SIZE, openWaters);
+    making = { x, y, zoom, half };
+    const got = await waterShape([lonOf(x - half), latOf(y + half), lonOf(x + half), latOf(y - half)], zoom, SIZE, openWaters).finally(() => { if (mine === seq) making = null; });
     if (mine !== seq) return;
     made = { x, y, zoom, half };
     // The ground's heights still coming: the level is looked at again once they are in.
@@ -61,7 +69,12 @@ export function setupClose(map: MapLibreMap, still: boolean) {
     layer.setShore({ x, y, half, size: n, data, level: levels[levels.length >> 1] ?? (at && map.getTerrain() ? map.queryTerrainElevation([lonOf(x + (at[0] / n - 0.5) * 2 * half), latOf(y + (at[1] / tall - 0.5) * 2 * half)]) ?? 0 : 0) });
   }
 
-  const again = () => { shore().catch((err) => console.warn('the shore is unavailable', err)); };
+  let retry = 0;
+  const again = () => {
+    clearTimeout(retry);
+    // A piece of the map did not come: tried again in a while, as nothing else may ask.
+    shore().catch((err) => { console.warn('the shore is unavailable', err); retry = window.setTimeout(() => { if (wanted) again(); }, RETRY_MS); });
+  };
 
   return {
     layer,
@@ -71,6 +84,7 @@ export function setupClose(map: MapLibreMap, still: boolean) {
     update(sea: SeaHere | null): void {
       const k = sea ? share() : 0;
       layer.setShow(k);
+      wanted = k > 0;
       if (!sea || !k) return;
       const sun = mapSun.light(), up = sun && sun.altitude > 0 ? sun : { azimuth: 312, altitude: 53 }, a = (up.azimuth * Math.PI) / 180, h = (Math.max(18, up.altitude) * Math.PI) / 180;
       layer.setSea(drawnSea(sea.trains, LEAST_POINTS * metresPerPoint(Math.round(map.getZoom()), map.getCenter().lat)), {
@@ -80,6 +94,6 @@ export function setupClose(map: MapLibreMap, still: boolean) {
       again();
     },
     /** The layer was left: the shore is made again the next time. */
-    forget(): void { made = null; ++seq; },
+    forget(): void { made = making = null; ++seq; },
   };
 }

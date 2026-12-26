@@ -95,6 +95,8 @@ test('crests move from a distance, and close in the sea is drawn in 3D', async (
   expect((await waves(page)).sea, 'no 3D sea from a distance').toBe(false);
   await toMap(page, [-126.1, 48.95], 14.5, 60);
   await expect.poll(async () => { const w = await waves(page); return w.sea && w.seaMoving > 2; }, { timeout: 60_000 }).toBe(true);
+  // The coastal forecast's own numbers, not the coarse ones that stand in on the way.
+  await expect(page.locator('body')).toHaveAttribute('data-waves-map', 'forecast', { timeout: 60_000 });
   await page.screenshot({ path: 'test-results/waves-close.png' });
   await toMap(page, [-126.1, 48.95], 9);
   await expect.poll(async () => (await waves(page)).sea).toBe(false);

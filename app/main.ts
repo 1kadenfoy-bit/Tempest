@@ -720,7 +720,7 @@ function dressMap(): void {
   S.sun.addLayers(underShading);
   S.snow.addLayers(underShading);
   S.tide.addLayers(underShading);
-  S.waves.addLayers(underShading, firstLabel);
+  S.waves.addLayers(underShading);
   // Ski resorts (Map panel): the snow under the weather, the runs and lifts over it.
   ski.addLayers(precipLayer.id, firstLabel);
   // The picked route: its line under the labels, its numbered points on top (Routes layer).
@@ -731,6 +731,7 @@ function dressMap(): void {
   applyThreeD();
   addRadarLayer(map, firstLabel);
   S.snow.cornices.addLayer(firstLabel);
+  S.waves.addWaves(firstLabel);
   setupTrees3d(map, firstLabel);
   // The forecast's clouds, under the labels; then the 3D wind streaks (the Wind layer holds them on), from Effects.
   S.clouds.addLayers(firstLabel);
