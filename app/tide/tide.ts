@@ -23,7 +23,7 @@ import { setupMarks } from './marks';
 import { fewAtATime } from './kept';
 import { loadRivers, riverFailure, type Rivers } from './rivers';
 import * as sea from './sea';
-import { waterShape } from './water-shape';
+import { waterShapes } from './water-shape';
 
 export interface TideOptions {
   settings(): Record<string, string | boolean>;
@@ -52,8 +52,10 @@ const SETTLE_MS = 250;
 const WAIT_MS = 6_000;
 /** The pin's part is asked for again after this long; what is still fresh comes from memory. */
 const PIN_AGAIN_MS = 60_000;
-/** Margin of the water's shape round the screen, as a share of it. */
-const MARGIN = 0.12;
+/** The water's shape follows a map at rest this soon. */
+const SHAPE_MS = 80;
+/** At most this often are the colours drawn anew while the map moves. */
+const MOVING_MS = 250;
 /** What a streak shows for each knot, as km/h of wind: water is slow, and must still be seen to move. */
 const STREAK_KMH = 28;
 const KNOT = 1.943844;
@@ -149,29 +151,43 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     };
   }
 
+  /** The box the colours on the map cover; a map that moves out of it gets new ones on the way, not only once it rests. */
+  let drawn: BBox | null = null, drawnAt = 0;
+  function drawMoving() {
+    const [w, s, e, n] = flat(), now = performance.now();
+    if (now - drawnAt < MOVING_MS || (drawn && w >= drawn[0] && s >= drawn[1] && e <= drawn[2] && n <= drawn[3])) return;
+    draw();
+    drawnAt = performance.now();
+  }
+
   function draw() {
     if (!active || !cursor || !all) return;
     const t = new Date(Math.round(cursor.getTime() / H) * H);
     if (shown() === 'flow') { drawFlow(t); return; }
     const run = online() ? sea.heldLevelRun() : null, far = map.getZoom() < STATIONS_FROM, about = tideState();
-    let forecast = 0;
-    const reqs = requests(), fields = reqs.map((req) => {
-      const got = sea.covers(run, t) ? sea.heldSea(run, req, t, far) : null;
-      if (got) forecast++;
-      if (far) return got ? tideDrawField({ ...got.sea, bbox: shifted(got.sea.bbox, req) }, 'height', req.key) : null;
-      const f = heightsAt(all!, planOf(req), t.getTime(), got?.sea ?? null, got?.surge ?? null, own(t.getTime(), about.surge));
+    const reqs = requests(), held = reqs.map((req) => (sea.covers(run, t) ? sea.heldSea(run, req, t, far) : null));
+    // A view whose own grid is still on its way takes the whole sea's, coarser: the colours stay while the map zooms.
+    const world = held.includes(null) && sea.covers(run, t) ? sea.heldWorld(run, t) : null;
+    const forecast = held.some((g) => g) || !!world;
+    if (far) fill.setFields((world ? reqs.map((req) => ({ req, g: world.sea, key: `the whole sea|${req.shift}` })) : reqs.flatMap((req, i) => (held[i] ? [{ req, g: held[i].sea, key: req.key }] : [])))
+      .map(({ req, g, key }) => tideDrawField({ ...g, bbox: shifted(g.bbox, req) }, 'height', key)));
+    else fill.setFields(reqs.map((req, i) => {
+      const got = held[i] ?? world, f = heightsAt(all!, planOf(req), t.getTime(), got?.sea ?? null, got?.surge ?? null, own(t.getTime(), about.surge));
       return tideDrawField({ ...f, bbox: shifted(req.bbox, req) }, 'height', req.key);
-    });
-    fill.setFields(fields.filter((f) => f !== null));
+    }));
+    drawn = [Math.min(...reqs.map((q) => q.bbox[0] + q.shift)), Math.min(...reqs.map((q) => q.bbox[1])), Math.max(...reqs.map((q) => q.bbox[2] + q.shift)), Math.max(...reqs.map((q) => q.bbox[3]))];
     document.body.dataset.tideMap = forecast ? 'forecast' : far ? 'none' : 'stations';
   }
   const shifted = (b: readonly [number, number, number, number], req: GridRequest): [number, number, number, number] => [b[0] + req.shift, b[1], b[2] + req.shift, b[3]];
 
   function drawFlow(t: Date) {
-    const run = online() ? sea.heldCurrentRun() : null, box = sea.currentBox(flat()), got = box && sea.covers(run, t) ? sea.heldCurrents(run, box, t) : null;
+    drawn = flat();
+    const run = online() ? sea.heldCurrentRun() : null, box = sea.currentBox(flat()), fine = box && sea.covers(run, t) ? sea.heldCurrents(run, box, t) : null;
+    // The whole area's currents, coarser, until this view's own are in.
+    const got = fine ?? (box && sea.covers(run, t) ? sea.heldWholeCurrents(run, t) : null);
     if (!got) { fill.setFields([]); opts.onFlow(null); document.body.dataset.tideMap = 'none'; return; }
     const values = got.east.map((u, k) => Math.hypot(u, got.north[k]!) * KNOT);
-    fill.setFields([tideDrawField({ ...got, values }, 'flow', box!.join(','))]);
+    fill.setFields([tideDrawField({ ...got, values }, 'flow', `${got.bbox.join(',')}|${got.nx}`)]);
     opts.onFlow(streaks(got));
     document.body.dataset.tideMap = 'forecast';
   }
@@ -193,6 +209,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
 
   /** The hour looked at first, then the hours after it, for as long as the map and the layer stay. */
   async function load(t0: Date) {
+    delete document.body.dataset.tideAhead;
     const mine = ++seq, t = new Date(Math.round(t0.getTime() / H) * H), here = () => mine === seq && active;
     if (!online()) { draw(); return; }
     if (shown() === 'height' && showsRivers(flat())) void rivers().then(() => { if (here()) draw(); });
@@ -205,21 +222,24 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     if (!here()) return;
     draw();
     opts.onData();
+    // What a zoomed map stands on until its own numbers come.
+    if (sea.covers(run, t)) await (flow ? sea.wholeCurrentsAt(run, t) : sea.worldAt(run, t));
+    if (!here()) return;
     await pinJob;
     await fewAtATime(Array.from({ length: READ_AHEAD }, (_, k) => new Date(t.getTime() + (k + 1) * H)), 2, read);
     if (here()) document.body.dataset.tideAhead = 'ready';
   }
 
   /** The water's shape and the stations' tags, for where the map is now. */
+  const water = waterShapes((shapes) => { if (active) fill.setShapes(shapes); });
   function shape() {
     if (!active) return;
-    const [w, s, e, n] = flat(), mx = (e - w) * MARGIN, my = (n - s) * MARGIN;
-    fill.setShape(waterShape(map, [w - mx, Math.max(-85, s - my), e + mx, Math.min(85, n + my)]));
+    void water.settled(flat(), map.getZoom());
     tagStations();
   }
-  function shapeSoon() { clearTimeout(shapeTimer); shapeTimer = window.setTimeout(shape, SETTLE_MS); }
+  function shapeSoon() { clearTimeout(shapeTimer); shapeTimer = window.setTimeout(shape, SHAPE_MS); }
+  map.on('move', () => { if (!active) return; water.moving(flat(), map.getZoom()); drawMoving(); });
   map.on('moveend', () => { if (active) shapeSoon(); });
-  map.on('sourcedata', (e) => { if (active && e.sourceId === 'protomaps' && e.tile) shapeSoon(); });
 
   const levelNow = (s: TideStation, t: number): number => {
     const run = sea.heldLevelRun(), hour = new Date(Math.round(t / H) * H);
@@ -246,11 +266,11 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; fill.setFields([]); fill.setShape(null); marks.clear(); opts.onFlow(null); }
+      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; fill.setFields([]); fill.setShapes(null); marks.clear(); opts.onFlow(null); }
       return;
     }
     setTideState({ cursor: t, shown: shown() });
-    if (!was) { fill.setStyle(tideRenderStyle(shown())); shapeSoon(); }
+    if (!was) { fill.setStyle(tideRenderStyle(shown())); water.now(); shapeSoon(); }
     if (!all) {
       if (!stationsFailed || !moving) void readStations().then(() => { if (!active) return; void loadPin(); draw(); if (cursor) load(cursor).catch(console.error); tagStations(); });
       return;
@@ -270,7 +290,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
   }
 
   // The signal came back, or went.
-  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active || !all) return; void loadPin(); if (cursor) load(cursor).catch(console.error); });
+  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active || !all) return; shapeSoon(); void loadPin(); if (cursor) load(cursor).catch(console.error); });
 
   return {
     addLayers(before?: string) { map.addLayer(fill, before); },

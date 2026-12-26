@@ -46,6 +46,10 @@ export function heldSea(r: SeaRun, req: GridRequest, t: Date, alone: boolean): S
   const sea = grids.held(levelKey(r, LEVEL, req, t)), surge = alone ? null : grids.held(levelKey(r, SURGE, req, t));
   return sea && (alone || surge) ? { sea, surge } : null;
 }
+/** The whole sea in 2° squares, about 60 kB a part: stands in while a new view's own grid is on its way. */
+const WORLD: GridRequest = { bbox: [-180, -80, 180, 84], nx: 180, ny: 82, key: 'the whole sea', shift: 0, spacing: 2 };
+export const worldAt = (r: SeaRun, t: Date): Promise<SeaHour | null> => seaAt(r, WORLD, t, false);
+export const heldWorld = (r: SeaRun, t: Date): SeaHour | null => heldSea(r, WORLD, t, false);
 
 /**
  * The weather's part at a place on the coast (m), through the run: from the
@@ -95,19 +99,24 @@ export function currentBox([w, s, e, n]: Box): [number, number, number, number] 
 }
 /** Squares of currents across a box, at most: the forecast's own are 500 m. */
 const MOST_SQUARES = 260;
-const currentKey = (r: SeaRun, layer: string, b: Box, t: Date) => `${layer}|${r.run.getTime()}|${b.join(',')}|${t.getTime()}`;
+/** The same for the whole area's currents, which stand in while a view's own are on their way. */
+const WHOLE_SQUARES = 130;
+const WHOLE: [number, number, number, number] = [CURRENT_BOX[0], CURRENT_BOX[1], CURRENT_BOX[2], CURRENT_BOX[3]];
+const currentKey = (r: SeaRun, layer: string, b: Box, t: Date, most = MOST_SQUARES) => `${layer}|${r.run.getTime()}|${b.join(',')}|${most}|${t.getTime()}`;
 const joined = (u: SeaGrid | null, v: SeaGrid | null): Currents | null => (u && v && u.nx === v.nx && u.ny === v.ny ? { bbox: u.bbox, nx: u.nx, ny: u.ny, east: u.values, north: v.values } : null);
 
-export async function currentsAt(r: SeaRun, b: [number, number, number, number], t: Date): Promise<Currents | null> {
-  const nx = Math.min(MOST_SQUARES, Math.round((b[2] - b[0]) / 0.0069)), ny = Math.min(MOST_SQUARES, Math.round((b[3] - b[1]) / 0.0045));
-  const [u, v] = await Promise.all([EASTWARD, NORTHWARD].map((l) => grids.ask(currentKey(r, l, b, t), async () => {
+export async function currentsAt(r: SeaRun, b: [number, number, number, number], t: Date, most = MOST_SQUARES): Promise<Currents | null> {
+  const nx = Math.min(most, Math.round((b[2] - b[0]) / 0.0069)), ny = Math.min(most, Math.round((b[3] - b[1]) / 0.0045));
+  const [u, v] = await Promise.all([EASTWARD, NORTHWARD].map((l) => grids.ask(currentKey(r, l, b, t, most), async () => {
     const got = await fetchSeaGrid(l, b, nx, ny, t);
     // A square or two into the shore: the forecast's coast is cut in 500 m steps, the map's is not.
     return { ...got, ...spread(got, 2), bbox: got.bbox };
   })));
   return joined(u!, v!);
 }
-export const heldCurrents = (r: SeaRun, b: Box, t: Date): Currents | null => joined(grids.held(currentKey(r, EASTWARD, b, t)), grids.held(currentKey(r, NORTHWARD, b, t)));
+export const heldCurrents = (r: SeaRun, b: Box, t: Date, most = MOST_SQUARES): Currents | null => joined(grids.held(currentKey(r, EASTWARD, b, t, most)), grids.held(currentKey(r, NORTHWARD, b, t, most)));
+export const wholeCurrentsAt = (r: SeaRun, t: Date): Promise<Currents | null> => currentsAt(r, WHOLE, t, WHOLE_SQUARES);
+export const heldWholeCurrents = (r: SeaRun, t: Date): Currents | null => heldCurrents(r, WHOLE, t, WHOLE_SQUARES);
 
 export interface Flow { east: Series; north: Series }
 /**

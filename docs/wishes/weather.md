@@ -71,6 +71,7 @@ the old wording moves to "Changed".
 31. (Dec 25) **Cornices show on the Snow layer in 3D, each with a warning label; a tap on the label opens its card**: "when in the snow layer the cornices show and then have a label on them as a warning. When you click the label it shows the" card. The 3D lip and its shade as in the mockup, a bit bigger. It says "likely", never a size or a safe line.
 32. (Dec 26) **The Tides layer shows how high the water stands and how it runs**, at the pin and on the map, past and ahead, and "bc has tidal lakes": Pitt Lake has its own tide, and other places whose tide depends on more than the open sea have theirs (the Fraser and the Pitt, Sechelt Inlet). Kaden, of the mockup: "The tide mockup looks great please implement".
 33. (Dec 26) **The tide is drawn as bars**, not as a smooth curve (Kaden, shown both: "Bar").
+34. (Dec 26) **The tide's colours stay on the water while the map zooms** (Kaden, of the live app: "Every time you own the color goes blank", read as "zoom"). They may be coarser for a moment, never gone.
 
 ## Changed
 
