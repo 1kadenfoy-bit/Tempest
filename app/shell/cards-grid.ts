@@ -128,7 +128,8 @@ const MOST_ON_A_LINE = 4;
 export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>, start: Date, end: Date): HTMLElement {
   const card = el('div', 'card card-grid');
   card.append(head(c.title, c.meta ?? 'tap a cell for its value'));
-  const LEFT = 64;
+  // Room for the names of the rows: beaches are longer than heights.
+  const LEFT = c.names?.some((n) => n.length > 9) ? 78 : 64;
   const rows = c.heights.length;
   const cols = c.times.length;
   const HEIGHT = Math.max(150, Math.min(220, rows * 16));

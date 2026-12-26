@@ -10,6 +10,7 @@ import { ageText, runAgeHours } from '../../core/time/run-age';
 import { crestsOver } from '../../core/waves/crests';
 import { compose, greatLakes, measure, modelShare, read, type Filled, type Lakes, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
 import { HOURS_BACK } from '../../core/waves/growth';
+import { swellHeight } from '../../core/waves/sea';
 import { setWaveState, waveState } from '../../core/waves/state';
 import { wavesDrawField, wavesRenderStyle } from '../../layers/waves';
 import { WaveCrestsLayer } from '../../render/effects/wave-crests-layer';
@@ -18,6 +19,7 @@ import { savedOnlyActive } from '../data/connection';
 import { onScreen } from '../map/on-screen';
 import { fewAtATime } from '../tide/kept';
 import { openWaters, waterShapes } from '../tide/water-shape';
+import { setupClose, type SeaHere } from './close';
 import { lakesRound } from './lakes';
 import { loadPin } from './pin';
 import * as src from './sources';
@@ -41,12 +43,14 @@ const FINE_FROM = 5;
 /** Below this the whole earth's squares are fine enough. */
 const WHOLE_TO = 3.2;
 /** Lakes and inlets are worked out from this zoom. */
-const LAKES_FROM = 6.5;
+const LAKES_FROM = 7.3;
 /** Squares along the longer side of the picture. */
 const SQUARES = 200;
 /** Steps read ahead once the map rests, so that Play follows at once. */
 const READ_AHEAD = 8;
 const SETTLE_MS = 250, SHAPE_MS = 80, MOVING_MS = 250, PIN_AGAIN_MS = 60_000;
+/** The pin's own waves are the ones drawn in 3D this near to it (km). */
+const PIN_NEAR_KM = 12;
 /** Older than this a run is behind. */
 const STALE = 15 * H, STALE_GLOBAL = 36 * H;
 /** Work on the open water stops after this long to let the map draw (ms). */
@@ -57,8 +61,8 @@ const breathe = () => new Promise<void>((r) => { setTimeout(r, 0); });
 export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   const part = (): Part => (opts.settings().shown === 'swell' ? 'swell' : 'all');
   const fill = new TypedRateLayer('waves-grid', wavesRenderStyle());
-  const crests = new WaveCrestsLayer(matchMedia('(prefers-reduced-motion: reduce)').matches);
-  (window as unknown as { tempestWaves: WaveCrestsLayer }).tempestWaves = crests;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, crests = new WaveCrestsLayer(still), close = setupClose(map, still);
+  (window as unknown as { tempestWaves: unknown }).tempestWaves = { crests, sea: close.layer };
   setWaveState({ shown: part() });
   let active = false, cursor: Date | null = null;
   const online = () => navigator.onLine && !savedOnlyActive();
@@ -126,7 +130,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   /**
    * The wind that made a step's waves, read at the step itself and the three
    * before it: each stands for the hours round it. The hours between would cost
-   * three times the reading (Dec 26); the pin reads every one.
+   * three times the reading (Dec 26); the pin does the same.
    */
   const back = (t: number) => Array.from({ length: Math.round((HOURS_BACK - 1) / 3) + 1 }, (_, k) => t - k * STEP);
 
@@ -172,12 +176,32 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     }
     return false;
   }
+  let here3d: SeaHere | null = null;
+  /** The 3D sea and the crests seen from a distance give way to each other as the map comes closer. */
+  function lean() { crests.setShow(here3d ? 1 - close.share() : 1); close.update(active ? here3d : null); }
+  /** The sea at the middle of the map: the pin's own waves when it stands near, else the map's. */
+  function seaHere(): SeaHere | null {
+    const c = map.getCenter(), t = cursor ? stepOf(cursor) : 0, st = waveState(), p = opts.pin(), swell = part() === 'swell';
+    const runs = opts.windRuns(...middle(boxOf(flat()))), w = src.windOf(src.heldWind(runs, boxOf(flat()), map.getZoom(), t), c.lng, c.lat) ?? st.winds.get(t), wind = w ? Math.hypot(w.u, w.v) : 0;
+    const near = p && Math.hypot(p.lat - c.lat, (p.lon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) * 111.2 < PIN_NEAR_KM ? st.hours.find((h) => h.time === t) : undefined;
+    if (near) { const trains = near.trains.filter((x) => !swell || x.kind !== 'wind'); if (trains.length) return { h: swell ? swellHeight(near) : near.h, trains, wind }; }
+    // The nearest water to the middle: the middle itself may lie on the shore.
+    const e = map.getBounds(), dx = (e.getEast() - e.getWest()) / 16, dy = (e.getNorth() - e.getSouth()) / 16;
+    for (let r = 0; r <= 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i += Math.abs(j) === r ? 1 : Math.max(1, 2 * r)) {
+      const s = wavesAt(c.lng + i * dx, c.lat + j * dy);
+      if (s && s.h > 0) return { h: s.h, trains: [{ h: s.h, t: s.t, from: (Math.atan2(-s.e, -s.n) * 180) / Math.PI }], wind };
+    }
+    return null;
+  }
   /** The crests over the view, on the water as the map has it. */
   function stand() {
+    if (close.share() === 1 && (here3d = seaHere())) { lean(); drawnAt = performance.now(); return; }
     const [w, s, e, n] = flat(), raised = !!map.getTerrain();
     const list = crestsOver([mercX(w), mercY(Math.min(84, n)), mercX(e), mercY(Math.max(-80, s))], map.getZoom(), (x, y) => (isWater(x, y) ? wavesAt(lonOf(x), latOf(y)) : null));
     crests.set(list, (c) => (raised ? map.queryTerrainElevation([lonOf(c.x), latOf(c.y)]) ?? 0 : 0));
     crests.setVisible(active && list.length > 0);
+    here3d = close.share() > 0 ? seaHere() : null;
+    lean();
     drawnAt = performance.now();
   }
 
@@ -236,6 +260,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     opts.onData();
     await Promise.all([world, loadLakes(box, t, here)]);
     if (!here()) return;
+    // Close in, the wind draws the white caps.
+    if (close.share() > 0) { await src.windGrid(opts.windRuns(...middle(box)), box, map.getZoom(), t); if (!here()) return; stand(); }
     document.body.dataset.wavesReady = String(t);
     const last = steps().at(-1)!.getTime(), ahead = Array.from({ length: READ_AHEAD }, (_, k) => t + (k + 1) * STEP).filter((h) => h <= last), runs = opts.windRuns(...middle(box)), zoom = map.getZoom();
     await fewAtATime(ahead, 2, async (h) => { await read1(h); if (openings && here()) await src.windGrid(runs, box, zoom, h); });
@@ -249,6 +275,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   map.on('move', () => {
     if (!active) return;
     water.moving(flat(), map.getZoom());
+    if (here3d || close.share() > 0) lean();
     if (performance.now() - drawnAt > MOVING_MS) draw();
   });
   map.on('moveend', () => { if (active) { draw(); shapeSoon(); } });
@@ -259,7 +286,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); }
+      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
       return;
     }
     setWaveState({ cursor: t, shown: part() });
@@ -281,7 +308,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
 
   return {
     /** The colours under the shading of the ground, the crests over it and under the labels. */
-    addLayers(under?: string, labels?: string) { map.addLayer(fill, under); map.addLayer(crests, labels); },
+    addLayers(under?: string, labels?: string) { map.addLayer(fill, under); map.addLayer(crests, labels); map.addLayer(close.layer, labels); },
     update,
     setCursor(t: Date | null) { cursor = t; setWaveState({ cursor: t, shown: part() }); },
     pinMoved() { if (active) loadPinSafely(); },

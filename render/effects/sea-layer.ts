@@ -1,0 +1,275 @@
+// The sea in 3D close in (the Waves layer), as a MapLibre custom layer
+// (Kaden, Dec 26 2026: "once we zoom in up close you should make 3d waves like
+// you did with cornices"). A sheet of water round the middle of the map, laid
+// on the water's own level, lifted by the forecast's waves. The waves stand on
+// the ground, not on the screen: moving the map moves over them. The movement
+// is worked out on the graphics chip; hidden, no frame is asked for.
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
+import { metresPerPoint, mercX, mercY } from '../../core/geo/mercator';
+import { PARTS, type DrawnSea } from '../../core/waves/drawn';
+import { isGlobe, metresPerUnitAt } from '../globe';
+import { linkProgram, type Uniforms } from '../webgl';
+
+/** Points along a side of the sheet: closest together in the middle. */
+const SIDE = 260;
+/** How far the sheet reaches, in points of the screen at its middle. */
+export const REACH = 1100;
+/** Time between frames (ms). */
+const FRAME_MS = 30;
+/** The ground the waves are counted from is moved when the map is this far from it (m), to keep the numbers exact. */
+const FAR = 20_000;
+
+const VERT = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 a_p;       // east and south of the middle, and the gap to the next point (shares of the reach)
+uniform mat4 u_matrix;                  // from metres round the middle
+uniform vec4 u_w[${PARTS}];             // turns a metre (2), height, turns a second
+uniform float u_start[${PARTS}];
+uniform float u_time, u_larger, u_reach;
+uniform vec3 u_shore_at;                // the shore's picture: its middle from ours (m), and half its side
+uniform sampler2D u_shore;
+out vec2 v_p;
+out float v_fade;
+out vec3 v_at;
+void main() {
+  vec2 p = a_p.xy * u_reach;
+  float gap = a_p.z * u_reach, z = 0.0, sum = 0.0;
+  vec2 off = vec2(0.0), at = (p - u_shore_at.xy) / u_shore_at.z;
+  float deep = smoothstep(0.0, 0.5, (textureLod(u_shore, at * 0.5 + 0.5, 0.0).b - 0.5) * 2.0);
+  for (int i = 0; i < ${PARTS}; i++) {
+    vec4 w = u_w[i];
+    // A wave too short for the sheet's points is left to the light.
+    float a = w.z * u_larger * smoothstep(2.5, 5.0, 6.2832 / length(w.xy) / gap), f = dot(w.xy, p) - w.w * u_time + u_start[i];
+    z += a * cos(f);
+    off -= normalize(w.xy) * a * sin(f) * 0.8;
+    sum += a;
+  }
+  float lift = mix(0.12, 1.0, deep);
+  v_p = p;
+  v_at = vec3(p + off * lift, (z + sum * 0.5) * lift + 0.6);
+  v_fade = (1.0 - smoothstep(0.72, 0.97, length(a_p.xy))) * (1.0 - smoothstep(0.92, 0.99, max(abs(at.x), abs(at.y))));
+  gl_Position = u_matrix * vec4(v_at, 1.0);
+}`;
+
+const FRAG = `#version 300 es
+precision highp float;
+in vec2 v_p;
+in float v_fade;
+in vec3 v_at;
+out vec4 outColor;
+uniform vec4 u_w[${PARTS}];
+uniform float u_start[${PARTS}];
+uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough;
+uniform vec3 u_shore_at, u_colour, u_light, u_eye;
+uniform vec4 u_night;
+uniform vec2 u_way, u_from;             // the way the waves go; the middle from the ground the waves are counted from (m)
+uniform sampler2D u_shore;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  vec4 s = texture(u_shore, (v_p - u_shore_at.xy) / u_shore_at.z * 0.5 + 0.5);
+  float a = smoothstep(0.4, 0.6, s.r) * v_fade * u_show;
+  if (a < 0.004) discard;
+  float shore = clamp((s.b - 0.5) * 2.0, 0.0, 1.0), edge = clamp((s.g - 0.5) * 2.0, 0.0, 1.0), lift = mix(0.12, 1.0, smoothstep(0.0, 0.5, shore));
+  float px = max(length(dFdx(v_p)), length(dFdy(v_p))), z = 0.0, sum = 0.0;
+  vec2 g = vec2(0.0);
+  for (int i = 0; i < ${PARTS}; i++) {
+    vec4 w = u_w[i];
+    float ok = 1.0 - smoothstep(0.14, 0.36, length(w.xy) * px / 6.2832), f = dot(w.xy, v_p) - w.w * u_time + u_start[i];
+    g -= w.xy * w.z * u_larger * sin(f) * ok;
+    z += w.z * cos(f) * ok;
+    sum += w.z * w.z;
+  }
+  // Chop too small to lift the sheet only breaks up the light.
+  vec2 side = vec2(-u_way.y, u_way.x), on = vec2(dot(v_p + u_from, u_way), dot(v_p + u_from, side)) / u_stretch;
+  float chop = 0.02 + 0.04 * u_rough + 0.16 * u_wind;
+  for (int i = 0; i < 4; i++) {
+    float L = 22.0 / pow(2.1, float(i)), ok = 1.0 - smoothstep(0.1, 0.34, px / u_stretch / L);
+    if (ok <= 0.0) break;
+    vec2 y = mat2(0.96, 0.28, -0.28, 0.96) * (on * vec2(1.0, 0.45) - vec2(u_time * (1.5 + 0.1 * L), 0.0)) / L * 2.0 + float(i) * 17.3;
+    float n0 = noise(y);
+    g += (u_way * (noise(y + vec2(0.35, 0.0)) - n0) + side * 0.5 * (noise(y + vec2(0.0, 0.35)) - n0)) / 0.35 * chop * ok;
+  }
+  g *= lift;
+  vec3 n = normalize(vec3(-g, 1.0)), e = normalize(u_eye - v_at);
+  float up = clamp(0.5 + 0.5 * z / (1.75 * sqrt(sum * 0.5) + 1e-4), 0.0, 1.0), face = dot(g, -u_way);
+  // The water: dark in the troughs, the layer's own colour on the slopes, light showing through the thin tops.
+  vec3 c = mix(u_colour * mix(vec3(0.8, 0.86, 0.92), vec3(0.34, 0.36, 0.46), u_rough), u_colour, smoothstep(0.05, 0.8, up));
+  float lit = dot(n, u_light), glance = pow(1.0 - max(dot(n, e), 0.0), 4.0);
+  c *= clamp(0.35 + 0.95 * lit, 0.25, 1.5);
+  c += mix(u_colour, vec3(0.75, 0.95, 1.0), 0.45) * 0.42 * u_rough * smoothstep(0.62, 1.0, up) * clamp(0.35 + face * 3.0, 0.0, 1.0);
+  c = mix(c, mix(u_colour, vec3(0.84, 0.91, 0.98), 0.7), clamp(glance, 0.0, 1.0) * 0.5 * max(0.0, n.z));
+  c += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, normalize(u_light + e)), 0.0), 220.0) * 0.7 * (1.0 - u_night.a);
+  // White caps where the wind breaks the crests, their foam trailing down the back; surf where the bottom does.
+  vec2 q = on - vec2(u_time * 1.2, 0.0);
+  float broad = noise(q * vec2(0.012, 0.007) + 7.0), grain = noise(q * vec2(0.10, 0.05)) * 0.5 + noise(q * vec2(0.32, 0.2)) * 0.3 + noise(q * 0.9) * 0.2;
+  float want = u_wind * smoothstep(0.42, 0.78, broad), top = smoothstep(0.74, 0.96, up);
+  float caps = smoothstep(0.62 - 0.22 * want, 0.74 - 0.2 * want, grain * top + 0.12 * top) * want, trail = smoothstep(0.63, 0.78, grain) * smoothstep(0.35, 0.8, up) * want * 0.35;
+  float surf = (1.0 - smoothstep(0.3, 0.9, shore)) * smoothstep(0.6, 0.78, up * 0.72 + grain * 0.4), wash = (1.0 - smoothstep(0.02, 0.45, edge)) * smoothstep(0.32, 0.6, grain + 0.2 * up);
+  float foam = clamp(max(caps, trail) + surf * 0.95 + wash * 0.85, 0.0, 1.0) * (1.0 - smoothstep(4.0, 20.0, px / u_stretch) * 0.5);
+  c = mix(c, vec3(0.94, 0.97, 1.0) * clamp(0.55 + 0.5 * lit, 0.5, 1.0), foam);
+  // Far off it goes into the haze, and at night into the dark.
+  c = mix(c, vec3(0.8, 0.87, 0.93), smoothstep(0.35, 1.0, length(v_p) / u_reach) * 0.35);
+  c = mix(c, u_night.rgb, u_night.a);
+  outColor = vec4(clamp(c, 0.0, 1.0) * a, a);
+}`;
+
+/** The water the sheet lies on: a picture round a place (red: water; green and blue: the same, blurred, for how near the shore is). */
+export interface SeaShore { x: number; y: number; /** Half its side (mercator). */ half: number; size: number; data: Uint8Array; /** The water's level (m). */ level: number }
+export interface SeaLook {
+  /** The layer's colour for this height, 0 to 1. */
+  colour: readonly [number, number, number];
+  /** Wind (km/h), for the white caps. */
+  wind: number;
+  /** The light's direction: east, north, up. */
+  light: readonly [number, number, number];
+  night: readonly [number, number, number]; nightShare: number;
+}
+
+/** The camera's place: the point every line of sight leaves from, where the matrix's rows x, y and w are all zero. */
+export function eyeOf(m: ArrayLike<number>): [number, number, number] {
+  const r = [0, 1, 3].map((k) => [m[k]!, m[k + 4]!, m[k + 8]!, -m[k + 12]!]);
+  const det = (a: number[][]) => a[0]![0]! * (a[1]![1]! * a[2]![2]! - a[1]![2]! * a[2]![1]!) - a[0]![1]! * (a[1]![0]! * a[2]![2]! - a[1]![2]! * a[2]![0]!) + a[0]![2]! * (a[1]![0]! * a[2]![1]! - a[1]![1]! * a[2]![0]!);
+  const all = det(r);
+  return [0, 1, 2].map((c) => det(r.map((x) => x.slice(0, 3).map((v, j) => (j === c ? x[3]! : v)))) / all) as [number, number, number];
+}
+
+const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from'];
+
+export class SeaLayer implements CustomLayerInterface {
+  readonly id = 'wave-sea';
+  readonly type = 'custom' as const;
+  readonly renderingMode = '3d' as const;
+  private map: MapLibreMap | null = null;
+  private gl: WebGL2RenderingContext | null = null;
+  private program: WebGLProgram | null = null;
+  private loc: Uniforms = {};
+  private vao: WebGLVertexArrayObject | null = null;
+  private buffers: WebGLBuffer[] = [];
+  private texture: WebGLTexture | null = null;
+  private count = 0;
+  private shore: SeaShore | null = null;
+  private stale = false;
+  private sea: DrawnSea | null = null;
+  private look: SeaLook = { colour: [0.2, 0.4, 0.8], wind: 0, light: [-0.45, 0.4, 0.8], night: [0, 0, 0], nightShare: 0 };
+  private from: [number, number] | null = null;
+  private show = 0;
+  private timer = 0;
+  private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
+  /** Frames drawn so far (for tests). */
+  frames = 0;
+
+  /** `still`: the sea stands (a phone set to less motion). */
+  constructor(private readonly still = false) {}
+
+  setShore(s: SeaShore | null): void { this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
+  setSea(sea: DrawnSea | null, look: SeaLook): void { this.sea = sea; this.look = look; this.map?.triggerRepaint(); }
+  /** How strongly it shows, 0 to 1. */
+  setShow(k: number): void { if (k === this.show) return; this.show = k; this.map?.triggerRepaint(); }
+  /** Whether a sea is on the map now. */
+  get showing(): boolean { return this.show > 0 && !!this.sea && !!this.shore; }
+
+  onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
+    this.map = map;
+    this.gl = gl as WebGL2RenderingContext;
+    document.addEventListener('visibilitychange', this.again);
+  }
+
+  /** Made the first time it is needed: most looks at the map never come this close. */
+  private make(g: WebGL2RenderingContext): void {
+    ({ program: this.program, loc: this.loc } = linkProgram(g, VERT, FRAG, UNIFORMS, 'sea'));
+    const n = SIDE, at = Array.from({ length: n }, (_, i) => { const u = (i / (n - 1)) * 2 - 1; return Math.sign(u) * Math.abs(u) ** 1.8; }), gap = at.map((x, i) => (i ? x - at[i - 1]! : at[1]! - x));
+    const points = new Float32Array(n * n * 3), corners = new Uint32Array((n - 1) * (n - 1) * 6);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) points.set([at[x]!, at[y]!, Math.max(gap[x]!, gap[y]!)], (y * n + x) * 3);
+    for (let y = 0, o = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++, o += 6) { const a = y * n + x; corners.set([a, a + n, a + 1, a + n, a + n + 1, a + 1], o); }
+    this.count = corners.length;
+    this.vao = g.createVertexArray();
+    this.buffers = [g.createBuffer()!, g.createBuffer()!];
+    g.bindVertexArray(this.vao);
+    g.bindBuffer(g.ARRAY_BUFFER, this.buffers[0]!);
+    g.bufferData(g.ARRAY_BUFFER, points, g.STATIC_DRAW);
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, this.buffers[1]!);
+    g.bufferData(g.ELEMENT_ARRAY_BUFFER, corners, g.STATIC_DRAW);
+    g.enableVertexAttribArray(0);
+    g.vertexAttribPointer(0, 3, g.FLOAT, false, 0, 0);
+    g.bindVertexArray(null);
+  }
+
+  onRemove(): void {
+    clearTimeout(this.timer);
+    document.removeEventListener('visibilitychange', this.again);
+    const g = this.gl;
+    if (g) { g.deleteProgram(this.program); g.deleteVertexArray(this.vao); g.deleteTexture(this.texture); for (const b of this.buffers) g.deleteBuffer(b); }
+    this.map = this.gl = this.program = this.vao = this.texture = null;
+    this.buffers = [];
+    this.stale = true;
+  }
+
+  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
+    const g = this.gl, map = this.map, shore = this.shore, sea = this.sea, look = this.look;
+    if (!g || !map || !shore || !sea || this.show <= 0) return;
+    if (!this.program) this.make(g);
+    const { lng, lat } = map.getCenter(), x = mercX(lng), y = mercY(lat), metre = 1 / metresPerUnitAt(lat), reach = REACH * metresPerPoint(map.getZoom(), lat);
+    if (!this.from || Math.hypot(x - this.from[0], y - this.from[1]) > FAR * metre) this.from = [x, y];
+    const from = [(x - this.from[0]) / metre, (y - this.from[1]) / metre] as const;
+    // From metres round the middle (east, south, up from the water's level) to the screen.
+    const d = options.defaultProjectionData, m = (isGlobe(options) ? d.fallbackMatrix : d.mainMatrix) as ArrayLike<number>, own = new Array<number>(16);
+    for (let r = 0; r < 4; r++) {
+      own[r] = m[r]! * metre; own[4 + r] = m[4 + r]! * metre; own[8 + r] = m[8 + r]! * metre;
+      own[12 + r] = m[12 + r]! + m[r]! * x + m[4 + r]! * y + m[8 + r]! * shore.level * metre;
+    }
+    const l = this.loc, turn = 2 * Math.PI, starts = sea.starts.map((s, i) => { const k = s + sea.waves[i * 4]! * from[0] + sea.waves[i * 4 + 1]! * from[1]; return k - turn * Math.floor(k / turn); });
+    const w0 = sea.waves[0]!, w1 = sea.waves[1]!, long = Math.hypot(w0, w1) || 1;
+    g.useProgram(this.program);
+    g.uniformMatrix4fv(l.u_matrix!, false, new Float32Array(own));
+    g.uniform4fv(l.u_w!, sea.waves);
+    g.uniform1fv(l.u_start!, starts);
+    g.uniform1f(l.u_time!, this.still ? 0 : (performance.now() / 1000) % 3600);
+    g.uniform1f(l.u_larger!, sea.larger);
+    g.uniform1f(l.u_stretch!, sea.stretch);
+    g.uniform1f(l.u_reach!, reach);
+    g.uniform3f(l.u_shore_at!, (shore.x - x) / metre, (shore.y - y) / metre, shore.half / metre);
+    g.uniform1f(l.u_wind!, Math.min(1, Math.max(0, (look.wind - 15) / 45)));
+    g.uniform1f(l.u_rough!, sea.rough);
+    g.uniform1f(l.u_show!, this.show);
+    g.uniform3f(l.u_colour!, ...look.colour);
+    g.uniform3f(l.u_light!, look.light[0], -look.light[1], look.light[2]);
+    g.uniform3f(l.u_eye!, ...eyeOf(own));
+    g.uniform4f(l.u_night!, ...look.night, look.nightShare);
+    g.uniform2f(l.u_way!, w0 / long, w1 / long);
+    g.uniform2f(l.u_from!, ...from);
+    g.activeTexture(g.TEXTURE0);
+    if (this.stale || !this.texture) {
+      this.texture ??= g.createTexture();
+      g.bindTexture(g.TEXTURE_2D, this.texture);
+      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, shore.size, shore.size, 0, g.RGBA, g.UNSIGNED_BYTE, shore.data);
+      for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.LINEAR);
+      for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
+      this.stale = false;
+    } else g.bindTexture(g.TEXTURE_2D, this.texture);
+    g.uniform1i(l.u_shore!, 0);
+    g.enable(g.DEPTH_TEST);
+    g.depthFunc(g.LEQUAL);
+    g.depthMask(true);
+    g.enable(g.BLEND);
+    g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    g.disable(g.CULL_FACE);
+    // The map's own ground lies at the same level: the water wins.
+    g.enable(g.POLYGON_OFFSET_FILL);
+    g.polygonOffset(-2, -40);
+    g.bindVertexArray(this.vao);
+    g.drawElements(g.TRIANGLES, this.count, g.UNSIGNED_INT, 0);
+    g.bindVertexArray(null);
+    g.disable(g.POLYGON_OFFSET_FILL);
+    if (this.still || document.hidden) return;
+    this.frames++;
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(this.again, FRAME_MS);
+  }
+}

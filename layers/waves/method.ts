@@ -43,7 +43,7 @@ export const method: readonly MethodPart[] = [
     title: 'Moving waves on the map',
     equations: [R`L = \dfrac{g\,T^2}{2\pi}`],
     terms: [{ symbol: 'L', meaning: 'Distance between crests in deep water (m)' }],
-    note: 'Far out, the crests run the way the waves go and come round three times faster than life. Close in, the sea moves at its true pace with its true distance between crests, 4 times as high. Lake waves are too small to see, so they are drawn 8 times as long and 12 times as high.',
+    note: 'Far out, the crests run the way the waves go and come round three times faster than life. Close in, the sea moves at its true pace with its true distance between crests, 4 times as high. Waves too short to see from there, as on a lake, are drawn longer and higher.',
   },
 ];
 

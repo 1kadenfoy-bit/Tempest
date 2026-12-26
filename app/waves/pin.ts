@@ -140,8 +140,8 @@ export async function loadPin({ lat, lon, times, runs, current, changed }: PinJo
     for (let t = from; t <= to; t += H) if (!winds.has(t)) hours.push(t);
     // Several hours read from one step of a coarse model: asked for once.
     const steps = new Map<string, { run: RunMetadata; time: Date; hours: number[] }>();
-    // Every hour round now; further off, and where only the surf's wind is wanted, every third stands for its neighbours.
-    const read = (t: number) => (wants && t > now - 12 * H && t < now + 24 * H ? t : Math.round(t / (3 * H)) * 3 * H);
+    // Every third hour stands for its neighbours, as on the map: the two say the same, and it comes three times sooner.
+    const read = (t: number) => Math.round(t / (3 * H)) * 3 * H;
     for (const t of hours) { const s = windStep(runs, read(t)) ?? windStep(runs, t); if (!s) continue; const k = `${s.run.model}|${s.time.getTime()}`, had = steps.get(k); if (had) had.hours.push(t); else steps.set(k, { ...s, hours: [t] }); }
     await fewAtATime([...steps.values()], AT_ONCE, async (s) => { if (!current()) return; const got = await fetchPlacesWind(s.run, s.time, here).catch(() => null); if (got && Number.isFinite(got[0]!.u)) for (const t of s.hours) winds.set(t, got); });
   };
