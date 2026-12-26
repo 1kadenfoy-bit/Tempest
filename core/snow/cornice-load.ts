@@ -17,8 +17,8 @@ import { stepHours, termsAt } from './terms';
 export const LOOK_BACK_DAYS = 30;
 /** Hours of wind that count as growing now. */
 export const GROWING_HOURS = 24;
-/** Snow carried straight over the edge, kg past each metre of it: over the look back, and lately. 36 km/h carries about 100 kg in an hour, 60 km/h about 680. */
-export const LIKELY_KG = 2000, GROWING_KG = 400;
+/** Snow carried straight over the edge, kg past each metre of it: over the look back, and lately. 36 km/h carries about 100 kg in an hour, 60 km/h about 680. A lip of 2 by 3 m holds about 2,500, and only part of what goes by stays on it. */
+export const LIKELY_KG = 5000, GROWING_KG = 1000;
 /** The snow lies at least this deep (cm). */
 export const DEEP_ENOUGH = 60;
 /** Snow can be lifted for this long after it fell (hours), once this much has fallen (mm of water). */

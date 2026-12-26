@@ -64,12 +64,12 @@ export const method: readonly MethodPart[] = [
   },
   {
     title: 'Cornices',
-    equations: [R`Q = \sum_{30\,d} \dfrac{u^{3.8}}{233847}\cdot 3600\,\cos\theta \;\ge\; 2000\ \text{kg/m}`],
+    equations: [R`Q = \sum_{30\,d} \dfrac{u^{3.8}}{233847}\cdot 3600\,\cos\theta \;\ge\; 5000\ \text{kg/m}`],
     terms: [
       { symbol: 'u', meaning: 'Wind at the ridge (m/s), only while it lifts snow and at least 3 mm of water fell as snow in the 72 hours before' },
       { symbol: R`\theta`, meaning: 'How far the wind turns from blowing straight over the edge' },
     ],
-    note: 'Shown where the ground falls 31° or steeper on one side of a ridge and not on the other, the snow is at least 60 cm deep, and the wind of the last 30 days carried this much snow over the edge. “Growing” is 400 kg/m in the last 24 hours. The ridges come from terrain 12 m a square. The limits are our own estimate and are not checked against real cornices. They are drawn at least four times life size.',
+    note: 'Shown where the ground falls 31° or steeper on one side of a ridge and not on the other, the snow is at least 60 cm deep, and the wind of the last 30 days carried this much snow over the edge. “Growing” is 1,000 kg/m in the last 24 hours. The ridges come from terrain 12 m a square. The limits are our own estimate and are not checked against real cornices. They are drawn at least four times life size.',
   },
   {
     title: 'Into the air',
