@@ -33,6 +33,8 @@ export function refreshSummary(): void {
   app.scheduleDetails();
 }
 const summaryShown = (): LayerSlots[] => S.layers.filter((l) => SHOWN.includes(l.id));
+/** Whether the Summary or a trip reads the pin's forecast now. */
+export const summaryOn = (): boolean => isOn();
 export const summaryWants = (l: LayerSlots) => isOn() && summaryShown().includes(l);
 /** Which models the Summary's series comes from, for the card's footer. */
 export function summaryModels(): string[] {
@@ -128,13 +130,15 @@ export const summaryPlace = (): { lat: number; lng: number } | null => { const p
 
 /** The app's own name for the model a series comes from: its label has the service's. */
 const modelOf = (s: PointSeries): ModelId | undefined => (modelForMapModel(s.label.model)?.id ?? (s.label.model in REGISTRY ? s.label.model as ModelId : undefined));
+/** The forecast model's own ground at the pin (m); null until it is known. */
+export const summaryGround = (s: PointSeries): number | null => S.pinGround.values[modelOf(s) ?? ''] ?? null;
 /** That series and the model's ground, for the page of a trip whose high point the pin is on; null until it is the pin's own. */
 export function tripWeather(): { series: PointSeries; ground: number } | null {
   const p = S.pin.get();
   if (!summarySeries || !p || !summaryFor.includes(`|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|`)) return null;
   // The amounts can come before the rest: a page of a trip waits for the temperature.
   if (!summarySeries.values.temperature_2m?.some(Number.isFinite)) return null;
-  return { series: summarySeries, ground: S.pinGround.values[modelOf(summarySeries) ?? ''] ?? Math.max(0, p.elevation ?? 0) };
+  return { series: summarySeries, ground: summaryGround(summarySeries) ?? Math.max(0, p.elevation ?? 0) };
 }
 /** Why there is none, in words. */
 export const tripWaiting = (): string => summaryStatus(temperature) || 'Loading the forecast…';

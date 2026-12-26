@@ -5,7 +5,8 @@
 // here. Drawn by app/shell/cards-picture.ts.
 import { decksOf, skyCover } from '../../core/clouds/clouds';
 import { sunAltitude } from '../../core/sun/astro';
-import { freezingLevels, moistProfileAt } from '../../core/temperature/profile';
+import { cloudColumn } from '../../core/routes/day';
+import { freezingLevels } from '../../core/temperature/profile';
 import { timeBins } from '../../core/time/bins';
 import type { PointSeries } from '../../core/vocabulary';
 import type { Bars, Card } from '../../layers/contract';
@@ -19,11 +20,10 @@ const MOSTLY = 0.88;
 /** The sun's upper edge meets the horizon, with the air's bending of light, at this height (degrees). */
 const HORIZON = -0.833;
 
-/** The share of the sky covered at step i, from the humidity by height as the Clouds layer reads it; null where there is no humidity. */
-export function coverAtStep(s: PointSeries, i: number, ground: number): number | null {
-  const p = moistProfileAt(s.values, i);
-  if (!p) return null;
-  return skyCover(decksOf(Array.from(p.gh, (z, k) => ({ z, t: p.temp[k]!, rh: p.rh[k]! })), ground)).total;
+/** The share of the sky covered at step i over the pin at `ground` metres, from the humidity by height as the Clouds layer reads it, over the model's own ground; null where there is no humidity. */
+export function coverAtStep(s: PointSeries, i: number, ground: number, modelGround: number | null): number | null {
+  const col = cloudColumn(s, i, modelGround);
+  return col && skyCover(decksOf(col, ground)).total;
 }
 
 export function skyForm(cover: number | null, up: boolean, falls: 'rain' | 'mixed' | 'snow' | null): Sky | null {
@@ -39,6 +39,8 @@ export interface PictureInput {
   lat: number; lng: number;
   /** The ground at the pin (m). */
   ground: number;
+  /** The forecast model's own ground there (m); null until it is known. */
+  modelGround: number | null;
   start: Date; end: Date; cursor: Date; now: Date; binHours: number;
   temperature: Bars | null; precipitation: Bars | null; wind: Bars | null;
   /** What falls at a step, or null for nothing. */
@@ -60,7 +62,7 @@ export function pictureCard(x: PictureInput): Picture {
       const mid = b.idx[Math.floor((b.idx.length - 1) / 2)]!;
       const wettest = b.idx.reduce((a, i) => ((s.values.precipitation?.[i] ?? 0) > (s.values.precipitation?.[a] ?? 0) ? i : a));
       const at = new Date((b.start.getTime() + b.end.getTime()) / 2);
-      const form = skyForm(coverAtStep(s, mid, x.ground), sunAltitude(at, x.lat, x.lng) > HORIZON, x.fallsAt(wettest));
+      const form = skyForm(coverAtStep(s, mid, x.ground, x.modelGround), sunAltitude(at, x.lat, x.lng) > HORIZON, x.fallsAt(wettest));
       return form ? [{ at, form }] : [];
     }),
     temperature: x.temperature,

@@ -14,10 +14,10 @@
 // days, when that does not answer).
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { leansOver, onScreen, placesUnder } from '../map/on-screen';
-import { cloudVariables, fetchCloudAir, fetchCloudPointApi, fetchCloudPointFiles } from '../../adapters/openmeteo-maps/cloud-air';
+import { cloudVariables, fetchCloudAir, fetchCloudPointApi, fetchCloudPointFiles, fetchModelGround, type PointAir } from '../../adapters/openmeteo-maps/cloud-air';
 import { MODELS, type ModelId } from '../../adapters/openmeteo-maps/models';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
-import { decksOf, skyCover, type AirLevel, type Deck } from '../../core/clouds/clouds';
+import { decksOf, overGround, skyCover, type AirLevel, type Deck } from '../../core/clouds/clouds';
 import { cellAt, columnAt, makeVolume, type AirBox, type CloudVolume } from '../../core/clouds/volume';
 import { boxAround, columnsAlong, sidePlaces, type Side } from '../../core/clouds/slice';
 import { cloudState, setCloudState } from '../../core/clouds/state';
@@ -316,15 +316,17 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
       const from = seg.steps[0]!.getTime(), to = seg.steps[seg.steps.length - 1]!.getTime();
       const times = run.validTimes.filter((t) => t.getTime() >= from && t.getTime() <= to);
       if (!times.length) continue;
+      const ground = fetchModelGround(run.model, p.lat, p.lon);
+      const over = async (air: Promise<PointAir>) => { const { columns, humidity } = await air, z = await ground; return columns.map((c, i) => overGround(c, z, humidity[i])); };
       try {
-        parts.push({ times, columns: await fetchCloudPointApi(run.model, run.referenceTime, times, p.lat, p.lon, cachedFetch(run.referenceTime)) });
+        parts.push({ times, columns: await over(fetchCloudPointApi(run, times, p.lat, p.lon, cachedFetch(run.referenceTime))) });
       } catch (err) {
         failed = err;
         console.warn('clouds at the pin: point service', seg.model, failureReason(err));
         const until = Date.now() + 48 * 3_600_000;
         const few = times.filter((t) => t.getUTCHours() % 3 === 0 && t.getTime() <= until);
         if (!few.length) continue;
-        try { parts.push({ times: few, columns: await fetchCloudPointFiles(run, few, p.lat, p.lon) }); } catch (e) { failed = e; }
+        try { parts.push({ times: few, columns: await over(fetchCloudPointFiles(run, few, p.lat, p.lon)) }); } catch (e) { failed = e; }
       }
       if (mine !== pinSeq) return;
       const times2 = parts.flatMap((x) => x.times);

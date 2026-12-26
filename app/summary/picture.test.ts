@@ -22,7 +22,7 @@ describe('the Summary as one picture', () => {
   const times = Array.from({ length: 6 }, (_, k) => new Date(start.getTime() + k * 3_600_000));
   const card = pictureCard({
     series: { times, values: { precipitation: [0, 0, 0, 0, 2, 0] } } as unknown as PointSeries,
-    lat: 49.39, lng: -122.95, ground: 1316,
+    lat: 49.39, lng: -122.95, ground: 1316, modelGround: 900,
     start, end: new Date(start.getTime() + 6 * 3_600_000), cursor: start, now: start, binHours: 3,
     temperature: null, precipitation: null, wind: null,
     fallsAt: (i) => (i === 4 ? 'rain' : null), danger: null,

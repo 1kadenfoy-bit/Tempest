@@ -129,6 +129,7 @@ export interface AppCalls {
   setFrameSteps(): void;
   rememberPin(p: { lng: number; lat: number; name: string | null }): void;
   /** True when the Summary (or the route card's weather) needs this layer's data. */
+  summaryOn(): boolean;
   summaryWants(l: LayerSlots): boolean;
   /** Draw the route card again (its key points' weather came in). */
   routesRedraw?(): void;

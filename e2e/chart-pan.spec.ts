@@ -17,6 +17,8 @@ function airAnswer(url: URL) {
   for (let t = at('start_hour'); t <= at('end_hour'); t += 3_600_000) time.push(t / 1000);
   const hourly: Record<string, number[]> = { time };
   for (const name of url.searchParams.get('hourly')!.split(',')) {
+    // The app also asks for the humidity at 2 m since the clouds start where the lowest air condenses (Kaden, Dec 25, 2026).
+    if (name === 'relative_humidity_2m') { hourly[name] = time.map(() => 70); continue; }
     const [, kind, p] = /^(.*)_(\d+)hPa$/.exec(name)!;
     const z = 44_330 * (1 - (Number(p) / 1013.25) ** 0.1903);
     hourly[name] = time.map(() => (kind === 'geopotential_height' ? z : kind === 'temperature' ? Math.max(-55, 6 - z * 0.0062) : z > 600 && z < 1700 ? 100 : 30));

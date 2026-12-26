@@ -12,7 +12,7 @@ import { sunDay } from '../../core/sun/astro';
 import { dayStart } from '../../core/time/window';
 import { formatClock, formatHourOfDay, unitLabel } from '../../core/units/format';
 import { pictureCard } from './picture';
-import { summaryPin, summaryPlace, summaryStatus } from './wiring';
+import { summaryGround, summaryPin, summaryPlace, summaryStatus } from './wiring';
 
 export const SUMMARY_ID = 'summary';
 
@@ -126,7 +126,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     const barsOf = (id: string) => { const l = byId(id); return l?.bars?.(pin, ctx.start, ctx.end, binHours, deps.settingsFor(l)) ?? null; };
     const avy = byId('avalanche'), danger = avy?.peek?.({ ...ctx, pin, index: i, settings: deps.settingsFor(avy) }) ?? null;
     return pictureCard({
-      series: pin.series, lat: place.lat, lng: place.lng, ground: Math.max(0, pin.elevation ?? 0),
+      series: pin.series, lat: place.lat, lng: place.lng, ground: Math.max(0, pin.elevation ?? 0), modelGround: summaryGround(pin.series),
       start: ctx.start, end: ctx.end, cursor: ctx.cursor, now: ctx.now, binHours,
       temperature: barsOf('temperature'), precipitation: barsOf('precipitation'), wind: barsOf('wind'),
       fallsAt: (k) => fallsAt(pin, k)?.form ?? null,
