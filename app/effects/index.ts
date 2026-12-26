@@ -123,6 +123,7 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
       water = w;
       run = w ? sampler(w) : still;
       wind.setInk(w ? DARK : WHITE);
+      wind.setLook({ hideStill: w !== null });
       syncWind();
       if (w && first) wind.refreshGround();
     },

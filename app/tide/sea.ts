@@ -118,7 +118,7 @@ export interface Flow { east: Series; north: Series }
 export async function flowAt(r: SeaRun, lat: number, lon: number, soon?: (f: Flow) => void): Promise<Flow | null> {
   const count = Math.round((r.to.getTime() - r.from.getTime()) / H) + 1, hours = Array.from({ length: count }, (_, k) => new Date(r.from.getTime() + k * H));
   const key = `current at the pin|${r.run.getTime()}|${lat.toFixed(4)},${lon.toFixed(4)}`;
-  const now = Date.now(), near = (t: Date) => t.getTime() > now - 6 * H && t.getTime() < now + 14 * H;
+  const now = Date.now(), near = (t: Date) => t.getTime() > now - 4 * H && t.getTime() < now + 13 * H;
   const first: Partial<Flow> = {};
   const series = (part: 'east' | 'north', layer: string) => points.ask(`${key}|${layer}`, async () => {
     const values = new Array<number>(count).fill(NaN), of = (v: number[]): Series => ({ from: r.from.getTime(), step: H, values: v });

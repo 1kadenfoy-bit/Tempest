@@ -77,7 +77,10 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
 
   // ---- the pin
   let pinKey = '', pinSeq = 0, pinAt = 0;
-  async function loadPin() {
+  /** The pin's part being read now: the map's hours ahead wait for it. */
+  let pinJob: Promise<void> = Promise.resolve();
+  const loadPin = () => (pinJob = readPin());
+  async function readPin() {
     const p = opts.pin();
     if (!p || !all) return;
     const water = waterAt(all, p.lat, p.lon, p.elevation), key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`, place = `${key}|${water.kind}|${water.name}`;
@@ -202,6 +205,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     if (!here()) return;
     draw();
     opts.onData();
+    await pinJob;
     await fewAtATime(Array.from({ length: READ_AHEAD }, (_, k) => new Date(t.getTime() + (k + 1) * H)), 2, read);
     if (here()) document.body.dataset.tideAhead = 'ready';
   }
@@ -298,15 +302,17 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
         return { text: `Gauges read ${formatMinutesAgo(st.read, now)}`, stale: now.getTime() - st.read.getTime() > STALE_GAUGE };
       }
       if (!flow && st.water?.kind === 'none') return { text: 'No tide at the pin', stale: false };
+      if (!flow && online() && st.water && !st.surge && !st.waiting && !st.problem) return { text: 'Tide only · finding the weather’s part', stale: false };
       const run = flow ? sea.heldCurrentRun() : sea.heldLevelRun();
-      if (run) return { text: `${ageText(runAgeHours(run.run, now))}${online() ? '' : ' · offline'}`, stale: now.getTime() - run.run.getTime() > (flow ? STALE_FLOW : STALE_SEA) };
+      if (run && (flow || st.surge || !st.problem)) return { text: `${ageText(runAgeHours(run.run, now))}${online() ? '' : ' · offline'}`, stale: now.getTime() - run.run.getTime() > (flow ? STALE_FLOW : STALE_SEA) };
       if (!online()) return { text: flow ? 'Flow · needs a connection' : 'Tide only · works offline', stale: flow };
-      return sea.seaFailure() ? { text: flow ? 'No word on the currents' : 'Tide only · no sea forecast', stale: true } : { text: 'Finding the sea forecast…', stale: false };
+      return sea.seaFailure() ? { text: flow ? 'No word on the currents' : 'Tide only · no sea forecast', stale: true }
+        : !flow && st.problem ? { text: 'Tide only · no weather part', stale: true } : { text: 'Finding the sea forecast…', stale: false };
     },
     /** The card's source button. */
     short(): string {
       const kind = tideState().water?.kind;
-      return shown() === 'flow' ? 'CIOPS' : kind === 'river' || kind === 'lake' ? 'River gauges' : kind !== 'none' && online() && !sea.seaFailure() ? 'Tide + weather' : 'Tide';
+      return shown() === 'flow' ? 'CIOPS' : kind === 'river' || kind === 'lake' ? 'River gauges' : tideState().surge || tideState().waiting ? 'Tide + weather' : 'Tide';
     },
     /** The parts it is made of, for the source menu. */
     sourceRows(now = new Date()) {

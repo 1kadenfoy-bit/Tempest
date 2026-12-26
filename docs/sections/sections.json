@@ -248,7 +248,7 @@
       "playwright.config.ts",
       "e2e/fixtures.ts",
       "e2e/recorded.ts",
-      "e2e/pace.ts",
+      "e2e/pace.ts", "e2e/geo-tiff.ts",
       "e2e/durations.json",
       "tools/test-plan.mjs",
       "app/spike/**",
