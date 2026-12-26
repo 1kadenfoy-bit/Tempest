@@ -1,7 +1,8 @@
 // The weather stations overlay: small neutral markers for the stations in
-// view, over every condition layer, each with its newest measured value when
-// the layer has a matching one (air temperature, wind with an arrow, the past
-// hour's precipitation). Tap one for its panel: what it measured over the
+// view that measure what the layer shows (Kaden, Dec 26 2026), each with its
+// newest measured value: air temperature, wind with an arrow, the past hour's
+// precipitation, snow depth. The Map layer and the Summary show them all,
+// without a value; a layer no station can speak to shows none. Tap one for its panel: what it measured over the
 // past 48 hours, as measured. Not a layer: a switch in the map panel.
 //
 // Each source is asked only where its declared area reaches the screen (globe
@@ -30,13 +31,13 @@ import './stations.css';
 import { onScreen } from '../map/on-screen';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
-import { cellsFor, inBox, isStale, markerLabel, newest, samePlace, spread, type Box, type Station, type StationLatest, type StationObservation } from '../../core/stations/stations';
+import { cellsFor, inBox, isStale, markerLabel, newest, readingFor, samePlace, spread, type Box, type Station, type StationLatest, type StationObservation, type StationReading } from '../../core/stations/stations';
 import { formatElevation } from '../../core/units/format';
 import { boxOfBounds, touches } from '../../core/sources/area';
 import * as eccc from '../../adapters/eccc-swob/swob';
 import * as avcan from '../../adapters/avcan-weather/stations';
 import * as madis from '../../adapters/noaa-madis/madis';
-import { HOME_IDS } from '../../adapters/station-relay/relay';
+import { HOME_IDS, UNSURE_SNOW } from '../../adapters/station-relay/relay';
 import { stationNetworks } from './networks';
 import { openPanel } from '../shell/panel';
 import { CHART_HOURS, stationPanelBody } from './station-panel';
@@ -75,7 +76,8 @@ const isHome = (s: Station) => s.sourceId === madis.home.id || HOME_IDS.has(s.so
 
 export interface StationsOptions {
   enabled: boolean;
-  layerId: string;
+  /** What the layer shown wants of the stations; null for none of them. */
+  reading: StationReading | null;
   pin: () => { lat: number; lon: number } | null;
   savedOnly: () => boolean;
   fetchFn?: typeof fetch;
@@ -86,16 +88,19 @@ interface Shown { marker: Marker; el: HTMLButtonElement; data: StationLatest }
 export function setupStations(map: MapLibreMap, opts: StationsOptions) {
   const fetchFn: typeof fetch = opts.fetchFn ?? ((input, init) => fetch(input, init));
   let enabled = opts.enabled;
-  let layerId = opts.layerId;
+  let reading = opts.reading;
   let timer = 0;
   let generation = 0;
   const shown = new Map<string, Shown>();
   const ecccCells = new Map<string, { at: number; list: Promise<StationLatest[]> }>();
   let avcanList: { at: number; list: Promise<Station[]> } | null = null;
-  const avcanLatest = new Map<string, { at: number; obs: Promise<StationObservation | null> }>();
+  const avcanLatest = new Map<string, { at: number; obs: Promise<StationObservation[]> }>();
   const series = new Map<string, { at: number; obs: Promise<StationObservation[]> }>();
 
   const networks = stationNetworks(fetchFn);
+
+  /** The reading this layer's marker stands for; null when the station does not measure it, and is not on this layer's map. */
+  const readingOf = (s: StationLatest) => (reading === 'snow' && UNSURE_SNOW.test(s.station.id) ? null : readingFor(s, reading));
 
   const online = () => navigator.onLine && !opts.savedOnly();
   const status = (s: string) => { document.body.dataset.stations = s; };
@@ -125,10 +130,10 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     return list;
   }
 
-  function avcanNewest(id: string, now: Date): Promise<StationObservation | null> {
+  function avcanDay(id: string, now: Date): Promise<StationObservation[]> {
     const had = avcanLatest.get(id);
     if (had && now.getTime() - had.at < AVCAN_TTL) return had.obs;
-    const obs = avcan.fetchMeasurements(id, new Date(now.getTime() - 24 * H), fetchFn).then(newest);
+    const obs = avcan.fetchMeasurements(id, new Date(now.getTime() - 24 * H), fetchFn);
     avcanLatest.set(id, { at: now.getTime(), obs });
     obs.catch(() => avcanLatest.delete(id));
     return obs;
@@ -137,6 +142,8 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
   async function refresh(): Promise<void> {
     const mine = ++generation;
     if (!enabled) { clear(); status('off'); return; }
+    const shows = reading;
+    if (!shows) { clear(); status('none'); return; }
     if (!online()) { clear(); status('offline'); return; }
     if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
     const box = viewBox();
@@ -145,7 +152,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const near = cellsFor(box);
     const wide = map.getZoom() < WIDE_ZOOM || near.length > MAX_CELLS;
     const avcanHere = !wide && touches(avcan.source.area, screen);
-    const others = networks.filter((n) => touches(n.area, screen));
+    const others = networks.filter((n) => touches(n.area, screen) && !n.without?.includes(shows));
     if (!ecccHere && !avcanHere && !others.length) { clear(); status('outside'); return; }
     // Only the cells the source's area touches are asked for.
     const cells = (wide ? cellsFor(box, WIDE_CELL) : near).filter((c) => touches(eccc.source.area, c));
@@ -154,7 +161,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const now = new Date();
     const answered = (await Promise.allSettled(cells.map((c) => ecccCell(c, now, wide))))
       .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
-      .filter((s) => inBox(s.station, box));
+      .filter((s) => inBox(s.station, box) && readingOf(s));
     if (mine !== generation) return;
     const isShown = (s: Station) => shown.has(s.id);
     const project = (s: { lat: number; lon: number }) => map.project([s.lon, s.lat]);
@@ -171,9 +178,12 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
         const list = (await avcanStations(now))
           .filter((s) => inBox(s, box) && !fromEccc.some((e) => samePlace(e.station, s, SAME_PLACE_KM)))
           .slice(0, MAX_AVCAN);
-        const withObs = await Promise.all(list.map(async (station) => ({ station, latest: await avcanNewest(station.id, now).catch(() => null) })));
+        const withObs = await Promise.all(list.map(async (station): Promise<StationLatest> => {
+          const observations = await avcanDay(station.id, now).catch(() => []);
+          return { station, latest: newest(observations), observations };
+        }));
         if (mine !== generation) return;
-        base = [...fromEccc, ...withObs];
+        base = [...fromEccc, ...withObs.filter(readingOf)];
         render(base, false);
       } catch { /* ECCC's stations alone */ }
     }
@@ -185,7 +195,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     const choose = (list: readonly Station[], max: number, taken: readonly Station[] = []) => spread(free(list, base, SAME_PLACE_KM), [...base.map((b) => b.station), ...taken], project, GAP_PX, max, isShown);
     const answers: StationLatest[][] = networks.map(() => []);
     await Promise.allSettled(others.map(async (n) => {
-      answers[networks.indexOf(n)] = (await n.latest(box, now, choose)).filter((s) => s.latest);
+      answers[networks.indexOf(n)] = (await n.latest(box, now, choose, shows)).filter(readingOf);
       if (mine !== generation) return;
       all = [...base];
       let room = MAX_ADDED;
@@ -214,8 +224,8 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
   }
 
   function fill(s: Shown) {
-    const { station, latest } = s.data;
-    const label = markerLabel(latest, layerId);
+    const { station } = s.data, latest = readingOf(s.data);
+    const label = markerLabel(latest, reading);
     const stale = isStale(latest, new Date());
     s.el.dataset.stale = String(stale);
     s.el.dataset.arrow = String(label?.arrow != null);
@@ -315,10 +325,15 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
       enabled = on;
       schedule(0);
     },
-    /** The condition layer changed: the labels follow it. */
-    setLayer(id: string) {
-      layerId = id;
-      for (const s of shown.values()) fill(s);
+    /** The layer changed: the stations without its reading go at once, and those that have it take their room. */
+    setReading(next: StationReading | null) {
+      if (next === reading) return;
+      reading = next;
+      for (const [id, s] of shown) {
+        if (readingOf(s.data)) fill(s);
+        else { s.marker.remove(); shown.delete(id); }
+      }
+      if (enabled) schedule(0);
     },
     /** Units changed: the labels are written again. */
     redraw() {

@@ -6,7 +6,7 @@
 // Kept politely: the station helper's index and cells ten minutes (it runs
 // twice an hour), the US lists for the session, each network's newest readings
 // ten minutes, and US stations at most MAX_NWS a view, one request each.
-import { inBox, isStale, newest, type Box, type Station, type StationLatest, type StationObservation } from '../../core/stations/stations';
+import { inBox, isStale, newest, readingFor, type Box, type Station, type StationLatest, type StationObservation, type StationReading } from '../../core/stations/stations';
 import { WORLD, type Area } from '../../core/sources/area';
 import * as relay from '../../adapters/station-relay/relay';
 import * as nws from '../../adapters/nws-stations/nws';
@@ -31,10 +31,13 @@ export interface StationNetwork {
   area: Area;
   /** Who to name when it cannot be reached. */
   publisher: string;
+  /** Readings none of its stations send: it is not asked for them. */
+  without?: readonly StationReading[];
   /** Airports: their published places are rounded. */
   airports?: boolean;
   holds(s: Station): boolean;
-  latest(box: Box, now: Date, choose: Choose): Promise<StationLatest[]>;
+  /** `reading` is what the layer shows: stations known to be without it take no room. */
+  latest(box: Box, now: Date, choose: Choose, reading: StationReading): Promise<StationLatest[]>;
   series(s: Station, from: Date, now: Date): Promise<StationObservation[]>;
 }
 
@@ -93,7 +96,7 @@ export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
       // Some sites are listed by two networks at once (BC's snow stations and BC Hydro): the one with more readings comes first.
       latest: async (box, now) => (await relayed(box, now)).filter((s) => ids.has(s.station.sourceId) && inBox(s.station, box))
         .sort((a, b) => b.observations.length - a.observations.length)
-        .map((s) => ({ station: s.station, latest: recent(s.latest, now) })),
+        .map((s) => ({ station: s.station, latest: recent(s.latest, now), observations: s.observations })),
       series: async (s, from, now) => (await relayed([s.lon, s.lat, s.lon + 1e-6, s.lat + 1e-6], now))
         .find((r) => r.station.id === s.id)?.observations.filter((o) => o.time >= from) ?? [],
     };
@@ -101,16 +104,16 @@ export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
 
   const nwsLatest = kept<StationObservation | null>(TTL);
   const usWeather: StationNetwork = {
-    area: nws.source.area, publisher: nws.source.publisher,
+    area: nws.source.area, publisher: nws.source.publisher, without: ['snow'],
     holds: (s) => s.sourceId === nws.source.id,
     // What the helper copied within two hours needs no asking; the rest of the list, and what it has only old readings of, is asked one by one where there is room.
-    async latest(box, now, choose) {
+    async latest(box, now, choose, reading) {
       const copies = await newestIn(box, now).catch(() => []);
       const airports = copies.filter((r) => r.network === AIRPORT)
         .map((r) => ({ station: nws.station([r.id, r.name, r.lat, r.lon, r.elevation, AIRPORT]), latest: recent(r.reading, now) }));
       const official = copies.filter((r) => r.network !== madis.HOME_NETWORK && !isStale(r.reading, now));
       const ids = new Set(official.map((r) => r.id));
-      const list = choose((await usIn(box, now)).nws.filter((r) => !ids.has(r[0])).map(nws.station), MAX_NWS, official.map((r) => madis.station(r, r.name).station));
+      const list = choose((await usIn(box, now)).nws.filter((r) => !ids.has(r[0])).map(nws.station), MAX_NWS, official.map((r) => madis.station(r, r.name)).filter((s) => readingFor(s, reading)).map((s) => s.station));
       const asked = await Promise.all(list.map(async (station) => ({
         station, latest: recent(await nwsLatest(station.id, now.getTime(), () => nws.fetchLatest(station.id, fetchFn)).catch(() => null), now),
       })));
@@ -122,7 +125,7 @@ export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
 
   /** NOAA's MADIS: industry stations, or people's home stations, whose values must pass every check. */
   const gathered = (source: (typeof madis.sources)[number]): StationNetwork => ({
-    area: source.area, publisher: source.publisher,
+    area: source.area, publisher: source.publisher, without: ['snow'],
     holds: (s) => s.sourceId === source.id,
     latest: async (box, now) => (await newestIn(box, now)).filter((r) => r.network !== AIRPORT).map((r) => madis.station(r, r.name))
       .filter((s) => s.station.sourceId === source.id).map((s) => ({ ...s, latest: recent(s.latest, now) })),
@@ -132,7 +135,7 @@ export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
   const snotelAsked = kept<Map<string, StationObservation[]>>(TTL);
   const snotelStations = new Map<string, snotel.SnotelStation>();
   const usSnow: StationNetwork = {
-    area: snotel.source.area, publisher: snotel.source.publisher,
+    area: snotel.source.area, publisher: snotel.source.publisher, without: ['precip'],
     holds: (s) => s.sourceId === snotel.source.id,
     async latest(box, now, choose) {
       const all = (await usIn(box, now)).snotel.map(snotel.station);
@@ -141,7 +144,7 @@ export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
       if (!list.length) return [];
       const from = new Date(now.getTime() - LATEST_H * 3_600_000);
       const got = await snotelAsked(list.map((s) => s.id).sort().join(), now.getTime(), () => snotel.fetchData(list.map((s) => snotelStations.get(s.id)!), from, now, fetchFn));
-      return list.map((station) => ({ station, latest: recent(newest(got.get(station.id) ?? []), now) }));
+      return list.map((station) => ({ station, latest: recent(newest(got.get(station.id) ?? []), now), observations: got.get(station.id) }));
     },
     series: async (s, from, now) => (await snotel.fetchData([snotelStations.get(s.id)!], from, now, fetchFn)).get(s.id)?.filter((o) => o.time >= from) ?? [],
   };
@@ -155,7 +158,7 @@ export function stationNetworks(fetchFn: typeof fetch): StationNetwork[] {
       const list = choose(await tawesList('', now.getTime(), () => tawes.fetchStations(fetchFn)), MAX_TOGETHER);
       if (!list.length) return [];
       const got = await tawesAsked(list.map((s) => s.id).sort().join(), now.getTime(), () => tawes.fetchLatest(list.map((s) => s.id), fetchFn));
-      return list.map((station) => ({ station, latest: recent(newest(got.get(station.id) ?? []), now) }));
+      return list.map((station) => ({ station, latest: recent(newest(got.get(station.id) ?? []), now), observations: got.get(station.id) }));
     },
     series: (s, from, now) => tawes.fetchSeries(s.id, from, now, fetchFn),
   };

@@ -3,7 +3,7 @@
 // overlay asks only for these. Values stay in the app's metric units (°C,
 // km/h, mm, cm, m) and are turned into text by core/units/format.ts.
 import { compass } from '../wind/wind';
-import { formatDegrees, formatMm, formatSpeed } from '../units/format';
+import { formatCm, formatDegrees, formatMm, formatSpeed } from '../units/format';
 
 /** One station, from whichever network runs it. */
 export interface Station {
@@ -49,6 +49,8 @@ export interface StationObservation {
 export interface StationLatest {
   station: Station;
   latest: StationObservation | null;
+  /** The readings before it, where they came along: the newest does not always hold everything the station measures. */
+  observations?: readonly StationObservation[] | undefined;
 }
 
 /** A reading older than this is stale: shown, dimmed, with its age. Hourly stations report within minutes of the hour. */
@@ -132,13 +134,6 @@ export function spread<T extends { lat: number; lon: number; elevation: number |
   return out;
 }
 
-export type MarkerKind = 'temp' | 'wind' | 'precip';
-
-/** What the markers show for a condition layer; null for layers a station cannot speak to. */
-export function markerKind(layerId: string): MarkerKind | null {
-  return layerId === 'temperature' ? 'temp' : layerId === 'wind' ? 'wind' : layerId === 'precipitation' ? 'precip' : null;
-}
-
 export interface MarkerLabel {
   text: string;
   /** Degrees to turn an up-pointing arrow so it points where the wind blows to; null for no arrow. */
@@ -147,29 +142,65 @@ export interface MarkerLabel {
   spoken: string;
 }
 
+interface ReadingKind {
+  /**
+   * How far before a station's newest reading this one is looked for. Some
+   * networks send rain, or snow depth, with only some of their reports.
+   */
+  backH: number;
+  /** The tiny label beside the marker; null when the reading does not hold it. */
+  label(o: StationObservation): MarkerLabel | null;
+}
+
 /**
- * The tiny label beside a station's marker, matching the condition layer:
- * air temperature, wind speed with an arrow, or the past hour's
- * precipitation. Null when the layer has no matching value or the station
- * did not measure it.
+ * The readings a layer can ask the stations for (Kaden, Dec 26 2026: "on
+ * precip layer. Every weather station that has precip is visible on the map.
+ * Same for tides or wind"). A layer names one in its `stationReading` trait;
+ * a station counts when its own readings hold it.
  */
-export function markerLabel(obs: StationObservation | null, layerId: string): MarkerLabel | null {
-  if (!obs) return null;
-  switch (markerKind(layerId)) {
-    case 'temp':
-      return obs.airTemp === null ? null : { text: formatDegrees(obs.airTemp, false), arrow: null, spoken: `air ${formatDegrees(obs.airTemp, false)}` };
-    case 'wind': {
-      if (obs.windSpeed === null) return null;
-      const calm = obs.windSpeed < 0.5;
-      const arrow = calm || obs.windDir === null ? null : (obs.windDir + 180) % 360;
-      const from = obs.windDir === null || calm ? '' : ` from ${compass(obs.windDir)}`;
-      return { text: formatSpeed(obs.windSpeed, false), arrow, spoken: `wind ${formatSpeed(obs.windSpeed)}${from}` };
-    }
-    case 'precip':
-      return obs.precip1h === null ? null : { text: formatMm(obs.precip1h), arrow: null, spoken: `${formatMm(obs.precip1h)} in the past hour` };
-    default:
-      return null;
-  }
+const READINGS = {
+  air: {
+    backH: 2,
+    label: (o) => (o.airTemp === null ? null : { text: formatDegrees(o.airTemp, false), arrow: null, spoken: `air ${formatDegrees(o.airTemp, false)}` }),
+  },
+  wind: {
+    backH: 2,
+    label(o) {
+      if (o.windSpeed === null) return null;
+      const calm = o.windSpeed < 0.5;
+      const arrow = calm || o.windDir === null ? null : (o.windDir + 180) % 360;
+      const from = o.windDir === null || calm ? '' : ` from ${compass(o.windDir)}`;
+      return { text: formatSpeed(o.windSpeed, false), arrow, spoken: `wind ${formatSpeed(o.windSpeed)}${from}` };
+    },
+  },
+  precip: {
+    backH: 2,
+    label: (o) => (o.precip1h === null ? null : { text: formatMm(o.precip1h), arrow: null, spoken: `${formatMm(o.precip1h)} in the past hour` }),
+  },
+  snow: {
+    backH: 24,
+    label: (o) => (o.snowDepth === null ? null : { text: formatCm(o.snowDepth), arrow: null, spoken: `${formatCm(o.snowDepth)} of snow on the ground` }),
+  },
+} satisfies Record<string, ReadingKind>;
+
+/** What a layer shows of the stations: one reading, or 'any' for every station, without a number. */
+export type StationReading = keyof typeof READINGS | 'any';
+
+/** The tiny label beside a station's marker, or null when the reading does not hold what the layer shows. */
+export function markerLabel(obs: StationObservation | null, reading: StationReading | null): MarkerLabel | null {
+  return obs && reading && reading !== 'any' ? READINGS[reading].label(obs) : null;
+}
+
+/**
+ * The reading a layer's marker stands for: the station's newest that holds
+ * what the layer shows. Null when the station does not measure it: it is not
+ * on that layer's map.
+ */
+export function readingFor(s: StationLatest, reading: StationReading | null): StationObservation | null {
+  if (!s.latest || !reading) return null;
+  if (reading === 'any' || markerLabel(s.latest, reading)) return s.latest;
+  const from = s.latest.time.getTime() - READINGS[reading].backH * 3_600_000;
+  return newest((s.observations ?? []).filter((o) => o.time.getTime() >= from && markerLabel(o, reading)));
 }
 
 /** Great-circle distance in km. */

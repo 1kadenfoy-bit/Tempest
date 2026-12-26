@@ -50,6 +50,9 @@ const PARTNER_LICENCE = 'The provider’s own notice, shown with each station; d
 type RelaySource = SourceEntry & { publisher: string; provides: string };
 const shared = { kind: 'stations', time: { kind: 'observed', stepMinutes: 60 }, gridKm: null, offline: false } as const;
 
+/** Fire weather stations' snow sensors read 0 or 600 cm where others nearby read 100 (checked Dec 25, 2026): not used as snow depth on the map. */
+export const UNSURE_SNOW = /^bc-fire:/;
+
 /** Every network the helper copies, by the `src` its stations carry. */
 export const sources: readonly RelaySource[] = [
   {

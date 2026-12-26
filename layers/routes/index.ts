@@ -41,6 +41,7 @@ export const routes: LayerSlots = {
   pinNeeds: [],
   saveNeeds: [],
   mapOnly: true,
+  stationReading: 'any',
   ownCard: true,
   chartLabel: 'No chart: the Routes layer shows trails and routes.',
   legend,

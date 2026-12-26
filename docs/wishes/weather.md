@@ -16,6 +16,7 @@ the old wording moves to "Changed".
 18. (Dec 22) **Weather stations cover all of North America.** Official means any station an industry uses: mines, ski resorts, firefighting, highways, power companies and the like, as well as weather services. Only free sources.
 19. (Dec 22) **People's home stations (and open-source, do-it-yourself ones) are shown too, in orange-yellow: the regular marker, only its colour differs**, so it is plain they are less reliable. They give way to official stations.
 23. (Dec 22) **Every weather station in Canada, and those of Kyrgyzstan, Japan and the Alps**, wherever a free source exists. The rest of the world gets its official reporting stations with them.
+35. (Dec 26) **Weather stations follow the layer**: "if you have weather stations on and are on precip layer. Every weather station that has precip is visible on the map. Same for tides or wind." Only the stations that measure what the layer shows are on the map, each with its value; the Map layer and the Summary show them all.
 
 ## Weather everywhere (the globe)
 
