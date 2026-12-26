@@ -157,6 +157,41 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     $('hero').dataset.word = String(Boolean(hero && !/\d/.test(hero.value)));
   };
 
+  /** The week strip's days, in the place's own time. */
+  const renderDays = (now: Date) => {
+    const wk = weekRange(now, undefined, cursor.last);
+    // Many days (longer models): short labels, and the daily values step aside.
+    const compact = wk.days.length > 8;
+    week.dataset.compact = String(compact);
+    const days = $('week-days');
+    if (days.childElementCount !== wk.days.length || days.dataset.today !== wk.days[2]!.toISOString() || days.dataset.compact !== String(compact)) {
+      const cols = `repeat(${wk.days.length}, minmax(0, 1fr))`;
+      days.style.gridTemplateColumns = cols;
+      $('week-dividers').style.gridTemplateColumns = cols;
+      days.dataset.compact = String(compact);
+      days.innerHTML = '';
+      $('week-dividers').innerHTML = '';
+      for (const d of wk.days) {
+        const s = document.createElement('span');
+        const name = document.createElement('span');
+        name.className = 'week-day-name';
+        const full = formatDayLabel(new Date(d.getTime() + 12 * H), now);
+        if (full === 'Today') s.className = 'today';
+        // "W18": the weekday's first letter and the date; today keeps its name in full.
+        // Past two weeks of days only the date fits.
+        name.textContent = compact ? shortDay(new Date(d.getTime() + 12 * H), wk.days.length > 15) : full;
+        if (compact) name.title = full;
+        const extra = document.createElement('span');
+        extra.className = 'week-day-extra';
+        s.append(name, extra);
+        days.append(s);
+        $('week-dividers').append(document.createElement('span'));
+      }
+      days.dataset.today = wk.days[2]!.toISOString();
+    }
+    return { wk, compact };
+  };
+
   const render = () => {
     const t = cursor.time;
     const now = new Date();
@@ -168,7 +203,8 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     renderHero();
     // Said even before there is a time line (no run reached yet: "No signal…"; Nov 28).
     $('chart-status').textContent = status;
-    if (!t) return;
+    // The days need no run either: right from the start, as the time above them is.
+    if (!t) { renderDays(now); return; }
     const look = lookback();
     chart.style.setProperty('--needle-at', `${look * 100}%`);
     const { start, end } = cardRange(t, chartHours(), look);
@@ -283,42 +319,13 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     }
 
     // Week strip
-    const wk = weekRange(now, undefined, cursor.last);
-    // Many days (longer models): short labels, and the daily values step aside.
-    const compact = wk.days.length > 8;
+    const { wk, compact } = renderDays(now);
     // Up to two weeks a day still fits its high and low, stacked; past that they step aside.
     const extrasFit = wk.days.length <= 15;
-    week.dataset.compact = String(compact);
     const wspan = wk.end.getTime() - wk.start.getTime();
     const pct = (d: Date) => Math.min(100, Math.max(0, ((d.getTime() - wk.start.getTime()) / wspan) * 100));
-    const days = $('week-days');
-    if (days.childElementCount !== wk.days.length || days.dataset.today !== wk.days[2]!.toISOString() || days.dataset.compact !== String(compact)) {
-      const cols = `repeat(${wk.days.length}, minmax(0, 1fr))`;
-      days.style.gridTemplateColumns = cols;
-      $('week-dividers').style.gridTemplateColumns = cols;
-      days.dataset.compact = String(compact);
-      days.innerHTML = '';
-      $('week-dividers').innerHTML = '';
-      for (const d of wk.days) {
-        const s = document.createElement('span');
-        const name = document.createElement('span');
-        name.className = 'week-day-name';
-        const full = formatDayLabel(new Date(d.getTime() + 12 * H), now);
-        if (full === 'Today') s.className = 'today';
-        // "W18": the weekday's first letter and the date; today keeps its name in full.
-        // Past two weeks of days only the date fits.
-        name.textContent = compact ? shortDay(new Date(d.getTime() + 12 * H), wk.days.length > 15) : full;
-        if (compact) name.title = full;
-        const extra = document.createElement('span');
-        extra.className = 'week-day-extra';
-        s.append(name, extra);
-        days.append(s);
-        $('week-dividers').append(document.createElement('span'));
-      }
-      days.dataset.today = wk.days[2]!.toISOString();
-    }
     // A layer's small values under each day (temperature: high and low).
-    [...days.children].forEach((el, k) => {
+    [...$('week-days').children].forEach((el, k) => {
       const d0 = wk.days[k]!;
       const d1 = wk.days[k + 1] ?? wk.end;
       const raw = extrasFit ? layer?.weekDay?.(d0, d1) ?? '' : '';
