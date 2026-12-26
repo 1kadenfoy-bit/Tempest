@@ -37,15 +37,15 @@ export const stationTag = (level: number, middle: number, rising: boolean) => ({
 
 /** The pin's water with its level from the middle, and the middle above the zero heights are counted from; null while loading or without a tide. */
 function here(): { water: Water; level: (t: number) => number; middle: number } | null {
-  const { all, water, surge, rivers, waiting } = tideState();
+  const { all, water, surge, rivers, open, waiting } = tideState();
   if (!all || !water || waiting || water.kind === 'none') return null;
-  const known = { all, surge, rivers }, middle = middleAbove(water, known);
+  const known = { all, surge, rivers, open }, middle = middleAbove(water, known);
   return Number.isFinite(middle) ? { water, middle, level: (t) => levelAt(water, known, t) } : null;
 }
 /** The turns between two times, kept while the redraws of one moment ask for the same ones. */
 const kept = new Map<string, { inputs: unknown[]; out: Turn[] }>();
 function turns(from: number, to: number): Turn[] {
-  const h = here(), st = tideState(), key = `${from}|${to}`, inputs = [st.water, st.surge, st.rivers], had = kept.get(key);
+  const h = here(), st = tideState(), key = `${from}|${to}`, inputs = [st.water, st.surge, st.rivers, st.open], had = kept.get(key);
   if (!h) return [];
   if (had && had.inputs.every((x, i) => x === inputs[i])) return had.out;
   const out = turnsOf(h.level, from, to);
@@ -64,7 +64,8 @@ function stream(t: number): { knots: number; from: number } | null {
   return Number.isFinite(u) && Number.isFinite(v) ? { knots: Math.hypot(u, v) * KNOT, from: ((Math.atan2(-u, -v) * 180) / Math.PI + 360) % 360 } : null;
 }
 const noStream = (): string => {
-  const { flow, problem } = tideState();
+  const { flow, problem, water } = tideState();
+  if (water?.on === 'land') return 'On land';
   if (flow === 'none') return 'No current forecast here';
   return flow ? 'Past the forecast' : problem ?? '…';
 };
@@ -90,6 +91,9 @@ function streamTurns(from: number, most: number): { t: number; strong: boolean; 
 
 // ---- the card
 
+/** Why a place has no tide, in a few words. */
+const noTide = (w: Water): string => (w.basin ? 'This lake is not tidal' : w.on === 'land' ? 'On land' : w.on === 'fresh' ? 'The tide does not reach here' : 'Too far from the sea');
+
 function hero(): Hero | null {
   const st = tideState(), t = cursorTime();
   if (flowing()) {
@@ -97,7 +101,7 @@ function hero(): Hero | null {
     if (s) return { value: formatKnots(s.knots), unit: 'kn', chip: { text: s.knots < 0.1 ? 'Slack' : `Running ${towards(s.from)}`, color: flowColour(s.knots) } };
     return st.flow === null && !st.problem ? null : { value: '–', unit: 'kn', chip: { text: noStream(), color: 'var(--ink-3)' } };
   }
-  if (st.water?.kind === 'none') return { value: 'No tide', unit: '', chip: { text: st.water.basin ? 'This lake is not tidal' : 'Too far from the sea', color: 'var(--ink-3)' } };
+  if (st.water?.kind === 'none') return { value: 'No tide', unit: '', chip: { text: st.problem ?? noTide(st.water), color: 'var(--ink-3)' } };
   const h = here(), v = h ? h.level(t) : NaN;
   if (!h || !Number.isFinite(v)) return st.problem ? { value: '–', unit: metres(), chip: { text: st.problem, color: 'var(--ink-3)' } } : null;
   const rate = h.level(t + H / 2) - h.level(t - H / 2);
@@ -158,13 +162,13 @@ function bars(start: Date, end: Date, binHours: number): Bars | null {
   };
 }
 /** What heights are counted from, in words. */
-const zero = (w: Water): string => (w.kind === 'river' ? 'the gauge’s zero' : w.kind === 'lake' ? 'its lowest this month' : 'the lowest tides');
+const zero = (w: Water): string => (w.kind === 'river' ? 'the gauge’s zero' : w.kind === 'lake' || w.kind === 'open' ? 'its lowest this month' : 'the lowest tides');
 
 // ---- card up
 
 function flowCards(): Card[] {
   const t = cursorTime(), found = streamTurns(t, 6);
-  if (!found.length) return [{ kind: 'status', icon: 'info', text: tideState().flow === null && !tideState().problem ? 'Still loading.' : noStream(), note: 'The current is forecast from Puget Sound to Campbell River, 2 days ahead.' }];
+  if (!found.length) return [{ kind: 'status', icon: 'info', text: tideState().flow === null && !tideState().problem ? 'Still loading.' : noStream(), note: 'The current is forecast for the sea, not for lakes, rivers or the narrowest inlets.' }];
   return [{
     kind: 'rows', title: 'Turns of the stream',
     rows: found.map((x) => ({ label: `${x.strong ? 'Strongest' : 'Weakest'} ${formatCursorTime(new Date(x.t))}`, value: `${formatKnots(x.knots)} kn${x.strong ? ` ${towards(x.from)}` : ''}` })),
@@ -271,7 +275,7 @@ function details(ctx: DetailContext): Card[] {
       ],
       note: 'From a month of readings at the lake’s own gauge, November 26 to December 26 2026. Its level follows rain and melt.',
     }];
-    return [{ kind: 'rows', title: 'Nearest tide', rows: w.station ? [{ label: w.station.name, value: formatDistance(w.km, undefined, true) }] : [], note: 'Put the pin near the sea to see its tide. Most lakes have none that can be measured.' }];
+    return [{ kind: 'rows', title: 'Nearest tide', rows: w.station ? [{ label: w.station.name, value: formatDistance(w.km, undefined, true) }] : [], note: 'Put the pin on the sea to see its tide. Most lakes have none that can be measured.' }];
   }
   const h = here();
   if (!h) return [{ kind: 'status', icon: 'info', text: st.problem ?? 'Still loading.' }];
@@ -293,7 +297,7 @@ function details(ctx: DetailContext): Card[] {
   }
   out.push(turnsCard(h, ctx));
   // Near the Fraser, the tide's way up it.
-  if (w.kind !== 'sea' || st.rivers.size) out.push(riverCard(w, ctx));
+  if (w.kind !== 'open' && (w.kind !== 'sea' || st.rivers.size)) out.push(riverCard(w, ctx));
   if (w.basin === 'Sechelt Inlet') {
     const all = st.all, outside = nearestStation(all, 49.63, -124.06);
     out.push({
@@ -331,10 +335,15 @@ function legend(doc: Document): HTMLElement {
 
 function footer(): string[] {
   const st = tideState(), w = st.water, safe = 'Not for navigation.';
-  if (flowing()) return [`ECCC CIOPS Salish Sea, 500 m, 2 days ahead${st.flowRun ? ` · run of ${formatAxisTime(st.flowRun)}` : ''}`, safe];
+  if (flowing()) {
+    if (!st.flow || st.flow === 'none') return [safe];
+    const { first, then } = st.flow.of, squares = first.km < 1 ? `${first.km * 1000} m` : `${first.km} km`;
+    return [`${first.name}, ${squares} · run of ${formatAxisTime(first.run)}`, ...(then ? [`Before and after its 2 days: ${then.name}, ${then.km} km`] : []), safe];
+  }
   if (!w || w.kind === 'none') return [safe];
   if (w.kind === 'river') return [`${w.name} gauge, Water Survey of Canada, ${formatDistance(w.km)} away${st.read ? ` · read ${formatCursorTime(st.read)}` : ''}`, 'Carried ahead with the tide and the weather at the river’s mouth.', safe];
   if (w.kind === 'lake') return ['Pitt River gauge, Water Survey of Canada, carried through to the lake', `An estimate. ${safe}`];
+  if (w.kind === 'open') return [`World sea level forecast (Mercator Ocean, via Open-Meteo), 8 km, tide and weather together${st.openRun ? ` · run of ${formatAxisTime(st.openRun)}` : ''}`, 'Needs a connection: no tide station is near.', safe];
   return [`Tide at ${w.name}, ${formatDistance(w.km)} away: worked out on the phone, works offline`, st.surge ? 'Weather part: ECCC GDSPS, 10 days ahead' : st.problem ?? 'Finding the weather’s part…', safe];
 }
 

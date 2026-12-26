@@ -336,3 +336,29 @@ test('home stations are orange-yellow and say so; US airports and industry stati
   await expect(panel.locator('.station-source')).toContainText('NOAA and its data providers disclaim liability');
   await page.screenshot({ path: `${SHOTS}/home-panel.png` });
 });
+
+// Kaden, Dec 26, 2026: "Bouyus and weather stations in the water should be added like weather stations".
+test('buoys stand on the water like any station, with their waves and the water\u2019s temperature', async ({ page, context }) => {
+  test.skip(LIVE, 'recorded answers');
+  await stub(context);
+  const now = thisHour() / 60_000;
+  const rows = Array.from({ length: 48 }, (_, i) => [now - (47 - i) * 60, 8.6, 43.2, 100, 54, null, null, null, null, 1.7, 5, 8.1]);
+  const cors = { headers: { 'access-control-allow-origin': '*' } };
+  await context.route('**/raw.githubusercontent.com/**', (r) => (r.request().url().endsWith('index.json')
+    ? r.fulfill({ json: { cells: ['-125_45'], latest: [], us: { cells: [] } }, ...cors })
+    : r.fulfill({ json: { notices: [], stations: [{ id: '46146', src: 'buoys', name: 'Halibut Bank buoy', by: 'Environment and Climate Change Canada', lat: 49.34, lon: -123.73, elev: null, rows }] }, ...cors })));
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'wind' })));
+  await started(page);
+  await jump(page, [-123.73, 49.42], 9);
+  const buoy = page.locator('[data-station="buoys:46146"]');
+  await expect(buoy).toHaveAttribute('aria-label', 'Weather station Halibut Bank buoy, wind 43 km/h from E', { timeout: 30_000 });
+  await buoy.click();
+  const panel = page.getByRole('dialog').filter({ has: page.locator('.station-panel') });
+  await expect(panel.locator('.station-values')).toContainText('Waves1.7 m');
+  await expect(panel.locator('.station-values')).toContainText('Between waves5 s');
+  await expect(panel.locator('.station-values')).toContainText('Water8 \u00b0C');
+  await expect(panel.locator('.station-panel')).toHaveAttribute('data-series', 'ready', { timeout: 30_000 });
+  await expect(panel.locator('[data-chart="waves"]')).toBeVisible();
+  await expect(panel.locator('[data-chart="water"]')).toBeVisible();
+  await expect(panel.locator('.station-link')).toHaveAttribute('href', 'https://www.ndbc.noaa.gov/station_page.php?station=46146');
+});

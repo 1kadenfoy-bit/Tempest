@@ -4,7 +4,7 @@ import { createTidePredictor } from '@neaps/tide-predictor';
 import { describe, expect, it } from 'vitest';
 import { shareOf, tideAt } from './predict';
 import { carryAhead, lakeLevel, STEP } from './river';
-import { at, evenly, turnsOf } from './series';
+import { at, evenly, finer, joined, turnsOf } from './series';
 import { nearestStation, readStations, stationNamed, stationTide } from './stations';
 
 const file = readFileSync('public/tides/stations.bin');
@@ -52,6 +52,16 @@ describe('the tide', () => {
 });
 
 describe('series', () => {
+  it('an hourly tide read closer keeps its hours and its turns', () => {
+    const wave = (t: number) => 2 * Math.sin((t / (12.42 * 3.6e6)) * 2 * Math.PI), s = { from: 0, step: 3.6e6, values: Array.from({ length: 30 }, (_, k) => wave(k * 3.6e6)) }, f = finer(s, 6);
+    expect(f.values).toHaveLength(29 * 6 + 1);
+    expect(at(f, 5 * 3.6e6)).toBeCloseTo(s.values[5]!, 9);
+    for (let t = 3.6e6; t < 28 * 3.6e6; t += 6e5) expect(Math.abs(at(f, t) - wave(t))).toBeLessThan(0.02);
+  });
+  it('two forecasts become one, the first where it has a value', () => {
+    const j = joined({ from: 2, step: 1, values: [NaN, 5, 5] }, { from: 0, step: 1, values: [1, 1, 1, 1, 1, 1, 1] });
+    expect(j).toMatchObject({ from: 0, values: [1, 1, 1, 5, 5, 1, 1] });
+  });
   it('blends between steps and says nothing outside or across a long gap', () => {
     const s = evenly([{ t: 0, v: 0 }, { t: 2 * H, v: 2 }, { t: 9 * H, v: 9 }], 0, H, 10);
     expect(at(s, 1.5 * H)).toBeCloseTo(1.5);

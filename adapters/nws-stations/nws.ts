@@ -20,7 +20,7 @@
 // - Public domain (US government work).
 
 import type { Station, StationObservation } from '../../core/stations/stations';
-import { hourly } from '../../core/stations/stations';
+import { hourly, NOT_AT_SEA } from '../../core/stations/stations';
 import { US } from '../../core/sources/areas';
 import type { UsRow } from '../station-relay/relay';
 
@@ -78,7 +78,7 @@ export function parseObservation(feature: unknown, strict = false): StationObser
     precip1h: value(p.precipitationLastHour, 'mm', bad),
     snowDepth: null,
     humidity: value(p.relativeHumidity, 'percent', bad),
-    visibility: km(value(p.visibility, 'm', bad)),
+    visibility: km(value(p.visibility, 'm', bad)), ...NOT_AT_SEA,
   };
 }
 

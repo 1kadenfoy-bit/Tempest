@@ -10,6 +10,7 @@ import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
 import { basinAt, onRiver } from '../../core/tide/places';
 import type { ShapeField } from '../../render/grid-gl/typed-rate-layer';
 import { mapPiece } from '../map/town-tiles';
+import { inside } from '../map/ground-at';
 
 type Ring = [number, number][];
 
@@ -43,10 +44,10 @@ const CLOSEST = 15;
 /** Pieces whose water is kept, for the next picture over the same place. */
 const KEPT = 48;
 
-interface Water { has: 'sea' | 'river'; rings: Ring[] }
+interface Water { has: 'sea' | 'river' | null; rings: Ring[] }
 const kept = new Map<string, Promise<Water[] | null>>();
 
-/** The tidal water of a piece of the map, its corners in shares of the piece; null where the map has no such piece. */
+/** The water of a piece of the map, tidal or not, its corners in shares of the piece; null where the map has no such piece. */
 function waterOf(z: number, x: number, y: number): Promise<Water[] | null> {
   const key = `${z}/${x}/${y}`;
   let p = kept.get(key);
@@ -55,7 +56,7 @@ function waterOf(z: number, x: number, y: number): Promise<Water[] | null> {
     p = mapPiece(z, x, y).then((data) => {
       // Nothing came (no signal, or a place outside the stored map): asked again the next time.
       if (!data.byteLength) { kept.delete(key); return null; }
-      return tidalWater(data, z, x, y);
+      return watersIn(data, z, x, y);
     });
     p.catch(() => kept.delete(key));
   }
@@ -64,7 +65,7 @@ function waterOf(z: number, x: number, y: number): Promise<Water[] | null> {
   return p;
 }
 
-function tidalWater(data: ArrayBuffer, z: number, x: number, y: number): Water[] {
+function watersIn(data: ArrayBuffer, z: number, x: number, y: number): Water[] {
   const layer = new VectorTile(new PbfReader(new Uint8Array(data))).layers.water, out: Water[] = [];
   for (let i = 0; layer && i < layer.length; i++) {
     const f = layer.feature(i);
@@ -72,10 +73,21 @@ function tidalWater(data: ArrayBuffer, z: number, x: number, y: number): Water[]
     for (const polygon of classifyRings(f.loadGeometry())) {
       const rings = polygon.map((r) => r.map((q): [number, number] => [q.x / layer.extent, q.y / layer.extent]));
       const has = tidal(String(f.properties.kind ?? ''), String(f.properties.kind_detail ?? ''), rings[0]!.map(([a, b]) => [lonOf((x + a) / 2 ** z), latOf((y + b) / 2 ** z)]));
-      if (has) out.push({ has, rings });
+      out.push({ has, rings });
     }
   }
   return out;
+}
+
+/** The shores are whole at this zoom. */
+const SHORE_ZOOM = 14;
+/** What the map shows at a place: water with a tide, other water, or land; null where it has no piece there. */
+export async function shownAt(lat: number, lon: number): Promise<'tidal' | 'fresh' | 'land' | null> {
+  const n = 2 ** SHORE_ZOOM, x = (((mercX(lon) % 1) + 1) % 1) * n, y = mercY(lat) * n;
+  const water = await waterOf(SHORE_ZOOM, Math.floor(x), Math.floor(y)).catch(() => null);
+  if (!water) return null;
+  const here = water.filter((w) => inside(w.rings.map((r) => r.map(([a, b]) => ({ x: a, y: b }))), x - Math.floor(x), y - Math.floor(y)));
+  return here.some((w) => w.has) ? 'tidal' : here.length ? 'fresh' : 'land';
 }
 
 /** How many zooms up a missing piece is looked for in a larger one. */
@@ -118,6 +130,7 @@ export async function waterShape([w, s, e, n]: BBox, zoom: number, side = 2048):
   const fill = (list: readonly Piece[]) => {
     const paths = { sea: new Path2D(), river: new Path2D() };
     for (const p of list) for (const { has, rings } of p.water) for (const ring of rings) {
+      if (!has) continue;
       ring.forEach(([a, b], i) => paths[has][i ? 'lineTo' : 'moveTo'](((p.x + a) / p.n - merc[0]) * k, ((p.y + b) / p.n - merc[1]) * k));
       paths[has].closePath();
     }

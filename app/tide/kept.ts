@@ -17,6 +17,9 @@ export class Kept<T> {
   /** Whether it is held and still fresh. */
   has(key: string): boolean { const e = this.entries.get(key); return !!e && e.value !== null && Date.now() - e.at < this.freshMs; }
 
+  /** Asked for again the next time, and still held until then. */
+  stale(key: string): void { const e = this.entries.get(key); if (e) e.at = 0; }
+
   ask(key: string, fetch: () => Promise<T>): Promise<T | null> {
     let e = this.entries.get(key);
     if (e && e.value !== null && Date.now() - e.at < this.freshMs) return Promise.resolve(e.value);
