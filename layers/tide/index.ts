@@ -359,6 +359,8 @@ export const tide: LayerSlots = {
   ownData: true,
   ownHours: true,
   mapSwitch: 'shown',
+  // The gauges measure how high the water stands, not how it runs.
+  get stationReading() { return flowing() ? undefined : 'waterLevel' as const; },
   binOptions: [1, 3],
   binDefault: 1,
   chartLabel: 'How high the water stands, or how fast it runs, across the window. Drag to move through time.',

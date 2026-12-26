@@ -3,7 +3,7 @@
 // overlay asks only for these. Values stay in the app's metric units (°C,
 // km/h, mm, cm, m) and are turned into text by core/units/format.ts.
 import { compass } from '../wind/wind';
-import { formatCm, formatDegrees, formatMm, formatSpeed } from '../units/format';
+import { formatCm, formatDegrees, formatMm, formatSpeed, formatWaterNumber, unitLabel } from '../units/format';
 
 /** One station, from whichever network runs it. */
 export interface Station {
@@ -49,10 +49,14 @@ export interface StationObservation {
   wavePeriod: number | null;
   /** °C, the water near its surface. */
   waterTemp: number | null;
+  /** m above the chart's zero (Canada's charts', or the US's MLLW), as a tide gauge measures it. */
+  waterLevel: number | null;
 }
 
 /** What a station on land has no instrument for. */
-export const NOT_AT_SEA = { waveHeight: null, wavePeriod: null, waterTemp: null } as const;
+export const NOT_AT_SEA = { waveHeight: null, wavePeriod: null, waterTemp: null, waterLevel: null } as const;
+/** For networks that measure one thing only. */
+export const NOTHING_MEASURED = { airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, humidity: null, visibility: null, ...NOT_AT_SEA } as const;
 
 /** A station with its newest reading (null when none came back). */
 export interface StationLatest {
@@ -81,7 +85,7 @@ export function newest(observations: readonly StationObservation[]): StationObse
 
 export function hasValues(o: StationObservation): boolean {
   return o.airTemp !== null || o.windSpeed !== null || o.windDir !== null || o.gust !== null || o.precip1h !== null || o.snowDepth !== null || o.humidity !== null || o.visibility !== null
-    || o.waveHeight !== null || o.wavePeriod !== null || o.waterTemp !== null;
+    || o.waveHeight !== null || o.wavePeriod !== null || o.waterTemp !== null || o.waterLevel !== null;
 }
 
 /** Oldest first, one reading per time (the later in the list wins), for charts. */
@@ -158,6 +162,8 @@ interface ReadingKind {
    * networks send rain, or snow depth, with only some of their reports.
    */
   backH: number;
+  /** Only stations in or by the water measure it: the land's networks are not asked. */
+  atSea?: true;
   /** The tiny label beside the marker; null when the reading does not hold it. */
   label(o: StationObservation): MarkerLabel | null;
 }
@@ -191,10 +197,29 @@ const READINGS = {
     backH: 24,
     label: (o) => (o.snowDepth === null ? null : { text: formatCm(o.snowDepth), arrow: null, spoken: `${formatCm(o.snowDepth)} of snow on the ground` }),
   },
+  waves: {
+    backH: 2, atSea: true,
+    label(o) {
+      if (o.waveHeight === null) return null;
+      const text = `${formatWaterNumber(o.waveHeight)} ${unitLabel('elevation')}`;
+      return { text, arrow: null, spoken: `waves ${text}` };
+    },
+  },
+  waterLevel: {
+    backH: 2, atSea: true,
+    label(o) {
+      if (o.waterLevel === null) return null;
+      const text = `${formatWaterNumber(o.waterLevel)} ${unitLabel('elevation')}`;
+      return { text, arrow: null, spoken: `water at ${text}` };
+    },
+  },
 } satisfies Record<string, ReadingKind>;
 
 /** What a layer shows of the stations: one reading, or 'any' for every station, without a number. */
 export type StationReading = keyof typeof READINGS | 'any';
+
+/** Whether only stations in or by the water can show this. */
+export const onlyAtSea = (reading: StationReading): boolean => reading !== 'any' && 'atSea' in READINGS[reading];
 
 /** The tiny label beside a station's marker, or null when the reading does not hold what the layer shows. */
 export function markerLabel(obs: StationObservation | null, reading: StationReading | null): MarkerLabel | null {

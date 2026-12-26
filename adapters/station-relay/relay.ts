@@ -296,7 +296,7 @@ function observation(r: unknown): StationObservation[] {
   return [{
     time: new Date(num(r[0])! * 60_000), airTemp: num(r[1]), windSpeed: num(r[2]), windDir: num(r[3]),
     gust: num(r[4]), precip1h: num(r[5]), snowDepth: num(r[6]), humidity: num(r[7]), visibility: num(r[8]),
-    waveHeight: num(r[9]), wavePeriod: num(r[10]), waterTemp: num(r[11]),
+    waveHeight: num(r[9]), wavePeriod: num(r[10]), waterTemp: num(r[11]), waterLevel: null,
   }];
 }
 

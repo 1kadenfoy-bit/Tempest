@@ -21,6 +21,7 @@ export type SourceKind =
   | 'tide-stations'
   | 'sea-model'
   | 'river-gauges'
+  | 'tide-gauges'
   | 'radar'
   | 'stations'
   | 'cameras'
