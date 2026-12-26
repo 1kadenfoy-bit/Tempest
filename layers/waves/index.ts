@@ -24,7 +24,9 @@ const settings: Setting[] = [
 const metres = () => unitLabel('elevation');
 const height = (m: number) => formatWaterNumber(m);
 /** Small waves need the hundredth: 0.24 m. Feet are small enough without it. */
-const fine = (m: number) => formatWaterNumber(m, m < 1 && unitSystem() === 'metric' ? 2 : 1);
+const fine = (m: number) => (m < 0.005 ? '0' : formatWaterNumber(m, m < 1 && unitSystem() === 'metric' ? 2 : 1));
+/** Below this (m) there is nothing to call waves. */
+const FLAT = 0.05;
 const seconds = (t: number) => `${t < 5 ? t.toFixed(1) : Math.round(t)} s`;
 const swellOnly = () => waveState().shown === 'swell';
 const cursorTime = () => (waveState().cursor ?? new Date()).getTime();
@@ -62,7 +64,7 @@ function hero(): Hero | null {
   if (water === 'land' || water === 'river') return { value: 'No waves', unit: '', chip: { text: nothing(), color: 'var(--ink-3)' } };
   if (!s) return nothing() === '…' ? null : { value: '–', unit: metres(), chip: { text: nothing(), color: 'var(--ink-3)' } };
   const h = shownHeight(s);
-  return { value: small() ? fine(h) : height(h), unit: metres(), chip: { text: `Biggest about ${small() ? fine(h * BIGGEST) : height(h * BIGGEST)} ${metres()}`, color: waveColour(h * BIGGEST) } };
+  return { value: small() ? fine(h) : height(h), unit: metres(), chip: { text: h < FLAT ? (swellOnly() && s.h >= FLAT ? 'No swell here, only wind waves' : 'Almost flat') : `Biggest about ${small() ? fine(h * BIGGEST) : height(h * BIGGEST)} ${metres()}`, color: waveColour(h * BIGGEST) } };
 }
 
 function readout(): Readout {
@@ -96,7 +98,7 @@ function bars(start: Date, end: Date, binHours: number): Bars | null {
       if (!l.length) return { start: b.start, end: b.end, ...NOTHING };
       const h = mean(l.map(shownHeight)), share = mean(l.map(swellShare));
       return {
-        start: b.start, end: b.end, lo: 0, hi: h, label: small() ? fine(h) : height(h), colorLo: waveColour(h * 0.75), colorHi: waveColour(h),
+        start: b.start, end: b.end, lo: 0, hi: h, label: h < FLAT ? '0' : height(h), colorLo: waveColour(h * 0.75), colorHi: waveColour(h),
         ...(parts ? { parts: [{ size: h * share, color: waveColour(h) }, { size: h * (1 - share), color: paleWaveColour(h) }] } : {}),
       };
     }),

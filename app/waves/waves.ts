@@ -8,7 +8,7 @@ import type { BBox } from '../../core/geo/grid-request';
 import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
 import { ageText, runAgeHours } from '../../core/time/run-age';
 import { crestsOver } from '../../core/waves/crests';
-import { compose, greatLakes, measure, modelShare, read, type Filled, type Lakes, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
+import { compose, greatLakes, measure, modelShare, read, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
 import { HOURS_BACK } from '../../core/waves/growth';
 import { swellHeight } from '../../core/waves/sea';
 import { setWaveState, waveState } from '../../core/waves/state';
@@ -94,7 +94,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     await src.filesRun();
     if (mine !== pinSeq) return;
     tellSteps();
-    await loadPin({ ...p, times: steps().map((t) => t.getTime()), runs: opts.windRuns(p.lat, p.lon), current: () => mine === pinSeq, changed: () => { if (waveState().hours.length) told(); opts.onData(); } });
+    await loadPin({ ...p, times: steps().map((t) => t.getTime()), runs: opts.windRuns(p.lat, p.lon), current: () => mine === pinSeq, changed: () => { if (waveState().hours.length) { told(); document.body.dataset.wavesPin = waveState().water ?? 'none'; } opts.onData(); } });
     if (mine === pinSeq) done();
   }
   function done() { document.body.dataset.wavesPin = waveState().water ?? 'none'; told(); opts.onData(); }
@@ -123,7 +123,6 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   /** Before the global run starts, its first step stands. */
   const globalStep = (t: number) => { const r = src.heldGlobal(); return r ? Math.min(r.to.getTime(), Math.max(r.from.getTime(), t)) : t; };
 
-  let lakes: { key: string; round: Lakes } | null = null;
   let openings: { key: string; box: BBox; got: Openings } | null = null;
   const sizeOf = (b: BBox) => { if (b === src.WHOLE) return { nx: 360, ny: 164 }; const wide = (b[2] - b[0]) * Math.max(0.2, Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180)), tall = b[3] - b[1], k = SQUARES / Math.max(wide, tall); return { nx: Math.max(2, Math.round(wide * k)), ny: Math.max(2, Math.round(tall * k)) }; };
   const middle = (b: BBox) => [(b[1] + b[3]) / 2, (b[0] + b[2]) / 2] as const;
@@ -216,7 +215,6 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     const wind = fewAtATime(back(t), 4, async (h) => { if (here()) await src.windGrid(runs, box, zoom, h); });
     const round = await lakesRound(box);
     if (!round || !here()) return;
-    lakes = { key: box.join(','), round };
     const models = wanted(box, t).map(src.heldGrid).filter((g): g is Filled => g !== null), { nx, ny } = sizeOf(box), key = `${box.join(',')}|${models.map((m) => m.km.toFixed(1)).join()}`;
     if (openings?.key !== key) {
       const one: Sample = { ...got }, work = measure(round, box, nx, ny, (lon, lat, fresh) => {

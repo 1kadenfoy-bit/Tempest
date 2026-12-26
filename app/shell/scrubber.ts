@@ -89,14 +89,15 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   const chartHours = () => layer?.frames?.windowHours ?? spanHours();
   const windowHoursNow = () => spanHours();
 
-  let shownBin = 0;
+  let shownBins = '';
   let lastSpan = 0;
   const renderPicker = () => {
     const picker = $('bin-picker');
     picker.hidden = Boolean(layer?.frames) || !layer?.bars || Boolean(layer?.peek);
     const now = binHours();
-    if (shownBin === now && picker.childElementCount === binOptions().length) return;
-    shownBin = now;
+    const say = `${now} of ${binOptions().join()}`;
+    if (shownBins === say) return;
+    shownBins = say;
     picker.replaceChildren(...binOptions().map((h) => {
       const b = document.createElement('button');
       b.textContent = `${h} h`;

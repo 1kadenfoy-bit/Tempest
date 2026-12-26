@@ -72,6 +72,9 @@ the old wording moves to "Changed".
 32. (Dec 26) **The Tides layer shows how high the water stands and how it runs**, at the pin and on the map, past and ahead, and "bc has tidal lakes": Pitt Lake has its own tide, and other places whose tide depends on more than the open sea have theirs (the Fraser and the Pitt, Sechelt Inlet). Kaden, of the mockup: "The tide mockup looks great please implement".
 33. (Dec 26) **The tide is drawn as bars**, not as a smooth curve (Kaden, shown both: "Bar").
 34. (Dec 26) **The tide's colours stay on the water while the map zooms** (Kaden, of the live app: "Every time you own the color goes blank", read as "zoom"). They may be coarser for a moment, never gone.
+35. (Dec 26) **The Waves layer shows wave heights on oceans and lakes**, at the pin and on the map, for now and the days ahead: "This should do oceans and lakes … Presumably surfer forecasts would be good to research". Kaden, of the mockup: "I like the mock up", then "Looks good implement layer".
+36. (Dec 26) **From a distance the waves are moving half circles; close in they are real waves in 3D**: "I like the semi circle wave animations for at a distance. But once we zoom in up close you should make 3d waves like you did with cornices etc".
+37. (Dec 26) **The movement looks like waves, with "the relative size and direction and frequency as the forecast"**: a higher forecast draws higher waves, a longer period longer ones that come less often, and they run the way the forecast says.
 
 ## Changed
 

@@ -73,6 +73,8 @@ export async function loadPin({ lat, lon, times, runs, current, changed }: PinJo
     if (coastShare < 1) await findGlobe;
   }
   if (!current()) return;
+  // Salt water with no word from any wave model may be the open sea: the wind here says too little about it.
+  if (failed && !nearCoast && !nearGlobe) { setWaveState({ ...none, water: 'sea', problem: failed }); changed(); return; }
 
   // ---- from the wind
   // A pin the coastal model just misses lies in an inlet for the global one too, whatever its larger squares say.
