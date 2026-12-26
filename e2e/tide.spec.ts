@@ -98,6 +98,21 @@ test('Pitt Lake takes its level from the river; Harrison Lake has no tide', asyn
   await expect(other.locator('#hero-chip-text')).toHaveText('This lake is not tidal');
 });
 
+// GitHub's machine, Dec 26, 2026: Pitt Lake's number stayed empty when the pin was read twice at once. The connection coming back reads it again.
+test('a pin read again before its first reading is through still gets its tide', async ({ page }) => {
+  await page.addInitScript(() => {
+    let until = Infinity;
+    const again = setInterval(() => {
+      // From the moment the layer has its stations, and half a second on.
+      if (until === Infinity && performance.getEntriesByType('resource').some((r) => r.name.includes('tides/stations'))) until = performance.now() + 500;
+      if (performance.now() > until) clearInterval(again);
+      else dispatchEvent(new Event('online'));
+    }, 10);
+  });
+  await open(page, 'pitt');
+  await expect(hero(page)).toHaveText(/^\d\.\d$/, { timeout: 20_000 });
+});
+
 test('with none of its sources answering, the tide still shows, and says it is the tide alone', async ({ page }) => {
   await open(page, 'bay', false);
   await expect(hero(page)).toHaveText(/^\d\.\d$/, { timeout: 60_000 });

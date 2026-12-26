@@ -96,7 +96,8 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     // A pin on land has no tide, however near the sea.
     water = onMap(water, await shownAt(p.lat, p.lon));
     if (mine !== pinSeq) return;
-    if (moved || water.on) setTideState({ water, ...(water.on ? { flow: 'none' as const } : {}), waiting: water.kind === 'sea' || maybeOpen(water, p.elevation) });
+    // Still waiting: an earlier reading of this pin gave way to this one before it could say.
+    if (moved || tideState().waiting || water.on) setTideState({ water, ...(water.on ? { flow: 'none' as const } : {}), waiting: water.kind === 'sea' || maybeOpen(water, p.elevation) });
     if (water.on) { setTideState({ problem: null }); done(); return; }
     if (!online()) { setTideState({ problem: water.kind === 'none' ? 'The open sea needs a connection' : 'Tide only: the weather’s part needs a connection', waiting: false }); done(); return; }
     if (maybeOpen(water, p.elevation)) {
