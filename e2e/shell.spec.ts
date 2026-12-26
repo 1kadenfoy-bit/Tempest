@@ -445,6 +445,7 @@ test.describe('shell pixels (map hidden)', () => {
     // is on the Routes layer only since Dec 22 2026, Kaden's word; its picture no longer has to load first.)
     await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    // The picture has the River gauges switch since Dec 26 2026 (Kaden: "the reading locations should be added like weather stations").
     await expect(page).toHaveScreenshot('shell-map-panel.png', live(page));
   });
   test('pulled up', async ({ page }) => {
