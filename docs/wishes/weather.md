@@ -68,6 +68,7 @@ the old wording moves to "Changed".
 28. (Dec 25) **One bar chart shows both on the Snow layer**: "the bars show the difference in snow depth and the location of the bar is the depth". Bars are 6, 12 or 24 hours, because "1hr increments is less useful"; 12 first.
 29. (Dec 25) **The Snow map keeps its colours zoomed out, for Depth and Change alike, and the snow ends in a smooth line**, not in squares: "When I zoom out the map seems to loose its color. Depth works but change doesn’t … kinda square boundary for the no snow line".
 30. (Dec 25) **No cloud under the height where the lowest air condenses**: damp air near the ground is not drawn as cloud (Kaden: "Implement it", after the test of seven ways). The same on the map, the card, the side view, routes and the Summary, from the science of rising air, not a hand-picked rule.
+31. (Dec 25) **Cornices show on the Snow layer in 3D, each with a warning label; a tap on the label opens its card**: "when in the snow layer the cornices show and then have a label on them as a warning. When you click the label it shows the" card. The 3D lip and its shade as in the mockup, a bit bigger. It says "likely", never a size or a safe line.
 
 ## Changed
 
