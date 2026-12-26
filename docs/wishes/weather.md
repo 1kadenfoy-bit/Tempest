@@ -16,7 +16,7 @@ the old wording moves to "Changed".
 18. (Dec 22) **Weather stations cover all of North America.** Official means any station an industry uses: mines, ski resorts, firefighting, highways, power companies and the like, as well as weather services. Only free sources.
 19. (Dec 22) **People's home stations (and open-source, do-it-yourself ones) are shown too, in orange-yellow: the regular marker, only its colour differs**, so it is plain they are less reliable. They give way to official stations.
 23. (Dec 22) **Every weather station in Canada, and those of Kyrgyzstan, Japan and the Alps**, wherever a free source exists. The rest of the world gets its official reporting stations with them.
-35. (Dec 26) **Weather stations follow the layer**: "if you have weather stations on and are on precip layer. Every weather station that has precip is visible on the map. Same for tides or wind." Only the stations that measure what the layer shows are on the map, each with its value; the Map layer and the Summary show them all.
+38. (Dec 26) **Weather stations follow the layer**: "if you have weather stations on and are on precip layer. Every weather station that has precip is visible on the map. Same for tides or wind." Only the stations that measure what the layer shows are on the map, each with its value; the Map layer and the Summary show them all.
 
 ## Weather everywhere (the globe)
 
@@ -73,6 +73,9 @@ the old wording moves to "Changed".
 32. (Dec 26) **The Tides layer shows how high the water stands and how it runs**, at the pin and on the map, past and ahead, and "bc has tidal lakes": Pitt Lake has its own tide, and other places whose tide depends on more than the open sea have theirs (the Fraser and the Pitt, Sechelt Inlet). Kaden, of the mockup: "The tide mockup looks great please implement".
 33. (Dec 26) **The tide is drawn as bars**, not as a smooth curve (Kaden, shown both: "Bar").
 34. (Dec 26) **The tide's colours stay on the water while the map zooms** (Kaden, of the live app: "Every time you own the color goes blank", read as "zoom"). They may be coarser for a moment, never gone.
+35. (Dec 26) **Flow and tide cover at least the whole ocean round Canada**, on the map and at the pin (Kaden: "It should cover the whole ocean around Canada at a min. So should tide").
+36. (Dec 26) **A pin on land has no tide and no flow** (Kaden: "I can click the land and still get a ride reading. That doesn't make sense", read as "tide"). It says "On land".
+37. (Dec 26) **Buoys and weather stations in the water are weather stations like the others** (Kaden: "Bouyus and weather stations in the water should be added like weather stations"): the same marker and window, with their waves and the water's temperature as well.
 
 ## Changed
 

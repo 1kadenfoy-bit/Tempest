@@ -69,9 +69,15 @@ for (const [layer, chart, hours] of [
     if ((await page.locator('body').getAttribute('data-sheet')) !== 'up') await page.click('#sheet-handle');
     await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
     const box = page.locator(`#sheet ${chart}`).first();
-    await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-    await page.locator('#sheet').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
-    const b = (await box.boundingBox())!;
+    // One step, tried again when it fails: the cards are made anew as each answer lands, and a chart found a moment ago can be gone.
+    let b = { x: 0, y: 0, width: 0, height: 0 };
+    await expect(async () => {
+      await box.evaluate((e) => e.scrollIntoView({ block: 'center' }), undefined, { timeout: 5_000 });
+      await page.locator('#sheet').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
+      const at = await box.boundingBox();
+      expect(at).not.toBeNull();
+      b = at!;
+    }).toPass({ timeout: 30_000 });
     // The chart's own width: the time line under it, without the room for the heights.
     // The cards are drawn again as answers land: a chart replaced just as it is measured has no width, so the new one is measured.
     let plot = 0;

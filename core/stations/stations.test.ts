@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cellsFor, distanceKm, hourly, inBox, isStale, markerLabel, newest, readingFor, spread, timeline, type StationLatest, type StationObservation } from './stations';
+import { cellsFor, distanceKm, hourly, inBox, isStale, markerLabel, newest, NOT_AT_SEA, readingFor, spread, timeline, type StationLatest, type StationObservation } from './stations';
 import { formatAgo, setUnitSystem } from '../units/format';
 
 const obs = (time: string, o: Partial<StationObservation> = {}): StationObservation => ({
-  time: new Date(time), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, humidity: null, visibility: null, ...o,
+  time: new Date(time), airTemp: null, windSpeed: null, windDir: null, gust: null, precip1h: null, snowDepth: null, humidity: null, visibility: null, ...NOT_AT_SEA, ...o,
 });
 
 afterEach(() => setUnitSystem('metric'));

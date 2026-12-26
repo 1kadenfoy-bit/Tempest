@@ -12,8 +12,9 @@
 //   station { id, src, name, by, lat, lon, elev, n?, rows[] } with `n` its
 //   notice, and each row [minutes since 1970, air °C, wind km/h, wind from °,
 //   gust km/h, precipitation in the past hour mm, snow depth cm, relative
-//   humidity %, visibility km], the past 50 h. The last two came on Dec 22:
-//   older rows are shorter. Humidity is worked out from the dew point where a
+//   humidity %, visibility km], the past 50 h, and from the water [wave height
+//   m, wave period s, water °C] after them (Dec 26); rows are shorter where
+//   nothing of the last ones was measured. Humidity is worked out from the dew point where a
 //   report carries only that (airports).
 // - latest/<west>_<south>.json: { stations[] }, each [id, name, lat, lon,
 //   elevation m, network, ...row]: US airports ("Airport") and the stations of
@@ -236,6 +237,19 @@ export const sources: readonly RelaySource[] = [
     licence: 'Free reuse with the source named (ARSO)',
     attribution: 'Source: ARSO (Slovenian Environment Agency)', link: 'https://meteo.arso.gov.si',
   },
+  // Kaden, Dec 26, 2026: "Bouyus and weather stations in the water should be added like weather stations".
+  {
+    ...shared, id: 'buoys', name: 'Buoys and platforms at sea', publisher: 'the station helper', area: WORLD,
+    provides: 'Measured wind, waves, and air and water temperature on the open water: Environment Canada’s buoys on both coasts, the US ones and other countries’',
+    variables: ['air temperature', 'wind', 'gusts', 'wave height', 'wave period', 'water temperature', 'humidity', 'visibility'],
+    licence: 'NOAA, public distribution; each owner is named with its station', attribution: 'NOAA National Data Buoy Center, which passes on each owner’s readings', link: 'https://www.ndbc.noaa.gov',
+  },
+  {
+    ...shared, id: 'coast', name: 'Lighthouses, piers and harbour stations', publisher: 'the station helper', area: WORLD,
+    provides: 'Measured weather at lighthouses, piers, reefs and harbours, most of them in the US, Alaska and the Great Lakes',
+    variables: ['air temperature', 'wind', 'gusts', 'wave height', 'wave period', 'water temperature', 'humidity', 'visibility'],
+    licence: 'NOAA, public distribution; each owner is named with its station', attribution: 'NOAA National Data Buoy Center, which passes on each owner’s readings', link: 'https://www.ndbc.noaa.gov',
+  },
   {
     ...shared, id: 'synop', name: 'World weather reports (SYNOP)', publisher: 'the station helper', area: WORLD,
     provides: 'Measured temperature and wind at the world’s official reporting stations, Kyrgyzstan’s among them',
@@ -248,6 +262,10 @@ export const sources: readonly RelaySource[] = [
 
 /** People's own stations among them: shown as less reliable, and after every official one. */
 export const HOME_IDS: ReadonlySet<string> = new Set(['italy-home']);
+
+/** Buoys and platforms, out on the water. They stand alone there, so they are placed before the land's stations. */
+export const SEA_IDS: ReadonlySet<string> = new Set(['buoys']);
+const NDBC_IDS: ReadonlySet<string> = new Set(['buoys', 'coast']);
 
 const bySrc = new Map(sources.map((s) => [s.id, s]));
 
@@ -278,6 +296,7 @@ function observation(r: unknown): StationObservation[] {
   return [{
     time: new Date(num(r[0])! * 60_000), airTemp: num(r[1]), windSpeed: num(r[2]), windDir: num(r[3]),
     gust: num(r[4]), precip1h: num(r[5]), snowDepth: num(r[6]), humidity: num(r[7]), visibility: num(r[8]),
+    waveHeight: num(r[9]), wavePeriod: num(r[10]), waterTemp: num(r[11]),
   }];
 }
 
@@ -296,7 +315,8 @@ export function parseCell(json: unknown): RelayStation[] {
     const station: Station = {
       id: `${src.id}:${str(s.id)}`, name: titleCase(str(s.name) || str(s.id)), provider: str(s.by) || src.name, sourceId: src.id,
       lat, lon, elevation: num(s.elev),
-      attribution: (notice || src.attribution).replace(/\.$/, ''), link: src.link,
+      attribution: (notice || src.attribution).replace(/\.$/, ''),
+      link: NDBC_IDS.has(src.id) ? `${src.link}/station_page.php?station=${encodeURIComponent(str(s.id))}` : src.link,
     };
     return [{ station, latest: newest(observations), observations }];
   });

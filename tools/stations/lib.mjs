@@ -5,8 +5,9 @@
 //
 // A row is [minutes since 1970, air °C, wind km/h, wind from °, gust km/h,
 // precipitation in the past hour mm, snow depth cm, relative humidity %,
-// visibility km]; what a station did not measure is null, never zero. Rows
-// from before Dec 22, 2026 end at the snow depth.
+// visibility km, wave height m, wave period s, water °C]; what a station did not measure is null, never zero. Rows
+// from before Dec 22, 2026 end at the snow depth, and rows without a reading
+// from the water end at the visibility.
 
 export const CELL_DEG = 5;
 /** Rows older than this are dropped, and a station with none left goes. */
@@ -38,7 +39,7 @@ export function visibilityKm(miles) {
 }
 
 /** One row, checked; null when nothing in it was measured. */
-export function row(time, { air, wind, dir, gust, precip, snow, humidity, visibility }) {
+export function row(time, { air, wind, dir, gust, precip, snow, humidity, visibility, waves, period, water }) {
   const min = Math.round(new Date(time).getTime() / 60_000);
   if (!Number.isFinite(min)) return null;
   const r = [
@@ -46,6 +47,8 @@ export function row(time, { air, wind, dir, gust, precip, snow, humidity, visibi
     round(within(gust, 0, 450)), round(within(precip, 0, 200)), round(within(snow, 0, 1500), 0),
     round(within(humidity, 0, 100), 0), round(within(visibility, 0, 200)),
   ];
+  const sea = [round(within(waves, 0, 30)), round(within(period, 0, 40), 0), round(within(water, -5, 45))];
+  if (sea.some((v) => v !== null)) r.push(...sea);
   return r.slice(1).some((v) => v !== null) ? r : null;
 }
 

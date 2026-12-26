@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { heightsAt, pickMarks, planMap, sampleGrid, spread } from './map';
 import { basinAt, onRiver } from './places';
 import { readStations, stationNamed, stationTide } from './stations';
-import { causesAt, levelAt, middleAbove, waterAt } from './water';
+import { causesAt, levelAt, maybeOpen, middleAbove, onMap, openSea, waterAt } from './water';
 
 const file = readFileSync('public/tides/stations.bin');
 const all = readStations(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
@@ -27,6 +27,24 @@ describe('the water at the pin', () => {
     expect(levelAt(w, { ...known, surge: { from: T - 3.6e6, step: 3.6e6, values: [0.3, 0.3, 0.3] } }, T) - alone).toBeCloseTo(0.3, 6);
     expect(c.moon + c.sun + c.season).toBeCloseTo(alone, 6);
     expect(middleAbove(w, known)).toBeGreaterThan(2.9);
+  });
+  it('has no tide on land, however near the sea (Kaden, Dec 26, 2026), but keeps a station’s own on its pier', () => {
+    const shore = waterAt(all, 49.26, -123.12, 47);
+    expect(shore.kind).toBe('sea');
+    expect(onMap(shore, 'land')).toMatchObject({ kind: 'none', on: 'land' });
+    expect(onMap(shore, 'fresh')).toMatchObject({ kind: 'none', on: 'fresh' });
+    expect(onMap(shore, null).kind).toBe('sea');
+    const s = shore.station!;
+    expect(onMap(waterAt(all, s.lat, s.lon, 2), 'land').kind).toBe('sea');
+  });
+  it('is the open sea’s far from any station, counted from its lowest', () => {
+    const w = waterAt(all, 48, -140, 0);
+    expect(maybeOpen(w, 0)).toBe(true);
+    expect(maybeOpen(onMap(w, 'land'), 0)).toBe(false);
+    expect(maybeOpen(waterAt(all, 49.3, -123.23, 0), 0)).toBe(false);
+    const open = { from: T, step: 3.6e6, values: [1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0, 0] }, k = { ...known, open }, sea = openSea(w);
+    expect(levelAt(sea, k, T + 2 * 3.6e6) + middleAbove(sea, k)).toBeCloseTo(3, 6);
+    expect(middleAbove(sea, known)).toBeNaN();
   });
   it('knows the places whose tide is their own', () => {
     expect(basinAt(-122.575, 49.42)).toBe('Pitt Lake');

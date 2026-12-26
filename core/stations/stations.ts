@@ -43,7 +43,16 @@ export interface StationObservation {
   humidity: number | null;
   /** How far one can see, km. Airports report it only up to a limit (10 to 24 km). */
   visibility: number | null;
+  /** m, the average of the highest third of the waves ("significant wave height"). Buoys. */
+  waveHeight: number | null;
+  /** s, the time between the waves that carry the most energy. Buoys. */
+  wavePeriod: number | null;
+  /** °C, the water near its surface. */
+  waterTemp: number | null;
 }
+
+/** What a station on land has no instrument for. */
+export const NOT_AT_SEA = { waveHeight: null, wavePeriod: null, waterTemp: null } as const;
 
 /** A station with its newest reading (null when none came back). */
 export interface StationLatest {
@@ -71,7 +80,8 @@ export function newest(observations: readonly StationObservation[]): StationObse
 }
 
 export function hasValues(o: StationObservation): boolean {
-  return o.airTemp !== null || o.windSpeed !== null || o.windDir !== null || o.gust !== null || o.precip1h !== null || o.snowDepth !== null || o.humidity !== null || o.visibility !== null;
+  return o.airTemp !== null || o.windSpeed !== null || o.windDir !== null || o.gust !== null || o.precip1h !== null || o.snowDepth !== null || o.humidity !== null || o.visibility !== null
+    || o.waveHeight !== null || o.wavePeriod !== null || o.waterTemp !== null;
 }
 
 /** Oldest first, one reading per time (the later in the list wins), for charts. */
