@@ -12,7 +12,7 @@ import { riversState } from '../../core/rivers/state';
 import { distanceKm } from '../../core/stations/stations';
 import { timeBins } from '../../core/time/bins';
 import { dayStart } from '../../core/time/window';
-import { flowUnit, formatArea, formatAxisTime, formatChange, formatCursorTime, formatDayLabel, formatDistance, formatFlow, formatFlowNumber, formatMinutesAgo, formatMmNumber, formatWaterNumber, formatWaterSigned, unitLabel } from '../../core/units/format';
+import { flowUnit, formatArea, formatAxisTime, formatChange, formatCursorTime, formatDayLabel, formatDistance, formatFlow, formatFlowNumber, formatMinutesAgo, formatMm, formatWaterNumber, formatWaterSigned, unitLabel } from '../../core/units/format';
 import { method, sources } from './method';
 
 const DAY = 24 * HOUR;
@@ -193,10 +193,9 @@ function feedCard(h: Here, t: number): Card | null {
   if (!f) return null;
   const end = Math.floor(t / HOUR) - f.from, over = (v: readonly number[]) => v.slice(end - 24, end).reduce((a, b) => a + b, 0);
   if (end < 24 || end > f.rain.length) return null;
-  const unit = unitLabel('rain');
   return {
     kind: 'stats', title: 'What feeds it', meta: `24 h to ${formatCursorTime(new Date(t))}`,
-    stats: [['Rain', f.rain, 'runs off now'], ['Snowmelt', f.melt, 'runs off now'], ['New snow', f.snow, 'waits up high']].map(([label, v, sub]) => ({ label: label as string, value: formatMmNumber(over(v as number[])), unit, sub: sub as string })),
+    stats: [['Rain', f.rain, 'runs off now'], ['Snowmelt', f.melt, 'runs off now'], ['New snow', f.snow, 'waits up high']].map(([label, v, sub]) => ({ label: label as string, value: formatMm(over(v as number[])), sub: sub as string })),
     note: `As water, averaged over the ${formatArea(h.gauge.area ?? 0)} that drain to this gauge. Snowmelt is a rough estimate from the warmth.`,
   };
 }
