@@ -93,7 +93,8 @@ test('crests move from a distance, and close in the sea is drawn in 3D', async (
   await expect(page.locator('body')).toHaveAttribute('data-waves-map', 'forecast', { timeout: 60_000 });
   await expect.poll(async () => (await waves(page)).moving, { timeout: 30_000 }).toBeGreaterThan(2);
   expect((await waves(page)).sea, 'no 3D sea from a distance').toBe(false);
-  await toMap(page, [-126.1, 48.95], 14.5, 60);
+  // The shore comes from the detailed base map, which the tests hold east of 123.75 W only: the Strait of Georgia.
+  await toMap(page, [-123.45, 49.25], 14.5, 60);
   await expect.poll(async () => { const w = await waves(page); return w.sea && w.seaMoving > 2; }, { timeout: 60_000 }).toBe(true);
   // The coastal forecast's own numbers, not the coarse ones that stand in on the way.
   await expect(page.locator('body')).toHaveAttribute('data-waves-map', 'forecast', { timeout: 60_000 });
