@@ -310,6 +310,8 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     addLayers(before?: string) { map.addLayer(fill, before); },
     update,
     setCursor(t: Date | null) { cursor = t; setTideState({ cursor: t, shown: shown() }); },
+    /** The measured gauges on the map changed: they come before the predicted tags. */
+    gaugesShown() { tagStations(); },
     pinMoved() { if (active) void loadPin().then(tagStations); },
     /** Height or flow was picked. */
     changed() {

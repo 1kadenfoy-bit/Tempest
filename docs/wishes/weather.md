@@ -76,6 +76,7 @@ the old wording moves to "Changed".
 35. (Dec 26) **Flow and tide cover at least the whole ocean round Canada**, on the map and at the pin (Kaden: "It should cover the whole ocean around Canada at a min. So should tide").
 36. (Dec 26) **A pin on land has no tide and no flow** (Kaden: "I can click the land and still get a ride reading. That doesn't make sense", read as "tide"). It says "On land".
 37. (Dec 26) **Buoys and weather stations in the water are weather stations like the others** (Kaden: "Bouyus and weather stations in the water should be added like weather stations"): the same marker and window, with their waves and the water's temperature as well.
+39. (Dec 26) **The Tides layer shows the measured tide gauges when weather stations are on** ("Same for tides or wind"), Canada's and the US's. A place with a gauge shows what was measured, not the predicted tag. On Flow there are none, as no station measures it. Kaden accepted the Canadian gauges' licence the same day: Tempest stays free and unsold, and each Canadian gauge's window carries the "not to be used for navigation" notice.
 
 ## Changed
 

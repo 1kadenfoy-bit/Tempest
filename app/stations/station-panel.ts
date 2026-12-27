@@ -49,6 +49,7 @@ export function valueTiles(o: StationObservation): HTMLElement {
   if (o.gust !== null) grid.append(fact('Gust', formatSpeed(o.gust)));
   if (o.precip1h !== null) grid.append(fact('Past hour', formatMm(o.precip1h)));
   if (o.snowDepth !== null) grid.append(fact('Snow depth', formatCm(o.snowDepth)));
+  if (o.waterLevel !== null) grid.append(fact('Water level', `${formatWaterNumber(o.waterLevel, 2)} ${unitLabel('elevation')}`));
   if (o.waveHeight !== null) grid.append(fact('Waves', `${formatWaterNumber(o.waveHeight)} ${unitLabel('elevation')}`));
   if (o.wavePeriod !== null) grid.append(fact('Between waves', `${Math.round(o.wavePeriod)} s`));
   if (o.waterTemp !== null) grid.append(fact('Water', formatTemp(o.waterTemp)));
@@ -242,6 +243,8 @@ export function stationCharts(obs: StationObservation[], start: Date, end: Date)
   });
   if (waves.length) chart('waves', 'Waves', `${unitLabel('elevation')} · the highest in ${BIN_HOURS} h`, { bins: waves, min: 0, max: Math.max(1, ...waves.map((b) => b.hi)) * 1.05 });
   warmth('water', 'Water', (o) => o.waterTemp);
+  const level = plain((o) => o.waterLevel, (v) => formatWaterNumber(v));
+  if (level.length) chart('level', 'Water level', `${unitLabel('elevation')} above the chart’s zero · low to high`, { bins: level, min: Math.min(0, ...level.map((b) => b.lo)), max: Math.max(1, ...level.map((b) => b.hi)) * 1.05 });
   const humidity = plain((o) => o.humidity, (v) => String(Math.round(v)));
   if (humidity.length) chart('humidity', 'Humidity', '% · low to high · tick = average', { bins: humidity, min: 0, max: 105 });
   const sight = plain((o) => o.visibility, (v) => formatDistanceNumber(v));
