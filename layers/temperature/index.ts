@@ -332,6 +332,7 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
 
 export const temperature: LayerSlots = {
   id: 'temperature',
+  stationReading: 'air',
   title: 'Temperature',
   profile: true,
   swatches: [temperatureGradient()],

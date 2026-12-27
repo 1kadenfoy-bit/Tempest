@@ -258,6 +258,7 @@ export const wind: LayerSlots = {
   method,
   methodSources: sources,
   id: 'wind',
+  stationReading: 'wind',
   title: 'Wind',
   profile: true,
   swatches: [windGradient()],

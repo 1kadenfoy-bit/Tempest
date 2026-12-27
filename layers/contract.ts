@@ -3,6 +3,7 @@
 // asks for them and never knows which layer it holds. Layers never import
 // each other, and never see a provider: they get values by variable name.
 import type { PointSeries, VariableName } from '../core/vocabulary';
+import type { StationReading } from '../core/stations/stations';
 import type { RouteInUse } from '../core/routes/weather';
 
 /** What the shell knows about the pin when it asks a layer. */
@@ -298,6 +299,12 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /**
+   * What the map's weather stations show on this layer (Kaden, Dec 26 2026):
+   * only those that measure it are on the map, with its value. 'any': all of
+   * them, without a value. Without it none are, as no station measures it.
+   */
+  stationReading?: StationReading | undefined;
   /** How a value of the layer reads on a tag on the map ("−7°"), with its colour on the layer's scale. */
   tag?(at: PlaceValue, settings: Record<string, string | boolean>): { text: string; color?: string | undefined };
   /** The layer's chart along the route in use (Round 9); the shell draws it in card up. */

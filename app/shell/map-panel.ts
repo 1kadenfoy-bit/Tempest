@@ -24,6 +24,8 @@ export interface MapPanelState {
   stations: boolean;
   /** The river gauges over the other layers; the Rivers layer always shows them. */
   gauges: boolean;
+  /** Why none of the stations are on the map now, when the layer is the reason. */
+  stationsNone?: string | undefined;
   /** The cameras overlay. */
   cameras: boolean;
   /** No connection (or saved data only): the stations and cameras switches cannot work. */
@@ -148,10 +150,11 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     ...LINE_FEATURES.map(featureTile),
   );
   const overlays = section('On the map', grid);
-  if (state.stationsOffline) {
+  const why = state.stationsOffline ? 'Needs a connection' : state.stationsNone;
+  if (why) {
     const note = document.createElement('span');
     note.className = 'toggle-note';
-    note.textContent = 'Needs a connection';
+    note.textContent = why;
     overlays.append(note);
   }
 

@@ -163,7 +163,7 @@ export function parseLatest(json: unknown): StationLatest[] {
     e.obs.push(o);
     byId.set(s.id, e);
   }
-  return [...byId.values()].map((e) => ({ station: e.station, latest: newest(e.obs) }));
+  return [...byId.values()].map((e) => ({ station: e.station, latest: newest(e.obs), observations: e.obs }));
 }
 
 /** One station's reports, as given (the overlay orders them for the chart). */

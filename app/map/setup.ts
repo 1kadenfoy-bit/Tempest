@@ -214,6 +214,7 @@ function openMapOptions(origin: HTMLElement): void {
     body: mapPanelBody({
       hillshade: S.prefs.hillshade, contours: S.prefs.contours, buildings3d: threeDHere() && buildingsOk() ? S.prefs.buildings3d : undefined,
       stations: S.prefs.stations, gauges: S.prefs.gauges, cameras: S.prefs.cameras, stationsOffline: !navigator.onLine || savedOnlyActive(),
+      stationsNone: S.active.stationReading ? undefined : `No weather station measures what ${S.active.title} shows`,
     }, (s) => {
       if (s.stations !== S.prefs.stations) S.stations.setEnabled(s.stations);
       S.prefs.stations = s.stations;

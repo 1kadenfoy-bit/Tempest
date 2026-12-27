@@ -1,6 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
-import { expect, test, type BrowserContext, type Page, reportDir, openMapOptions } from './fixtures';
+import { expect, test, type BrowserContext, type Page, reportDir, openMapOptions, pickLayer } from './fixtures';
 
 // The weather stations overlay: the switch, markers over the layer, and a
 // station's panel. Station answers are stubbed from saved real ones (ECCC,
@@ -126,8 +126,10 @@ test('weather stations: switch on, markers with measured values, tap one for its
     expect(q.get('bbox')).toMatch(/^-?\d+,-?\d+,-?\d+,-?\d+$/);
     expect(q.get('_is-minutely_obs-value')).toBe('false');
     expect(q.get('properties')).toContain('air_temp');
-    // Avalanche Canada's mountain station above the North Shore.
-    await expect(page.locator('[data-station="avcan-weather:11"]')).toHaveAttribute('aria-label', /Mt\. Strachan, 1,420 m/);
+    // Avalanche Canada's mountain station above the North Shore sends no precipitation: not on this layer (Kaden,
+    // Dec 26 2026: the stations "work via layer"; it was here without a number before). On Temperature it is, below.
+    await expect(page.locator('body')).toHaveAttribute('data-stations', /^\d+$/, { timeout: 30_000 });
+    await expect(page.locator('[data-station="avcan-weather:11"]')).toHaveCount(0);
   }
   // Precipitation (the first layer): the past hour's amount beside each marker that measures it.
   await expect(page.locator('.station-value:visible').first()).toHaveText(/ mm$/);
@@ -178,6 +180,10 @@ test('weather stations: switch on, markers with measured values, tap one for its
   expect(fit.last).toBeLessThanOrEqual(fit.bottom);
   await page.keyboard.press('Escape');
   await expect(page.locator('#place-text')).toHaveText(pinBefore ?? '');
+  if (!LIVE) {
+    await pickLayer(page, 'Temperature');
+    await expect(page.locator('[data-station="avcan-weather:11"]')).toHaveAttribute('aria-label', /Mt\. Strachan, 1,420 m, air /, { timeout: 30_000 });
+  }
 });
 
 test('weather stations: wind layer labels with arrows, units follow the setting; light theme and 3D terrain', async ({ page, context }) => {
@@ -197,6 +203,44 @@ test('weather stations: wind layer labels with arrows, units follow the setting;
   await page.waitForFunction(() => document.body.dataset.stations !== 'loading', undefined, { timeout: 60_000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${SHOTS}/light-3d-wind.png` });
+});
+
+// Kaden, Dec 26 2026: "on precip layer. Every weather station that has precip is visible on the map. Same for tides or wind".
+test('weather stations follow the layer: only those that measure what it shows, each with its value', async ({ page, context }) => {
+  test.skip(LIVE, 'stubbed only');
+  await stub(context);
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'map' })));
+  await started(page);
+  const settled = () => expect(page.locator('body')).toHaveAttribute('data-stations', /^\d+$/, { timeout: 30_000 });
+  const ids = (sel = '') => page.locator(`.station-marker${sel}`).evaluateAll((ms) => ms.map((m) => (m as HTMLElement).dataset.station!).sort());
+  // The map alone: every station, none with a number.
+  await settled();
+  const all = await ids();
+  expect(all.length).toBeGreaterThan(5);
+  await expect(page.locator('.station-value:visible')).toHaveCount(0);
+
+  const seen: Record<string, string[]> = {};
+  for (const layer of ['Precipitation', 'Wind', 'Snow'] as const) {
+    await pickLayer(page, layer);
+    await settled();
+    seen[layer] = await ids();
+    expect(seen[layer]!.length, layer).toBeGreaterThan(0);
+    await expect(page.locator('.station-value:visible'), layer).toHaveCount(seen[layer]!.length);
+    await page.screenshot({ path: `${SHOTS}/layer-${layer.toLowerCase()}.png` });
+  }
+  // Mt. Strachan measures wind and snow depth, but sends no precipitation.
+  expect(all).toContain('avcan-weather:11');
+  expect(seen.Wind).toContain('avcan-weather:11');
+  expect(seen.Precipitation).not.toContain('avcan-weather:11');
+  expect(seen.Snow!.length).toBeLessThan(all.length);
+  await expect(page.locator('.station-value:visible').first()).toHaveText(/ cm$/);
+
+  // Nothing a station measures: none on the map, and the switch says why.
+  await pickLayer(page, 'Clouds');
+  await expect(page.locator('body')).toHaveAttribute('data-stations', 'none');
+  await expect(page.locator('.station-marker')).toHaveCount(0);
+  await openMapOptions(page);
+  await expect(page.locator('.toggle-note')).toHaveText('No weather station measures what Clouds shows');
 });
 
 test('weather stations offline: the switch says it needs a connection', async ({ page, context }) => {
@@ -270,7 +314,7 @@ test('more station networks: when the helper cannot be reached, Canada\u2019s st
   test.skip(LIVE, 'stubbed only');
   await stub(context);
   await context.route('**/raw.githubusercontent.com/**', (r) => r.fulfill({ status: 500, body: '' }));
-  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true })));
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ stations: true, layer: 'temperature' }))); // Temperature: this station sends no precipitation (Kaden's rule 38, Dec 26 2026).
   await started(page);
   await expect(page.locator('[data-station="avcan-weather:11"]')).toBeVisible({ timeout: 30_000 });
   expect(await page.locator('.station-marker').count()).toBeGreaterThan(5);
