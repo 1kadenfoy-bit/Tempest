@@ -217,6 +217,7 @@ function legend(doc: Document): HTMLElement {
 
 export const snow: LayerSlots = {
   id: 'snow',
+  stationReading: 'snow',
   title: 'Snow',
   swatches: [depthGradient(), changeGradient()],
   method,

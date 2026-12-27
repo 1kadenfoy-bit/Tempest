@@ -193,6 +193,7 @@ export function radarLayer(shownNow: () => RadarShown): LayerSlots {
   const swatches = PRECIP_TYPES.map(precipGradient);
   return {
     id: 'radar',
+    stationReading: 'precip',
     title: 'Radar',
     method,
     methodSources: sources,
