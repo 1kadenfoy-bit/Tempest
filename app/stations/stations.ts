@@ -31,11 +31,12 @@ import './stations.css';
 import { onScreen } from '../map/on-screen';
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
-import { cellsFor, inBox, isStale, markerLabel, newest, readingFor, samePlace, spread, type Box, type Station, type StationLatest, type StationObservation, type StationReading } from '../../core/stations/stations';
+import { cellsFor, inBox, isStale, markerLabel, newest, onlyAtSea, readingFor, samePlace, spread, type Box, type Station, type StationLatest, type StationObservation, type StationReading } from '../../core/stations/stations';
 import { formatElevation } from '../../core/units/format';
 import { boxOfBounds, touches } from '../../core/sources/area';
 import * as eccc from '../../adapters/eccc-swob/swob';
 import * as avcan from '../../adapters/avcan-weather/stations';
+import * as chs from '../../adapters/chs-gauges/gauges';
 import * as madis from '../../adapters/noaa-madis/madis';
 import { HOME_IDS, UNSURE_SNOW } from '../../adapters/station-relay/relay';
 import { stationNetworks } from './networks';
@@ -71,7 +72,7 @@ const AVCAN_NOTICE = 'Avalanche Canada makes no guarantee regarding the complete
 
 const ARROW = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1 10 10 6 8 2 10z" fill="currentColor"/></svg>';
 
-const NOTICES: Readonly<Record<string, string>> = { [avcan.source.id]: AVCAN_NOTICE, [madis.source.id]: madis.DISCLAIMER, [madis.home.id]: madis.DISCLAIMER };
+const NOTICES: Readonly<Record<string, string>> = { [avcan.source.id]: AVCAN_NOTICE, [chs.source.id]: chs.NOTICE, [madis.source.id]: madis.DISCLAIMER, [madis.home.id]: madis.DISCLAIMER };
 const isHome = (s: Station) => s.sourceId === madis.home.id || HOME_IDS.has(s.sourceId);
 
 export interface StationsOptions {
@@ -80,6 +81,8 @@ export interface StationsOptions {
   reading: StationReading | null;
   pin: () => { lat: number; lon: number } | null;
   savedOnly: () => boolean;
+  /** The markers on the map changed. */
+  onShown?: () => void;
   fetchFn?: typeof fetch;
 }
 
@@ -148,14 +151,14 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
     if (map.getZoom() < MIN_ZOOM) { clear(); status('zoomed-out'); return; }
     const box = viewBox();
     const screen = boxOfBounds(onScreen(map));
-    const ecccHere = touches(eccc.source.area, screen);
+    const onLand = !onlyAtSea(shows), ecccHere = onLand && touches(eccc.source.area, screen);
     const near = cellsFor(box);
     const wide = map.getZoom() < WIDE_ZOOM || near.length > MAX_CELLS;
-    const avcanHere = !wide && touches(avcan.source.area, screen);
+    const avcanHere = onLand && !wide && touches(avcan.source.area, screen);
     const others = networks.filter((n) => touches(n.area, screen) && !n.without?.includes(shows));
     if (!ecccHere && !avcanHere && !others.length) { clear(); status('outside'); return; }
     // Only the cells the source's area touches are asked for.
-    const cells = (wide ? cellsFor(box, WIDE_CELL) : near).filter((c) => touches(eccc.source.area, c));
+    const cells = (wide ? cellsFor(box, WIDE_CELL) : near).filter((c) => ecccHere && touches(eccc.source.area, c));
     if (cells.length > MAX_CELLS) { clear(); status('zoomed-out'); return; }
     status('loading');
     const now = new Date();
@@ -219,8 +222,10 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
   }
 
   function clear() {
+    if (!shown.size) return;
     for (const s of shown.values()) s.marker.remove();
     shown.clear();
+    opts.onShown?.();
   }
 
   function fill(s: Shown) {
@@ -284,6 +289,7 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
       }
       fill(s);
     }
+    opts.onShown?.();
   }
 
   function seriesFor(st: Station, now: Date): Promise<StationObservation[]> {

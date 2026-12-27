@@ -173,6 +173,8 @@ S.stations = setupStations(S.map, {
   // Read only on a tap, after the pin exists.
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   savedOnly: () => savedOnlyActive(),
+  // The Tides layer's own tags leave the gauges' places free.
+  onShown: () => S.tide?.gaugesShown(),
 });
 
 // Cameras: another overlay over every layer (map panel), online only.
@@ -592,8 +594,8 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (layer.id === airQuality.id) { S.air.changed(); renderLegend(); }
   if (layer === sun) S.sun.changed();
   if (layer === snow) { S.snow.changed(); renderLegend(); }
-  if (layer === tide && key === 'shown') { S.tide.changed(); renderLegend(); renderRunAge(); }
-  if (layer === waves && key === 'shown') { S.waves.changed(); renderLegend(); }
+  if (layer === tide && key === 'shown') { S.tide.changed(); S.stations.setReading(tide.stationReading ?? null); renderLegend(); renderRunAge(); }
+  if (layer === waves && key === 'shown') { S.waves.changed(); S.stations.setReading(waves.stationReading ?? null); renderLegend(); }
   if (key === layer.mapSwitch) syncMapSwitch();
   if (layer === clouds) { syncCloudsThumb(); S.clouds.sideChanged(); }
   if (key === 'feels') void loadPinSky();

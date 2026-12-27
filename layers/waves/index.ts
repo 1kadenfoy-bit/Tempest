@@ -222,6 +222,8 @@ export const waves: LayerSlots = {
   ownData: true,
   ownHours: true,
   mapSwitch: 'shown',
+  // The buoys measure the whole height, not the swell's part of it.
+  get stationReading() { return swellOnly() ? undefined : 'waves' as const; },
   binOptions: [3, 6, 12],
   binDefault: 3,
   chartLabel: 'How high the waves are across the window. Drag to move through time.',

@@ -33,6 +33,8 @@ import { source as avcanWeather } from '../../adapters/avcan-weather/stations';
 import { sources as madis } from '../../adapters/noaa-madis/madis';
 import { source as nwsStations } from '../../adapters/nws-stations/nws';
 import { source as snotel } from '../../adapters/usda-snotel/snotel';
+import { source as chsGauges } from '../../adapters/chs-gauges/gauges';
+import { source as noaaGauges } from '../../adapters/noaa-gauges/gauges';
 import { source as geosphere } from '../../adapters/geosphere-tawes/tawes';
 import { sources as relayed } from '../../adapters/station-relay/relay';
 import { source as drivebcCameras } from '../../adapters/drivebc-cameras/drivebc';
@@ -53,7 +55,7 @@ import { BASEMAP_ATTRIBUTION, linkIn, plainText } from '../sources/credits';
 /** Every adapter's own declaration. */
 export const ADAPTER_SOURCES: readonly SourceEntry[] = [
   openMeteoMaps, openMeteoApi, ecccHrdpa, ecccCaldas, tideStations, ecccSeaLevel, ecccCurrents, openMeteoOcean, ecccGauges, ecccCoastalWaves, openMeteoWaves, ecccGlobalWaves, ecccAlerts, ecccRadar, ecccSwob, avcanWeather,
-  ...relayed, nwsStations, ...madis, snotel, geosphere, drivebcCameras, resortCameras, ...copiedCameras, avalancheCanada, avalancheMin,
+  ...relayed, chsGauges, noaaGauges, nwsStations, ...madis, snotel, geosphere, drivebcCameras, resortCameras, ...copiedCameras, avalancheCanada, avalancheMin,
   avalancheMcr, avalancheSpaw, avalancheIncidents,
   avalancheAtes, avalancheOrg, ecccRaqdps, ecccAqhi, openMeteoAir, openMeteoUv, bcWildfire, bcGeonames, worldGeonames, gedtm30, nrcanLandCover,
 ];

@@ -291,7 +291,11 @@ Checked Dec 21, 2026 (more networks, Kaden: "make the weather station data sourc
 - **Quebec's climate network** (`quebec`, RSCQ), checked Dec 22, 2026: one CSV of every station's past 24 hours, renewed at 20 past each hour, no CORS header, so the helper reads it. 257 stations: 179 with temperature, 146 precipitation, 150 snow depth, 31 wind; highest 1,145 m (Gaspésie). CC BY 4.0. Its times are Eastern without saying so.
 - **Buoys and stations in the water, checked Dec 26, 2026** (Kaden: "Bouyus and weather stations in the water should be added like weather stations"; `tools/stations/sea.mjs`, `buoys` and `coast`). NOAA's National Data Buoy Center passes on its own buoys, Environment Canada's and other countries', and lighthouses, piers and harbours: every station's newest reading in one 96 kB file, no key, no CORS header, so the station helper reads it on every run. 795 stations with a reading that day: 250 buoys and platforms, 545 on the shore. All 24 Canadian buoys that Environment Canada's own files held were in it. A station new to the helper has its past days asked for once, at most 250 a run, Canada's side of the world first.
   - *What is measured:* wind, gusts, air, wave height (average of the highest third), time between the strongest waves, water temperature, sometimes humidity and visibility. No precipitation. A buoy's wind is measured 3 to 5 m above the water, so it reads lower than a land station's 10 m.
-  - *Not in it:* tide gauges' water levels (only 35, all in Florida).
+  - *Not in it:* tide gauges' water levels (only 35, all in Florida): those come from the two services below.
+- **Measured tide gauges, checked Dec 26, 2026** (Kaden: "Same for tides"). Both answer any page, so the app asks them itself; no key.
+  - *Canada* (`adapters/chs-gauges`): the Canadian Hydrographic Service's `api-iwls.dfo-mpo.gc.ca`. One answer holds the past 20 minutes of every working gauge: 114, of which 75 stand in tidal water, 39 of the 114 west of 122° W. Metres above the chart's zero, as the layer counts. Its firewall turns away automated browsers (an error 500), so browser tests and screenshots use saved answers. Licence: free, not for sale or profit, not for navigation, with a set notice; accepted by Kaden, Dec 26.
+  - *US* (`adapters/noaa-gauges`): NOAA CO-OPS, 239 tidal gauges, one request each, at most 20 a view. Metres above MLLW, the US chart's zero. Public domain.
+  - *One look:* at 2 PM Pacific on Dec 26 the Vancouver gauge measured 4.08 m; the app's own tide with the weather's part said 3.9 m for English Bay, 10 km away.
 - **The rest of Canada, Japan, the whole Alps, and the world's reporting stations, checked Dec 22, 2026** (Kaden: "I want all of Canada's cameras and weather stations. Also ideally I get Kyrgyzstan, Japan, and alps stations"; `tools/stations/world.mjs`). All read by the station helper:
 
   | Network | How it is read | Stations | Licence |
@@ -512,7 +516,7 @@ Checked Nov 17, 2026 (used by `adapters/eccc-alerts/`):
 | Need | Source | Notes |
 | --- | --- | --- |
 | River level and flow | [ECCC real-time hydrometric data](https://api.meteo.gc.ca/collections/?lang=en) | Over 2,100 stations, last 30 days, same OGC API |
-| Tides | [CHS water-level API](https://tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) | Predictions, observations and forecasts at more than 700 stations; licence agreement required |
+| Tides | [CHS water-level API](https://tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) | Predictions, observations and forecasts at more than 700 stations. The measured levels are in the app since Dec 26, 2026 (`adapters/chs-gauges`) |
 | Tidal currents | Same API | Thin: [one analysis](https://runkelcorey.github.io/posts/2025-08-09-canadian-tidal-data/index.html) found fewer than 10 stations nationally |
 | Marine wind and waves | Built: the Waves layer, above | |
 
@@ -646,7 +650,7 @@ Most sources only ask for attribution. The ones below carry extra terms; record 
 | Avalanche Canada API | Terms of Use and Data Sharing Policy not yet read; email before relying on it |
 | ATES areas | No licence stated; website terms reserve reproduction. Used on Kaden's decision (personal, polite, attributed, as published) |
 | Mountain Information Network | Undocumented, needs a key; ask first |
-| CHS tides | Licence agreement required |
+| CHS tides | Accepted by Kaden, Dec 26, 2026: never sold, not for navigation, its notice shown |
 | CHS NONNA bathymetry | Non-navigational use only |
 | BlueSky Canada | Attribution required; embedding their maps not allowed; experimental |
 | CWFIS | Cite NRCan |

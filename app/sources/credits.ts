@@ -28,6 +28,8 @@ import { source as avcanWeather } from '../../adapters/avcan-weather/stations';
 import { sources as madis } from '../../adapters/noaa-madis/madis';
 import { source as nwsStations } from '../../adapters/nws-stations/nws';
 import { source as snotel } from '../../adapters/usda-snotel/snotel';
+import { source as chsGauges } from '../../adapters/chs-gauges/gauges';
+import { source as noaaGauges } from '../../adapters/noaa-gauges/gauges';
 import { source as geosphere } from '../../adapters/geosphere-tawes/tawes';
 import { sources as relayed } from '../../adapters/station-relay/relay';
 import { source as drivebcCameras } from '../../adapters/drivebc-cameras/drivebc';
@@ -98,6 +100,8 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(ecccSwob),
     adapter(avcanWeather),
     ...relayed.map(adapter),
+    adapter(chsGauges),
+    adapter(noaaGauges),
     adapter(nwsStations),
     ...madis.map(adapter),
     adapter(snotel),

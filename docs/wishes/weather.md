@@ -76,9 +76,10 @@ the old wording moves to "Changed".
 35. (Dec 26) **Flow and tide cover at least the whole ocean round Canada**, on the map and at the pin (Kaden: "It should cover the whole ocean around Canada at a min. So should tide").
 36. (Dec 26) **A pin on land has no tide and no flow** (Kaden: "I can click the land and still get a ride reading. That doesn't make sense", read as "tide"). It says "On land".
 37. (Dec 26) **Buoys and weather stations in the water are weather stations like the others** (Kaden: "Bouyus and weather stations in the water should be added like weather stations"): the same marker and window, with their waves and the water's temperature as well.
-38. (Dec 26) **The Waves layer shows wave heights on oceans and lakes**, at the pin and on the map, for now and the days ahead: "This should do oceans and lakes … Presumably surfer forecasts would be good to research". Kaden, of the mockup: "I like the mock up", then "Looks good implement layer".
-39. (Dec 26) **From a distance the waves are moving half circles; close in they are real waves in 3D**: "I like the semi circle wave animations for at a distance. But once we zoom in up close you should make 3d waves like you did with cornices etc".
-40. (Dec 26) **The movement looks like waves, with "the relative size and direction and frequency as the forecast"**: a higher forecast draws higher waves, a longer period longer ones that come less often, and they run the way the forecast says.
+39. (Dec 26) **The Tides layer shows the measured tide gauges when weather stations are on** ("Same for tides or wind"), Canada's and the US's. A place with a gauge shows what was measured, not the predicted tag. On Flow there are none, as no station measures it. Kaden accepted the Canadian gauges' licence the same day: Tempest stays free and unsold, and each Canadian gauge's window carries the "not to be used for navigation" notice.
+40. (Dec 26) **The Waves layer shows wave heights on oceans and lakes**, at the pin and on the map, for now and the days ahead: "This should do oceans and lakes … Presumably surfer forecasts would be good to research". Kaden, of the mockup: "I like the mock up", then "Looks good implement layer".
+41. (Dec 26) **From a distance the waves are moving half circles; close in they are real waves in 3D**: "I like the semi circle wave animations for at a distance. But once we zoom in up close you should make 3d waves like you did with cornices etc".
+42. (Dec 26) **The movement looks like waves, with "the relative size and direction and frequency as the forecast"**: a higher forecast draws higher waves, a longer period longer ones that come less often, and they run the way the forecast says.
 
 ## Changed
 
