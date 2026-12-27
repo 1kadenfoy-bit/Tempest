@@ -504,6 +504,29 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row, #map-pages), body
 .turn i { position: absolute; left: 0; right: 0; top: 0; height: 4px; }
 .turn strong { font: 700 14px/18px var(--font-number); color: var(--ink); }
 .turn[data-past='true'] { opacity: 0.5; }
+
+/* The Rivers card: the rapids with their classes, the key under a forecast, and what an estimate is made of. */
+.rapid-now { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 8px; }
+.rapid-now strong { font: 700 26px/32px var(--font-number); color: var(--ink); }
+.rapid-now span { font: var(--type-caption); color: var(--ink-2); }
+.rapid-days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 12px; }
+.rapid-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 12px; background: var(--fill-control); font: var(--type-caption); color: var(--ink-3); }
+.rapid-day strong { font: 700 14px/20px var(--font-body); color: var(--ink); white-space: nowrap; }
+.rapid-list { margin-top: 4px; }
+.rapid-row, .share-row { display: grid; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--stroke); }
+.rapid-row { grid-template-columns: 62px 1fr; }
+.share-row { grid-template-columns: 24px 1fr auto; }
+.rapid-list > :first-child { border-top: 0; }
+.rapid-class { display: flex; align-items: center; justify-content: center; height: 30px; border-radius: 10px; background: var(--fill-control); font: 700 14px/1 var(--font-body); color: var(--ink); }
+.rapid-name { display: block; font: 600 15px/20px var(--font-body); color: var(--ink); }
+.rapid-note { display: block; font: var(--type-caption); line-height: 18px; color: var(--ink-3); }
+.share-row i { height: 24px; border-radius: 8px; }
+.share-row strong { font: 700 15px var(--font-number); color: var(--ink); }
+.river-key { display: flex; gap: 14px; margin-top: 8px; font: var(--type-caption); color: var(--ink-2); }
+.river-key span { display: flex; align-items: center; gap: 6px; }
+.river-key i { background: var(--key); width: 16px; height: 3px; border-radius: 2px; }
+.river-key i[data-kind='dot'] { width: 8px; height: 8px; border-radius: 50%; }
+.river-key i[data-kind='band'] { height: 10px; border-radius: 3px; opacity: 0.25; }
 .card-canvas { display: block; width: 100%; }
 .band-table { width: 100%; border-collapse: collapse; font: var(--type-secondary); }
 .band-table th, .band-table td { padding: 5px 2px; text-align: center; font-weight: 500; }

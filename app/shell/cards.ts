@@ -13,6 +13,7 @@ import { renderAlongRoute } from './cards-route';
 import { renderPicture } from './cards-picture';
 import { renderMonth, renderRows, renderTurns } from './cards-tide';
 import { renderNumbers, renderRose, renderTrains } from './cards-waves';
+import { renderMeasuredForecast, renderRapids, renderShares, renderYear } from './cards-rivers';
 import { renderIssued, renderLink, renderProblem } from './cards-avalanche';
 
 const H = 3_600_000;
@@ -312,6 +313,14 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
       return renderNumbers(c);
     case 'rose':
       return renderRose(c);
+    case 'rapids':
+      return renderRapids(c);
+    case 'measured-forecast':
+      return renderMeasuredForecast(c);
+    case 'year':
+      return renderYear(c);
+    case 'shares':
+      return renderShares(c);
     case 'avy-problem':
       return renderProblem(c);
     case 'issued':

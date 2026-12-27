@@ -13,6 +13,7 @@ import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapte
 import { avalanche } from '../../layers/avalanche';
 import { tide } from '../../layers/tide';
 import { waves } from '../../layers/waves';
+import { rivers } from '../../layers/rivers';
 import { airQuality } from '../../layers/air-quality';
 import { clouds } from '../../layers/clouds';
 import { sun } from '../../layers/sun';
@@ -166,6 +167,7 @@ function ownSource(): string | null {
   if (S.active.id === airQuality.id) return S.air.short();
   if (S.active === tide) return S.tide.short();
   if (S.active === waves) return S.waves.short();
+  if (S.active === rivers) return S.rivers.short();
   // The Sun layer's UV comes from one model.
   if (S.active === sun) return 'GFS';
   // The ground alone: Protomaps, or the satellite picture's maker.
@@ -222,9 +224,9 @@ export function renderRunAge() {
     $('run-age').dataset.stale = String(a.stale);
     return;
   }
-  if (S.active === tide) {
-    const a = S.tide.ageLine();
-    nameSource(S.tide.short());
+  if (S.active === tide || S.active === rivers) {
+    const part = S.active === tide ? S.tide : S.rivers, a = part.ageLine();
+    nameSource(part.short());
     $('run-age').textContent = a.text;
     $('run-age').dataset.stale = String(a.stale);
     return;
@@ -389,6 +391,7 @@ layerBtn.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#run-age') && S.active === sun && S.sun.needsRetry()) { S.sun.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active === tide && S.tide.needsRetry()) { S.tide.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && S.active === waves && S.waves.needsRetry()) { S.waves.retry(); return; }
+  if ((e.target as HTMLElement).closest('#run-age') && S.active === rivers && S.rivers.needsRetry()) { S.rivers.retry(); return; }
   if ((e.target as HTMLElement).closest('#run-age') && document.body.dataset.run === 'error') { void app.loadRun(); return; }
   if (isOpenFrom(layerBtn)) { closePanel(); return; }
   app.warmLayers();
@@ -460,6 +463,10 @@ modelBtn().addEventListener('click', () => {
   }
   if (layer === waves) {
     openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(S.waves.sourceRows().map((r) => ({ ...r, current: false })), () => closePanel(), { current: true, onPick: () => closePanel() }, 'They work together: the finest wave model that reaches a place, and the wind on lakes and inlets that none of them reach.') });
+    return;
+  }
+  if (layer === rivers) {
+    openPanel({ origin: modelBtn(), title: 'Source', caption: `For this layer · ${layer.title}`, body: sourceMenuBody(S.rivers.sourceRows().map((r) => ({ ...r, current: false })), () => closePanel(), { current: true, onPick: () => closePanel() }, 'They work together: the gauges for what the rivers do now, the Centre’s forecast for the days ahead, and the gauges nearby for a river without one.') });
     return;
   }
   if (layer.frames) {

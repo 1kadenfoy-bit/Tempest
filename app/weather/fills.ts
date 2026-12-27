@@ -771,6 +771,7 @@ async function updateFillsUntimed(moving = false) {
   S.snow.update(S.active.id === 'snow', S.cursor.time ?? null, moving);
   S.tide.update(S.active.id === 'tide', S.cursor.time ?? null, moving);
   S.waves.update(S.active.id === 'waves', S.cursor.time ?? null, moving);
+  S.rivers.update(S.active.id === 'rivers', S.cursor.time ?? null);
   S.clouds.update(S.active.id === 'clouds' || features.get('clouds'), S.active.id === 'clouds', S.cursor.time ?? null, moving);
   // Before the radar's way out below, so its colours and reports leave the map for the radar too.
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());

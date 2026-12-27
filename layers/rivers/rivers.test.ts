@@ -1,0 +1,76 @@
+// Area: weather
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { HOUR, joinLine, type FlowForecast, type RiverGauge } from '../../core/rivers/gauges';
+import { companions } from '../../core/rivers/network';
+import { setRiversState, type RiverPin } from '../../core/rivers/state';
+import type { Card, DetailContext, PinData } from '../contract';
+import { rivers } from './index';
+
+const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: RiverGauge[] };
+const now = new Date('2026-12-26T18:00:00Z'), hour = now.getTime() / HOUR, FROM = hour - 72, hours = (n: number) => new Date(now.getTime() + n * HOUR);
+const pin: PinData = { series: null, elevation: 0 }, index = (id: string) => gauges.findIndex((g) => g.id === id), squamish = index('08GA022');
+// Every river at its middle day until now, then twice that.
+const forecast = (g: RiverGauge): FlowForecast | null => { const q = g.pct?.[4]; return g.fc && q ? { issued: now.getTime(), from: hour - (hour % 3), step: 3, q: Array.from({ length: 80 }, (_, i) => q * Math.min(2, 1 + i / 8)), lo: new Array<number>(80).fill(q * 0.9), hi: new Array<number>(80).fill(q * 3) } : null; };
+const lines = gauges.map((g) => joinLine(g, FROM, { from: FROM, level: new Array<number>(73).fill(2), flow: new Array<number | null>(73).fill(g.pct?.[4] ?? null) }, forecast(g)));
+const ctx = (over: Partial<DetailContext> = {}): DetailContext => ({ pin, index: -1, cursor: now, start: hours(-6), end: hours(24), now, bands: { treeline: null, alpine: null } as never, settings: { shown: 'level' }, binHours: 3, ...over });
+const card = <K extends Card['kind']>(kind: K) => rivers.details(ctx()).find((c) => c.kind === kind) as Extract<Card, { kind: K }> | undefined;
+type State = Parameters<typeof setRiversState>[0];
+const at = (p: RiverPin | null, more: State = {}) => setRiversState({ gauges, lines, near: companions(gauges), pin: p, feeds: new Map(), read: now.getTime(), waiting: false, problem: null, cursor: now.getTime(), shown: 'level', ...more });
+const onGauge = () => at({ lat: gauges[squamish]!.lat, lon: gauges[squamish]!.lon, gauge: squamish, reach: null, rapids: [] });
+const between = (rapids: { km: number; name?: string }[] = []) => at({ lat: 52, lon: -125, gauge: null, reach: { area: 500, gauges: [{ index: squamish, share: 600 }, { index: index('08GA071'), share: 400 }] }, rapids });
+
+const hero = () => rivers.hero!(pin, -1, {}), facts = () => rivers.facts!(pin, -1, now, now, {});
+
+beforeEach(onGauge);
+
+describe('the Rivers card at a gauge', () => {
+  it('leads with the level, how that is for this river, and what comes', () => {
+    const h = hero()!;
+    expect([h.value, h.unit]).toEqual(['2.00', 'm']);
+    expect(h.chip!.text).toBe('Usual for this river');
+    const labels = facts().map((f) => f.label);
+    expect(labels[0]).toBe('Flow');
+    expect(labels).toContain('In 24 h');
+  });
+  it('draws the level as bars that rise with the forecast, and how high it could reach', () => {
+    const b = rivers.bars!(pin, hours(-6), hours(24), 3, {})!;
+    expect(b.bins.at(-1)!.hi).toBeGreaterThan(b.bins[0]!.hi);
+    expect(b.bins.at(-1)!.ghost).toBeGreaterThan(b.bins.at(-1)!.hi);
+    expect(b.caption).toContain('dashed: could reach');
+  });
+  it('names the rapids with their class at this flow (Kaden, Dec 26 2026: "It should say the what the rapids are!")', () => {
+    const c = card('rapids')!;
+    expect(c.list.map((r) => r.name)).toContain('Devil’s Elbow');
+    expect(c.now!.text).toMatch(/^(Too low|Class (III|III–IV|IV))$/);
+    expect(JSON.stringify(rivers.details(ctx())).toLowerCase()).not.toContain('rafting');
+  });
+});
+
+describe('the Rivers card without a gauge', () => {
+  it('says high or low and that it is an estimate, never a level', () => {
+    between();
+    const h = hero()!;
+    expect(h).toMatchObject({ value: 'Usual', unit: '' });
+    expect(h.chip!.text).toBe('No gauge, estimate');
+    expect(facts().map((f) => f.label)).toEqual(['Drains', 'Next 24 h']);
+    expect(card('shares')!.rows.map((r) => r.share)).toEqual(['60%', '40%']);
+  });
+  it('lists the rapids nearby, and does not call an unknown class easy', () => {
+    between([{ km: 1.2, name: 'Hell Hole' }, { km: 2 }]);
+    const c = card('rapids')!;
+    expect(c.list[0]!.name).toBe('Hell Hole');
+    expect(c.list.every((r) => r.badge === null)).toBe(true);
+    expect(c.note).toContain('does not mean easy');
+  });
+  it('away from any river, says so', () => {
+    at({ lat: 52, lon: -125, gauge: null, reach: null, rapids: [] });
+    expect(hero()!.value).toBe('No river');
+    expect(rivers.readout(pin, -1, {}).value).toBe('No river here');
+  });
+  it('without readings, nothing is made up', () => {
+    at({ lat: 52, lon: -125, gauge: squamish, reach: null, rapids: [] }, { lines: [], waiting: true });
+    expect(rivers.bars!(pin, hours(-6), hours(24), 3, {})).toBeNull();
+    expect(hero()?.value ?? '').not.toMatch(/\d/);
+  });
+});

@@ -87,6 +87,8 @@ import { setupTide } from './tide/tide';
 import { tide } from '../layers/tide';
 import { setupWaves } from './waves/waves';
 import { waves } from '../layers/waves';
+import { setupRivers } from './rivers/rivers';
+import { rivers } from '../layers/rivers';
 import { setupClouds } from './clouds/clouds';
 import { clouds } from '../layers/clouds';
 import { isSide } from '../core/clouds/slice';
@@ -152,7 +154,7 @@ await registerSavedAreas();
 // The condition layers that work, in menu order. One is shown at a time.
 // Routes is the Find and Trips pages; Map is the ground alone, without weather.
 // Summary last: everything at the pin, in place of press-and-hold (Kaden, Dec 15 2026, Round 9).
-const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, snow, radar, clouds, avalanche, airQuality, sun, tide, waves];
+const LAYERS: LayerSlots[] = [routesLayer, mapLayer, precipitation, temperature, wind, snow, radar, clouds, avalanche, airQuality, sun, tide, waves, rivers];
 LAYERS.push(summaryLayer({ layers: () => LAYERS, settingsFor: (l) => settingsFor(l) }));
 /** The layer a saved choice names: one of the Layers window's, as the app opens on the map. */
 const savedLayer = (id: string) => LAYERS.find((l) => l.id === id && !l.ownCard) ?? precipitation;
@@ -241,6 +243,16 @@ S.waves = setupWaves(S.map, {
   onSteps: () => { if (S.active === waves) rebuildTimeline(); },
 });
 
+// The Rivers layer, and the river gauges over any layer (map options): online only.
+S.rivers = setupRivers(S.map, {
+  settings: () => settingsFor(rivers),
+  pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
+  gaugesOn: S.prefs.gauges,
+  onData: () => { if (S.active === rivers) { renderReadout(); renderRunAge(); S.scrubber.refresh(); renderDetails(); } },
+  onSteps: () => { if (S.active === rivers) rebuildTimeline(); },
+  pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); if (S.active !== rivers) setActive(rivers); },
+});
+
 // The forecast's clouds: their own layer, and the map panel's switch over any other (Kaden, Dec 22 2026). Online only.
 let cloudsSaid = '';
 S.clouds = setupClouds(S.map, {
@@ -324,6 +336,7 @@ function renderReadout() {
   if (S.active === snow) S.snow.setCursor(S.cursor.time ?? null);
   if (S.active === tide) S.tide.setCursor(S.cursor.time ?? null);
   if (S.active === waves) S.waves.setCursor(S.cursor.time ?? null);
+  if (S.active === rivers) S.rivers.setCursor(S.cursor.time ?? null);
   const i = seriesIndex();
   const r = S.active.readout(pinData(), i, settingsFor(S.active));
   // A model picked by hand that does not reach the pin: said so, never a value borrowed from another model (Dec 5).
@@ -412,6 +425,7 @@ const renderPlace = (p: PinState) => {
   // The pin's water needs its height too, which comes a moment later.
   S.tide.pinMoved();
   S.waves.pinMoved();
+  S.rivers.pinMoved();
   // A new place: fetch its series, at once for a single tap, once the pin settles for several in a row.
   if (where !== lastPlace) {
     lastPlace = where;
@@ -533,7 +547,7 @@ S.map.on('click', (e) => {
   // Find and Trips: a hike's pin, a trail, a drawn point. A trip's own pin far out on the map too.
   if (routesPart.tapped(e.point, e.originalEvent.target)) return;
   // A tap on a weather station opens it; the pin stays.
-  if (S.stations.hit(e.originalEvent.target)) return;
+  if (S.stations.hit(e.originalEvent.target) || S.rivers.hit(e.originalEvent.target)) return;
   // Snow: a tap on a cornice's label opens its card; the pin stays.
   if (S.snow.cornices.hit(e.originalEvent.target)) return;
   // A tap on a peak's tag puts the pin on it.
@@ -596,6 +610,7 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (layer === snow) { S.snow.changed(); renderLegend(); }
   if (layer === tide && key === 'shown') { S.tide.changed(); S.stations.setReading(tide.stationReading ?? null); renderLegend(); renderRunAge(); }
   if (layer === waves && key === 'shown') { S.waves.changed(); S.stations.setReading(waves.stationReading ?? null); renderLegend(); }
+  if (layer === rivers && key === 'shown') { S.rivers.changed(); renderLegend(); }
   if (key === layer.mapSwitch) syncMapSwitch();
   if (layer === clouds) { syncCloudsThumb(); S.clouds.sideChanged(); }
   if (key === 'feels') void loadPinSky();
@@ -639,6 +654,7 @@ function setActive(l: LayerSlots) {
 /** Units changed in app settings: every number on screen is formatted again. */
 function redrawForUnits() {
   S.stations.redraw();
+  S.rivers.redraw();
   showLayer();
   const p = S.pin.get();
   if (p) renderPlace(p);
@@ -660,6 +676,7 @@ function recolourMapLook() {
   recolourSavedOutlines(t);
   S.avy.recolour(t);
   S.air.recolour(t);
+  S.rivers.recolour(t);
   S.clouds.recolour(t);
   routesPart.recolour(t);
   madeUp.recolour(t);
@@ -723,6 +740,7 @@ function dressMap(): void {
   S.snow.addLayers(underShading);
   S.tide.addLayers(underShading);
   S.waves.addLayers(underShading);
+  S.rivers.addLayers(firstLabel, mapTheme());
   // Ski resorts (Map panel): the snow under the weather, the runs and lifts over it.
   ski.addLayers(precipLayer.id, firstLabel);
   // The picked route: its line under the labels, its numbered points on top (Routes layer).

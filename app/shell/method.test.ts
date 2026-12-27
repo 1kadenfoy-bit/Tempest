@@ -14,6 +14,7 @@ import * as snow from '../../layers/snow/method';
 import * as sun from '../../layers/sun/method';
 import * as tide from '../../layers/tide/method';
 import * as waves from '../../layers/waves/method';
+import * as rivers from '../../layers/rivers/method';
 import * as routes from '../../layers/routes/method';
 import { STATION_METHOD } from '../stations/method';
 import { SAVE_METHOD } from '../offline/method';
@@ -23,7 +24,7 @@ import type { MethodPage } from './method';
 
 const window = (p: MethodPage) => ({ method: p.method ?? [], sources: p.methodSources ?? [] });
 
-const pages = { temperature, precipitation, wind, radar, avalanche, airQuality, clouds, snow, sun, tide, waves, routes,
+const pages = { temperature, precipitation, wind, radar, avalanche, airQuality, clouds, snow, sun, tide, waves, rivers, routes,
   station: window(STATION_METHOD), save: window(SAVE_METHOD), map: window(MAP_METHOD), auto: window(AUTO_METHOD) };
 
 describe('How it’s calculated pages', () => {

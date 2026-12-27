@@ -93,7 +93,7 @@
         "layers/wind/**",
         "layers/radar/**",
         "layers/waves/**", "app/waves/**", "core/waves/**", "adapters/eccc-geomet/waves*",
-        "layers/tide/**", "app/tide/**", "core/tide/**", "adapters/tide-stations/**", "adapters/chs-gauges/**", "adapters/noaa-gauges/**", "adapters/eccc-hydrometric/**", "adapters/eccc-geomet/sea*", "tools/tides/**", "public/tides/**", "layers/snow/**",
+        "layers/tide/**", "app/tide/**", "core/tide/**", "adapters/tide-stations/**", "adapters/chs-gauges/**", "adapters/noaa-gauges/**", "adapters/eccc-hydrometric/**", "adapters/eccc-geomet/sea*", "tools/tides/**", "public/tides/**", "layers/rivers/**", "app/rivers/**", "core/rivers/**", "adapters/bc-river-forecast/**", "adapters/river-lines/**", "tools/rivers/**", "public/rivers/**", "layers/snow/**",
         "app/snow/**",
         "layers/clouds/**",
         "app/clouds/**",

@@ -1,0 +1,115 @@
+// The sums behind the Rivers layer's files (tools/rivers/build.mjs), without
+// any downloading, so they can be tested.
+
+const RAD = Math.PI / 180;
+export const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lon - b.lon) * 111.2 * Math.cos(((a.lat + b.lat) / 2) * RAD));
+const round = (v) => (v >= 100 ? Math.round(v) : Number(v.toPrecision(3)));
+const quantile = (sorted, p) => { const i = p * (sorted.length - 1), a = Math.floor(i), b = Math.min(sorted.length - 1, a + 1); return sorted[a] + (sorted[b] - sorted[a]) * (i - a); };
+
+/** Shares of all days with less water, at the ends of the ten colour steps: finer at the top, where floods are. */
+export const SHARES = [0, 0.02, 0.1, 0.25, 0.5, 0.75, 0.9, 0.97, 0.99, 0.998, 1];
+/** Fewer days than this (two years) say too little about a river. */
+const FEWEST_DAYS = 730;
+
+/** A gauge's record from its daily means [date, level m, flow m³/s]: null when too short. */
+export function record(rows) {
+  const days = rows.filter((r) => typeof r[2] === 'number' && r[2] >= 0);
+  if (days.length < FEWEST_DAYS) return null;
+  const all = days.map((r) => r[2]).sort((a, b) => a - b);
+  if (all.at(-1) <= 0) return null;
+  const mon = Array.from({ length: 12 }, (_, m) => {
+    const q = days.filter((r) => Number(r[0].slice(5, 7)) === m + 1).map((r) => r[2]).sort((a, b) => a - b);
+    return q.length >= 20 ? [0.1, 0.5, 0.9].map((p) => round(quantile(q, p))) : null;
+  });
+  return { pct: SHARES.map((p) => round(quantile(all, p))), mon, years: new Set(days.map((r) => r[0].slice(0, 4))).size, last: days.at(-1)[0].slice(0, 4) };
+}
+
+/**
+ * Level from flow, h = h0 + (Q / a)^(1/b), fitted to the last four years a
+ * gauge has: [ln a, b, h0, typical miss in cm]. Null when they do not go together.
+ */
+export function fitRating(rows) {
+  const both = rows.filter((r) => typeof r[1] === 'number' && r[2] > 0).slice(-1460);
+  if (both.length < 200) return null;
+  const h = both.map((r) => r[1]), lnQ = both.map((r) => Math.log(r[2])), lowest = Math.min(...h), span = Math.max(...h) - lowest;
+  if (span < 0.1) return null;
+  let best = null;
+  for (let k = 0; k <= 60; k++) {
+    const h0 = lowest - 0.005 - span * 1.5 * (k / 60) ** 2, x = h.map((v) => Math.log(v - h0));
+    let keep = x.map(() => 1), a = 0, b = 0;
+    // Three passes: days off the line (ice, weeds, a moved bed) count less each time.
+    for (let pass = 0; pass < 3; pass++) {
+      let s = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      x.forEach((v, i) => { const w = keep[i]; s += w; sx += w * v; sy += w * lnQ[i]; sxx += w * v * v; sxy += w * v * lnQ[i]; });
+      b = (s * sxy - sx * sy) / (s * sxx - sx * sx); a = (sy - b * sx) / s;
+      keep = x.map((v, i) => 1 / (1 + ((lnQ[i] - a - b * v) / 0.05) ** 2));
+    }
+    if (!(b > 0.5 && b < 8)) continue;
+    const miss = h.map((v, i) => Math.abs(h0 + Math.exp((lnQ[i] - a) / b) - v)).sort((p, q) => p - q), typical = quantile(miss, 0.5);
+    if (!best || typical < best.typical) best = { a, b, h0, typical };
+  }
+  return best && best.typical < 0.25 ? [+best.a.toFixed(4), +best.b.toFixed(4), +best.h0.toFixed(3), +(best.typical * 100).toFixed(1)] : null;
+}
+
+const SMALL = new Set(['near', 'above', 'below', 'at', 'the', 'of', 'mouth', 'and', 'outlet', 'intake', 'upper', 'lower', 'km']);
+const words = (s) => s.toLowerCase().replace(/[a-z0-9’'.]+/g, (w) => (SMALL.has(w) ? w : /\.\w/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).replaceAll("'", '’');
+/** "SQUAMISH RIVER NEAR BRACKENDALE" as a name and where on the river it is. */
+export function nameOf(name) {
+  const at = name.search(/ (NEAR|ABOVE|BELOW|AT|BETWEEN|NO\.) ?/);
+  const short = words(at > 0 ? name.slice(0, at) : name);
+  return { short: short[0].toUpperCase() + short.slice(1), spot: at > 0 ? words(name.slice(at + 1)) : '' };
+}
+
+/**
+ * The gauges a river's size is estimated from: the nearest, counting a
+ * difference in the land drained as distance (25 km for each factor of e). A
+ * gauge counts by its closeness; shares are parts of 1,000.
+ */
+export function neighbours(gauges, at, most) {
+  const near = gauges.map((gauge) => ({ gauge, km: km(gauge, at), far: km(gauge, at) + 25 * Math.abs(Math.log(gauge.area / at.area)) })).sort((a, b) => a.far - b.far).slice(0, most);
+  const sum = near.reduce((s, n) => s + 1 / (n.far + 10), 0);
+  return near.map((n) => ({ gauge: n.gauge, km: n.km, share: Math.round(1000 / (n.far + 10) / sum) }));
+}
+
+/** The piece of river [id, into, area, lat, lon] a gauge stands on: close by, and draining the same land within 15%. */
+export function matchReach(reaches, g) {
+  let best = null;
+  for (const r of reaches) {
+    if (Math.abs(r[3] - g.lat) > 0.15 || Math.abs(Math.log(r[2] / g.area)) > 0.15) continue;
+    const far = km(g, { lat: r[3], lon: r[4] });
+    if (far < Math.min(15, 3 + Math.sqrt(g.area) * 0.06) && (!best || far < best.far)) best = { far, r };
+  }
+  return best?.r ?? null;
+}
+
+/** Up to five places that stand for the land draining past a piece of river, each with its share (of 100): [lat, lon, share]. */
+export function basinPoints(upstream, from, most = 5) {
+  const all = [], todo = [from], seen = new Set();
+  while (todo.length) { const r = todo.pop(); if (seen.has(r[0])) continue; seen.add(r[0]); all.push([r[3], r[4]]); todo.push(...(upstream.get(r[0]) ?? [])); }
+  const n = Math.min(most, Math.ceil(all.length / 3)), sorted = [...all].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let mid = Array.from({ length: n }, (_, k) => sorted[Math.floor(((k + 0.5) * sorted.length) / n)]), groups = [];
+  for (let pass = 0; pass < 12; pass++) {
+    groups = mid.map(() => []);
+    for (const p of all) { let b = 0; mid.forEach((m, k) => { if (Math.hypot(p[0] - m[0], (p[1] - m[1]) * 0.65) < Math.hypot(p[0] - mid[b][0], (p[1] - mid[b][1]) * 0.65)) b = k; }); groups[b].push(p); }
+    mid = groups.map((g, k) => (g.length ? [0, 1].map((i) => g.reduce((s, p) => s + p[i], 0) / g.length) : mid[k]));
+  }
+  return mid.map((m, k) => [+m[0].toFixed(2), +m[1].toFixed(2), Math.round((100 * groups[k].length) / all.length)]).filter((p) => p[2] > 0);
+}
+
+/** Rapids closer than 60 m are one; an official name goes to the nearest within 1 km, or stands where the name's own place is. */
+export function thin(at, names) {
+  const out = [];
+  const cells = new Map();
+  for (const [lon, lat] of at) {
+    const key = [Math.round(lat * 100), Math.round(lon * 100)], near = [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => cells.get(`${key[0] + i},${key[1] + j}`) ?? []));
+    if (near.some((s) => km(s, { lat, lon }) < 0.06)) continue;
+    const s = { lon, lat };
+    out.push(s);
+    cells.set(key.join(), [...(cells.get(key.join()) ?? []), s]);
+  }
+  for (const [name, lon, lat] of names) {
+    const best = out.filter((s) => !s.name && km(s, { lat, lon }) < 1).sort((a, b) => km(a, { lat, lon }) - km(b, { lat, lon }))[0];
+    if (best) best.name = name; else out.push({ lon, lat, name });
+  }
+  return out;
+}

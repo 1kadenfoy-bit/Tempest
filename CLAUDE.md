@@ -79,7 +79,7 @@ app/            the web app: main.ts starts it, state.ts holds what the parts sh
                 test pages: spike/ (spike.html), effects-lab/ (effects.html), data-viewer/
 core/           no UI: vocabulary, store, resolver, time cursor, units, algorithms
 adapters/       one folder per source
-layers/         one folder per layer: precipitation, temperature, wind, radar, avalanche, air-quality, tide, waves
+layers/         one folder per layer: precipitation, temperature, wind, radar, avalanche, air-quality, tide, waves, rivers
 render/         grid-gl/ the app's GPU renderer; effects/ the 3D streaks and clouds; webgl.ts what both share;
                 openmeteo-starter/ the GPL-2.0 starter library, kept behind this seam
 e2e/            browser tests; recorded/ the recorded weather they run on
