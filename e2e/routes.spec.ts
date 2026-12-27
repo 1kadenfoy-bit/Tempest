@@ -215,6 +215,32 @@ test('the list: hikes in view, search, filters, and picking one opens its page',
 });
 
 // Hikes over several trails, and the points on the route switched on and off (Kaden, Dec 12 2026).
+// Dec 27 2026: "Loop" now and then did nothing on GitHub. An answer that came by itself (here the finest heights) drew
+// the page again between the finger going down and coming up, and the button it was on was gone.
+test('a tap on a hike\u2019s page holds while an answer comes in', async ({ page }) => {
+  test.setTimeout(150_000);
+  let hold = true;
+  const waiting: (() => void)[] = [];
+  await page.route(/tiles\.mapterhorn\.com\/1[3-9]\//, async (r) => { if (hold) await new Promise<void>((go) => { waiting.push(go); }); await r.fallback(); });
+  await page.goto('/?insets=47,34');
+  await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+  await openFind(page);
+  await findHike(page, 'black tusk');
+  const card = page.locator('#layer-card'), more = page.locator('#layer-card-more');
+  await expect(card.locator('.route-name')).toHaveText('The Black Tusk', { timeout: 90_000 });
+  await expect(more).toContainText('Reading the finest heights for this route');
+  const oneWay = more.getByRole('radio', { name: 'One way' });
+  await oneWay.hover();
+  await page.mouse.down();
+  hold = false;
+  for (const go of waiting) go();
+  await page.waitForTimeout(4000);
+  await page.mouse.up();
+  await expect(card.locator('.route-meta')).toHaveText('Hike, one way');
+  // The answer that waited is on the page once the finger is up.
+  await expect(more).not.toContainText('Reading the finest heights for this route', { timeout: 30_000 });
+});
+
 test('a hike over several trails: found by its place, with its trails named, and points switched off', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/?insets=47,34');
