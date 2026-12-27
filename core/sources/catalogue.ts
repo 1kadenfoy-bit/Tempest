@@ -23,6 +23,7 @@ export type SourceKind =
   | 'river-gauges'
   | 'river-forecast'
   | 'river-lines'
+  | 'tide-gauges'
   | 'radar'
   | 'stations'
   | 'cameras'

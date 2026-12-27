@@ -76,8 +76,9 @@ the old wording moves to "Changed".
 35. (Dec 26) **Flow and tide cover at least the whole ocean round Canada**, on the map and at the pin (Kaden: "It should cover the whole ocean around Canada at a min. So should tide").
 36. (Dec 26) **A pin on land has no tide and no flow** (Kaden: "I can click the land and still get a ride reading. That doesn't make sense", read as "tide"). It says "On land".
 37. (Dec 26) **Buoys and weather stations in the water are weather stations like the others** (Kaden: "Bouyus and weather stations in the water should be added like weather stations"): the same marker and window, with their waves and the water's temperature as well.
-38. (Dec 26) **The Rivers layer says what the rapids are**: their names, and their class at the river's flow where that is on record. No rafting card: "no need to say rafting. It should say the what the rapids are!" Kaden, of the mockup: "The river layer looks good" and "Start implementing it".
-39. (Dec 26) **River gauges are marked on the map like weather stations**, each with its reading and a window of its own ("the reading locations should be added like weather stations").
+39. (Dec 26) **The Tides layer shows the measured tide gauges when weather stations are on** ("Same for tides or wind"), Canada's and the US's. A place with a gauge shows what was measured, not the predicted tag. On Flow there are none, as no station measures it. Kaden accepted the Canadian gauges' licence the same day: Tempest stays free and unsold, and each Canadian gauge's window carries the "not to be used for navigation" notice.
+40. (Dec 26) **The Rivers layer says what the rapids are**: their names, and their class at the river's flow where that is on record. No rafting card: "no need to say rafting. It should say the what the rapids are!" Kaden, of the mockup: "The river layer looks good" and "Start implementing it".
+41. (Dec 26) **River gauges are marked on the map like weather stations**, each with its reading and a window of its own ("the reading locations should be added like weather stations").
 
 ## Changed
 

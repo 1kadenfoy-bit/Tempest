@@ -179,3 +179,29 @@ test('the flow is there off the Atlantic coast too', async ({ page }) => {
   await page.click('#sheet-handle');
   await expect(page.getByText(/ECCC CIOPS East, 2 km/)).toBeVisible();
 });
+
+// Kaden, Dec 26, 2026: "every weather station that has precip is visible on the map. Same for tides or wind".
+test('with weather stations on, the measured gauges stand on the map; none on Flow', async ({ page }) => {
+  const now = Date.parse('2026-11-28T06:30:00Z'), at = (k: number, v: number) => ({ eventDate: new Date(now - k * 60_000).toISOString(), qcFlagCode: '1', reviewed: false, value: v });
+  await page.route('**/api-iwls.dfo-mpo.gc.ca/**', (r) => {
+    const path = new URL(r.request().url()).pathname;
+    return r.fulfill({ headers, json: path.endsWith('/latest') ? [{ stationId: 'v1', measurementDTOs: [at(4, 4.1), at(3, 4.08)] }]
+      : path.endsWith('/data') ? Array.from({ length: 192 }, (_, k) => at(k * 15 + 3, 3.08 + Math.cos(k / 8)))
+        : [{ id: 'v1', code: '07735', officialName: 'Vancouver', latitude: 49.2863, longitude: -123.1, timeSeries: ['wlo', 'wlp-hilo'].map((code) => ({ code })) }] });
+  });
+  await page.route('**/api.tidesandcurrents.noaa.gov/**', (r) => r.fulfill({ headers, json: { stations: [] } }));
+  await page.addInitScript((pin) => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ lastPin: pin, stations: true })), PLACES.bay);
+  await open(page, 'bay');
+  await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.17, 49.26], zoom: 9.5 }));
+  const gauge = page.locator('[data-station="chs-gauges:v1"]');
+  await expect(gauge).toHaveAttribute('aria-label', 'Weather station Vancouver tide gauge, water at 4.1 m', { timeout: 30_000 });
+  await expect(page.locator('.station-marker')).toHaveCount(1);
+  await page.locator('#map-switch').getByRole('button', { name: 'Flow' }).click();
+  await expect(gauge).toHaveCount(0);
+  await page.locator('#map-switch').getByRole('button', { name: 'Height' }).click();
+  await gauge.click({ timeout: 30_000 });
+  const panel = page.getByRole('dialog').filter({ has: page.locator('.station-panel') });
+  await expect(panel.locator('.station-values')).toContainText('4.08 m');
+  await expect(panel.locator('[data-chart="level"]')).toBeVisible({ timeout: 30_000 });
+  await expect(panel.locator('.station-source')).toContainText('This product is not to be used for navigation.');
+});
