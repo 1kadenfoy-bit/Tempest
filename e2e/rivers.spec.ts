@@ -1,0 +1,108 @@
+// Area: weather
+// The Rivers layer (Kaden, Dec 26, 2026: "Once updated river mockup. Start
+// implementing it"): how high the rivers stand, at the pin and on the map, the
+// rapids, and the gauges, marked as weather stations are.
+//
+// No recorded set holds the river gauges or their forecast, so their answers
+// are made up here in the sources' own form: every river at the middle of its
+// own record until now, then rising to twice that in a day.
+import { readFileSync } from 'node:fs';
+import { expect, test, pickLayer, type Page } from './fixtures';
+
+test.use({ serviceWorkers: 'block' });
+const H = 3_600_000, NOW = Date.parse('2026-11-28T06:30:00Z'), hour = Math.floor(NOW / H), headers = { 'access-control-allow-origin': '*' };
+const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; fc?: 1; pct?: number[] }[] };
+const PLACES = {
+  squamish: { lng: -123.2032, lat: 49.795, label: 'Squamish River' },
+  elaho: { lng: -123.4, lat: 50.12, label: 'Elaho River' },
+  ridge: { lng: -123.4, lat: 49.42, label: 'Ridge' },
+};
+
+async function open(page: Page, at: keyof typeof PLACES, files = true) {
+  await page.route(/api\.weather\.gc\.ca.*hydrometric/, (r) => {
+    const one = /STATION_NUMBER=(\w+)/.exec(r.request().url())?.[1], list = one ? gauges.filter((g) => g.id === one) : gauges;
+    const features = list.flatMap((g) => Array.from({ length: one ? 72 : 2 }, (_, k) => ({ properties: { STATION_NUMBER: g.id, DATETIME: new Date(NOW - 30 * 60_000 - k * H).toISOString(), LEVEL: 2, DISCHARGE: g.pct?.[4] ?? 1 } })));
+    return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ features }) });
+  });
+  await page.route('**/station-data/rivers/*.json', (r) => {
+    if (!files) return r.fulfill({ status: 404, headers, body: '' });
+    const from = hour - (hour % 3), body = r.request().url().endsWith('past.json')
+      ? { made: NOW, from: hour - 72, gauges: Object.fromEntries(gauges.map((g) => [g.id, [new Array(73).fill(2), new Array(73).fill(g.pct?.[4] ?? 1)]])) }
+      : { made: NOW, asked: NOW, step: 3, gauges: Object.fromEntries(gauges.filter((g) => g.fc && g.pct).map((g) => { const q = Array.from({ length: 80 }, (_, i) => g.pct![4]! * Math.min(2, 1 + i / 8)); return [g.id, { issued: NOW - 12 * H, from, q, lo: q.map((v) => v * 0.8), hi: q.map((v) => v * 1.4) }]; })) };
+    return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify(body) });
+  });
+  await page.addInitScript((pin) => {
+    if (!localStorage.getItem('tempest.prefs.v1')) localStorage.setItem('tempest.prefs.v1', JSON.stringify({ lastPin: pin }));
+  }, PLACES[at]);
+  await page.goto('/?insets=47,34');
+  await pickLayer(page, 'Rivers');
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', /./, { timeout: 60_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-rivers', files ? 'ready' : 'part', { timeout: 60_000 });
+}
+const marks = (page: Page) => page.locator('.river-gauge');
+/** Out to where several gauges are on screen. */
+const wide = (page: Page) => page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-123.1, 49.75], zoom: 9 }));
+
+test('at a gauge the card says the level, how that is for the river, and the rapids', async ({ page }) => {
+  await open(page, 'squamish');
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', '08GA022');
+  await expect(page.locator('#hero-value')).toHaveText(/^2\.\d\d$/);
+  await expect(page.locator('#hero-chip-text')).toHaveText('Usual for this river');
+  await expect(page.locator('#bin-picker button')).toHaveText(['1 h', '3 h', '6 h']);
+  await expect(page.locator('#chart')).toHaveAttribute('data-bars', 'true');
+  await expect(page.locator('#run-age')).toContainText('Gauge read');
+  await page.click('#sheet-handle');
+  const details = page.locator('#sheet');
+  await expect(details).toContainText('Devil’s Elbow');
+  await expect(details).toContainText('Steamroller');
+  await expect(details).not.toContainText(/rafting/i);
+  await expect(page.getByRole('link', { name: 'Flood warnings' })).toHaveAttribute('href', /^https:/);
+});
+
+test('without a gauge it says high or low, and which gauges say so', async ({ page }) => {
+  await open(page, 'elaho');
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'estimate');
+  await expect(page.locator('#hero-value')).toHaveText('Usual');
+  await expect(page.locator('#hero-chip-text')).toHaveText('No gauge, estimate');
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toContainText('Estimated from these gauges');
+});
+
+test('gauges stand on the map as weather stations do, with a window of what was measured', async ({ page }) => {
+  await open(page, 'squamish');
+  await wide(page);
+  await expect(marks(page).first()).toBeAttached();
+  await expect(marks(page).first()).toHaveAttribute('aria-label', /^River gauge .+(, rising)?$/);
+  // Change: the same gauges say the day ahead.
+  await page.locator('#map-switch').getByRole('button', { name: 'Change' }).click();
+  await expect(marks(page).locator('.station-value').filter({ hasText: /^\+\d+%$/ }).first()).toBeAttached();
+  await marks(page).first().dispatchEvent('click');
+  const win = page.getByRole('dialog');
+  await expect(win).toContainText('Latest measured');
+  await expect(win.locator('.station-panel')).toHaveAttribute('data-series', 'ready', { timeout: 30_000 });
+  await expect(win).toContainText('Water Survey of Canada');
+  await win.getByRole('button', { name: /on the card/ }).click();
+  await expect(win).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveAttribute('data-river-pin', '08GA022');
+});
+
+test('the switch in the map options shows the gauges over another layer', async ({ page }) => {
+  await open(page, 'ridge');
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'none');
+  await wide(page);
+  await expect(marks(page).first()).toBeAttached();
+  await pickLayer(page, 'Precipitation');
+  await expect(marks(page)).toHaveCount(0);
+  await page.click('#map-layers');
+  await page.locator('#gauges-switch').click();
+  await page.keyboard.press('Escape');
+  await expect(marks(page).first()).toBeAttached();
+  await expect(marks(page).first()).toHaveAttribute('data-coloured', 'false');
+});
+
+test('without the copied forecast the rivers still show what the gauges read now', async ({ page }) => {
+  await open(page, 'squamish', false);
+  await expect(page.locator('#hero-value')).toHaveText(/^2\.\d\d$/);
+  await wide(page);
+  await expect(marks(page).first()).toBeAttached();
+});

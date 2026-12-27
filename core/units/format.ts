@@ -471,3 +471,18 @@ export function formatArea(km2: number): string {
   if (km2 < 10) return `${km2.toFixed(1)} km²`;
   return `${Math.round(km2).toLocaleString('en-CA')} km²`;
 }
+
+const CUBIC_FEET = 35.3147;
+/** River flow in the unit setting, without its unit: m³/s or ft³/s, in as many figures as a gauge can tell. */
+export function formatFlowNumber(m3s: number, u: UnitSystem = current): string {
+  const v = u === 'imperial' ? m3s * CUBIC_FEET : m3s;
+  return v >= 10 ? Math.round(v >= 1000 ? Math.round(v / 10) * 10 : v).toLocaleString('en-CA') : v.toFixed(v >= 1 ? 1 : 2);
+}
+export const flowUnit = (u: UnitSystem = current): string => (u === 'imperial' ? 'ft³/s' : 'm³/s');
+export const formatFlow = (m3s: number, u: UnitSystem = current): string => `${formatFlowNumber(m3s, u)} ${flowUnit(u)}`;
+
+/** A share gained or lost ("+22%", "−5%"). */
+export function formatChange(pct: number): string {
+  const n = Math.round(pct);
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`;
+}

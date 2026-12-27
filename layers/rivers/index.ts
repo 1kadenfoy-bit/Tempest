@@ -1,0 +1,318 @@
+// The Rivers layer (Kaden, Dec 26 2026): how high BC's rivers stand, each
+// against its own record, and how they change over the next day. At a gauge:
+// its level and flow, measured and forecast, and the rapids with their class
+// at that flow. Elsewhere: an estimate from the gauges nearby. Reads what the
+// app holds (core/rivers/state.ts); never sees a provider.
+import type { Bars, Bin, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting } from '../contract';
+import { changeColour, changeGradient, placeColour, placeGradient, UNKNOWN } from '../../core/rivers/colours';
+import { changeAt, HOUR, levelAtFlow, lineAt, placeOf, placeWord, type GaugeLine, type RiverGauge } from '../../core/rivers/gauges';
+import { changesAt, placesAt, reachValue, type Reach } from '../../core/rivers/network';
+import { runAt, stepAt, type RapidsRun } from '../../core/rivers/runs';
+import { riversState } from '../../core/rivers/state';
+import { distanceKm } from '../../core/stations/stations';
+import { timeBins } from '../../core/time/bins';
+import { dayStart } from '../../core/time/window';
+import { flowUnit, formatArea, formatAxisTime, formatChange, formatCursorTime, formatDayLabel, formatDistance, formatFlow, formatFlowNumber, formatMinutesAgo, formatMm, formatWaterNumber, formatWaterSigned, unitLabel } from '../../core/units/format';
+import { method, sources } from './method';
+
+const DAY = 24 * HOUR;
+/** A gauge whose zero is the sea's reads tens of metres or more: its flow says more than its level. */
+export const HIGH_ZERO = 12;
+/** Rapids this near the pin are listed, and at most so many. */
+const NEAR_KM = 8, MOST_NEAR = 4;
+
+const settings: Setting[] = [
+  { key: 'shown', title: 'Map shows', kind: 'segmented', default: 'level', options: [{ value: 'level', label: 'Level' }, { value: 'change', label: 'Change' }] },
+];
+const metres = () => unitLabel('elevation');
+const changing = () => riversState().shown === 'change';
+
+interface Here { gauge: RiverGauge; line: GaugeLine; index: number }
+function here(): Here | null {
+  const { gauges, lines, pin } = riversState(), i = pin?.gauge ?? null;
+  return i !== null && gauges[i] && lines[i] ? { gauge: gauges[i], line: lines[i], index: i } : null;
+}
+const reachHere = (): Reach | null => riversState().pin?.reach ?? null;
+
+/** All gauges' places or changes at a time, kept while the redraws of one moment ask for the same ones. */
+const kept = new Map<string, { lines: unknown; v: number[] }>();
+function all(what: 'place' | 'change', t: number): number[] {
+  const st = riversState(), key = `${what}|${t}`, had = kept.get(key);
+  if (had && had.lines === st.lines) return had.v;
+  const v = (what === 'place' ? placesAt : changesAt)(st.gauges, st.lines, st.near, t);
+  if (kept.size > 200) kept.clear();
+  kept.set(key, { lines: st.lines, v });
+  return v;
+}
+export const placesNow = (t: number): number[] => all('place', t);
+export const changesNow = (t: number): number[] => all('change', t);
+
+const flowAt = (h: Here, t: number) => lineAt(h.line, 'flow', t);
+const levelAt = (h: Here, t: number) => { const v = lineAt(h.line, 'level', t); return v < HIGH_ZERO ? v : NaN; };
+const placeAt = (h: Here, t: number) => { const q = flowAt(h, t); return h.gauge.pct && Number.isFinite(q) ? placeOf(h.gauge.pct, q) : NaN; };
+const estimate = (t: number) => { const r = reachHere(); return r ? reachValue(r, placesNow(t)) : NaN; };
+const changeHere = (t: number) => { const h = here(), r = reachHere(); return h ? changeAt(h.line, t) : r ? reachValue(r, changesNow(t)) : NaN; };
+const floorOf = (h: Here): number => h.gauge.rate?.[2] ?? NaN;
+
+/** Why the pin has no river, or no number yet. */
+function waiting(): string {
+  const st = riversState();
+  if (st.problem && !st.lines.some((l) => Number.isFinite(l.end))) return st.problem;
+  if (!st.pin || st.waiting) return '…';
+  return here() || st.pin.reach ? 'Past the forecast' : 'No river here';
+}
+
+// ---- the card
+
+function hero(): Hero | null {
+  const t = riversState().cursor, h = here();
+  if (h) {
+    const level = levelAt(h, t), q = flowAt(h, t), p = placeAt(h, t);
+    const chip = Number.isFinite(p) ? { text: p >= 8 ? placeWord(p) : `${placeWord(p)} for this river`, color: placeColour(p) } : { text: 'No long record here', color: 'var(--ink-3)' };
+    if (Number.isFinite(level)) return { value: formatWaterNumber(level, 2), unit: metres(), chip };
+    if (Number.isFinite(q)) return { value: formatFlowNumber(q), unit: flowUnit(), chip };
+    return { value: '–', unit: metres(), chip: { text: riversState().waiting ? 'Reading the gauge…' : t > h.line.end * HOUR ? 'No forecast for this gauge' : 'No reading', color: 'var(--ink-3)' } };
+  }
+  const p = estimate(t), why = waiting();
+  if (Number.isFinite(p)) return { value: placeWord(p), unit: '', chip: { text: 'No gauge, estimate', color: placeColour(p) } };
+  return why === '…' ? null : { value: why === 'No river here' ? 'No river' : '–', unit: '', chip: { text: why === 'No river here' ? 'Tap a coloured river' : why, color: 'var(--ink-3)' } };
+}
+
+function readout(): Readout {
+  const t = riversState().cursor, h = here();
+  if (changing()) { const v = changeHere(t); if (Number.isFinite(v)) return { value: formatChange(v), note: 'next 24 h', color: changeColour(v) }; }
+  if (h) {
+    const level = levelAt(h, t), q = flowAt(h, t), p = placeAt(h, t), color = Number.isFinite(p) ? placeColour(p) : undefined;
+    if (Number.isFinite(level)) return { value: `${formatWaterNumber(level, 2)} ${metres()}`, note: Number.isFinite(q) ? formatFlow(q) : undefined, color };
+    if (Number.isFinite(q)) return { value: formatFlow(q), color };
+    return { value: waiting() };
+  }
+  const p = estimate(t);
+  return Number.isFinite(p) ? { value: placeWord(p), color: placeColour(p) } : { value: waiting() };
+}
+
+function facts(): Fact[] {
+  const t = riversState().cursor, h = here(), out: Fact[] = [];
+  if (h) {
+    const level = levelAt(h, t), next = levelAt(h, t + DAY), q = flowAt(h, t), change = changeAt(h.line, t);
+    if (Number.isFinite(q) && Number.isFinite(level)) out.push({ label: 'Flow', value: formatFlow(q) });
+    if (Number.isFinite(level) && level > floorOf(h)) out.push({ label: 'Depth', value: `~${formatWaterNumber(level - floorOf(h))} ${metres()}` });
+    if (Number.isFinite(level) && Number.isFinite(next)) out.push({ label: 'In 24 h', value: `${formatWaterSigned(next - level, 2)} ${metres()}` });
+    else if (Number.isFinite(change)) out.push({ label: 'Next 24 h', value: `${formatChange(change)} flow` });
+    return out;
+  }
+  const r = reachHere(), v = changeHere(t);
+  if (r) out.push({ label: 'Drains', value: formatArea(r.area) });
+  if (r && Number.isFinite(v)) out.push({ label: 'Next 24 h', value: `${formatChange(v)} flow` });
+  return out;
+}
+
+const NOTHING = { lo: NaN, hi: NaN, label: '', colorLo: '', colorHi: '' };
+const middle = (b: { start: Date; end: Date }) => (b.start.getTime() + b.end.getTime()) / 2;
+const runHere = (): RapidsRun | null => {
+  const { pin, gauges } = riversState();
+  return pin ? runAt({ gauge: pin.gauge !== null ? gauges[pin.gauge]?.id : undefined, lat: pin.lat, lon: pin.lon, area: pin.reach?.area ?? 0 }) : null;
+};
+
+function bars(start: Date, end: Date, binHours: number): Bars | null {
+  const slots = timeBins([], start, end, binHours), h = here();
+  if (!h) {
+    if (!reachHere()) return null;
+    const bins = slots.map((b): Bin => { const p = estimate(middle(b)); return { start: b.start, end: b.end, ...(Number.isFinite(p) ? { lo: 0, hi: p, label: '', colorLo: placeColour(p * 0.8), colorHi: placeColour(p) } : NOTHING) }; });
+    if (!bins.some((b) => Number.isFinite(b.hi))) return null;
+    return { bins, min: 0, max: 10, levels: [{ at: 3, text: 'Low' }, { at: 5, text: 'High' }, { at: 9, text: 'Record' }], caption: `Each bar: how high for this river, ${binHours} h · estimated from gauges nearby` };
+  }
+  // By level where the gauge has one, else by flow.
+  const t0 = riversState().cursor, byLevel = slots.some((b) => Number.isFinite(levelAt(h, middle(b)))) || Number.isFinite(levelAt(h, t0));
+  const value = (t: number) => (byLevel ? levelAt(h, t) : flowAt(h, t)), known = slots.map((b) => value(middle(b))).filter(Number.isFinite);
+  if (!known.length) return null;
+  const floor = byLevel ? Math.min(Number.isFinite(floorOf(h)) ? floorOf(h) : Infinity, Math.min(...known) - 0.3) : 0;
+  const bins = slots.map((b): Bin => {
+    const t = middle(b), v = value(t), p = placeAt(h, t), hi = lineAt(h.line, 'hi', t);
+    if (!Number.isFinite(v)) return { start: b.start, end: b.end, ...NOTHING };
+    const ghost = byLevel ? levelAtFlow(h.gauge, h.line, hi) : hi;
+    return {
+      start: b.start, end: b.end, lo: floor, hi: v, label: byLevel ? formatWaterNumber(v) : formatFlowNumber(v),
+      colorLo: Number.isFinite(p) ? placeColour(p * 0.86) : UNKNOWN, colorHi: Number.isFinite(p) ? placeColour(p) : UNKNOWN,
+      ...(ghost > v + (byLevel ? 0.03 : v * 0.03) ? { ghost } : {}),
+    };
+  });
+  const top = Math.max(...bins.map((b) => Math.max(b.hi || 0, b.ghost ?? 0))), run = runHere(), steps = run?.steps?.[h.gauge.id];
+  const levels = (steps ?? []).map((q, i) => ({ at: byLevel ? levelAtFlow(h.gauge, h.line, q) : q, text: run!.classes![i]! })).filter((l) => l.at < top && l.at > floor);
+  return {
+    bins, min: floor, max: byLevel ? Math.max(top + 0.05, floor + 1) : top * 1.03, levels,
+    caption: [`Each bar: ${byLevel ? `water level, ${binHours} h, ${metres()}` : `flow, ${binHours} h, ${flowUnit()}`}`, ...(levels.length ? ['lines: class of the rapids'] : []), ...(bins.some((b) => b.ghost) ? ['dashed: could reach'] : h.gauge.fc ? [] : ['no forecast for this gauge'])].join(' · '),
+  };
+}
+
+// ---- card up
+
+const CLASSES = (run: RapidsRun) => ['Too low', ...run.classes!];
+/** How far along the class scale a flow is, 0 to 1: each step takes an even share. */
+function along(steps: readonly number[], q: number): number {
+  const ends = [0, ...steps, steps.at(-1)! * 1.6], i = Math.min(steps.length, ends.findIndex((_, k) => q < (ends[k + 1] ?? Infinity)));
+  return Math.min(1, (i + (q - ends[i]!) / (ends[i + 1]! - ends[i]!)) / (steps.length + 1));
+}
+function rapidsCard(ctx: DetailContext): Card | null {
+  const { pin, gauges, lines } = riversState(), run = runHere(), t = ctx.cursor.getTime(), now = ctx.now.getTime();
+  if (!pin) return null;
+  if (!run) {
+    const near = pin.rapids.filter((r) => r.km < NEAR_KM);
+    if (!near.length) return null;
+    return {
+      kind: 'rapids', title: 'Rapids', meta: `${near.length} within ${formatDistance(NEAR_KM, undefined, true)}`,
+      list: near.slice(0, MOST_NEAR).map((r) => ({ badge: null, name: r.name ?? `Rapids, ${formatDistance(r.km)} away`, note: r.name ? `${formatDistance(r.km)} away · no class on record` : 'No name or class on record' })),
+      note: 'Marked by the BC Freshwater Atlas. No class does not mean easy.',
+    };
+  }
+  const list = run.rapids.map((r) => ({ badge: r.cls ?? null, name: r.name, note: r.note }));
+  const index = pin.gauge !== null && run.gauges.includes(gauges[pin.gauge]!.id) ? pin.gauge : gauges.findIndex((g) => g.id === run.gauges[0]), g = gauges[index], line = lines[index];
+  const steps = g && run.steps?.[g.id], q = line ? lineAt(line, 'flow', t) : NaN;
+  if (!g || !line || !steps || !Number.isFinite(q)) return { kind: 'rapids', title: 'Rapids', meta: run.name, now: { text: `Class ${run.cls}`, note: 'the whole stretch' }, list, note: run.by };
+  const say = (flow: number) => { const s = stepAt(steps, flow); return CLASSES(run)[s]!; }, next = lineAt(line, 'flow', t + DAY), cls = say(q);
+  const noon = dayStart(ctx.now).getTime() + 12 * HOUR;
+  const days = [{ label: 'Now', flow: lineAt(line, 'flow', now) }, ...[1, 2, 3, 4].map((k) => { const at = new Date(noon + k * DAY); return { label: formatDayLabel(at, ctx.now), flow: lineAt(line, 'flow', at.getTime()) }; })];
+  return {
+    kind: 'rapids', title: 'Rapids', meta: run.name,
+    now: { text: cls === 'Too low' ? cls : `Class ${cls}`, note: `at ${formatFlow(q)}${pin.gauge === index ? '' : `, ${g.name} ${g.spot}`}` },
+    scale: { steps: CLASSES(run), marks: steps.map((s) => formatFlowNumber(s)), at: along(steps, q), to: Number.isFinite(next) ? along(steps, next) : null },
+    days: days.filter((d) => Number.isFinite(d.flow)).map((d) => ({ label: d.label, text: say(d.flow), note: formatFlowNumber(d.flow) })),
+    list, note: run.by,
+  };
+}
+
+function flowCard(h: Here, ctx: DetailContext): Card | null {
+  const from = Math.max(h.line.from, Math.floor(ctx.start.getTime() / HOUR) - 1), to = Math.min(h.line.end, Math.ceil(ctx.end.getTime() / HOUR) + 1), points = [];
+  for (let i = from; i <= to; i++) { const k = i - h.line.from, value = h.line.flow[k]!; if (Number.isFinite(value)) points.push({ at: new Date(i * HOUR), value, lo: h.line.lo[k]!, hi: h.line.hi[k]! }); }
+  if (points.length < 2) return null;
+  return { kind: 'measured-forecast', title: h.gauge.fc ? 'Measured and forecast' : 'Measured', meta: `flow, ${flowUnit()}`, start: ctx.start, end: ctx.end, cursor: ctx.cursor, now: new Date(Number.isFinite(h.line.read) ? h.line.read * HOUR : ctx.now.getTime()), points, format: formatFlowNumber, color: placeColour(6) };
+}
+
+function feedCard(h: Here, t: number): Card | null {
+  const f = riversState().feeds.get(h.gauge.id);
+  if (!f) return null;
+  const end = Math.floor(t / HOUR) - f.from, over = (v: readonly number[]) => v.slice(end - 24, end).reduce((a, b) => a + b, 0);
+  if (end < 24 || end > f.rain.length) return null;
+  return {
+    kind: 'stats', title: 'What feeds it', meta: `24 h to ${formatCursorTime(new Date(t))}`,
+    stats: [['Rain', f.rain, 'runs off now'], ['Snowmelt', f.melt, 'runs off now'], ['New snow', f.snow, 'waits up high']].map(([label, v, sub]) => ({ label: label as string, value: formatMm(over(v as number[])), sub: sub as string })),
+    note: `As water, averaged over the ${formatArea(h.gauge.area ?? 0)} that drain to this gauge. Snowmelt is a rough estimate from the warmth.`,
+  };
+}
+
+function aroundCard(h: Here, ctx: DetailContext): Card | null {
+  const st = riversState(), pin = st.pin!, binHours = ctx.binHours ?? 3, bins = timeBins([], ctx.start, ctx.end, binHours);
+  const near = st.gauges.map((gauge, index) => ({ gauge, index, km: distanceKm(gauge, pin), line: st.lines[index]! })).filter((x) => x.gauge.pct && Number.isFinite(x.line.read)).sort((a, b) => a.km - b.km);
+  const names = new Set<string>(), rows = near.filter((x) => (names.has(x.gauge.name) ? false : (names.add(x.gauge.name), true))).slice(0, 5).sort((a, b) => b.gauge.lat - a.gauge.lat);
+  if (rows.length < 2) return null;
+  return {
+    kind: 'height-time', title: 'Rivers around here', meta: 'tap a cell', times: bins.map((b) => b.start), binHours, cursor: ctx.cursor,
+    heights: rows.map((_, k) => k), names: rows.map((r) => r.gauge.name.replace(/ (River|Creek)$/, '')), pinRow: rows.findIndex((r) => r.index === h.index),
+    cells: rows.map((r) => bins.map((b) => {
+      const p = placeAt(r, middle(b));
+      return Number.isFinite(p) ? { color: placeColour(p), text: `${r.gauge.name}: ${placeWord(p).toLowerCase()}, ${formatFlow(flowAt(r, middle(b)))}` } : { color: '', text: 'No forecast' };
+    })),
+    legend: { gradient: placeGradient(), ticks: [{ at: 0.2, text: 'Low' }, { at: 0.4, text: 'Usual' }, { at: 0.6, text: 'High' }, { at: 0.9, text: 'Record' }], unit: '' },
+  };
+}
+
+function yearCard(h: Here, t: number): Card | null {
+  const { mon, pct, years } = h.gauge;
+  if (!mon || !pct) return null;
+  const q = flowAt(h, t), when = new Date(t);
+  return {
+    kind: 'year', title: 'Through the year', meta: `flow, ${flowUnit()}`,
+    months: mon.map((m) => (m ? { lo: m[0]!, mid: m[1]!, hi: m[2]!, color: placeColour(placeOf(pct, m[1]!)) } : null)),
+    at: Number.isFinite(q) ? { month: when.getMonth() + (when.getDate() - 1) / 31, value: q, text: formatFlowNumber(q) } : null,
+    note: `Box: 8 days in 10 · line: the middle day · ${years} years of readings since 2014.`,
+  };
+}
+
+function sharesCard(r: Reach, t: number): Card {
+  const st = riversState(), places = placesNow(t), whole = r.gauges.reduce((s, g) => s + g.share, 0);
+  return {
+    kind: 'shares', title: 'Estimated from these gauges', meta: 'share',
+    rows: r.gauges.flatMap((s) => {
+      const g = st.gauges[s.index], line = st.lines[s.index], p = places[s.index]!;
+      if (!g || !line || !Number.isFinite(p)) return [];
+      const q = lineAt(line, 'flow', t);
+      return [{ name: g.name, note: `${g.spot ? `${g.spot[0]!.toUpperCase()}${g.spot.slice(1)} · ` : ''}${placeWord(p)}${Number.isFinite(q) ? ` · ${formatFlow(q)}` : ''}`, share: `${Math.round((100 * s.share) / whole)}%`, color: placeColour(p) }];
+    }),
+    note: 'The gauges nearest in distance and in size. Tested at gauges as if they had none: the right one of five classes 64 times in 100, and within one class 96 times.',
+  };
+}
+
+function details(ctx: DetailContext): Card[] {
+  const st = riversState(), h = here(), r = reachHere(), t = ctx.cursor.getTime();
+  if (!st.pin) return [{ kind: 'status', icon: 'info', text: st.problem ?? 'Still loading.' }];
+  const out: (Card | null)[] = [rapidsCard(ctx)];
+  if (h) {
+    out.push(flowCard(h, ctx), feedCard(h, t), aroundCard(h, ctx), yearCard(h, t));
+    if (!h.gauge.pct) out.push({ kind: 'status', icon: 'info', text: 'No long record of flow here', note: 'It takes two years of daily readings to say what is high for a river.' });
+  } else if (r) out.push(sharesCard(r, t));
+  else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : 'No river of 30 km² or more near the pin', note: 'Rivers are drawn in BC only, with the land they drain counted.' });
+  if (st.problem) out.push({ kind: 'status', icon: 'info', text: st.problem });
+  out.push({ kind: 'link', text: 'Flood warnings', href: 'https://bcrfc.env.gov.bc.ca/warnings/index.htm', note: 'BC River Forecast Centre, as issued' });
+  return out.filter((c) => c !== null);
+}
+
+function legend(doc: Document): HTMLElement {
+  const change = changing(), root = doc.createElement('div');
+  root.className = 'legend legend-scale';
+  const unit = doc.createElement('span'), track = doc.createElement('span'), strip = doc.createElement('span'), ticks = doc.createElement('span');
+  unit.className = 'legend-unit'; unit.textContent = change ? 'Flow, next 24 h' : 'For each river';
+  track.className = 'legend-track'; strip.className = 'legend-bar legend-bar-wide'; ticks.className = 'legend-ticks';
+  strip.style.background = change ? changeGradient() : placeGradient();
+  const named: [number, string][] = change ? [[0, '−50%'], [3 / 7, '0'], [6 / 7, '+100%']] : [[0.2, 'Low'], [0.4, 'Usual'], [0.6, 'High'], [0.9, 'Record']];
+  for (const [place, text] of named) {
+    const tick = doc.createElement('span');
+    tick.style.setProperty('--at', `${place * 100}%`);
+    tick.textContent = text;
+    ticks.append(tick);
+  }
+  track.append(strip, ticks);
+  root.append(unit, track);
+  return root;
+}
+
+function footer(): string[] {
+  const st = riversState(), h = here(), now = new Date();
+  if (!h) return ['Estimated here from the gauges nearest in distance and size.', 'Good for high or low, not for a level in metres.'];
+  const read = st.read ?? (Number.isFinite(h.line.read) ? h.line.read * HOUR : null);
+  return [
+    `Gauge ${h.gauge.id}, Water Survey of Canada${read ? ` · read ${formatMinutesAgo(new Date(read), now)}` : ''}. Live readings, not yet checked.`,
+    h.line.issued ? `Forecast: BC River Forecast Centre (CLEVER), issued ${formatAxisTime(new Date(h.line.issued))}, set to meet the last reading. Big storms can rise much higher.` : 'No forecast for this gauge.',
+    'Depth is the level above where the river would stop flowing at the gauge.',
+  ];
+}
+
+export const rivers: LayerSlots = {
+  id: 'rivers',
+  title: 'Rivers',
+  swatches: [placeGradient(), changeGradient()],
+  method,
+  methodSources: sources,
+  pinNeeds: [],
+  saveNeeds: [],
+  onlineOnly: true,
+  ownData: true,
+  ownHours: true,
+  mapSwitch: 'shown',
+  lookback: 0.36,
+  chartLabel: 'Water level across the window. Drag to move through time.',
+  legend,
+  scale: () => (changing() ? { bars: [changeGradient()], low: '−50%', high: '+200%' } : { bars: [placeGradient()], low: 'Lowest', high: 'Highest' }),
+  readout: () => readout(),
+  summary: () => ({ kind: 'whole', lines: [readout().value], label: '' }),
+  // The shell draws the bars; with none to draw, its status line says why.
+  drawChart: (ctx, w, h) => ctx.clearRect(0, 0, w, h),
+  hero: () => hero(),
+  facts: () => facts(),
+  bars: (_pin, start, end, binHours) => bars(start, end, binHours),
+  hours: () => { const h = here(); return h && Number.isFinite(h.line.end) ? { from: new Date(h.line.from * HOUR), to: new Date(h.line.end * HOUR) } : null; },
+  details,
+  inView: () => null,
+  footer,
+  settings,
+  settingsNote: 'Level is how high each river is against its own record. Change is what its flow does over the next 24 hours.',
+};

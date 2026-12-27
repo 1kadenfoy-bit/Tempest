@@ -9,6 +9,8 @@ export interface Prefs {
   buildings3d: boolean;
   /** The weather stations overlay (map panel), off by default. */
   stations: boolean;
+  /** The river gauges over the other layers (map panel), off by default. */
+  gauges: boolean;
   /** The cameras overlay (map panel), off by default. */
   cameras: boolean;
   lastPin: LastPin | null;
@@ -38,7 +40,7 @@ export interface Prefs {
 }
 
 const KEY = 'tempest.prefs.v1';
-const defaults: Prefs = { hillshade: true, contours: true, buildings3d: true, stations: false, cameras: false, lastPin: null, windowHours: 48, layer: 'precipitation', layerSettings: {}, layerModels: {}, savedOnly: false, units: 'metric', theme: 'system', look: 3, summaryLayers: {}, mapSettings: {} };
+const defaults: Prefs = { hillshade: true, contours: true, buildings3d: true, stations: false, gauges: false, cameras: false, lastPin: null, windowHours: 48, layer: 'precipitation', layerSettings: {}, layerModels: {}, savedOnly: false, units: 'metric', theme: 'system', look: 3, summaryLayers: {}, mapSettings: {} };
 
 export function loadPrefs(): Prefs {
   try {

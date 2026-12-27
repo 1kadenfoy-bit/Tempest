@@ -25,7 +25,8 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   // Kaden, Dec 24 2026: a plain map with no weather, as a layer of its own, comes first.
   // Kaden, Dec 25 2026: "implement this snow layer into the app": Snow is a layer of its own, after Wind.
   // Kaden, Dec 26 2026: "The tide mockup looks great please implement": Tides is a layer of its own, after Sun.
-  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Precipitation', 'Temperature', 'Wind', 'Snow', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Tides', 'Summary']);
+  // Kaden, Dec 26 2026: "Once updated river mockup. Start implementing it": Rivers is one too, after Tides.
+  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Precipitation', 'Temperature', 'Wind', 'Snow', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Tides', 'Rivers', 'Summary']);
   await expect(menu.getByRole('button', { name: 'Precipitation' })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Temperature' }).click();
 

@@ -43,3 +43,8 @@
 .station-chart-note { font: var(--type-caption); color: var(--ink-3); text-align: right; }
 .station-source a { color: var(--ink); }
 
+
+/* River gauges: the same marker, in the river's colour, its arrow up for rising and down for falling. */
+.river-gauge[data-coloured='true'] .station-dot { border-color: var(--on-fill); }
+.river-gauge .station-dot[data-arrow='down'] svg { transform: rotate(180deg); }
+.river-gauge[data-left='true'] .station-value { left: auto; right: calc(50% + 11px); }

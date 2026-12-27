@@ -475,6 +475,18 @@ Checked Nov 18, 2026 (used by the Air quality layer: `adapters/eccc-geomet/raqdp
 - **A pin on land has no tide** (`shownAt` in `app/tide/water-shape.ts`): read from the base map's own water at zoom 14. A pin within 500 m of a tide station keeps that station's.
 - **Tried and left out**: Météo-France's sea level through Open-Meteo is wrong in the Strait of Georgia (2.4 m of error).
 
+### Rivers layer (Dec 26, 2026)
+
+- **Live gauges** (`adapters/eccc-hydrometric/flows.ts`): Water Survey of Canada's real-time level and flow, the same service as the Tides layer's. All of BC is one request (about 415 gauges, 83 kB on the way to the phone), again every 10 minutes while shown. Most gauges report hourly and arrive up to 2 hours late. Not yet checked by the Survey, and shown as measured. Levels are on each gauge's own zero, so some are below 0.
+- **Forecast** (`adapters/bc-river-forecast`, `tools/rivers/relay.mjs`): the BC River Forecast Centre's CLEVER model, 325 gauges, hourly for 10 days with a lower and upper bound, issued about once a day, Open Government Licence – British Columbia. Its server lets no web page read it, so the station helper copies it every 6 hours, every third hour of it, with the past three days of every gauge. In the app it is raised or lowered to meet the last reading, less so days ahead.
+  - Checked on one forecast (Dec 24) and the three quiet days after it: typical miss a day ahead 10% as issued, 6 to 7% set to the last reading, against 5% for saying the river stays as it is. **No storm has been checked**, and that is where a forecast matters. Not a flood warning: the card links to the Centre's own.
+- **Each river's record** (`public/rivers/gauges.json`, 195 kB, `tools/rivers/build.mjs`): 362 gauges with two years or more of daily means. A flow's place in it, 0 to 10, gives the colour and the words (low, usual, high). Level ahead comes from the forecast flow by a curve fitted to each gauge's last four years: typically 1.4 cm off, 25 cm at the worst.
+- **River lines** (`public/rivers/rivers.pmtiles`, 5.2 MB, read in pieces): GEOGLOWS streams (CC BY-SA 4.0), with the land each drains. Each piece carries its five nearest gauges by distance and size. Tried at gauges as if they had none: the right one of five classes 64 times in 100, within one class 96 times. Below a dam it can be wrong.
+- **Rapids**: 8,373 places of the BC Freshwater Atlas (Open Government Licence – British Columbia), 52 of them named. The names and classes on the Elaho and Squamish, the Chilliwack and the Thompson (`core/rivers/runs.ts`) come from trip reports, read as search results and not checked on the water; the flows at which the class changes are BC Whitewater's. The card says so.
+- **What feeds it** (`adapters/openmeteo-api/basin.ts`): rain, new snow and melt at up to five places in the land above the gauge, one point-service request a pin. Melt is 3.5 mm a day for each degree above 0 °C, a rough middle value, unchecked.
+- **Tried and left out**: GEOGLOWS's own flow forecast was 88% off as published. A model of our own did better on past dates than "stays as it is" (5% against 8%, three days ahead), but needs a server.
+- Not in saved areas: offline, the layer says it needs a connection.
+
 ### Sun and UV (Dec 12, 2026)
 
 Checked Dec 12, 2026 against the point service at North Vancouver and each model's `latest.json` in the map files.
