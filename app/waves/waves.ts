@@ -269,6 +269,14 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (here()) document.body.dataset.wavesAhead = 'ready';
   }
 
+  /** Whether part of a view lies outside the picture that is drawn. */
+  function leaves([w, s, e, n]: BBox): boolean {
+    const p = picture?.got.bbox;
+    if (!p || p[2] - p[0] >= 360) return false;
+    const x = w - 360 * Math.floor((w - p[0]) / 360);
+    return x + (e - w) > p[2] || Math.max(-80, s) < p[1] || Math.min(84, n) > p[3];
+  }
+
   // ---- the water's shape
   const water = waterShapes((next) => { shapes = next; if (active) { fill.setShapes(next); stand(); } }, openWaters);
   function shape() { if (active) void water.settled(flat(), map.getZoom()); }
@@ -277,7 +285,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (!active) return;
     water.moving(flat(), map.getZoom());
     if (here3d || close.share() > 0) lean();
-    if (performance.now() - drawnAt > MOVING_MS) draw();
+    // A view that leaves the picture gets the next one in the same frame, or its edges would show no waves for a moment.
+    if (performance.now() - drawnAt > MOVING_MS || leaves(flat())) draw();
   });
   map.on('moveend', () => { if (active) { draw(); shapeSoon(); } });
 
