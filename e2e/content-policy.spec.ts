@@ -12,7 +12,7 @@ test('content policy: every layer works under it, and a script slipped into the 
   await page.goto('/?insets=47,34');
   await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 60_000 });
   // Rivers since Dec 26 2026 (Kaden: "Start implementing it").
-  for (const name of ['Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Sun', 'Clouds', 'Snow', 'Tides', 'Rivers', 'Precipitation']) {
+  for (const name of ['Temperature', 'Wind', 'Radar', 'Avalanche', 'Air quality', 'Sun', 'Clouds', 'Snow', 'Tides', 'Waves', 'Rivers', 'Precipitation']) {
     await pickLayer(page, name);
     await page.waitForTimeout(1500);
   }

@@ -37,6 +37,7 @@ export const onlineOnly = (l: LayerSlots): string | undefined =>
   : l.id === 'clouds' ? 'The clouds need a connection'
   : l.id === 'snow' ? 'The snow on the ground needs a connection'
   : l.id === 'tide' ? 'The tide works anywhere; the weather’s part, the rivers and the flow need a connection'
+  : l.id === 'waves' ? 'The waves need a connection'
   : l.id === 'rivers' ? 'The river gauges need a connection'
   : l === sun ? 'The UV needs a connection; sun and moon times work anywhere'
   : undefined;

@@ -1,0 +1,364 @@
+// The Waves layer's wiring: the wave forecasts and the wind over lakes, for
+// the pin and for the map; the colours, the moving crests seen from a
+// distance, and the sea in 3D close in. It hands what it holds to the layer
+// through core/waves/state; the layer never sees a provider. Online only.
+import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
+import type { BBox } from '../../core/geo/grid-request';
+import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
+import { ageText, runAgeHours } from '../../core/time/run-age';
+import { crestsOver } from '../../core/waves/crests';
+import { compose, greatLakes, measure, modelShare, read, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
+import { HOURS_BACK } from '../../core/waves/growth';
+import { swellHeight } from '../../core/waves/sea';
+import { setWaveState, waveState } from '../../core/waves/state';
+import { wavesDrawField, wavesRenderStyle } from '../../layers/waves';
+import { WaveCrestsLayer } from '../../render/effects/wave-crests-layer';
+import { TypedRateLayer, type ShapeField } from '../../render/grid-gl/typed-rate-layer';
+import { savedOnlyActive } from '../data/connection';
+import { onScreen } from '../map/on-screen';
+import { fewAtATime } from '../tide/kept';
+import { openWaters, waterShapes } from '../tide/water-shape';
+import { setupClose, type SeaHere } from './close';
+import { lakesRound } from './lakes';
+import { loadPin } from './pin';
+import * as src from './sources';
+import { H, STEP, type Ask, type Part } from './sources';
+
+export interface WavesOptions {
+  settings(): Record<string, string | boolean>;
+  pin(): { lat: number; lon: number } | null;
+  /** The weather models' runs that reach a place, best first: their wind makes the waves on lakes. */
+  windRuns(lat: number, lon: number): RunMetadata[];
+  /** New values at the pin: the readout, chart and details redraw. */
+  onData(): void;
+  /** The hours the time line has changed. */
+  onSteps(): void;
+}
+
+/** How far back and ahead the time line goes when no run says. */
+const BACK = 12 * H, AHEAD = 9 * 24 * H;
+/** Below this zoom the global forecast is drawn; from here the finer ones. */
+const FINE_FROM = 5;
+/** Below this the whole earth's squares are fine enough. */
+const WHOLE_TO = 3.2;
+/** Lakes and inlets are worked out from this zoom. */
+const LAKES_FROM = 7.3;
+/** Squares along the longer side of the picture. */
+const SQUARES = 200;
+/** Steps read ahead once the map rests, so that Play follows at once. */
+const READ_AHEAD = 8;
+/** The smallest side of the picture's box, before its margins (degrees). */
+const LEAST_BOX = 0.2;
+const SETTLE_MS = 250, SHAPE_MS = 80, MOVING_MS = 250, PIN_AGAIN_MS = 60_000;
+/** The pin's own waves are the ones drawn in 3D this near to it (km). */
+const PIN_NEAR_KM = 12;
+/** Older than this a run is behind. */
+const STALE = 15 * H, STALE_GLOBAL = 36 * H;
+/** Work on the open water stops after this long to let the map draw (ms). */
+const SLICE_MS = 7;
+
+const breathe = () => new Promise<void>((r) => { setTimeout(r, 0); });
+
+export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
+  const part = (): Part => (opts.settings().shown === 'swell' ? 'swell' : 'all');
+  const fill = new TypedRateLayer('waves-grid', wavesRenderStyle());
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, crests = new WaveCrestsLayer(still), close = setupClose(map, still);
+  (window as unknown as { tempestWaves: unknown }).tempestWaves = { crests, sea: close.layer };
+  setWaveState({ shown: part() });
+  let active = false, cursor: Date | null = null;
+  const online = () => navigator.onLine && !savedOnlyActive();
+  const stepOf = (t: Date) => Math.round(t.getTime() / STEP) * STEP;
+
+  // ---- the time line
+  function steps(): Date[] {
+    const files = src.heldFiles(), now = Date.now(), from = Math.max(Math.floor((now - BACK) / STEP) * STEP, files?.validTimes[0]?.getTime() ?? 0);
+    const to = files?.validTimes.at(-1)?.getTime() ?? src.heldCoastal()?.to.getTime() ?? Math.floor((now + AHEAD) / STEP) * STEP;
+    return Array.from({ length: Math.max(1, Math.round((to - from) / STEP) + 1) }, (_, k) => new Date(from + k * STEP));
+  }
+
+  let line = '';
+  /** Tells the time line only when its hours are others: it redraws the fills, which come back here. */
+  function tellSteps() { const l = steps(), k = `${l[0]!.getTime()}|${l.length}`; if (k !== line) { line = k; opts.onSteps(); } }
+
+  // ---- the pin
+  let pinSeq = 0, pinAt = 0, pinKey = '', told = () => {};
+  /** The pin's first hours are in, or it has none. */
+  let pinFirst: Promise<void> = Promise.resolve();
+  async function readPin(): Promise<void> {
+    const p = opts.pin();
+    if (!p) return;
+    const mine = ++pinSeq, key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+    pinAt = Date.now();
+    if (key !== pinKey) { pinKey = key; setWaveState({ water: null, hours: [], places: [], open: null, winds: new Map(), problem: null }); opts.onData(); }
+    delete document.body.dataset.wavesPin;
+    if (!online()) { if (!waveState().hours.length) setWaveState({ problem: 'The waves need a connection' }); done(); return; }
+    await src.filesRun();
+    if (mine !== pinSeq) return;
+    tellSteps();
+    await loadPin({ ...p, times: steps().map((t) => t.getTime()), runs: opts.windRuns(p.lat, p.lon), current: () => mine === pinSeq, changed: () => { if (waveState().hours.length) { told(); document.body.dataset.wavesPin = waveState().water ?? 'none'; } opts.onData(); } });
+    if (mine === pinSeq) done();
+  }
+  function done() { document.body.dataset.wavesPin = waveState().water ?? 'none'; told(); opts.onData(); }
+  const loadPinSafely = () => { pinFirst = new Promise((r) => { told = r; }); readPin().catch((err) => { console.warn('waves at the pin unavailable', err); setWaveState({ problem: 'The wave forecast did not answer' }); done(); }); };
+
+  // ---- the map
+  let timer = 0, shapeTimer = 0, seq = 0;
+  const flat = (): BBox => { const b = onScreen(map); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
+  /** The box of the picture for a view: wider than the screen, on a steady lattice so that small moves reuse it. */
+  function boxOf([w, s, e, n]: BBox): BBox {
+    if (map.getZoom() < WHOLE_TO || e - w >= 200) return src.WHOLE;
+    // Close in, the squares round the view: the models' own are kilometres wide.
+    const size = Math.max(e - w, n - s, LEAST_BOX), snap = 2 ** Math.round(Math.log2(size / 3));
+    return [Math.floor((w - size * 0.25) / snap) * snap, Math.max(-80, Math.floor((s - size * 0.25) / snap) * snap), Math.ceil((e + size * 0.25) / snap) * snap, Math.min(84, Math.ceil((n + size * 0.25) / snap) * snap)];
+  }
+  /** The grids a box needs at a step, finest first. */
+  function wanted(box: BBox, t: number): Ask[] {
+    const p = part(), whole = box === src.WHOLE;
+    if (whole || map.getZoom() < FINE_FROM) return whole ? [src.wholeAsk(p, globalStep(t))] : src.asks('global', p, box, globalStep(t));
+    const out: Ask[] = [], coast = src.covers(src.heldCoastal(), t) ? src.asks('coastal', p, box, t) : [];
+    out.push(...coast);
+    if (src.hasStep(src.heldFiles(), t) && !(coast.length && inPacific(box))) out.push(...src.asks('files', p, box, t));
+    return out;
+  }
+  /** Off BC the coastal model holds all the sea there is. */
+  const inPacific = (b: BBox) => b[0] > -150 && b[1] > 47.2 && b[2] < -116 && b[3] < 60.5;
+  /** Before the global run starts, its first step stands. */
+  const globalStep = (t: number) => { const r = src.heldGlobal(); return r ? Math.min(r.to.getTime(), Math.max(r.from.getTime(), t)) : t; };
+
+  let openings: { key: string; box: BBox; got: Openings } | null = null;
+  const sizeOf = (b: BBox) => { if (b === src.WHOLE) return { nx: 360, ny: 164 }; const wide = (b[2] - b[0]) * Math.max(0.2, Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180)), tall = b[3] - b[1], k = SQUARES / Math.max(wide, tall); return { nx: Math.max(2, Math.round(wide * k)), ny: Math.max(2, Math.round(tall * k)) }; };
+  const middle = (b: BBox) => [(b[1] + b[3]) / 2, (b[0] + b[2]) / 2] as const;
+  /**
+   * The wind that made a step's waves, read at the step itself and the three
+   * before it: each stands for the hours round it. The hours between would cost
+   * three times the reading (Dec 26); the pin does the same.
+   */
+  const back = (t: number) => Array.from({ length: Math.round((HOURS_BACK - 1) / 3) + 1 }, (_, k) => t - k * STEP);
+
+  let picture: { key: string; got: WavePicture } | null = null, shapes: readonly (ShapeField | null)[] = [], drawnAt = 0;
+  /** What is held for the view now, put together and drawn; the last picture stands while nothing is. */
+  function draw() {
+    if (!active || !cursor) return;
+    const t = stepOf(cursor), box = boxOf(flat()), { nx, ny } = sizeOf(box), zoom = map.getZoom(), asked = wanted(box, t);
+    const models = asked.map(src.heldGrid).filter((g): g is Filled => g !== null), missing = models.length < asked.length || !asked.length;
+    const world = missing ? src.heldGrid(src.wholeAsk(part(), globalStep(t))) : null;
+    if (world) models.push(world);
+    const runs = opts.windRuns(...middle(box)), open = openings && openings.key.startsWith(box.join(',')) ? openings : null;
+    const grids = open ? back(t).map((h) => src.heldWind(runs, box, zoom, h)) : [], hourly = Array.from({ length: HOURS_BACK }, (_, k) => grids[Math.round(k / 3)] ?? null);
+    const windy = open && grids[0] ? { openings: open.got, winds: (lon: number, lat: number) => hourly.map((g) => src.windOf(g, lon, lat)) } : null;
+    if (!models.length && !windy) { if (!picture) { fill.setFields([]); document.body.dataset.wavesMap = 'none'; } stand(); return; }
+    const key = `${box.join(',')}|${t}|${part()}|${asked.map((a, i) => (src.heldGrid(a) ? i : '-')).join('')}|${world ? 'w' : ''}|${open?.key}|${grids.filter(Boolean).length}`;
+    if (picture?.key !== key) {
+      picture = { key, got: compose(box, nx, ny, models, windy) };
+      fill.setFields([wavesDrawField(picture.got, box.join(','))]);
+    }
+    document.body.dataset.wavesMap = missing ? 'coarse' : 'forecast';
+    stand();
+  }
+
+  const got: Sample = { h: 0, t: 0, e: 0, n: 0, km: 0 };
+  /** The picture's waves at a place; null where there are none. */
+  function wavesAt(lon: number, lat: number): Sample | null {
+    const p = picture?.got;
+    if (!p) return null;
+    const [w, s, e, n] = p.bbox, x = lon - 360 * Math.floor((lon - w) / 360), i = Math.floor(((x - w) / (e - w)) * p.nx), j = Math.floor(((lat - s) / (n - s)) * p.ny);
+    if (i < 0 || j < 0 || i >= p.nx || j >= p.ny) return null;
+    const k = j * p.nx + i;
+    if (!p.cover[k] || !Number.isFinite(p.h[k]!)) return null;
+    got.h = p.h[k]!; got.t = p.t[k]!; got.e = p.e[k]!; got.n = p.n[k]!;
+    return got;
+  }
+  /** Whether the map shows open water at a place (Web Mercator), by the finest shape that reaches it. */
+  function isWater(x: number, y: number): boolean {
+    for (const s of shapes) {
+      if (!s) continue;
+      const u = (x - s.merc[0] - Math.floor(x - s.merc[0])) / (s.merc[2] - s.merc[0]), v = (y - s.merc[1]) / (s.merc[3] - s.merc[1]);
+      if (u >= 0 && v >= 0 && u < 1 && v < 1) return s.data[Math.floor(v * s.height) * s.width + Math.floor(u * s.width)]! >= 128;
+    }
+    return false;
+  }
+  let here3d: SeaHere | null = null;
+  /** The 3D sea and the crests seen from a distance give way to each other as the map comes closer. */
+  function lean() { crests.setShow(here3d ? 1 - close.share() : 1); close.update(active ? here3d : null); }
+  /** The sea at the middle of the map: the pin's own waves when it stands near, else the map's. */
+  function seaHere(): SeaHere | null {
+    const c = map.getCenter(), t = cursor ? stepOf(cursor) : 0, st = waveState(), p = opts.pin(), swell = part() === 'swell';
+    const runs = opts.windRuns(...middle(boxOf(flat()))), w = src.windOf(src.heldWind(runs, boxOf(flat()), map.getZoom(), t), c.lng, c.lat) ?? st.winds.get(t), wind = w ? Math.hypot(w.u, w.v) : 0;
+    const near = p && Math.hypot(p.lat - c.lat, (p.lon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) * 111.2 < PIN_NEAR_KM ? st.hours.find((h) => h.time === t) : undefined;
+    if (near) { const trains = near.trains.filter((x) => !swell || x.kind !== 'wind'); if (trains.length) return { h: swell ? swellHeight(near) : near.h, trains, wind }; }
+    // The nearest water to the middle: the middle itself may lie on the shore.
+    const e = map.getBounds(), dx = (e.getEast() - e.getWest()) / 16, dy = (e.getNorth() - e.getSouth()) / 16;
+    for (let r = 0; r <= 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i += Math.abs(j) === r ? 1 : Math.max(1, 2 * r)) {
+      const s = wavesAt(c.lng + i * dx, c.lat + j * dy);
+      if (s && s.h > 0) return { h: s.h, trains: [{ h: s.h, t: s.t, from: (Math.atan2(-s.e, -s.n) * 180) / Math.PI }], wind };
+    }
+    return null;
+  }
+  /** The crests over the view, on the water as the map has it. */
+  function stand() {
+    if (close.share() === 1 && (here3d = seaHere())) { lean(); drawnAt = performance.now(); return; }
+    const [w, s, e, n] = flat(), raised = !!map.getTerrain();
+    const list = crestsOver([mercX(w), mercY(Math.min(84, n)), mercX(e), mercY(Math.max(-80, s))], map.getZoom(), (x, y) => (isWater(x, y) ? wavesAt(lonOf(x), latOf(y)) : null));
+    crests.set(list, (c) => (raised ? map.queryTerrainElevation([lonOf(c.x), latOf(c.y)]) ?? 0 : 0));
+    crests.setVisible(active && list.length > 0);
+    here3d = close.share() > 0 ? seaHere() : null;
+    lean();
+    drawnAt = performance.now();
+  }
+
+  /** The shores round the view and the open water for every square the wind's waves may count at. */
+  async function loadLakes(box: BBox, t: number, here: () => boolean): Promise<void> {
+    if (map.getZoom() < LAKES_FROM || box === src.WHOLE) return;
+    const zoom = map.getZoom(), runs = opts.windRuns(...middle(box));
+    if (!runs.length) return;
+    // The pin's own hours come first.
+    await Promise.race([pinFirst, new Promise((r) => { setTimeout(r, 6000); })]);
+    if (!here()) return;
+    const wind = fewAtATime(back(t), 4, async (h) => { if (here()) await src.windGrid(runs, box, zoom, h); });
+    const round = await lakesRound(box);
+    if (!round || !here()) return;
+    const models = wanted(box, t).map(src.heldGrid).filter((g): g is Filled => g !== null), { nx, ny } = sizeOf(box), key = `${box.join(',')}|${models.map((m) => m.km.toFixed(1)).join()}`;
+    if (openings?.key !== key) {
+      const one: Sample = { ...got }, work = measure(round, box, nx, ny, (lon, lat, fresh) => {
+        if (fresh && !greatLakes(lon, lat)) return true;
+        for (const m of models) { if (read(m, lon, lat, one)) return modelShare(one.km, m.km) < 1; if (m.alone?.some(([w, s, e, n]) => lon > w && lon < e && lat > s && lat < n)) return true; }
+        return true;
+      });
+      for (let until = performance.now() + SLICE_MS; ;) {
+        const step = work.next();
+        if (step.done) { openings = { key, box, got: step.value }; break; }
+        if (performance.now() < until) continue;
+        await breathe();
+        if (!here()) return;
+        until = performance.now() + SLICE_MS;
+      }
+    }
+    await wind;
+    if (here()) draw();
+  }
+
+  let loading = '', loadedAt = 0;
+  /** The step looked at first, then the steps after it, for as long as the map and the layer stay. */
+  async function load(t0: Date, again = false) {
+    // The same view and step, on its way or done: nothing to ask.
+    const want = [...boxOf(flat()), map.getZoom().toFixed(1), stepOf(t0), part(), online(), opts.windRuns(...middle(boxOf(flat()))).length > 0].join(' ');
+    if (!again && want === loading && performance.now() - loadedAt < PIN_AGAIN_MS) return;
+    loading = want;
+    loadedAt = performance.now();
+    const mine = ++seq, t = stepOf(t0), here = () => mine === seq && active;
+    delete document.body.dataset.wavesAhead;
+    if (!online()) { draw(); return; }
+    const far = map.getZoom() < FINE_FROM;
+    await Promise.all(far ? [src.globalRun(), src.filesRun()] : [src.coastalRun(), src.filesRun()]);
+    if (!here()) return;
+    tellSteps();
+    const box = boxOf(flat()), read1 = async (h: number) => { if (here()) await Promise.all(wanted(box, h).map(src.grid)); };
+    const wave = read1(t), world = src.globalRun().then(() => (here() ? src.grid(src.wholeAsk(part(), globalStep(t))) : null)).then(() => { if (here()) draw(); });
+    await wave;
+    if (!here()) return;
+    draw();
+    opts.onData();
+    await Promise.all([world, loadLakes(box, t, here)]);
+    if (!here()) return;
+    // Close in, the wind draws the white caps.
+    if (close.share() > 0) { await src.windGrid(opts.windRuns(...middle(box)), box, map.getZoom(), t); if (!here()) return; stand(); }
+    document.body.dataset.wavesReady = String(t);
+    const last = steps().at(-1)!.getTime(), ahead = Array.from({ length: READ_AHEAD }, (_, k) => t + (k + 1) * STEP).filter((h) => h <= last), runs = opts.windRuns(...middle(box)), zoom = map.getZoom();
+    await fewAtATime(ahead, 2, async (h) => { await read1(h); if (openings && here()) await src.windGrid(runs, box, zoom, h); });
+    if (here()) document.body.dataset.wavesAhead = 'ready';
+  }
+
+  /** Whether part of a view lies outside the picture that is drawn. */
+  function leaves([w, s, e, n]: BBox): boolean {
+    const p = picture?.got.bbox;
+    if (!p || p[2] - p[0] >= 360) return false;
+    const x = w - 360 * Math.floor((w - p[0]) / 360);
+    return x + (e - w) > p[2] || Math.max(-80, s) < p[1] || Math.min(84, n) > p[3];
+  }
+
+  // ---- the water's shape
+  const water = waterShapes((next) => { shapes = next; if (active) { fill.setShapes(next); stand(); } }, openWaters);
+  function shape() { if (active) void water.settled(flat(), map.getZoom()); }
+  function shapeSoon() { clearTimeout(shapeTimer); shapeTimer = window.setTimeout(shape, SHAPE_MS); }
+  map.on('move', () => {
+    if (!active) return;
+    water.moving(flat(), map.getZoom());
+    if (here3d || close.share() > 0) lean();
+    // A view that leaves the picture gets the next one in the same frame, or its edges would show no waves for a moment.
+    if (performance.now() - drawnAt > MOVING_MS || leaves(flat())) draw();
+  });
+  map.on('moveend', () => { if (active) { draw(); shapeSoon(); } });
+
+  /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
+  function update(isActive: boolean, t: Date | null, moving = false) {
+    const was = active;
+    active = isActive;
+    cursor = t;
+    if (!active) {
+      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
+      return;
+    }
+    setWaveState({ cursor: t, shown: part() });
+    if (!was) { water.now(); shapeSoon(); loadPinSafely(); }
+    if (!t) return;
+    draw();
+    if (moving) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (!active) return;
+      load(t).catch((err) => console.warn('waves on the map unavailable', err));
+      // Newer runs, or what did not come the last time.
+      if (Date.now() - pinAt > PIN_AGAIN_MS) loadPinSafely();
+    }, SETTLE_MS);
+  }
+
+  // The signal came back, or went.
+  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active) return; shapeSoon(); loadPinSafely(); if (cursor) load(cursor, true).catch(console.error); });
+
+  return {
+    /** The colours, under the shading of the ground. */
+    addLayers(under?: string) { map.addLayer(fill, under); },
+    /** The crests and the 3D sea, under the labels: over everything painted on the ground, or the ground is painted in one more texture. */
+    addWaves(labels?: string) { map.addLayer(crests, labels); map.addLayer(close.layer, labels); },
+    update,
+    setCursor(t: Date | null) { cursor = t; setWaveState({ cursor: t, shown: part() }); },
+    pinMoved() { if (active) loadPinSafely(); },
+    /** All the waves or the swell alone was picked. */
+    changed() {
+      setWaveState({ shown: part() });
+      draw();
+      opts.onData();
+      if (cursor) load(cursor, true).catch(console.error);
+    },
+    steps,
+    /** What the line under the layer's name says: how old the pin's forecast is. */
+    ageLine(now = new Date()): { text: string; stale: boolean } {
+      const st = waveState(), own = st.water === 'lake' || st.water === 'inlet', run = own ? st.wind?.run ?? null : st.coastal ?? st.global;
+      if (st.water === 'land') return { text: 'The pin is on land', stale: false };
+      if (st.water === 'river') return { text: 'No waves on rivers', stale: false };
+      if (run && st.hours.length) return { text: `${own ? 'Wind ' : ''}${ageText(runAgeHours(run, now))}${online() ? '' : ' · offline'}`, stale: now.getTime() - run.getTime() > (st.coastal || own ? STALE : STALE_GLOBAL) };
+      if (!online()) return { text: 'Waves · needs a connection', stale: true };
+      return st.problem ? { text: `${src.waveFailure() ? 'No word on the waves · tap to retry' : st.problem}`, stale: true } : { text: 'Finding the wave forecast…', stale: false };
+    },
+    /** The card's source button. */
+    short(): string {
+      const st = waveState();
+      if (st.water === 'lake' || st.water === 'inlet') return 'From the wind';
+      const t = (cursor ?? new Date()).getTime();
+      return st.coastal && (st.coastalTo ?? 0) >= t ? 'RDWPS' : st.global ? 'MFWAM' : 'Waves';
+    },
+    /** What it is made of, for the source menu. */
+    sourceRows(now = new Date()) {
+      const age = (d: Date | null | undefined) => (d ? ageText(runAgeHours(d, now)) : 'not loaded'), st = waveState();
+      return [
+        { id: 'eccc-rdwps', label: 'ECCC RDWPS', detail: 'Canada’s coasts and the Great Lakes · 2.5 km · 2 days', age: age(src.heldCoastal()?.run) },
+        { id: 'openmeteo-maps-waves', label: 'Météo-France MFWAM', detail: 'Every ocean · 8 km · 10 days', age: age(src.heldFiles()?.referenceTime) },
+        { id: 'eccc-gdwps', label: 'ECCC GDWPS', detail: 'Every ocean, zoomed out · 25 km · 10 days', age: age(src.heldGlobal()?.run) },
+        { id: 'wind', label: 'Worked out from the wind', detail: 'Other lakes and inlets · from the weather models', age: age(st.wind?.run) },
+      ];
+    },
+    needsRetry: () => !!waveState().problem && src.waveFailure() !== null,
+    retry() { loadPinSafely(); if (cursor) load(cursor, true).catch(console.error); },
+  };
+}

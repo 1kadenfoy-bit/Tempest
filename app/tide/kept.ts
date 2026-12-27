@@ -32,7 +32,7 @@ export class Kept<T> {
     const mine = e;
     mine.asking = fetch()
       .then((value) => { mine.value = value; mine.at = Date.now(); this.failure = null; return value; })
-      .catch((err) => { console.warn(`tides: ${key.split('|')[0]} unavailable`, err); this.failure = failureReason(err); return mine.value; })
+      .catch((err) => { console.warn(`water: ${key.split('|')[0]} unavailable`, err); this.failure = failureReason(err); return mine.value; })
       .finally(() => { mine.asking = null; });
     return mine.asking;
   }

@@ -475,6 +475,16 @@ Checked Nov 18, 2026 (used by the Air quality layer: `adapters/eccc-geomet/raqdp
 - **A pin on land has no tide** (`shownAt` in `app/tide/water-shape.ts`): read from the base map's own water at zoom 14. A pin within 500 m of a tide station keeps that station's.
 - **Tried and left out**: Météo-France's sea level through Open-Meteo is wrong in the Strait of Georgia (2.4 m of error).
 
+### Waves layer (Dec 26, 2026)
+
+- **Canada's coasts and the Great Lakes** (`adapters/eccc-geomet/waves.ts`): ECCC's RDWPS on GeoMet, 2.5 km, hourly for 2 days, four runs a day, no key: `RDWPS_2.5km_SignificantWaveHeight`, `_PeakWavePeriod`, `_PeakWaveDir`, and the same for the first swell, second swell and wind waves. One layer and one hour a request, about half a second; exactly 0 where there is no sea; directions are where the waves come from. Against 13 buoys, Nov 28 to Dec 26, 2026, 24 to 45 h ahead: typically 9 to 17% off on the open coast, 23 to 26% (15 cm) in the Strait of Georgia.
+- **Every ocean** (`adapters/openmeteo-maps/waves.ts`): Météo-France's MFWAM (Copernicus Marine) in Open-Meteo's map files, `meteofrance_wave`, 8 km, every 3 hours for 10 days, two runs a day. **Traps**, checked at eight places against RDWPS and ECMWF's model: the directions in these files are where the waves go, so 180° is added; the periods are mean periods, about 1.2 times shorter than the peak period the others give, so they are multiplied by 1.2 (1.15 to 1.25 at seven of the eight, 1.4 off Maine).
+- **The map zoomed out** (zoom under 5), and what stands in while a view's own numbers come: ECCC's GDWPS, `GDWPS_25km_HTSGW_PT3H` and so on, 25 km, 10 days.
+- **Lakes and inlets no model reaches** (`core/waves/growth.ts`): worked out on the phone from the weather models' 10 m wind of the last 10 hours (every third hour) and the open water upwind, measured every 10° on the base map's own water, with the growth formulas of the US Army Corps' Coastal Engineering Manual (II-2). Tried on one Lake Champlain buoy, 2024, with measured wind: typically 4 cm off. Not tried on a BC lake or with forecast wind. Between 4 and 10 km from a model's own water the one gives way to the other.
+- **Surf at the beaches** (Chesterman, Cox Bay, Long Beach, Florencia): each wave group turned onto the beach, then Komar and Gaughan's breaker height (1973). A rough guide: sandbars, reefs and the tide are left out, and it is not checked against any beach.
+- **Drawn larger than life** (`core/waves/drawn.ts`): heights 4 times, flatter again where that would be steeper than real waves can be; waves too short to see are drawn longer. The time between crests is always the forecast's. The crests seen from a distance come round three times faster than life.
+- **Weak**: in a storm the model can move a sea from swell to wind waves within hours, so the Swell map has patches. `ncep_gfswave025` in Open-Meteo gives 0 (a false calm) in the Strait of Georgia and on lakes, so it is not used.
+
 ### Rivers layer (Dec 26, 2026)
 
 - **Live gauges** (`adapters/eccc-hydrometric/flows.ts`): Water Survey of Canada's real-time level and flow, the same service as the Tides layer's. All of BC is one request (about 415 gauges, 83 kB on the way to the phone), again every 10 minutes while shown. Most gauges report hourly and arrive up to 2 hours late. Not yet checked by the Survey, and shown as measured. Levels are on each gauge's own zero, so some are below 0.
@@ -520,7 +530,7 @@ Checked Nov 17, 2026 (used by `adapters/eccc-alerts/`):
 | River level and flow | [ECCC real-time hydrometric data](https://api.meteo.gc.ca/collections/?lang=en) | Over 2,100 stations, last 30 days, same OGC API |
 | Tides | [CHS water-level API](https://tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) | Predictions, observations and forecasts at more than 700 stations. The measured levels are in the app since Dec 26, 2026 (`adapters/chs-gauges`) |
 | Tidal currents | Same API | Thin: [one analysis](https://runkelcorey.github.io/posts/2025-08-09-canadian-tidal-data/index.html) found fewer than 10 stations nationally |
-| Marine wind and waves | Open-Meteo Marine API; ECCC marine forecasts (experimental) | Wave and current models are under observations and Canadian models |
+| Marine wind and waves | Built: the Waves layer, above | |
 
 ### Hazards and access
 

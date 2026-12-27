@@ -79,6 +79,9 @@ the old wording moves to "Changed".
 39. (Dec 26) **The Tides layer shows the measured tide gauges when weather stations are on** ("Same for tides or wind"), Canada's and the US's. A place with a gauge shows what was measured, not the predicted tag. On Flow there are none, as no station measures it. Kaden accepted the Canadian gauges' licence the same day: Tempest stays free and unsold, and each Canadian gauge's window carries the "not to be used for navigation" notice.
 40. (Dec 26) **The Rivers layer says what the rapids are**: their names, and their class at the river's flow where that is on record. No rafting card: "no need to say rafting. It should say the what the rapids are!" Kaden, of the mockup: "The river layer looks good" and "Start implementing it".
 41. (Dec 26) **River gauges are marked on the map like weather stations**, each with its reading and a window of its own ("the reading locations should be added like weather stations").
+42. (Dec 26) **The Waves layer shows wave heights on oceans and lakes**, at the pin and on the map, for now and the days ahead: "This should do oceans and lakes … Presumably surfer forecasts would be good to research". Kaden, of the mockup: "I like the mock up", then "Looks good implement layer".
+43. (Dec 26) **From a distance the waves are moving half circles; close in they are real waves in 3D**: "I like the semi circle wave animations for at a distance. But once we zoom in up close you should make 3d waves like you did with cornices etc".
+44. (Dec 26) **The movement looks like waves, with "the relative size and direction and frequency as the forecast"**: a higher forecast draws higher waves, a longer period longer ones that come less often, and they run the way the forecast says.
 
 ## Changed
 

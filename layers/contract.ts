@@ -413,7 +413,7 @@ export type Card =
       kind: 'height-time'; title: string; meta?: string | undefined;
       times: Date[]; binHours: number; heights: number[]; cursor: Date;
       /** cells[row][column], rows from the lowest height up. */
-      cells: { color: string; text: string }[][];
+      cells: { color: string; text: string; /** Written on the cell where it fits (surf). */ say?: string | undefined }[][];
       /** The pin's row; −1 for none. */
       pinRow: number;
       /** Each row's name, where the rows are not heights (snow: the way a slope faces). */
@@ -422,6 +422,8 @@ export type Card =
       /** Degrees the wind comes from, per row and column (NaN for none). */
       arrows?: number[][] | undefined;
       legend?: { gradient: string; ticks: { at: number; text: string }[]; unit: string } | undefined;
+      /** A line of words under it. */
+      note?: string | undefined;
     }
   | {
       /** A small bar chart per height (precipitation at alpine, mid and base), one bar per time step, with the total from now. */
@@ -565,6 +567,24 @@ export type Card =
       days: { label: string; lo: number; hi: number; /** From its low to its high end, evenly spaced. */ colors: string[]; moon?: 'full' | 'new' | undefined; text?: string | undefined }[];
       lines: number[];
       caption: string;
+    }
+  | {
+      /** The groups of waves at a place (Waves, Kaden, Dec 26 2026): each its colour with an arrow the way it goes, its name, its height and its period. */
+      kind: 'trains'; title: string;
+      rows: { name: string; note: string; from: number; color: string; value: string; sub: string }[];
+      note?: string | undefined;
+    }
+  | {
+      /** Two or three numbers side by side, each with a word over and under it. */
+      kind: 'numbers'; title: string;
+      cells: { label: string; value: string; unit: string; note: string }[];
+      note?: string | undefined;
+    }
+  | {
+      /** How far it is each way from the pin, clockwise from north (Waves: open water, km); the way in use stands out. */
+      kind: 'rose'; title: string; meta?: string | undefined;
+      ways: number[]; from: number; color: string;
+      note?: string | undefined;
     }
   | {
       /**

@@ -68,7 +68,7 @@ test('the freezing and rain/snow lines show on every layer', async ({ page }) =>
   await openMapLayer(page);
   await both('Map');
   // Rivers since Dec 26 2026 (Kaden: "Start implementing it").
-  for (const name of ['Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Tides', 'Rivers', 'Summary']) {
+  for (const name of ['Precipitation', 'Temperature', 'Wind', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Tides', 'Waves', 'Rivers', 'Summary']) {
     await pickLayer(page, name);
     await both(name);
   }

@@ -85,6 +85,8 @@ const OWN_NAME = 'Your route';
 const GRAB_PX = 22;
 /** A tap this close to the route's line is on it, in screen pixels. */
 const ON_LINE_PX = 16;
+/** The tap itself comes this soon after the finger is up (ms). */
+const TAP_MS = 80;
 /** A finger that moved less than this was a tap (the map's own limit for a click). */
 const DRAG_PX = 3;
 /** An end put this close to the route's own line is on it: a listed trail's line is simplified to 3 m (8 m until Dec 23 2026, and in hikes saved before). */
@@ -606,8 +608,21 @@ export function setupRoutes(opts: {
     if (!opts.active() || typing()) return;
     if (mode === 'route' && saysNow() === said) { refreshDay(); return; }
     if (mode !== 'route' && (mode !== 'browse' || home !== 'trips')) return;
-    redraw();
+    redrawUnheld();
   }
+  /** A finger is down on the page, and an answer came meanwhile. */
+  let pressed = false, waits = false, lifted = 0;
+  /** Draws the page again for an answer that came by itself. Under a finger it waits: the button would be swapped before the finger is up, and the tap would do nothing. */
+  function redrawUnheld() {
+    if (typing()) return;
+    if (pressed) waits = true; else redraw();
+  }
+  for (const part of [card, more]) part.addEventListener('pointerdown', () => { clearTimeout(lifted); pressed = true; });
+  for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => {
+    if (!pressed) return;
+    clearTimeout(lifted);
+    lifted = window.setTimeout(() => { pressed = false; if (waits) { waits = false; redrawUnheld(); } }, TAP_MS);
+  });
 
   /** The app's one time cursor, and the dot on the map's route, go where the dot is on the trip's day. */
   function followDot(done: boolean) {
@@ -850,7 +865,7 @@ export function setupRoutes(opts: {
     const t = close.find((h) => alike(h.line, own));
     if (!t || route !== r) return;
     r.facts = t;
-    if (mode === 'route' && !typing()) redraw();
+    if (mode === 'route') redrawUnheld();
   }
 
   /** Leaves the list for a trip's page, remembering where Find was. */
@@ -912,7 +927,7 @@ export function setupRoutes(opts: {
       console.warn('no course file', e);
       garminSaid = 'The file for Garmin could not be made. Try again.';
     }
-    if (!typing()) redraw();
+    redrawUnheld();
   }
 
   async function makeBackup() {
@@ -1012,7 +1027,7 @@ export function setupRoutes(opts: {
       r.keys = keyPoints(r.samples, r.shape, r.turn, r.places, shownPoints());
       if (r.keys.length === was || typing()) return;
       showLine(r);
-      if (mode === 'route') redraw();
+      if (mode === 'route') redrawUnheld();
     });
   }
 
@@ -1036,7 +1051,7 @@ export function setupRoutes(opts: {
       console.warn('the finest heights for this route could not be read', err);
     }
     r.refining = false;
-    if (route === r && mode === 'route' && !typing()) redraw();
+    if (route === r && mode === 'route') redrawUnheld();
   }
 
   /**

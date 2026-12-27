@@ -28,6 +28,7 @@ import type { setupClouds } from './clouds/clouds';
 import type { setupSun } from './sun/sun';
 import type { setupSnow } from './snow/snow';
 import type { setupTide } from './tide/tide';
+import type { setupWaves } from './waves/waves';
 import type { setupRivers } from './rivers/rivers';
 import type { setupAvalanche } from './avalanche/avalanche';
 import type { setupThreeD } from './map/three-d';
@@ -96,6 +97,7 @@ export interface AppState {
   sun: ReturnType<typeof setupSun>;
   snow: ReturnType<typeof setupSnow>;
   tide: ReturnType<typeof setupTide>;
+  waves: ReturnType<typeof setupWaves>;
   rivers: ReturnType<typeof setupRivers>;
   clouds: ReturnType<typeof setupClouds>;
   avy: ReturnType<typeof setupAvalanche>;
