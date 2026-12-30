@@ -1,6 +1,7 @@
 // Wind details (v8 25-WindUp, 26-WindScroll) and settings (27). Every number
 // comes from the pin's series: the model's wind profile at the pin's cell,
 // read at the pin's ground height, at real model hours.
+import type { PinWind } from '../../core/wind/at-pin';
 import { rampColor } from '../../core/color/ramp';
 import { compass, terrainWind, windProfileAt } from '../../core/wind/wind';
 import { formatSpeed, unitLabel } from '../../core/units/format';
@@ -10,7 +11,7 @@ import { WIND_RANGE, windGradient, windRamp } from './fill';
 import { gridHeights } from '../../core/elevation/grid';
 import { timeBins } from '../../core/time/bins';
 
-export interface PinWind { times: Date[]; speed: number[]; gust: number[]; dir: number[] }
+export type { PinWind };
 
 const ramp = windRamp();
 const color = (s: number) => { const [r, g, b] = rampColor(ramp, s); return `rgb(${r},${g},${b})`; };

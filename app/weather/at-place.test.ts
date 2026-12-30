@@ -16,11 +16,23 @@ describe("a peak's own value, read from what the map's colours were drawn from",
   it('reads the temperature at the peak\'s height, between the nodes around it', () => {
     // Four nodes: 10° at sea level and 0° at 2,000 m in the west, 4° warmer in the east.
     const node = (add: number) => ({ gh: new Float32Array([0, 2000]), temp: new Float32Array([10 + add, add]) });
-    map.drawn = { plan: { single: true }, layer: 'temperature', feels: false, parts: [{ id: 'hrdps', grid: { lats: [49, 50], lons: [-123, -122], profiles: [node(0), node(4), node(0), node(4)], values: [{}, {}, {}, {}] } }] };
+    map.drawn = { plan: { single: true }, layer: 'temperature', feels: null, parts: [{ id: 'hrdps', grid: { lats: [49, 50], lons: [-123, -122], profiles: [node(0), node(4), node(0), node(4)], values: [{}, {}, {}, {}] } }] };
     expect(weatherAt(-123, 49.5, 1000)!.value).toBeCloseTo(5);
     expect(weatherAt(-122.5, 49.5, 1000)!.value).toBeCloseTo(7);
     expect(weatherAt(-122.5, 49.5, 2000)!.value).toBeCloseTo(2);
     expect(weatherAt(-121, 49.5, 1000)).toBeNull();
+  });
+
+  it('reads the feels-like with the wind at the peak\'s height, not the model\'s calm ground wind (Kaden, Dec 27 2026)', () => {
+    const gh = new Float32Array(14).map((_, k) => k * 250);
+    const node = { gh, temp: new Float32Array(14).fill(-10) };
+    const wind = { gh, u: new Float32Array(14).fill(40), v: new Float32Array(14), u10: 2, v10: 0, speed10: 2, gust10: 2 };
+    const values = { wind_speed_10m: 2 };
+    const part = { id: 'hrdps', grid: { lats: [49, 50], lons: [-123, -122], profiles: [node, node, node, node], values: [values, values, values, values] }, profilesAt: [wind, wind, wind, wind] };
+    const mosaic = { merc: [0, 0, 1, 1], width: 1, height: 1, data: new Float32Array([2000]), key: '' };
+    map.drawn = { plan: { single: true }, layer: 'temperature', feels: { mosaic, ground: new Float32Array([1000]) }, parts: [part] };
+    expect(weatherAt(-122.5, 49.5, 2000)!.value).toBeCloseTo(-20.8, 1);
+    expect(weatherAt(-122.5, 49.5, 900)!.value).toBeCloseTo(-10);
   });
 
   it('reads the rate of the cell the peak is in, and the part of it that is snow at the ground there', () => {

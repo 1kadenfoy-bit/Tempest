@@ -31,17 +31,18 @@ export function weatherAt(lng: number, lat: number, height: number): PlaceValue 
   const own = <P extends { id: string }>(parts: P[]): P | undefined => (id === null ? parts[0] : parts.find((p) => p.id === id));
   const ok = (value: number, second?: number): PlaceValue | null => (Number.isFinite(value) ? { value, second } : null);
   if (d.layer === 'temperature') {
-    const grid = own(d.parts)?.grid;
+    const part = own(d.parts);
+    const grid = part?.grid;
     if (!grid || !inside(grid, lng, lat)) return null;
     const p = columnAt(grid, lng, lat);
     const t = sampleProfile(p.gh, p.temp, Math.max(0, height));
     if (!d.feels) return ok(t);
-    // Feels like, by the rule the map's colours use: the 10 m wind and the dew point blended between the same nodes.
+    // Feels like, by the rule the map's colours use: the wind at this height, and the dew point blended between the same nodes.
     const [iLat, wLat] = cellOf(grid.lats, lat), [iLon, wLon] = cellOf(grid.lons, lng);
     const nx = grid.lons.length, n = iLat * nx + iLon;
     const mix = (f: (v: Record<string, number>) => number) => [[n, (1 - wLat) * (1 - wLon)], [n + 1, (1 - wLat) * wLon], [n + nx, wLat * (1 - wLon)], [n + nx + 1, wLat * wLon]]
       .reduce((s, [k, w]) => s + w! * f(grid.values[k!] ?? {}), 0);
-    const wind = mix((v) => v.wind_speed_10m ?? 0);
+    const wind = (part.profilesAt && windAtPlace(grid, part.profilesAt, d.feels.mosaic, d.feels.ground, lng, lat, height)?.speed) ?? mix((v) => v.wind_speed_10m ?? 0);
     const dew = mix((v) => (v.temperature_2m !== undefined && v.relative_humidity_2m !== undefined ? dewPoint(v.temperature_2m, v.relative_humidity_2m) : -50));
     return ok(feelsValue('simple', { t, wind, rh: 50, tr: null, dew }));
   }
