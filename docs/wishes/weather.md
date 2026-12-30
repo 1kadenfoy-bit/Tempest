@@ -83,6 +83,7 @@ the old wording moves to "Changed".
 42. (Dec 26) **The Waves layer shows wave heights on oceans and lakes**, at the pin and on the map, for now and the days ahead: "This should do oceans and lakes … Presumably surfer forecasts would be good to research". Kaden, of the mockup: "I like the mock up", then "Looks good implement layer".
 43. (Dec 26) **From a distance the waves are moving half circles; close in they are real waves in 3D**: "I like the semi circle wave animations for at a distance. But once we zoom in up close you should make 3d waves like you did with cornices etc".
 44. (Dec 26) **The movement looks like waves, with "the relative size and direction and frequency as the forecast"**: a higher forecast draws higher waves, a longer period longer ones that come less often, and they run the way the forecast says.
+45. (Dec 27) **The waves are not white, and moving the map never takes their colour away**: "They are two white (I think there’s a bug in the color). Also panning and zooming causes them to loose that color and go the base blue again." A calm sea is blue green, and lakes and inlets keep the last picture’s waves until the next view’s are worked out.
 
 ## Changed
 

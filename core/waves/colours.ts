@@ -1,5 +1,5 @@
 // The Waves layer's scale (Kaden, Dec 26 2026: the look of the mockup): the
-// height of the waves in metres, pale blue through violet to pink. A bar's
+// height of the waves in metres, blue green through blue and violet to pink. A bar's
 // part made by the wind here is the same colour, paler.
 import tokens from '../../design/tokens.json';
 import { rampColor, type Ramp } from '../color/ramp';
