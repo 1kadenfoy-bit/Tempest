@@ -19,7 +19,7 @@ import type { Theme } from '../theme/tokens';
 import { gaugeWindow, STALE_GAUGE } from './gauge-panel';
 import { setupGaugeMarks } from './gauge-marks';
 import { setupLines } from './lines';
-import { riverNear } from './river-tiles';
+import { riverNear, riverPoint } from './river-tiles';
 
 export interface RiversOptions {
   settings(): Record<string, string | boolean>;
@@ -36,8 +36,8 @@ export interface RiversOptions {
 
 /** How far back the time line goes (hours). */
 const BACK = 72;
-/** A pin this near a gauge (km) stands at it. */
-const AT_GAUGE = 1.5;
+/** A pin this near a gauge (km) stands at it: on its river, which drains about the same land, or right beside it. */
+const AT_GAUGE = 1.5, BESIDE_GAUGE = 0.3, SAME_RIVER = 1.6;
 /** Readings are asked for again after this long, forecasts and the past three days less often. */
 const LIVE_AGAIN = 10 * 60_000, COPY_AGAIN = 30 * 60_000, GAUGE_AGAIN = 5 * 60_000, BASIN_AGAIN = 60 * 60_000;
 /** Colours follow the time bar at most this often (ms). */
@@ -125,12 +125,16 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
     if (!p || mine !== pinSeq || !gauges.length) return;
     const key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
     if (key !== pinKey) {
+      const got = await riverNear(p.lat, p.lon, map.getZoom()).catch((err) => { console.warn('river tiles unavailable', err); return null; });
+      const reach = got?.reach ?? null, rapids = got?.rapids ?? [];
       let best = AT_GAUGE, gauge: number | null = null;
-      gauges.forEach((g, i) => { const km = distanceKm(g, p); if (km < best) { best = km; gauge = i; } });
-      const { reach, rapids } = await riverNear(p.lat, p.lon, map.getZoom()).catch((err) => { console.warn('river tiles unavailable', err); return { reach: null, rapids: [] }; });
+      gauges.forEach((g, i) => {
+        const km = distanceKm(g, p), same = !!reach && (!g.area || Math.abs(Math.log(g.area / reach.area)) < Math.log(SAME_RIVER));
+        if (km < best && (same || km < BESIDE_GAUGE || !got)) { best = km; gauge = i; }
+      });
       if (mine !== pinSeq) return;
-      pinKey = key;
-      setRiversState({ pin: { lat: p.lat, lon: p.lon, gauge, reach: gauge === null ? reach : null, rapids } });
+      pinKey = got ? key : '';
+      setRiversState({ pin: { lat: p.lat, lon: p.lon, gauge, reach: gauge === null ? reach : null, rapids, failed: !got } });
       if (riversState().lines.length) join();
       document.body.dataset.riverPin = gauge !== null ? gauges[gauge]!.id : reach ? 'estimate' : 'none';
       draw(true);
@@ -188,6 +192,8 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
       draw(active !== was);
     },
     setCursor(t: Date | null): void { if (t) cursor = t.getTime(); setRiversState({ cursor, shown: shown() }); if (active) draw(); },
+    /** A tap beside a river lands on it; null with no river close enough. */
+    snap: (lat: number, lon: number): Promise<{ lat: number; lon: number } | null> => riverPoint(lat, lon, map.getZoom()).catch(() => null),
     pinMoved(): void { if (active) void loadPin(); },
     /** Level or change was picked. */
     changed(): void { setRiversState({ shown: shown() }); draw(true); },
@@ -217,7 +223,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
       return [
         { id: 'eccc-gauges', label: 'River gauges', detail: `Water Survey of Canada · ${st.gauges.length || 'all'} in BC, live`, age: ago(read) },
         { id: 'bc-river-forecast', label: 'BC River Forecast Centre', detail: 'CLEVER · 325 gauges · 10 days', age: issued ? `issued ${ago(issued)}` : 'not loaded' },
-        { id: 'river-lines', label: 'GEOGLOWS', detail: 'River lines, and the land each drains', age: 'comes with the app' },
+        { id: 'river-lines', label: 'BC Freshwater Atlas', detail: 'River lines; the land each drains from GEOGLOWS', age: 'comes with the app' },
       ];
     },
     needsRetry: () => filesFailed || (!!riversState().problem && !riversState().lines.some((l) => Number.isFinite(l.read))),
