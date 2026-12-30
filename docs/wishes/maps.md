@@ -83,7 +83,7 @@ the old wording moves to "Changed".
 ## From the 29 comments (Dec 24)
 
 53. **Map** is the first layer: the map in its own colours with no weather on it. (Kaden, Dec 24, 2026)
-54. With no route picked, the route the cards make up is on the map as a thin dashed line, from about zoom 10, on the layers with an Along the route graph. It goes from the pin up to the top of the slope it stands on, and down to the valley under it. A pin on a peak or in a valley stays there: it never goes on to a higher peak or a lower valley. (Kaden, Dec 24 and 26, 2026)
+54. With no route picked, the route the cards make up is on the map as a thin dashed line, from about zoom 10, on the layers with an Along the route graph. It goes from the pin up to the top of the slope it stands on, and down to the valley under it. A pin on a peak or in a valley stays there: it never goes on to a higher peak or a lower valley. Under a bowl, the line goes on past the bowl's floor to the valley below it. (Kaden, Dec 24, 26 and 27, 2026: "the peak valley auto selector should be a bit more aggressive for the valley. I find it stops like at the base of bowls. This is just a tweak.")
 55. In the dark look the map itself is sunny while the sun is up at the time shown, and dark after sunset; the cards and buttons stay dark. (Kaden, Dec 24, 2026)
 
 ## 3D landscapes (Dec 24)

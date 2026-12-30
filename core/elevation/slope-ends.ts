@@ -23,13 +23,21 @@ export const AROUND_M = 1500;
 export const LEAST_CLIMB = 0.05;
 /** Ground that drains into a spot, for it to be a valley: a stream, not a gully (km²). */
 export const STREAM_KM2 = 3;
+/**
+ * A stream that still falls this steeply over the next AHEAD_M is leaving the foot of a bowl, not in the
+ * valley yet: the foot is further down (Kaden, Dec 27 2026: "I find it stops like at the base of bowls").
+ */
+export const STEEP_STREAM = 0.1;
+export const AHEAD_M = 600;
+/** Where this much ground drains in, it is a valley however steep the stream (km²). */
+export const VALLEY_KM2 = 10;
 /** This close to the top, and no further under it, the place stands on it. */
 export const ON_TOP_M = 250;
 export const ON_TOP_CLIMB_M = 50;
 /** This little above the foot, the place stands on it. */
 export const ON_FOOT_M = 20;
 /** The foot is looked for this far from the place, in a straight line: on a plain that slopes gently it is as far as it goes. */
-export const FOOT_MOST_M = 3000;
+export const FOOT_MOST_M = 3500;
 
 /** Cells by height, the lowest out first. */
 class Heap {
@@ -111,7 +119,7 @@ export function topOf(g: GroundSquare, named: (x: number, y: number) => boolean 
   return null;
 }
 
-/** Downhill the way water runs, out of any hollow over its lowest edge, to the first spot that drains STREAM_KM2. */
+/** Downhill the way water runs, out of any hollow over its lowest edge, to the first stream past the bowls, or the first bigger one. */
 export function footOf({ side, cellM, data }: GroundSquare): SlopeEnds['foot'] {
   const n = side * side, mid = (n - 1) / 2;
   // From the edges in, the lowest first: each cell then drains to the one it was reached from.
@@ -143,6 +151,17 @@ export function footOf({ side, cellM, data }: GroundSquare): SlopeEnds['foot'] {
   let cell = mid;
   const half = (side - 1) / 2;
   const far = (c: number) => Math.hypot((c % side) - half, Math.floor(c / side) - half) * cellM;
-  while (drains[cell]! < STREAM_KM2 && to[cell]! >= 0 && far(to[cell]!) <= FOOT_MOST_M) cell = to[cell]!;
+  /** How steeply the water falls on from a cell, over the next AHEAD_M of its way. */
+  const fallAhead = (from: number) => {
+    let c = from, m = 0;
+    while (m < AHEAD_M && to[c]! >= 0) {
+      const gap = Math.abs(to[c]! - c);
+      m += cellM * (gap === 1 || gap === side ? 1 : Math.SQRT2);
+      c = to[c]!;
+    }
+    return m ? (level[from]! - level[c]!) / m : 0;
+  };
+  const inValley = (c: number) => drains[c]! >= VALLEY_KM2 || (drains[c]! >= STREAM_KM2 && fallAhead(c) <= STEEP_STREAM);
+  while (!inValley(cell) && to[cell]! >= 0 && far(to[cell]!) <= FOOT_MOST_M) cell = to[cell]!;
   return data[mid]! - data[cell]! < ON_FOOT_M ? 'here' : { x: cell % side, y: Math.floor(cell / side), e: data[cell]! };
 }
