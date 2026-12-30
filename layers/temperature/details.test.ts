@@ -85,3 +85,33 @@ describe('temperature details trace to the series', () => {
     expect(fl).toBeLessThan(Math.max(...hours) + 60);
   });
 });
+
+// Kaden, Dec 27 2026: −10° with 40 km/h of wind said no wind chill, because the feels-like
+// read the model's calm 10 m wind instead of the wind at the pin's height.
+describe('the feels-like uses the wind the wind layer shows', () => {
+  /** −10 °C everywhere; 2 km/h over the model's ground, 40 km/h on every level above. */
+  const windy = (levels = true): PointSeries => {
+    const s = series(), all = (x: number) => s.times.map(() => x);
+    PROFILE_LEVELS.forEach((l) => {
+      s.values[`temperature_${l}hPa`] = all(-10);
+      if (levels) { s.values[`wind_speed_${l}hPa`] = all(40); s.values[`wind_direction_${l}hPa`] = all(270); }
+    });
+    if (levels) s.values.wind_direction_10m = all(270);
+    return { ...s, label: { model: 'hrdps' } as PointSeries['label'] };
+  };
+  const feels = (s: PointSeries, ground: number) => temperature.hero!({ series: s, elevation: 1800, ground: { hrdps: ground } }, 12, {})!.chip!.text;
+
+  it('has the ridge wind’s chill where the pin stands above the model’s ground', () => {
+    // Environment Canada's table: −10 °C at 40 km/h feels like −21.
+    expect(feels(windy(), 1000)).toContain('−21');
+  });
+  it('has none where the pin is at the model’s calm ground, or where only the 10 m wind was saved', () => {
+    expect(feels(windy(), 1800)).toContain('−10');
+    expect(feels(windy(false), 1000)).toContain('−10');
+  });
+  it('follows the model’s ground when it comes in after the forecast', () => {
+    const s = windy();
+    expect(feels(s, 1800)).toContain('−10');
+    expect(feels(s, 1000)).toContain('−21');
+  });
+});

@@ -45,9 +45,9 @@ export const method: readonly MethodPart[] = [
     equations: [String.raw`W = 13.12 + 0.6215\,T - 11.37\,V^{0.16} + 0.3965\,T\,V^{0.16}`],
     terms: [
       { symbol: 'T', meaning: 'The terrain-corrected temperature (°C)' },
-      { symbol: 'V', meaning: 'The model’s wind 10 m above its own ground (km/h)' },
+      { symbol: 'V', meaning: 'The wind at that ground height (km/h), as the Wind layer shows it' },
     ],
-    note: 'Environment Canada’s formula. The wind is not corrected to the terrain.',
+    note: 'Environment Canada’s formula. A ridge above the model’s smoothed ground gets the stronger wind of its own height; at or below that ground it is the model’s 10 m wind. Zoomed far out the map uses the model’s own 10 m wind.',
   },
   {
     title: 'Feels-like, Simple model: humidex',

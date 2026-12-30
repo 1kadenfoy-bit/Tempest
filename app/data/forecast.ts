@@ -6,7 +6,7 @@ import { clockNow } from './api-cache';
 import { groundBetween, leansOver, onScreen } from '../map/on-screen';
 import { S, app, $ } from '../state';
 import type { LayerSlots } from '../../layers/contract';
-import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
+import { isAmount, PROFILE_RH_VARIABLES, PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import { buildTimeline, segmentAt, type Timeline } from '../../core/time/timeline';
 import { runTooOld } from '../../core/time/run-age';
 import { areaContains, areaParts } from '../../core/offline/saved-area';
@@ -42,10 +42,12 @@ export const usesProfile = (l: LayerSlots) => !!l.profile;
  */
 let pinExtraOnce: VariableName[] | null = null;
 export const pinExtra = (): VariableName[] => (pinExtraOnce ??= [...new Set(S.layers.flatMap((l) => l.pinNeeds.filter((v) => !isAmount(v))))]);
+/** The feels-like map: 2 m air and humidity, and the wind by height. */
+const FEELS_VARIABLES: VariableName[] = [...SURFACE_VARIABLES, ...WIND_LEVEL_VARIABLES, 'wind_direction_10m'];
 /** What each layer's map nodes need beyond the levels' heights: only that, since the API's limits count variables. */
 export const nodeNeeds = (l: LayerSlots, feels = false): VariableName[] =>
   l.id === 'wind' ? WIND_NEEDS.filter((v) => !v.startsWith('temperature_'))
-  : l.id === 'temperature' ? [...PROFILE_VARIABLES.filter((v) => v.startsWith('temperature_')), ...(feels ? SURFACE_VARIABLES : [])]
+  : l.id === 'temperature' ? [...PROFILE_VARIABLES.filter((v) => v.startsWith('temperature_')), ...(feels ? FEELS_VARIABLES : [])]
   : [...PROFILE_VARIABLES.filter((v) => v.startsWith('temperature_')), ...PROFILE_RH_VARIABLES];
 /** The model chosen for a layer by hand, or 'auto' (nothing chosen yet is Auto). */
 export const modelChoice = (l: LayerSlots): string => S.prefs.layerModels[l.id] ?? 'auto';
@@ -312,8 +314,8 @@ export function pinTimelineNow(): Timeline {
 
 export async function loadPinGround() {
   const p = S.pin?.get();
-  // Wind reads it: the layer on the map, or a strip in the forecast summary window. So do the clouds in the Summary's picture and on a trip's page.
-  if (!p || (S.active.id !== 'wind' && !app.summaryOn())) return;
+  // Wind and the feels-like read it: the layer on the map, or a strip in the forecast summary window. So do the clouds in the Summary's picture and on a trip's page.
+  if (!p || (S.active.id !== 'wind' && S.active.id !== 'temperature' && !app.summaryOn())) return;
   const models = [...new Set(S.pinTimeline.segments.map((x) => x.model as ModelId))];
   const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}|${models.join(',')}`;
   if (key === S.pinGround.key) return;

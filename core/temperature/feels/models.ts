@@ -7,7 +7,7 @@
 // - hsda: the US Army's heat model, the calm, shaded, 50% humidity temperature
 //   at which a walker in shorts and a t-shirt levels off at the same core
 //   temperature as now (10 to 50 °C).
-// Wind is the model's 10 m wind; at the body it is 0.68 of that (UTCI's
+// Wind is the one at the place's own height (core/wind/at-pin.ts); at the body it is 0.68 of that (UTCI's
 // log profile from 10 m to 1.1 m over open ground).
 import { dewPoint, feelsLike } from '../feels-like';
 import { cloNeeded } from './ireq';
@@ -40,7 +40,7 @@ export interface FeelsInput {
   t: number;
   /** Relative humidity (%). */
   rh: number;
-  /** Wind 10 m above the ground (km/h). */
+  /** Wind over the ground at the place's own height, as the wind layer shows it (km/h). */
   wind: number;
   /** Mean radiant temperature (°C); null when the sky is not known (taken as the air's). */
   tr: number | null;

@@ -31,7 +31,7 @@ import { ModelGroundLayer, type GroundField } from '../../render/grid-gl/model-g
 import { fetchSurfaceField, type SurfaceVariable } from '../../adapters/openmeteo-maps/surface-field';
 import { gustAt, type WindProfile } from '../../core/wind/wind';
 import { regridAsync } from '../../render/openmeteo-starter/regrid';
-import { MODEL_SPACING_DEG, type NodeData } from '../data/profile-source';
+import { MODEL_SPACING_DEG, SURFACE_VARIABLES, type NodeData } from '../data/profile-source';
 import { mapTime, nodeNeeds, runAt, runsPending, busyWords } from '../data/forecast';
 import { nearestStep } from '../../core/sources/plan';
 import { retryDelay } from '../../core/time/retry';
@@ -92,7 +92,7 @@ export let mosaic: Mosaic | null = null;
  * the model's own coarse ground (zoomed out).
  */
 export type Drawn = { plan: ViewPlan } & (
-  | { layer: 'temperature'; feels: boolean; parts: { id: ModelId; grid: NodeData }[] }
+  | { layer: 'temperature'; feels: { mosaic: Mosaic; ground: Float32Array } | null; parts: { id: ModelId; grid: NodeData; profilesAt?: WindProfile[] | undefined }[] }
   | { layer: 'wind'; mosaic: Mosaic; ground: Float32Array; parts: { id: ModelId; grid: NodeData; profilesAt: WindProfile[] }[] }
   | { layer: 'precipitation'; share: LineResult['share']; grids: { id: ModelId; grid: NodeData }[]; parts: { id: ModelId; field: GridField; shift: number }[] });
 let drawn: Drawn | null = null;
@@ -106,11 +106,13 @@ function setDrawn(next: Drawn | null): void {
   for (const fn of drawnListeners) fn();
 }
 /** The mosaic the temperature fill draws its terrain from (set with the profiles it goes with). */
-let shownElevation: Mosaic | null = null;
-function showElevation(m: Mosaic): void {
-  if (m === shownElevation) return;
+let shownElevation: Mosaic | null = null, shownGround: string | null = null;
+/** `ground`: the model's ground under it, for the feels-like's wind. */
+function showElevation(m: Mosaic, ground: { key: string; data: Float32Array } | null = null): void {
+  if (m === shownElevation && (ground?.key ?? null) === shownGround) return;
   shownElevation = m;
-  tempLayer.setElevation(m);
+  shownGround = ground?.key ?? null;
+  tempLayer.setElevation(m, ground);
 }
 /** How far beyond each screen edge the temperature fill reaches, as a share of the screen. */
 export const PAN_MARGIN = 0.35;
@@ -253,9 +255,12 @@ export async function updateTemperature(when: Date, mine: number, cachedOnly = f
   const lattice = latticeFor(view);
   const set = app.settingsFor(temperature);
   const feels = set.map === 'feels';
-  // Feels-like on the map needs each node's 10 m wind, 2 m air and humidity (dew point).
+  // Feels-like on the map needs each node's wind by height, 2 m air and humidity (dew point).
   const extra = nodeNeeds(temperature, feels);
-  const [m, grids] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(plan, lattice, extra, cachedOnly)]);
+  const [m, asked] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), planGrids(plan, lattice, extra, cachedOnly)]);
+  // An area saved without the wind by height (before Dec 30, 2026): the model's 10 m wind.
+  const plainer = feels && S.usingSaved && asked.some((g) => !g) ? await planGrids(plan, lattice, [...nodeNeeds(temperature, false), ...SURFACE_VARIABLES], cachedOnly) : null;
+  const grids = asked.map((g, k) => g ?? plainer?.[k] ?? null);
   if (mine !== fillSeq || S.active.id !== 'temperature') return;
   // Mid-drag with nothing in memory: keep the picture; the release fetches.
   if (cachedOnly && grids.some((g) => !g)) return;
@@ -271,11 +276,13 @@ export async function updateTemperature(when: Date, mine: number, cachedOnly = f
   // The lines and In view's temperatures, worked out in a worker (Performance fix 2); the fill changes with them, as before.
   const lines = await planLines(got, plan, m);
   if (lines === undefined || mine !== fillSeq || S.active.id !== 'temperature') return;
-  showElevation(m);
+  const ground = feels ? groundFor(m, plan, got) : null;
+  const parts = got.map(({ src, grid }) => ({ src, grid, profilesAt: feels ? feelsWind(grid) : undefined }));
+  showElevation(m, ground);
   tempLayer.feels = feels;
-  tempLayer.setParts(got.map(({ src, grid }) => ({ key: src.id, index: src.index, lattice: packLattice(grid) })), plan.single ? null : plan.mask);
+  tempLayer.setParts(parts.map(({ src, grid, profilesAt }) => ({ key: src.id, index: src.index, lattice: packLattice(grid, profilesAt) })), plan.single ? null : plan.mask);
   applyLines(lines, lines ? freezingRange(got.map((x) => x.grid)) : undefined);
-  setDrawn({ layer: 'temperature', plan, feels, parts: got.map(({ src, grid }) => ({ id: src.id, grid })) });
+  setDrawn({ layer: 'temperature', plan, feels: ground && { mosaic: m, ground: ground.data }, parts: parts.map(({ src, grid, profilesAt }) => ({ id: src.id, grid, profilesAt })) });
   fillCame(plan.sources[0]!.run);
   if (got.length < plan.sources.length) { console.warn('temperature: no nodes from', plan.sources.filter((_, k) => !grids[k]).map((x) => x.id).join(', ')); unavailable('Temperature'); }
   document.body.dataset.fill = 'ready';
@@ -583,17 +590,33 @@ function typeInView(sh: NonNullable<LineResult['share']>): void {
   app.scheduleDetails();
 }
 
-function packLatticeUntimed(grid: NodeData) {
+/** Each node's wind by height for the feels-like; the 10 m wind at every height where a node has no more than that. */
+function feelsWind(grid: NodeData): WindProfile[] {
+  const all = nodeProfiles(grid);
+  if (windComplete(all)) return all;
+  return all.map((p, n) => {
+    if (windComplete([p])) return p;
+    const speed = grid.values[n]?.wind_speed_10m ?? 0;
+    return { ...p, u: Array.from(p.gh, () => speed), v: Array.from(p.gh, () => 0), u10: speed, v10: 0, speed10: speed, gust10: speed };
+  });
+}
+
+function packLatticeUntimed(grid: NodeData, winds?: WindProfile[]) {
   const nl = PROFILE_LEVELS.length;
   const row = nl + 1;
-  const data = new Float32Array(grid.profiles.length * row * 2);
+  const data = new Float32Array(grid.profiles.length * row * 4);
   grid.profiles.forEach((p, n) => {
-    for (let k = 0; k < nl; k++) { data[(n * row + k) * 2] = p.gh[k]!; data[(n * row + k) * 2 + 1] = p.temp[k]!; }
+    const w = winds?.[n];
+    for (let k = 0; k < nl; k++) {
+      const o = (n * row + k) * 4;
+      data[o] = p.gh[k]!; data[o + 1] = p.temp[k]!; data[o + 2] = w?.u[k] ?? 0; data[o + 3] = w?.v[k] ?? 0;
+    }
     // Last texel: 10 m wind and dew point, for the feels-like map.
     const v = grid.values[n] ?? {};
     const t2 = v.temperature_2m, rh = v.relative_humidity_2m;
-    data[(n * row + nl) * 2] = v.wind_speed_10m ?? 0;
-    data[(n * row + nl) * 2 + 1] = t2 !== undefined && rh !== undefined ? dewPoint(t2, rh) : -50;
+    const o = (n * row + nl) * 4;
+    data[o] = w?.u10 ?? 0; data[o + 1] = w?.v10 ?? 0;
+    data[o + 2] = t2 !== undefined && rh !== undefined ? dewPoint(t2, rh) : -50;
   });
   return { lons: grid.lons, lats: grid.lats, levels: nl, data };
 }

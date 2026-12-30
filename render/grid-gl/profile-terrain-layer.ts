@@ -139,6 +139,7 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
   private strip: WebGLTexture | null = null;
   private demTex: WebGLTexture | null = null;
   private dem: ElevationMosaic | null = null;
+  private demNumbers: 1 | 2 = 1;
   private cur: GpuPart<L>[] = [];
   private prev: GpuPart<L>[] = [];
   private mask = new MaskTexture();
@@ -187,18 +188,19 @@ export abstract class ProfileTerrainLayer<L extends Lattice> implements CustomLa
   private get draws(): boolean { return this._visible && this.cur.length > 0 && this.dem !== null; }
   private changed(): void { this.drape.changed(this.map, this.draws); }
 
-  /** Keep the elevation mosaic (demChannels numbers per texel) and upload it. */
-  protected storeDem(m: ElevationMosaic): void {
+  /** Keep the elevation mosaic (`numbers` per texel; fewer than the shader reads leaves the rest 0) and upload it. */
+  protected storeDem(m: ElevationMosaic, numbers: 1 | 2 = this.spec.demChannels): void {
     const had = this.dem;
-    if (this.demTex && had && had.key === m.key && had.width === m.width && had.height === m.height && sameNumbers(had.merc, m.merc) && sameNumbers(had.data, m.data)) return;
+    if (this.demTex && had && numbers === this.demNumbers && had.key === m.key && had.width === m.width && had.height === m.height && sameNumbers(had.merc, m.merc) && sameNumbers(had.data, m.data)) return;
     this.dem = m;
+    this.demNumbers = numbers;
     this.uploadDem();
   }
 
   private uploadDem(): void {
     const g = this.gl, m = this.dem;
     if (!g || !m) return;
-    this.demTex = floatTexture(g, this.demTex, this.spec.demChannels, m.width, m.height, m.data);
+    this.demTex = floatTexture(g, this.demTex, this.demNumbers, m.width, m.height, m.data);
     this.changed();
   }
 

@@ -3,6 +3,7 @@
 // the template's slots; asks for data by variable name only.
 import tokens from '../../design/tokens.json';
 import { rampColor } from '../../core/color/ramp';
+import { windAtPin } from '../../core/wind/at-pin';
 import { dewPoint } from '../../core/temperature/feels-like';
 import { feelsValue, type FeelsInput } from '../../core/temperature/feels/models';
 import { meanRadiant } from '../../core/temperature/feels/radiant';
@@ -11,7 +12,7 @@ import { feelsModelOf } from './feels';
 import { freezingLevels, terrainTemperatures } from '../../core/temperature/profile';
 import { isDaylight } from '../../core/time/sun';
 import { formatDegrees, formatElevation, formatSpan, formatTemp, formatTempNumber, formatTimeRange, unitLabel } from '../../core/units/format';
-import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
+import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
@@ -23,7 +24,8 @@ import type { AlongChart } from '../contract';
 
 export { temperatureRenderStyle } from './fill';
 
-const SURFACE: VariableName[] = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m'];
+/** The 2 m air and humidity, and the wind by height: the feels-like uses the wind at the pin's own height. */
+const FEELS_NEEDS: VariableName[] = ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m', ...WIND_LEVEL_VARIABLES, 'wind_direction_10m'];
 
 /** Per-step values at the pin: temperature at its ground height, and feels-like by the picked model. */
 type PinValues = TempPinValues;
@@ -50,7 +52,7 @@ function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}
   if (!s || pin.elevation === null) return null;
   const z = Math.max(0, pin.elevation);
   const model = feelsModelOf(settings);
-  const key = `${z}|${model}|${model === 'simple' ? 0 : skyId(pin.sky)}`;
+  const key = `${z}|${model}|${model === 'simple' ? 0 : skyId(pin.sky)}|${JSON.stringify(pin.ground ?? {})}`;
   let byKey = memo.get(s);
   if (!byKey) { byKey = new Map(); memo.set(s, byKey); }
   const hit = byKey.get(key);
@@ -58,14 +60,16 @@ function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}
   // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 2 m temperature, with no terrain detail.
   const plain = s.values.geopotential_height_850hPa === undefined;
   const temp = plain ? s.times.map((_, i) => s.values.temperature_2m?.[i] ?? NaN) : terrainTemperatures(s, z);
+  const winds = windAtPin(s, pin.elevation, pin.ground).speed;
   const feels: number[] = [];
   const inputs: (FeelsInput | null)[] = [];
   temp.forEach((t, i) => {
     const t2 = s.values.temperature_2m?.[i] ?? NaN;
     const rh = s.values.relative_humidity_2m?.[i] ?? NaN;
-    const wind = s.values.wind_speed_10m?.[i] ?? NaN;
+    // An area saved without the wind by height: the model's own 10 m wind.
+    const wind = Number.isFinite(winds[i]) ? winds[i]! : s.values.wind_speed_10m?.[i] ?? NaN;
     if (!Number.isFinite(t) || !Number.isFinite(wind)) { feels.push(NaN); inputs.push(null); return; }
-    // Dew point from the model's 2 m air; wind at 10 m (ECCC's convention). The humidity is the model's own 2 m value.
+    // Dew point from the model's 2 m air; the wind at the pin's height, as the wind layer shows it. The humidity is the model's own 2 m value.
     const x: FeelsInput = {
       t, wind, rh: Number.isFinite(rh) ? rh : 50,
       tr: model === 'simple' ? null : radiantAt(pin, t, rh, s.times[i]!, s.lat, s.lon),
@@ -336,8 +340,8 @@ export const temperature: LayerSlots = {
   title: 'Temperature',
   profile: true,
   swatches: [temperatureGradient()],
-  pinNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...SURFACE],
-  saveNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...SURFACE],
+  pinNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...FEELS_NEEDS],
+  saveNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...FEELS_NEEDS],
   chartLabel: 'Temperature at the pin across the window, with feels-like. Drag to move through time.',
   legend,
   scale: () => ({ bars: [temperatureGradient()], low: formatDegrees(TEMP_RANGE[0], false), high: formatTemp(TEMP_RANGE[1]) }),

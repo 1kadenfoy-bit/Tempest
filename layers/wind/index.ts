@@ -3,9 +3,10 @@
 // flow on top. Fills the template's slots; asks for data by variable name only.
 import tokens from '../../design/tokens.json';
 import { rampColor } from '../../core/color/ramp';
-import { compass, terrainWind, windProfileAt } from '../../core/wind/wind';
+import { groundAt, windAtPin } from '../../core/wind/at-pin';
+import { compass } from '../../core/wind/wind';
 import { formatBearing, formatCursorTime, formatHourOfDay, formatSpan, formatSpeed, unitLabel } from '../../core/units/format';
-import { PROFILE_LEVELS, PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, WIND_SURFACE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
+import { PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, WIND_SURFACE_VARIABLES, type VariableName } from '../../core/vocabulary';
 import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
 import { windDetails, windInView, settings, settingsNote, type PinWind } from './details';
@@ -24,41 +25,8 @@ export { windRenderStyle } from './fill';
  */
 export const WIND_NEEDS: VariableName[] = [...PROFILE_VARIABLES, ...WIND_LEVEL_VARIABLES, ...WIND_SURFACE_VARIABLES];
 
-/** The model's ground under the pin at step i: the segment's model, else the pin's own height (10 m wind). */
-export function groundAt(pin: PinData, i: number): number {
-  const s = pin.series!;
-  const t = s.times[i]!;
-  const seg = s.segments?.find((x) => t >= x.from && t <= x.to);
-  const g = pin.ground?.[seg?.model ?? ''] ?? pin.ground?.[s.label.model];
-  return g ?? Math.max(0, pin.elevation ?? 0);
-}
-
-const memo = new WeakMap<PointSeries, Map<string, PinWind>>();
 export function pinWind(pin: PinData): PinWind | null {
-  const s = pin.series;
-  if (!s || pin.elevation === null) return null;
-  const z = Math.max(0, pin.elevation);
-  const key = `${z}|${JSON.stringify(pin.ground ?? {})}`;
-  let byKey = memo.get(s);
-  if (!byKey) { byKey = new Map(); memo.set(s, byKey); }
-  const hit = byKey.get(key);
-  if (hit) return hit;
-  const speed: number[] = [], gust: number[] = [], dir: number[] = [];
-  s.times.forEach((_, i) => {
-    // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 10 m wind and gust, with no terrain detail.
-    if (s.values.geopotential_height_850hPa === undefined) {
-      const sp = s.values.wind_speed_10m?.[i] ?? NaN;
-      speed.push(sp); gust.push(s.values.wind_gusts_10m?.[i] ?? sp); dir.push(s.values.wind_direction_10m?.[i] ?? NaN);
-      return;
-    }
-    const p = windProfileAt(s.values, i, PROFILE_LEVELS);
-    if (!p) { speed.push(NaN); gust.push(NaN); dir.push(NaN); return; }
-    const w = terrainWind(p, z, groundAt(pin, i));
-    speed.push(w.speed); gust.push(w.gust); dir.push(w.dir);
-  });
-  const v = { times: s.times, speed, gust, dir };
-  byKey.set(key, v);
-  return v;
+  return pin.series && pin.elevation !== null ? windAtPin(pin.series, pin.elevation, pin.ground) : null;
 }
 
 function summary(pin: PinData, start: Date, _cursor: Date, end: Date): WindowSummary {
@@ -234,7 +202,7 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
   const s = pin.series;
   if (!s) return null;
   const all = stretches(route).map((x) => {
-    const w = x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? null : windAt(s, i, p.e, groundAt(pin, i)); }).filter((v): v is NonNullable<typeof v> => v !== null);
+    const w = x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? null : windAt(s, i, p.e, groundAt(s, i, pin.elevation ?? 0, pin.ground)); }).filter((v): v is NonNullable<typeof v> => v !== null);
     const sp = spread(w.map((v) => v.speed));
     const gust = Math.max(...w.map((v) => v.gust).filter(Number.isFinite));
     // The average direction, from the wind's parts.
@@ -277,7 +245,7 @@ export const wind: LayerSlots = {
   tag: ({ value: speed }) => ({ text: formatSpeed(speed), color: color(speed) }),
   summary,
   drawChart,
-  details: (ctx) => windDetails(pinWind(ctx.pin), ctx, (i) => groundAt(ctx.pin, i)),
+  details: (ctx) => windDetails(pinWind(ctx.pin), ctx, (i) => groundAt(ctx.pin.series!, i, ctx.pin.elevation ?? 0, ctx.pin.ground)),
   along: (pin, route) => along(pin, route),
   bars,
   hero,
