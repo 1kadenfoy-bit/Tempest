@@ -10,6 +10,7 @@
 // is the UV scale's yellow (data colour); the moon's is the ink.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { maplibregl } from '../map/maplibre';
+import { keepOnGround } from '../map/on-ground';
 import { moonDay, moonPosition, sunDay, sunPosition, MOON_HORIZON, SUN_HORIZON } from '../../core/sun/astro';
 import { UV_STOPS } from '../../core/sun/uv';
 import { dayStart } from '../../core/time/window';
@@ -45,6 +46,7 @@ export function setupPinArrows(map: MapLibreMap) {
   const root = svg('svg', { width: SIZE, height: SIZE, viewBox: `0 0 ${SIZE} ${SIZE}` });
   el.append(root);
   const marker = new maplibregl.Marker({ element: el, anchor: 'center' });
+  keepOnGround(map, marker);
   let added = false;
   let last: ArrowsAt | null = null;
 
