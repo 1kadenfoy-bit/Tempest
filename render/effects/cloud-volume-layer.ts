@@ -20,9 +20,9 @@
 // clouds changed; between changes the map asks for nothing.
 //
 // See-through (Kaden, Dec 24 2026: "a clear cylinder that's around the camera
-// that cuts the clouds"): in a leaning view a round space, from the camera to
-// a little past the middle of the map, holds no cloud. The clouds behind it are cut
-// upright, so their base, top and thickness show against the mountains. Looking
+// that cuts the clouds"): in a leaning view a round space round the camera holds
+// no cloud. It ends about halfway to the middle of the map (Kaden, Dec 27 2026: it
+// pushed the clouds too far away). The clouds behind it are cut upright, so their base, top and thickness show against the mountains. Looking
 // down there is no height to see, and the clouds are a faint veil with their
 // edges drawn instead.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
@@ -40,8 +40,11 @@ export interface CloudGround { /** Web Mercator box: west, north, east, south. *
 
 /** A camera this much above the clouds' box looks down on them; clouds then stand at their height from any lean. */
 const WELL_ABOVE = TOP * 1.2;
-/** See-through: the clear space ends this much past the middle of the map, as a share of the way there, and at least this far (km). */
-const PAST_MIDDLE = 0.25, PAST_MIDDLE_KM = 1.5;
+/**
+ * See-through: the clear space reaches this far from the camera (km), or this share of the way to the middle of the map
+ * where that is further: from high up the nearest ground on screen is already kilometres off, and 2.5 km would clear nothing.
+ */
+const CLEAR_KM = 2.5, CLEAR_SHARE = 0.55;
 /** Solid clouds keep off the camera by this share of the way to the middle, so being inside one is not a white screen. */
 const KEEP_OFF = 0.4;
 /** Below this zoom the look goes straight down: a cloud's height is under a pixel. */
@@ -390,11 +393,11 @@ function standsBack(map: MapLibreMap): { back: number; up: number } {
   return { back: km * Math.sin(lean), up: km * Math.cos(lean) };
 }
 
-/** The clear space round the camera (km): out past the middle of the map when see-through, else just enough not to stand in a cloud. */
+/** The clear space round the camera (km): some way towards the middle of the map when see-through, else just enough not to stand in a cloud. */
 function clearKm(map: MapLibreMap, solid: boolean): number {
   if (!cutsClouds(map)) return 0;
   const { back, up } = standsBack(map);
-  return solid ? (up * 1000 > TOP ? 0 : back * KEEP_OFF) : back + Math.max(PAST_MIDDLE_KM, back * PAST_MIDDLE);
+  return solid ? (up * 1000 > TOP ? 0 : back * KEEP_OFF) : Math.max(CLEAR_KM, back * CLEAR_SHARE);
 }
 
 /** Whether cloud is drawn over a place now, as far as the clear space goes: always, but inside it. */
