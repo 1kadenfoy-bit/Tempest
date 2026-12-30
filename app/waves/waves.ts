@@ -8,7 +8,7 @@ import type { BBox } from '../../core/geo/grid-request';
 import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
 import { ageText, runAgeHours } from '../../core/time/run-age';
 import { crestsOver } from '../../core/waves/crests';
-import { compose, greatLakes, measure, modelShare, read, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
+import { compose, greatLakes, measure, modelShare, read, squareAt, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
 import { HOURS_BACK } from '../../core/waves/growth';
 import { swellHeight } from '../../core/waves/sea';
 import { setWaveState, waveState } from '../../core/waves/state';
@@ -136,7 +136,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
    */
   const back = (t: number) => Array.from({ length: Math.round((HOURS_BACK - 1) / 3) + 1 }, (_, k) => t - k * STEP);
 
-  let picture: { key: string; got: WavePicture } | null = null, shapes: readonly (ShapeField | null)[] = [], drawnAt = 0;
+  let picture: { key: string; hour: string; got: WavePicture } | null = null, shapes: readonly (ShapeField | null)[] = [], drawnAt = 0;
   /** What is held for the view now, put together and drawn; the last picture stands while nothing is. */
   function draw() {
     if (!active || !cursor) return;
@@ -150,7 +150,9 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (!models.length && !windy) { if (!picture) { fill.setFields([]); document.body.dataset.wavesMap = 'none'; } stand(); return; }
     const key = `${box.join(',')}|${t}|${part()}|${asked.map((a, i) => (src.heldGrid(a) ? i : '-')).join('')}|${world ? 'w' : ''}|${open?.key}|${grids.filter(Boolean).length}`;
     if (picture?.key !== key) {
-      picture = { key, got: compose(box, nx, ny, models, windy) };
+      // A new box: the wind's waves on lakes and inlets take a moment to work out, and the last picture's stand in until then.
+      const hour = `${t}|${part()}`;
+      picture = { key, hour, got: compose(box, nx, ny, models, windy, picture?.hour === hour ? picture.got : null) };
       fill.setFields([wavesDrawField(picture.got, box.join(','))]);
     }
     document.body.dataset.wavesMap = missing ? 'coarse' : 'forecast';
@@ -162,10 +164,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   function wavesAt(lon: number, lat: number): Sample | null {
     const p = picture?.got;
     if (!p) return null;
-    const [w, s, e, n] = p.bbox, x = lon - 360 * Math.floor((lon - w) / 360), i = Math.floor(((x - w) / (e - w)) * p.nx), j = Math.floor(((lat - s) / (n - s)) * p.ny);
-    if (i < 0 || j < 0 || i >= p.nx || j >= p.ny) return null;
-    const k = j * p.nx + i;
-    if (!p.cover[k] || !Number.isFinite(p.h[k]!)) return null;
+    const k = squareAt(p, lon, lat);
+    if (k < 0 || !p.cover[k] || !Number.isFinite(p.h[k]!)) return null;
     got.h = p.h[k]!; got.t = p.t[k]!; got.e = p.e[k]!; got.n = p.n[k]!;
     return got;
   }
@@ -239,13 +239,21 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   }
 
   let loading = '', loadedAt = 0;
+  /** The step being read is drawn. */
+  let stepDrawn: Promise<void> = Promise.resolve();
   /** The step looked at first, then the steps after it, for as long as the map and the layer stay. */
-  async function load(t0: Date, again = false) {
+  async function load(t0: Date, again = false): Promise<void> {
     // The same view and step, on its way or done: nothing to ask.
     const want = [...boxOf(flat()), map.getZoom().toFixed(1), stepOf(t0), part(), online(), opts.windRuns(...middle(boxOf(flat()))).length > 0].join(' ');
-    if (!again && want === loading && performance.now() - loadedAt < PIN_AGAIN_MS) return;
+    if (!again && want === loading && performance.now() - loadedAt < PIN_AGAIN_MS) return stepDrawn;
     loading = want;
     loadedAt = performance.now();
+    const read = new Promise<void>((drawn, failed) => { readStep(t0, drawn).then(drawn, failed); });
+    stepDrawn = read.catch(() => undefined);
+    return read;
+  }
+  /** Reads a step and draws it (`drawn`), then reads the steps after it. */
+  async function readStep(t0: Date, drawn: () => void) {
     const mine = ++seq, t = stepOf(t0), here = () => mine === seq && active;
     delete document.body.dataset.wavesAhead;
     if (!online()) { draw(); return; }
@@ -264,6 +272,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     // Close in, the wind draws the white caps.
     if (close.share() > 0) { await src.windGrid(opts.windRuns(...middle(box)), box, map.getZoom(), t); if (!here()) return; stand(); }
     document.body.dataset.wavesReady = String(t);
+    drawn();
     const last = steps().at(-1)!.getTime(), ahead = Array.from({ length: READ_AHEAD }, (_, k) => t + (k + 1) * STEP).filter((h) => h <= last), runs = opts.windRuns(...middle(box)), zoom = map.getZoom();
     await fewAtATime(ahead, 2, async (h) => { await read1(h); if (openings && here()) await src.windGrid(runs, box, zoom, h); });
     if (here()) document.body.dataset.wavesAhead = 'ready';
@@ -290,13 +299,14 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   });
   map.on('moveend', () => { if (active) { draw(); shapeSoon(); } });
 
-  /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
-  function update(isActive: boolean, t: Date | null, moving = false) {
+  let settled = () => {};
+  /** Called with every fill update: the layer is on screen (or not), at this cursor time. Settles once that time is drawn. */
+  async function update(isActive: boolean, t: Date | null, moving = false): Promise<void> {
     const was = active;
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
+      if (was) { clearTimeout(timer); settled(); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
       return;
     }
     setWaveState({ cursor: t, shown: part() });
@@ -305,12 +315,16 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     draw();
     if (moving) return;
     clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      if (!active) return;
-      load(t).catch((err) => console.warn('waves on the map unavailable', err));
-      // Newer runs, or what did not come the last time.
-      if (Date.now() - pinAt > PIN_AGAIN_MS) loadPinSafely();
-    }, SETTLE_MS);
+    settled();
+    await new Promise<void>((done) => {
+      settled = done;
+      timer = window.setTimeout(() => {
+        if (!active) { done(); return; }
+        load(t).catch((err) => console.warn('waves on the map unavailable', err)).finally(done);
+        // Newer runs, or what did not come the last time.
+        if (Date.now() - pinAt > PIN_AGAIN_MS) loadPinSafely();
+      }, SETTLE_MS);
+    });
   }
 
   // The signal came back, or went.

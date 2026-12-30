@@ -19,6 +19,9 @@ const FRAME_MS = 30;
 /** The ground the waves are counted from is moved when the map is this far from it (m), to keep the numbers exact. */
 const FAR = 20_000;
 
+/** Where the map's ground stands up to this far over the water's level (m), the sea is still drawn: its water is not level, and it changes as finer ground loads. */
+const OVER_GROUND = 6;
+
 const VERT = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 a_p;       // east and south of the middle, and the gap to the next point (shares of the reach)
@@ -28,6 +31,7 @@ uniform float u_start[${PARTS}];
 uniform float u_time, u_larger, u_reach;
 uniform vec3 u_shore_at;                // the shore's picture: its middle from ours (m), and half its side
 uniform sampler2D u_shore;
+uniform vec3 u_eye;
 out vec2 v_p;
 out float v_fade;
 out vec3 v_at;
@@ -50,6 +54,12 @@ void main() {
   v_at = vec3(p + off * lift, (z + sum * 0.85) * lift + 0.6);
   v_fade = (1.0 - smoothstep(0.72, 0.97, length(a_p.xy))) * (1.0 - smoothstep(0.92, 0.99, max(abs(at.x), abs(at.y))));
   gl_Position = u_matrix * vec4(v_at, 1.0);
+  // Its depth is that of a place nearer on the same line of sight; where it stands on the screen does not change.
+  float over = u_eye.z - v_at.z;
+  if (over > 0.0) {
+    vec4 near = u_matrix * vec4(mix(v_at, u_eye, min(0.5, ${OVER_GROUND.toFixed(1)} / over)), 1.0);
+    gl_Position.z = near.z / near.w * gl_Position.w;
+  }
 }`;
 
 const FRAG = `#version 300 es
@@ -101,7 +111,8 @@ void main() {
   // The water: dark in the troughs, the layer's own colour on the slopes, light showing through the thin tops.
   vec3 c = mix(u_colour * mix(vec3(0.8, 0.86, 0.92), vec3(0.34, 0.36, 0.46), u_rough), u_colour, smoothstep(0.05, 0.8, up));
   float lit = dot(n, u_light), glance = pow(1.0 - max(dot(n, e), 0.0), 4.0);
-  c *= clamp(0.35 + 0.95 * lit, 0.25, 1.5);
+  // Flat water has the layer's own colour whatever the sun's height, so it matches the map's and the card's.
+  c *= clamp(1.0 + 0.95 * (lit - u_light.z), 0.25, 1.5);
   c += mix(u_colour, vec3(0.75, 0.95, 1.0), 0.45) * 0.42 * u_rough * smoothstep(0.62, 1.0, up) * clamp(0.35 + face * 3.0, 0.0, 1.0);
   c = mix(c, mix(u_colour, vec3(0.84, 0.91, 0.98), 0.7), clamp(glance, 0.0, 1.0) * 0.5 * max(0.0, n.z));
   c += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, normalize(u_light + e)), 0.0), 220.0) * 0.7 * (1.0 - u_night.a);
