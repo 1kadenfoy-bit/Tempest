@@ -42,6 +42,17 @@ describe('the ends of the slope a place stands on (Kaden, Dec 26 2026)', () => {
     expect(foot).toMatchObject({ x: -900 });
     expect(Math.abs((foot as { y: number }).y)).toBeLessThan(200);
   });
+  it('goes on past the foot of a bowl, down to the valley under it (Kaden, Dec 27 2026)', () => {
+    // A bowl 2.4 km wide, its headwall 1.2 km north of the place. Its stream runs south, steeply for 2 km, then nearly level.
+    const bowl = (steep: number) => square((x, y) => 2000 + 0.4 * (1200 - Math.abs(Math.abs(x + 300) - 1200))
+      + (y > 1200 ? steep * 3200 - 0.6 * (y - 1200) : y > -2000 ? steep * (y + 2000) : 0.03 * (y + 2000)));
+    const foot = placed(footOf(bowl(0.25))) as { x: number; y: number };
+    expect(foot.x).toBe(-300);
+    expect(foot.y).toBeLessThan(-1400);
+    expect(foot.y).toBeGreaterThan(-2400);
+    // The same stream at an easy slope is a valley already.
+    expect((placed(footOf(bowl(0.05))) as { y: number }).y).toBeGreaterThan(-800);
+  });
   it('stays in a valley, though lower ground lies near', () => {
     expect(footOf(square((x, y) => valley(x - 900, y)))).toBe('here');
   });
