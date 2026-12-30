@@ -347,7 +347,10 @@ function nearestOn(map: MapLibreMap, g: GeoJSON.Geometry, tap: { x: number; y: n
       const u = len2 ? Math.max(0, Math.min(1, ((tap.x - a.x) * dx + (tap.y - a.y) * dy) / len2)) : 0;
       const px = a.x + u * dx, py = a.y + u * dy;
       const d = Math.hypot(tap.x - px, tap.y - py);
-      if (!best || d < best.d) { const ll = map.unproject([px, py]); best = { lng: ll.lng, lat: ll.lat, d }; }
+      if (best && d >= best.d) continue;
+      // The place itself, not what the screen shows there: on a summit against the sky that can be the mountain behind it.
+      const from = line[i]!, to = line[Math.min(i + 1, line.length - 1)]!;
+      best = { lng: from[0]! + u * (to[0]! - from[0]!), lat: from[1]! + u * (to[1]! - from[1]!), d };
     }
   }
   return best;
