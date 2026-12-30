@@ -181,11 +181,11 @@ function details(ctx: DetailContext): Card[] {
   const steps = s.air.times.flatMap((time, i) => (time.getTime() >= from && time.getTime() <= to ? [{ time, hours: s.air!.stepHours[i]!, cover: sampled(s.air!.columns[i]!) }] : []));
   if (steps.length) cards.push({ kind: 'cloud-heights', title: 'Cloud heights', start: ctx.start, end: ctx.end, cursor: ctx.cursor, top: PICTURE_TOP, steps, pin });
   if (s.slice && sky) {
-    const { side, columns, ground, halfKm } = s.slice;
+    const { side, columns, ground, halfKm, waiting } = s.slice;
     const over = (i: number) => (ground ? Math.max(0, ground[Math.round((i / Math.max(1, columns.length - 1)) * (ground.length - 1))]!) : 0);
     const far = formatDistance(halfKm, undefined, true);
     cards.push({
-      kind: 'cloud-side', title: 'Side view', top: PICTURE_TOP, columns: columns.map(sampled), ground, pin,
+      kind: 'cloud-side', title: waiting ? 'Side view · loading this hour…' : 'Side view', top: PICTURE_TOP, columns: columns.map(sampled), ground, pin,
       labels: sliceLabels(columns.map((c, i) => decksOf(c, over(i)))), ends: [`${SIDE_NAMES[side].left}, ${far}`, 'through the pin', `${SIDE_NAMES[side].right}, ${far}`],
       direction: `from ${SIDE_NAMES[side].left.toLowerCase()} to ${SIDE_NAMES[side].right.toLowerCase()}`, picker: sidePicker(ctx.settings.side),
     });

@@ -57,4 +57,12 @@ describe('the side view', () => {
     expect(side.picker.label).toBe('North–south');
     expect(side.picker.options).toHaveLength(4);
   });
+  it('says so while the picture is still an earlier hour’s', () => {
+    const cursor = new Date(T0), title = (waiting: boolean) => {
+      setCloudState({ air, cursor, pin: { lat: 0, lon: 0, elevation: 500 }, slice: { side: 'ew', time: cursor, halfKm: 22, columns: [column(1000, 2000)], ground: null, waiting } });
+      return clouds.details({ start: cursor, end: new Date(T0 + 24 * H), cursor, settings: { side: 'ew' } } as unknown as DetailContext).find((c) => c.kind === 'cloud-side')!.title;
+    };
+    expect(title(true)).toBe('Side view · loading this hour…');
+    expect(title(false)).toBe('Side view');
+  });
 });

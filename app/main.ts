@@ -52,7 +52,7 @@ import { setupPeaks } from './map/peaks';
 import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, lookAt, openView, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
 import { addRadarLayer, radar, showRadarFrame, radarPinData, loadRadarFrames, scheduleRadarPin, setFrameSteps } from './radar/frames';
 import { weatherAt } from './weather/at-place';
-import { addFreezingLineLayers, drawHeldStep, onDrawnWeather, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
+import { addFreezingLineLayers, drawHeldStep, onDrawnWeather, onForecastWind, precipLayer, recolourFills, scheduleFills, setupFills, stepShown, tempGroundLayer, tempLayer, updateFills, warmLayers, windGroundLayer, windLayer } from './weather/fills';
 import { drawSavedOutlines, recolourSavedOutlines, registerSavedAreas, setSavedOnly } from './offline/wiring';
 import { el } from './shell/dom';
 import { hydrateIcons, icons } from './shell/icons';
@@ -192,7 +192,7 @@ if (leftTime) {
   // The app loaded itself again: the time it showed, once the forecast's hours reach it.
   const stop = S.cursor.subscribe((c) => { if (c.last && c.last >= leftTime!) { stop(); c.setTime(leftTime!); } });
 }
-S.scrubber = setupScrubber(S.cursor, S.prefs.windowHours, (h) => { S.prefs.windowHours = h; savePrefs(S.prefs); scheduleDetails(); });
+S.scrubber = setupScrubber(S.cursor, S.prefs.windowHours, (h) => { S.prefs.windowHours = h; savePrefs(S.prefs); scheduleDetails(); }, () => stepShown());
 setInterval(() => { if (document.visibilityState === 'visible') S.scrubber.refresh(); }, 30_000);
 // The air quality layer's fill, pin values, AQHI and fires (online only; fires kept on the phone).
 S.air = setupAir(S.map, {

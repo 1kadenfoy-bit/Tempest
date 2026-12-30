@@ -125,6 +125,20 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     return true;
   }
 
+  /** What the map asks for now; the corrected map follows the terrain, so it is asked for as fine as the zoom allows. */
+  const request = () => gridRequests(viewBox(), corrected() ? map.getZoom() : Math.min(map.getZoom(), FINEST_ZOOM))[0];
+  /** The UV over a request at a step, from memory once read. */
+  function fieldAt(r: RunMetadata, step: Date, req: GridRequest): Promise<GridField | null> {
+    const v = variable(), key = `${v}|${r.referenceTime.toISOString()}|${step.toISOString()}|${req.key}`;
+    let p = fields.get(key);
+    if (!p) {
+      p = uv.fetchUvField(r, step, req, v).catch((err) => { fields.delete(key); console.warn('no UV field', err); return null; });
+      fields.set(key, p);
+      if (fields.size > 24) fields.delete(fields.keys().next().value!);
+    }
+    return p;
+  }
+
   async function showFill(t: Date, moving: boolean) {
     const mine = ++fillSeq;
     if (!online()) { fill.setFields([]); setSunState({ view: [] }); return; }
@@ -140,8 +154,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
     if (mine !== fillSeq || !active) return;
     const step = r ? uv.stepFor(r, t) : null;
     const fix = corrected();
-    // The corrected map follows the terrain, so it is asked for as fine as the zoom allows.
-    const req = gridRequests(viewBox(), fix ? map.getZoom() : Math.min(map.getZoom(), FINEST_ZOOM))[0];
+    const req = request();
     if (!r || !step || !req) {
       fill.setFields([]);
       setSunState({ view: [] });
@@ -150,14 +163,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
       return;
     }
     const v = variable();
-    const key = `${v}|${r.referenceTime.toISOString()}|${step.toISOString()}|${req.key}`;
-    let p = fields.get(key);
-    if (!p) {
-      p = uv.fetchUvField(r, step, req, v).catch((err) => { fields.delete(key); console.warn('no UV field', err); return null; });
-      fields.set(key, p);
-      if (fields.size > 24) fields.delete(fields.keys().next().value!);
-    }
-    let field = await p;
+    let field = await fieldAt(r, step, req);
     if (mine !== fillSeq || !active) return;
     if (!field) { fill.setFields([]); document.body.dataset.sunFill = 'error'; opts.onData(); return; }
     if (fix) {
@@ -294,7 +300,7 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
   }
 
   /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
-  function update(isActive: boolean, t: Date | null, moving = false) {
+  async function update(isActive: boolean, t: Date | null, moving = false): Promise<void> {
     const was = active;
     active = isActive;
     cursor = t;
@@ -306,12 +312,23 @@ export function setupSun(map: MapLibreMap, opts: SunOptions) {
       return;
     }
     if (!moving) void loadPin();
-    if (t) void showFill(t, moving);
+    if (t) await showFill(t, moving);
+  }
+
+  /** The hours Play comes to next, read into memory. */
+  function readAhead(times: readonly Date[]): void {
+    if (!active || !run || !online()) return;
+    const r = run;
+    for (const t of times) {
+      const step = darkOnScreen(t) ? null : uv.stepFor(r, t), req = step && request();
+      if (step && req) void fieldAt(r, step, req);
+    }
   }
 
   return {
     addLayers(fillBefore?: string) { map.addLayer(fill, fillBefore); },
     update,
+    readAhead,
     /** The time line's cursor moved without a fill update (the readout reads it). */
     setCursor(t: Date | null) { cursor = t; setSunState({ cursor: t }); syncArrows(); },
     pinMoved() {

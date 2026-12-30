@@ -20,6 +20,8 @@ export interface SideSlice {
   columns: AirLevel[][];
   /** Ground height along the slice (finer than the columns); null until known. */
   ground: number[] | null;
+  /** The cursor has moved on and its own picture is still being read: this one is an earlier hour's. */
+  waiting?: boolean;
 }
 
 export interface CloudState {

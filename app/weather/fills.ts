@@ -786,16 +786,16 @@ function applyLines(res: LineResult | null, freezing?: [number, number]): LineRe
  * a long pan does not fire request after request at the point API (it has a
  * per-minute limit); the release fetches what is new.
  */
-async function updateFillsUntimed(moving = false) {
+async function updateFillsUntimed(moving: boolean, drawing: Promise<unknown>[]) {
   if (!S.mapReady) return;
   stopReadingAhead();
-  S.air.update(S.active.id === airQuality.id, S.cursor.time ?? null, moving);
-  S.sun.update(S.active === sun, S.cursor.time ?? null, moving);
-  S.snow.update(S.active.id === 'snow', S.cursor.time ?? null, moving);
-  S.tide.update(S.active.id === 'tide', S.cursor.time ?? null, moving);
-  S.waves.update(S.active.id === 'waves', S.cursor.time ?? null, moving);
+  drawing.push(S.air.update(S.active.id === airQuality.id, S.cursor.time ?? null, moving));
+  drawing.push(S.sun.update(S.active === sun, S.cursor.time ?? null, moving));
+  drawing.push(S.snow.update(S.active.id === 'snow', S.cursor.time ?? null, moving));
+  drawing.push(S.tide.update(S.active.id === 'tide', S.cursor.time ?? null, moving));
+  drawing.push(S.waves.update(S.active.id === 'waves', S.cursor.time ?? null, moving));
   S.rivers.update(S.active.id === 'rivers', S.cursor.time ?? null);
-  S.clouds.update(S.active.id === 'clouds' || features.get('clouds'), S.active.id === 'clouds', S.cursor.time ?? null, moving);
+  drawing.push(S.clouds.update(S.active.id === 'clouds' || features.get('clouds'), S.active.id === 'clouds', S.cursor.time ?? null, moving));
   // Before the radar's way out below, so its colours and reports leave the map for the radar too.
   S.avy.update(S.active.id === 'avalanche', S.cursor.time ?? new Date());
   if (S.active.frames) {
@@ -887,6 +887,8 @@ async function updateFillsUntimed(moving = false) {
     document.body.dataset.fill = 'ready';
     // The run the map shows, for tests (e2e/new-run.spec.ts).
     document.body.dataset.fillRun = `${main.id}@${main.run.referenceTime.toISOString()}`;
+    // The hour the map shows (e2e/play.spec.ts).
+    document.body.dataset.fillStep = when.toISOString();
     // In view: the rates on screen, heaviest first; each from the model shown there.
     const cellsT0 = stopwatch.start();
     const cells: ViewSample['cells'] = [];
@@ -908,7 +910,7 @@ async function updateFillsUntimed(moving = false) {
     stopwatch.stop('Precipitation: list what is in view', cellsT0);
     S.view = { ...S.view, cells };
     app.scheduleDetails();
-    void updatePrecipLine(plan, mine, moving).catch((err) => console.error(err));
+    split = updatePrecipLine(plan, mine, moving).catch((err) => console.error(err));
     // Fetch each model's next step ahead of time, so playing and scrubbing stay smooth, then more of them once the map rests.
     const later = stepsAhead(S.cursor.allSteps, when);
     const fetchStep = (next: Date) => Promise.all(kept.map(({ src, req }) => {
@@ -946,6 +948,34 @@ function shifted<T extends { gridKey: string; bbox: [number, number, number, num
   return { ...f, gridKey: `${f.gridKey}+${shift}`, bbox: [w + shift, s, e + shift, n] };
 }
 export const scheduleFills = (ms: number) => { clearTimeout(fillTimer); fillTimer = window.setTimeout(() => void updateFills(), ms); };
+/** The newest update, with everything it draws. */
+let latest: Promise<unknown> = Promise.resolve();
+/** The rain's part that is snow, on its way for the newest colours. */
+let split: Promise<unknown> = Promise.resolve();
+const atMost = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
+/** Play passes over an hour that takes longer than this to come. */
+const STEP_WAIT = 15_000;
+/** What follows the colours is waited for this long: read from the map files, when the forecast service is busy, it takes far longer than the rain itself. */
+const FOLLOW_WAIT = 2500;
+/** How many of the coming hours are asked for while Play shows one, for the layers that are slow to read. */
+const PLAY_AHEAD = 2;
+/**
+ * For Play (Kaden, Dec 27 2026): draws the cursor's hour, and answers once it is on the map. The clock used to move on
+ * every 0.7 s, and an hour that took longer to come was dropped for the next one, so the map stood still.
+ */
+export async function stepShown(): Promise<void> {
+  if (!S.mapReady) return;
+  clearTimeout(fillTimer);
+  void updateFills();
+  const at = S.cursor.index;
+  const drawn = async () => { for (let seen: unknown; seen !== latest;) { seen = latest; await seen; } };
+  await Promise.race([drawn(), atMost(STEP_WAIT)]);
+  await Promise.race([new Promise<void>((done) => { S.map.once('render', () => done()); S.map.triggerRepaint(); }), atMost(500)]);
+  if (S.cursor.index !== at) return;
+  const next = S.cursor.allSteps.slice(at + 1, at + 1 + PLAY_AHEAD);
+  S.clouds.readAhead(next);
+  S.sun.readAhead(next);
+}
 /** While time is dragged the map draws a step this often at most. */
 const HELD_EVERY = 100;
 let lastHeld = 0, holding = false;
@@ -957,8 +987,10 @@ export function drawHeldStep(): void {
   const now = performance.now();
   if (!S.mapReady || !S.cursor.time || holding || S.map.isMoving() || now - lastHeld < HELD_EVERY || runsPending()) return;
   const id = S.active.id;
+  // These draw from memory at every zoom; so do the clouds the map panel puts over another layer.
+  const own = id === 'clouds' || id === 'tide' || id === 'waves' || id === 'snow';
   // Temperature and wind look in memory themselves, and keep the picture they have when it is not there.
-  if (zoomedOut() || !(id === 'temperature' || id === 'wind' || (id === 'precipitation' && rainHeld(mapTime(S.cursor.time))))) return;
+  if (!own && (zoomedOut() || !(id === 'temperature' || id === 'wind' || (id === 'precipitation' && rainHeld(mapTime(S.cursor.time)))))) return;
   lastHeld = now;
   holding = true;
   void updateFills(true).finally(() => { holding = false; });
@@ -1259,7 +1291,14 @@ async function precipLineOut(plan: ViewPlan, mine: number, cachedOnly: boolean) 
 
 // Timed for the ?perf speed test (core/perf/stopwatch.ts); untimed for everyone else.
 export const updateFills = (moving = false): Promise<void> => {
-  if (!moving) void updateLines();
-  return stopwatch.wait('Weather on the map: one update, start to end', updateFillsUntimed(moving));
+  const lines = moving ? undefined : updateLines();
+  // The layers with a part of the app of their own say when they are drawn.
+  const drawing: Promise<unknown>[] = [];
+  const fill = stopwatch.wait('Weather on the map: one update, start to end', updateFillsUntimed(moving, drawing));
+  latest = fill.then(() => Promise.allSettled(drawing)).then(async () => {
+    // Then what follows the colours: rain or snow, and the 0 °C and snow lines.
+    await Promise.race([Promise.allSettled([split, lines]), atMost(FOLLOW_WAIT)]);
+  });
+  return fill;
 };
 export const packLattice = stopwatch.timed('Temperature: pack for the graphics chip', packLatticeUntimed);

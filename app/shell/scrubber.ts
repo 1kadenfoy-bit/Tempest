@@ -22,6 +22,8 @@ export interface FramePlay {
 
 /** How long each frame of a movie stays at least, and how much longer the newest does before the loop starts over. */
 const FRAME_MS = 400, NEWEST_MS = 1200;
+/** A forecast hour stays this long in all while playing, and at least this long once the map shows it. */
+const HOUR_MS = 700, SEEN_MS = 350;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export interface ScrubberLayer {
@@ -61,7 +63,7 @@ function shortDay(d: Date, dateOnly = false): string {
 }
 const $ = (id: string) => document.getElementById(id)!;
 
-export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_WINDOW_HOURS, onWindowChange?: (h: number) => void) {
+export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_WINDOW_HOURS, onWindowChange?: (h: number) => void, stepShown: () => Promise<void> = async () => undefined) {
   let layer: ScrubberLayer | null = null;
   let status = '';
   /** Where one model hands over to the next, marked on the chart and the week strip. */
@@ -482,16 +484,14 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
   // Now and play
   $('now-button').addEventListener('click', () => { stopPlay(); cursor.now(); });
   const playBtn = $('play-button');
-  let timer = 0;
-  /** The movie playing (a layer's own frames); another one, or none, ends it. */
+  /** What is playing (forecast hours, or a layer's own frames); another one, or none, ends it. */
   let movie: object | null = null;
   let said = '';
   const say = (s: string) => { if (status === said) status = s; said = s; schedule(); };
   function stopPlay() {
-    if (!timer && !movie) return;
-    clearInterval(timer);
-    timer = 0;
-    if (movie) { movie = null; say(''); }
+    if (!movie) return;
+    movie = null;
+    say('');
     playBtn.innerHTML = icons.play;
     playBtn.setAttribute('aria-label', 'Play through time');
   }
@@ -514,15 +514,27 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       if (on()) toStart();
     }
   }
+  /** Forecast hours play the same way (Kaden, Dec 27 2026): the map shows each hour before the clock moves to the next. */
+  async function playHours() {
+    const mine = movie = {};
+    const on = () => movie === mine;
+    await wait(HOUR_MS);
+    while (on()) {
+      const since = performance.now();
+      if (!cursor.stepBy(1)) { stopPlay(); return; }
+      await stepShown();
+      await wait(Math.max(SEEN_MS, HOUR_MS - (performance.now() - since)));
+    }
+  }
   playBtn.addEventListener('click', () => {
-    if (timer || movie) { stopPlay(); return; }
+    if (movie) { stopPlay(); return; }
     const loop = layer?.frames;
     // From the end, start again at now (not two days back).
     if (!loop && cursor.index >= cursor.count - 1) cursor.now();
     playBtn.innerHTML = icons.pause;
     playBtn.setAttribute('aria-label', 'Pause');
     if (loop) void playFrames(loop);
-    else timer = window.setInterval(() => { if (!cursor.stepBy(1)) stopPlay(); }, 700);
+    else void playHours();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlay(); });
 
