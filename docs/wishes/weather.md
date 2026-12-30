@@ -49,6 +49,7 @@ the old wording moves to "Changed".
 10. (Dec 20) **Four feels-like models**, picked with a button beside FEELS LIKE in the temperature card (the same window as the model menu; also in Layer settings): **Simple** (Environment Canada wind chill and humidex, as before; the default), **UTCI**, **IREQ** (ISO 11079, 10 °C and colder) and **HSDA** (the US Army's heat model, 10 to 50 °C). Every model shows **Feels like = Air + Wind + Humidity + Sky** at the pin. Outside a model's range the card says so instead of a number.
 11. (Dec 20) **IREQ and HSDA also show Standing, Walking and Active**: the clothing each needs (clo, with an outfit that gives it, and "What is clo?") in the cold, the sweat each loses (litres an hour) in the heat.
 12. (Dec 20) The feels-like under the big number and the chart's feels line follow the picked model. The map's feels-like colours stay the Simple model.
+45. (Dec 27) **The feels-like uses the wind at the place's own height**, the one the Wind layer shows ("it will be -10 and 40km/h of wind and say no wind chill"), at the pin, in the chart and on the map. Before, it was the model's 10 m wind above its smoothed ground, often calm where a ridge is windy.
 13. (Dec 22) **A camera opens in the app.** Tapping a camera marker opens the normal camera window with a picture from the exact camera tapped, never a website. Each resort camera has its own marker.
 21. (Dec 22) **Cameras cover the same area as the weather stations**: North America and the Alps, every free camera that can be found.
 
