@@ -92,3 +92,29 @@ test('a place tapped while the phone is still finding itself stays', async ({ pa
   await answer();
   await expect(place).toContainText('Your location');
 });
+
+// Kaden, Dec 27 2026: "pin locations seem to not look correctly located when placed (like floating or just off of location). When
+// moving around to look at the pin it appears to move". The heights came after the tap, and the pin waited for the next pan.
+test('a pin dropped before the finer heights came stays on its spot when they do', async ({ page, context }) => {
+  type M = { loaded(): boolean; isMoving(): boolean; jumpTo(o: object): void; project(c: [number, number]): { x: number; y: number }; queryTerrainElevation(c: [number, number]): number | null };
+  let letIn = () => {};
+  const gate = new Promise<void>((r) => { letIn = r; });
+  let held = 0;
+  await page.goto('/?insets=47,34&3d');
+  await page.waitForFunction(() => (window as unknown as { tempestMap?: M }).tempestMap?.loaded() && document.body.dataset.idle === 'true', undefined, { timeout: 60_000 });
+  await context.route(/tiles\.mapterhorn\.com/, async (r) => { held += 1; await gate; await r.fallback(); });
+  await page.evaluate(() => (window as unknown as { tempestMap: M }).tempestMap.jumpTo({ center: [-123.04, 49.9], zoom: 13 }));
+  await expect.poll(() => held).toBeGreaterThan(0);
+  await page.mouse.click(60, 460);
+  const look = () => page.evaluate(() => {
+    const m = (window as unknown as { tempestMap: M }).tempestMap, r = document.querySelector('.pin-dot')!.getBoundingClientRect();
+    const p = (JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { lastPin: { lng: number; lat: number } }).lastPin, at = m.project([p.lng, p.lat]);
+    return { off: Math.hypot(r.x + r.width / 2 - at.x, r.y + r.height / 2 - at.y), height: m.queryTerrainElevation([p.lng, p.lat]) ?? 0, y: at.y };
+  });
+  const before = await look();
+  expect(before.off).toBeLessThan(2);
+  letIn();
+  // The ground moves under the pin, by enough to see, and the pin goes with it though the map stands still.
+  await expect.poll(async () => Math.abs((await look()).y - before.y), { timeout: 60_000 }).toBeGreaterThan(3);
+  await expect.poll(async () => (await look()).off, { timeout: 5_000 }).toBeLessThan(2);
+});

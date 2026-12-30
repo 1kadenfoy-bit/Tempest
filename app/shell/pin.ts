@@ -8,6 +8,7 @@ import { metresPerPoint } from '../../core/geo/mercator';
 import { metresApart } from '../../core/geo/tags';
 import { retryDelay } from '../../core/time/retry';
 import { maplibregl } from '../map/maplibre';
+import { keepOnGround } from '../map/on-ground';
 import { valueChip } from './map-tag';
 import { terrainAt } from './pin-terrain';
 
@@ -37,6 +38,7 @@ export function createPin(map: MapLibreMap, onChange: (p: PinState) => void) {
   el.innerHTML = '<span class="pin-readout" role="status"><span class="readout-text"></span></span><span class="pin-dot"></span>';
   const text = el.querySelector<HTMLElement>('.readout-text')!;
   const marker = new maplibregl.Marker({ element: el, anchor: 'center' });
+  keepOnGround(map, marker);
   let state: PinState | null = null;
   let readoutValue: Readout = { value: '' };
   let readoutSet = false;
