@@ -224,19 +224,25 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
     draw();
   }
 
-  function load(t: Date) {
+  /** Waits until the time rests, then reads; settles once the snow is drawn, or a newer time takes over. */
+  let loaded = () => {};
+  function load(t: Date): Promise<void> {
     clearTimeout(timer);
-    timer = window.setTimeout(() => { if (!active) return; if (!online()) { draw(); return; } void loadNear(); void loadWide(t); }, SETTLE_MS);
+    loaded();
+    return new Promise<void>((done) => {
+      loaded = done;
+      timer = window.setTimeout(() => { if (!active) { done(); return; } if (!online()) { draw(); done(); return; } void Promise.allSettled([loadNear(), loadWide(t)]).then(() => done()); }, SETTLE_MS);
+    });
   }
 
-  /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
-  function update(isActive: boolean, t: Date | null, moving = false) {
+  /** Called with every fill update: the layer is on screen (or not), at this cursor time. Settles once that time is drawn. */
+  async function update(isActive: boolean, t: Date | null, moving = false): Promise<void> {
     const was = active;
     active = isActive;
     cursor = t;
     if (!active || !moving) cornices.update(active, t);
     if (!active) {
-      if (was) { clearTimeout(timer); ++seq; fill.setFields([]); drawn = []; near = null; wide = []; nearAsked = ''; }
+      if (was) { clearTimeout(timer); loaded(); ++seq; fill.setFields([]); drawn = []; near = null; wide = []; nearAsked = ''; }
       return;
     }
     setSnowState({ cursor: t, shown: shown(), barHours: opts.barHours() });
@@ -244,7 +250,7 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
     if (!moving) void loadPin();
     if (!t) return;
     draw();
-    if (!moving) load(t);
+    if (!moving) await load(t);
   }
 
   return {
@@ -259,7 +265,7 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
       const series = opts.pinData().series;
       if (series === pinSeries) return;
       pinSeries = series;
-      if (active && t && series && !near) load(t);
+      if (active && t && series && !near) void load(t);
     },
     pinMoved() { if (active) void loadPin(); },
     /** A setting changed: the map switches between depth and change. */

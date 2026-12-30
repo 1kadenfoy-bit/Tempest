@@ -91,7 +91,7 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
 
   // ---- The map ----------------------------------------------------------------------
 
-  /** The box to read: the screen and a margin, snapped outward; a tilted view's far distance is cut at four screen widths. */
+  /** The box to read: the screen and a margin (with the pin's side view), snapped outward; a tilted view's far distance is cut at four screen widths. */
   function boxInView(): Box {
     const b = onScreen(map), c = map.getCenter();
     const canvas = map.getCanvas();
@@ -104,7 +104,14 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     const span = Math.max(e - w, n - s);
     const snap = [0.25, 0.5, 1, 2, 5, 10, 20].find((x) => x >= span / 4) ?? 30;
     const out = (v: number, up: boolean) => (up ? Math.ceil(v / snap) : Math.floor(v / snap)) * snap;
-    const box: Box = [out(w - (e - w) * m, false), Math.max(-85, out(s - (n - s) * m, false)), out(e + (e - w) * m, true), Math.min(85, out(n + (n - s) * m, true))];
+    let read: Box = [w - (e - w) * m, s - (n - s) * m, e + (e - w) * m, n + (n - s) * m];
+    // Round a pin on the map, far enough for its side view in any direction, so both come from one reading.
+    const pin = active ? opts.pin() : null;
+    if (pin && pin.lon > read[0] && pin.lon < read[2] && pin.lat > read[1] && pin.lat < read[3]) {
+      const line = boxAround([...sidePlaces(pin, 'ew', HALF_KM, 2), ...sidePlaces(pin, 'ns', HALF_KM, 2)]);
+      read = [Math.min(read[0], line[0]), Math.min(read[1], line[1]), Math.max(read[2], line[2]), Math.max(read[3], line[3])];
+    }
+    const box: Box = [out(read[0], false), Math.max(-85, out(read[1], false)), out(read[2], true), Math.min(85, out(read[3], true))];
     return box[2] - box[0] >= 360 ? [-180, box[1], 180, box[3]] : box;
   }
 
@@ -134,6 +141,9 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     return { ...got, bbox: [asked[0] + turn, box[1], asked[2] + turn, box[3]] };
   }
 
+  /** A step's picture of the clouds, by name: the run, the step and the box. */
+  const volumeKey = (src: NonNullable<ReturnType<typeof source>>, box: Box) => `${src.run.model}@${src.run.referenceTime.toISOString()}|${src.step.toISOString()}|${box.join(',')}`;
+
   async function showMap(moving: boolean) {
     const mine = ++seq;
     const t = cursor ? opts.mapTime(cursor) : null;
@@ -142,12 +152,12 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     if (!src) { if (opts.timeline().segments.length) clear(null); return; }
     if (!cloudVariables(src.run).length) { clear(`${MODELS[src.model].label} has no humidity by height, so no clouds`); return; }
     const box = boxInView();
-    const key = `${src.run.model}@${src.run.referenceTime.toISOString()}|${src.step.toISOString()}|${box.join(',')}`;
+    const key = volumeKey(src, box);
     // During a drag: only what is already here.
     if (moving && !held.has(key)) return;
     document.body.dataset.clouds = 'loading';
     // About a megabyte in a hundred pieces: several seconds on a phone, with nothing on the map to show for it.
-    const slow = window.setTimeout(() => { if (mine === seq && active && !shown) opts.waiting('Loading the clouds on the map…'); }, WAIT_MS);
+    const slow = window.setTimeout(() => { if (mine === seq && active) opts.waiting(shown ? 'Loading the clouds of this hour…' : 'Loading the clouds on the map…'); }, WAIT_MS);
     let got: Held;
     try {
       got = await load(src, box, key);
@@ -173,6 +183,17 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     look();
     opts.onData();
     if (!moving) void loadGround(got.air.bbox);
+  }
+
+  /** The hours Play comes to next, read into memory. */
+  function readAhead(times: readonly Date[]): void {
+    if (!drawn || !online()) return;
+    for (const t of times) {
+      const src = source(opts.timeline(), opts.mapTime(t));
+      if (!src || !cloudVariables(src.run).length) continue;
+      const box = boxInView();
+      load(src, box, volumeKey(src, box)).catch(() => undefined);
+    }
   }
 
   /** Clouds that did not come (a weak signal, the app put away half way) are asked for again: soon, then less often, and when the app or the signal is back. */
@@ -346,8 +367,25 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
 
   let sliceKey = '';
   let sliceGround: { place: string; heights: number[] | null } = { place: '', heights: null };
-  /** The slice through the pin at the cursor's hour, in the direction picked: the air along the line, and the ground under it. */
-  async function loadSlice() {
+  /**
+   * The air the map reads for the same step, when it reaches along the whole line as finely as the model has it: the
+   * side view then needs no reading of its own, and changes together with the map.
+   */
+  function airOfMap(src: NonNullable<ReturnType<typeof source>>, line: Box): { key: string; air: () => Promise<AirBox> } | null {
+    const onMap = cursor ? source(opts.timeline(), opts.mapTime(cursor)) : null;
+    if (!onMap || onMap.run !== src.run || onMap.step.getTime() !== src.step.getTime()) return null;
+    const box = boxInView(), { gridKm } = MODELS[src.model], { ny } = cells(box, gridKm);
+    if (line[0] < box[0] || line[1] < box[1] || line[2] > box[2] || line[3] > box[3]) return null;
+    if (((box[3] - box[1]) * 111.32) / ny > gridKm * 1.25) return null;
+    const key = volumeKey(src, box);
+    return { key, air: () => load(src, box, key).then((h) => h.air) };
+  }
+
+  /**
+   * The slice through the pin at the cursor's hour, in the direction picked: the air along the line, and the ground
+   * under it. During a drag, only from air that is already here.
+   */
+  async function loadSlice(moving = false) {
     const p = opts.pin();
     const src = cursor && online() ? source(opts.pinTimeline(), opts.mapTime(cursor)) : null;
     if (!p || !src || !cloudVariables(src.run).length) return;
@@ -355,13 +393,17 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
     const place = `${p.lat.toFixed(4)},${p.lon.toFixed(4)},${side}`;
     const key = `${place}|${src.run.model}@${src.run.referenceTime.toISOString()}|${src.step.toISOString()}`;
     if (key === sliceKey) return;
-    sliceKey = key;
     const places = sidePlaces(p, side, HALF_KM, SLICE_CELLS);
     const box = boxAround(places);
+    const onMap = airOfMap(src, box);
+    if (moving && !(onMap && held.has(onMap.key))) return;
+    sliceKey = key;
+    const before = cloudState().slice;
+    if (before) setCloudState({ slice: { ...before, waiting: true } });
     // A line along a row or a column of the map needs one cell across; a slanting one needs the square round it.
     const nx = side === 'ns' ? 1 : SLICE_CELLS, ny = side === 'ew' ? 1 : SLICE_CELLS;
     try {
-      const air = await airOver(src.run, src.step, box, nx, ny, false);
+      const air = await (onMap?.air() ?? airOver(src.run, src.step, box, nx, ny, false));
       if (key !== sliceKey) return;
       const same = sliceGround.place === place ? sliceGround.heights : null;
       setCloudState({ slice: { side, time: src.step, halfKm: HALF_KM, columns: columnsAlong(air, places), ground: same } });
@@ -408,8 +450,8 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
       map.setPaintProperty(LABELS, 'text-color', colorToken('ink', t));
       map.setPaintProperty(LABELS, 'text-halo-color', colorToken('map-ground', t));
     },
-    /** Called with every fill update: whether clouds are drawn, whether their layer is the one shown, and the time. */
-    update(isDrawn: boolean, isActive: boolean, t: Date | null, moving = false) {
+    /** Called with every fill update: whether clouds are drawn, whether their layer is the one shown, and the time. Settles once that time is drawn. */
+    async update(isDrawn: boolean, isActive: boolean, t: Date | null, moving = false): Promise<void> {
       drawn = isDrawn;
       active = isActive;
       cursor = t;
@@ -418,9 +460,11 @@ export function setupClouds(map: MapLibreMap, opts: CloudOptions) {
       syncPin();
       if (!drawn) { opts.waiting(null); if (shown) { ++seq; shown = null; layer.setVolume(null); names([]); document.body.dataset.clouds = ''; } return; }
       if (!active) names([]);
-      void showMap(moving);
-      if (active && !moving) { void loadPin(); void loadSlice(); }
+      const onMap = showMap(moving);
+      if (active && !moving) void loadPin();
+      await Promise.all([onMap, active ? loadSlice(moving) : undefined]);
     },
+    readAhead,
     /** Called with every readout: the time, and the pin's height once it is known. */
     setCursor(t: Date | null) { cursor = t; setCloudState({ cursor: t }); syncPin(); },
     /** Another direction for the side view: the old picture stays until the new one is here. */

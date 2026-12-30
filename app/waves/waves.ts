@@ -239,13 +239,21 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   }
 
   let loading = '', loadedAt = 0;
+  /** The step being read is drawn. */
+  let stepDrawn: Promise<void> = Promise.resolve();
   /** The step looked at first, then the steps after it, for as long as the map and the layer stay. */
-  async function load(t0: Date, again = false) {
+  async function load(t0: Date, again = false): Promise<void> {
     // The same view and step, on its way or done: nothing to ask.
     const want = [...boxOf(flat()), map.getZoom().toFixed(1), stepOf(t0), part(), online(), opts.windRuns(...middle(boxOf(flat()))).length > 0].join(' ');
-    if (!again && want === loading && performance.now() - loadedAt < PIN_AGAIN_MS) return;
+    if (!again && want === loading && performance.now() - loadedAt < PIN_AGAIN_MS) return stepDrawn;
     loading = want;
     loadedAt = performance.now();
+    const read = new Promise<void>((drawn, failed) => { readStep(t0, drawn).then(drawn, failed); });
+    stepDrawn = read.catch(() => undefined);
+    return read;
+  }
+  /** Reads a step and draws it (`drawn`), then reads the steps after it. */
+  async function readStep(t0: Date, drawn: () => void) {
     const mine = ++seq, t = stepOf(t0), here = () => mine === seq && active;
     delete document.body.dataset.wavesAhead;
     if (!online()) { draw(); return; }
@@ -264,6 +272,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     // Close in, the wind draws the white caps.
     if (close.share() > 0) { await src.windGrid(opts.windRuns(...middle(box)), box, map.getZoom(), t); if (!here()) return; stand(); }
     document.body.dataset.wavesReady = String(t);
+    drawn();
     const last = steps().at(-1)!.getTime(), ahead = Array.from({ length: READ_AHEAD }, (_, k) => t + (k + 1) * STEP).filter((h) => h <= last), runs = opts.windRuns(...middle(box)), zoom = map.getZoom();
     await fewAtATime(ahead, 2, async (h) => { await read1(h); if (openings && here()) await src.windGrid(runs, box, zoom, h); });
     if (here()) document.body.dataset.wavesAhead = 'ready';
@@ -290,13 +299,14 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   });
   map.on('moveend', () => { if (active) { draw(); shapeSoon(); } });
 
-  /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
-  function update(isActive: boolean, t: Date | null, moving = false) {
+  let settled = () => {};
+  /** Called with every fill update: the layer is on screen (or not), at this cursor time. Settles once that time is drawn. */
+  async function update(isActive: boolean, t: Date | null, moving = false): Promise<void> {
     const was = active;
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
+      if (was) { clearTimeout(timer); settled(); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
       return;
     }
     setWaveState({ cursor: t, shown: part() });
@@ -305,12 +315,16 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     draw();
     if (moving) return;
     clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      if (!active) return;
-      load(t).catch((err) => console.warn('waves on the map unavailable', err));
-      // Newer runs, or what did not come the last time.
-      if (Date.now() - pinAt > PIN_AGAIN_MS) loadPinSafely();
-    }, SETTLE_MS);
+    settled();
+    await new Promise<void>((done) => {
+      settled = done;
+      timer = window.setTimeout(() => {
+        if (!active) { done(); return; }
+        load(t).catch((err) => console.warn('waves on the map unavailable', err)).finally(done);
+        // Newer runs, or what did not come the last time.
+        if (Date.now() - pinAt > PIN_AGAIN_MS) loadPinSafely();
+      }, SETTLE_MS);
+    });
   }
 
   // The signal came back, or went.

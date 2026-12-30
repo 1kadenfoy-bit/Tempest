@@ -207,12 +207,13 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
   }
 
   /** The hour looked at first, then the hours after it, for as long as the map and the layer stay. */
-  async function load(t0: Date) {
+  /** Reads the time's own numbers, draws them (`drawn`), then reads the hours after it. */
+  async function load(t0: Date, drawn = () => {}) {
     delete document.body.dataset.tideAhead;
     const mine = ++seq, t = new Date(Math.round(t0.getTime() / H) * H), here = () => mine === seq && active;
     if (!online()) { draw(); return; }
     if (shown() === 'height' && showsRivers(flat())) void rivers().then(() => { if (here()) draw(); });
-    if (shown() === 'flow') { await loadFlow(t, here); return; }
+    if (shown() === 'flow') { await loadFlow(t, here, drawn); return; }
     const run = await sea.levelRun();
     if (!run || !here()) { if (here()) { draw(); opts.onData(); } return; }
     opts.onSteps();
@@ -221,6 +222,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     await read(t);
     if (!here()) return;
     draw();
+    drawn();
     opts.onData();
     // What a zoomed map stands on until its own numbers come.
     if (sea.covers(run, t)) await sea.worldAt(run, t);
@@ -230,11 +232,12 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     if (here()) document.body.dataset.tideAhead = 'ready';
   }
 
-  async function loadFlow(t: Date, here: () => boolean) {
+  async function loadFlow(t: Date, here: () => boolean, drawn: () => void) {
     const reqs = requests(), view = flat(), read = async (h: Date) => { if (here()) await Promise.all(reqs.map((r) => currents.currentsAt(r.bbox, h))); };
     await read(t);
     if (!here()) return;
     draw();
+    drawn();
     opts.onData();
     await currents.readAround(reqs.length === 1 ? reqs[0]!.bbox : view, t);
     if (!here()) return;
@@ -275,12 +278,13 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
   }
 
   /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
-  function update(isActive: boolean, t: Date | null, moving = false) {
+  let settled = () => {};
+  async function update(isActive: boolean, t: Date | null, moving = false): Promise<void> {
     const was = active;
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); clearTimeout(shapeTimer); ++seq; fill.setFields([]); fill.setShapes(null); marks.clear(); opts.onFlow(null); }
+      if (was) { clearTimeout(timer); settled(); clearTimeout(shapeTimer); ++seq; fill.setFields([]); fill.setShapes(null); marks.clear(); opts.onFlow(null); }
       return;
     }
     setTideState({ cursor: t, shown: shown() });
@@ -295,12 +299,16 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     marks.values();
     if (moving) return;
     clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      if (!active) return;
-      load(t).catch(console.error);
-      // Newer runs and readings, or what did not come the last time.
-      if (Date.now() - pinAt > PIN_AGAIN_MS) void loadPin();
-    }, SETTLE_MS);
+    settled();
+    await new Promise<void>((done) => {
+      settled = done;
+      timer = window.setTimeout(() => {
+        if (!active) { done(); return; }
+        load(t, done).catch(console.error).finally(done);
+        // Newer runs and readings, or what did not come the last time.
+        if (Date.now() - pinAt > PIN_AGAIN_MS) void loadPin();
+      }, SETTLE_MS);
+    });
   }
 
   // The signal came back, or went.

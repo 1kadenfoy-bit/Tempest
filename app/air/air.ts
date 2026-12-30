@@ -369,8 +369,8 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   }
 
   let hereWas = true;
-  /** Called with every fill update: the layer is on screen (or not), at this cursor time. */
-  function update(isActive: boolean, t: Date | null, moving = false) {
+  /** Called with every fill update: the layer is on screen (or not), at this cursor time. Settles once that time is drawn. */
+  async function update(isActive: boolean, t: Date | null, moving = false): Promise<void> {
     const was = active;
     active = isActive;
     cursor = t;
@@ -386,7 +386,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
     }
     void loadTimes();
     if (!moving) { void loadPin(); void loadAqhi(); }
-    if (t) void showFill(t, moving);
+    if (t) await showFill(t, moving);
   }
 
   return {
