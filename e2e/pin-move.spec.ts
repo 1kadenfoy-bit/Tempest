@@ -2,7 +2,7 @@
 // Moving the pin (Kaden, Dec 21, 2026: a tapped spot "will read the temp
 // sometimes immediately and then just starts loading and after sometime
 // displaying the same value").
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 type W = { tempestMap: { jumpTo(o: unknown): void; project(c: [number, number]): { x: number; y: number }; getCanvas(): HTMLCanvasElement }; said: string[] };
@@ -26,20 +26,22 @@ const tap = async (page: Page, at: [number, number]) => {
   await page.mouse.click(p.x, p.y);
 };
 
-test('a tap next door keeps a value on the pin; a tap farther off never shows the last place\u2019s', async ({ page, context }) => {
-  test.setTimeout(150_000);
-  // One place's forecast, as the point service answers: 10° north of 49.45, −10° south of it, the same at every height and hour.
-  let answered = 0;
-  await context.route((u) => u.hostname === 'api.open-meteo.com' && u.pathname === '/v1/forecast' && !u.searchParams.get('latitude')!.includes(','), async (route) => {
+/** Every place's forecast, as the point service answers: 10° north of 49.45, −10° south of it, the same at every height and hour, once `before` is done. */
+const pinForecasts = (page: Page, context: BrowserContext, before: (lat: number) => Promise<void>) =>
+  context.route((u) => u.hostname === 'api.open-meteo.com' && u.pathname === '/v1/forecast' && !u.searchParams.get('latitude')!.includes(','), async (route) => {
     const q = new URL(route.request().url()).searchParams;
     const lat = Number(q.get('latitude'));
     const day = Math.floor((await page.evaluate(() => Date.now())) / 86_400_000) * 86_400;
     const time = Array.from({ length: 24 * 12 }, (_, i) => day - 2 * 86_400 + i * 3600);
     const value = (v: string) => (v.startsWith('temperature') ? (lat > 49.45 ? 10 : -10) : v.startsWith('geopotential') ? 44_330 * (1 - (Number(/_(\d+)hPa/.exec(v)![1]) / 1013.25) ** 0.1903) : v.startsWith('relative') ? 50 : 0);
-    await new Promise((r) => setTimeout(r, 700));
-    answered += 1;
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ latitude: lat, longitude: Number(q.get('longitude')), hourly: { time, ...Object.fromEntries(q.get('hourly')!.split(',').map((v) => [v, time.map(() => value(v))])) } }) });
+    await before(lat);
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ latitude: lat, longitude: Number(q.get('longitude')), hourly: { time, ...Object.fromEntries(q.get('hourly')!.split(',').map((v) => [v, time.map(() => value(v))])) } }) }).catch(() => undefined);
   });
+
+test('a tap next door keeps a value on the pin; a tap farther off never shows the last place\u2019s', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  let answered = 0;
+  await pinForecasts(page, context, async () => { await new Promise((r) => setTimeout(r, 700)); answered += 1; });
   await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'temperature' })));
   await page.goto('/?insets=47,34');
   await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 60_000 });
@@ -63,6 +65,21 @@ test('a tap next door keeps a value on the pin; a tap farther off never shows th
   await tap(page, [-123.0, 49.48]);
   await expect(value).toHaveText('10°', { timeout: 30_000 });
   expect(await said(page)).toEqual(['wheel', '10°']);
+});
+
+// Some connections to the point service never open (Dec 30, 2026); the pin waited 15 s for one, and a tap close by answered at once.
+test('a pin whose request gets no answer asks again and shows its forecast within seconds', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  let north = 0;
+  // North of 49.45 the first request is never answered.
+  await pinForecasts(page, context, async (lat) => { if (lat > 49.45 && ++north === 1) await new Promise((r) => setTimeout(r, 40_000)); });
+  await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'temperature' })));
+  await page.goto('/?insets=47,34');
+  await page.waitForFunction(() => document.body.dataset.idle === 'true', undefined, { timeout: 60_000 });
+  await page.evaluate(() => (window as unknown as W).tempestMap.jumpTo({ center: [-123.0, 49.46], zoom: 11 }));
+  await tap(page, [-123.0, 49.48]);
+  await expect.poll(() => north, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect(page.locator('.readout-text strong')).toHaveText('10°', { timeout: 10_000 });
 });
 
 // Finding the phone can take seconds; a place tapped meanwhile was moved to the phone's place when the answer came.
