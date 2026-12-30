@@ -143,7 +143,7 @@ for (const [name, query, view] of [
 
 test('Clouds in 3D: See-through clears a round space round the camera, and the clouds behind it stand', async ({ page }) => {
   // Kaden, Dec 24, 2026: "Maybe there is like a clear cylinder that's around the camera that cuts the clouds. That way you can see the clouds heights".
-  // Kaden, Dec 27, 2026: it "pushes the clouds to far away", so the space ends about halfway to the middle of the map, where it went past it before.
+  // Kaden, Dec 27, 2026: it "pushes the clouds to far away", so the space ends a little past the nearest ground on screen, where it went past the middle of the map before.
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await open(page, '&3d');
@@ -151,7 +151,7 @@ test('Clouds in 3D: See-through clears a round space round the camera, and the c
   await page.waitForFunction(() => { const m = (window as unknown as MapWindow).tempestMap; return m.loaded() && m.areTilesLoaded(); }, undefined, { timeout: 90_000 });
   await expect(page.locator('body')).toHaveAttribute('data-clouds', /none|error/, { timeout: 60_000 });
   // Near the camera, and beyond the clear space.
-  const near = { x: 90, y: 470, width: 150, height: 40 }, far = { x: 90, y: 240, width: 200, height: 40 };
+  const near = { x: 245, y: 440, width: 65, height: 60 }, far = { x: 90, y: 240, width: 200, height: 40 };
   const clear = [await light(page, near), await light(page, far)] as const;
   await cover(page, true);
   await expect.poll(() => light(page, near), { timeout: 30_000 }).toBeGreaterThan(clear[0] + 40);

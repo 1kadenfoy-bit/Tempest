@@ -21,7 +21,7 @@
 //
 // See-through (Kaden, Dec 24 2026: "a clear cylinder that's around the camera
 // that cuts the clouds"): in a leaning view a round space round the camera holds
-// no cloud. It ends about halfway to the middle of the map (Kaden, Dec 27 2026: it
+// no cloud. It ends a little past the nearest ground on screen (Kaden, Dec 27 2026: it
 // pushed the clouds too far away). The clouds behind it are cut upright, so their base, top and thickness show against the mountains. Looking
 // down there is no height to see, and the clouds are a faint veil with their
 // edges drawn instead.
@@ -41,10 +41,10 @@ export interface CloudGround { /** Web Mercator box: west, north, east, south. *
 /** A camera this much above the clouds' box looks down on them; clouds then stand at their height from any lean. */
 const WELL_ABOVE = TOP * 1.2;
 /**
- * See-through: the clear space reaches this far from the camera (km), or this share of the way to the middle of the map
- * where that is further: from high up the nearest ground on screen is already kilometres off, and 2.5 km would clear nothing.
+ * See-through: the clear space reaches this far from the camera (km), or this many times as far as the nearest ground on
+ * screen where that is further: from high up that ground is already kilometres off, and 2.5 km would clear nothing.
  */
-const CLEAR_KM = 2.5, CLEAR_SHARE = 0.55;
+const CLEAR_KM = 2.5, CLEAR_NEAREST = 1.25;
 /** Solid clouds keep off the camera by this share of the way to the middle, so being inside one is not a white screen. */
 const KEEP_OFF = 0.4;
 /** Below this zoom the look goes straight down: a cloud's height is under a pixel. */
@@ -386,18 +386,20 @@ export function raysFrom(m: ArrayLike<number>): { cam: [number, number, number];
 const cutsClouds = (map: MapLibreMap): boolean => Boolean(map.getTerrain()) && map.getZoom() >= FAR_ZOOM && map.getPitch() >= LEANING;
 const standsUp = (map: MapLibreMap, cameraM: number): boolean => cutsClouds(map) || (Boolean(map.getTerrain()) && map.getZoom() >= FAR_ZOOM && cameraM > WELL_ABOVE);
 
-/** How far the camera stands back from the middle of the map, along the ground, and how high over it (km). */
-function standsBack(map: MapLibreMap): { back: number; up: number } {
+/** How far the camera stands back from the middle of the map, along the ground, how high over it, and how far off the ground just above the card is (km). */
+function standsBack(map: MapLibreMap): { back: number; up: number; nearest: number } {
   const c = cameraOf(map), lean = (c.pitch * Math.PI) / 180;
-  const km = ((c.height / 2 / Math.tan((c.fieldOfView * Math.PI) / 360)) * metresPerUnitAt(c.lat)) / (512 * 2 ** c.zoom) / 1000;
-  return { back: km * Math.sin(lean), up: km * Math.cos(lean) };
+  const focal = c.height / 2 / Math.tan((c.fieldOfView * Math.PI) / 360);
+  const km = (focal * metresPerUnitAt(c.lat)) / (512 * 2 ** c.zoom) / 1000;
+  const up = km * Math.cos(lean), below = c.height - (map.getPadding().bottom ?? 0) - c.middle.y;
+  return { back: km * Math.sin(lean), up, nearest: Math.max(0, up * Math.tan(lean - Math.atan(below / focal))) };
 }
 
-/** The clear space round the camera (km): some way towards the middle of the map when see-through, else just enough not to stand in a cloud. */
+/** The clear space round the camera (km): a little past the nearest ground on screen when see-through, else just enough not to stand in a cloud. */
 function clearKm(map: MapLibreMap, solid: boolean): number {
   if (!cutsClouds(map)) return 0;
-  const { back, up } = standsBack(map);
-  return solid ? (up * 1000 > TOP ? 0 : back * KEEP_OFF) : Math.max(CLEAR_KM, back * CLEAR_SHARE);
+  const { back, up, nearest } = standsBack(map);
+  return solid ? (up * 1000 > TOP ? 0 : back * KEEP_OFF) : Math.max(CLEAR_KM, nearest * CLEAR_NEAREST);
 }
 
 /** Whether cloud is drawn over a place now, as far as the clear space goes: always, but inside it. */

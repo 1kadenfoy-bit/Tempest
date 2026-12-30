@@ -276,5 +276,5 @@ export const clouds: LayerSlots = {
   inView: () => inView(),
   footer: () => footer(),
   settings: SETTINGS,
-  settingsNote: 'The clouds are worked out from the forecast’s humidity at 19 heights: where the air is close to saturated, there is cloud. The round button beside the map does the same as the switch: in the leaning 3D view it clears a round space around you, at least 2.5 km and about halfway to the middle of the map from higher up, and cuts the clouds behind it upright, so the ground can be read and the clouds’ heights show. Looking straight down it turns them into a faint veil with their edges drawn. The clouds need a connection.',
+  settingsNote: 'The clouds are worked out from the forecast’s humidity at 19 heights: where the air is close to saturated, there is cloud. The round button beside the map does the same as the switch: in the leaning 3D view it clears a round space around you, at least 2.5 km and from higher up a little past the nearest ground on screen, and cuts the clouds behind it upright, so the ground can be read and the clouds’ heights show. Looking straight down it turns them into a faint veil with their edges drawn. The clouds need a connection.',
 };
