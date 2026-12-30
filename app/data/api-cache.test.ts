@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { apiWeight, waitFor } from './api-cache';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiWeight, firstAnswer, waitFor } from './api-cache';
 
 describe('the API’s free limits', () => {
   it('weighs a request as Open-Meteo counts it', () => {
@@ -33,5 +33,60 @@ describe('the API’s free limits', () => {
     expect(waitFor(56, log, now)).toBe(4 * 3_600_000 + 30_000);
     expect(waitFor(8, log, now, true)).toBe(0);
     expect(waitFor(56, log, midnight + 86_400_000 + 30_000)).toBe(0);
+  });
+});
+
+describe('the pin’s request, asked again when no answer begins', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  /** A service whose first `hung` requests never answer; the others do after 300 ms. */
+  const service = (hung: number) => {
+    const sent: RequestInit[] = [];
+    const send = (init: RequestInit) => new Promise<Response>((res, rej) => {
+      sent.push(init);
+      init.signal!.addEventListener('abort', () => rej(init.signal!.reason as Error));
+      if (sent.length > hung) setTimeout(() => res(new Response('ok')), 300);
+    });
+    return { sent, send };
+  };
+  const yes = () => Promise.resolve(true);
+
+  it('sends one request when the answer comes', async () => {
+    const { sent, send } = service(0);
+    const got = firstAnswer(send, yes);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await (await got).text()).toBe('ok');
+    expect(sent).toHaveLength(1);
+  });
+  it('answers within 3 s when the first connection hangs, and drops the hung one', async () => {
+    const { sent, send } = service(1);
+    let at = 0;
+    const t0 = Date.now();
+    const got = firstAnswer(send, yes).then((r) => { at = Date.now() - t0; return r; });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect((await got).ok).toBe(true);
+    expect(at).toBe(2_800);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!.signal!.aborted).toBe(true);
+  });
+  it('sends no more than three, and fails when none answers', async () => {
+    const { sent, send } = service(99);
+    const got = expect(firstAnswer(send, yes)).rejects.toThrow('No answer in time');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await got;
+    expect(sent).toHaveLength(3);
+  });
+  it('sends nothing more without room under the free limits', async () => {
+    const { sent, send } = service(1);
+    const got = expect(firstAnswer(send, () => Promise.resolve(false))).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await got;
+    expect(sent).toHaveLength(1);
+  });
+  it('passes a dropped connection on at once', async () => {
+    const send = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    await expect(firstAnswer(send, yes)).rejects.toThrow('Failed to fetch');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });

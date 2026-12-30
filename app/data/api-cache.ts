@@ -114,6 +114,52 @@ async function spend(weight: number, maxWaitMs = 90_000, forPin = false) {
   try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch { /* storage unavailable */ }
 }
 
+/** How long the pin's request may go without an answer before it is sent again beside the first, and how many go in all. */
+const ASK_AGAIN_MS = 2_500;
+const ASKS = 3;
+
+/**
+ * The pin's request, sent again on a new try when no answer has begun after
+ * ASK_AGAIN_MS; the first answer wins and the others are dropped. Some
+ * connections to the point service never open (Dec 30, 2026: 7 of 24 from the
+ * build machine hung for 14 s, the rest answered in under half a second), and
+ * the pin then waited 15 s, while moving it a little, a new request, answered
+ * at once. `room`: counts one more request against the free limits, or says
+ * there is no room for it. Each try is given up after 15 s.
+ */
+export function firstAnswer(send: (init: RequestInit) => Promise<Response>, room: () => Promise<boolean>): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const tries: AbortController[] = [];
+    let waiting = 0, answered = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      const stop = new AbortController();
+      const limit = setTimeout(() => stop.abort(new DOMException('No answer in time', 'TimeoutError')), 15_000);
+      // Past the browser's own cache after the first: it holds a second request for the same address until the first ends.
+      const init: RequestInit = tries.length ? { signal: stop.signal, cache: 'no-store' } : { signal: stop.signal };
+      tries.push(stop);
+      waiting += 1;
+      send(init).then((res) => {
+        if (answered) return;
+        answered = true;
+        clearTimeout(timer);
+        for (const t of tries) if (t !== stop) t.abort();
+        resolve(res);
+      }, (err: unknown) => {
+        clearTimeout(limit);
+        waiting -= 1;
+        // A failure is the caller's to try again, unless another try is still out.
+        if (answered || waiting) return;
+        answered = true;
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      });
+      if (tries.length < ASKS) timer = setTimeout(() => void again(), ASK_AGAIN_MS);
+    };
+    const again = async () => { if (await room() && !answered) ask(); };
+    ask();
+  });
+}
+
 /** A fetch for one model run that answers from the phone when it can. */
 /**
  * `maxWaitMs`: how long a request may wait for room under the limits before
@@ -132,7 +178,9 @@ export function cachedFetch(run: Date, maxWaitMs = 90_000, forPin = false): type
     await spend(apiWeight(url), maxWaitMs, forPin);
     // The time limit starts when the request goes, not while it waits for room
     // under the limits (a wait could otherwise use it all up).
-    const res = await fetch(input, init?.signal ? { ...init, signal: AbortSignal.timeout(15_000) } : init);
+    const res = forPin
+      ? await firstAnswer((more) => fetch(input, { ...init, ...more }), () => spend(apiWeight(url), 0, true).then(() => true, () => false))
+      : await fetch(input, init?.signal ? { ...init, signal: AbortSignal.timeout(15_000) } : init);
     if (res.ok && cache) {
       void cache.put(key, res.clone()).then(() => prune(cache!, url, runKey)).catch(() => undefined);
     }
