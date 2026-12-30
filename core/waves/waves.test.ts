@@ -83,6 +83,15 @@ describe('the picture of a view', () => {
     expect(p.h[55]).toBeGreaterThan(0.1); expect(p.h[55]).toBeLessThan(3);
     expect(p.e[55]).toBeGreaterThan(0.8);
   });
+  // Kaden, Dec 27 2026: "panning and zooming causes them to loose that color and go the base blue again".
+  it('keeps the last picture’s waves on lakes while the next box’s are worked out', () => {
+    const sea = carryIn(grid((i) => (i < 2 ? 6 : NaN)), 0), lake = { ...grid(() => 0.4), cover: new Float32Array(100).fill(1) };
+    const p = compose([-129.8, 48.2, -128.8, 49.2], 10, 10, [sea], null, lake);
+    expect(p.h[25]).toBeCloseTo(0.4);
+    expect(p.cover[99], 'nothing made up beyond what was known').toBe(0);
+    expect(compose([-130, 48, -129, 49], 10, 10, [sea], null, lake).h[50], 'the forecast’s own sea wins').toBeCloseTo(6);
+    expect(compose([-130, 48, -129, 49], 10, 10, [sea], null).cover[55]).toBe(0);
+  });
 });
 
 describe('what is drawn', () => {

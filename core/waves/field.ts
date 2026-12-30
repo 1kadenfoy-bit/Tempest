@@ -113,12 +113,19 @@ export function* measure(l: Lakes, bbox: readonly [number, number, number, numbe
 /** Waves of a view, with how much of each square is known (0 to 1). */
 export interface WavePicture extends WaveGrid { cover: Float32Array }
 
+/** The square of a picture a place falls in, whichever turn round the world it is given on, or −1. */
+export function squareAt({ bbox: [w, s, e, n], nx, ny }: WavePicture, lon: number, lat: number): number {
+  const i = Math.floor(((lon - 360 * Math.floor((lon - w) / 360) - w) / (e - w)) * nx), j = Math.floor(((lat - s) / (n - s)) * ny);
+  return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i;
+}
+
 /**
  * One picture of a box from the models that reach it, best first, and the
  * wind's waves where none does. `winds`: the wind at a place, now and each
- * hour before.
+ * hour before. `before`: the last picture of the same hour, for the water the
+ * wind's waves are not worked out for yet in this box.
  */
-export function compose(bbox: readonly [number, number, number, number], nx: number, ny: number, models: readonly Filled[], lakes: { openings: Openings; winds: (lon: number, lat: number) => (Wind | null)[] } | null): WavePicture {
+export function compose(bbox: readonly [number, number, number, number], nx: number, ny: number, models: readonly Filled[], lakes: { openings: Openings; winds: (lon: number, lat: number) => (Wind | null)[] } | null, before: WavePicture | null = null): WavePicture {
   const size = nx * ny, h = new Float32Array(size).fill(NaN), t = new Float32Array(size), e = new Float32Array(size), n = new Float32Array(size), cover = new Float32Array(size);
   const got: Sample = { h: 0, t: 0, e: 0, n: 0, km: 0 };
   for (let j = 0; j < ny; j++) {
@@ -132,6 +139,10 @@ export function compose(bbox: readonly [number, number, number, number], nx: num
       }
       const place = lakes?.openings.at[k] ?? -1, sea = share < 1 && place >= 0 ? madeByWind(lakes!.winds(lon, lat), lakes!.openings.open.subarray(place * WAYS, (place + 1) * WAYS)) : null;
       // A coast the model just misses keeps its waves until the wind's are known.
+      if (!sea && share < 1 && before) {
+        const q = squareAt(before, lon, lat);
+        if (q >= 0 && before.cover[q]) { h[k] = before.h[q]!; t[k] = before.t[q]!; e[k] = before.e[q]!; n[k] = before.n[q]!; cover[k] = 1; continue; }
+      }
       if (!sea && !share) continue;
       if (!sea) { h[k] = got.h; t[k] = got.t; e[k] = got.e; n[k] = got.n; cover[k] = 1; continue; }
       const a = (sea.from + 180) * RAD;

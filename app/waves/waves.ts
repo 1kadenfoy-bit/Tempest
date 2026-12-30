@@ -8,7 +8,7 @@ import type { BBox } from '../../core/geo/grid-request';
 import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
 import { ageText, runAgeHours } from '../../core/time/run-age';
 import { crestsOver } from '../../core/waves/crests';
-import { compose, greatLakes, measure, modelShare, read, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
+import { compose, greatLakes, measure, modelShare, read, squareAt, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
 import { HOURS_BACK } from '../../core/waves/growth';
 import { swellHeight } from '../../core/waves/sea';
 import { setWaveState, waveState } from '../../core/waves/state';
@@ -136,7 +136,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
    */
   const back = (t: number) => Array.from({ length: Math.round((HOURS_BACK - 1) / 3) + 1 }, (_, k) => t - k * STEP);
 
-  let picture: { key: string; got: WavePicture } | null = null, shapes: readonly (ShapeField | null)[] = [], drawnAt = 0;
+  let picture: { key: string; hour: string; got: WavePicture } | null = null, shapes: readonly (ShapeField | null)[] = [], drawnAt = 0;
   /** What is held for the view now, put together and drawn; the last picture stands while nothing is. */
   function draw() {
     if (!active || !cursor) return;
@@ -150,7 +150,9 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (!models.length && !windy) { if (!picture) { fill.setFields([]); document.body.dataset.wavesMap = 'none'; } stand(); return; }
     const key = `${box.join(',')}|${t}|${part()}|${asked.map((a, i) => (src.heldGrid(a) ? i : '-')).join('')}|${world ? 'w' : ''}|${open?.key}|${grids.filter(Boolean).length}`;
     if (picture?.key !== key) {
-      picture = { key, got: compose(box, nx, ny, models, windy) };
+      // A new box: the wind's waves on lakes and inlets take a moment to work out, and the last picture's stand in until then.
+      const hour = `${t}|${part()}`;
+      picture = { key, hour, got: compose(box, nx, ny, models, windy, picture?.hour === hour ? picture.got : null) };
       fill.setFields([wavesDrawField(picture.got, box.join(','))]);
     }
     document.body.dataset.wavesMap = missing ? 'coarse' : 'forecast';
@@ -162,10 +164,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   function wavesAt(lon: number, lat: number): Sample | null {
     const p = picture?.got;
     if (!p) return null;
-    const [w, s, e, n] = p.bbox, x = lon - 360 * Math.floor((lon - w) / 360), i = Math.floor(((x - w) / (e - w)) * p.nx), j = Math.floor(((lat - s) / (n - s)) * p.ny);
-    if (i < 0 || j < 0 || i >= p.nx || j >= p.ny) return null;
-    const k = j * p.nx + i;
-    if (!p.cover[k] || !Number.isFinite(p.h[k]!)) return null;
+    const k = squareAt(p, lon, lat);
+    if (k < 0 || !p.cover[k] || !Number.isFinite(p.h[k]!)) return null;
     got.h = p.h[k]!; got.t = p.t[k]!; got.e = p.e[k]!; got.n = p.n[k]!;
     return got;
   }
