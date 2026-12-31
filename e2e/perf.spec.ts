@@ -97,6 +97,20 @@ test('untouched, the app does no work; hidden, nothing at all', async ({ page })
   // Wind animates its streaks while shown; once the app is hidden, everything stops.
   await pickLayer(page, 'Wind');
   await settled(page);
+  // Under the card pulled up, and under a window, they stand still; then they go on (battery, Dec 31 2026).
+  const streaks = () => page.evaluate(() => (window as unknown as { tempestWind: { frames: number } }).tempestWind.frames);
+  const goesOn = async () => { const from = await streaks(); await expect.poll(streaks, { timeout: 30_000 }).toBeGreaterThan(from); };
+  for (const [what, open, close] of [['the card', '#sheet-handle', '#sheet-handle'], ['a window', '#layer-button', '.panel-close']] as const) {
+    await goesOn();
+    await page.click(open);
+    await page.waitForTimeout(2500);
+    const under = await quiet(page, 3000);
+    console.log(`Wind under ${what} for 3 s: ${under.renders} map redraws`);
+    expect(under.renders, `the map redraws under ${what}; asked by: ${under.causes.join(' | ')}`).toBe(0);
+    await page.click(close);
+    await goesOn();
+  }
+
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });

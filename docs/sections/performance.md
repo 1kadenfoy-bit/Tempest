@@ -158,6 +158,20 @@ what came before it. It ends by itself after 45 minutes on screen.
 - Recording itself costs a little: the stopwatch and a callback every frame.
   Compare recordings with recordings, and the speed test with the speed test.
 
+## Left alone (Dec 31)
+
+`node tools/perf/rest.mjs` leaves each layer alone in 3D and counts the map's
+draws, what asked for them, and the page's and graphics process's busy time.
+On GitHub's Mac, with a real graphics chip: "Mac speed" with `rest` set to the layers.
+On Dec 31 every layer drew nothing at rest except Wind, Tides and Waves. Tides
+also styled the whole map again three times or more a second (its time line and
+its drawing called each other in a circle; fixed, `e2e/tide.spec.ts`). The
+Mac's test browser drew at most 27 pictures a second, so it cannot show what a
+120 Hz phone saves by the wind's 30.
+Kaden's first recording fits: 499 draws in 63 untouched seconds is an average
+of still layers and of Wind and Waves. How the animations are kept calm:
+`docs/sections/effects.md`, "Battery".
+
 ## Its files
 
 The exact list is `performance` in `docs/sections/sections.json`.
