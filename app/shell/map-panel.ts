@@ -73,7 +73,7 @@ function tile(label: string, on: boolean, onChange: (on: boolean) => void, soon 
 function seasonPicker(): HTMLElement {
   const box = document.createElement('div');
   box.className = 'segmented';
-  const buttons = ([[null, 'Today'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']] as const).map(([season, label]) => {
+  const buttons = ([[null, 'Today'], ['spring', 'Spring'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']] as const).map(([season, label]) => {
     const b = document.createElement('button');
     b.textContent = label;
     b.dataset.season = season ?? 'today';

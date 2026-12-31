@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TREE_BYTES } from '../trees/trees';
 import { COVER, KINDS, plantsIn, smallOf, stepOf, treesOf, type Kind, type PlantsAsk } from './plants';
-import { ARCTIC, COAST, DRY, LEAFY, MOUNTAINS, NORTH, PRAIRIE, REGIONS, lookOf, lookOn, readRegions, regionAt, regionShares } from './regions';
+import { ARCTIC, COAST, DRY, LEAFY, MOUNTAINS, NORTH, PRAIRIE, REGIONS, lookOf, lookOn, readRegions, regionAt, regionShares, springSnowLine } from './regions';
 
 const b = readFileSync('public/landscape/regions.bin');
 const grid = readRegions(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
@@ -43,7 +43,22 @@ describe('the season', () => {
     expect(lookOn(LEAFY, new Date(2027, 2, 1)).season).toBe('winter');
     expect(lookOn(ARCTIC, new Date(2026, 8, 10)).season).toBe('fall');
     expect(lookOn(COAST, new Date(2026, 8, 10)).season).toBe('summer');
+    expect(lookOn(LEAFY, new Date(2026, 4, 12)).season).toBe('spring');
+    expect(lookOn(COAST, new Date(2026, 4, 1)).season).toBe('spring');
+    expect(lookOn(ARCTIC, new Date(2026, 4, 12)).season).toBe('winter');
+    // Just out, then closer to summer's green week by week.
+    expect(lookOn(LEAFY, new Date(2026, 4, 12)).turn).toBeGreaterThan(lookOn(LEAFY, new Date(2026, 5, 5)).turn);
+    expect(lookOf('spring')).toEqual({ season: 'spring', turn: 1 });
     expect(lookOf('fall')).toEqual({ season: 'fall', turn: 1 });
+  });
+});
+
+describe('a picked spring’s snow', () => {
+  it('lies on the high ground of the west alone', () => {
+    // The Black Tusk stands in it, Whistler village does not; Algonquin has none.
+    expect(springSnowLine(49.97, -123.04)).toBeLessThan(2000);
+    expect(springSnowLine(50.12, -122.95)).toBeGreaterThan(900);
+    expect(springSnowLine(45.5, -78.5)).toBeNull();
   });
 });
 
@@ -87,6 +102,9 @@ describe('what stands on the ground', () => {
     const farm = (season: PlantsAsk['season']) => counts(ask(PRAIRIE, COVER.crops, { small: true, metres: 1600, season }));
     expect(farm('fall').bale).toBeGreaterThan(20);
     expect(farm('summer').wheat).toBeGreaterThan(1000);
+    expect(farm('spring').bale ?? farm('spring').canola ?? farm('spring').wheat).toBeUndefined();
+    expect(farm('spring').grass).toBeGreaterThan(500);
+    expect(counts(ask(DRY, COVER.grass, { small: true, season: 'spring' })).flower).toBeGreaterThan(500);
     expect(farm('winter').canola).toBeUndefined();
     expect(counts(ask(MOUNTAINS, COVER.grass, { small: true, heights: new Float32Array(4).fill(2300), season: 'winter' })).flower).toBeUndefined();
   });
@@ -103,7 +121,7 @@ describe('what stands on the ground', () => {
 
   it('never lists more than there is room for, nor anything too tall to store', () => {
     for (let r = 1; r < REGIONS; r++) for (const c of Object.values(COVER)) for (let band = 0; band < 4; band++) {
-      const trees = [treesOf(r, c, band), treesOf(r, c, band, true)], small = (['summer', 'fall', 'winter'] as const).flatMap((s) => [0, 1, 2].map((crop) => smallOf(r, c, band, s, crop)));
+      const trees = [treesOf(r, c, band), treesOf(r, c, band, true)], small = (['spring', 'summer', 'fall', 'winter'] as const).flatMap((s) => [0, 1, 2].map((crop) => smallOf(r, c, band, s, crop)));
       for (const [lists, most] of [[trees, 340], [small, 1600]] as const) for (const list of lists) {
         expect(list.reduce((s, x) => s + x[1], 0)).toBeLessThanOrEqual(most);
         for (const [kind, , low, high] of list) { expect(low).toBeLessThanOrEqual(high); expect(high / stepOf(KINDS.indexOf(kind))).toBeLessThanOrEqual(255); }

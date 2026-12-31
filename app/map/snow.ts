@@ -33,6 +33,7 @@ import { L } from './layer-ids';
 import { maplibregl } from './maplibre';
 import { threeDHere } from './three-d';
 import { onSeason, pickedSeason } from './season';
+import { springSnowLine } from '../../core/landscape/regions';
 
 /** Snow in daylight, and as it looks on the dark map. */
 export const SNOW: Record<Theme, string> = { light: '244, 248, 251', dark: '206, 219, 230' };
@@ -67,6 +68,8 @@ const REACH = 2;
 
 const PROTOCOL = 'tempest-snow';
 const SOURCE = 'snow-heights';
+/** In place of a day: the snow of a spring picked by hand. */
+const SPRING = 'spring';
 /** The sharpest tiles made, and their side in pixels: finer than the line is known. */
 const MAX_ZOOM = 12, TILE_PX = 256;
 
@@ -210,16 +213,17 @@ const lonOf = (x: number) => x * 360 - 180;
 
 // ---- the tiles
 
-/** A terrain tile as heights above the snow line, as a picture the map reads like terrain. */
-async function tile(z: number, x: number, y: number, day: Date): Promise<ImageBitmap> {
+/** A terrain tile as heights above the snow line, as a picture the map reads like terrain; without a day, above a picked spring's. */
+async function tile(z: number, x: number, y: number, day: Date | null): Promise<ImageBitmap> {
   const n = 2 ** z, west = lonOf(x / n), east = lonOf((x + 1) / n), north = latOf(y / n), south = latOf((y + 1) / n);
   // Never waited for: the map counts as loading until its tiles are there, and a slow forecast would hold it up.
-  const far = z < NEAR_ZOOM ? wideOver(day) : wideKnown(day);
-  const grids = (z < NEAR_ZOOM ? squaresKept(west, south, east, north, day) : squaresIn(west, south, east, north, day)).flatMap((q) => q?.grid ?? []);
-  if (!far && (z < NEAR_ZOOM || grids.length < squareCount(west, south, east, north))) throw new Error('No snow line here yet');
+  const far = !day ? null : z < NEAR_ZOOM ? wideOver(day) : wideKnown(day);
+  const grids = !day ? [] : (z < NEAR_ZOOM ? squaresKept(west, south, east, north, day) : squaresIn(west, south, east, north, day)).flatMap((q) => q?.grid ?? []);
+  if (day && !far && (z < NEAR_ZOOM || grids.length < squareCount(west, south, east, north))) throw new Error('No snow line here yet');
   const ground = await tileHeights(z, x, y);
   if (!ground) throw new Error('No ground here');
   const lineAt = (lon: number, lat: number) => {
+    if (!day) return springSnowLine(lat, lon) ?? NaN;
     // On a piece's own edge the next square may not be among them.
     const g = grids.find((k) => k.west === corner(lon) && k.south === corner(lat)) ?? (far ? null : grids[0]);
     return g ? lineOn(g, lon, lat) : far && inWide(lon, lat) ? lineOn(far, lon, lat) : NaN;
@@ -242,10 +246,10 @@ async function tile(z: number, x: number, y: number, day: Date): Promise<ImageBi
   return createImageBitmap(new ImageData(out, TILE_PX, TILE_PX), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
-/** White above the line, clear below it: a colour for each height over it. A season picked by hand is white all over in winter, and bare in summer and fall. */
+/** White above the line, clear below it: a colour for each height over it. A season picked by hand is white all over in winter, and bare in summer and fall; in spring it lies above spring's own line. */
 export function snowRamp(theme: Theme, picked: Season | null = null): ExpressionSpecification {
   const white = (a: number) => `rgba(${SNOW[theme]}, ${a})`;
-  if (picked) { const all = white(picked === 'winter' ? FULL : 0); return ['interpolate', ['linear'], ['elevation'], -10000, all, 10000, all] as ExpressionSpecification; }
+  if (picked && picked !== 'spring') { const all = white(picked === 'winter' ? FULL : 0); return ['interpolate', ['linear'], ['elevation'], -10000, all, 10000, all] as ExpressionSpecification; }
   return ['interpolate', ['linear'], ['elevation'], -SNOW_EDGE_M, white(0), SNOW_EDGE_M, white(FULL)] as ExpressionSpecification;
 }
 
@@ -270,7 +274,8 @@ class GroundSnow {
 
   /** The line the map shows now in its middle (m), or null for no snow. */
   now(): number | null {
-    const picked = pickedSeason();
+    const picked = pickedSeason(), c = picked === 'spring' && this.map?.getCenter().wrap();
+    if (this.wanted && c) return springSnowLine(c.lat, c.lng);
     return !this.wanted || (picked && picked !== 'winter') ? null : picked ? -1000 : this.line;
   }
 
@@ -279,10 +284,10 @@ class GroundSnow {
     if (!threeDHere()) return;
     this.map = map;
     maplibregl.addProtocol(PROTOCOL, async (req) => {
-      const m = /\/\/(\d+)\/(\d+)\/(\d+)\/(\d+)/.exec(req.url);
+      const m = /\/\/(\d+|spring)\/(\d+)\/(\d+)\/(\d+)/.exec(req.url);
       if (!m) throw new Error(`not a snow tile: ${req.url}`);
       try {
-        return { data: await tile(Number(m[2]), Number(m[3]), Number(m[4]), new Date(Number(m[1]))) };
+        return { data: await tile(Number(m[2]), Number(m[3]), Number(m[4]), m[1] === SPRING ? null : new Date(Number(m[1]))) };
       } catch (err) {
         this.missed = true;
         if (this.patience < RETRY_MOST_MS) this.again ||= window.setTimeout(() => { this.again = 0; this.due = true; this.update(); }, this.patience);
@@ -293,12 +298,13 @@ class GroundSnow {
     const later = () => { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.update(), SETTLE_MS); };
     onWorked = later;
     map.on('moveend', () => { this.patience = RETRY_MS; later(); });
-    onSeason(() => this.draw());
+    onSeason(() => { this.draw(); if ((pickedSeason() === SPRING) !== (this.day === SPRING)) this.update(); });
     S.cursor.subscribe(() => { if (this.dayNow() !== this.day) later(); });
     later();
   }
 
-  private dayNow(): string { return dayKey(S.cursor.time ?? new Date()); }
+  /** The day whose snow the map shows, or a picked spring. */
+  private dayNow(): string { return pickedSeason() === SPRING ? SPRING : dayKey(S.cursor.time ?? new Date()); }
 
   /** Shows or hides the snow (the map's settings, app/map/map-settings.ts). */
   setShown(on: boolean): void {
@@ -313,7 +319,9 @@ class GroundSnow {
   private update(): void {
     const map = this.map;
     if (!map || !this.wanted || !navigator.onLine || savedOnlyActive()) return;
-    const day = this.dayNow(), at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
+    const day = this.dayNow();
+    if (day === SPRING) { if (day !== this.day || (this.missed && this.due)) this.point(map, day); this.draw(); return; }
+    const at = new Date(day), c = map.getCenter().wrap(), b = map.getBounds();
     const reach = (edge: number, middle: number) => Math.min(REACH, Math.max(0, Math.abs(edge - middle)));
     const near = map.getZoom() >= NEAR_ZOOM;
     // The middle of the view first, then the squares around it. The wide lines wait for it, ready for zooming out.
@@ -333,7 +341,7 @@ class GroundSnow {
     this.missed = this.due = false;
     this.drawnOf = worked;
     this.wideDrawnOf = wideWorked;
-    const tiles = [`${PROTOCOL}://${new Date(day).getTime()}/{z}/{x}/{y}?${++this.asked}`];
+    const tiles = [`${PROTOCOL}://${day === SPRING ? SPRING : new Date(day).getTime()}/{z}/{x}/{y}?${++this.asked}`];
     const source = map.getSource(SOURCE) as RasterDEMTileSource | undefined;
     if (source) { source.setTiles(tiles); return; }
     map.addSource(SOURCE, { type: 'raster-dem', tiles, encoding: 'terrarium', tileSize: 512, maxzoom: MAX_ZOOM });
@@ -347,8 +355,10 @@ class GroundSnow {
   draw(): void {
     const map = this.map;
     if (!map?.getLayer(L.snow)) return;
+    // Until the day's own pieces are asked for, a picked spring's are not shown as today's snow.
+    const stale = this.day === SPRING && !pickedSeason();
     map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(mapTheme(), pickedSeason()));
-    map.setLayoutProperty(L.snow, 'visibility', this.wanted ? 'visible' : 'none');
+    map.setLayoutProperty(L.snow, 'visibility', this.wanted && !stale ? 'visible' : 'none');
     document.body.dataset.snowLine = this.now() === null ? '' : String(this.now());
   }
 }

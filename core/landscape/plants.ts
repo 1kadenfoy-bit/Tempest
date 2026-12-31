@@ -89,28 +89,32 @@ export const wander = (lon: number, lat: number) => (patch(lon / 0.009, lat / 0.
 
 /** What is small: bushes, grass, flowers, ferns, rocks, bales. Seen only from close by. */
 export function smallOf(region: number, cover: number, band: number, season: Season, crop: number): readonly Some[] {
-  const summer = season === 'summer', winter = season === 'winter', grass = winter ? 0.35 : 1;
+  const summer = season === 'summer', winter = season === 'winter', spring = season === 'spring', grass = winter ? 0.35 : 1;
+  const inSpring = (many: number, low = 0.4, high = 0.7): Some[] => (spring ? [['flower', many, low, high]] : []);
   const alpine = hilly(region) && band >= HIGH;
-  const meadow: Some[] = [['grass', 630 * grass, 0.5, 1.03], ['rock', 26, 0.6, 2.2], ...(summer ? [['flower', 300, 0.5, 0.8] as Some] : [])];
-  const tundra = (shrubs: number, tufts: number, rocks: number): Some[] => [['shrub', shrubs, 0.4, 1], ['grass', tufts * 1.6 * grass, 0.4, 0.9], ['rock', rocks, 0.6, 2.6], ...(summer ? [['cotton', tufts * 0.35, 0.5, 0.8] as Some] : [])];
+  // Up here spring is still under the snow: the flowers come with summer.
+  const meadow: Some[] = [['grass', 630 * (spring ? 0.35 : grass), 0.5, 1.03], ['rock', 26, 0.6, 2.2], ...(summer ? [['flower', 300, 0.5, 0.8] as Some] : [])];
+  const tundra = (shrubs: number, tufts: number, rocks: number): Some[] => [['shrub', shrubs, 0.4, 1], ['grass', tufts * 1.6 * grass, 0.4, 0.9], ['rock', rocks, 0.6, 2.6], ...(summer ? [['cotton', tufts * 0.35, 0.5, 0.8] as Some] : []), ...inSpring(tufts * 0.45, 0.3, 0.5)];
   switch (cover) {
     case COVER.needle: case COVER.taiga: case COVER.mixed: case COVER.leaf:
       if (region === COAST && !alpine) return [['fern', 330, 0.8, 1.6], ['shrub', 40, 0.8, 1.8], ['rock', 5, 0.8, 1.8]];
-      if (region === DRY && band === LOW) return [['grass', 720 * grass, 0.6, 1.26], ['sage', 36, 0.6, 1.3], ['rock', 5, 0.6, 1.8]];
+      if (region === DRY && band === LOW) return [['grass', 720 * grass, 0.6, 1.26], ['sage', 36, 0.6, 1.3], ['rock', 5, 0.6, 1.8], ...inSpring(90)];
       if (region === NORTH) return [['shrub', 170, 0.5, 1.1], ['grass', 240 * grass, 0.5, 1.03]];
-      return [['grass', 225 * grass, 0.5, 1.03], ['shrub', 50, 0.6, 1.4], ['rock', 9, 0.6, 2]];
+      return [['grass', 225 * grass, 0.5, 1.03], ['shrub', 50, 0.6, 1.4], ['rock', 9, 0.6, 2], ...(region === LEAFY && cover !== COVER.needle ? inSpring(260) : [])];
     case COVER.shrub:
       if (alpine) return [...meadow, ['shrub', 60, 0.5, 1.2]];
-      return region === DRY ? [['sage', 210, 0.6, 1.4], ['grass', 690 * grass, 0.6, 1.26], ['rock', 8, 0.6, 2], ...(summer ? [['flower', 40, 0.5, 0.7] as Some] : [])] : [['shrub', 260, 0.8, 2.2], ['grass', 330 * grass, 0.6, 1.15]];
+      return region === DRY ? [['sage', 210, 0.6, 1.4], ['grass', 690 * grass, 0.6, 1.26], ['rock', 8, 0.6, 2], ...(summer ? [['flower', 40, 0.5, 0.7] as Some] : []), ...inSpring(170)] : [['shrub', 260, 0.8, 2.2], ['grass', 330 * grass, 0.6, 1.15]];
     case COVER.grass:
       if (alpine) return meadow;
-      return region === DRY ? [['grass', 960 * grass, 0.6, 1.26], ['sage', 60, 0.6, 1.3], ['rock', 5, 0.6, 1.8]] : [['grass', 1050 * grass, 0.7, 1.49], ['shrub', 10, 0.6, 1.2], ...(summer ? [['flower', 60, 0.5, 0.8] as Some] : [])];
+      return region === DRY ? [['grass', 960 * grass, 0.6, 1.26], ['sage', 60, 0.6, 1.3], ['rock', 5, 0.6, 1.8], ...inSpring(240)] : [['grass', 1050 * grass, 0.7, 1.49], ['shrub', 10, 0.6, 1.2], ...(summer ? [['flower', 60, 0.5, 0.8] as Some] : []), ...inSpring(130)];
     case COVER.wetland: return [['grass', 720 * grass, 0.7, 1.38], ['shrub', 90, 0.5, 1.2], ...(summer && (region === NORTH || region === ARCTIC) ? [['cotton', 140, 0.5, 0.8] as Some] : [])];
     case COVER.shrubTundra: return tundra(330, 200, 14);
     case COVER.grassTundra: return tundra(110, 420, 22);
     case COVER.bareTundra: return tundra(90, 260, 45);
     case COVER.bare: return [['rock', 70, 0.6, 2.6], ...(alpine && !winter ? [['grass', 45, 0.4, 0.8] as Some] : [])];
     case COVER.crops:
+      // The hay stands uncut; wheat has just come up, canola is only now being sown.
+      if (spring) return crop === HAY || region !== PRAIRIE ? [['grass', 800, 0.4, 0.8]] : [['grass', crop === WHEAT ? 700 : 90, 0.15, 0.3]];
       if (crop === HAY || region !== PRAIRIE) return winter || crop !== HAY ? [['grass', 390 * grass, 0.4, 0.92]] : [['grass', 630, 0.4, 1.03], ['bale', 3.5, 1.9, 2.4]];
       return summer ? [[crop === CANOLA ? 'canola' : 'wheat', 1500, 0.8, 1.1]] : [['bale', winter ? 0.8 : 4, 1.9, 2.4], ['wheat', 160 * grass, 0.2, 0.35]];
     default: return [];

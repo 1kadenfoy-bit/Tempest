@@ -6,7 +6,7 @@ import { groundPalette, kindLooks, SLOTS, woodsPalette } from './landscape-colou
 
 describe('the landscapes’ colours', () => {
   it('has a colour for every class in every landscape and season', () => {
-    for (const season of ['summer', 'fall', 'winter'] as const) for (const theme of ['light', 'dark'] as const) {
+    for (const season of ['spring', 'summer', 'fall', 'winter'] as const) for (const theme of ['light', 'dark'] as const) {
       const p = groundPalette(theme, () => lookOf(season));
       for (let r = 1; r < REGIONS; r++) for (const c of Object.values(COVER)) expect(p.slice((r * SLOTS + c) * 3, (r * SLOTS + c) * 3 + 3).some((v) => v > 0), `${season} ${r} ${c}`).toBe(true);
     }
@@ -21,6 +21,12 @@ describe('the landscapes’ colours', () => {
     expect(at('winter')[maple]!.bare).toBe(true);
     expect(at('winter')[fir]!.bare).toBe(false);
     expect(at('winter')[fir]!.leaves).toEqual(at('summer')[fir]!.leaves);
+  });
+
+  it('brings lighter, fresher green in spring, on leaves that are out', () => {
+    const at = (season: 'spring' | 'summer') => kindLooks('dark', LEAFY, lookOf(season))[KINDS.indexOf('birch')]!;
+    expect(at('spring').bare).toBe(false);
+    expect(at('spring').leaves[0][1]).toBeGreaterThan(at('summer').leaves[0][1]);
   });
 
   it('keeps the northern forest green from far off in winter, and leaves the open ground as it is', () => {
