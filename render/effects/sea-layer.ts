@@ -10,13 +10,12 @@ import { PARTS, type DrawnSea } from '../../core/waves/drawn';
 import type { ShoreField } from '../../core/waves/shore';
 import { isGlobe, metresPerUnitAt } from '../globe';
 import { linkProgram, type Uniforms } from '../webgl';
+import { FrameTimer, SLOW_MS, motionRests, motionSeconds } from './frame-timer';
 
 /** Points along a side of the sheet: closest together in the middle. */
 const SIDE = 260;
 /** How far the sheet reaches, in points of the screen at its middle. */
 export const REACH = 1100;
-/** Time between frames (ms). */
-const FRAME_MS = 30;
 /** The ground the waves are counted from is moved when the map is this far from it (m), to keep the numbers exact. */
 const FAR = 20_000;
 
@@ -202,8 +201,9 @@ export class SeaLayer implements CustomLayerInterface {
   private look: SeaLook = { colour: [0.2, 0.4, 0.8], wind: 0, light: [-0.45, 0.4, 0.8], night: [0, 0, 0], nightShare: 0 };
   private from: [number, number] | null = null;
   private show = 0;
-  private timer = 0;
   private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
+  /** Waves are slow, and the map is redrawn with them. */
+  private readonly timer = new FrameTimer(this.again);
   /** Frames drawn so far (for tests). */
   frames = 0;
 
@@ -246,7 +246,7 @@ export class SeaLayer implements CustomLayerInterface {
   }
 
   onRemove(): void {
-    clearTimeout(this.timer);
+    this.timer.stop();
     document.removeEventListener('visibilitychange', this.again);
     const g = this.gl;
     if (g) { g.deleteProgram(this.program); g.deleteVertexArray(this.vao); g.deleteTexture(this.texture); g.deleteTexture(this.bendTexture); for (const b of this.buffers) g.deleteBuffer(b); }
@@ -274,7 +274,7 @@ export class SeaLayer implements CustomLayerInterface {
     g.uniformMatrix4fv(l.u_matrix!, false, new Float32Array(own));
     g.uniform4fv(l.u_w!, sea.waves);
     g.uniform1fv(l.u_start!, starts);
-    g.uniform1f(l.u_time!, this.still ? 0 : (performance.now() / 1000) % 3600);
+    g.uniform1f(l.u_time!, this.still ? 0 : motionSeconds() % 3600);
     g.uniform1f(l.u_larger!, sea.larger);
     g.uniform1f(l.u_stretch!, sea.stretch);
     g.uniform1f(l.u_reach!, reach);
@@ -330,8 +330,7 @@ export class SeaLayer implements CustomLayerInterface {
     g.bindVertexArray(null);
     g.disable(g.POLYGON_OFFSET_FILL);
     if (this.still || document.hidden) return;
-    this.frames++;
-    clearTimeout(this.timer);
-    this.timer = window.setTimeout(this.again, FRAME_MS);
+    if (!motionRests()) this.frames++;
+    this.timer.next(SLOW_MS);
   }
 }

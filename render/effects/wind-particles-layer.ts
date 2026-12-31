@@ -9,6 +9,7 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import { cameraOf, groundTop, LEANING, placeAt, type LeaningCamera } from '../../core/geo/leaning-view';
 import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
+import { FrameTimer, SMOOTH_MS, motionRests } from './frame-timer';
 import { HeightGrid } from './height-grid';
 import { groundUnder } from '../ground-under';
 import { linkProgram } from '../webgl';
@@ -146,6 +147,10 @@ export class WindParticlesLayer implements CustomLayerInterface {
   };
   private onMove = () => this.updateTop();
   private onVisible = () => { if (!document.hidden) this.map?.triggerRepaint(); };
+  private readonly timer = new FrameTimer(this.onVisible);
+
+  /** `frameMs`: the time from one picture to the next (frame-timer.ts). */
+  constructor(private readonly frameMs = SMOOTH_MS) {}
 
   setWind(fn: WindFn): void { this.wind = fn; }
   setLook(look: Partial<ParticleLook>): void { Object.assign(this.look, look); this.look.count = Math.min(this.look.count, MAX_PARTICLES); }
@@ -282,6 +287,7 @@ export class WindParticlesLayer implements CustomLayerInterface {
   }
 
   onRemove(): void {
+    this.timer.stop();
     document.removeEventListener('visibilitychange', this.onVisible);
     this.map?.off('move', this.onMove);
     const g = this.gl;
@@ -304,7 +310,8 @@ export class WindParticlesLayer implements CustomLayerInterface {
     const globe = isGlobe(options);
     this.view.matrix = options.defaultProjectionData.mainMatrix as unknown as Float64Array;
     this.view.clip = globe ? this.clipOnGlobe(options, map) : undefined;
-    if (this.running && !document.hidden) {
+    if (motionRests()) this.last = 0;
+    else if (this.running && !document.hidden) {
       // The first frame after a pause, or a stalled tab, must not jump the particles.
       const dt = this.last ? Math.min(MAX_STEP, (now - this.last) / 1000) : 0;
       this.last = now;
@@ -348,7 +355,7 @@ export class WindParticlesLayer implements CustomLayerInterface {
       g.bindVertexArray(null);
     }
     // The next frame, only while running and visible.
-    if (this.running && !document.hidden) map.triggerRepaint();
+    if (this.running && !document.hidden) this.timer.next(this.frameMs);
   }
 
   /** The flat map's matrix for positions counted from this origin: added up here in 64 bits, so close in nothing is rounded off. */

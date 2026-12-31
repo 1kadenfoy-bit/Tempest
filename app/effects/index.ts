@@ -3,7 +3,8 @@
 // app/main.ts calls `setupEffects` once, in the map's `load` handler, and
 // connects the Wind layer to `setOn`. The streaks start off and cost nothing
 // while off: a hidden layer draws nothing, moves nothing and asks the map for
-// no frames. On, they keep the map redrawing, so the map is never idle then.
+// no frames. On, they have the map redrawn 30 times a second, and stand still
+// under a card or window (app/effects/calm.ts).
 //
 // The streaks follow the forecast (Nov 27): `setForecastWind` takes the wind
 // layer's own wind at the terrain over the view, so each streak moves in the
@@ -17,6 +18,7 @@ import { WindParticlesLayer } from '../../render/effects/wind-particles-layer';
 import { shapeWind, windClock } from './shape-wind';
 import { alongShore } from '../tide/along-shore';
 import type { MercatorWind } from '../map/wind-field';
+import { CALM, restUnderCards } from './calm';
 import { PX_PER_KMH, WIND_LOOK, clearanceAt, paceAt } from './wind-look';
 import { solidToken } from '../theme/tokens';
 import { hexRgb } from '../../core/avalanche/slopes';
@@ -53,7 +55,8 @@ function sampler(w: MercatorWind) {
  * (the first label), so labels stay on top.
  */
 export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Effects {
-  const wind = new WindParticlesLayer();
+  const wind = new WindParticlesLayer(CALM.windMs);
+  restUnderCards();
   const on: Record<EffectId, boolean> = { wind: false };
 
   // The forecast wind, shaped by the hills and gusts (app/effects/wind-look.ts).

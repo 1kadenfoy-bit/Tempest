@@ -740,7 +740,10 @@ function dressMap(): void {
   const roofs = () => S.threeD.snowOnRoofs(groundSnow.now(), SNOW_EDGE_M, SNOW);
   groundSnow.onDrawn = roofs;
   // The ground's heights may come after the snow line does.
-  map.on('idle', roofs);
+  // While waves or wind move, the map comes to rest after every picture: only after a move or new ground is there anything to see.
+  let looked = false;
+  for (const type of ['move', 'sourcedata'] as const) map.on(type, () => { looked = false; });
+  map.on('idle', () => { if (!looked) { looked = true; roofs(); } });
   groundSnow.attach(map);
   applyTerrainPrefs();
   // Under the hillshade and contours, so the terrain reads through at any rate.
