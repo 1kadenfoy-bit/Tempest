@@ -59,6 +59,8 @@ const FAR_TALL_FROM = 1.5, FAR_GROWN = 1.6;
 const FURTHEST_BELOW = 1.3;
 /** New trees grow out of the ground over this long, and those they stand in for go back into it (Kaden, Dec 27 2026: "I'd like to minimize popin"). */
 const RISE_MS = 900;
+/** The longest step of that in one frame (ms): time that passes while the page is busy is not taken, or slow frames would show new trees all at once. */
+const RISE_STEP_MS = 300;
 /** With the map at rest, the time between two frames of that. */
 const RISE_FRAME_MS = 40;
 /** While the map moves, the ground under the trees is read again after this many frames. */
@@ -196,12 +198,15 @@ export const FURTHEST_ZOOM = 11, FAR_ZOOM = 12, NEAR_ZOOM = 14, SMALL_ZOOM = 15;
 const NEAR_SIDE = 1 / 2 ** NEAR_ZOOM / SQUARES;
 
 interface Held { zoom: number; x: number; y: number; tile: TreeTile; buffer: WebGLBuffer | null;
-  /** When it came, when it was told to go (0: it stays), and whether the last frame drew any of it. */
-  born: number; leaving: number; shown: boolean }
+  /** How much of it has come up, 0 to 1; whether it was told to go; and whether the last frame drew any of it. */
+  up: number; leaving: boolean; shown: boolean }
 interface Piece { risen: number; held: Held; kind: number; start: number; total: number; count: number; model: Model; x: number; y: number; side: number; all: number; heights: number }
 interface Model { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; vertices: number }
 /** A picture of the ground's height, what it covers (mercator; null before the first), and whether the ground has changed since. */
 interface Heights { texture: WebGLTexture; box: [number, number, number, number] | null; age: number; stale: boolean }
+
+/** How much further trees come up in a frame `ms` after the last one. */
+export const riseStep = (ms: number): number => Math.min(RISE_STEP_MS, ms) / RISE_MS;
 
 /** Whether a picture of `had` still serves for `want`: all of it inside, and not too much around it. */
 export function serves(had: readonly number[], want: readonly number[]): boolean {
@@ -236,26 +241,23 @@ export class TreeLayer implements CustomLayerInterface {
     // In the place of another season's, it stands there at once.
     const key = `${zoom}/${x}/${y}`, had = this.held.get(key);
     if (had) this.drop(had);
-    this.held.set(key, { zoom, x, y, tile, buffer: null, born: had && !had.leaving ? had.born : performance.now(), leaving: 0, shown: false });
+    this.held.set(key, { zoom, x, y, tile, buffer: null, up: had && !had.leaving ? had.up : 0, leaving: false, shown: false });
     this.map?.triggerRepaint();
   }
   /** Lets a tile go: at once when out of sight, else once its trees are back in the ground. */
   remove(zoom: number, x: number, y: number): void {
     const h = this.held.get(`${zoom}/${x}/${y}`);
     if (!h || h.leaving) return;
-    if (this.visible && h.shown) { h.leaving = performance.now(); this.map?.triggerRepaint(); } else this.drop(h);
+    if (this.visible && h.shown) { h.leaving = true; this.map?.triggerRepaint(); } else this.drop(h);
   }
   private drop(h: Held): void {
     if (h.buffer) this.gl?.deleteBuffer(h.buffer);
     this.held.delete(`${h.zoom}/${h.x}/${h.y}`);
   }
-  /** How much of a tile has come up, 0 to 1. */
-  private risen(h: Held | undefined, now: number): number {
-    return h ? Math.min(1, (now - h.born) / RISE_MS) * (h.leaving ? Math.max(0, 1 - (now - h.leaving) / RISE_MS) : 1) : 0;
-  }
   /** Something is coming up or going: another frame is due soon. */
   private rising = false;
   private nextFrame = 0;
+  private lastFrame = 0;
   /** Bytes of plants held, for the tests. */
   get bytes(): number { return [...this.held.values()].reduce((s, h) => s + h.tile.data.length, 0); }
   /** The ground changed (a sharper piece of it arrived): its height is read again, in a moment while the map moves. */
@@ -338,14 +340,22 @@ export class TreeLayer implements CustomLayerInterface {
       }
       return !past.includes(8);
     };
-    const now = performance.now();
+    // New trees come up from the first frame that could show them; what is out of sight is up, or gone, at once.
+    const now = performance.now(), step = this.rising ? riseStep(now - this.lastFrame) : 0, near: Held[] = [];
+    this.lastFrame = now;
     this.rising = false;
     for (const held of [...this.held.values()]) {
-      const own = this.risen(held, now), n = 2 ** held.zoom, side = 1 / n / SQUARES;
+      const n = 2 ** held.zoom, there = inView(held.x / n - cam.cx, held.y / n - cam.cy, 1 / n);
+      held.up = held.leaving ? (there ? held.up - step : 0) : there ? Math.min(1, held.up + step) : 1;
       held.shown = false;
-      if (held.leaving && own === 0) { this.drop(held); continue; }
-      if (!inView(held.x / n - cam.cx, held.y / n - cam.cy, 1 / n)) continue;
-      // How far the square last looked at is, for all its kinds: nearest, in the middle, and whether it is in view.
+      if (held.up <= 0 && held.leaving) { this.drop(held); continue; }
+      if (!there) continue;
+      if (held.leaving || held.up < 1) this.rising = true;
+      near.push(held);
+    }
+    if (this.rising && !this.nextFrame) this.nextFrame = window.setTimeout(() => { this.nextFrame = 0; this.map?.triggerRepaint(); }, RISE_FRAME_MS);
+    for (const held of near) {
+      const n = 2 ** held.zoom, side = 1 / n / SQUARES;
       let square = -1, nearest = 0, middle = 0, seen = false, risen = 0, x = 0, y = 0;
       for (const s of held.tile.squares) {
         const id = s.row * SQUARES + s.column;
@@ -357,7 +367,7 @@ export class TreeLayer implements CustomLayerInterface {
           const cx = held.x * SQUARES + s.column, cy = held.y * SQUARES + s.row;
           const nearer = held.zoom === FAR_ZOOM ? `${NEAR_ZOOM}/${cx}/${cy}` : held.zoom === FURTHEST_ZOOM ? `${FAR_ZOOM}/${cx >> 1}/${cy >> 1}` : '';
           // They wait until the others are half up, or the forest would thin out for a moment.
-          risen = own * (nearer ? Math.min(1, 2 - 2 * this.risen(this.held.get(nearer), now)) : 1);
+          risen = held.up * (nearer ? Math.min(1, 2 - 2 * (this.held.get(nearer)?.up ?? 0)) : 1);
           seen = risen > 0 && inView(x, y, side);
           if (seen) {
             const dx = Math.max(x - eye[0], 0, eye[0] - x - side) * metres, dy = Math.max(y - eye[1], 0, eye[1] - y - side) * metres;
@@ -383,7 +393,6 @@ export class TreeLayer implements CustomLayerInterface {
         const models = (kinds[kind]!.bare && form.bare) || form.models;
         const level = Math.min(models.length - 1, LEVELS_FROM.filter((v) => pointsDrawn(tall, small) >= v).length);
         held.shown = true;
-        if (risen < 1) this.rising = true;
         this.pieces.push({ held, risen, kind, start: s.start, total, count: Math.min(s.count, Math.ceil(total * share)), model: this.modelFor(g, models[level]!), x, y, side, all, heights: small ? 0 : tall < FURTHEST_BELOW ? 3 : tall < NEAR_FROM ? 2 : 1 });
       }
     }
@@ -451,7 +460,6 @@ export class TreeLayer implements CustomLayerInterface {
     this.draw(g, loc, cam);
     this.drawn = this.pieces.reduce((s, p) => s + p.count, 0);
     g.bindVertexArray(null);
-    if (this.rising && !this.nextFrame) this.nextFrame = window.setTimeout(() => { this.nextFrame = 0; this.map?.triggerRepaint(); }, RISE_FRAME_MS);
   }
 
   private draw(g: WebGL2RenderingContext, loc: Uniforms, cam: ReturnType<TreeLayer['camera']>): void {
