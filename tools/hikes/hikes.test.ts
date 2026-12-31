@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchPublished, tellApart, tidyStart, wellNamed, withNames } from './finish.mjs';
 import { core, fold } from './make.mjs';
+import { GROUPS, statesOf, stateName } from './states.mjs';
 import { difficultyOf, passCamps } from './write.mjs';
 
 const hike = (more: object) => ({ name: 'Ridge Lake', la: 499_000_000, lo: -1230_000_000, m: 4000, shape: 'out-and-back', via: [] as string[], names: ['Ridge Lake'], from: '', start: { kind: 'parking' } as { kind: string; name?: string; road?: string }, ...more });
@@ -66,5 +67,22 @@ describe('what the parks publish', () => {
   });
   it('is left out when the length does not fit', () => {
     expect(matchPublished([hike({})], [{ park: 'Park', name: 'Ridge Lake', km: 20 }], box)[0].hit).toBeNull();
+  });
+});
+
+describe('the states of the US', () => {
+  it('puts a place in its state, from outlines that share their borders', () => {
+    // Two squares side by side: the border between them is drawn once, and one of them reads it backwards.
+    const at = statesOf({
+      transform: { scale: [1, 1], translate: [-100, 40] },
+      arcs: [[[1, 0], [0, 1]], [[1, 1], [-1, 0], [0, -1], [1, 0]], [[1, 0], [1, 0], [0, 1], [-1, 0]]],
+      objects: { states: { geometries: [{ type: 'Polygon', arcs: [[0, 1]], properties: { name: 'West' } }, { type: 'MultiPolygon', arcs: [[[2, -1]]], properties: { name: 'East' } }] } },
+    });
+    expect([at([-99.5, 40.5]), at([-98.5, 40.5]), at([-97, 40.5])]).toEqual(['West', 'East', undefined]);
+  });
+  it('has all fifty and the capital, each in one group, named as the outlines name them', () => {
+    const all = Object.values(GROUPS).flat();
+    expect([all.length, new Set(all).size]).toEqual([51, 51]);
+    expect([stateName('new-mexico'), stateName('district-of-columbia')]).toEqual(['New Mexico', 'District of Columbia']);
   });
 });

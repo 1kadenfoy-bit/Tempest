@@ -185,7 +185,7 @@ export function setupRoutes(opts: {
     return new Set(POINT_KINDS.filter((k) => (typeof saved[k] === 'boolean' ? saved[k] : POINTS_ON.includes(k))));
   };
 
-  /** The hikes of Canada, a square degree at a time (hike-loader.ts). */
+  /** The hikes, a square degree at a time (hike-loader.ts). */
   const files = hikeLoader(() => { filters?.update(filterView()); if (finding()) redraw(); });
   const browse = { query: '', activity: 'any' as ActivityFilter, length: ANY as Range, gain: ANY as Range };
   let chosen: number | null = null;
@@ -296,14 +296,14 @@ export function setupRoutes(opts: {
     const count = found.length ? `${inWords(found.length, 'hike')} in view, closest first` : state === 'failed' ? 'The hikes could not be read' : state === 'reading' ? 'Reading the hikes…' : 'None in view';
     const empty = state === 'failed' ? 'The hikes here could not be read. Try again with a connection, tap a trail on the map, or draw your own.'
       : state === 'reading' ? '' : parts.length ? 'No hike in view fits. Move the map, or loosen the filters.'
-        : 'No hikes here. They cover Canada. Move the map, tap a trail on it, or draw your own.';
+        : 'No hikes here. They cover Canada and the US. Move the map, tap a trail on it, or draw your own.';
     return { kind: 'find', hikes: found.map(cardOf), chosen, title: parts.join(', ') || 'All hikes', count, empty };
   }
 
   function filterView(): FilterView {
     const n = hikesInView().length;
     const typed = browse.query.trim().length > 0, c = map.getCenter();
-    // A name finds its hike whatever the filters say, anywhere in Canada.
+    // A name finds its hike whatever the filters say, however far away.
     const got = typed ? files.find(browse.query, [c.lng, c.lat]) : null;
     return { ...browse, typed, found: got === 'failed' ? null : got, failed: got === 'failed', show: n ? `Show ${inWords(n, 'hike')}` : 'Nothing fits here' };
   }
@@ -846,7 +846,7 @@ export function setupRoutes(opts: {
     if (have) openHike(have); else void openEntry(t);
   }
 
-  /** A hike the search found, wherever in Canada it is. */
+  /** A hike the search found, wherever it is. */
   async function openFound(f: FoundName) {
     const mine = startBusy(f.name);
     const t = await files.open(f);

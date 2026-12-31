@@ -110,7 +110,7 @@ export function openFilters(origin: HTMLElement, shape: HTMLElement, v: FilterVi
   const reset = button('link-button', 'Clear filters', () => calls.reset());
   const how = methodButton(calls);
   foot.append(reset, how);
-  const credit = el('p', 'panel-note', 'Hikes all over Canada, from OpenStreetMap and the trails that Parks Canada, Sépaq and the provinces publish.');
+  const credit = el('p', 'panel-note', 'Hikes all over Canada and the US, from OpenStreetMap and in Canada the trails that Parks Canada, Sépaq and the provinces publish.');
   const filters = [what, ...sliders.map((x) => x.box), show, ownCard];
   body.append(search, found, ...filters, foot, credit);
 

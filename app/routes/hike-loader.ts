@@ -1,4 +1,5 @@
-// Reads the hikes of Canada for Find and the pencil (public/hikes/): the squares
+// Reads the hikes of Canada and the US for Find and the pencil (public/hikes/,
+// public/hikes-us/): the squares
 // of one degree near the middle of the map, a few held at once so a phone's
 // memory stays free, and every hike's name when something is typed. Squares
 // seen before are kept on the phone and open without signal.
@@ -15,6 +16,13 @@ const FRESH_MS = 90 * 24 * 3_600_000;
 type View = [number, number, number, number];
 interface Square { hikes: TrailEntry[]; places: Place[]; starts: LngLat[] }
 
+/** The two countries' hikes; each is built on its own and has its own squares, two of them where the border runs through one. */
+type Country = 'ca' | 'us';
+/** A square's key among both countries': "us/-122_47" for one of the US. */
+const countryOf = (key: string): Country => (key.startsWith('us/') ? 'us' : 'ca');
+/** The names of the US are read when the map is this near one of its squares (degrees): a megabyte or more, which most do not need. */
+const NEAR_US = 3;
+
 /** What a kind of place is among a route's points. */
 export const pointKind = (k: HikeKind): Place['kind'] | null => (k === 'peak' || k === 'lake' || k === 'hut' || k === 'camp' ? k : k === 'loop' || k === 'trail' ? null : 'sight');
 
@@ -23,34 +31,39 @@ export function hikeLoader(changed: () => void) {
   let number = new Map<string, number>();
   let reading: Promise<void> | null = null;
   let failed = false;
-  let names: ReturnType<typeof namesOf> | null = null;
-  let readingNames = false, namesFailed = false;
+  const names = new Map<Country, ReturnType<typeof namesOf>>(), readingNames = new Set<Country>();
+  let namesFailed = false;
+  /** Each country's edition. */
+  const made: Record<Country, string> = { ca: '', us: '' };
   /** In the order they were last used, the oldest first. */
   const held = new Map<string, Square>();
   const asking = new Map<string, Promise<void>>();
   const missing = new Set<string>();
 
   // A chat preview reads the main site's hikes instead of carrying its own copy: VITE_HIKES_BASE at build time.
-  const file = (name: string) => new URL(name, new URL((import.meta.env.VITE_HIKES_BASE as string | undefined) ?? 'hikes/', document.baseURI)).href;
+  const base = new URL((import.meta.env.VITE_HIKES_BASE as string | undefined) ?? 'hikes/', document.baseURI);
+  const file = (name: string) => new URL(name.startsWith('us/') ? `../hikes-us/${name.slice(3)}` : name, base).href;
   async function json<T>(name: string): Promise<T> {
     const r = await fetch(file(name), { signal: AbortSignal.timeout(30_000) });
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
     return await r.json() as T;
   }
   function readIndex(): Promise<void> {
-    return reading ??= json<HikeIndex>('index.json').then((i) => {
-      index = i;
-      number = new Map(i.squares.map((k, at) => [k, at]));
+    return reading ??= Promise.all([json<HikeIndex>('index.json'), json<HikeIndex>('us/index.json').catch((err: unknown) => { console.warn('no list of US hikes', err); return null; })]).then(([ca, us]) => {
+      made.ca = ca.made;
+      made.us = us?.made ?? '';
+      index = { ...ca, squares: [...ca.squares, ...(us?.squares ?? []).map((k) => `us/${k}`)] };
+      number = new Map(index.squares.map((k, at) => [k, at]));
       failed = false;
     }).catch((err: unknown) => { console.warn('no list of hikes', err); failed = true; }).finally(changed);
   }
 
   async function readSquare(key: string): Promise<void> {
     const parse = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as SquareFile;
-    const ask = (fresh: number) => fetchKeptBytes(`${file(`${key}.json`)}?v=${index!.made}`, `hikes-${key}`, fresh, !savedOnlyActive());
+    const ask = (fresh: number) => fetchKeptBytes(`${file(`${key}.json`)}?v=${made[countryOf(key)]}`, `hikes-${key}`, fresh, !savedOnlyActive());
     let got = await ask(FRESH_MS), s = got && parse(got.bytes);
     // Kept from an older edition of the hikes than the index.
-    if (s && got!.kept && s.e !== index!.made) { got = await ask(0); s = got && parse(got.bytes); }
+    if (s && got!.kept && s.e !== made[countryOf(key)]) { got = await ask(0); s = got && parse(got.bytes); }
     if (!s) throw new Error('not kept on this phone');
     const at = number.get(key)!;
     held.set(key, {
@@ -74,7 +87,7 @@ export function hikeLoader(changed: () => void) {
   }
   function wanted(view: View): string[] {
     const all = squaresIn(view);
-    return (all.length > HELD ? all.slice(0, 2 * WIDE) : all).filter((k) => number.has(k)).slice(0, all.length > HELD ? WIDE : HELD);
+    return (all.length > HELD ? all.slice(0, 2 * WIDE) : all).flatMap((k) => [k, `us/${k}`]).filter((k) => number.has(k)).slice(0, all.length > HELD ? WIDE : HELD);
   }
 
   const hikes = () => [...held.values()].flatMap((s) => s.hikes);
@@ -110,12 +123,17 @@ export function hikeLoader(changed: () => void) {
     },
     /** What a typed name finds; null while the names are being read, 'failed' when they could not be. */
     find(query: string, near: LngLat): FoundName[] | null | 'failed' {
-      if (names) return findNames(names, query, near);
+      const countries: Country[] = ['ca'];
+      if (index?.squares.some((k) => { if (countryOf(k) !== 'us') return false; const [x, y] = k.slice(3).split('_').map(Number); return Math.abs(x! + 0.5 - near[0]) < NEAR_US && Math.abs(y! + 0.5 - near[1]) < NEAR_US; })) countries.push('us');
+      if (index && countries.every((k) => names.has(k))) return findNames(countries.flatMap((k) => names.get(k)!), query, near);
       if (namesFailed || failed) return 'failed';
-      if (!readingNames) {
-        readingNames = true;
-        void readIndex().then(async () => { if (index) names = namesOf(await json<NamesFile>('names.json'), index); })
-          .catch((err: unknown) => { console.warn('no names of hikes', err); namesFailed = true; }).finally(() => { readingNames = false; changed(); });
+      if (!index) { void readIndex(); return null; }
+      for (const country of countries) {
+        if (names.has(country) || readingNames.has(country)) continue;
+        readingNames.add(country);
+        const before = country === 'us' ? 'us/' : '';
+        void json<NamesFile>(`${before}names.json`).then((f) => { names.set(country, namesOf({ ...f, hikes: f.hikes.map(([k, rows]) => [before + k, rows]) }, index!)); })
+          .catch((err: unknown) => { console.warn('no names of hikes', err); namesFailed = true; }).finally(() => { readingNames.delete(country); changed(); });
       }
       return null;
     },
