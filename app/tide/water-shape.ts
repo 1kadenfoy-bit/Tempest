@@ -51,6 +51,10 @@ const grown = ([w, s, e, n]: BBox, by: number): BBox => [w - (e - w) * by, Math.
 const MARGIN = 0.12, AROUND = 4.5;
 /** The wide picture is made again once the screen is this much smaller than it. */
 const TOO_WIDE = 30;
+/** Screens of room kept round the view inside the wide picture: another is asked for while the map still has some left, not once it is out. */
+const AHEAD = 1;
+/** Pixels along the whole world's picture. At half of it a strait 20 km wide is only partly water, and its colours faded for a moment whenever the wide picture was late (Juan de Fuca Strait, Dec 31 2026). */
+const WORLD_SIDE = 2048;
 
 /**
  * The water where the map is, kept ahead of the map: the screen's own, sharp;
@@ -73,13 +77,13 @@ export function waterShapes(show: (shapes: (ShapeField | null)[]) => void, sort:
   async function whole() {
     if (world || makingWorld) return;
     makingWorld = true;
-    try { world = await waterShape([-180, -LAT, 180, LAT], 2, 1024, sort); now(); } catch (err) { failed(err); } finally { makingWorld = false; }
+    try { world = await waterShape([-180, -LAT, 180, LAT], 2, WORLD_SIDE, sort); now(); } catch (err) { failed(err); } finally { makingWorld = false; }
   }
   return {
     /** What is held, shown again at once. */
     now,
-    /** The map moves: only a view that leaves the wide picture asks for another. */
-    moving(view: BBox, zoom: number) { if (!aroundBox || !holds(aroundBox, view)) void wide(view, zoom); },
+    /** The map moves: only a view that comes near the edge of the wide picture asks for another. */
+    moving(view: BBox, zoom: number) { if (!aroundBox || !holds(aroundBox, grown(view, AHEAD))) void wide(view, zoom); },
     /** The map rests here. */
     async settled(view: BBox, zoom: number): Promise<void> {
       const mine = ++seq;
@@ -90,7 +94,7 @@ export function waterShapes(show: (shapes: (ShapeField | null)[]) => void, sort:
         now();
       } catch (err) { failed(err); }
       await whole();
-      if (mine === seq && (!aroundBox || !holds(aroundBox, grown(view, 1)) || widthOf(aroundBox) > TOO_WIDE * widthOf(view))) await wide(view, zoom);
+      if (mine === seq && (!aroundBox || !holds(aroundBox, grown(view, AHEAD)) || widthOf(aroundBox) > TOO_WIDE * widthOf(view))) await wide(view, zoom);
     },
   };
 }
