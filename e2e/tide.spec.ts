@@ -141,11 +141,21 @@ test('with none of its sources answering, the tide still shows, and says it is t
 // "late": each outline of the water also comes a second late, as on a slow phone (Dec 31, 2026: Juan de Fuca Strait faded).
 for (const [shown, late] of [['Height', 0], ['Flow', 0], ['Height', 1000]] as const) test(`the water keeps its colours while the map zooms: ${shown}${late ? ', its outlines late' : ''}`, async ({ page }) => {
   if (late) await page.addInitScript((ms) => {
-    const send = Worker.prototype.postMessage, counts = window as unknown as { outlines: number };
-    counts.outlines = 0;
+    const send = Worker.prototype.postMessage, seen = window as unknown as { outlines: { waiting: number; world: boolean } };
+    seen.outlines = { waiting: 0, world: false };
     Worker.prototype.postMessage = function (this: Worker, message: unknown, ...rest: unknown[]) {
       const go = () => { Reflect.apply(send, this, [message, ...rest]); };
-      if (message && typeof message === 'object' && 'shape' in message) setTimeout(() => { counts.outlines++; go(); }, ms); else go();
+      if (!message || typeof message !== 'object' || !('shape' in message)) { go(); return; }
+      const { id, shape } = message as unknown as { id: number; shape: { box: number[] } };
+      seen.outlines.waiting++;
+      const answered = (e: MessageEvent<{ id: number; want?: unknown }>) => {
+        if (e.data.id !== id || e.data.want) return;
+        this.removeEventListener('message', answered);
+        seen.outlines.waiting--;
+        if (shape.box[0] === -180) seen.outlines.world = true;
+      };
+      this.addEventListener('message', answered);
+      setTimeout(go, ms);
     } as typeof send;
   }, late);
   await open(page, 'bay');
@@ -153,8 +163,8 @@ for (const [shown, late] of [['Height', 0], ['Flow', 0], ['Height', 1000]] as co
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-tide-map', 'forecast', { timeout: 60_000 });
   await expect(body).toHaveAttribute('data-tide-ahead', 'ready', { timeout: 60_000 });
-  // The first three are the screen's own, the whole world's and the wide one.
-  if (late) await expect.poll(() => page.evaluate(() => (window as unknown as { outlines: number }).outlines), { timeout: 60_000 }).toBeGreaterThanOrEqual(3);
+  // The zoom starts with the whole world's outline there and none on its way.
+  if (late) await expect.poll(() => page.evaluate(() => (window as unknown as { outlines: unknown }).outlines), { timeout: 60_000 }).toEqual({ waiting: 0, world: true });
   await page.route(/geo\.weather\.gc\.ca/, async (r) => { await new Promise((go) => setTimeout(go, 20_000)); await r.abort().catch(() => {}); });
   const blank = await page.evaluate(async () => {
     const map = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap, canvas = map.getCanvas(), gl = canvas.getContext('webgl2')!;
