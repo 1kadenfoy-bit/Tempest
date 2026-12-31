@@ -45,7 +45,7 @@ import { savingNow } from './offline/saved-areas';
 import { addTerrain } from './map/terrain';
 import { L } from './map/layer-ids';
 import { setupTrees3d } from './map/trees-3d';
-import { groundSnow } from './map/snow';
+import { groundSnow, SNOW, SNOW_EDGE_M } from './map/snow';
 import { groundCover } from './map/landscape';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
 import { setupPeaks } from './map/peaks';
@@ -732,6 +732,10 @@ function dressMap(): void {
   const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
   addTerrain(map, firstLabel, mapTheme());
   groundCover.attach(map);
+  const roofs = () => S.threeD.snowOnRoofs(groundSnow.now(), SNOW_EDGE_M, SNOW);
+  groundSnow.onDrawn = roofs;
+  // The ground's heights may come after the snow line does.
+  map.on('idle', roofs);
   groundSnow.attach(map);
   applyTerrainPrefs();
   // Under the hillshade and contours, so the terrain reads through at any rate.

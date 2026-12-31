@@ -136,6 +136,10 @@ test('3D buildings: downtown Vancouver, raised by height', async ({ page }) => {
   await onMap(page, (m) => m.jumpTo({ center: [-123.1195, 49.2835], zoom: 12, pitch: 60 }));
   await settle(page);
   expect(await onMap(page, (m) => m.queryRenderedFeatures({ layers: ['buildings-3d'] }).length)).toBeGreaterThan(20);
+  // In winter the roofs are white with the ground (Kaden, Dec 27 2026: "Like a snowy room dry roof or dry roof"; Maps rule 72).
+  await openMapOptions(page);
+  await mapPanel(page).getByRole('button', { name: 'Winter', exact: true }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-roof-snow', '1');
   expect(errors).toEqual([]);
 });
 

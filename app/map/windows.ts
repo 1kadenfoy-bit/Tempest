@@ -16,6 +16,8 @@ const WALLS: Record<Kind, Wall> = {
   block: { from: 10, wide: 4, tall: 5, lit: 4, wall: { light: [222, 217, 208], dark: [112, 119, 124] } },
   tower: { from: 30, wide: 6, tall: 6, lit: 5, wall: { light: [213, 219, 224], dark: [120, 129, 136] } },
 };
+/** The heights (m) from which a building is a block, and a tower. */
+export const WALL_FROM = { block: WALLS.block.from, tower: WALLS.tower.from } as const;
 const GLASS: Record<Theme, readonly [number, number, number]> = { light: [148, 176, 198], dark: [52, 62, 72] };
 const LIT = [242, 208, 142] as const;
 
