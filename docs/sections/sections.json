@@ -244,6 +244,8 @@
       "adapters/read-json.ts",
       "render/webgl.ts",
       "render/globe.ts",
+      "render/ground-under.ts",
+      "render/ground-under.test.ts",
       "render/globe.test.ts",
       "package.json",
       "package-lock.json",

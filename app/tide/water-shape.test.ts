@@ -1,6 +1,6 @@
 // Area: weather
 import { describe, expect, it } from 'vitest';
-import { piecesFor, tidal } from './water-shape';
+import { piecesFor, tidal } from './water-picture';
 
 const square = (lon: number, lat: number, d = 0.005): [number, number][] => [[lon - d, lat - d], [lon + d, lat - d], [lon + d, lat + d], [lon - d, lat + d]];
 

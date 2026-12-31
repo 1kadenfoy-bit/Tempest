@@ -4,14 +4,14 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { latOf, lonOf, mercX, mercY, metresPerPoint } from '../../core/geo/mercator';
 import { waveRgb } from '../../core/waves/colours';
-import { blurred, drawnSea, type DrawnSea, type DrawnTrain } from '../../core/waves/drawn';
-import { shoreField, type ShoreWave } from '../../core/waves/shore';
-import { joined, nearestWet, wet, type WaterGrid } from '../../core/waves/growth';
+import { drawnSea, type DrawnSea, type DrawnTrain } from '../../core/waves/drawn';
+import type { ShoreWave } from '../../core/waves/shore';
 import { metresPerUnitAt } from '../../render/globe';
 import { REACH, SeaLayer } from '../../render/effects/sea-layer';
 import { rgb } from '../map/landscape-colours';
 import { mapSun } from '../map/sun';
 import { openWaters, waterShape } from '../tide/water-shape';
+import { askBend, askShore } from '../tide/water-work';
 
 /** It comes in between these zooms, and the crests seen from a distance go. */
 export const CLOSE_FROM = 12.8, CLOSE_TO = 13.3;
@@ -43,15 +43,19 @@ export function setupClose(map: MapLibreMap, still: boolean) {
   let wanted = false;
   const share = () => Math.min(1, Math.max(0, (map.getZoom() - CLOSE_FROM) / (CLOSE_TO - CLOSE_FROM)));
 
-  /** What the shore does to the waves, worked out again only for another shore, or waves that go another way (5 degrees) or are longer or shorter by a tenth. */
-  function bend(): void {
-    if (!water || !sea) return;
+  /** The waves as the shore's work knows them: another way (5 degrees), or longer or shorter by a tenth, is another key. */
+  function met(): { list: ShoreWave[]; key: string } | null {
+    if (!sea) return null;
     const { waves, first } = sea, list: ShoreWave[] = [];
     for (let i = 0; i < waves.length / 4; i += first) { const e = waves[i * 4]!, s = waves[i * 4 + 1]!, turns = Math.hypot(e, s); if (waves[i * 4 + 2]) list.push({ e: e / turns, s: s / turns, long: (2 * Math.PI) / turns }); }
-    const key = list.map((w) => `${Math.round((Math.atan2(w.s, w.e) * 36) / Math.PI)} ${Math.round(Math.log(w.long) * 10)}`).join();
-    if (key === bentFor) return;
-    bentFor = key;
-    layer.setBend(shoreField(water.wet, water.size, water.cell, list));
+    return { list, key: list.map((w) => `${Math.round((Math.atan2(w.s, w.e) * 36) / Math.PI)} ${Math.round(Math.log(w.long) * 10)}`).join() };
+  }
+  /** What the shore does to the waves, worked out again only for other waves; until then the last stands. A new shore brings its own. */
+  function bend(): void {
+    const now = met(), at = water;
+    if (!at || !now || now.key === bentFor) return;
+    bentFor = now.key;
+    askBend({ ...at, waves: now.list }).then((b) => { if (water === at && bentFor === now.key) layer.setBend(b); }, (err: unknown) => { if (water === at && bentFor === now.key) bentFor = ''; console.warn('the waves at the shore are unavailable', err); });
   }
 
   /** The shore round the middle, unless the one held still reaches. */
@@ -61,36 +65,26 @@ export function setupClose(map: MapLibreMap, still: boolean) {
     if ([making ?? made].some((m) => m && Math.abs(m.zoom - zoom) < 0.4 && Math.hypot(m.x - x, m.y - y) < m.half * 0.2)) return;
     const mine = ++seq, reach = REACH * metresPerPoint(zoom, c.lat), metre = metresPerUnitAt(c.lat), half = (reach * WIDER) / metre;
     making = { x, y, zoom, half };
-    const got = await waterShape([lonOf(x - half), latOf(y + half), lonOf(x + half), latOf(y - half)], zoom, SIZE, openWaters).finally(() => { if (mine === seq) making = null; });
-    if (mine !== seq) return;
-    made = { x, y, zoom, half };
-    // The ground's heights still coming: the level is looked at again once they are in.
-    if (!map.areTilesLoaded()) void map.once('idle', () => { if (mine === seq) { made = null; if (layer.showing) again(); } });
-    // Lakes lie at other levels than the sea beside them: only the water nearest to the middle is lifted.
-    const grid: WaterGrid = { width: got.width, height: got.height, data: got.data, km: (2 * half * metre) / 1000 / got.width };
-    const at = nearestWet(grid, got.width / 2, got.height / 2, got.width / 4), own = at && joined(grid, at[0], at[1]);
-    if (!own) { layer.setShore(null); return; }
-    const n = got.width, tall = got.height, squares = (m: number) => ((m * Math.min(1, reach / FULL_REACH)) / (2 * half * metre)) * (n / 2);
-    // The blurs at half the size: they are wide.
-    const hw = n >> 1, hh = tall >> 1, small = new Uint8Array(hw * hh), whole = got.data.map((v, i) => (own.data[i] ? v : 0)), data = new Uint8Array(n * tall * 4);
-    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) small[j * hw + i] = whole[2 * j * n + 2 * i]!;
-    const wash = blurred(small, hw, hh, squares(WASH)), surf = blurred(small, hw, hh, squares(SURF));
-    for (let j = 0; j < tall; j++) for (let i = 0; i < n; i++) { const q = Math.min(hh - 1, j >> 1) * hw + Math.min(hw - 1, i >> 1), k = (j * n + i) * 4; data[k] = whole[j * n + i]!; data[k + 1] = wash[q]!; data[k + 2] = surf[q]!; data[k + 3] = 255; }
-    // The water's level: the middle one of a few places well out on it.
-    const levels: number[] = [];
-    for (let j = 0; map.getTerrain() && j < 24; j++) for (let i = 0; i < 24; i++) {
-      const px = ((i + 0.5) / 24) * n, py = ((j + 0.5) / 24) * tall, k = Math.floor(py) * n + Math.floor(px);
-      if (data[k * 4 + 2]! < 200 || !wet({ ...grid, data: whole }, px, py)) continue;
-      const z = map.queryTerrainElevation([lonOf(x - half + (px / n) * 2 * half), latOf(y - half + (py / tall) * 2 * half)]);
-      if (z !== null) levels.push(z);
-    }
-    levels.sort((a, b) => a - b);
-    const across = n / COARSER, open = new Uint8Array(across * across);
-    for (let j = 0; j < across; j++) for (let i = 0; i < across; i++) { let sum = 0; for (let k = 0; k < COARSER * COARSER; k++) sum += whole[(j * COARSER + Math.floor(k / COARSER)) * n + i * COARSER + (k % COARSER)]!; open[j * across + i] = sum >= COARSER * COARSER * 128 ? 1 : 0; }
-    water = { wet: open, size: across, cell: (2 * half * metre) / across };
-    bentFor = '';
-    bend();
-    layer.setShore({ x, y, half, size: n, data, level: levels[levels.length >> 1] ?? (at && map.getTerrain() ? map.queryTerrainElevation([lonOf(x + (at[0] / n - 0.5) * 2 * half), latOf(y + (at[1] / tall - 0.5) * 2 * half)]) ?? 0 : 0) });
+    try {
+      const got = await waterShape([lonOf(x - half), latOf(y + half), lonOf(x + half), latOf(y - half)], zoom, SIZE, openWaters);
+      if (mine !== seq) return;
+      const n = got.width, tall = got.height, squares = (m: number) => ((m * Math.min(1, reach / FULL_REACH)) / (2 * half * metre)) * (n / 2);
+      const cell = (2 * half * metre) / Math.floor(n / COARSER), waves = met();
+      const p = await askShore({ water: { width: n, height: tall, data: got.data, km: (2 * half * metre) / 1000 / n }, wash: squares(WASH), surf: squares(SURF), coarser: COARSER, cell, waves: waves?.list ?? null });
+      if (mine !== seq) return;
+      made = { x, y, zoom, half };
+      // The ground's heights still coming: the level is looked at again once they are in.
+      if (!map.areTilesLoaded()) void map.once('idle', () => { if (mine === seq) { made = null; if (layer.showing) again(); } });
+      if (!p) { layer.setShore(null); return; }
+      const height = ([px, py]: [number, number]) => (map.getTerrain() ? map.queryTerrainElevation([lonOf(x - half + (px / n) * 2 * half), latOf(y - half + (py / tall) * 2 * half)]) : null);
+      // The water's level: the middle one of a few places well out on it.
+      const levels = p.out.map(height).filter((z) => z !== null).sort((a, b) => a - b);
+      water = { wet: p.open, size: p.across, cell };
+      bentFor = waves?.key ?? '';
+      layer.setBend(p.bend);
+      layer.setShore({ x, y, half, size: n, data: p.data, level: levels[levels.length >> 1] ?? height(p.middle) ?? 0 });
+      bend();
+    } finally { if (mine === seq) making = null; }
   }
 
   let retry = 0;
