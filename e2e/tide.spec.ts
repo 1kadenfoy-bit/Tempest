@@ -138,11 +138,12 @@ test('with none of its sources answering, the tide still shows, and says it is t
 
 // Kaden, Dec 26, 2026: "Every time you [zoom] the color goes blank". The sea's
 // next answers are held back, so only what the app keeps ready can fill the map.
-// "late": each outline of the water also comes a second late, as on a slow phone (Dec 31, 2026: Juan de Fuca Strait faded).
-for (const [shown, late] of [['Height', 0], ['Flow', 0], ['Height', 1000]] as const) test(`the water keeps its colours while the map zooms: ${shown}${late ? ', its outlines late' : ''}`, async ({ page }) => {
-  if (late) await page.addInitScript((ms) => {
-    const send = Worker.prototype.postMessage, seen = window as unknown as { outlines: { waiting: number; world: boolean } };
-    seen.outlines = { waiting: 0, world: false };
+// "late": no new outline of the water comes either while it zooms, as on a slow phone (Dec 31, 2026: Juan de Fuca Strait faded).
+for (const [shown, late] of [['Height', false], ['Flow', false], ['Height', true]] as const) test(`the water keeps its colours while the map zooms: ${shown}${late ? ', its outlines late' : ''}`, async ({ page }) => {
+  if (late) await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage, seen = window as unknown as { outlines: { waiting: number; world: boolean; last: number }; hold: number };
+    seen.outlines = { waiting: 0, world: false, last: 0 };
+    seen.hold = 0;
     Worker.prototype.postMessage = function (this: Worker, message: unknown, ...rest: unknown[]) {
       const go = () => { Reflect.apply(send, this, [message, ...rest]); };
       if (!message || typeof message !== 'object' || !('shape' in message)) { go(); return; }
@@ -152,19 +153,26 @@ for (const [shown, late] of [['Height', 0], ['Flow', 0], ['Height', 1000]] as co
         if (e.data.id !== id || e.data.want) return;
         this.removeEventListener('message', answered);
         seen.outlines.waiting--;
+        seen.outlines.last = performance.now();
         if (shape.box[0] === -180) seen.outlines.world = true;
       };
       this.addEventListener('message', answered);
-      setTimeout(go, ms);
+      setTimeout(go, seen.hold);
     } as typeof send;
-  }, late);
+  });
   await open(page, 'bay');
   if (shown === 'Flow') await page.locator('#map-switch').getByRole('button', { name: 'Flow' }).click();
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-tide-map', 'forecast', { timeout: 60_000 });
   await expect(body).toHaveAttribute('data-tide-ahead', 'ready', { timeout: 60_000 });
-  // The zoom starts with the whole world's outline there and none on its way.
-  if (late) await expect.poll(() => page.evaluate(() => (window as unknown as { outlines: unknown }).outlines), { timeout: 60_000 }).toEqual({ waiting: 0, world: true });
+  // The zoom starts with the whole world's outline there and none on its way for a second (one is asked for after another); the next ones are held back.
+  if (late) {
+    await page.waitForFunction(() => {
+      const { waiting, world, last } = (window as unknown as { outlines: { waiting: number; world: boolean; last: number } }).outlines;
+      return world && !waiting && performance.now() - last > 1000;
+    }, null, { timeout: 60_000 });
+    await page.evaluate(() => { (window as unknown as { hold: number }).hold = 20_000; });
+  }
   await page.route(/geo\.weather\.gc\.ca/, async (r) => { await new Promise((go) => setTimeout(go, 20_000)); await r.abort().catch(() => {}); });
   const blank = await page.evaluate(async () => {
     const map = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap, canvas = map.getCanvas(), gl = canvas.getContext('webgl2')!;
