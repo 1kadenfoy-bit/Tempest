@@ -1,7 +1,7 @@
 // BC's rivers as one joined system, read from the survey: what lines.mjs draws
 // and hide.mjs tests. Each line knows the land above it, the flow that land
 // would usually yield, and which gauges stand down and up the same water.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fromAlbers, km } from './lib.mjs';
 import { join as joinLines, landAbove } from './net.mjs';
