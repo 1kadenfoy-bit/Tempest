@@ -85,6 +85,7 @@ export const icons = {
   mapGauge: svg(22, '<path d="M8 3h5v13"/><path d="M8 3v13M8 6.500h2.500M8 10h2.5"/><path d="M3 17.500c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0M3 21c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"/>'),
   mapStation: svg(22, '<path d="M12 21V9"/><path d="M9 21h6"/><rect x="9.5" y="13" width="5" height="4" rx="0.8"/><path d="M12 9 6 6.3M12 9l6-2.7M12 9V3.8"/><circle cx="5.2" cy="6" r="1.7"/><circle cx="18.8" cy="6" r="1.7"/><circle cx="12" cy="2.9" r="1.5"/>'),
   mapCamera: svg(22, '<path d="M4.5 7.5h3L9 5h6l1.5 2.5h3A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.4"/>'),
+  mapWaves: svg(22, '<path d="M2.5 14.5c2.6 0 3.2-5.8 7.8-5.8 3.6 0 5 2.6 4.3 4.6-.6 1.7-3 1.7-3.2.1"/><path d="M14.8 12.8c1.2 1.5 3 1.9 6.7 1.7"/><path d="M2.5 18.5c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.2 1.2"/>'),
   mapRainSnow: svg(22, '<path d="M3 12.5h18" stroke-dasharray="3 2.6"/><path d="M16.5 2.8v7M13.9 4.3l5.2 3M19.1 4.3l-5.2 3"/><path d="M7.5 14.6c1.8 2 2.6 3.3 2.6 4.4a2.6 2.6 0 1 1-5.2 0c0-1.1.8-2.4 2.6-4.4z"/>'),
   mapFreezing: svg(22, '<path d="M3 15.5h18" stroke-dasharray="3 2.6"/><path d="M12 3.5v9M8.1 5.8l7.8 4.4M15.9 5.8l-7.8 4.4"/>'),
   mapDayNight: svg(22, '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>'),

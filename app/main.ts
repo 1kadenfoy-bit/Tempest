@@ -47,6 +47,7 @@ import { L } from './map/layer-ids';
 import { setupTrees3d } from './map/trees-3d';
 import { groundSnow, SNOW, SNOW_EDGE_M } from './map/snow';
 import { groundCover } from './map/landscape';
+import { mapSettings, wavesInLook } from './map/map-settings';
 import { leanAt, setupThreeD, threeDHere } from './map/three-d';
 import { setupPeaks } from './map/peaks';
 import { applyTerrainPrefs, applyThreeD, createMap, fitPadding, lookAt, openView, recolourMap, setupMapControls, showMapFor, startZoom } from './map/setup';
@@ -278,6 +279,9 @@ S.clouds = setupClouds(S.map, {
 S.layers = LAYERS;
 S.active = savedLayer(S.prefs.layer);
 showMapFor(S.active);
+// The Map panel's switch for the waves on the water, on any layer.
+let wavesWere = wavesInLook();
+mapSettings.onChange(() => { if (wavesInLook() !== wavesWere) { wavesWere = !wavesWere; void updateFills(); } });
 /** The Wind animation is on while the Wind layer is shown (Kaden, Nov 27), and only there: it has no button (Dec 22). */
 function holdWindAnimation() { features.hold('wind', S.active.id === 'wind' ? true : null); }
 holdWindAnimation();

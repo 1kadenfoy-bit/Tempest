@@ -357,6 +357,7 @@ export const tide: LayerSlots = {
   saveNeeds: [],
   onlineOnly: true,
   ownData: true,
+  ownWater: true,
   ownHours: true,
   mapSwitch: 'shown',
   // The gauges measure how high the water stands, not how it runs.

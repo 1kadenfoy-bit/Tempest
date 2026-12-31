@@ -1,6 +1,6 @@
 // Area: effects
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FrameTimer, SLOW_MS, SMOOTH_MS, motionSeconds, restMotion, waitFor } from './frame-timer';
+import { FrameTimer, RestingClock, SLOW_MS, SMOOTH_MS, motionSeconds, restMotion, waitFor } from './frame-timer';
 
 /** Pictures a second on a screen of `hz`, when drawing one takes `work` ms and a timer comes `late` ms late. */
 function rate(ms: number, hz: number, work: number, late = 1): number {
@@ -56,5 +56,29 @@ describe('animations under a card', () => {
     timer.stop();
     restMotion(false);
     expect(ask).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the clock of waves that rest with the map', () => {
+  it('runs while the map moves, slows to a stop after, and does not catch up on the time between', () => {
+    const c = new RestingClock(3500, 1500), run = (from: number, to: number) => { let got = c.tick(from); for (let t = from; t <= to; t += 30) got = c.tick(t); return got; };
+    c.tick(1000);
+    expect(c.tick(1030).moves, 'still until woken').toBe(false);
+    c.wake(1030);
+    const early = run(1030, 3000);
+    expect(early.moves).toBe(true);
+    expect(early.seconds).toBeCloseTo(1.97, 1);
+    const end = run(3000, 5000);
+    expect(end.moves).toBe(false);
+    expect(end.seconds).toBeCloseTo(2.75, 1);
+    c.wake(60_000);
+    expect(c.tick(60_000).seconds - end.seconds, 'a minute later it goes on from where it stood').toBeLessThan(0.11);
+  });
+  it('stands still under a card, as every animation does', () => {
+    const c = new RestingClock();
+    c.wake(0);
+    restMotion(true);
+    expect(c.tick(10).moves).toBe(false);
+    restMotion(false);
   });
 });

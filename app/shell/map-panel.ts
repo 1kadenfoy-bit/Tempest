@@ -138,7 +138,7 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
     tile('Trails, huts and campsites', trailsOn(), (on) => setMap({ trails: on, huts: on, camps: on }), false, icons.mapTrails),
     one('Peaks', 'peaks', icons.mapPeaks),
     one('Contour lines', 'contours', icons.mapContours),
-    ...(threeDHere() ? [one('Snow on the ground', 'snow', icons.mapRainSnow)] : []),
+    ...(threeDHere() ? [one('Snow on the ground', 'snow', icons.mapRainSnow), one('Waves on the water', 'waves', icons.mapWaves)] : []),
     one('Small roads', 'smallRoads', icons.mapRoads),
     one('Ski resorts', 'skiLifts', icons.mapSki),
     one('Park boundaries', 'parkBoundaries', icons.mapPark),
