@@ -12,7 +12,7 @@ import { landCoverAt } from './land-cover';
 interface Place { z: number; x: number; y: number; regions: string; heights: Float32Array | null; heightsSide: number; treeline: number }
 export type LandscapeAsk = Place & (
   /** `map`: the base map's own piece, for the roads, houses and water to keep clear. */
-  | { what: 'plants'; small: boolean; season: Season; most: number; local: Local; map: ArrayBuffer | null }
+  | { what: 'plants'; small: boolean; season: Season; most: number; part: number; local: Local; map: ArrayBuffer | null }
   /** Colours as groundPalette and woodsPalette (app/map/landscape-colours.ts) list them. */
   | { what: 'ground'; palette: Uint8Array; treetops: Uint8Array; slots: number; cropSlot: number; side: number });
 /** `woods`: the forest alone, as its treetops look from far off, to lie over the snow. `gaps`: some land in the piece has no land cover (another country). */
@@ -98,7 +98,7 @@ async function plants(a: LandscapeAsk & { what: 'plants' }): Promise<TreeTile> {
   const [g, cover] = await Promise.all([regionsFrom(a.regions), coverOn(a, side)]);
   const n = 2 ** a.z, west = lonOf(a.x / n), north = latOf(a.y / n), metres = (EARTH_M * Math.cos((north * Math.PI) / 180)) / n;
   return plantsIn({
-    x: a.x, y: a.y, metres, small: a.small, season: a.season, most: a.most,
+    x: a.x, y: a.y, metres, small: a.small, season: a.season, most: a.most, part: a.part,
     cover, coverSide: side, heights: a.heights ?? new Float32Array(1), heightsSide: a.heights ? a.heightsSide : 1,
     treeline: a.treeline, local: a.local, corners: cornersOf(a, g),
     lonLat: [west, north, 360 / n, north - latOf((a.y + 1) / n)],

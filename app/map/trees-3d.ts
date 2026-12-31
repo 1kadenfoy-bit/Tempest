@@ -17,13 +17,15 @@
 import { siteFile } from '../data/site-files';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { S } from '../state';
-import { NONE_BELOW, readTreeTile, shareFrom, TYPICAL_M, type TreeTile } from '../../core/trees/trees';
+import { readTreeTile, type TreeTile } from '../../core/trees/trees';
+import { DRAWN_FAR } from '../../core/geo/leaning-view';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { MOUNTAINS, readRegions, regionAt, type RegionGrid } from '../../core/landscape/regions';
 import { CLOUDS } from '../../render/effects/cloud-volume-layer';
-import { FAR_ZOOM, NEAR_ZOOM, SMALL_ZOOM, TreeLayer, type TreeLook } from '../../render/effects/tree-layer';
+import { FAR_ZOOM, FURTHEST_ZOOM, NEAR_ZOOM, SMALL_ZOOM, TreeLayer, type TreeLook } from '../../render/effects/tree-layer';
 import { plantsOver, regionsUrl } from './landscape';
 import { kindLooks, rgb } from './landscape-colours';
+import { hazeNow } from './atmosphere';
 import { mapAlone } from './map-layer';
 import { mapSettings } from './map-settings';
 import { mapTheme } from './map-theme';
@@ -41,17 +43,22 @@ const PLAIN_LIGHT = { azimuth: 335, altitude: 45 };
 const ALONE = 1, UNDER_WEATHER = 0.75, WITH_HIKE = 0.45;
 const SETTLE_MS = 150;
 /** Nothing is fetched from further out than this zoom: no tree would show. */
-const FROM_ZOOM = 11.5;
+const FROM_ZOOM = 10.5;
 
 /**
- * The three sets of pieces placed by the land cover: how far from the camera each reaches (m), the most plants to a
- * square, and how many pieces are kept once out of sight.
+ * The four sets of pieces placed by the land cover: how far from the camera each reaches (m), the most plants to a
+ * square, the part of them placed at all, and how many pieces are kept once out of sight.
  */
 const SETS = [
-  { zoom: SMALL_ZOOM, reach: 1300, most: Infinity, keep: 16 },
-  { zoom: NEAR_ZOOM, reach: 3500, most: Infinity, keep: 16 },
-  { zoom: FAR_ZOOM, reach: 14_000, most: 6000, keep: 12 },
+  { zoom: SMALL_ZOOM, reach: 1300, most: Infinity, part: 1, keep: 16 },
+  { zoom: NEAR_ZOOM, reach: 3500, most: Infinity, part: 1, keep: 16 },
+  { zoom: FAR_ZOOM, reach: 14_000, most: 6000, part: 1, keep: 12 },
+  { zoom: FURTHEST_ZOOM, reach: 29_000, most: Infinity, part: 0.03, keep: 6 },
 ] as const;
+/** The trees of the survey give way to the land cover's from here (m). */
+const SURVEY_REACH = 14_000;
+/** The ground is drawn this many times as far as the map's middle (app/map/three-d.ts), and pieces are fetched a little past it, for the next step back. */
+const GROUND_ENDS = (DRAWN_FAR + 0.5) * 1.4;
 /** Pieces asked for at once. */
 const AT_ONCE = 3;
 /** How far to either side of the view's middle pieces are fetched (degrees), so a small turn finds them there. */
@@ -65,7 +72,7 @@ function treeLook(map: MapLibreMap): TreeLook {
   const theme = mapTheme(), sun = mapSun.light(), c = map.getCenter().wrap();
   const from = sun && sun.altitude > 0 ? sun : PLAIN_LIGHT;
   const a = (from.azimuth * Math.PI) / 180, h = (Math.max(12, from.altitude) * Math.PI) / 180;
-  const region = (regions && regionAt(regions, c.lng, c.lat)) || MOUNTAINS;
+  const region = (regions && regionAt(regions, c.lng, c.lat)) || MOUNTAINS, haze = hazeNow();
   return {
     kinds: kindLooks(theme, region, lookNow(region)), treeline: rgb(terrainColour('treeline', theme)),
     snow: SNOW[theme].split(',').map((v) => Number(v) / 255) as [number, number, number],
@@ -73,6 +80,7 @@ function treeLook(map: MapLibreMap): TreeLook {
     // East and south, as map positions run.
     light: [Math.sin(a) * Math.cos(h), -Math.cos(a) * Math.cos(h), Math.sin(h)],
     night: sun ? rgb(sun.wash.colour) : [0, 0, 0], nightShare: sun?.wash.strength ?? 0,
+    haze: { near: rgb(haze.near), far: rgb(haze.far), from: haze.from, farFrom: haze.farFrom },
     solid: document.body.dataset.route ? WITH_HIKE : mapAlone() ? ALONE : UNDER_WEATHER,
   };
 }
@@ -109,7 +117,10 @@ export function setupTrees3d(map: MapLibreMap, beforeId: string | undefined): vo
 
   const file = (name: string) => fetch(siteFile(`trees/${name}`)).then((r) => { if (!r.ok) throw new Error(`trees ${r.status}`); return r; });
 
-  /** The pieces near enough to show something from here, nearest first. */
+  /**
+   * The pieces near enough to show something from here. Those that fill the most of the view come first, so the whole
+   * country has its trees within a few pieces and then its finer ones, from the nearest on.
+   */
   const wanted = (): Wanted[] => {
     const c = map.getCenter().wrap(), cx = mercX(c.lng), cy = mercY(c.lat), earth = 40_075_016.686 * Math.cos((c.lat * Math.PI) / 180);
     const points = map.getCanvas().clientHeight / 2 / Math.tan((map.getVerticalFieldOfView() * Math.PI) / 360);
@@ -131,19 +142,17 @@ export function setupTrees3d(map: MapLibreMap, beforeId: string | undefined): vo
       }
     };
     if (surveyed) {
-      // As far as a tree of the survey shows.
-      const reach = (TYPICAL_M * points) / NONE_BELOW;
-      look(NEAR_ZOOM, reach, (x, y, away) => {
-        if (!surveyed!.has(`${x}_${y}`) || shareFrom((TYPICAL_M * points) / away, 1, NONE_BELOW) === 0) return;
+      look(NEAR_ZOOM, SURVEY_REACH, (x, y, away) => {
+        if (!surveyed!.has(`${x}_${y}`)) return;
         out.push({ key: `${NEAR_ZOOM}/${x}/${y}`, zoom: NEAR_ZOOM, x, y, away, get: () => file(`${x}_${y}.bin`).then((r) => r.arrayBuffer()).then(readTreeTile) });
       });
     }
-    if (seasons) for (const { zoom, reach, most } of SETS) look(zoom, reach, (x, y, away) => {
+    if (seasons) for (const { zoom, reach, most, part } of SETS) look(zoom, zoom === FURTHEST_ZOOM ? Math.min(reach, GROUND_ENDS * back) : reach, (x, y, away) => {
       if (zoom === NEAR_ZOOM && surveyed?.has(`${x}_${y}`)) return;
       const small = zoom === SMALL_ZOOM;
-      out.push({ key: `${zoom}/${x}/${y}${small ? `/${seasons}` : ''}`, zoom, x, y, away, get: () => plantsOver(zoom, x, y, { small, season: seasons, most, clear: zoom !== FAR_ZOOM }) });
+      out.push({ key: `${zoom}/${x}/${y}${small ? `/${seasons}` : ''}`, zoom, x, y, away, get: () => plantsOver(zoom, x, y, { small, season: seasons, most, part, clear: zoom >= NEAR_ZOOM }) });
     });
-    return out.sort((a, b) => a.away - b.away);
+    return out.sort((a, b) => a.away * 2 ** a.zoom - b.away * 2 ** b.zoom);
   };
 
   const next = () => {
