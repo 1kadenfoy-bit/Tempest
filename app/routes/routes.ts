@@ -19,6 +19,7 @@ import { ACTIVITIES, ANY, isAny, listTrails, tripMetres, type ActivityFilter, ty
 import { hoursAlong, keyPoints, LAKE_NEAR_M, POINT_KINDS, POINTS_ON, ROUTE_STEP_M, routeSamples, shapeOf, LOOP_M, streamCrossings, totals, type Place, type PointKind, type Sample, type Shape } from '../../core/routes/route';
 import { lightAlong, lightPlaces, type LightAlong } from '../../core/routes/light';
 import { checksFor } from '../../core/routes/checks';
+import { permitOn } from '../../core/routes/permits';
 import { highPoint, lightLeft, sampleAt, tripDay, type Walk } from '../../core/routes/day';
 import { formatCalendarDay, formatDegrees, formatDistance, formatDuration, formatElevation, formatIsoDay, formatSpeed } from '../../core/units/format';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
@@ -435,14 +436,15 @@ export function setupRoutes(opts: {
     const { lastLight } = sunDay(midnightOf(plan.day), hi.lat, hi.lng);
     const top = new Date(walk.start.getTime() + r.hours[highPoint(r.samples)]! * HOUR);
     const i = w ? stepAt(w.series, top) : -1, depth = w && i >= 0 ? w.series.values.snow_depth?.[i] : undefined;
+    const permit = permitOn(r.samples.map((s): LngLat => [s.lng, s.lat]));
     return {
-      kind: 'trip', route: r, days, day: plan.day, start: walk.start, pace: plan.pace,
+      kind: 'trip', route: r, permit, days, day: plan.day, start: walk.start, pace: plan.pace,
       canEarlier: plan.start >= LEAVE_STEP, canLater: plan.start < 24 * 60 - LEAVE_STEP,
       dot: dotOf(r), weather: w, waiting: w ? '' : opts.waiting(), rated: rating !== null, danger, uv: opts.uv.at,
       checks: checksFor({
         light: lightLeft(walk, lastLight), lastLight, gust: day.day?.gust ?? null, rainMm: day.day?.rainMm ?? NaN, snowLying: (depth ?? 0) >= 0.05,
         avalanche: day.danger && rating ? { rating: `${day.danger.words} avalanche danger`, note: rating.note(hi.e), colour: day.danger.colour } : null,
-        alerts: opts.alerts(),
+        alerts: opts.alerts(), permit: permit !== null || Boolean(!r.edited && r.facts && r.facts.flags & FLAGS.permit),
       }),
       points: shownPoints(), shapes: shapesFor(r.base), shapeNote, mine: mineView(r), garmin: garminSaid,
     };

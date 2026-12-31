@@ -12,7 +12,7 @@ import { lightColour, LIGHT_NAME } from './light-colour';
 import { groundText } from '../../core/routes/ground';
 import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type Pace } from '../../core/routes/route';
 import { degreesOf, sampleAt, weatherThere, type AtPoint } from '../../core/routes/day';
-import { notesOf } from '../../core/routes/hike-files';
+import { FLAGS, notesOf } from '../../core/routes/hike-files';
 import type { LightAlong } from '../../core/routes/light';
 import { fallAt, stepAt } from '../../core/routes/weather';
 import { MAX_NAME, MAX_NOTE } from '../../core/routes/saved';
@@ -293,13 +293,19 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
 
   // What the list knows of it: where it is, how hard, what to know first, and the park's own page.
   const about = el('div', 'card hike-about'), f = r.edited ? null : r.facts;
+  const line = (title: string, words: string) => { if (words) about.append(el('h3', 'group-title', title), el('p', 'route-note', words)); };
+  if (v.permit) {
+    line('Permit', `${v.permit.says} Rules change, so check before you go.`);
+    const a = el('a', 'link-button hike-permit', `See ${v.permit.who}`);
+    a.href = v.permit.url; a.target = '_blank'; a.rel = 'noopener';
+    about.append(a);
+  }
   if (f) {
-    const line = (title: string, words: string) => { if (words) about.append(el('h3', 'group-title', title), el('p', 'route-note', words)); };
     line('Where', [f.park, f.province].filter(Boolean).join(', '));
     line('Starts at', f.start);
     const level = f.level[0]!.toUpperCase() + f.level.slice(1);
     line('Level', f.rated && f.publisher ? `${level}, as ${f.publisher} rates it` : `${level}, worked out from its length, climb and trail`);
-    line('Good to know', notesOf(f.flags).join('. '));
+    line('Good to know', notesOf(v.permit ? f.flags & ~FLAGS.permit : f.flags).join('. '));
     line('Also known as', f.also.join(', '));
     line('Trail from', f.publisher ? `${f.publisher} and OpenStreetMap` : 'OpenStreetMap');
     if (f.url) { const a = el('a', 'link-button', `See it at ${f.publisher || 'its park'}`); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; about.append(a); }
@@ -312,7 +318,7 @@ export function drawTrip(box: HTMLElement, more: HTMLElement, v: TripView, calls
     ...(v.days.length ? [days] : []),
     day,
     ...(v.checks.length ? [section('Check first', '', checks)] : []),
-    ...(f ? [section('About this hike', '', about)] : []),
+    ...(f || v.permit ? [section('About this hike', '', about)] : []),
     section('Stops', v.weather ? `Feels like, wind ${unitLabel('speed')}` : '', stops),
     go,
     watch,
