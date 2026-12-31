@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { atHour, bcTime, flowNumber, parseClever, parseDaily, parseNws, usHour } from './forecast.mjs';
 import { join, joinedAt, landAbove } from './net.mjs';
-import { averages, clip, fitRating, fromAlbers, isLake, joinPieces, landOf, monthsOf, nameOf, nameOfUs, outside, record, simplify } from './lib.mjs';
+import { gaugesOn, reachesUnder, reachNet, wideAt } from './reach-net.mjs';
+import { averages, classOf, clip, cutUp, fitRating, fromAlbers, isLake, joinPieces, landOf, monthsOf, nameOf, nameOfUs, outside, rapidsOf, record, simplify } from './lib.mjs';
 
 const H = 3_600_000;
 const file = (rows: string[]) => `CLEVER,ISSUED AT: 9:30 AM PST 2026-12-24\nDATE,HOUR,Q,LOWER,UPPER\n${rows.join('\n')}\n`;
@@ -111,6 +112,13 @@ describe('the lines outside BC', () => {
     expect(outside([p(0, 0), p(300, 0)], [lake])).toEqual([[p(0, 0), p(100, 0)], [p(200, 0), p(300, 0)]]);
     expect(outside([p(0, 90), p(300, 90)], [lake])).toEqual([[p(0, 90), p(300, 90)]]);
   });
+  it('are cut into parts that each hear of their own land, end to end', () => {
+    const at = (lon: number) => ({ lat: 0, lon }), parts = cutUp([at(0), at(0.05), at(0.1)], 4);
+    expect(parts.length).toBe(3);
+    expect(parts[1]![0]).toEqual(parts[0]!.at(-1));
+    expect(parts.at(-1)!.at(-1)).toEqual(at(0.1));
+    expect(cutUp([at(0), at(0.01)], 4)).toEqual([[at(0), at(0.01)]]);
+  });
   it('take water with no name of its kind for a lake only where it is wide', () => {
     expect(isLake(lake, [[p(0, 0), p(300, 0)]])).toBe(true);
     expect(isLake([[p(0, -5), p(300, -5), p(300, 5), p(0, 5)]], [[p(0, 0), p(300, 0)]])).toBe(false);
@@ -143,6 +151,40 @@ describe('the survey’s lines as one river system', () => {
     expect(joinedAt(net, lines, at, 1)).toEqual({ below: { gauge: 70, km: 1 }, above: [], beside: [71] });
     expect(joinedAt(net, lines, at, 3).below).toEqual({ gauge: 72, km: 0 });
     expect(joinedAt(net, lines, new Map([[0, 70]]), 3).below).toBeNull();
+  });
+});
+
+describe('GEOGLOWS’s pieces as one river system, outside BC', () => {
+  // Two branches meet and go on: 1 and 2 into 3, 3 into 4, about 7 km apart.
+  const reaches = [[1, 3, 100, 45.06, -90], [2, 3, 400, 45.06, -90.1], [3, 4, 520, 45, -90.05], [4, 99, 560, 44.94, -90.05]], { net, lines } = reachNet(reaches);
+  it('knows what flows into what, and about how far', () => {
+    expect(net.down).toEqual([2, 2, 3, -1]);
+    expect(net.ups[2]).toEqual([0, 1]);
+    expect(lines[2]!.to).toBeGreaterThan(6600);
+    expect(lines[2]!.to).toBeLessThan(9500);
+  });
+  it('puts a gauge on the piece that drains its land, not the nearest, and none far off', () => {
+    const at = gaugesOn(reaches, [{ index: 7, lat: 45.055, lon: -90.02, area: 105 }, { index: 8, lat: 44.99, lon: -90.05, area: 530 }, { index: 9, lat: 45, lon: -90.05, area: 9000 }]);
+    expect([...at]).toEqual([[2, 8], [0, 7]]);
+    expect(joinedAt(net, lines, at, 1)).toMatchObject({ below: { gauge: 8 }, above: [], beside: [7] });
+  });
+  it('finds the piece under a line of the map', () => {
+    const line = (area: number) => ({ area, points: [{ lat: 45.01, lon: -90.06 }, { lat: 45.05, lon: -90.08 }] });
+    expect(reachesUnder(reaches, net, [line(420), line(5000), { points: [] }])).toEqual([1, -1, -1]);
+    const guessed = { ...line(200), guess: true };
+    reachesUnder(reaches, net, [guessed]);
+    expect(guessed.area).toBe(400);
+  });
+  it('is less sure in the dry west', () => expect([wideAt(45, -80), wideAt(38, -110), wideAt(47, -122)]).toEqual([1, 1.7, 1]));
+});
+
+describe('the rapids of the US', () => {
+  it('have their class as the international scale writes it, or none', () => {
+    expect(['3', '4+', 'IV', '2-3', 'III-IV', 'class 5', '3;4', '10', 'fast', 'yes', '7'].map(classOf)).toEqual(['III', 'IV+', 'IV', 'II–III', 'III–IV', 'V', 'III–IV', undefined, undefined, undefined, undefined]);
+  });
+  it('told by both sources are one, with the name of one and the class of the other', () => {
+    const rows = [[-112, 36, '', ''], [-112.0003, 36, '', ''], [-112.1, 36, 'Lava Falls', ''], [-112.101, 36, 'Lava falls', '5'], [-112.001, 36, 'Crystal', '4'], [-112.05, 36, '', '2']] as [number, number, string, string][];
+    expect(rapidsOf(rows).map((r: { name?: string; cls?: string }) => [r.name, r.cls])).toEqual([['Crystal', 'IV'], ['Lava Falls', 'V'], [undefined, 'II']]);
   });
 });
 

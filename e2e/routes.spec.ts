@@ -150,7 +150,8 @@ test('Your day by the sun: full sun, forest and mountain shade along the walk', 
   await expect(day.locator('.day-legend')).toContainText('If the sky is clear', { timeout: 60_000 });
   for (const kind of ['Full sun', 'Partial shade', 'Full shade', 'Sun down']) await expect(day.locator('.day-legend')).toContainText(kind);
   await expect(day.locator('.day-cells')).toContainText(/Sun or shade\s*(Full sun|Partial shade|Full shade|Sun down)/);
-  await day.scrollIntoViewIfNeeded();
+  // Only for the picture. The card is drawn again as answers land, so finding and scrolling are one step (as in my-hikes.spec.ts).
+  await expect(() => day.scrollIntoViewIfNeeded({ timeout: 2_000 })).toPass({ timeout: 30_000 });
   await page.screenshot({ path: `${reportDir('routes')}/your-day-sun.png` });
 });
 

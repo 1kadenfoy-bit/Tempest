@@ -3,6 +3,8 @@
 import type { DailyFlow, GaugeLine, RiverGauge } from './gauges';
 import type { Reach } from './network';
 
+/** Rapids on record by a pin: how far, and the name and class (I to VI) where the record has one. */
+export interface RapidsNear { km: number; name?: string | undefined; cls?: string | undefined }
 /** Water falling and melting on the land above a gauge, each hour from `from` (hours since 1970), in mm of water over that land. */
 export interface Feed { from: number; rain: readonly number[]; melt: readonly number[]; snow: readonly number[] }
 
@@ -14,7 +16,7 @@ export interface RiverPin {
   /** The river at the pin where there is no gauge; null with none near. */
   reach: Reach | null;
   /** The rapids on record near it, nearest first. */
-  rapids: readonly { km: number; name?: string | undefined }[];
+  rapids: readonly RapidsNear[];
   /** The river lines could not be read, so whether there is a river here is not known. */
   failed?: boolean;
 }

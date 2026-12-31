@@ -6,6 +6,7 @@ import type { FoundName, TrailEntry } from '../../core/routes/hike-files';
 import type { LngLat } from '../../core/routes/join';
 import type { ActivityFilter, Range } from '../../core/routes/list';
 import type { Check } from '../../core/routes/checks';
+import type { Permit } from '../../core/routes/permits';
 import type { TripDay } from '../../core/routes/day';
 import type { Activity, KeyPoint, Pace, PointKind, Sample, Shape, Totals } from '../../core/routes/route';
 import type { LightAlong } from '../../core/routes/light';
@@ -156,6 +157,8 @@ export interface TripView {
   /** The UV index at a time and height on the trip; null until it is in, or where there is none. */
   uv: (t: Date, height: number) => number | null;
   checks: Check[];
+  /** The permit, ticket or booking this hike is known to need. */
+  permit: Permit | null;
   points: ReadonlySet<PointKind>;
   shapes: Shape[];
   shapeNote: string;

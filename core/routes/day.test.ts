@@ -63,7 +63,7 @@ describe('one day of a trip', () => {
 });
 
 describe('check first', () => {
-  const calm = { light: 2, lastLight: at(1), gust: { kmh: 20, t: at(0) }, rainMm: 0, snowLying: true, avalanche: null, alerts: null };
+  const calm = { light: 2, lastLight: at(1), gust: { kmh: 20, t: at(0) }, rainMm: 0, snowLying: true, avalanche: null, alerts: null, permit: false };
   const marks = (x: Partial<typeof calm>) => Object.fromEntries(checksFor({ ...calm, ...x }).map((c) => [c.id, c.mark]));
   it('marks little light, strong gusts and rain on snow', () => {
     expect(marks({})).toEqual({ light: 'fine', gust: 'fine' });
@@ -72,6 +72,9 @@ describe('check first', () => {
     expect(marks({ gust: { kmh: 60, t: at(0) } }).gust).toBe('look');
     expect(marks({ rainMm: 3 }).rain).toBe('look');
     expect(marks({ rainMm: 3, snowLying: false }).rain).toBe('fine');
+  });
+  it('says first when a permit is needed', () => {
+    expect(checksFor({ ...calm, permit: true })[0]).toMatchObject({ id: 'permit', mark: 'look' });
   });
   it('passes the avalanche rating on as issued, with no mark of its own', () => {
     const [c] = checksFor({ ...calm, light: null, gust: null, avalanche: { rating: '3 - Considerable', note: 'Avalanche Canada', colour: '#F7941E' } });

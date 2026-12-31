@@ -25,6 +25,8 @@ export interface Joined {
   above: readonly { index: number; km: number }[];
   /** The first gauges up the other branches that reach the gauge below. */
   beside: readonly number[];
+  /** How many times wider the likely range is here than where the ways were fitted: dams and farms take the water of dry country. */
+  wide?: number | undefined;
 }
 export type FlowWay = 'between' | 'fork' | 'along' | 'nearby';
 export interface FlowEstimate {
@@ -68,6 +70,6 @@ export function flowEstimate(r: Joined, near: readonly { index: number; share: n
   if (!ways.length) return null;
   const say = ways.map((w) => 1 / w.off ** 2), whole = sum(say), log = sum(ways.map((w, k) => w.log * say[k]!)) / whole;
   // Ways that disagree say the estimate is less sure than each claims.
-  const apart = sum(ways.map((w, k) => say[k]! * (w.log - log) ** 2)) / whole, off = Math.sqrt(1 / whole + apart) * fit.wide;
+  const apart = sum(ways.map((w, k) => say[k]! * (w.log - log) ** 2)) / whole, off = Math.sqrt(1 / whole + apart) * fit.wide * (r.wide ?? 1);
   return { flow: Math.exp(log), lo: Math.exp(log - off), hi: Math.exp(log + off), way: ways.reduce((a, b) => (b.off < a.off ? b : a)).way };
 }

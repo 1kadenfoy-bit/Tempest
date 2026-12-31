@@ -207,8 +207,8 @@ function rapidsCard(ctx: DetailContext): Card | null {
     if (!near.length) return null;
     return {
       kind: 'rapids', title: 'Rapids', meta: `${near.length} within ${formatDistance(NEAR_KM, undefined, true)}`,
-      list: near.slice(0, MOST_NEAR).map((r) => ({ badge: null, name: r.name ?? `Rapids, ${formatDistance(r.km)} away`, note: r.name ? `${formatDistance(r.km)} away · no class on record` : 'No name or class on record' })),
-      note: 'Marked by the BC Freshwater Atlas. No class does not mean easy.',
+      list: near.slice(0, MOST_NEAR).map((r) => ({ badge: r.cls ?? null, name: r.name ?? `Rapids, ${formatDistance(r.km)} away`, note: r.name ? `${formatDistance(r.km)} away${r.cls ? '' : ' · no class on record'}` : r.cls ? 'No name on record' : 'No name or class on record' })),
+      note: `Marked by ${areaContains(BC, pin.lon, pin.lat) ? 'the BC Freshwater Atlas' : 'the US Geological Survey and OpenStreetMap'}. No class does not mean easy.`,
     };
   }
   const list = run.rapids.map((r) => ({ badge: r.cls ?? null, name: r.name, note: r.note }));
@@ -298,10 +298,10 @@ function yearCard(h: Here, t: number): Card | null {
 
 /** What an estimate rests on, and how far off each way was at gauges hidden one at a time (tools/rivers/hide.mjs). */
 const WAYS: Record<FlowWay, string> = {
-  between: 'Between gauges: the flow above, and a share of what comes in on the way, by the land here. At gauges hidden to test it, typically 9% off.',
-  fork: 'A branch without a gauge: the flow below the fork, less what the other branches carry. At gauges hidden to test it, typically 27% off, but only 12 could be tried.',
-  along: 'The gauge’s flow, made larger or smaller for the land that drains here. At gauges hidden to test it, typically 29% off.',
-  nearby: 'No gauge on this water tells enough, so mostly from what rivers nearby carry for their land. At gauges hidden to test it, typically 57% off.',
+  between: 'Between gauges: the flow above, and a share of what comes in on the way, by the land here. At gauges hidden to test it, typically 10% off.',
+  fork: 'A branch without a gauge: the flow below the fork, less what the other branches carry. At gauges hidden to test it, typically 38% off.',
+  along: 'The gauge’s flow, made larger or smaller for the land that drains here. At gauges hidden to test it, typically 30% off.',
+  nearby: 'No gauge on this water tells enough, so mostly from what rivers nearby carry for their land. At gauges hidden to test it, typically 60% off.',
 };
 /** At most so many gauges are listed. */
 const MOST_ROWS = 6;
