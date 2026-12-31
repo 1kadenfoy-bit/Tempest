@@ -1,0 +1,21 @@
+name: Rapids of the United States
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/rapids-us.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node tools/rivers/rapids-us.mjs /tmp/rapids.json
+      - name: Print it
+        run: ls -l /tmp/rapids.json; gzip -9c /tmp/rapids.json | base64 -w 1000 | sed 's/^/DATA:/'
