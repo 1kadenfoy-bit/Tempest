@@ -229,3 +229,25 @@ test('air quality: ECCC (recorded Nov 18 answer), AQHI as issued, source menu, s
   await menu.getByRole('button', { name: 'Close' }).click();
   expect(errors).toEqual([]);
 });
+
+// Kaden, Dec 27 2026: "I'd like to now include USA in the mix".
+test.describe('in the US', () => {
+  test.use({ geolocation: { latitude: 47.6, longitude: -120.5 }, permissions: ['geolocation'] });
+  test('air quality in the US: the AQI as AirNow issues it, in its own words, not the AQHI', async ({ page, context }) => {
+    await stub(context, { aqhi: true });
+    const now = Date.parse('2026-11-18T12:30:00Z');
+    const areas = [{ name: 'Wenatchee', state: 'WA', lat: 47.42, lon: -120.31, zone: -8, agency: 'Washington Department of Ecology', now: [now - 1_800_000, 72, 'Moderate', 'PM2.5'], days: [['2026-11-18', 60, 'Moderate', 'PM2.5', false]] }];
+    await context.route('**/station-data/aqi/us.json', (r) => r.fulfill({ contentType: 'application/json', headers: CORS, body: JSON.stringify({ made: now, areas }) }));
+    await page.clock.setFixedTime(new Date(now));
+    await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'air-quality' })));
+    await page.goto('/?insets=47,34');
+    await expect(page.locator('body')).toHaveAttribute('data-air-aqhi', 'outside', { timeout: 45_000 });
+    await page.locator('#sheet-handle').click();
+    const details = page.locator('.details');
+    await expect(details).toContainText('AQI 72 · Moderate');
+    await expect(details).toContainText(/AirNow · PM2\.5 · measured .+ in Wenatchee, WA/);
+    await expect(details).not.toContainText('AQHI 1');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/details-us-aqi.png` });
+  });
+});

@@ -144,13 +144,14 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     const uv = uvLayer?.bars?.(pin, day, new Date(day.getTime() + 24 * 3_600_000), 3, deps.settingsFor(uvLayer))?.bins.filter((b) => Number.isFinite(b.hi)) ?? [];
     const most = uv.length ? uv.reduce((a, b) => (b.hi > a.hi ? b : a)) : null;
     // "2 · Low risk": the number, and what ECCC calls it under it.
-    const [aqhi, risk] = (air?.facts?.(pin, i, ctx.start, ctx.end, deps.settingsFor(air)).find((f) => f.label === 'AQHI')?.value ?? '–').split(' · ');
+    const index = air?.facts?.(pin, i, ctx.start, ctx.end, deps.settingsFor(air)).find((f) => f.label === 'AQHI' || f.label === 'AQI');
+    const [aqhi, risk] = (index?.value ?? '–').split(' · ');
     return {
       kind: 'stats', title: 'Sun and air', stats: [
         { label: 'Sunrise', value: rise ? formatClock(rise) : '–' },
         { label: 'Sunset', value: set ? formatClock(set) : '–' },
         { label: 'Top UV', value: most ? most.label || '0' : '–' },
-        { label: 'AQHI', value: aqhi ?? '–', sub: risk },
+        { label: index?.label ?? 'AQHI', value: aqhi ?? '–', sub: risk },
       ],
     };
   }

@@ -5,7 +5,7 @@
 // sees a provider. No v8 design exists: every slot is the plainest version
 // built from the shell's existing parts.
 import { PM25_STOPS, aqhiShown, pm25Position } from '../../core/air/pm25';
-import { airIndex, airState, airValue, aqhiForecastAt, type AirState } from '../../core/air/state';
+import { airIndex, airState, airValue, aqhiForecastAt, aqiDayAt, type AirState } from '../../core/air/state';
 import { fireTitle, firesNear } from '../../core/air/fires';
 import { formatConcentration, formatCursorTime, formatDistance, formatTimeRange, formatWhen } from '../../core/units/format';
 import { formatRunAge } from '../../core/time/run-age';
@@ -126,8 +126,10 @@ export function facts(now: Date): Fact[] {
     const n = firesNear(s.fires.list, s.pin, t, now, NEAR_KM).length;
     fires = n ? `${n} within ${formatDistance(NEAR_KM, undefined, true)}` : 'None nearby';
   }
+  const us = usIndex(s, t, now);
   return [
-    { label: 'AQHI', value: sh ? `${sh.text} · ${sh.risk}` : '–' },
+    // The US has an index of its own, with its own scale and words.
+    us ? { label: 'AQI', value: us.text } : { label: 'AQHI', value: sh ? `${sh.text} · ${sh.risk}` : '–' },
     { label: 'Wildfires', value: fires },
   ];
 }
@@ -197,12 +199,33 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   }
 }
 
+const POLLUTANT: Record<string, string> = { OZONE: 'ozone', 'PM2.5': 'PM2.5', PM10: 'PM10', NO2: 'nitrogen dioxide', CO: 'carbon monoxide' };
+/** The US index for the hour shown, as issued: measured within the last hours, else the day's forecast. `text` is "72 · Moderate", "–" with neither; null outside the US. */
+function usIndex(s: AirState, t: Date | null, now: Date): { text: string; note: string } | null {
+  const a = s.aqi;
+  if (a === 'outside' || (a === 'none' && s.aqhi !== 'outside')) return null;
+  if (!t || !a || a === 'error' || a === 'none') return { text: '–', note: '' };
+  const o = a.observed, day = aqiDayAt(a, t), of = (p: string) => (POLLUTANT[p] ? `${POLLUTANT[p]} · ` : '');
+  if (o && Math.abs(t.getTime() - now.getTime()) < 3_600_000 && now.getTime() - o.time.getTime() < 4 * 3_600_000) {
+    return { text: `${o.value} · ${o.category}`, note: `AirNow · ${of(o.pollutant)}measured ${formatWhen(o.time, now)} in ${a.area}` };
+  }
+  if (day) return { text: `${day.value === null ? '' : `${day.value} · `}${day.category}`, note: `AirNow · ${of(day.pollutant)}forecast for the day in ${a.area}${day.actionDay ? ' · an action day' : ''}` };
+  return { text: '–', note: '' };
+}
+
 /** One card for the hour shown (Kaden, Dec 24 2026: "there is too many words in this card"): what a station measured now, else what is forecast. */
 function aqhiCards(s: AirState, t: Date, now: Date): Card[] {
   const a = s.aqhi;
   const card = (text: string, note?: string): Card[] => [{ kind: 'status', icon: 'info', text, ...(note ? { note } : {}) }];
+  const us = usIndex(s, t, now);
+  if (us) {
+    if (s.aqi === 'error') return card('No answer from the US air quality index');
+    if (s.aqi === 'none') return card('No US air quality area within 100 km');
+    if (!s.aqi) return card('Loading the air quality index…');
+    return us.note ? card(`AQI ${us.text}`, us.note) : card(`No AQI for ${formatCursorTime(t)}`);
+  }
   if (a === 'error') return card('No answer from ECCC’s air quality index');
-  if (a === 'outside') return card('No air quality index here', 'ECCC covers Canada');
+  if (a === 'outside') return card('No air quality index here', 'It covers Canada and the US');
   if (!a) return card('Loading the air quality index…');
   const o = a.observed, f = a.forecast, at = aqhiForecastAt(f, t);
   const shown = (v: number) => { const sh = aqhiShown(v); return `AQHI ${sh.text} · ${sh.risk}`; };
@@ -261,12 +284,12 @@ export function footer(now = new Date()): string[] {
   const s = airState();
   if (!s.source) return [];
   const lines = [`${s.source.label} · ${s.source.gridKm} km${s.run && s.source.id === 'eccc' ? ` · ${formatRunAge(s.run, now)}` : s.fetchedAt ? ` · fetched ${formatWhen(s.fetchedAt, now)}` : ''}`];
-  lines.push('AQHI from ECCC, fires from BC Wildfire Service');
+  lines.push(`${s.aqi === 'outside' ? 'AQHI from ECCC' : 'AQI from AirNow, preliminary'}, fires from BC Wildfire Service`);
   return lines;
 }
 
 export function settingsNote(): string {
-  return 'Smoke and fine particles are model forecasts on a grid: ECCC’s RAQDPS (10 km, 72 h ahead, with FireWork’s wildfire smoke), or CAMS global (about 40 km, all particles only) from the source button. Colours follow ECCC’s own PM2.5 scale, blended. The Air Quality Health Index and the fires are shown exactly as ECCC and BC Wildfire Service issue them: values, status words and dates are theirs; Tempest only chooses which fires were burning at the cursor’s time from their issued dates. Online only; the latest fires are kept on the phone.';
+  return 'Smoke and fine particles are model forecasts on a grid: ECCC’s RAQDPS (10 km, 72 h ahead, with FireWork’s wildfire smoke), or CAMS global (about 40 km, all particles only) from the source button. Colours follow ECCC’s own PM2.5 scale, blended. The Air Quality Health Index (Canada), the Air Quality Index (US) and the fires are shown exactly as ECCC, AirNow and BC Wildfire Service issue them: values, status words and dates are theirs; Tempest only chooses which fires were burning at the cursor’s time from their issued dates. Online only; the latest fires are kept on the phone.';
 }
 
 /**

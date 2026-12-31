@@ -49,8 +49,8 @@ Merge one row at a time.
 | **Radar** | ECCC's composite | `adapters/eccc-radar/` | Done: the same composite holds the US radars |
 | **Weather stations** | ECCC and about 25 networks | `adapters/`, `tools/stations/`, `app/stations/networks.ts` | Done: National Weather Service, SNOTEL, NOAA's industry and home stations, airports |
 | **Weather alerts** | ECCC | `SERVICES` in `app/alerts/alerts.ts` | Done Dec 30: National Weather Service. Its own colour for each kind of alert is not shown |
-| **Smoke and fine particles** | ECCC RAQDPS 10 km | `app/air/air.ts` | The model reaches the US; the map reads it only around BC |
-| **Air quality index** | AQHI | `adapters/eccc-aqhi/`, `layers/air-quality/` | Not started. The US has its own index and scale, the AQI (AirNow) |
+| **Smoke and fine particles** | ECCC RAQDPS 10 km | `app/air/air.ts` | Done Dec 30: the same model, except the south tips of Texas and Florida, and Hawaii (the world's 40 km model there) |
+| **Air quality index** | AQHI | `adapters/eccc-aqhi/`, `adapters/airnow-aqi/`, `tools/air/`, `layers/air-quality/` | Done Dec 30: AirNow's AQI, with its own scale and words |
 | **Wildfires** | BC only | `adapters/bc-wildfire/`, `app/air/fires.ts` | Not started (the interagency fire centre's list) |
 | **Avalanche forecasts** | Avalanche Canada | `app/avalanche/`, `adapters/avalanche-org/` | Done: the US centres |
 | **Avalanche bands** (where the trees stop) | measured from tree cover | `tools/build-treeline.mjs` | Done in the US centres' zones |

@@ -10,7 +10,7 @@ export const method: readonly MethodPart[] = [
     title: 'Smoke near the ground',
     equations: [R`c = \mathrm{PM}_{2.5}(x,\,t)`],
     terms: [
-      { symbol: 'c', meaning: 'Fine particles (µg/m³) at the surface: wildfire smoke from ECCC’s FireWork in Canada, the model’s PM2.5 elsewhere. Shown as given' },
+      { symbol: 'c', meaning: 'Fine particles (µg/m³) at the surface: wildfire smoke from ECCC’s FireWork in Canada and the US, the model’s PM2.5 elsewhere. Shown as given' },
     ],
   },
   {
@@ -18,6 +18,13 @@ export const method: readonly MethodPart[] = [
     equations: [R`\mathrm{AQHI} = \text{ECCC forecast for the area}`],
     terms: [
       { symbol: R`\mathrm{AQHI}`, meaning: 'Not computed by the app: the value ECCC issues, with its risk words' },
+    ],
+  },
+  {
+    title: 'AQI, in the US',
+    equations: [R`\mathrm{AQI} = \text{AirNow value for the area}`],
+    terms: [
+      { symbol: R`\mathrm{AQI}`, meaning: 'Not computed by the app: the US index of the nearest reporting area, measured or forecast for the day, with its own words. Its scale runs to 500 and is not the AQHI’s' },
     ],
   },
   {
@@ -37,7 +44,8 @@ export const method: readonly MethodPart[] = [
 ];
 
 export const sources: readonly string[] = [
-  'Smoke: ECCC FireWork (RAQDPS-FW) model (Pavlovic et al. 2016, J. Air & Waste Management Association); CAMS outside Canada',
+  'Smoke: ECCC FireWork (RAQDPS-FW) model (Pavlovic et al. 2016, J. Air & Waste Management Association); CAMS elsewhere',
   'AQHI: Stieb et al. 2008, J. Air & Waste Management Association; values as issued by ECCC',
+  'AQI: US EPA AirNow with state, tribal and local agencies, preliminary, as issued',
   'Fires: BC Wildfire Service current fire locations',
 ];

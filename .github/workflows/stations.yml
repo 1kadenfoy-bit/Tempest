@@ -25,7 +25,7 @@ on:
     - cron: '12,42 * * * *'
   push:
     branches: [main]
-    paths: ['tools/stations/**', 'tools/cameras/**', 'tools/rivers/**', '.github/workflows/stations.yml']
+    paths: ['tools/stations/**', 'tools/cameras/**', 'tools/rivers/**', 'tools/air/**', '.github/workflows/stations.yml']
   workflow_dispatch:
 
 permissions:
@@ -71,6 +71,10 @@ jobs:
       - name: Copy the rivers' readings and forecast
         continue-on-error: true
         run: node tools/rivers/relay.mjs ../data
+      # The US Air Quality Index (Dec 30, 2026; adapters/airnow-aqi/aqi.ts).
+      - name: Copy the US air quality index
+        continue-on-error: true
+        run: node tools/air/relay.mjs ../data
       # Once a day (it keeps count itself): where the cameras outside BC are. A
       # source it cannot reach is asked again by the next run, and a failure here
       # keeps the stations' readings coming.

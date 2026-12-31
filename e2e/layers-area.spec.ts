@@ -96,7 +96,8 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
   const details = page.locator('.details');
   // Kaden, Dec 24 2026: fewer words on the air quality card (Interface rule 76).
   await expect(details).toContainText('No air quality index here');
-  await expect(details).toContainText('ECCC covers Canada');
+  // The US has an index of its own since Dec 30 2026 (Kaden, Dec 27: "include USA in the mix"), so the card names both.
+  await expect(details).toContainText('It covers Canada and the US');
   await expect(details).toContainText('BC Wildfire Service covers BC');
 
   // The layer tiles are never greyed out (Interface rule 34).

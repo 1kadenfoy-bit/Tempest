@@ -10,7 +10,7 @@
 //
 // Each source is asked only inside its declared area (globe task 10): ECCC's
 // smoke forecast where Canada and the US are on screen, the AQHI for pins in
-// Canada, BC Wildfire's fires where British Columbia is on screen.
+// Canada, the US index (AQI) for pins in the US, BC Wildfire's fires where British Columbia is on screen.
 //
 // Auto (Kaden, Dec 5, "model borders"): RAQDPS where the app reads it (its
 // area, within the box the fill is read in), CAMS global beyond, each pixel
@@ -32,6 +32,7 @@ import { formatWhen } from '../../core/units/format';
 import * as raqdps from '../../adapters/eccc-geomet/raqdps';
 import * as cams from '../../adapters/openmeteo-air/cams';
 import * as aqhi from '../../adapters/eccc-aqhi/aqhi';
+import * as aqi from '../../adapters/airnow-aqi/aqi';
 import { areaContains, boxOfBounds, coverage, touches, type Box, type Ring } from '../../core/sources/area';
 import { borderLines, hasGap, holds, mercX, mercY, onlySource, sourceMask, type Chooser } from '../../core/sources/plan';
 import { clearBorder, setBorder } from '../map/source-border';
@@ -56,8 +57,11 @@ export interface AirOptions {
   onData(): void;
 }
 
-/** Where the fill's data may be asked for (BC and its neighbours). */
-const LIMIT: [number, number, number, number] = [-140, 47, -113, 61];
+/**
+ * Where RAQDPS has values, as far as a plain box can say (its whole grid read on Dec 30, 2026). Its southern edge is
+ * curved: the south tips of Texas and Florida, and Hawaii, are left to CAMS. Until then it was read around BC only.
+ */
+const LIMIT: [number, number, number, number] = [-168, 27.2, -50, 78];
 const TIMES_TTL = 10 * 60_000;
 const AQHI_TTL = 15 * 60_000;
 
@@ -86,7 +90,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   /** The source whose hours the cursor steps through: the one picked, or with Auto RAQDPS wherever it reaches the screen. */
   const chosen = (): AirSourceId => (opts.sourceId() === 'cams' || (auto() && !ecccReaches()) ? 'cams' : 'eccc');
   /** The source read at a place: Auto picks the one there. */
-  const sourceAt = (lon: number, lat: number): AirSourceId => (auto() ? (areaContains(raqdps.source.area, lon, lat) ? 'eccc' : 'cams') : chosen());
+  const sourceAt = (lon: number, lat: number): AirSourceId => (auto() ? (ecccAt(lon, lat) ? 'eccc' : 'cams') : chosen());
   const src = () => sourceFor(chosen(), opts.settings().shown !== 'all');
   const variable = () => src().variable;
   /** ECCC's smoke forecast is asked only where its area reaches the screen; CAMS global reaches everywhere. */
@@ -333,7 +337,8 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   async function loadAqhi() {
     const p = opts.pin();
     if (!p) return;
-    // ECCC issues the AQHI for Canada: elsewhere nothing is asked.
+    void loadAqi(p);
+    // ECCC issues the AQHI for Canada: elsewhere it is not asked.
     if (!aqhiHere(p)) { aqhiKey = ''; setAirState({ aqhi: 'outside' }); document.body.dataset.airAqhi = 'outside'; opts.onData(); return; }
     const key = `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
     if (key === aqhiKey && Date.now() - aqhiAt < AQHI_TTL) return;
@@ -357,6 +362,26 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
       setAirState({ aqhi: 'error' });
     }
     document.body.dataset.airAqhi = 'ready';
+    opts.onData();
+  }
+
+  /** The US index: one small file for the whole country (the station helper's), the nearest reporting area read from it. */
+  let aqiFile: { at: number; json: Promise<unknown> } | null = null;
+  async function loadAqi(p: { lat: number; lon: number }) {
+    if (!areaContains(aqi.source.area, p.lon, p.lat)) { setAirState({ aqi: 'outside' }); return; }
+    if (!aqiFile || Date.now() - aqiFile.at > AQHI_TTL) {
+      if (!aqiFile) setAirState({ aqi: null });
+      aqiFile = { at: Date.now(), json: online() ? fetchKept(aqi.source.baseUrl, 'us-aqi').then((r) => r.json) : Promise.reject(new Error('offline')) };
+    }
+    try {
+      const near = aqi.nearestArea(await aqiFile.json, p.lat, p.lon), now = opts.pin();
+      if (!now || now.lat !== p.lat || now.lon !== p.lon) return;
+      setAirState({ aqi: near ?? 'none' });
+    } catch (err) {
+      console.warn('no US air quality index', err);
+      aqiFile = null;
+      setAirState({ aqi: 'error' });
+    }
     opts.onData();
   }
 
