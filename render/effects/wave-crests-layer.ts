@@ -10,6 +10,7 @@ import { crestLength, crestRun, type Crest } from '../../core/waves/crests';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, scaleZ, setGlobeUniforms } from '../globe';
 import { linkProgram, type Uniforms } from '../webgl';
+import { FrameTimer, SLOW_MS, motionRests, motionSeconds } from './frame-timer';
 
 /** Points along a crest. */
 const POINTS = 11;
@@ -17,8 +18,6 @@ const POINTS = 11;
 const FLOATS = 11;
 /** How much faster than life the crests come round: at life's pace the map would seem to stand still. */
 const FASTER = 3;
-/** Time between frames (ms): waves are slow, and the map is redrawn with them. */
-const FRAME_MS = 30;
 
 const BODY = `layout(location = 0) in vec2 a_on;      // along the crest -1 to 1, and its side
 layout(location = 1) in vec3 a_at;      // from u_origin (mercator), and metres up
@@ -75,8 +74,9 @@ export class WaveCrestsLayer implements CustomLayerInterface {
   private stale = false;
   private visible = false;
   private show = 1;
-  private timer = 0;
   private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
+  /** Waves are slow, and the map is redrawn with them. */
+  private readonly timer = new FrameTimer(this.again);
   /** Frames drawn moving so far; stands still while hidden (for tests). */
   frames = 0;
 
@@ -117,7 +117,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
   }
 
   onRemove(): void {
-    clearTimeout(this.timer);
+    this.timer.stop();
     document.removeEventListener('visibilitychange', this.again);
     this.programs?.dispose();
     if (this.gl) { this.gl.deleteVertexArray(this.vao); for (const b of this.buffers) this.gl.deleteBuffer(b); }
@@ -140,7 +140,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     g.uniform2f(loc.u_origin!, this.origin[0] + Math.round(mercX(lng) - this.origin[0]), this.origin[1]);
     g.uniform1f(loc.u_px!, px);
     g.uniform1f(loc.u_up!, 1.5 * px * metresPerUnitAt(Math.abs(mercY(lat) - this.origin[1]) < 0.1 ? lat : 0));
-    g.uniform1f(loc.u_time!, this.still ? 0 : (performance.now() / 1000) % 3600);
+    g.uniform1f(loc.u_time!, this.still ? 0 : motionSeconds() % 3600);
     g.uniform1f(loc.u_show!, this.show);
     g.bindVertexArray(this.vao);
     if (this.stale) { g.bindBuffer(g.ARRAY_BUFFER, this.buffers[1]!); g.bufferData(g.ARRAY_BUFFER, this.data, g.DYNAMIC_DRAW); this.stale = false; }
@@ -154,8 +154,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     g.depthMask(true);
     g.bindVertexArray(null);
     if (this.still || document.hidden) return;
-    this.frames++;
-    clearTimeout(this.timer);
-    this.timer = window.setTimeout(this.again, FRAME_MS);
+    if (!motionRests()) this.frames++;
+    this.timer.next(SLOW_MS);
   }
 }
