@@ -6,6 +6,7 @@
 import type { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { cameraOf, groundInView, LEANING, placeAt } from '../../core/geo/leaning-view';
 import type { BBox } from '../../core/geo/grid-request';
+import { groundUnder } from '../../render/ground-under';
 import { maplibregl } from './maplibre';
 
 /** Whether the map looks along the mountains rather than down on them. */
@@ -23,7 +24,7 @@ export function onScreen(map: MapLibreMap): LngLatBounds {
 
 /** The place under each point of the screen, for going over many of them; null in the sky. */
 export function placesUnder(map: MapLibreMap): (x: number, y: number) => { lng: number; lat: number } | null {
-  if (!leansOver(map)) return (x, y) => map.unproject([x, y]);
+  if (!leansOver(map)) return groundUnder(map);
   const camera = cameraOf(map);
   return (x, y) => placeAt(camera, x, y);
 }
