@@ -43,7 +43,7 @@ const FINGER_PX = 44;
 function joinedOf(p: Record<string, number | string>): Joined | undefined {
   if (!p.m) return undefined;
   const list = (v: number | string | undefined) => (v === undefined ? [] : String(v).split(',').map((x) => { const [index, km] = x.split(':').map(Number); return { index: index!, km: km ?? 0 }; }));
-  return { mean: Number(p.m) / 100, below: p.d === undefined ? null : { index: Number(p.d), km: Number(p.dk ?? 0) }, above: list(p.u), beside: list(p.v).map((g) => g.index) };
+  return { mean: Number(p.m) / 100, below: p.d === undefined ? null : { index: Number(p.d), km: Number(p.dk ?? 0) }, above: list(p.u), beside: list(p.v).map((g) => g.index), wide: p.x === undefined ? undefined : Number(p.x) / 10 };
 }
 
 /** The river at a place, a larger one winning from a little further, and the

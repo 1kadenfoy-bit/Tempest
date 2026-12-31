@@ -14,7 +14,10 @@
 // - OpenStreetMap (ODbL), as Protomaps builds the app's own base map from it:
 //   the rivers' lines, so they lie on the water the map draws, and the lakes
 //   they stop at. Most of Canada's were brought in from the federal survey.
-// - GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0: how much land each river drains.
+// - GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0: how much land each river drains, what
+//   it flows into and how much water it usually carries. A line carries the
+//   gauges along its river as in lines.mjs, and `x`, how many tenths as wide its
+//   likely range is; each gauge's usual flow is written into its list.
 //
 // Only rivers within reach of a gauge are read. A line stops at a lake's shore
 // and goes on where the river leaves it.
@@ -26,9 +29,12 @@ import { gunzipSync } from 'node:zlib';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { mb, openArchive, planBytes, planTiles } from '../lib/pmtiles-cut.mjs';
-import { clip, isLake, km, landOf, neighbours, outside } from './lib.mjs';
+import { clip, cutUp, isLake, km, landOf, neighbours, outside } from './lib.mjs';
 import { drawTiles, EXTENT, FAR_KM, MAX_ZOOM, SMALLEST } from './draw.mjs';
-import { BOX, each, reachesOf, US_BOX } from './sources.mjs';
+import { joinedAt } from './net.mjs';
+import { reachesUnder, wideAt } from './reach-net.mjs';
+import { BOX, each, US_BOX } from './sources.mjs';
+import { reachSystem } from './system.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\.\.?\//.test(name) && !/\.\w+$/.test(name) ? `${name}.ts` : name, context) });
 const { areaContains } = await import('../../core/sources/area.ts');
@@ -40,7 +46,7 @@ const USA = process.argv.includes('--us'), box = USA ? US_BOX : BOX;
 /** Whether a place is this file's to draw. */
 const mine = USA ? (lon, lat) => areaContains(US, lon, lat) && !areaContains(CANADA, lon, lat) : (lon, lat) => areaContains(CANADA, lon, lat) && !areaContains(BC, lon, lat);
 const listOf = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).gauges : []);
-const gauges = [...listOf('public/rivers/gauges.json'), ...(USA ? listOf('public/rivers/gauges-us.json') : [])];
+const FILE_CA = 'public/rivers/gauges.json', FILE_US = 'public/rivers/gauges-us.json', gauges = [...listOf(FILE_CA), ...(USA ? listOf(FILE_US) : [])];
 const known = gauges.filter((g) => g.pct && g.area);
 /** A river draining more than this (km²) does not change much along the 50 km round a gauge. */
 const LARGE = 3000;
@@ -92,22 +98,28 @@ if (!existsSync(FILE)) {
   writeFileSync(FILE, '');
   for (let i = 0; i < out.length; i += 5000) appendFileSync(FILE, `${out.slice(i, i + 5000).join('\n')}\n`);
 }
+/** The map's lines are as long as its tiles are wide, up to 40 km, past where other rivers come in: each part of about so many km is told its own land. */
+const PART_KM = 3;
 const lines = [];
+let way = 0;
 for await (const row of createInterface({ input: createReadStream(FILE) })) {
   if (!row) continue;
   const [name, flat] = JSON.parse(row), points = [];
   for (let i = 0; i < flat.length; i += 2) points.push(placeOf(flat[i], flat[i + 1]));
   const at = points[points.length >> 1];
-  if (mine(at.lon, at.lat)) lines.push({ name, points });
+  if (!mine(at.lon, at.lat)) continue;
+  way++;
+  for (const part of cutUp(points, PART_KM)) lines.push({ name, points: part, way });
 }
-console.error(`${lines.length} lines of the map`);
+console.error(`${lines.length} parts of ${way} lines of the map`);
 
 // ---- how much land each drains, and the gauges it is estimated from
 
-const reaches = await reachesOf(CACHE, box);
+const { reaches, lines: pieces, net, mean, at: stands, means } = await reachSystem(CACHE, box, gauges);
 if (process.argv.includes('--download')) process.exit(0);
 const river = landOf(lines, reaches);
 console.error(`${lines.filter((l) => !l.area).length} lines told nothing`);
+const under = new Map(reachesUnder(reaches, net, lines).map((r, i) => [lines[i], r]));
 {
   // How well the land agrees at the gauges, which it was not told of.
   const cells = new Map(), key = (lat, lon) => `${Math.floor(lat * 50)},${Math.floor(lon * 50)}`;
@@ -132,17 +144,40 @@ console.error(`${lines.filter((l) => !l.area).length} lines told nothing`);
     if (g.area > LARGE) for (const n of river[lines.indexOf(line)]) if (!(lines[n].area > g.area / 3)) lines[n].area = g.area;
   }
 }
+{
+  // Each gauge's usual flow; BC's gauges have the survey's (lines.mjs).
+  const path = USA ? FILE_US : FILE_CA, file = JSON.parse(readFileSync(path, 'utf8')), first = USA ? gauges.length - file.gauges.length : 0;
+  file.gauges.forEach((g, i) => { if (!USA && g.prov === 'BC') return; delete g.mean; if (means.has(first + i)) g.mean = means.get(first + i); });
+  writeFileSync(path, JSON.stringify(file).replaceAll('},{"id"', '},\n{"id"'));
+}
+const joined = new Map();
+/** What a line's flow is worked out from, as lines.mjs writes it. */
+function flowOf(line, at) {
+  const r = under.get(line);
+  if (r < 0 || !mean[r]) return {};
+  if (!joined.has(r)) joined.set(r, joinedAt(net, pieces, stands, r));
+  const { below, above, beside } = joined.get(r), m = Math.round((mean[r] * line.area * 100) / reaches[r][2]), wide = Math.round(wideAt(at.lat, at.lon) * 10);
+  return m ? { m, ...(wide > 10 ? { x: wide } : {}), ...(below ? { d: below.gauge, dk: Math.round(below.km) } : {}), ...(above.length ? { u: above.map((g) => `${g.gauge}:${Math.round(g.km)}`).join() } : {}), ...(beside.length ? { v: beside.join() } : {}) } : {};
+}
 const near = new Map();
 for (const g of known) { const k = `${Math.floor(g.lat / 2)},${Math.floor(g.lon / 3)}`; if (!near.has(k)) near.set(k, []); near.get(k).push(g); }
 const around = (p) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => near.get(`${Math.floor(p.lat / 2) + i},${Math.floor(p.lon / 3) + j}`) ?? []));
 const number = new Map(gauges.map((g, i) => [g, i]));
-const drawn = lines.flatMap(({ area, points }) => {
+/** Whether a line's flow is told from the same gauges as another's, so that they can be drawn as one. */
+const alike = (a, b) => ['d', 'u', 'v', 'x'].every((k) => String(a[k] ?? '').replace(/:\d+/g, '') === String(b[k] ?? '').replace(/:\d+/g, ''));
+const whole = [];
+for (const l of lines) {
+  const flow = l.area ? flowOf(l, l.points[l.points.length >> 1]) : {}, last = whole.at(-1);
+  if (last && last.way === l.way && last.area && l.area && Math.abs(Math.log(last.area / l.area)) < 0.12 && alike(last.flow, flow)) last.points.push(...l.points.slice(1)); else whole.push({ ...l, flow, points: [...l.points] });
+}
+const drawn = whole.flatMap(({ area, points, flow }) => {
+
   if (!(area >= SMALLEST[MAX_ZOOM])) return [];
   const at = points[points.length >> 1], five = neighbours(around(at), { ...at, area }, 5);
   if (!five.length || Math.min(...five.map((n) => n.km)) > FAR_KM) return [];
-  return [{ props: { a: Math.round(area), ...Object.fromEntries(five.flatMap((n, k) => [[`g${k}`, number.get(n.gauge)], [`w${k}`, n.share]])) }, points }];
+  return [{ props: { a: Math.round(area), ...Object.fromEntries(five.flatMap((n, k) => [[`g${k}`, number.get(n.gauge)], [`w${k}`, n.share]])), ...flow }, points }];
 });
-console.error(`${drawn.length} drawn`);
+console.error(`${drawn.length} drawn, ${drawn.filter((l) => l.props.m).length} with a flow, ${drawn.filter((l) => 'd' in l.props || 'u' in l.props).length} joined to a gauge along the river`);
 
 if (USA) await drawTiles('public/rivers/usa.pmtiles', drawn, [], 'public/rivers/canada.pmtiles', {
   name: 'Tempest rivers of the United States',

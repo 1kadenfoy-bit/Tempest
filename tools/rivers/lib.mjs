@@ -170,6 +170,26 @@ export function joinPieces(pieces, most = 12_000) {
   return out;
 }
 
+/** A line in parts of no more than about `most` km each, which end where the next begins. */
+export function cutUp(points, most) {
+  const out = [];
+  let part = [points[0]], long = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], far = km(a, b);
+    let done = 0;
+    while (long + far - done > most && far > 0) {
+      done += most - long;
+      const at = { lat: a.lat + ((b.lat - a.lat) * done) / far, lon: a.lon + ((b.lon - a.lon) * done) / far };
+      part.push(at); out.push(part); part = [at]; long = 0;
+    }
+    long += far - done;
+    part.push(b);
+  }
+  // A crumb at the end stays with the part before it.
+  if (out.length && long < most / 4) out.at(-1).push(...part.slice(1)); else out.push(part);
+  return out;
+}
+
 /** Fewer points for the same line: none left out is further than `off` from it (Douglas and Peucker's way). */
 export function simplify(points, off) {
   const keep = new Uint8Array(points.length), todo = [[0, points.length - 1]];
@@ -269,7 +289,8 @@ export function isLake(shape, lines) {
  * pieces of river [id, into, area, lat, lon]. Each piece speaks for the line
  * nearest to it. A line takes the largest it is told, unless that is far more
  * than its own river's usual: a larger river's piece beside its mouth. One told
- * nothing takes its river's nearest, or the smallest it touches. Gives back the
+ * nothing takes its river's nearest, or the smallest it touches, and is marked
+ * `guess`. Gives back the
  * lines of the same river round a line, by number.
  */
 export function landOf(lines, reaches, most = 1.5) {
@@ -290,6 +311,7 @@ export function landOf(lines, reaches, most = 1.5) {
   // Lines of one name, close by, are one river.
   const same = new Map(), middle = (l) => l.points[l.points.length >> 1];
   lines.forEach((l, n) => { if (l.name && told[n].length) { const m = middle(l), c = `${l.name}|${Math.floor(m.lat / 0.3)}|${Math.floor(m.lon / 0.45)}`; if (!same.has(c)) same.set(c, []); same.get(c).push(n); } });
+  told.forEach((v, n) => { if (!v.length) lines[n].guess = true; });
   const round = lines.map((l) => { if (!l.name) return []; const m = middle(l), i = Math.floor(m.lat / 0.3), j = Math.floor(m.lon / 0.45); return [-1, 0, 1].flatMap((p) => [-1, 0, 1].flatMap((q) => same.get(`${l.name}|${i + p}|${j + q}`) ?? [])); });
   const usual = (n) => { const v = (round[n].length ? round[n] : [n]).flatMap((k) => told[k]).sort((a, b) => a - b); return v.length ? quantile(v, 0.8) : NaN; };
   lines.forEach((l, n) => { const cap = usual(n) * 3, v = told[n].filter((a) => a <= cap); if (v.length) l.area = Math.max(...v); });

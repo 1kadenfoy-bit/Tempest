@@ -36,16 +36,16 @@ export const method: readonly MethodPart[] = [
   },
   {
     title: 'Flow without a gauge',
-    when: 'in BC',
+    when: 'in Canada and the US',
     equations: [R`Q = \sum Q_{up} + s\left(Q_{down} - \sum Q_{up} - \sum Q_{other}\right)`, R`s = \dfrac{M - \sum M_{up}}{M_{down} - \sum M_{up} - \sum M_{other}}`, R`M = A\,y`],
     terms: [
       { symbol: 'Q_{down}', meaning: 'The first gauge down the river, m³/s' },
       { symbol: R`Q_{up},\ Q_{other}`, meaning: 'The first gauge up each branch above, and up each other branch that joins before the gauge below' },
       { symbol: 's', meaning: 'This place’s share of what comes in between' },
       { symbol: 'M', meaning: 'The flow the land above usually yields' },
-      { symbol: R`A,\ y`, meaning: 'That land, from the BC survey, and the water each km² of it yields, from GEOGLOWS’s model of past rain, snow and melt' },
+      { symbol: R`A,\ y`, meaning: 'That land, from the survey in BC and from GEOGLOWS elsewhere, and the water each km² of it yields, from GEOGLOWS’s model of past rain, snow and melt' },
     ],
-    note: 'Averaged with two simpler ways, one gauge’s flow times M over its own M, and the same from the five gauges nearby. The surer way counts for more. No gauge counts across a dam’s lake. Tested on 341 gauges, each hidden in turn, on 24 days of 2023 and 2024: typically 9% off between two gauges, 27% on a branch told from its fork (12 gauges only), 29% from one gauge on the same river and 57% from rivers nearby. The likely range held the real flow 84 times in 100. What makes an estimate worse is less the distance than how much larger or smaller the river is at the gauge. Water takes hours to come down, which is not counted, so a fast rise is less sure.',
+    note: 'Averaged with two simpler ways, one gauge’s flow times M over its own M, and the same from the five gauges nearby. The surer way counts for more. In BC no gauge counts across a dam’s lake; elsewhere dams are not known to it. Tested on 8,475 gauges, each hidden in turn, on 24 days from 2023 on: typically 10% off between two gauges, 38% on a branch told from its fork, 30% from one gauge on the same river and 60% from rivers nearby. The likely range held the real flow 82 times in 100. It is drawn wider in the dry west, where farms and dams take much of the water. What makes an estimate worse is less the distance than how much larger or smaller the river is at the gauge. Water takes hours to come down, which is not counted, so a fast rise is less sure.',
   },
   {
     title: 'High or low without a gauge',

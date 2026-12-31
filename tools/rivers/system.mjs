@@ -1,11 +1,12 @@
-// BC's rivers as one joined system, read from the survey: what lines.mjs draws
-// and hide.mjs tests. Each line knows the land above it, the flow that land
+// The rivers as one joined system, BC's read from its survey and the rest from
+// GEOGLOWS: what lines.mjs and canada.mjs draw and hide.mjs tests. Each line knows the land above it, the flow that land
 // would usually yield, and which gauges stand down and up the same water.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fromAlbers, km } from './lib.mjs';
 import { join as joinLines, landAbove } from './net.mjs';
-import { cached, each, get, parquet, yieldsOf } from './sources.mjs';
+import { gaugesOn, reachNet } from './reach-net.mjs';
+import { cached, each, get, meansOf, parquet, reachesOf, yieldsOf } from './sources.mjs';
 
 const ATLAS = 'https://nrs.objectstore.gov.bc.ca/bchamp/fwapg';
 /** Streams with fewer springs above them than this drain less than the smallest river shown. */
@@ -72,4 +73,12 @@ export async function riverSystem(cache, gauges) {
     return best ? area[i] * best.y : 0;
   });
   return { lines, net, area, mean, at };
+}
+
+/** The same outside BC, from GEOGLOWS's pieces of river in a box; also gives back the pieces, `reaches`. A gauge's own usual flow, by its number, is its piece's, for the land the gauge says it drains. */
+export async function reachSystem(cache, box, gauges) {
+  const reaches = await reachesOf(cache, box), mean = await meansOf(cache, reaches);
+  const at = gaugesOn(reaches, gauges.map((g, index) => ({ lat: g.lat, lon: g.lon, area: g.pct && g.area, index })).filter((g) => g.area)), { net, lines } = reachNet(reaches);
+  for (const i of at.keys()) if (!mean[i]) at.delete(i);
+  return { reaches, lines, net, mean, at, means: new Map([...at].map(([i, g]) => [g, +((mean[i] * gauges[g].area) / reaches[i][2]).toPrecision(4)])) };
 }
