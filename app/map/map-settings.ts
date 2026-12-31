@@ -7,7 +7,7 @@
 //              Routes layer only: under any other layer the map is Terrain.
 //   Overlays   trails, huts, campsites, peaks, contour lines, small roads,
 //              ski resorts (drawn by app/map/ski.ts), boundaries, snow on the
-//              ground (app/map/snow.ts)
+//              ground (app/map/snow.ts), waves on the water (app/waves)
 //   Landscapes trees, bushes, grass and rocks standing on the ground, and the
 //              ground's colours to match (app/map/trees-3d.ts, landscape.ts)
 //   Sun        the sun-lit relief and night tint (app/map/sun.ts)
@@ -23,6 +23,7 @@ import { SATELLITE_LAYER } from './satellite';
 import { mapAlone } from './map-layer';
 import { groundSnow } from './snow';
 import { groundCover } from './landscape';
+import { threeDHere } from './three-d';
 
 export interface MapSettings {
   /**
@@ -40,6 +41,8 @@ export interface MapSettings {
   contours: boolean;
   /** The mountains white above the day's snow line (app/map/snow.ts). */
   snow: boolean;
+  /** Waves on the sea and lakes, as part of the map (app/waves/waves.ts, `look`). */
+  waves: boolean;
   /** The 3D landscapes: trees and all that stands on the ground close in (app/map/trees-3d.ts), and its colours (landscape.ts). */
   trees3d: boolean;
   /** Forest roads and other minor roads. */
@@ -59,6 +62,7 @@ export const DEFAULT_MAP_SETTINGS: MapSettings = {
   peaks: true, peakHeights: true,
   contours: true,
   snow: true,
+  waves: true,
   trees3d: true,
   smallRoads: true,
   skiLifts: false,
@@ -84,6 +88,9 @@ export function parseMapSettings(text: string): Partial<MapSettings> {
   }
   return out as Partial<MapSettings>;
 }
+
+/** Whether the water has its waves now: in 3D only, as the snow, and not over the satellite picture, which shows its own sea. */
+export const wavesInLook = (): boolean => { const s = mapSettings.get(); return s.waves && threeDHere() && !(s.ground === 'satellite' && mapAlone()); };
 
 class MapSettingsStore {
   private state: MapSettings = { ...DEFAULT_MAP_SETTINGS };

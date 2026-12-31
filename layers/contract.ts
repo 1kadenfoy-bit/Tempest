@@ -283,6 +283,8 @@ export interface LayerSlots extends DetailSlots {
   ownFill?: boolean | undefined;
   /** Reads the sunshine at the pin (PinData.sky), past hours included. */
   sunshine?: boolean | undefined;
+  /** It colours the water everywhere, or draws its own movement over it: the map's waves are left out, as they would hide or shade its colours. */
+  ownWater?: boolean | undefined;
   /** The key of a segmented setting offered as an upright switch over the map (snow: depth or change). */
   mapSwitch?: string | undefined;
   /**

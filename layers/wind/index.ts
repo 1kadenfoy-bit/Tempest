@@ -230,6 +230,7 @@ export const wind: LayerSlots = {
   stationReading: 'wind',
   title: 'Wind',
   profile: true,
+  ownWater: true,
   swatches: [windGradient()],
   pinNeeds: WIND_NEEDS,
   saveNeeds: WIND_NEEDS,

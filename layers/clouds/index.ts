@@ -254,6 +254,7 @@ export const clouds: LayerSlots = {
   id,
   title: 'Clouds',
   ownData: true,
+  ownWater: true,
   method,
   methodSources: sources,
   swatches: [`linear-gradient(135deg, ${CLOUD_COLORS.high}, ${CLOUD_COLORS.low})`],

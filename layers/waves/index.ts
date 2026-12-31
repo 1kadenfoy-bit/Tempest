@@ -220,6 +220,7 @@ export const waves: LayerSlots = {
   saveNeeds: [],
   onlineOnly: true,
   ownData: true,
+  ownWater: true,
   ownHours: true,
   mapSwitch: 'shown',
   // The buoys measure the whole height, not the swell's part of it.
