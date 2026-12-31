@@ -27,6 +27,7 @@ const SOURCES: Record<string, string> = {
   'avcan-services-api.prod.avalanche.ca': 'Avalanche Canada stations',
   'api.avalanche.ca': 'Avalanche Canada reports',
   'openmaps.gov.bc.ca': 'BC Wildfire Service',
+  'services3.arcgis.com': 'US wildfires',
 };
 
 /** Refuses every answer from those hosts and lists what was asked. */
@@ -87,7 +88,7 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
   await expect(page.locator('#run-age')).toHaveText('Avalanche forecasts cover Canada and the US only');
   await expect(page.locator('.readout-text')).toContainText('No avalanche forecast here');
 
-  // Air quality: ECCC's smoke forecast covers Canada and the US; the AQHI is Canada's; the fires are BC's.
+  // Air quality: ECCC's smoke forecast covers Canada and the US; the AQHI is Canada's; the fires are BC's and the US's.
   await pickLayer(page, 'Air quality');
   await expect(page.locator('#run-age')).toHaveText('RAQDPS covers Canada and the US');
   await page.locator('#sheet-handle').click();
@@ -98,7 +99,8 @@ test('Zermatt: no Canadian or BC source is asked, whatever the layer, and each l
   await expect(details).toContainText('No air quality index here');
   // The US has an index of its own since Dec 30 2026 (Kaden, Dec 27: "include USA in the mix"), so the card names both.
   await expect(details).toContainText('It covers Canada and the US');
-  await expect(details).toContainText('BC Wildfire Service covers BC');
+  // The US list of fires joined BC's on Dec 31 2026 (Kaden, Dec 27: "include USA in the mix"), so the card names both.
+  await expect(details).toContainText('It covers BC and the US');
 
   // The layer tiles are never greyed out (Interface rule 34).
   await page.locator('#sheet-handle').click();

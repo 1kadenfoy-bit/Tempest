@@ -1,27 +1,27 @@
-// The Air quality layer's fires: BC Wildfire Service's fire locations as
-// neutral marks (a flame on a plate, the same for every fire: BC Wildfire's
-// own status colours were not found published, so the status is given in
-// words), their mapped perimeters as thin outlines, and a panel with the fire
+// The Air quality layer's fires: the fire locations of each service
+// (fire-services.ts), asked where its part of the world is on screen, as
+// neutral marks (a flame on a plate, the same for every fire: no service's
+// own status colours were found published, so the status is given in words), their mapped perimeters as thin outlines, and a panel with the fire
 // as issued when a mark is tapped. Which fires show follows the time cursor:
 // the fires whose issued dates say they were burning that day, and from the
 // present hour on every fire not declared out (core/air/fires.ts).
 //
-// Kept on the phone (app/data/kept-fetch.ts): the latest list, so without
+// Kept on the phone (app/data/kept-fetch.ts): the latest lists, so without
 // signal the fires still show, with the time they were fetched.
 import type { Map as MapLibreMap, GeoJSONSource } from 'maplibre-gl';
-import { placeDate, burningAt, fireTitle, type Fire } from '../../core/air/fires';
+import { placeDate, burningAt, fireTitle, type Fire, type FirePerimeter } from '../../core/air/fires';
 import { formatHectares, formatIssuedWeekday, formatWhen } from '../../core/units/format';
-import { centreName, parsePerimeters, parsePoints, perimetersUrl, pointsUrl, source, type Perimeter } from '../../adapters/bc-wildfire/fires';
+import { centreName } from '../../adapters/bc-wildfire/fires';
+import { areaContains, touches, type Box } from '../../core/sources/area';
 import { fetchKept, keptAnswer, failureReason } from '../data/kept-fetch';
+import { FIRE_SERVICES, type FireService } from './fire-services';
 import { openPanel } from '../shell/panel';
 import { colorToken, type Theme } from '../theme/tokens';
 import { anchorAt } from '../avalanche/dom';
 import { el } from '../shell/dom';
 
-/** BC Wildfire refreshes about every 15 minutes; asking every 30 is polite. */
+/** The services refresh every 5 to 15 minutes; asking every 30 is polite. */
 const TTL = 30 * 60_000;
-/** Fires declared out this many days back are still asked for (the cursor reaches 2 days back). */
-const SINCE_DAYS = 3;
 /** Perimeters are asked for the largest fires only, so the address stays short. */
 const MAX_PERIMETERS = 120;
 
@@ -30,7 +30,19 @@ const FLAME = 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.6 2.4-4.6.2 1.6
 export interface FiresOptions {
   theme(): Theme;
   online(): boolean;
-  onData(list: Fire[] | null, fetchedAt: Date | null, kept: boolean): void;
+  onData(): void;
+}
+
+/** What is held of one service. */
+interface Held {
+  service: FireService;
+  list: Fire[];
+  perimeters: FirePerimeter[];
+  fetchedAt: Date | null;
+  kept: boolean;
+  at: number;
+  loading: Promise<void> | null;
+  failure: string | null;
 }
 
 const dateText = (d: string | null) => {
@@ -40,13 +52,9 @@ const dateText = (d: string | null) => {
 };
 
 export function setupFires(map: MapLibreMap, opts: FiresOptions) {
-  let list: Fire[] = [];
-  let perimeters: Perimeter[] = [];
-  let fetchedAt: Date | null = null;
-  let kept = false;
-  let at = 0;
-  let loading: Promise<void> | null = null;
-  let failure: string | null = null;
+  const all: Held[] = FIRE_SERVICES.map((service) => ({ service, list: [], perimeters: [], fetchedAt: null, kept: false, at: 0, loading: null, failure: null }));
+  /** The service of the place the pin is in. */
+  let mine: Held | null = null;
   let added = false;
   let shown = false;
   let showPerimeters = true;
@@ -96,7 +104,7 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
   }
 
   /** The fires to show at the cursor's time (ids), or all fetched when there is no cursor. */
-  const visible = (): Fire[] => (cursor ? list.filter((f) => burningAt(f, cursor!, new Date())) : list);
+  const visible = (): Fire[] => all.flatMap((h) => h.list).filter((f) => !cursor || burningAt(f, cursor, new Date()));
 
   function draw() {
     if (!added) return;
@@ -112,60 +120,59 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
     });
     const ids = new Set(fires.map((f) => f.id));
     (map.getSource('air-perimeters') as GeoJSONSource | undefined)?.setData({
-      type: 'FeatureCollection', features: perimeters.filter((p) => ids.has(p.properties.fire)) as never[],
+      type: 'FeatureCollection', features: all.flatMap((h) => h.perimeters).filter((p) => ids.has(p.properties.fire)) as never[],
     });
     document.body.dataset.airFires = String(fires.length);
   }
 
-  async function loadPerimeters() {
-    const big = [...list].filter((f) => (f.sizeHa ?? 0) >= 1).sort((a, b) => (b.sizeHa ?? 0) - (a.sizeHa ?? 0)).slice(0, MAX_PERIMETERS).map((f) => f.id);
-    if (!big.length) { perimeters = []; return; }
+  async function loadPerimeters(h: Held) {
+    const big = [...h.list].filter((f) => (f.sizeHa ?? 0) >= 1).sort((a, b) => (b.sizeHa ?? 0) - (a.sizeHa ?? 0)).slice(0, MAX_PERIMETERS).map((f) => f.id), name = `${h.service.id}-fire-perimeters`;
+    if (!big.length) { h.perimeters = []; return; }
     try {
-      const got = opts.online() ? await fetchKept(perimetersUrl(big), 'bc-fire-perimeters') : await keptAnswer('bc-fire-perimeters');
-      if (got) perimeters = parsePerimeters(got.json);
+      const got = opts.online() ? await fetchKept(h.service.perimetersUrl(big), name) : await keptAnswer(name);
+      if (got) h.perimeters = h.service.parsePerimeters(got.json);
     } catch (err) {
       console.warn('no fire perimeters', err);
     }
   }
 
-  function load(force = false): Promise<void> {
-    if (!force && Date.now() - at < TTL && fetchedAt) return Promise.resolve();
-    if (loading) return loading;
-    loading = (async () => {
+  function load(h: Held, force = false): Promise<void> {
+    if (!force && Date.now() - h.at < TTL && h.fetchedAt) return Promise.resolve();
+    return (h.loading ??= (async () => {
       try {
-        const since = placeDate(new Date(Date.now() - SINCE_DAYS * 86_400_000));
-        const got = opts.online() ? await fetchKept(pointsUrl(since), 'bc-fires') : await keptAnswer('bc-fires');
+        const name = `${h.service.id}-fires`, got = opts.online() ? await fetchKept(h.service.pointsUrl(new Date()), name) : await keptAnswer(name);
         if (got) {
-          list = parsePoints(got.json);
-          fetchedAt = got.fetchedAt;
-          kept = got.kept;
-          failure = got.kept ? 'no answer' : null;
-          at = got.kept ? 0 : Date.now();
-          await loadPerimeters();
-        } else if (!fetchedAt) {
-          failure = 'saved data only';
+          h.list = h.service.parsePoints(got.json);
+          h.fetchedAt = got.fetchedAt;
+          h.kept = got.kept;
+          h.failure = got.kept ? 'no answer' : null;
+          h.at = got.kept ? 0 : Date.now();
+          await loadPerimeters(h);
+        } else if (!h.fetchedAt) {
+          h.failure = 'saved data only';
         }
       } catch (err) {
         console.warn('no wildfires', err);
-        failure = failureReason(err);
+        h.failure = failureReason(err);
       } finally {
-        loading = null;
-        document.body.dataset.airFiresLoaded = fetchedAt ? 'ready' : 'error';
-        opts.onData(fetchedAt ? list : null, fetchedAt, kept);
+        h.loading = null;
+        document.body.dataset.airFiresLoaded = all.some((x) => x.fetchedAt) ? 'ready' : 'error';
+        opts.onData();
         draw();
       }
-    })();
-    return loading;
+    })());
   }
 
-  /** Shown (layer on and the switch on), at this cursor time. */
-  /** `here`: BC Wildfire's area (BC) reaches the screen; where it does not, nothing is asked (globe task 10). */
-  function update(isShown: boolean, perim: boolean, t: Date | null, here = true) {
+  let seen: Held[] = [];
+  /** Shown (layer on and the switch on), at this cursor time. A service is asked only where its area reaches the screen (globe task 10). */
+  function update(isShown: boolean, perim: boolean, t: Date | null, screen: Box, pin: { lon: number; lat: number } | null) {
     const changed = isShown !== shown || perim !== showPerimeters || t?.getTime() !== cursor?.getTime();
     shown = isShown;
     showPerimeters = perim;
     cursor = t;
-    if (shown && here) void load();
+    mine = (pin && all.find((h) => areaContains(h.service.area, pin.lon, pin.lat))) || null;
+    seen = all.filter((h) => touches(h.service.area, screen));
+    if (shown) for (const h of seen) void load(h);
     if (changed) draw();
   }
 
@@ -173,14 +180,14 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
   function tapped(point: { x: number; y: number }): boolean {
     if (!shown || !added) return false;
     const hit = map.queryRenderedFeatures([[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]], { layers: ['air-fires'] })[0];
-    const f = hit ? list.find((x) => x.id === hit.properties?.id) : undefined;
-    if (!f) return false;
+    const h = hit && all.find((x) => x.list.some((f) => f.id === hit.properties?.id)), f = h?.list.find((x) => x.id === hit?.properties?.id);
+    if (!h || !f) return false;
     const r = map.getContainer().getBoundingClientRect();
-    open(f, anchorAt(r.left + point.x, r.top + point.y));
+    open(h, f, anchorAt(r.left + point.x, r.top + point.y));
     return true;
   }
 
-  function open(f: Fire, origin: HTMLElement) {
+  function open({ service, perimeters, fetchedAt, kept }: Held, f: Fire, origin: HTMLElement) {
     const now = new Date();
     const body = el('div', 'panel-groups air-fire');
     // Shown as burning on a past day, but declared out since: say so, so the status words are not misread.
@@ -204,25 +211,28 @@ export function setupFires(map: MapLibreMap, opts: FiresOptions) {
     const dl = el('dl', 'avy-facts');
     for (const [k, v] of facts) dl.append(el('dt', '', k), el('dd', '', v));
     const g = el('div', 'group');
-    g.append(el('span', 'group-title', 'As issued by BC Wildfire Service'), dl);
+    g.append(el('span', 'group-title', `As issued by ${service.name}`), dl);
     body.append(g);
-    if (f.url) {
+    {
       const link = el('a', 'link-row avy-link');
-      link.href = f.url;
+      link.href = f.url || service.link;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.append(el('span', '', 'Open this fire on BC Wildfire Service’s map'));
+      link.append(el('span', '', f.url ? `Open this fire on ${service.name}’s map` : `Open the maps of ${service.name}`));
       body.append(link);
     }
-    body.append(el('p', 'panel-note', `${source.attribution}. ${source.terms} Fetched ${fetchedAt ? formatWhen(fetchedAt, now) : '–'}${kept ? ' (the copy kept on the phone)' : ''}.`));
+    body.append(el('p', 'panel-note', `${service.attribution}. ${service.terms} Fetched ${fetchedAt ? formatWhen(fetchedAt, now) : '–'}${kept ? ' (the copy kept on the phone)' : ''}.`));
     openPanel({ origin, title: fireTitle(f), caption: `Wildfire ${f.id} · as issued`, body, onClose: () => origin.remove() });
     document.body.dataset.airPanel = f.id;
   }
 
   return {
-    addLayers, recolour, update, tapped, load,
-    retry: () => { at = 0; void load(true); },
-    get failure() { return failure; },
-    get kept() { return kept; },
+    addLayers, recolour, update, tapped,
+    /** Every fire held, with when the pin's own service was fetched; null until it has answered. */
+    held: () => (mine?.fetchedAt ? { list: all.flatMap((h) => h.list), fetchedAt: mine.fetchedAt, kept: mine.kept } : null),
+    /** Who lists the fires where the pin is. */
+    from: () => mine?.service.name ?? null,
+    retry: () => { for (const h of seen) void load(h, true); },
+    get failure() { return mine?.failure ?? null; },
   };
 }

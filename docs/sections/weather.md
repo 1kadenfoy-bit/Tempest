@@ -30,7 +30,7 @@ The exact list is `weather` in `docs/sections/sections.json`.
 | Weather stations. A layer's `stationReading` names what it shows of them; a new kind of reading is one entry in `READINGS` (`core/stations/stations.ts`) | `app/stations/`, `core/stations/`, `adapters/eccc-swob/`, `adapters/avcan-weather/`, `adapters/nws-stations/`, `adapters/usda-snotel/`, `adapters/geosphere-tawes/`, `adapters/station-relay/`; the station helper: `tools/stations/`, `.github/workflows/stations.yml` |
 | Avalanche: regions, bulletins, reports, ATES terrain ratings (from the Safety area, Nov 22) | `app/avalanche/`, `layers/avalanche/`, `core/avalanche/`, `adapters/avalanche-canada/`, `public/ates/`, `tools/ates-index.mjs` |
 | Sun (Dec 12): the UV fill and the pin's UV from GFS's map files, sun and moon times worked out on the phone; corrected UV for height and snow (Dec 13, `core/sun/correction.ts`, snow depth from HRDPS then GFS) | `app/sun/`, `layers/sun/`, `core/sun/`, `adapters/openmeteo-maps/uv.ts` (Data area) |
-| Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
+| Air quality and fires (from the Safety area, Nov 22) | `app/air/`, `layers/air-quality/`, `core/air/`, `adapters/eccc-aqhi/`, `adapters/bc-wildfire/`, `adapters/nifc-wildfire/` (listed in `app/air/fire-services.ts`), `adapters/openmeteo-air/`, `adapters/eccc-geomet/raqdps*` and `geotiff*` |
 | Browser tests | `e2e/temperature.spec.ts`, `wind.spec.ts`, `globe.spec.ts` (the colours on the globe, with Effects), `everywhere.spec.ts` (zoomed out, the 180° line), `radar.spec.ts`, `stations.spec.ts`, `cameras.spec.ts`, `avalanche.spec.ts`, `ates.spec.ts`, `air-quality.spec.ts`, `sun.spec.ts`, `tide.spec.ts`, `waves.spec.ts`, `rivers.spec.ts`, `snow.spec.ts`, `weather-lines.spec.ts` |
 
 ## Connection points
@@ -90,7 +90,7 @@ globe. A new fill draws its boxes through `GridSurface` and gets this for free.
 
 ## Layers outside their area (Dec 4, globe task 10)
 
-Radar, avalanche, air quality (ECCC's smoke, the AQHI, BC fires), alerts, weather stations and
+Radar, avalanche, air quality (ECCC's smoke, the AQHI, the fires of BC and the US), alerts, weather stations and
 observed rain are each asked only where their declared area reaches the screen or holds the pin
 (`docs/03-architecture.md`, "Layers outside their area"). A new source or layer does the same
 with `touches` / `areaContains` on its `source.area`, and says in plain words what is missing

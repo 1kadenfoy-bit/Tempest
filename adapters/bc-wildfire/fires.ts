@@ -23,7 +23,7 @@
 //   blocked from the build machine. Open Canada's listing says "reference
 //   purposes" only; a third-party copy of the related historical dataset
 //   lists the Open Government Licence – British Columbia. Not confirmed.
-import { FIRE_CENTRES, issuedDate, type Fire } from '../../core/air/fires';
+import { FIRE_CENTRES, issuedDate, type Fire, type FirePerimeter } from '../../core/air/fires';
 import { BC } from '../../core/sources/areas';
 import { webLink } from '../read-json';
 
@@ -90,13 +90,7 @@ export function parsePoints(json: unknown): Fire[] {
 /** The fire centre's name for its code, with the code when it is unknown. */
 export const centreName = (code: number | null): string => (code === null ? '' : FIRE_CENTRES[code] ?? `Fire centre ${code}`);
 
-export interface Perimeter {
-  type: 'Feature';
-  properties: { fire: string; ha: number | null; mapped: string | null; status: string; how: string };
-  geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown };
-}
-
-export function parsePerimeters(json: unknown): Perimeter[] {
+export function parsePerimeters(json: unknown): FirePerimeter[] {
   const list = (json as { features?: { geometry?: { type?: string; coordinates?: unknown } | null; properties?: Record<string, unknown> }[] })?.features ?? [];
   return list.flatMap((f) => {
     const g = f.geometry;

@@ -148,7 +148,7 @@
         "adapters/eccc-aqhi/**",
         "adapters/airnow-aqi/**",
         "tools/air/**",
-        "adapters/bc-wildfire/**",
+        "adapters/bc-wildfire/**", "adapters/nifc-wildfire/**",
         "adapters/openmeteo-air/**",
         "adapters/eccc-geomet/raqdps*",
         "adapters/eccc-geomet/caldas*",

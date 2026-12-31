@@ -41,6 +41,7 @@ import { sources as copiedCameras } from '../../adapters/camera-relay/relay';
 import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
 import { source as airnowAqi } from '../../adapters/airnow-aqi/aqi';
+import { source as nifcWildfire } from '../../adapters/nifc-wildfire/fires';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoOcean } from '../../adapters/openmeteo-maps/ocean';
@@ -131,6 +132,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(openMeteoAir),
     adapter(openMeteoUv),
     adapter(bcWildfire),
+    adapter(nifcWildfire),
     ...Object.values(originators).map((o) => ({ ...o, group: 'Weather data' as const })),
     {
       id: 'basemap', group: 'Base map and terrain', name: 'Protomaps base map',

@@ -1,0 +1,181 @@
+{
+"type": "FeatureCollection",
+"features": [
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-121.35024,
+44.63178
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-ORWSA-000100",
+"IncidentName": "Bench",
+"IncidentShortDescription": "4 Miles S from Warm Springs, OR",
+"POOCounty": "Jefferson",
+"POOState": "US-OR",
+"IncidentSize": 67071,
+"PercentContained": 100,
+"FireDiscoveryDateTime": 1784844360000,
+"FireOutDateTime": null,
+"FireCause": "Undetermined"
+}
+},
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-121.40446,
+44.69528
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-ORWSA-000101",
+"IncidentName": "Beachcomb",
+"IncidentShortDescription": "4 Miles S from Warm Springs, OR",
+"POOCounty": "Jefferson",
+"POOState": "US-OR",
+"IncidentSize": 13648,
+"PercentContained": 100,
+"FireDiscoveryDateTime": 1784855100000,
+"FireOutDateTime": null,
+"FireCause": "Undetermined"
+}
+},
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-121.51015,
+45.25297
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-ORMHF-000688",
+"IncidentName": "GRASSHOPPER",
+"IncidentShortDescription": "14 Miles SW from Dufur, OR",
+"POOCounty": "Wasco",
+"POOState": "US-OR",
+"IncidentSize": 93972,
+"PercentContained": 100,
+"FireDiscoveryDateTime": 1784860860000,
+"FireOutDateTime": null,
+"FireCause": "Natural"
+}
+},
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-118.28401,
+36.99617
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-CABDU-011385",
+"IncidentName": "5-3",
+"IncidentShortDescription": "null Miles null from null, ",
+"POOCounty": "Inyo",
+"POOState": "US-CA",
+"IncidentSize": 744,
+"PercentContained": null,
+"FireDiscoveryDateTime": 1784962280000,
+"FireOutDateTime": null,
+"FireCause": "Undetermined"
+}
+},
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-121.22479,
+44.60012
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-OROCF-000658",
+"IncidentName": "0658 ROUND BUTTE",
+"IncidentShortDescription": "10 Miles W from Madras, OR",
+"POOCounty": "Jefferson",
+"POOState": "US-OR",
+"IncidentSize": 1163,
+"PercentContained": 100,
+"FireDiscoveryDateTime": 1785621360000,
+"FireOutDateTime": null,
+"FireCause": "Human"
+}
+},
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-121.66915,
+43.46256
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-OR991S-000694",
+"IncidentName": "0694 CRESCENT BUTTE (WR INC)",
+"IncidentShortDescription": null,
+"POOCounty": "Klamath",
+"POOState": "US-OR",
+"IncidentSize": 113,
+"PercentContained": null,
+"FireDiscoveryDateTime": 1786223820000,
+"FireOutDateTime": null,
+"FireCause": "Human"
+}
+},
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-118.0949,
+34.7188
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-CALAC-472140",
+"IncidentName": "LAC-472140",
+"IncidentShortDescription": null,
+"POOCounty": "Los Angeles",
+"POOState": "US-CA",
+"IncidentSize": null,
+"PercentContained": null,
+"FireDiscoveryDateTime": 1798455296000,
+"FireOutDateTime": null,
+"FireCause": "Undetermined"
+}
+},
+{
+"type": "Feature",
+"geometry": {
+"type": "Point",
+"coordinates": [
+-121.56081,
+43.66467
+]
+},
+"properties": {
+"UniqueFireIdentifier": "2026-OR955S-000966",
+"IncidentName": "0966 SIXTH STREET",
+"IncidentShortDescription": null,
+"POOCounty": "Deschutes",
+"POOState": "US-OR",
+"IncidentSize": 0.25,
+"PercentContained": null,
+"FireDiscoveryDateTime": 1798562023000,
+"FireOutDateTime": null,
+"FireCause": "Human"
+}
+}
+]
+}

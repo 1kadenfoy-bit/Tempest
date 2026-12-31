@@ -74,10 +74,11 @@ export interface AirState {
   aqhi: AqhiNear | null | 'error' | 'outside';
   /** The US index, for a pin in the US; 'outside' elsewhere, 'none' where no reporting area is near. */
   aqi: AqiNear | null | 'error' | 'outside' | 'none';
+  /** Every fire held, with when the list of the pin's own service was fetched. */
   fires: { list: Fire[]; fetchedAt: Date; kept: boolean } | null;
   firesShown: boolean;
-  /** False when the pin is outside British Columbia, where BC Wildfire Service's fires are (nothing is asked there). */
-  firesCovered: boolean;
+  /** Who lists the fires where the pin is; null where nobody the app reads does. */
+  firesFrom: string | null;
   /** Values on screen (for the In view line), with each cell's place. */
   view: { lon: number; lat: number; value: number }[];
   cursor: Date | null;
@@ -85,7 +86,7 @@ export interface AirState {
 }
 
 let state: AirState = {
-  source: null, run: null, fetchedAt: null, series: null, problem: null, aqhi: null, aqi: 'outside', fires: null, firesShown: true, firesCovered: true, view: [], cursor: null, pin: null,
+  source: null, run: null, fetchedAt: null, series: null, problem: null, aqhi: null, aqi: 'outside', fires: null, firesShown: true, firesFrom: null, view: [], cursor: null, pin: null,
 };
 
 export function airState(): AirState { return state; }
