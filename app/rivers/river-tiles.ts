@@ -1,5 +1,5 @@
 // The rivers and rapids of BC, read from the one tile file that comes with the
-// app (public/rivers/rivers.pmtiles, tools/rivers/build.mjs): for the map, and
+// app (public/rivers/rivers.pmtiles, tools/rivers/lines.mjs): for the map, and
 // for the river and the rapids at the pin.
 import { VectorTile, type VectorTileLayer } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
@@ -27,22 +27,28 @@ export function ensureRiversProtocol(): void {
   });
 }
 
-/** The river nearest a place counts up to this far (km). */
-const REACH_KM = 3;
+/** A river counts, and a tap lands on it, up to this far from a place (km), or a finger's width on screen where that is more. */
+const REACH_KM = 0.3;
 /** Rapids are looked for this far round a place (km). */
 export const RAPIDS_KM = 8;
 export const GAUGES_A_REACH = 5;
 
-/** A finger lands this near (screen pixels) the line it was meant for. */
-const FINGER_PX = 16;
+const FINGER_PX = 44;
 
 /** The river at a place, a larger one winning from a little further, and the
  * rapids round it, nearest first. Rivers are looked for among those the map
  * draws at this zoom: zoomed out, a tap on the Fraser is the Fraser, not the
  * creek beside it that is not drawn. */
-export async function riverNear(lat: number, lon: number, zoom: number): Promise<{ reach: Reach | null; rapids: { km: number; name?: string | undefined }[] }> {
+export async function riverNear(lat: number, lon: number, zoom: number): Promise<{ reach: Reach | null; at: { lat: number; lon: number } | null; rapids: { km: number; name?: string | undefined }[] }> {
   const [rivers, rapids] = await Promise.all([reachNear(lat, lon, Math.min(TILES.maxZoom, Math.max(TILES.minZoom, Math.floor(zoom))), zoom), rapidsNear(lat, lon)]);
-  return { reach: rivers, rapids };
+  return { reach: rivers?.reach ?? null, at: rivers?.at ?? null, rapids };
+}
+/** Where on the nearest river a tap lands; null with none close enough. */
+export async function riverPoint(lat: number, lon: number, zoom: number): Promise<{ lat: number; lon: number } | null> {
+  const z = Math.min(TILES.maxZoom, Math.max(TILES.minZoom, Math.floor(zoom))), found = await reachNear(lat, lon, z, zoom);
+  if (!found || z === TILES.maxZoom) return found?.at ?? null;
+  // Zoomed out the lines are drawn with fewer points: the spot comes from the closest ones.
+  return (await reachNear(found.at.lat, found.at.lon, TILES.maxZoom, zoom, found.reach.area))?.at ?? found.at;
 }
 
 /** The tiles within `km` of a place, and where it stands among them. */
@@ -69,23 +75,26 @@ async function rapidsNear(lat: number, lon: number) {
   return rapids.sort((a, b) => a.km - b.km);
 }
 
-async function reachNear(lat: number, lon: number, z: number, zoom: number): Promise<Reach | null> {
+async function reachNear(lat: number, lon: number, z: number, zoom: number, area?: number): Promise<{ reach: Reach; at: { lat: number; lon: number } } | null> {
   // A tile is 512 screen pixels wide at its own zoom.
   const most = Math.max(REACH_KM, (FINGER_PX / 512) * (40_075 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom);
   const { fx, fy, side, read } = around(lat, lon, z, most);
-  let best: { score: number; reach: Reach } | null = null;
+  let best: { score: number; reach: Reach; x: number; y: number } | null = null;
   await read(TILES.rivers, (lines, x, y) => {
     for (let k = 0; k < lines.length; k++) {
       const f = lines.feature(k), px = (fx - x) * f.extent, py = (fy - y) * f.extent;
-      let near = Infinity;
+      if (area !== undefined && f.properties.a !== area) continue;
+      let near = Infinity, nx = 0, ny = 0;
       for (const part of f.loadGeometry()) for (let i = 1; i < part.length; i++) {
         const a = part[i - 1]!, b = part[i]!, dx = b.x - a.x, dy = b.y - a.y, t = Math.min(1, Math.max(0, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1)));
-        near = Math.min(near, Math.hypot(a.x + t * dx - px, a.y + t * dy - py));
+        const far = Math.hypot(a.x + t * dx - px, a.y + t * dy - py);
+        if (far < near) { near = far; nx = x + (a.x + t * dx) / f.extent; ny = y + (a.y + t * dy) / f.extent; }
       }
       const km = (near / f.extent) * side, p = f.properties as Record<string, number>, score = km / Math.log10(p.a!);
       if (km > most || (best && score >= best.score)) continue;
-      best = { score, reach: { area: p.a!, gauges: Array.from({ length: GAUGES_A_REACH }, (_, i) => ({ index: p[`g${i}`]!, share: p[`w${i}`]! })).filter((g) => g.index !== undefined && g.share > 0) } };
+      best = { score, x: nx, y: ny, reach: { area: p.a!, gauges: Array.from({ length: GAUGES_A_REACH }, (_, i) => ({ index: p[`g${i}`]!, share: p[`w${i}`]! })).filter((g) => g.index !== undefined && g.share > 0) } };
     }
   });
-  return (best as { reach: Reach } | null)?.reach ?? null;
+  const got = best as { reach: Reach; x: number; y: number } | null, n = 2 ** z;
+  return got && { reach: got.reach, at: { lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * got.y) / n))) * 180) / Math.PI, lon: (got.x / n) * 360 - 180 } };
 }

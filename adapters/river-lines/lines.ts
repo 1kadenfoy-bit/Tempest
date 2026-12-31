@@ -1,5 +1,5 @@
 // Adapter: the files that come with the app for the Rivers layer
-// (tools/rivers/build.mjs, December 26, 2026): BC's gauges with their record,
+// (tools/rivers/build.mjs and lines.mjs, December 30, 2026): BC's gauges with their record,
 // and one tile file with the rivers as lines and the rapids as points.
 import { BC } from '../../core/sources/areas';
 import type { RiverGauge } from '../../core/rivers/gauges';
@@ -7,11 +7,11 @@ import { arr, obj } from '../read-json';
 
 export const source = {
   id: 'river-lines',
-  name: 'River lines (GEOGLOWS)',
+  name: 'River lines (BC Freshwater Atlas, GEOGLOWS)',
   provides: 'The rivers of BC as lines, and the land each drains, on the Rivers layer',
-  licence: 'CC BY-SA 4.0',
-  attribution: 'Rivers: GEOGLOWS v2 (TDX-Hydro, NGA), CC BY-SA 4.0, cut to BC',
-  link: 'https://data.geoglows.org/',
+  licence: 'Open Government Licence – British Columbia; CC BY-SA 4.0',
+  attribution: 'Contains information licensed under the Open Government Licence – British Columbia (Freshwater Atlas). Land each river drains: GEOGLOWS v2 (TDX-Hydro, NGA), CC BY-SA 4.0',
+  link: 'https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-stream-network',
   kind: 'river-lines',
   variables: ['rivers'],
   area: BC,
