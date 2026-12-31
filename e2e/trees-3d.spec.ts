@@ -7,7 +7,7 @@ import { KINDS, type Kind } from '../core/landscape/plants';
 
 // The switch was "3D trees (Black Tusk)" until the landscapes joined it the same day (Kaden: "I like all of those! Implement them!"; rule 60).
 
-type Win = { tempestMap: import('maplibre-gl').Map; tempestTrees?: { drawn: number; pieces: { kind: number; count: number }[] } };
+type Win = { tempestMap: import('maplibre-gl').Map; tempestTrees?: { drawn: number; rising: boolean; pieces: { kind: number; count: number; risen: number; held: { zoom: number } }[] } };
 const trees = (page: Page) => page.evaluate(() => (window as unknown as Win).tempestTrees?.drawn ?? 0);
 
 test('3D trees stand in the forest close in, not from far off, and the switch puts them away', async ({ page }) => {
@@ -31,8 +31,31 @@ test('3D trees stand in the forest close in, not from far off, and the switch pu
   await press();
   await expect.poll(() => trees(page), { timeout: 30_000 }).toBeGreaterThan(5000);
   await page.screenshot({ path: 'test-results/screens/3d-trees.png' });
-  await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ zoom: 11 }));
+  // Out here none is left to see. (Zoom 11 until Dec 31 2026; Kaden, Dec 27: "it would be nice to display 3d objects farther away".)
+  await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ zoom: 9.5 }));
   await expect.poll(() => trees(page), { timeout: 60_000 }).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+// Kaden, Dec 27 2026: "it would be nice to display 3d objects farther away. I'd like to minimize popin" (Maps rules 59 and 74).
+test('trees stand on the far hills, come up a little at a time, and then the map rests', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?insets=47,34&3d');
+  await page.waitForFunction(() => (window as unknown as Win).tempestMap?.getLayer('hillshade'), null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const w = window as unknown as Win & { partly: number };
+    w.partly = 0;
+    // Partway up: seen while the pieces come in.
+    w.tempestMap.on('render', () => { if (w.tempestTrees?.pieces.some((p) => p.risen > 0 && p.risen < 1)) w.partly++; });
+    w.tempestMap.jumpTo({ center: [-116.18, 51.42], zoom: 12, bearing: 20 });
+  });
+  const furthest = () => page.evaluate(() => (window as unknown as Win).tempestTrees?.pieces.filter((p) => p.held.zoom === 11).reduce((s, p) => s + p.count, 0) ?? 0);
+  await expect.poll(furthest, { timeout: 90_000 }).toBeGreaterThan(5000);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { partly: number }).partly), { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).tempestTrees!.rising), { timeout: 90_000 }).toBe(false);
+  await page.screenshot({ path: 'test-results/screens/3d-trees-far.png' });
   expect(errors).toEqual([]);
 });
 

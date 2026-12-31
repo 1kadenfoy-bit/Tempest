@@ -32,8 +32,12 @@ export function readTreeTile(file: ArrayBuffer): TreeTile {
 
 /** The tree sizes on screen are told by: a tree this tall. */
 export const TYPICAL_M = 20;
-/** Points tall on screen: all trees of an open forest are drawn from here, and none below the second. */
-export const ALL_FROM = 11, NONE_BELOW = 1.2;
+/**
+ * Points tall on screen: all trees of an open forest are drawn from here, and none below the second: about 29 km off for
+ * a tall one (Kaden, Dec 27 2026: "it would be nice to display 3d objects farther away"; it was half of that). Their
+ * number to a piece of screen stays the same however far they are, so twice as far is about a third more trees.
+ */
+export const ALL_FROM = 11, NONE_BELOW = 0.6;
 /** Trees in a square (about 15 ha here) up to which a forest counts as open. */
 const OPEN = 3500;
 /**
