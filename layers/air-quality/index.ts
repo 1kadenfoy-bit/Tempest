@@ -1,6 +1,6 @@
 // The Air quality layer: wildfire smoke (or all fine particles, PM2.5) near
 // the ground for the hour under the cursor, the nearest station's Air Quality
-// Health Index as ECCC issues it, and BC Wildfire Service's fires as issued.
+// Health Index as ECCC issues it, and the fires of BC and the US as issued.
 // Fills the template's slots from what the app holds (core/air/state); never
 // sees a provider. No v8 design exists: every slot is the plainest version
 // built from the shell's existing parts.
@@ -29,7 +29,7 @@ export const SETTINGS: Setting[] = [
     key: 'shown', title: 'Map shows', kind: 'segmented', default: 'smoke',
     options: [{ value: 'smoke', label: 'Wildfire smoke' }, { value: 'all', label: 'All PM2.5' }],
   },
-  { key: 'fires', title: 'Wildfires (BC Wildfire Service)', kind: 'toggle', default: true },
+  { key: 'fires', title: 'Wildfires (BC and the US)', kind: 'toggle', default: true },
   { key: 'perimeters', title: 'Fire perimeters', kind: 'toggle', default: true },
 ];
 
@@ -122,7 +122,7 @@ export function facts(now: Date): Fact[] {
   const at = a && a !== 'error' && a !== 'outside' ? aqhiForecastAt(a.forecast, t) : null;
   const sh = at ? aqhiShown(at.value) : null;
   let fires = '–';
-  if (s.firesShown && s.firesCovered && s.fires && s.pin && t) {
+  if (s.firesShown && s.firesFrom && s.fires && s.pin && t) {
     const n = firesNear(s.fires.list, s.pin, t, now, NEAR_KM).length;
     fires = n ? `${n} within ${formatDistance(NEAR_KM, undefined, true)}` : 'None nearby';
   }
@@ -239,13 +239,13 @@ function aqhiCards(s: AirState, t: Date, now: Date): Card[] {
 
 function fireCards(s: AirState, t: Date, now: Date): Card[] {
   if (!s.firesShown) return [];
-  if (!s.firesCovered) return [{ kind: 'status', icon: 'info', text: 'No fire list here', note: 'BC Wildfire Service covers BC' }];
+  if (!s.firesFrom) return [{ kind: 'status', icon: 'info', text: 'No fire list here', note: 'It covers BC and the US' }];
   if (!s.fires) return [{ kind: 'status', icon: 'info', text: 'Loading the wildfires…' }];
   const at = s.pin;
   if (!at) return [];
   const near = firesNear(s.fires.list, at, t, now, NEAR_KM);
   const when = t.getTime() >= now.getTime() - 3_600_000 ? '' : ` on ${formatCursorTime(t).split(' ')[0]}`;
-  const fetched = `BC Wildfire Service · ${formatWhen(s.fires.fetchedAt, now)}${s.fires.kept ? ' (saved copy)' : ''}`;
+  const fetched = `${s.firesFrom.replace(/^t/, 'T')} · ${formatWhen(s.fires.fetchedAt, now)}${s.fires.kept ? ' (saved copy)' : ''}`;
   if (!near.length) return [{ kind: 'status', icon: 'calm', text: `No wildfires within ${formatDistance(NEAR_KM, undefined, true)}${when}`, note: fetched }];
   const n = near[0]!;
   return [{
@@ -284,12 +284,12 @@ export function footer(now = new Date()): string[] {
   const s = airState();
   if (!s.source) return [];
   const lines = [`${s.source.label} · ${s.source.gridKm} km${s.run && s.source.id === 'eccc' ? ` · ${formatRunAge(s.run, now)}` : s.fetchedAt ? ` · fetched ${formatWhen(s.fetchedAt, now)}` : ''}`];
-  lines.push(`${s.aqi === 'outside' ? 'AQHI from ECCC' : 'AQI from AirNow, preliminary'}, fires from BC Wildfire Service`);
+  lines.push(`${s.aqi === 'outside' ? 'AQHI from ECCC' : 'AQI from AirNow, preliminary'}${s.firesFrom ? `, fires from ${s.firesFrom}` : ''}`);
   return lines;
 }
 
 export function settingsNote(): string {
-  return 'Smoke and fine particles are model forecasts on a grid: ECCC’s RAQDPS (10 km, 72 h ahead, with FireWork’s wildfire smoke), or CAMS global (about 40 km, all particles only) from the source button. Colours follow ECCC’s own PM2.5 scale, blended. The Air Quality Health Index (Canada), the Air Quality Index (US) and the fires are shown exactly as ECCC, AirNow and BC Wildfire Service issue them: values, status words and dates are theirs; Tempest only chooses which fires were burning at the cursor’s time from their issued dates. Online only; the latest fires are kept on the phone.';
+  return 'Smoke and fine particles are model forecasts on a grid: ECCC’s RAQDPS (10 km, 72 h ahead, with FireWork’s wildfire smoke), or CAMS global (about 40 km, all particles only) from the source button. Colours follow ECCC’s own PM2.5 scale, blended. The Air Quality Health Index (Canada), the Air Quality Index (US) and the fires are shown exactly as ECCC, AirNow, BC Wildfire Service and the US National Interagency Fire Center issue them: values, status words and dates are theirs; Tempest only chooses which fires were burning at the cursor’s time from their issued dates. Online only; the latest fires are kept on the phone.';
 }
 
 /**

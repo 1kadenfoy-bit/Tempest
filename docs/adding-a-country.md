@@ -51,7 +51,7 @@ Merge one row at a time.
 | **Weather alerts** | ECCC | `SERVICES` in `app/alerts/alerts.ts` | Done Dec 30: National Weather Service. Its own colour for each kind of alert is not shown |
 | **Smoke and fine particles** | ECCC RAQDPS 10 km | `app/air/air.ts` | Done Dec 30: the same model, except the south tips of Texas and Florida, and Hawaii (the world's 40 km model there) |
 | **Air quality index** | AQHI | `adapters/eccc-aqhi/`, `adapters/airnow-aqi/`, `tools/air/`, `layers/air-quality/` | Done Dec 30: AirNow's AQI, with its own scale and words |
-| **Wildfires** | BC only | `adapters/bc-wildfire/`, `app/air/fires.ts` | Not started (the interagency fire centre's list) |
+| **Wildfires** | BC only | one adapter each, listed in `app/air/fire-services.ts` | Done: the interagency list (`adapters/nifc-wildfire/`) |
 | **Avalanche forecasts** | Avalanche Canada | `app/avalanche/`, `adapters/avalanche-org/` | Done: the US centres |
 | **Avalanche bands** (where the trees stop) | measured from tree cover | `tools/build-treeline.mjs` | Done in the US centres' zones |
 | **Avalanche terrain ratings, field reports, incidents** | Avalanche Canada | `adapters/avalanche-canada/` | None found that is open for the whole country |
@@ -89,6 +89,8 @@ Merge one row at a time.
   and tall forest in the south.
 - A landscape's rule that holds in BC can be about its latitude: the height where
   the dry hills turn to fir, and the treeline, both climb toward the south.
+- An official list can hold rows nobody closed: most of the US wildfire list is
+  small fires months old. Read a whole day's answer before choosing what to ask.
 - Look at the new landscapes in the app, in summer and in winter: Florida first
   came out with bare trees and red bushes in December.
 - The National Weather Service answers "out of bounds" for a place outside the

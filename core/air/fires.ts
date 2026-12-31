@@ -1,11 +1,11 @@
-// Wildfires as BC Wildfire Service issues them, and which ones were burning
+// Wildfires as BC Wildfire Service and the US interagency list issue them, and which ones were burning
 // at a time. Pure: no map, no network. Nothing here rates or recolours a
 // fire; the app only chooses which issued fires apply to the cursor's time.
 
 import { formatIsoDay } from '../units/format';
 
 export interface Fire {
-  /** The fire number, e.g. "K61186" (letter = fire centre). */
+  /** The fire number: "K61186" in BC (letter = fire centre), "2026-COCUX-001160" in the US. */
   id: string;
   year: number | null;
   /** The incident name; BC Wildfire uses the fire number when there is none. */
@@ -15,7 +15,7 @@ export interface Fire {
   /** Calendar dates as issued (YYYY-MM-DD), or null. */
   ignition: string | null;
   out: string | null;
-  /** "Out", "Out of Control", "Being Held", "Under Control", as issued. */
+  /** "Out", "Out of Control", "Being Held", "Under Control", as issued; in the US how much is contained. */
   status: string;
   sizeHa: number | null;
   cause: string;
@@ -26,6 +26,13 @@ export interface Fire {
   url: string;
   lat: number;
   lon: number;
+}
+
+/** A fire's mapped outline, as issued. */
+export interface FirePerimeter {
+  type: 'Feature';
+  properties: { fire: string; ha: number | null; mapped: string | null; status: string; how: string };
+  geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown };
 }
 
 /**

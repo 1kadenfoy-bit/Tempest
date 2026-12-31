@@ -7,7 +7,7 @@ import { expect, test, type BrowserContext, type Page, reportDir } from './fixtu
 //   keeps only the last two days, so there is no smoky ECCC answer to save);
 // - CAMS global via Open-Meteo (about 40 km): real hourly August 2026 values
 //   around Manning Park, for the smoky days;
-// - ECCC AQHI and BC Wildfire Service fires and perimeters: real answers from
+// - ECCC AQHI and BC Wildfire Service and US fires and perimeters: real answers from
 //   Nov 18, 2026 (the fire list holds the whole season, so August's fires are
 //   found by their issued dates).
 // The page's clock is set to the day shown. The weather layers' own data is
@@ -38,7 +38,7 @@ function camsAnswer(url: URL) {
   return out.length === 1 ? out[0] : out;
 }
 
-async function stub(context: BrowserContext, opts: { aqhi: boolean }) {
+async function stub(context: BrowserContext, opts: { aqhi: boolean; usFires?: boolean }) {
   const asked: string[] = [];
   await context.route('**/geo.weather.gc.ca/geomet**', (r) => {
     const u = new URL(r.request().url());
@@ -63,6 +63,11 @@ async function stub(context: BrowserContext, opts: { aqhi: boolean }) {
     asked.push(`WFS ${u.searchParams.get('typeName')}`);
     const polys = (u.searchParams.get('typeName') ?? '').includes('POLYS');
     return r.fulfill({ contentType: 'application/json', headers: CORS, body: file('bc-wildfire', polys ? 'fire-perimeters-manning-2026-11-18.json' : 'fire-points-manning-2026-11-18.json') });
+  });
+  await context.route('**/services3.arcgis.com/**', (r) => {
+    const polys = r.request().url().includes('Perimeters');
+    asked.push(`NIFC ${polys ? 'perimeters' : 'points'}`);
+    return r.fulfill({ contentType: 'application/json', headers: CORS, body: opts.usFires ? file('nifc-wildfire', polys ? 'perimeters-2026-12-31.json' : 'points-2026-12-31.json') : JSON.stringify(empty) });
   });
   await context.route('**/air-quality-api.open-meteo.com/**', (r) => {
     asked.push('CAMS');
@@ -249,5 +254,31 @@ test.describe('in the US', () => {
     await expect(details).not.toContainText('AQHI 1');
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/details-us-aqi.png` });
+  });
+
+  test('wildfires in the US: the interagency list as issued, near the pin and in the panel', async ({ page, context }) => {
+    const asked = await stub(context, { aqhi: true, usFires: true });
+    await context.setGeolocation({ latitude: 44.75, longitude: -121.3 });
+    await page.clock.setFixedTime(new Date('2026-11-18T12:30:00Z'));
+    await page.addInitScript(() => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: 'air-quality' })));
+    await page.goto('/?insets=47,34');
+    await expect(page.locator('body')).toHaveAttribute('data-air-fires-loaded', 'ready', { timeout: 45_000 });
+    const map = <T>(f: (m: import('maplibre-gl').Map) => T) => page.evaluate(`(${f.toString()})(window.tempestMap)`) as Promise<T>;
+    await map((m) => { m.jumpTo({ center: [-121.51, 45.2], zoom: 9 }); });
+    await expect.poll(() => map((m) => { const p = m.project([-121.51015, 45.25297]); return m.queryRenderedFeatures([[p.x - 5, p.y - 5], [p.x + 5, p.y + 5]], { layers: ['air-fires'] }).length; }), { timeout: 30_000 }).toBeGreaterThan(0);
+    const at = await map((m) => { const p = m.project([-121.51015, 45.25297]); return { x: p.x, y: p.y }; }), box = (await page.locator('#map').boundingBox())!;
+    await page.mouse.click(box.x + at.x, box.y + at.y);
+    const panel = page.getByRole('dialog', { name: 'GRASSHOPPER' });
+    await expect(panel.locator('.avy-facts')).toContainText('Status (latest)100% contained');
+    await expect(panel.locator('.avy-facts')).toContainText('Size38,029.1 ha');
+    await expect(panel).toContainText('As issued by the National Interagency Fire Center');
+    await expect(panel.getByRole('link', { name: /maps of the National Interagency Fire Center/ })).toHaveAttribute('href', 'https://www.nifc.gov/fire-information/maps');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/fire-panel-us.png` });
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await page.locator('#sheet-handle').click();
+    await expect(page.locator('.details')).toContainText(/\d wildfires within 50 km/);
+    await expect(page.locator('.details')).toContainText('National Interagency Fire Center');
+    expect(asked).toContain('NIFC perimeters');
   });
 });

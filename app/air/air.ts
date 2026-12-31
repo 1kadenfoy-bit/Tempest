@@ -10,7 +10,7 @@
 //
 // Each source is asked only inside its declared area (globe task 10): ECCC's
 // smoke forecast where Canada and the US are on screen, the AQHI for pins in
-// Canada, the US index (AQI) for pins in the US, BC Wildfire's fires where British Columbia is on screen.
+// Canada, the US index (AQI) for pins in the US, the fires of BC and of the US where they are on screen.
 //
 // Auto (Kaden, Dec 5, "model borders"): RAQDPS where the app reads it (its
 // area, within the box the fill is read in), CAMS global beyond, each pixel
@@ -36,7 +36,6 @@ import * as aqi from '../../adapters/airnow-aqi/aqi';
 import { areaContains, boxOfBounds, coverage, touches, type Box, type Ring } from '../../core/sources/area';
 import { borderLines, hasGap, holds, mercX, mercY, onlySource, sourceMask, type Chooser } from '../../core/sources/plan';
 import { clearBorder, setBorder } from '../map/source-border';
-import { source as firesSource } from '../../adapters/bc-wildfire/fires';
 import { failureReason, fetchKept } from '../data/kept-fetch';
 import { savedOnlyActive } from '../data/connection';
 import type { SourceRow } from '../shell/model-menu';
@@ -99,7 +98,7 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   const fires = setupFires(map, {
     theme: opts.theme,
     online,
-    onData: (list, fetchedAt, kept) => { setAirState({ fires: list && fetchedAt ? { list, fetchedAt, kept } : null }); opts.onData(); },
+    onData: () => { setAirState({ fires: fires.held() }); opts.onData(); },
   });
 
   // ---- The source's hours -----------------------------------------------------
@@ -389,8 +388,8 @@ export function setupAir(map: MapLibreMap, opts: AirOptions) {
   function sync() {
     const s = opts.settings();
     const p = opts.pin();
-    fires.update(active && s.fires !== false, s.perimeters !== false, cursor, touches(firesSource.area, boxOfBounds(onScreen(map))));
-    setAirState({ firesShown: s.fires !== false, firesCovered: !p || areaContains(firesSource.area, p.lon, p.lat) });
+    fires.update(active && s.fires !== false, s.perimeters !== false, cursor, boxOfBounds(onScreen(map)), p);
+    setAirState({ firesShown: s.fires !== false, firesFrom: fires.from(), fires: fires.held() });
   }
 
   let hereWas = true;
