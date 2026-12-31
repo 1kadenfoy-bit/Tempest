@@ -14,7 +14,7 @@ import { temperature } from '../../layers/temperature';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
 import { sun } from '../../layers/sun';
-import { loadObserved, modelSeries, pinTimelineNow, stitch, STOPPED_STATUS, busyWords } from '../data/forecast';
+import { loadObserved, modelSeries, pinGroundNow, pinTimelineNow, stitch, STOPPED_STATUS, busyWords } from '../data/forecast';
 import { retryDelay } from '../../core/time/retry';
 import { needsSeries, unionNeeds } from './choice';
 import { groundNear } from '../map/elevation';
@@ -27,7 +27,7 @@ const isOn = () => Boolean(S.active?.combines || S.active?.ownCard);
 export function refreshSummary(): void {
   if (!isOn()) return;
   if (!S.active.combines) { app.routesRedraw?.(); return; }
-  document.body.dataset.summary = summarySeries ? 'ready' : 'waiting';
+  document.body.dataset.summary = summarySeries && pinGroundNow() ? 'ready' : 'waiting';
   app.renderReadout();
   S.scrubber.refresh();
   app.scheduleDetails();
@@ -122,7 +122,7 @@ export function retrySummary(key: string): boolean {
 
 /** The pin as the Summary's sections read it: its own series, height, observations and ground. */
 export function summaryPin(): PinData {
-  return { series: summarySeries, elevation: app.pinHeight(), observed: S.observed, ground: S.pinGround.values };
+  return { series: summarySeries, elevation: app.pinHeight(), observed: S.observed, ground: pinGroundNow() };
 }
 
 /** Where the pin is. */
@@ -131,13 +131,15 @@ export const summaryPlace = (): { lat: number; lng: number } | null => { const p
 /** The app's own name for the model a series comes from: its label has the service's. */
 const modelOf = (s: PointSeries): ModelId | undefined => (modelForMapModel(s.label.model)?.id ?? (s.label.model in REGISTRY ? s.label.model as ModelId : undefined));
 /** The forecast model's own ground at the pin (m); null until it is known. */
-export const summaryGround = (s: PointSeries): number | null => S.pinGround.values[modelOf(s) ?? ''] ?? null;
+export const summaryGround = (s: PointSeries): number | null => pinGroundNow()?.[modelOf(s) ?? ''] ?? null;
 /** That series and the model's ground, for the page of a trip whose high point the pin is on; null until it is the pin's own. */
 export function tripWeather(): { series: PointSeries; ground: number } | null {
   const p = S.pin.get();
   if (!summarySeries || !p || !summaryFor.includes(`|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|`)) return null;
   // The amounts can come before the rest: a page of a trip waits for the temperature.
   if (!summarySeries.values.temperature_2m?.some(Number.isFinite)) return null;
+  // And for the models' ground: without it a ridge would show its valley's wind.
+  if (!pinGroundNow()) return null;
   return { series: summarySeries, ground: summaryGround(summarySeries) ?? Math.max(0, p.elevation ?? 0) };
 }
 /** Why there is none, in words. */
@@ -162,6 +164,8 @@ export function summaryStatus(l: LayerSlots): string {
   if (!S.run && document.body.dataset.run === 'error') return 'Could not reach the weather data';
   if (summaryState === 'outside') return 'The pin is outside the saved areas';
   if (!summarySeries) return summaryState === 'busy' ? `The ${busyWords()}` : summaryState === 'stopped' ? STOPPED_STATUS : 'Loading the pin’s forecast…';
+  // The wind at the pin needs the models' ground: the numbers come once, together (Kaden, Dec 21 2026).
+  if (!pinGroundNow()) return 'Loading the pin’s forecast…';
   const values = summarySeries.values;
   if (l.pinNeeds.some((v) => values[v]?.some(Number.isFinite))) return '';
   return S.usingSaved ? `${l.title} is not saved for this area` : `${l.title} still coming · the forecast service is slow or busy`;

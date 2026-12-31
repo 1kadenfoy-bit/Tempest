@@ -52,7 +52,7 @@ function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}
   if (!s || pin.elevation === null) return null;
   const z = Math.max(0, pin.elevation);
   const model = feelsModelOf(settings);
-  const key = `${z}|${model}|${model === 'simple' ? 0 : skyId(pin.sky)}|${JSON.stringify(pin.ground ?? {})}`;
+  const key = `${z}|${model}|${model === 'simple' ? 0 : skyId(pin.sky)}|${JSON.stringify(pin.ground === null ? 'coming' : pin.ground ?? {})}`;
   let byKey = memo.get(s);
   if (!byKey) { byKey = new Map(); memo.set(s, byKey); }
   const hit = byKey.get(key);
@@ -60,7 +60,9 @@ function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}
   // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 2 m temperature, with no terrain detail.
   const plain = s.values.geopotential_height_850hPa === undefined;
   const temp = plain ? s.times.map((_, i) => s.values.temperature_2m?.[i] ?? NaN) : terrainTemperatures(s, z);
-  const winds = windAtPin(s, pin.elevation, pin.ground).speed;
+  // The wind at the pin's height waits for the models' ground, and the feels-like with it.
+  const waiting = pin.ground === null && !plain;
+  const winds = waiting ? [] : windAtPin(s, pin.elevation, pin.ground ?? undefined).speed;
   const feels: number[] = [];
   const inputs: (FeelsInput | null)[] = [];
   temp.forEach((t, i) => {
@@ -68,7 +70,7 @@ function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}
     const rh = s.values.relative_humidity_2m?.[i] ?? NaN;
     // An area saved without the wind by height: the model's own 10 m wind.
     const wind = Number.isFinite(winds[i]) ? winds[i]! : s.values.wind_speed_10m?.[i] ?? NaN;
-    if (!Number.isFinite(t) || !Number.isFinite(wind)) { feels.push(NaN); inputs.push(null); return; }
+    if (waiting || !Number.isFinite(t) || !Number.isFinite(wind)) { feels.push(NaN); inputs.push(null); return; }
     // Dew point from the model's 2 m air; the wind at the pin's height, as the wind layer shows it. The humidity is the model's own 2 m value.
     const x: FeelsInput = {
       t, wind, rh: Number.isFinite(rh) ? rh : 50,

@@ -76,7 +76,7 @@ export interface AppState {
   /** Observed precipitation at the pin for the week's past (HRDPA in Canada, the river forecast centres' in the US), online only. */
   observed: PinData['observed'];
   /** The model's own ground near the pin, per model (wind reads the terrain against it). */
-  pinGround: { key: string; values: Record<string, number> };
+  pinGround: { key: string; values: Record<string, number> | null };
   /** Sunshine and cloud at the pin, for the feels-like's Sky part (app/data/pin-sky.ts). */
   pinSky: PinData['sky'];
   profiles: ProfileSource;
