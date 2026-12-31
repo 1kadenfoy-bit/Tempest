@@ -6,24 +6,32 @@
 //
 //   node --experimental-strip-types tools/rivers/lines.mjs <cache folder>
 //
-// Run after build.mjs, whose gauges.json it reads. A fresh cache downloads
-// about 2 GB; each area's file is thrown away once its rivers are read.
-// Sources, read December 30, 2026:
-// - BC Freshwater Atlas: the surveyed streams, lakes and reservoirs (as
-//   parquet files kept for the open fwapg project on BC's object store), and
-//   its obstructions, for where rapids are; BC Geographical Names for those
-//   with an official name. Open Government Licence – British Columbia.
-// - GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0: how much land each river drains.
+// Run after build.mjs, whose gauges.json it reads, and writes each gauge's usual
+// flow into. A fresh cache downloads about 2.3 GB, in about 5 minutes; each
+// area's file is thrown away once its rivers are read. Sources, read December
+// 30 and 31, 2026:
+// - BC Freshwater Atlas: the surveyed streams, lakes, reservoirs and pieces of
+//   land (as parquet files kept for the open fwapg project on BC's object
+//   store), and its obstructions, for where rapids are; BC Geographical Names
+//   for those with an official name. Open Government Licence – British Columbia.
+// - GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0: how much water the land yields.
 //   The tiles made here are under the same licence.
 //
 // A line stops where the survey's river meets a lake's shore and goes on where
 // the river leaves it.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+//
+// A line carries: a, the land it drains (km²); g0 to g4 and w0 to w4, the
+// gauges nearby and their shares; and what its flow is worked out from
+// (core/rivers/flow.ts): m, the flow its land would usually yield (hundredths
+// of m³/s); d and dk, the gauge below and how far (km); u, the gauges above as
+// "number:km"; v, the gauges on the other branches.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { join } from 'node:path';
 import { drawTiles, FAR_KM, MAX_ZOOM, SMALLEST } from './draw.mjs';
-import { fromAlbers, joinPieces, km, neighbours, thin } from './lib.mjs';
-import { cached, each, get, parquet, reachesOf } from './sources.mjs';
+import { joinPieces, km, neighbours, thin } from './lib.mjs';
+import { joinedAt } from './net.mjs';
+import { cached, get } from './sources.mjs';
+import { riverSystem } from './system.mjs';
 
 // The app's own files name each other without their ending, as its bundler reads them.
 registerHooks({ resolve: (name, context, next) => next(/^\.\.?\//.test(name) && !/\.\w+$/.test(name) ? `${name}.ts` : name, context) });
@@ -32,77 +40,39 @@ const { BC } = await import('../../core/sources/areas.ts');
 
 const CACHE = process.argv[2];
 if (!CACHE) { console.error('usage: node --experimental-strip-types tools/rivers/lines.mjs <cache folder>'); process.exit(2); }
-mkdirSync(join(CACHE, 'streams'), { recursive: true });
+mkdirSync(CACHE, { recursive: true });
 
-const ATLAS = 'https://nrs.objectstore.gov.bc.ca/bchamp/fwapg';
 /** The survey's main lines: a river's own line, and the middle of one drawn with two banks. Side channels are left out. */
 const MAIN = new Set([1000, 1050, 1100, 1200, 1250]);
-/** Streams with fewer springs above them than this drain less than the smallest river shown. */
-const FEWEST_SPRINGS = 15;
 
-// ---- the survey's rivers, without their way through lakes
-
-const table = await parquet(CACHE), reaches = await reachesOf(CACHE);
-const lakes = new Set(await cached(CACHE, 'lakes.json', async () => (await Promise.all(['lakes', 'manmade_waterbodies'].map((t) => table(`${ATLAS}/fwa_${t}_poly.parquet`, ['waterbody_key'])))).flat().map((r) => r.waterbody_key)));
-const areas = await cached(CACHE, 'areas.json', async () => [...new Set((await table(`${ATLAS}/fwa_watershed_groups_poly.parquet`, ['watershed_group_code'])).map((r) => r.watershed_group_code))]);
-/** One line of the survey: [river, from m, to m, springs above, order, points going up]. */
-const streams = (await each(areas, 6, (area) => cached(CACHE, `streams/${area}.json`, async () => {
-  const at = join(CACHE, `${area}.parquet`);
-  if (!existsSync(at)) writeFileSync(at, await get(`${ATLAS}/fwa_stream_networks_sp/${area}.parquet`, 'bytes'));
-  const rows = await table(at, ['blue_line_key', 'edge_type', 'downstream_route_measure', 'upstream_route_measure', 'stream_magnitude', 'stream_order', 'waterbody_key', 'GEOMETRY']);
-  rmSync(at);
-  return rows.filter((r) => r.stream_magnitude >= FEWEST_SPRINGS && MAIN.has(r.edge_type) && !lakes.has(r.waterbody_key))
-    .map((r) => [r.blue_line_key, r.downstream_route_measure, r.upstream_route_measure, r.stream_magnitude, r.stream_order, (r.GEOMETRY.type === 'LineString' ? r.GEOMETRY.coordinates : r.GEOMETRY.coordinates.flat()).map(([x, y]) => fromAlbers(x, y).map((v) => +v.toFixed(5)))]);
-}))).flat();
-console.error(`${streams.length} lines of the survey`);
-
-// ---- how much land each drains: GEOGLOWS's piece beside it of about the
-// size its springs say, or that size itself
-
-const gauges = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')).gauges;
+const FILE = 'public/rivers/gauges.json', file = JSON.parse(readFileSync(FILE, 'utf8')), { gauges } = file;
 const known = gauges.filter((g) => g.pct && g.area && g.prov === 'BC');
-const cellsOf = (list, place, size) => {
-  const cells = new Map(), key = (lat, lon) => `${Math.floor(lat / size)},${Math.floor(lon / size)}`;
-  for (const x of list) { const k = key(...place(x)); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(x); }
-  return (lat, lon) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => cells.get(key(lat + i * size, lon + j * size)) ?? []));
-};
-const middle = (s) => { const p = s[5][Math.floor(s[5].length / 2)]; return { lat: p[1], lon: p[0] }; };
-const nearStreams = cellsOf(streams, (s) => { const m = middle(s); return [m.lat, m.lon]; }, 0.02);
-/** Land for each spring (km²), told by the gauges near: the largest river within 400 m of each is the one it stands on. */
-const perSpring = known.flatMap((g) => {
-  const s = nearStreams(g.lat, g.lon).filter((x) => x[5].some(([lon, lat]) => km(g, { lat, lon }) < 0.4)).sort((a, b) => b[3] - a[3])[0];
-  return s ? [{ lat: g.lat, lon: g.lon, land: g.area / s[3] }] : [];
-});
-const nearReaches = cellsOf(reaches.map(([, , area, lat, lon]) => ({ area, lat, lon })), (r) => [r.lat, r.lon], 0.05);
-const landHere = new Map();
-function landFor(at) {
-  const key = `${at.lat.toFixed(1)},${at.lon.toFixed(1)}`;
-  if (!landHere.has(key)) { const near = perSpring.map((p) => [km(p, at), p.land]).sort((a, b) => a[0] - b[0]).slice(0, 9).map((p) => p[1]).sort((a, b) => a - b); landHere.set(key, near[4]); }
-  return landHere.get(key);
-}
+const { lines: survey, net, area, mean, at } = await riverSystem(CACHE, gauges);
+console.error(`${survey.length} lines of the survey, ${at.size} gauges on them`);
+for (const g of gauges) delete g.mean;
+for (const [i, g] of at) gauges[g].mean = +mean[i].toPrecision(4);
+writeFileSync(FILE, JSON.stringify(file).replaceAll('},{"id"', '},\n{"id"'));
+
+// ---- the rivers, without their way through lakes
+
 const rivers = new Map();
-for (const s of streams) {
-  const at = middle(s), say = s[3] * landFor(at);
-  let best = null;
-  for (const r of nearReaches(at.lat, at.lon)) { const off = Math.abs(Math.log(r.area / say)); if (off > 1) continue; const score = km(r, at) + 6 * off; if (!best || score < best.score) best = { score, area: r.area }; }
-  if (!rivers.has(s[0])) rivers.set(s[0], []);
-  rivers.get(s[0]).push([s[1], s[2], best?.area ?? say, s[5].map(([lon, lat]) => ({ lon, lat }))]);
-}
-// A river never drains less further down.
-const lines = [];
-for (const pieces of rivers.values()) {
-  let most = 0;
-  for (const p of pieces.sort((a, b) => b[0] - a[0])) p[2] = most = Math.max(most, p[2]);
-  lines.push(...joinPieces(pieces));
-}
-console.error(`${perSpring.length} gauges on a river; ${lines.length} pieces of river`);
-const drawn = lines.flatMap(({ area, points }) => {
-  const at = points[Math.floor(points.length / 2)];
-  if (area < SMALLEST[MAX_ZOOM] || !areaContains(BC, at.lon, at.lat)) return [];
-  const near = neighbours(known, { ...at, area }, 5);
-  if (near[0].km > FAR_KM) return [];
-  return [{ props: { a: Math.round(area), ...Object.fromEntries(near.flatMap((n, k) => [[`g${k}`, gauges.indexOf(n.gauge)], [`w${k}`, n.share]])) }, points }];
+survey.forEach((l, i) => {
+  if (!MAIN.has(l.edge) || l.lake || l.dam) return;
+  if (!rivers.has(l.river)) rivers.set(l.river, []);
+  rivers.get(l.river).push([l.from, l.to, area[i], l.points.map(([lon, lat]) => ({ lon, lat })), i, at.has(i)]);
 });
+const lines = [...rivers.values()].flatMap((pieces) => joinPieces(pieces));
+console.error(`${lines.length} pieces of river`);
+const drawn = lines.flatMap(({ area, points, lines: mine }) => {
+  const mid = points[Math.floor(points.length / 2)];
+  if (area < SMALLEST[MAX_ZOOM] || !areaContains(BC, mid.lon, mid.lat)) return [];
+  const near = neighbours(known, { ...mid, area }, 5);
+  if (near[0].km > FAR_KM) return [];
+  const line = mine[mine.length >> 1], { below, above, beside } = joinedAt(net, survey, at, line);
+  const flow = { m: Math.round(mean[line] * 100), ...(below ? { d: below.gauge, dk: Math.round(below.km) } : {}), ...(above.length ? { u: above.map((g) => `${g.gauge}:${Math.round(g.km)}`).join() } : {}), ...(beside.length ? { v: beside.join() } : {}) };
+  return [{ props: { a: Math.round(area), ...Object.fromEntries(near.flatMap((n, k) => [[`g${k}`, gauges.indexOf(n.gauge)], [`w${k}`, n.share]])), ...flow }, points }];
+});
+console.error(`${drawn.filter((l) => 'd' in l.props || 'u' in l.props).length} pieces joined to a gauge along the river`);
 console.error(`${drawn.length} drawn`);
 {
   // How well the land agrees at the gauges.
@@ -124,5 +94,5 @@ console.error(`${spots.length} rapids, ${spots.filter((s) => s.name).length} wit
 
 await drawTiles('public/rivers/rivers.pmtiles', drawn, spots, null, {
   name: 'Tempest BC rivers and rapids',
-  description: 'Rivers: BC Freshwater Atlas, Open Government Licence - British Columbia; the land each drains from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with estimated shares of nearby gauges added; this file is under CC BY-SA 4.0. Rapids: BC Freshwater Atlas and BC Geographical Names, Open Government Licence - British Columbia.',
+  description: 'Rivers: BC Freshwater Atlas, Open Government Licence - British Columbia; the flow the land yields from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with the gauges it is estimated from added; this file is under CC BY-SA 4.0. Rapids: BC Freshwater Atlas and BC Geographical Names, Open Government Licence - British Columbia.',
 });
