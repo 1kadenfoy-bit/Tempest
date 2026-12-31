@@ -21,6 +21,36 @@ async function ready(page: Page) {
   await page.waitForFunction(() => document.body.dataset.idle === 'true');
 }
 
+// Kaden, Dec 21 2026: "the pin's value comes once". On Dec 31 the wind stood at 10 km/h (the valley's) for some seconds before the ridge's 41:
+// the models' own ground, read from coarser terrain pictures than the pin's height, came after the forecast.
+test.describe('on a windy day', () => {
+  test.use({ weather: 'borders' });
+  test('Summary: the numbers come once, not a valley’s wind first', async ({ page }) => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    await page.context().route(/tiles\.mapterhorn\.com\/10\//, async (r) => { await gate; await r.fallback(); });
+    await page.goto(HOME);
+    await expect(page.locator('body')).toHaveAttribute('data-pin', 'ready', { timeout: 45_000 });
+    await expect(page.locator('body')).toHaveAttribute('data-series', 'ready', { timeout: 90_000 });
+    await page.evaluate(() => {
+      const seen: string[] = ((window as unknown as { winds: string[] }).winds = []);
+      new MutationObserver(() => {
+        const v = [...document.querySelectorAll('#hero-trio .trio-cell')].map((c) => c.textContent ?? '').find((x) => x.startsWith('Wind'));
+        if (v && seen.at(-1) !== v) seen.push(v);
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await pickLayer(page, 'Summary');
+    await page.waitForTimeout(4_000);
+    await expect(page.locator('body')).toHaveAttribute('data-summary', 'waiting');
+    release();
+    await expect(page.locator('body')).toHaveAttribute('data-summary', 'ready', { timeout: 90_000 });
+    await expect(page.locator('#hero-trio .trio-cell')).toHaveCount(3);
+    await page.waitForFunction(() => document.body.dataset.idle === 'true');
+    const winds = await page.evaluate(() => (window as unknown as { winds: string[] }).winds);
+    expect(winds).toEqual([expect.stringMatching(/^Wind4\d/)]);
+  });
+});
+
 test('Summary: opens as one picture; dragging it moves the time; lowered, it is three numbers over the map', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

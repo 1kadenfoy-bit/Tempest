@@ -6,8 +6,8 @@ import { terrainWind, windProfileAt } from './wind';
 
 export interface PinWind { times: Date[]; speed: number[]; gust: number[]; dir: number[] }
 
-/** The model's own ground under the pin at step i, by model (the segment's); the pin's own height where it is not known yet (10 m wind). */
-export function groundAt(s: PointSeries, i: number, elevation: number, ground: Record<string, number> | undefined): number {
+/** The model's own ground under the pin at step i, by model (the segment's); the pin's own height where it could not be read (10 m wind). */
+export function groundAt(s: PointSeries, i: number, elevation: number, ground: Record<string, number> | null | undefined): number {
   const t = s.times[i]!;
   const seg = s.segments?.find((x) => t >= x.from && t <= x.to);
   return ground?.[seg?.model ?? ''] ?? ground?.[s.label.model] ?? Math.max(0, elevation);

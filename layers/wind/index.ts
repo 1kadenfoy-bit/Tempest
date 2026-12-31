@@ -25,8 +25,9 @@ export { windRenderStyle } from './fill';
  */
 export const WIND_NEEDS: VariableName[] = [...PROFILE_VARIABLES, ...WIND_LEVEL_VARIABLES, ...WIND_SURFACE_VARIABLES];
 
+/** The wind at the pin; null until its series, height and the models' ground are all in, so a ridge never shows its valley's wind first. */
 export function pinWind(pin: PinData): PinWind | null {
-  return pin.series && pin.elevation !== null ? windAtPin(pin.series, pin.elevation, pin.ground) : null;
+  return pin.series && pin.elevation !== null && pin.ground !== null ? windAtPin(pin.series, pin.elevation, pin.ground) : null;
 }
 
 function summary(pin: PinData, start: Date, _cursor: Date, end: Date): WindowSummary {
@@ -200,7 +201,7 @@ function legend(doc: Document): HTMLElement {
 /** Along the route (Round 9): the wind at each point's height when the walker gets there. */
 function along(pin: PinData, route: RouteInUse): AlongChart | null {
   const s = pin.series;
-  if (!s) return null;
+  if (!s || pin.ground === null) return null;
   const all = stretches(route).map((x) => {
     const w = x.points.map((p) => { const i = stepAt(s, p.t); return i < 0 ? null : windAt(s, i, p.e, groundAt(s, i, pin.elevation ?? 0, pin.ground)); }).filter((v): v is NonNullable<typeof v> => v !== null);
     const sp = spread(w.map((v) => v.speed));
