@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { atHour, bcTime, flowNumber, parseClever, parseDaily, parseNws, usHour } from './forecast.mjs';
 import { join, joinedAt, landAbove } from './net.mjs';
 import { gaugesOn, reachesUnder, reachNet, wideAt } from './reach-net.mjs';
-import { averages, clip, cutUp, fitRating, fromAlbers, isLake, joinPieces, landOf, monthsOf, nameOf, nameOfUs, outside, record, simplify } from './lib.mjs';
+import { averages, classOf, clip, cutUp, fitRating, fromAlbers, isLake, joinPieces, landOf, monthsOf, nameOf, nameOfUs, outside, rapidsOf, record, simplify } from './lib.mjs';
 
 const H = 3_600_000;
 const file = (rows: string[]) => `CLEVER,ISSUED AT: 9:30 AM PST 2026-12-24\nDATE,HOUR,Q,LOWER,UPPER\n${rows.join('\n')}\n`;
@@ -176,6 +176,16 @@ describe('GEOGLOWS’s pieces as one river system, outside BC', () => {
     expect(guessed.area).toBe(400);
   });
   it('is less sure in the dry west', () => expect([wideAt(45, -80), wideAt(38, -110), wideAt(47, -122)]).toEqual([1, 1.7, 1]));
+});
+
+describe('the rapids of the US', () => {
+  it('have their class as the international scale writes it, or none', () => {
+    expect(['3', '4+', 'IV', '2-3', 'III-IV', 'class 5', '3;4', '10', 'fast', 'yes', '7'].map(classOf)).toEqual(['III', 'IV+', 'IV', 'II–III', 'III–IV', 'V', 'III–IV', undefined, undefined, undefined, undefined]);
+  });
+  it('told by both sources are one, with the name of one and the class of the other', () => {
+    const rows = [[-112, 36, '', ''], [-112.0003, 36, '', ''], [-112.1, 36, 'Lava Falls', ''], [-112.101, 36, 'Lava falls', '5'], [-112.001, 36, 'Crystal', '4'], [-112.05, 36, '', '2']] as [number, number, string, string][];
+    expect(rapidsOf(rows).map((r: { name?: string; cls?: string }) => [r.name, r.cls])).toEqual([['Crystal', 'IV'], ['Lava Falls', 'V'], [undefined, 'II']]);
+  });
 });
 
 describe('the gauges of the US', () => {

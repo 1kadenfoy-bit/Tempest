@@ -61,7 +61,7 @@ Merge one row at a time.
 | **Rivers: lines** | BC's atlas; OpenStreetMap elsewhere | `tools/rivers/lines.mjs`, `canada.mjs` | Done: OpenStreetMap's, with `canada.mjs --us` |
 | **Rivers: forecast** | BC only | `adapters/bc-river-forecast/`, `adapters/nws-rivers/` | Done where the National Weather Service issues one: up to 4,355 gauges, many of them only in high water |
 | **Rivers: flow between gauges** | BC's survey; GEOGLOWS's river system elsewhere | `core/rivers/flow.ts`, `tools/rivers/reach-net.mjs`, `hide.mjs` | Done (Dec 31, 2026), with `canada.mjs`. For another country, run `hide.mjs` on its own gauges' past: it says whether the likely range is wide enough there (`wideAt`) |
-| **Rivers: rapids** | BC only | `layers/rivers/`, `tools/rivers/` | Not started: they rest on BC's own river survey |
+| **Rivers: rapids** | BC only | `tools/rivers/rapids-us.mjs`, `rapidsOf` in `lib.mjs` | Done (Dec 31, 2026): where they are, some names, few classes. The rest of Canada has none yet |
 | **Tides** | 5,690 stations of the world | `adapters/tide-stations/`, gauges in `app/stations/networks.ts` | Done, with NOAA's measured gauges |
 | **Currents** | ECCC's coastal models | `app/tide/currents.ts` | The world's 8 km model; ECCC's near the border |
 | **Waves** | ECCC 2.5 km; world 8 km; lakes worked out | `adapters/eccc-geomet/waves.ts`, `app/waves/` | Works: ECCC's on the Great Lakes and near the border, the world's elsewhere |

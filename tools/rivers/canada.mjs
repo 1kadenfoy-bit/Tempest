@@ -29,7 +29,7 @@ import { gunzipSync } from 'node:zlib';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { mb, openArchive, planBytes, planTiles } from '../lib/pmtiles-cut.mjs';
-import { clip, cutUp, isLake, km, landOf, neighbours, outside } from './lib.mjs';
+import { clip, cutUp, isLake, km, rapidsOf, landOf, neighbours, outside } from './lib.mjs';
 import { drawTiles, EXTENT, FAR_KM, MAX_ZOOM, SMALLEST } from './draw.mjs';
 import { joinedAt } from './net.mjs';
 import { reachesUnder, wideAt } from './reach-net.mjs';
@@ -179,9 +179,11 @@ const drawn = whole.flatMap(({ area, points, flow }) => {
 });
 console.error(`${drawn.length} drawn, ${drawn.filter((l) => l.props.m).length} with a flow, ${drawn.filter((l) => 'd' in l.props || 'u' in l.props).length} joined to a gauge along the river`);
 
-if (USA) await drawTiles('public/rivers/usa.pmtiles', drawn, [], 'public/rivers/canada.pmtiles', {
+const rapids = USA ? rapidsOf(JSON.parse(readFileSync(new URL('rapids-us.json', import.meta.url), 'utf8'))).filter((s) => mine(s.lon, s.lat)) : [];
+if (USA) console.error(`${rapids.length} rapids, ${rapids.filter((s) => s.name).length} with a name, ${rapids.filter((s) => s.cls).length} with a class`);
+if (USA) await drawTiles('public/rivers/usa.pmtiles', drawn, rapids, 'public/rivers/canada.pmtiles', {
   name: 'Tempest rivers of the United States',
-  description: '© OpenStreetMap contributors (ODbL), from the Protomaps base map; the land each drains from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with estimated shares of nearby gauges added. In tiles Canada reaches into, its lines and rapids: see canada.pmtiles.',
+  description: '© OpenStreetMap contributors (ODbL), from the Protomaps base map; the land each drains from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with estimated shares of nearby gauges added. Rapids: National Hydrography Dataset, US Geological Survey (public domain), and OpenStreetMap. In tiles Canada reaches into, its lines and rapids: see canada.pmtiles.',
 });
 else await drawTiles('public/rivers/canada.pmtiles', drawn, [], 'public/rivers/rivers.pmtiles', {
   name: 'Tempest rivers of Canada',

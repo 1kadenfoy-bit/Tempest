@@ -207,8 +207,8 @@ function rapidsCard(ctx: DetailContext): Card | null {
     if (!near.length) return null;
     return {
       kind: 'rapids', title: 'Rapids', meta: `${near.length} within ${formatDistance(NEAR_KM, undefined, true)}`,
-      list: near.slice(0, MOST_NEAR).map((r) => ({ badge: null, name: r.name ?? `Rapids, ${formatDistance(r.km)} away`, note: r.name ? `${formatDistance(r.km)} away · no class on record` : 'No name or class on record' })),
-      note: 'Marked by the BC Freshwater Atlas. No class does not mean easy.',
+      list: near.slice(0, MOST_NEAR).map((r) => ({ badge: r.cls ?? null, name: r.name ?? `Rapids, ${formatDistance(r.km)} away`, note: r.name ? `${formatDistance(r.km)} away${r.cls ? '' : ' · no class on record'}` : r.cls ? 'No name on record' : 'No name or class on record' })),
+      note: `Marked by ${areaContains(BC, pin.lon, pin.lat) ? 'the BC Freshwater Atlas' : 'the US Geological Survey and OpenStreetMap'}. No class does not mean easy.`,
     };
   }
   const list = run.rapids.map((r) => ({ badge: r.cls ?? null, name: r.name, note: r.note }));

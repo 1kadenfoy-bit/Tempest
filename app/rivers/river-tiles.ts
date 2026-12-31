@@ -1,4 +1,4 @@
-// The rivers of Canada and the US and the rapids of BC, read from the tile files
+// The rivers of Canada and the US and the rapids of BC and the US, read from the tile files
 // that come with the app (public/rivers, tools/rivers/lines.mjs and canada.mjs): for
 // the map, and for the river and the rapids at the pin.
 import { siteFile } from '../data/site-files';
@@ -8,6 +8,7 @@ import { PMTiles } from 'pmtiles';
 import { TILES } from '../../adapters/river-lines/lines';
 import type { Joined } from '../../core/rivers/flow';
 import type { Reach } from '../../core/rivers/network';
+import type { RapidsNear } from '../../core/rivers/state';
 import { maplibregl } from '../map/maplibre';
 import { RangeOrWholeSource } from '../map/range-source';
 
@@ -50,7 +51,7 @@ function joinedOf(p: Record<string, number | string>): Joined | undefined {
  * rapids round it, nearest first. Rivers are looked for among those the map
  * draws at this zoom: zoomed out, a tap on the Fraser is the Fraser, not the
  * creek beside it that is not drawn. */
-export async function riverNear(lat: number, lon: number, zoom: number): Promise<{ reach: Reach | null; at: { lat: number; lon: number } | null; rapids: { km: number; name?: string | undefined }[] }> {
+export async function riverNear(lat: number, lon: number, zoom: number): Promise<{ reach: Reach | null; at: { lat: number; lon: number } | null; rapids: RapidsNear[] }> {
   const [rivers, rapids] = await Promise.all([reachNear(lat, lon, Math.min(TILES.maxZoom, Math.max(TILES.minZoom, Math.floor(zoom))), zoom), rapidsNear(lat, lon)]);
   return { reach: rivers?.reach ?? null, at: rivers?.at ?? null, rapids };
 }
@@ -76,11 +77,11 @@ function around(lat: number, lon: number, z: number, km: number) {
 }
 
 async function rapidsNear(lat: number, lon: number) {
-  const { fx, fy, side, read } = around(lat, lon, TILES.maxZoom, RAPIDS_KM), rapids: { km: number; name?: string | undefined }[] = [];
+  const { fx, fy, side, read } = around(lat, lon, TILES.maxZoom, RAPIDS_KM), rapids: RapidsNear[] = [], said = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
   await read(TILES.rapids, (points, x, y) => {
     for (let k = 0; k < points.length; k++) {
       const f = points.feature(k), p = f.loadGeometry()[0]![0]!, km = Math.hypot(x + p.x / f.extent - fx, y + p.y / f.extent - fy) * side;
-      if (km <= RAPIDS_KM) rapids.push({ km, name: typeof f.properties.name === 'string' ? f.properties.name : undefined });
+      if (km <= RAPIDS_KM) rapids.push({ km, name: said(f.properties.name), cls: said(f.properties.cls) });
     }
   });
   return rapids.sort((a, b) => a.km - b.km);
