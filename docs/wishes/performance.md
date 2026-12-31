@@ -27,6 +27,10 @@ the old wording moves to "Changed".
 15. The test zooms from one mountain in view out to a whole mountain range and back: that is a lot of what I do on a real day. (Dec 10, 2026)
 16. The test drops the pin around Whistler, on the top of the mountain and at the bottom, and measures how quickly it shows its forecast and how smoothly the screen keeps drawing. (Dec 10, 2026)
 
+## The recorder
+
+17. A recording tool watches how I use the app and records its performance, so we can see the best way to make it feel even snappier. (Dec 27, 2026)
+
 ## Changed
 
 _Nothing yet._

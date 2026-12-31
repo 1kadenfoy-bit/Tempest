@@ -63,3 +63,23 @@
 .perf-part td:first-child { color: var(--ink); }
 .perf-cols td { color: var(--ink-3); }
 .perf-dim { color: var(--ink-3); }
+
+/* The recorder (recorder.ts): the button shown while it records, and its card. */
+.rec-pill {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--topbar-top) + var(--topbar-h) + 8px);
+  /* Under any window that opens: it must not cover what is tapped there. */
+  z-index: 5;
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: var(--radius-chip);
+  background: var(--sheet);
+  color: var(--ink);
+  font: var(--type-caption);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.perf-table .rec-what { white-space: normal; color: var(--ink); }
