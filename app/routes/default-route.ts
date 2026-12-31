@@ -5,6 +5,7 @@
 import { peakPinValley, REACH_M, slopeOf, type Peak } from '../../core/routes/default-route';
 import { setFallbackRoute, type RouteInUse } from '../../core/routes/weather';
 import { mercX, mercY } from '../../core/geo/mercator';
+import { stopwatch } from '../../core/perf/stopwatch';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
 
 let peaks: Promise<Peak[]> | null = null;
@@ -55,7 +56,7 @@ export async function updateFallbackRoute(pin: { lng: number; lat: number; eleva
     const near = all.filter((p) => Math.abs(p.lat - pin.lat) < dLat && Math.abs(p.lng - pin.lng) < dLng);
     const wide = await elevationMosaic([pin.lng - dLng, pin.lat - dLat, pin.lng + dLng, pin.lat + dLat], 10);
     if (mine !== seq) return;
-    const slope = slopeOf(pin, near, heightsFrom(wide));
+    const slope = stopwatch.time('Made-up line: find its peak and valley', () => slopeOf(pin, near, heightsFrom(wide)));
     let route: RouteInUse | null = null;
     if (slope) {
       // The heights along the line itself, closer (zoom 11: about every 25 m).

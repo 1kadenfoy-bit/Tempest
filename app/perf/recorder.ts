@@ -94,7 +94,7 @@ class Recorder {
       actions: [],
       leftOut: 0,
     };
-    this.session = { started: new Date().toISOString(), seconds: 0, untouched: { seconds: 0, mapDraws: 0, freezes: [] }, downloads: {} };
+    this.session = { started: new Date().toISOString(), seconds: 0, untouched: { seconds: 0, mapDraws: 0, freezes: [], byLayer: {} }, downloads: {} };
     if (before) {
       // An opening the recording was on for: the load is timed from the moment the page was asked for.
       this.session.open = watchLoad(() => S.map) as Record<string, number | undefined>;
@@ -125,8 +125,11 @@ class Recorder {
     };
   }
 
+  /** The count for the layer on screen while nobody touches. */
+  private leftAlone() { return (this.session.untouched.byLayer![this.S.active.id] ??= { seconds: 0, mapDraws: 0 }); }
+
   private onRender = () => {
-    if (!this.doing) this.session.untouched.mapDraws++;
+    if (!this.doing) { this.session.untouched.mapDraws++; this.leftAlone().mapDraws++; }
     else if (this.S.map.isMoving()) this.doing.moveDraws++;
   };
 
@@ -231,6 +234,7 @@ class Recorder {
       if (gap >= FREEZE_MS) d.long.push({ from, to: now });
     } else {
       this.session.untouched.seconds += gap / 1000;
+      this.leftAlone().seconds += gap / 1000;
       // A moment later: the browser says what ran in a long frame only after it.
       if (gap >= FREEZE_MS) { const { freezes } = this.session.untouched; setTimeout(() => keepWorst(freezes, this.freeze(from, now), 10), 300); }
     }

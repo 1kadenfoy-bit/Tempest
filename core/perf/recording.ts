@@ -50,7 +50,7 @@ export interface Session {
   /** Still recording on screen when last heard of, and never told it was closing: likely a crash. */
   cutOff?: boolean;
   /** Time with nobody touching: how often the map was drawn, and the freezes. */
-  untouched: { seconds: number; mapDraws: number; freezes: Freeze[] };
+  untouched: { seconds: number; mapDraws: number; freezes: Freeze[]; /** The same by layer, for what a layer costs the battery left alone (from Dec 31). */ byLayer?: Record<string, { seconds: number; mapDraws: number }> };
   downloads: Record<string, Host>;
   battery?: { from: number; to: number; charging: boolean };
   memoryMB?: number;

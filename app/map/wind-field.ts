@@ -52,13 +52,16 @@ function packWindUntimed(grid: NodeData, profiles: WindProfile[]): WindLattice {
   return { lons: grid.lons, lats: grid.lats, levels: nl, data };
 }
 
-/** The model's ground under the mosaic: the terrain smoothed over one model cell. */
-function modelGroundUntimed(m: Mosaic, gridKm: number): Float32Array {
+/** Half a model cell, in points of the mosaic. */
+export function groundRadius(m: Mosaic, gridKm: number): number {
   const midY = (m.merc[1] + m.merc[3]) / 2;
   const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * midY)));
   const metresPerPixel = ((m.merc[2] - m.merc[0]) * 40_075_016 * Math.cos(lat)) / m.width;
-  return smoothGround(m.data, m.width, m.height, (gridKm * 1000) / 2 / metresPerPixel);
+  return (gridKm * 1000) / 2 / metresPerPixel;
 }
+
+/** The model's ground under the mosaic: the terrain smoothed over one model cell. */
+const modelGroundUntimed = (m: Mosaic, gridKm: number): Float32Array => smoothGround(m.data, m.width, m.height, groundRadius(m, gridKm));
 
 
 /** Blend the four nodes' profiles around a point, into a fresh profile. */

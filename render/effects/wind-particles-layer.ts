@@ -10,6 +10,7 @@ import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap 
 import { cameraOf, groundTop, LEANING, placeAt, type LeaningCamera } from '../../core/geo/leaning-view';
 import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
 import { HeightGrid } from './height-grid';
+import { groundUnder } from '../ground-under';
 import { linkProgram } from '../webgl';
 import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, projectFor3D, scaleZ, setGlobeUniforms } from '../globe';
 import { ParticleSim, TRAIL_POINTS, VERTEX_FLOATS, VERTS_PER_STREAK, type ParticleLook, type ParticleView, type WindFn } from './particles';
@@ -213,10 +214,10 @@ export class WindParticlesLayer implements CustomLayerInterface {
     this.view.topNdcY = 1 - (2 * this.topPx) / this.camera.height;
   }
 
-  /** The mercator position under a point of the usable screen: the map's own answer looking down, as it knows the globe. */
+  /** The mercator position under a point of the usable screen: looking down, as the map knows the globe. */
   private under(x: number, y: number): [number, number] {
     const c = this.camera!;
-    const p = (c.pitch >= LEANING && placeAt(c, x, y)) || this.map!.unproject([x, y]);
+    const p = (c.pitch >= LEANING && placeAt(c, x, y)) || groundUnder(this.map!)(x, y);
     return [mercX(p.lng), mercY(p.lat)];
   }
 
