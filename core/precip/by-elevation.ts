@@ -24,24 +24,31 @@ export function shareAtHeight(s: PointSeries, i: number, z: number): number | nu
   return p ? shareFromWetBulb(wetBulbAt(p, z)) : null;
 }
 
-export interface BandTotal { rainMm: number; snowCm: number; complete: boolean }
+export interface BandTotal {
+  rainMm: number;
+  snowCm: number;
+  complete: boolean;
+  /** Wet hours left out because the temperature by height is missing: not known, never dry. */
+  unknownHours: number;
+}
 
 /**
  * Rain (mm) and snow (cm) at height `z` for amounts in (start, end]. `complete`
- * is false when the span reaches outside the hours the series holds.
+ * is false when the span reaches outside the hours the series holds, or when
+ * the temperature by height is missing for a wet hour (`unknownHours`).
  */
 export function totalAtHeight(s: PointSeries, z: number, start: Date, end: Date, ratio: SnowRatio): BandTotal {
   const first = s.times[0];
   const last = s.times[s.times.length - 1];
   const H = s.stepHours * 3_600_000;
   const complete = !!first && !!last && start.getTime() >= first.getTime() - H && end.getTime() <= last.getTime();
-  const out: BandTotal = { rainMm: 0, snowCm: 0, complete };
+  const out: BandTotal = { rainMm: 0, snowCm: 0, complete, unknownHours: 0 };
   s.times.forEach((t, i) => {
     if (t <= start || t > end) return;
     const mm = s.values.precipitation?.[i] ?? NaN;
     if (!(mm >= PRECIP_CUTOFF * s.stepHours)) return;
     const share = shareAtHeight(s, i, z);
-    if (share === null) { out.complete = false; return; }
+    if (share === null) { out.complete = false; out.unknownHours += s.stepHours; return; }
     const kind = typeFromShare(share);
     const snow = kind === 'snow' ? mm : kind === 'rain' ? 0 : mm * share;
     out.rainMm += mm - snow;

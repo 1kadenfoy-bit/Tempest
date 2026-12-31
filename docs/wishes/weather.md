@@ -93,6 +93,7 @@ the old wording moves to "Changed".
 52. (Dec 27) **The waves move on the Tides layer too**: "might be cool to have the wave animation play on the tide layer."
 49. (Dec 27) **The river card shows the past year and each month’s average over the whole record**: "So you can see the trend of the river over the year but also what it’s been like on average at the current time if the year."
 54. (Dec 27) **Rivers have a flow between and beyond the gauges**: "You can estimate its flow along that river based on the gauge. Up until there is a fork in the river. But if one of the forks also has a gauge you should be able to deduce the other one", with the distance from the gauge shown, as it "lets you know it's less accurate". An estimate never looks like a measurement (our reading). All of Canada and the US since Dec 31.
+56. (Dec 31) **The precipitation by height graphs work with every model that gives temperatures by height**, not HRDPS alone (Kaden: "The precip by height graphs only seem to work with hrps"). ECMWF IFS and HRDPS West give none, so the card says that in place of the graphs. Hours whose temperatures have not loaded are blank, never 0 (our reading).
 
 ## Changed
 

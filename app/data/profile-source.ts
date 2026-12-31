@@ -84,6 +84,12 @@ const complete = isComplete;
 /** A value at a pressure level ("relative_humidity_850hPa"). */
 const LEVEL_VALUE = /_\d+hPa$/;
 
+/** Every hour from the first time to the last. */
+function everyHour(times: readonly Date[]): Date[] {
+  const first = times[0]!.getTime(), last = times[times.length - 1]!.getTime();
+  return Array.from({ length: Math.floor((last - first) / 3_600_000) + 1 }, (_, k) => new Date(first + k * 3_600_000));
+}
+
 export interface Lattice { lats: number[]; lons: number[] }
 
 const placesBox = (places: readonly { lat: number; lon: number }[]): [number, number, number, number] => {
@@ -383,8 +389,10 @@ export class ProfileSource {
         const vars: VariableName[] = [...new Set([...(o.profile ? pinVars : surface), ...(o.amounts ? (['precipitation', 'snowfall_water_equivalent'] as VariableName[]) : [])])];
         const first = run.validTimes[0]!.getTime();
         const past = Array.from({ length: o.pastHours }, (_, k) => new Date(first - (o.pastHours - k) * 3_600_000));
+        // Past a long model's hourly steps (GDPS after 84 h) an amount is still one hour's: every hour is kept, or two of three went missing from the totals.
+        const steps = o.amounts ? everyHour(run.validTimes) : run.validTimes;
         // Timed for ?perf (task 17): the pin's own request, refusals and retries included (a held-back wait is timed in api-cache.ts).
-        const [s] = await stopwatch.wait(`Pin forecast: point service (${run.model})`, fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...run.validTimes], cachedFetch(run.referenceTime, undefined, true)));
+        const [s] = await stopwatch.wait(`Pin forecast: point service (${run.model})`, fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...steps], cachedFetch(run.referenceTime, undefined, true)));
         return s!;
       } catch (err) {
         // The pin outside the model's area: asking again never helps, and the service is not busy (Dec 5).
