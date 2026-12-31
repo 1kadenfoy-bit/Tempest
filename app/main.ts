@@ -82,7 +82,6 @@ import { setupSnow } from './snow/snow';
 import { snowWeather } from './snow/around';
 import { groundNear } from './map/elevation';
 import { snow } from '../layers/snow';
-import type { MercatorWind } from './map/wind-field';
 import { setupTide } from './tide/tide';
 import { tide } from '../layers/tide';
 import { setupWaves } from './waves/waves';
@@ -94,7 +93,7 @@ import { clouds } from '../layers/clouds';
 import { isSide } from '../core/clouds/slice';
 import { keepAppCopy } from './offline/app-copy';
 import { setupSaveEngine } from './offline/engine-setup';
-import { setupEffects } from './effects';
+import { setupEffects, type Effects } from './effects';
 import { features } from './shell/feature-switches';
 import { loadSummarySeries, refreshSummary, summaryOn, summaryWants, tripWaiting, tripWeather, weatherAtPlace } from './summary/wiring';
 import { bandAtHeight, bandHeightsFor } from '../core/avalanche/slopes';
@@ -224,13 +223,13 @@ S.snow = setupSnow(S.map, {
 });
 
 // The Tides layer: heights from the tide stations, the sea's forecast, the river gauges and the currents.
-let syncWater: (w: MercatorWind | null) => void = () => {};
+let syncWater: Effects['setWater'] = () => {};
 S.tide = setupTide(S.map, {
   settings: () => settingsFor(tide),
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: pinHeight() } : null; },
   onData: () => { if (S.active === tide) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } },
   onSteps: () => { if (S.active === tide) rebuildTimeline(); },
-  onFlow: (w) => syncWater(w),
+  onFlow: (w, wet) => syncWater(w, wet),
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
 });
 
@@ -761,7 +760,7 @@ function dressMap(): void {
   syncStreaks();
   features.onChange((id) => { if (id === 'clouds') { syncCloudsThumb(); void updateFills(); } if (id === 'wind') syncStreaks(); });
   onForecastWind((w) => effects.setForecastWind(w));
-  syncWater = (w) => effects.setWater(w);
+  syncWater = (w, wet) => effects.setWater(w, wet);
   S.mapReady = true;
   void loadRadarFrames();
   drawSavedOutlines();

@@ -18,7 +18,7 @@ import { TypedRateLayer, type ShapeField } from '../../render/grid-gl/typed-rate
 import { savedOnlyActive } from '../data/connection';
 import { onScreen } from '../map/on-screen';
 import { fewAtATime } from '../tide/kept';
-import { openWaters, waterShapes } from '../tide/water-shape';
+import { openWaters, waterShapes, wetIn } from '../tide/water-shape';
 import { setupClose, type SeaHere } from './close';
 import { lakesRound } from './lakes';
 import { loadPin } from './pin';
@@ -169,15 +169,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     got.h = p.h[k]!; got.t = p.t[k]!; got.e = p.e[k]!; got.n = p.n[k]!;
     return got;
   }
-  /** Whether the map shows open water at a place (Web Mercator), by the finest shape that reaches it. */
-  function isWater(x: number, y: number): boolean {
-    for (const s of shapes) {
-      if (!s) continue;
-      const u = (x - s.merc[0] - Math.floor(x - s.merc[0])) / (s.merc[2] - s.merc[0]), v = (y - s.merc[1]) / (s.merc[3] - s.merc[1]);
-      if (u >= 0 && v >= 0 && u < 1 && v < 1) return s.data[Math.floor(v * s.height) * s.width + Math.floor(u * s.width)]! >= 128;
-    }
-    return false;
-  }
+  /** Whether the map shows open water at a place (Web Mercator). */
+  const isWater = (x: number, y: number) => wetIn(shapes, x, y) ?? false;
   let here3d: SeaHere | null = null;
   /** The 3D sea and the crests seen from a distance give way to each other as the map comes closer. */
   function lean() { crests.setShow(here3d ? 1 - close.share() : 1); close.update(active ? here3d : null); }

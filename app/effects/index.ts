@@ -15,6 +15,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { WindParticlesLayer } from '../../render/effects/wind-particles-layer';
 import { shapeWind, windClock } from './shape-wind';
+import { alongShore } from '../tide/along-shore';
 import type { MercatorWind } from '../map/wind-field';
 import { PX_PER_KMH, WIND_LOOK, clearanceAt, paceAt } from './wind-look';
 import { solidToken } from '../theme/tokens';
@@ -31,8 +32,8 @@ export interface Effects {
   isOn(id: EffectId): boolean;
   /** The forecast's wind over the view, for the streaks. */
   setForecastWind(w: MercatorWind): void;
-  /** Running water over the view (Tides): the streaks follow it in place of the wind, on any layer, until null. */
-  setWater(w: MercatorWind | null): void;
+  /** Running water over the view (Tides): the streaks follow it in place of the wind, on any layer, until null. `wet`: where the map shows water; they keep to it. */
+  setWater(w: MercatorWind | null, wet?: (x: number, y: number) => boolean | null): void;
 }
 
 /** The forecast wind at a map position: bilinear between grid cells, the edge's wind outside the grid. */
@@ -117,11 +118,11 @@ export function setupEffects(map: MapLibreMap, beforeId: string | undefined): Ef
       base = sampler(w);
       if (first) syncWind();
     },
-    setWater(w) {
+    setWater(w, wet = () => null) {
       if (!w && !water) return;
       const first = !water;
       water = w;
-      run = w ? sampler(w) : still;
+      run = w ? alongShore(sampler(w), wet, () => 1 / (512 * 2 ** map.getZoom())) : still;
       wind.setInk(w ? DARK : WHITE);
       wind.setLook({ hideStill: w !== null });
       syncWind();

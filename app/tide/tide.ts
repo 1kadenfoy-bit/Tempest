@@ -12,7 +12,7 @@ import { setTideState, tideState } from '../../core/tide/state';
 import { stationNamed, stationTide, type TideStation, type TideStations } from '../../core/tide/stations';
 import { maybeOpen, middleOf, onMap, openSea, waterAt } from '../../core/tide/water';
 import { stationTag, tideDrawField, tideRenderStyle } from '../../layers/tide';
-import { TypedRateLayer } from '../../render/grid-gl/typed-rate-layer';
+import { TypedRateLayer, type ShapeField } from '../../render/grid-gl/typed-rate-layer';
 import type { MercatorWind } from '../map/wind-field';
 import type { Currents } from '../../core/tide/currents';
 import { ageText, runAgeHours } from '../../core/time/run-age';
@@ -25,7 +25,7 @@ import { loadRivers, riverFailure, type Rivers } from './rivers';
 import * as sea from './sea';
 import * as currents from './currents';
 import { streaks } from './streaks';
-import { shownAt, waterShapes } from './water-shape';
+import { shownAt, waterShapes, wetIn } from './water-shape';
 
 export interface TideOptions {
   settings(): Record<string, string | boolean>;
@@ -35,7 +35,8 @@ export interface TideOptions {
   /** The hours the time line has changed. */
   onSteps(): void;
   /** The water's run over the view for the moving streaks, or null for none. */
-  onFlow(w: MercatorWind | null): void;
+  /** The water's run over the view, and where the map shows water (Web Mercator; null: not known yet). */
+  onFlow(w: MercatorWind | null, wet?: (x: number, y: number) => boolean | null): void;
   /** A station's tag was tapped. */
   pick(p: { lng: number; lat: number; name: string }): void;
 }
@@ -194,6 +195,8 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
   }
   const shifted = (b: readonly [number, number, number, number], req: GridRequest): [number, number, number, number] => [b[0] + req.shift, b[1], b[2] + req.shift, b[3]];
 
+  let shapes: readonly (ShapeField | null)[] = [];
+  const wet = (x: number, y: number) => wetIn(shapes, x, y);
   function drawFlow(t: Date) {
     drawn = flat();
     const parts = (online() ? requests() : []).flatMap((req) => {
@@ -202,7 +205,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
       return got ? [{ ...got, bbox: shifted(got.bbox, req) }] : [];
     });
     fill.setFields(parts.map((c: Currents) => tideDrawField({ ...c, values: c.east.map((u, k) => Math.hypot(u, c.north[k]!) * KNOT) }, 'flow', `${c.bbox.join(',')}|${c.nx}`)));
-    opts.onFlow(parts.length ? streaks(parts, flat()) : null);
+    opts.onFlow(parts.length ? streaks(parts, flat()) : null, wet);
     document.body.dataset.tideMap = parts.length ? 'forecast' : 'none';
   }
 
@@ -248,7 +251,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
   }
 
   /** The water's shape and the stations' tags, for where the map is now. */
-  const water = waterShapes((shapes) => { if (active) fill.setShapes(shapes); });
+  const water = waterShapes((next) => { shapes = next; if (active) fill.setShapes(next); });
   function shape() {
     if (!active) return;
     void water.settled(flat(), map.getZoom());
