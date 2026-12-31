@@ -15,7 +15,7 @@ export const method: readonly MethodPart[] = [
       { symbol: R`\Delta D / \Delta z`, meaning: 'How depth changes with height in the squares within about 14 km' },
       { symbol: 'D_s,\\ w_s', meaning: 'Depth at each snow station nearby, and its weight: less with distance (60 km) and height difference (800 m)' },
     ],
-    note: 'In Canada from the weather service’s snow analysis, elsewhere from the forecast’s own depth. Checked on Dec 25 2026 at 102 BC snow stations over 900 m, each left out in turn: half were within 11 cm.',
+    note: 'In Canada and the lower 48 states from the weather service’s snow analysis, elsewhere from the forecast’s own depth. Checked on Dec 25 2026 at 102 BC snow stations over 900 m, each left out in turn: half were within 11 cm.',
   },
   {
     title: 'Depth, hour by hour',

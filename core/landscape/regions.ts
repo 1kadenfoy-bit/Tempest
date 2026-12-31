@@ -8,7 +8,7 @@
 // and drawn on a grid of a tenth of a degree (public/landscape/regions.bin,
 // tools/build-landscapes.mjs). What stands on the ground inside an area comes
 // from the land cover map (core/landscape/plants.ts).
-import { bandsAt } from '../elevation/bands';
+import { bandsAt, usTreeline } from '../elevation/bands';
 
 /** In the grid's own numbers; 0 is nowhere (the open sea, and countries without a land cover map yet). */
 export const COAST = 1, DRY = 2, MOUNTAINS = 3, NORTH = 4, LEAFY = 5, PRAIRIE = 6, ARCTIC = 7, DESERT = 8, CHAPARRAL = 9, SOUTH = 10, HAWAII = 11;
@@ -55,20 +55,9 @@ export function regionShares(g: RegionGrid, lon: number, lat: number, out: Float
   return true;
 }
 
-const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
-/**
- * Where the trees stop (m): the app's typical figures for the western mountains; further east the land cover alone tells.
- * South of Canada and in Alaska, rounded typical heights: the Cascades some 1,900 at Rainier and 2,100 at Hood, the
- * Sierra 3,200, the Rockies 2,500 in Montana, 3,000 in Wyoming and 3,500 in Colorado; Alaska 1,000 falling to 600 in the
- * Brooks Range; Hawaii 2,800.
- */
+/** Where the trees stop (m): the app's typical figures for the western mountains (core/elevation/bands.ts); further east the land cover alone tells. */
 export function treelineAt(lat: number, lon: number): number {
-  if (lat < 23) return 2800;
-  if (lon < -141) return between(1050 - (lat - 60) * 50, 600, 1050);
-  if (lat >= 49) return lon < -113 ? bandsAt(lat, lon).alpineBottom : 9000;
-  if (lon > -103.5) return 9000;
-  const coast = between(1700 + (48.5 - lat) * 136, 1650, 3300), rockies = between(2450 + (47.5 - lat) * 125, 2250, 3650), east = between((lon + 119) / 6, 0, 1);
-  return coast + (rockies - coast) * east;
+  return usTreeline(lat, lon) ?? (lat >= 49 && lon < -113 ? bandsAt(lat, lon).alpineBottom : 9000);
 }
 
 /** The landscape a place has most of, or 0. */

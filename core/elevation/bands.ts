@@ -5,7 +5,8 @@
 // 800 m below it; mid-mountain is between. Treeline heights are rounded
 // typical values for each part of BC (Avalanche Canada's forecasts use the
 // same three bands without fixed heights). On the North Shore this gives the
-// v8 screens' figures: valley below 600 m, alpine above 1,400 m.
+// v8 screens' figures: valley below 600 m, alpine above 1,400 m. The US has its
+// own treeline (Dec 31, 2026), by latitude; its east still goes by the Rockies'.
 
 export interface Bands {
   region: string;
@@ -30,7 +31,23 @@ const REGIONS: Region[] = [
 
 export const VALLEY_BELOW_TREELINE = 800;
 
+const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+/**
+ * The treeline in the US (m), which climbs toward the south: rounded typical heights. The Cascades some 1,900 at Rainier
+ * and 2,100 at Hood, the Sierra 3,200, the Rockies 2,500 in Montana, 3,000 in Wyoming and 3,500 in Colorado; Alaska 1,000
+ * falling to 600 in the Brooks Range; Hawaii 2,800. Null in the east and in Canada.
+ */
+export function usTreeline(lat: number, lon: number): number | null {
+  if (lat < 23) return 2800;
+  if (lon < -141) return between(1050 - (lat - 60) * 50, 600, 1050);
+  if (lat >= 49 || lon > -103.5) return null;
+  const coast = between(1700 + (48.5 - lat) * 136, 1650, 3300), rockies = between(2450 + (47.5 - lat) * 125, 2250, 3650), east = between((lon + 119) / 6, 0, 1);
+  return coast + (rockies - coast) * east;
+}
+
 export function bandsAt(lat: number, lon: number): Bands {
+  const us = usTreeline(lat, lon);
+  if (us !== null) { const treeline = Math.round(us / 50) * 50; return { region: 'United States', valleyTop: Math.max(treeline / 2, treeline - VALLEY_BELOW_TREELINE), alpineBottom: treeline, approximate: true }; }
   const r = REGIONS.find((x) => x.test(lat, lon))!;
   return { region: r.name, valleyTop: r.treeline - VALLEY_BELOW_TREELINE, alpineBottom: r.treeline, approximate: true };
 }

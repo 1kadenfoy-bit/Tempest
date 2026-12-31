@@ -11,7 +11,7 @@ export const method: readonly MethodPart[] = [
     when: 'approximate',
     equations: [R`z_{\text{TL}} = z_{\text{tree}} \pm 200\ \text{m}`],
     terms: [
-      { symbol: R`z_{\text{tree}}`, meaning: 'Typical treeline height for that part of BC' },
+      { symbol: R`z_{\text{tree}}`, meaning: 'Typical treeline height for that part of BC, or for that latitude in the US' },
       { symbol: R`z_{\text{TL}}`, meaning: 'The treeline band; below it is below treeline, above it alpine' },
     ],
     note: 'Avalanche Canada gives the bands no fixed heights.',
@@ -41,7 +41,7 @@ export const method: readonly MethodPart[] = [
 ];
 
 export const sources: readonly string[] = [
-  'Ratings, problems and travel advice: Avalanche Canada forecasts and archive, as issued',
+  'Ratings, problems and travel advice: Avalanche Canada forecasts and archive, and in the US the avalanche centres’ forecasts, as issued',
   'Danger scale: North American Public Avalanche Danger Scale (Statham et al. 2010; revised 2023)',
   'Terrain: Avalanche Terrain Exposure Scale (Statham et al. 2006; ATES v2, Statham & Campbell 2023), where Avalanche Canada publishes a rating',
 ];
