@@ -115,7 +115,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     const of = { ...ctx, cursor: midday, settings: settingsOf('avalanche') }, table = avy?.peek?.(of) ?? null, none = { layer: 'avalanche', bands: [] };
     if (table?.kind !== 'danger-table') { const said = avy?.details(of)[0]; return { ...none, note: said?.kind === 'status' ? said.text : 'No forecast here' }; }
     const k = table.days.findIndex((d) => d.from && d.from <= midday && midday.getTime() < d.from.getTime() + 24 * H);
-    if (k < 0) return { ...none, note: `${midday > ctx.now ? 'Not issued yet' : 'Not issued'} for ${formatDayLabel(midday, ctx.now).split(' ')[0]}` };
+    if (k < 0) return { ...none, note: `${midday > ctx.now ? 'Not issued yet' : 'No rating'} for ${formatDayLabel(midday, ctx.now).split(' ')[0]}` };
     return { ...none, bands: table.rows.map((r) => { const c = r.cells[k]!; return { band: r.band, text: c.text === '–' ? c.name : `${c.text} ${c.name}`, color: c.color, ink: c.ink }; }), note: table.note ?? '' };
   }
 
