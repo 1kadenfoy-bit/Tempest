@@ -79,7 +79,7 @@ export const method: readonly MethodPart[] = [
 ];
 
 export const sources = [
-  'ECCC: CaLDAS-NSRPS snow depth analysis; snow stations of BC, Alberta and the networks in Credits',
+  'ECCC: CaLDAS-NSRPS snow depth analysis; in the lower 48 states SNODAS (US National Weather Service), once a day; snow stations of BC, Alberta and the networks in Credits',
   'Hedstrom and Pomeroy 1998: density of new snow',
   'Anderson 1976, as used in SNTHERM: settling of new snow',
   'BC Automated Snow Weather Stations: settling of old and rained-on snow',

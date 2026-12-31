@@ -55,7 +55,7 @@ Merge one row at a time.
 | **Avalanche forecasts** | Avalanche Canada | `app/avalanche/`, `adapters/avalanche-org/` | Done: the US centres |
 | **Avalanche bands** (where the trees stop) | measured from tree cover | `tools/build-treeline.mjs` | Done in the US centres' zones |
 | **Avalanche terrain ratings, field reports, incidents** | Avalanche Canada | `adapters/avalanche-canada/` | None found that is open for the whole country |
-| **Snow depth now** | ECCC's analysis | `adapters/eccc-geomet/caldas.ts`, `app/snow/` | The north only; elsewhere the forecast's own depth, corrected by stations. The US has an analysis (SNODAS) |
+| **Snow depth now** | ECCC's analysis | `adapters/eccc-geomet/caldas.ts`, `app/snow/start.ts` picks by country | Done for the lower 48 states: SNODAS once a day, cut up by the station helper (`tools/snow/`, `adapters/nohrsc-snow/`). Alaska and Hawaii: the forecast's own depth, corrected by stations |
 | **Snow by the hour, cornices** | worked out | `core/snow/` | Works, from the US models. Its limits are tuned on BC |
 | **Rivers: gauges** | Water Survey of Canada | `adapters/eccc-hydrometric/`, `tools/rivers/`, `app/rivers/` | Not started (US Geological Survey) |
 | **Rivers: lines** | BC's atlas; OpenStreetMap elsewhere | `tools/rivers/lines.mjs`, `canada.mjs` | Not started |

@@ -147,7 +147,7 @@
         "adapters/avalanche-canada/**",
         "adapters/eccc-aqhi/**",
         "adapters/airnow-aqi/**",
-        "tools/air/**",
+        "tools/air/**", "tools/snow/**", "adapters/nohrsc-snow/**",
         "adapters/bc-wildfire/**", "adapters/nifc-wildfire/**",
         "adapters/openmeteo-air/**",
         "adapters/eccc-geomet/raqdps*",

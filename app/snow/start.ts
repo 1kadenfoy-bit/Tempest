@@ -1,8 +1,11 @@
 // How deep the snow lies now, over a stretch of country: the Snow layer's
 // starting point. In Canada ECCC's analysis (adapters/eccc-geomet/caldas.ts),
+// in the US the National Weather Service's (adapters/nohrsc-snow/snow.ts),
 // elsewhere the forecast's own depth, each with the ground's average height
 // per square and the snow stations around (core/snow/ground-depth.ts).
 import * as caldas from '../../adapters/eccc-geomet/caldas';
+import type { SnowAnalysis } from '../../adapters/eccc-geomet/caldas';
+import * as snodas from '../../adapters/nohrsc-snow/snow';
 import { touches } from '../../core/sources/area';
 import { depthField, STATION_KM, type DepthField, type SnowStation } from '../../core/snow/ground-depth';
 import type { GridRequest } from '../../core/geo/grid-request';
@@ -35,6 +38,23 @@ function analysisTime(): Promise<Date> {
   return hour.time;
 }
 
+let usHour: { asked: number; index: ReturnType<typeof snodas.fetchIndex> } | null = null;
+function usIndex(): ReturnType<typeof snodas.fetchIndex> {
+  if (!usHour || Date.now() - usHour.asked > TIME_MS) {
+    usHour = { asked: Date.now(), index: snodas.fetchIndex() };
+    usHour.index.catch(() => { usHour = null; });
+  }
+  return usHour.index;
+}
+
+/** The analyses that reach a box, the one of its middle's own country first. */
+function analysesOf(bbox: Box, nx: number, ny: number): { source: string; read(): Promise<SnowAnalysis> }[] {
+  const canada = { source: 'ECCC’s analysis', read: async () => caldas.fetchSnow(bbox, nx, ny, await analysisTime()) };
+  const us = { source: 'the US analysis (SNODAS)', read: async () => snodas.fetchSnow(bbox, nx, ny, await usIndex()) };
+  const own = snodas.isUs((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2);
+  return [...(own ? [us] : []), ...(touches(caldas.source.area, [...bbox]) ? [canada] : [])];
+}
+
 async function stationsAt(bbox: Box, at: Date): Promise<SnowStation[]> {
   const more = STATION_KM / 111, wide = more / Math.cos((((bbox[1] + bbox[3]) / 2) * Math.PI) / 180);
   const rows = await stationRows([bbox[0] - wide, bbox[1] - more, bbox[2] + wide, bbox[3] + more]);
@@ -49,11 +69,11 @@ async function read(bbox: Box): Promise<SnowStart> {
   const nx = Math.round((bbox[2] - bbox[0]) / CELL_LON), ny = Math.round((bbox[3] - bbox[1]) / CELL_LAT);
   const ground = elevationMosaic([...bbox], GROUND_ZOOM);
   let got: { bbox: Box; nx: number; ny: number; depths: Float32Array; at: Date; source: string } | null = null;
-  if (touches(caldas.source.area, [...bbox])) {
+  for (const analysis of analysesOf(bbox, nx, ny)) {
     try {
-      const time = await analysisTime(), a = await caldas.fetchSnow(bbox, nx, ny, time);
-      if (a.depths.filter(Number.isFinite).length > a.depths.length / 2) got = { ...a, at: time, source: 'ECCC’s analysis' };
-    } catch (err) { console.warn('no analysis of the snow on the ground; the forecast’s own instead', err); }
+      const a = await analysis.read();
+      if (a.depths.filter(Number.isFinite).length > a.depths.length / 2) { got = { ...a, at: a.time, source: analysis.source }; break; }
+    } catch (err) { console.warn(`no snow on the ground from ${analysis.source}`, err); }
   }
   const req: GridRequest = { bbox: [...bbox], nx, ny, key: `snow-start|${bbox.join(',')}`, shift: 0, spacing: CELL_LAT };
   if (!got) {
