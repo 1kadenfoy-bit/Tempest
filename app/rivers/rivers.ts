@@ -3,11 +3,11 @@
 // what it holds to the layer through core/rivers/state; the layer never sees a
 // provider. Asked only while the layer, or the gauges' switch, is on.
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { fetchForecast, fetchPast } from '../../adapters/bc-river-forecast/forecast';
+import { fetchForecast, fetchPast, fetchYear } from '../../adapters/bc-river-forecast/forecast';
 import { fetchGauge, fetchProvince, type FlowReading } from '../../adapters/eccc-hydrometric/flows';
 import { fetchBasin } from '../../adapters/openmeteo-api/basin';
 import { fetchGauges } from '../../adapters/river-lines/lines';
-import { HOUR, joinLine, type FlowForecast, type Readings } from '../../core/rivers/gauges';
+import { HOUR, joinLine, type DailyFlow, type FlowForecast, type Readings } from '../../core/rivers/gauges';
 import { companions } from '../../core/rivers/network';
 import { riversState, setRiversState } from '../../core/rivers/state';
 import { distanceKm } from '../../core/stations/stations';
@@ -39,7 +39,7 @@ const BACK = 72;
 /** A pin this near a gauge (km) stands at it. */
 const AT_GAUGE = 1.5;
 /** Readings are asked for again after this long, forecasts and the past three days less often. */
-const LIVE_AGAIN = 10 * 60_000, COPY_AGAIN = 30 * 60_000, GAUGE_AGAIN = 5 * 60_000, BASIN_AGAIN = 60 * 60_000;
+const LIVE_AGAIN = 10 * 60_000, COPY_AGAIN = 30 * 60_000, GAUGE_AGAIN = 5 * 60_000, BASIN_AGAIN = 60 * 60_000, YEAR_AGAIN = 6 * 60 * 60_000;
 /** Colours follow the time bar at most this often (ms). */
 const COLOUR_MS = 60;
 
@@ -62,7 +62,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
   const shown = (): 'level' | 'change' => (opts.settings().shown === 'change' ? 'change' : 'level');
   const online = () => navigator.onLine && !savedOnlyActive(), wanted = () => active || gaugesOn;
 
-  const askProvince = keeper<Map<string, FlowReading[]>>(LIVE_AGAIN), askPast = keeper<Map<string, Readings>>(COPY_AGAIN), askForecast = keeper<Map<string, FlowForecast>>(COPY_AGAIN), askGauge = keeper<FlowReading[]>(GAUGE_AGAIN), askBasin = keeper<Awaited<ReturnType<typeof fetchBasin>>>(BASIN_AGAIN);
+  const askProvince = keeper<Map<string, FlowReading[]>>(LIVE_AGAIN), askPast = keeper<Map<string, Readings>>(COPY_AGAIN), askForecast = keeper<Map<string, FlowForecast>>(COPY_AGAIN), askGauge = keeper<FlowReading[]>(GAUGE_AGAIN), askBasin = keeper<Awaited<ReturnType<typeof fetchBasin>>>(BASIN_AGAIN), askYear = keeper<DailyFlow>(YEAR_AGAIN);
   let past: Map<string, Readings> | null = null, forecast: Map<string, FlowForecast> | null = null;
   const live = new Map<string, FlowReading[]>();
 
@@ -141,6 +141,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
     await Promise.all([
       askGauge(g.id, () => fetchGauge(g.id, new Date(Date.now() - BACK * HOUR))).then((got) => { if (got?.length) { live.set(g.id, got); if (mine === pinSeq) redraw(); } }),
       g.basin && askBasin(g.id, () => fetchBasin(g.basin!)).then((got) => { if (got) { setRiversState({ feeds: new Map(riversState().feeds).set(g.id, got) }); if (mine === pinSeq) opts.onData(); } }),
+      g.mon && askYear(g.id, () => fetchYear(g.id)).then((got) => { if (got && got !== riversState().years.get(g.id)) { setRiversState({ years: new Map(riversState().years).set(g.id, got) }); if (mine === pinSeq) opts.onData(); } }),
     ]);
   }
 

@@ -16,7 +16,7 @@ const lines = gauges.map((g) => joinLine(g, FROM, { from: FROM, level: new Array
 const ctx = (over: Partial<DetailContext> = {}): DetailContext => ({ pin, index: -1, cursor: now, start: hours(-6), end: hours(24), now, bands: { treeline: null, alpine: null } as never, settings: { shown: 'level' }, binHours: 3, ...over });
 const card = <K extends Card['kind']>(kind: K) => rivers.details(ctx()).find((c) => c.kind === kind) as Extract<Card, { kind: K }> | undefined;
 type State = Parameters<typeof setRiversState>[0];
-const at = (p: RiverPin | null, more: State = {}) => setRiversState({ gauges, lines, near: companions(gauges), pin: p, feeds: new Map(), read: now.getTime(), waiting: false, problem: null, cursor: now.getTime(), shown: 'level', ...more });
+const at = (p: RiverPin | null, more: State = {}) => setRiversState({ gauges, lines, near: companions(gauges), pin: p, feeds: new Map(), years: new Map(), read: now.getTime(), waiting: false, problem: null, cursor: now.getTime(), shown: 'level', ...more });
 const onGauge = () => at({ lat: gauges[squamish]!.lat, lon: gauges[squamish]!.lon, gauge: squamish, reach: null, rapids: [] });
 const between = (rapids: { km: number; name?: string }[] = []) => at({ lat: 52, lon: -125, gauge: null, reach: { area: 500, gauges: [{ index: squamish, share: 600 }, { index: index('08GA071'), share: 400 }] }, rapids });
 
@@ -44,6 +44,34 @@ describe('the Rivers card at a gauge', () => {
     expect(c.list.map((r) => r.name)).toContain('Devil’s Elbow');
     expect(c.now!.text).toMatch(/^(Too low|Class (III|III–IV|IV))$/);
     expect(JSON.stringify(rivers.details(ctx())).toLowerCase()).not.toContain('rafting');
+  });
+});
+
+describe('the past year at a gauge (Kaden, Dec 27 2026: "the trend of the river over the year but also what it’s been like on average")', () => {
+  const today = Math.floor(now.getTime() / (24 * HOUR)), december = gauges[squamish]!.avg![11]!;
+  const withYear = (flow: (number | null)[]) => at({ lat: 49.8, lon: -123.2, gauge: squamish, reach: null, rapids: [] }, { years: new Map([['08GA022', { from: today - flow.length + 1, flow }]]) });
+  it('draws twelve months that end with this one, each with its average', () => {
+    withYear(new Array<number>(367).fill(100));
+    const c = card('year')!;
+    expect([c.months[0]!.name, c.months[11]!.name]).toEqual(['January', 'December']);
+    expect(c.months[11]!.average).toBe(december[0]);
+    expect(c.line.length).toBeGreaterThan(355);
+    expect(c.line.every((p, i) => p.x >= 0 && p.x <= 12 && (!i || p.x > c.line[i - 1]!.x))).toBe(true);
+    expect(c.at!.x).toBeGreaterThan(11.7);
+  });
+  it('says how now compares with this month’s average, and over how many years', () => {
+    const c = card('year')!, off = Math.round((gauges[squamish]!.pct![4]! / december[0]! - 1) * 100);
+    expect(c.now!.text).toBe(`${off}% above average`);
+    expect(c.now!.note).toMatch(new RegExp(`December average .+, ${december[1]} years$`));
+  });
+  it('without the past year’s file, keeps the averages and says so', () => {
+    const c = card('year')!;
+    expect(c.line).toEqual([]);
+    expect(c.note).toContain('did not load');
+  });
+  it('days without a reading are left out', () => {
+    withYear([100, null, 100, null]);
+    expect(card('year')!.line.length).toBe(2);
   });
 });
 

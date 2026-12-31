@@ -3,6 +3,9 @@
 // station helper (tools/rivers/relay.mjs) into two small files on the branch
 // "station-data", as the Centre's server lets no web page read it.
 //
+// The helper also keeps each gauge's daily flow of the past year, one small file
+// a gauge: Water Survey of Canada, Environment and Climate Change Canada.
+//
 // Checked Dec 26, 2026:
 // - One CSV a gauge (bcrfc.env.gov.bc.ca/freshet/clever/<id>.CSV): hourly flow
 //   with a lower and an upper bound, 325 gauges; the helper keeps every third
@@ -13,7 +16,7 @@
 //   reading, its typical miss a day ahead was 6 to 7%, against 5% for the
 //   river staying as it was; no storm has been checked yet.
 import { BC } from '../../core/sources/areas';
-import type { FlowForecast, Readings } from '../../core/rivers/gauges';
+import type { DailyFlow, FlowForecast, Readings } from '../../core/rivers/gauges';
 import { arr, obj } from '../read-json';
 import { BASE } from '../station-relay/relay';
 
@@ -57,5 +60,12 @@ async function read(file: string, fetchFn: typeof fetch): Promise<unknown> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
+export function parseYear(json: unknown): DailyFlow {
+  const { from, flow } = obj(json);
+  if (typeof from !== 'number' || !Array.isArray(flow)) throw new Error('unexpected daily flows');
+  return { from, flow: listOrNull(flow) };
+}
+/** One gauge's daily flow over the past year. */
+export const fetchYear = async (id: string, fetchFn: typeof fetch = fetch) => parseYear(await read(`year/${id}`, fetchFn));
 export const fetchForecast = async (fetchFn: typeof fetch = fetch) => parseForecast(await read('forecast', fetchFn));
 export const fetchPast = async (fetchFn: typeof fetch = fetch) => parsePast(await read('past', fetchFn));

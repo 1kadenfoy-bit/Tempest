@@ -57,7 +57,7 @@ export const method: readonly MethodPart[] = [
 ];
 
 export const sources: readonly string[] = [
-  'Water Survey of Canada, live river gauges and daily means since 2014',
+  'Water Survey of Canada, live river gauges, daily means since 2014 and of the past year, and monthly means over all years on record',
   'BC River Forecast Centre, CLEVER model, 10-day forecast',
   'GEOGLOWS v2 (TDX-Hydro), river lines and drained land, CC BY-SA 4.0',
   'BC Freshwater Atlas and BC Geographical Names, where rapids are',

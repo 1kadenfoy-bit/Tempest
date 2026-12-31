@@ -216,15 +216,37 @@ function aroundCard(h: Here, ctx: DetailContext): Card | null {
   };
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** Within this much of the average (%) is "about" it. */
+const ABOUT = 5;
+
+/** The past year day by day, against each month's average over all years on record (Kaden, Dec 27 2026). */
 function yearCard(h: Here, t: number): Card | null {
-  const { mon, pct, years } = h.gauge;
+  const { mon, pct, years, avg, since, id } = h.gauge;
   if (!mon || !pct) return null;
-  const q = flowAt(h, t), when = new Date(t);
+  const q = flowAt(h, t), when = new Date(t), month = when.getMonth(), first = when.getFullYear() * 12 + month - 11;
+  const across = (year: number, m: number, day: number) => year * 12 + m - first + (day - 1) / new Date(year, m + 1, 0).getDate();
+  const at = across(when.getFullYear(), month, when.getDate() + when.getHours() / 24), past = riversState().years.get(id);
+  const line = (past?.flow ?? []).flatMap((value, i) => {
+    if (value === null) return [];
+    const d = new Date((past!.from + i) * DAY), x = across(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 0.5);
+    return x >= 0 && x <= at ? [{ x, value }] : [];
+  });
+  const usual = avg?.[month], off = usual && usual[0]! > 0 && Number.isFinite(q) ? (q / usual[0]! - 1) * 100 : NaN, name = MONTHS[month]!;
   return {
-    kind: 'year', title: 'Through the year', meta: `flow, ${flowUnit()}`,
-    months: mon.map((m) => (m ? { lo: m[0]!, mid: m[1]!, hi: m[2]!, color: placeColour(placeOf(pct, m[1]!)) } : null)),
-    at: Number.isFinite(q) ? { month: when.getMonth() + (when.getDate() - 1) / 31, value: q, text: formatFlowNumber(q) } : null,
-    note: `Box: 8 days in 10 · line: the middle day · ${years} years of readings since 2014.`,
+    kind: 'year', title: 'The past year', meta: `flow, ${flowUnit()}`,
+    now: usual ? {
+      text: !Number.isFinite(off) ? formatFlow(usual[0]!) : Math.abs(off) < ABOUT ? 'About average' : off >= 200 ? `${formatWaterNumber(off / 100 + 1)}× average` : `${Math.round(Math.abs(off))}% ${off > 0 ? 'above' : 'below'} average`,
+      note: Number.isFinite(off) ? `${formatFlowNumber(q)} now · ${name} average ${formatFlow(usual[0]!)}, ${usual[1]} years` : `${name} average, ${usual[1]} years`,
+    } : undefined,
+    months: Array.from({ length: 12 }, (_, k) => {
+      const i = (first + k) % 12, m = mon[i];
+      return { name: MONTHS[i]!, box: m ? { lo: m[0]!, hi: m[2]!, color: placeColour(placeOf(pct, m[1]!)) } : null, average: avg?.[i]?.[0] ?? null };
+    }),
+    line,
+    at: Number.isFinite(q) ? { x: at, value: q } : null,
+    format: formatFlowNumber,
+    note: `${since ? `Averages: whole months since ${since}. ` : ''}Boxes: 8 days in 10, from ${years} years of readings since 2014.${line.length ? '' : ' The past year’s own line did not load.'}`,
   };
 }
 
@@ -247,7 +269,7 @@ function details(ctx: DetailContext): Card[] {
   if (!st.pin) return [{ kind: 'status', icon: 'info', text: st.problem ?? 'Still loading.' }];
   const out: (Card | null)[] = [rapidsCard(ctx)];
   if (h) {
-    out.push(flowCard(h, ctx), feedCard(h, t), aroundCard(h, ctx), yearCard(h, t));
+    out.push(flowCard(h, ctx), yearCard(h, t), feedCard(h, t), aroundCard(h, ctx));
     if (!h.gauge.pct) out.push({ kind: 'status', icon: 'info', text: 'No long record of flow here', note: 'It takes two years of daily readings to say what is high for a river.' });
   } else if (r) out.push(sharesCard(r, t));
   else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : 'No river of 30 km² or more near the pin', note: 'Rivers are drawn in BC only, with the land they drain counted.' });

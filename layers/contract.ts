@@ -611,10 +611,13 @@ export type Card =
       color: string;
     }
   | {
-      /** A box a month from a low to a high day with its middle day, and today's value (Rivers). */
+      /** Twelve months ending with this one: each month's box from a low to a high day with its average, the year's own line over them, and the value now (Rivers). `x` counts months from the left edge, 0 to 12. */
       kind: 'year'; title: string; meta?: string | undefined;
-      months: ({ lo: number; mid: number; hi: number; color: string } | null)[];
-      at: { month: number; value: number; text: string } | null;
+      now?: { text: string; note: string } | undefined;
+      months: { name: string; box: { lo: number; hi: number; color: string } | null; average: number | null }[];
+      line: { x: number; value: number }[];
+      at: { x: number; value: number } | null;
+      format: (v: number) => string;
       note: string;
     }
   | {

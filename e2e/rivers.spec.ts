@@ -31,6 +31,7 @@ async function open(page: Page, at: keyof typeof PLACES, files = true) {
       : { made: NOW, asked: NOW, step: 3, gauges: Object.fromEntries(gauges.filter((g) => g.fc && g.pct).map((g) => { const q = Array.from({ length: 80 }, (_, i) => g.pct![4]! * Math.min(2, 1 + i / 8)); return [g.id, { issued: NOW - 12 * H, from, q, lo: q.map((v) => v * 0.8), hi: q.map((v) => v * 1.4) }]; })) };
     return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify(body) });
   });
+  await page.route('**/station-data/rivers/year/*.json', (r) => (files ? r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ from: Math.floor(NOW / (24 * H)) - 366, flow: Array.from({ length: 367 }, (_, i) => 150 + 100 * Math.sin(i / 20)) }) }) : r.fulfill({ status: 404, headers, body: '' })));
   await page.addInitScript((pin) => {
     if (!localStorage.getItem('tempest.prefs.v1')) localStorage.setItem('tempest.prefs.v1', JSON.stringify({ lastPin: pin }));
   }, PLACES[at]);
@@ -55,6 +56,9 @@ test('at a gauge the card says the level, how that is for the river, and the rap
   const details = page.locator('#sheet');
   await expect(details).toContainText('Devil’s Elbow');
   await expect(details).toContainText('Steamroller');
+  await expect(details).toContainText('The past year');
+  await expect(details).toContainText(/November average .+, \d+ years/);
+  await expect(details).toContainText('This past year');
   await expect(details).not.toContainText(/rafting/i);
   await expect(page.getByRole('link', { name: 'Flood warnings' })).toHaveAttribute('href', /^https:/);
 });
