@@ -16,6 +16,7 @@ const PARTS = {
   'without clouds': '^clouds$',
   'clouds see-through': 'through',
   'without trees': '^trees-3d$',
+  'without waves': '^wave-(sea|crests)$',
   'without landscape and snow': 'landscape|snow|woods',
   'without hill shading': 'hillshade',
   'without contours': 'contour',
@@ -76,7 +77,7 @@ const change = ([what, off]) => {
   if (what === 'flat') { if (off) { window.wasTerrain = map.getTerrain(); map.setTerrain(null); } else map.setTerrain(window.wasTerrain); return; }
   if (!off) { for (const id of window.switchedOff) map.setLayoutProperty(id, 'visibility', 'visible'); return; }
   const match = new RegExp(what);
-  window.switchedOff = map.getStyle().layers.concat(['trees-3d', 'clouds'].map((id) => ({ id, type: 'custom' })))
+  window.switchedOff = map.getStyle().layers.concat(['trees-3d', 'clouds', 'wave-sea', 'wave-crests'].map((id) => ({ id, type: 'custom' })))
     .filter((l) => map.getLayer(l.id) && (match.test(l.id) || match.test(l.type)) && map.getLayoutProperty(l.id, 'visibility') !== 'none').map((l) => l.id);
   for (const id of window.switchedOff) map.setLayoutProperty(id, 'visibility', 'none');
   return window.switchedOff.length;

@@ -339,6 +339,7 @@ export const temperature: LayerSlots = {
   stationReading: 'air',
   title: 'Temperature',
   profile: true,
+  ownWater: true,
   swatches: [temperatureGradient()],
   pinNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...FEELS_NEEDS],
   saveNeeds: [...PROFILE_VARIABLES, ...PROFILE_RH_VARIABLES, ...FEELS_NEEDS],

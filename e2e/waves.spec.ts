@@ -1,4 +1,4 @@
-// Area: weather
+// Area: weather, maps
 // The Waves layer (Kaden, Dec 26, 2026: "Looks good implement layer"): how high
 // the waves are, on the sea and on lakes, with crests that move from a
 // distance and a sea in 3D close in.
@@ -6,7 +6,7 @@
 // No recorded set holds a wave forecast, so ECCC's answers are made up here in
 // GeoMet's own form: 6 m from the south west, 5.6 m of it swell of 14 seconds.
 // The waves on Buntzen Lake are worked out by the app from the recorded wind.
-import { expect, test, pickLayer, type Page } from './fixtures';
+import { expect, openMapOptions, test, pickLayer, type Page } from './fixtures';
 import { geoTiff } from './geo-tiff';
 
 test.use({ serviceWorkers: 'block' });
@@ -25,11 +25,13 @@ const VALUES: [RegExp, number][] = [
 ];
 const valueOf = (url: string) => VALUES.find(([name]) => name.test(url))![1];
 
-async function open(page: Page, at: keyof typeof PLACES, sources = true) {
+/** ECCC's answers, made up; `heard` gets every address asked. */
+async function seaAnswers(page: Page, sources = true, heard: string[] = []) {
   await page.route(/meteofrance_wave/, (r) => r.abort());
   await page.route(/geo\.weather\.gc\.ca.*(RDWPS|GDWPS)/, (r) => {
-    if (!sources) return r.abort();
     const url = decodeURIComponent(r.request().url());
+    heard.push(url);
+    if (!sources) return r.abort();
     if (url.includes('GetCapabilities')) {
       const layer = /layer=([^&]+)/.exec(url)![1]!, dims = layer.includes('GDWPS') ? '2026-12-08T00:00:00Z/PT3H' : '2026-11-30T00:00:00Z/PT1H';
       return r.fulfill({ contentType: 'text/xml', headers, body: `<Layer><Name>${layer}</Name><Dimension name="time" units="ISO8601" default="${RUN}">${RUN}/${dims}</Dimension><Dimension name="reference_time" units="ISO8601" default="${RUN}">${RUN}</Dimension></Layer>` });
@@ -39,6 +41,10 @@ async function open(page: Page, at: keyof typeof PLACES, sources = true) {
     const [s, n] = pair('lat'), [w, e] = pair('long'), [, nx, ny] = /scalesize=long\((\d+)\),lat\((\d+)\)/.exec(url)!.map(Number) as [number, number, number];
     return r.fulfill({ contentType: 'image/tiff', headers, body: geoTiff(w, s, e, n, nx, ny, valueOf(url)) });
   });
+}
+
+async function open(page: Page, at: keyof typeof PLACES, sources = true) {
+  await seaAnswers(page, sources);
   await page.addInitScript((pin) => {
     if (!localStorage.getItem('tempest.prefs.v1')) localStorage.setItem('tempest.prefs.v1', JSON.stringify({ lastPin: pin }));
   }, PLACES[at]);
@@ -156,4 +162,59 @@ test('the sea keeps its colours while the map zooms', async ({ page }) => {
   });
   expect(blank.seen, 'looks at open sea').toBeGreaterThan(20);
   expect(blank.out, 'open sea without the waves’ colours').toEqual([]);
+});
+
+// Kaden, Dec 27, 2026: "having the wave layers on the water might be a nice default layer. Like having snow on the landscape".
+test('every layer has waves on the water; they rest with the map, ask nothing over dry land, and have a switch', async ({ page }) => {
+  test.setTimeout(240_000);
+  const heard: string[] = [], errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await seaAnswers(page, true, heard);
+  await page.addInitScript((pin) => { if (!localStorage.getItem('tempest.prefs.v1')) localStorage.setItem('tempest.prefs.v1', JSON.stringify({ lastPin: pin })); }, PLACES.land);
+  await page.goto('/?insets=47,34&3d');
+  await page.waitForFunction(() => (window as unknown as { tempestMap?: import('maplibre-gl').Map }).tempestMap?.getLayer('wave-crests'), null, { timeout: 60_000 });
+  /** The map's pictures in `ms`, once nothing has moved for a while. */
+  const draws = (ms: number) => page.evaluate((t) => new Promise<number>((done) => {
+    const map = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap;
+    let n = 0;
+    const count = () => { n++; };
+    map.on('render', count);
+    setTimeout(() => { map.off('render', count); done(n); }, t);
+  }), ms);
+  // The mountains north of Pemberton: no lake in view.
+  await toMap(page, [-122.95, 50.62], 13, 40);
+  await page.waitForTimeout(4000);
+  expect((await waves(page)).crests, 'none on dry land').toBe(0);
+  // On the way the app may have opened over the sea; from here on it asks nothing.
+  heard.length = 0;
+  await toMap(page, [-122.96, 50.63], 13, 40);
+  await page.waitForTimeout(3000);
+  expect(heard, 'no wave forecast for dry land').toEqual([]);
+
+  await toMap(page, [-123.35, 49.33], 10.5, 30);
+  await expect.poll(async () => (await waves(page)).crests, { message: 'crests on Precipitation', timeout: 60_000 }).toBeGreaterThan(20);
+  await page.screenshot({ path: 'test-results/waves-look-far.png' });
+  await toMap(page, [-123.307, 49.343], 14.6, 60);
+  await expect.poll(async () => (await waves(page)).sea, { message: 'the 3D sea on Precipitation', timeout: 90_000 }).toBe(true);
+  // They move for a few seconds only: a machine without a graphics chip draws a picture or two in that time.
+  await expect.poll(async () => (await waves(page)).seaMoving, { message: 'the 3D sea moves', timeout: 30_000 }).toBeGreaterThan(0);
+  // Left alone, the waves slow to a stop and the map draws nothing more.
+  await expect.poll(() => draws(1500), { message: 'the map rests', timeout: 90_000 }).toBe(0);
+  await page.screenshot({ path: 'test-results/waves-look-close.png' });
+  const was = (await waves(page)).seaMoving;
+  await page.evaluate(() => { (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.panBy([30, 0], { duration: 300 }); });
+  await expect.poll(async () => (await waves(page)).seaMoving, { message: 'they move with the map' }).toBeGreaterThan(was);
+
+  // Temperature colours the water itself: no light and shade over its colours.
+  await pickLayer(page, 'Temperature');
+  await expect.poll(async () => (await waves(page)).sea).toBe(false);
+  await pickLayer(page, 'Precipitation');
+  await expect.poll(async () => (await waves(page)).sea, { timeout: 60_000 }).toBe(true);
+
+  await openMapOptions(page);
+  const panel = page.locator('.panel[data-open="true"][aria-label="Map options"]');
+  await panel.getByRole('button', { name: 'Waves on the water', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await waves(page)).sea).toBe(false);
+  expect(errors).toEqual([]);
 });
