@@ -793,7 +793,7 @@ async function updateFillsUntimed(moving: boolean, drawing: Promise<unknown>[]) 
   drawing.push(S.sun.update(S.active === sun, S.cursor.time ?? null, moving));
   drawing.push(S.snow.update(S.active.id === 'snow', S.cursor.time ?? null, moving));
   drawing.push(S.tide.update(S.active.id === 'tide', S.cursor.time ?? null, moving));
-  drawing.push(S.waves.update(S.active.id === 'waves', S.cursor.time ?? null, moving));
+  drawing.push(S.waves.update(S.active.id === 'waves' || (S.active.id === 'tide' && S.tide.waves.on()), S.cursor.time ?? null, moving, S.active.id === 'tide' ? S.tide.waves : null));
   S.rivers.update(S.active.id === 'rivers', S.cursor.time ?? null);
   drawing.push(S.clouds.update(S.active.id === 'clouds' || features.get('clouds'), S.active.id === 'clouds', S.cursor.time ?? null, moving));
   // Before the radar's way out below, so its colours and reports leave the map for the radar too.

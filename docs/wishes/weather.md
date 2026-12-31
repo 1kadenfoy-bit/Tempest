@@ -89,6 +89,7 @@ the old wording moves to "Changed".
 53. (Dec 27) **The Rivers layer covers all of Canada**: "The river data is currently just for bc. Find all the data for all of Canada."
 50. (Dec 27) **The colours of Waves and Tides end at the map's own shoreline, and the flow keeps to the water**: "waves and tides shore lines don’t match to the land very well. There is a nice shore on the map of blue to land but the layers don’t match"; "You can see arrows that just flow through islands or the shore line." Beside a shore the flow's streaks turn to run along it.
 51. (Dec 27) **The waves react to the shore**: "waves should have a shore effect. They look really weird when close to objects and shores. They just travel unchanged into the shore or from it. They should interact a bit with the land."
+52. (Dec 27) **The waves move on the Tides layer too**: "might be cool to have the wave animation play on the tide layer."
 49. (Dec 27) **The river card shows the past year and each month’s average over the whole record**: "So you can see the trend of the river over the year but also what it’s been like on average at the current time if the year."
 
 ## Changed

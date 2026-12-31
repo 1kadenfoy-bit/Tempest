@@ -103,6 +103,21 @@ test('crests move from a distance, and close in the sea is drawn in 3D', async (
   await expect.poll(async () => (await waves(page)).sea).toBe(false);
 });
 
+// Kaden, Dec 27, 2026: "might be cool to have the wave animation play on the tide layer".
+test('the waves move over the tide’s heights, not over its flow', async ({ page }) => {
+  await open(page, 'coast');
+  await pickLayer(page, 'Tides');
+  await toMap(page, [-123.35, 49.3], 11);
+  await expect.poll(async () => (await waves(page)).crests, { message: 'crests on the tide map', timeout: 60_000 }).toBeGreaterThan(20);
+  await page.screenshot({ path: 'test-results/tide-waves.png' });
+  await toMap(page, [-123.307, 49.343], 14.6, 50);
+  await expect.poll(async () => { const w = await waves(page); return w.sea && w.seaMoving > 2; }, { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: 'test-results/tide-waves-close.png' });
+  await page.locator('#map-switch').getByRole('button', { name: 'Flow' }).click();
+  await expect.poll(async () => (await waves(page)).sea).toBe(false);
+});
+
 test('with no wave forecast answering, it says so', async ({ page }) => {
   await open(page, 'coast', false);
   await expect(page.locator('#run-age')).toHaveText('No word on the waves · tap to retry');
