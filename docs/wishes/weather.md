@@ -87,6 +87,7 @@ the old wording moves to "Changed".
 44. (Dec 26) **The movement looks like waves, with "the relative size and direction and frequency as the forecast"**: a higher forecast draws higher waves, a longer period longer ones that come less often, and they run the way the forecast says.
 46. (Dec 27) **The waves are not white, and moving the map never takes their colour away**: "They are two white (I think there’s a bug in the color). Also panning and zooming causes them to loose that color and go the base blue again." A calm sea is blue green, and lakes and inlets keep the last picture’s waves until the next view’s are worked out.
 50. (Dec 27) **The colours of Waves and Tides end at the map's own shoreline, and the flow keeps to the water**: "waves and tides shore lines don’t match to the land very well. There is a nice shore on the map of blue to land but the layers don’t match"; "You can see arrows that just flow through islands or the shore line." Beside a shore the flow's streaks turn to run along it.
+51. (Dec 27) **The waves react to the shore**: "waves should have a shore effect. They look really weird when close to objects and shores. They just travel unchanged into the shore or from it. They should interact a bit with the land."
 49. (Dec 27) **The river card shows the past year and each month’s average over the whole record**: "So you can see the trend of the river over the year but also what it’s been like on average at the current time if the year."
 
 ## Changed

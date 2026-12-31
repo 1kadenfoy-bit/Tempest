@@ -7,6 +7,7 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 import { metresPerPoint, mercX, mercY } from '../../core/geo/mercator';
 import { PARTS, type DrawnSea } from '../../core/waves/drawn';
+import type { ShoreField } from '../../core/waves/shore';
 import { isGlobe, metresPerUnitAt } from '../globe';
 import { linkProgram, type Uniforms } from '../webgl';
 
@@ -31,24 +32,39 @@ uniform float u_start[${PARTS}];
 uniform float u_time, u_larger, u_reach;
 uniform vec3 u_shore_at;                // the shore's picture: its middle from ours (m), and half its side
 uniform sampler2D u_shore;
+uniform sampler2D u_bend;               // what the shore does to them (core/waves/shore.ts)
+uniform vec2 u_bend_of;                 // how many waves are the first train's; metres a square of that picture, 0 without one
 uniform vec3 u_eye;
 out vec2 v_p;
 out float v_fade;
 out vec3 v_at;
+out vec4 v_bend, v_turn;                // further come and height left, for both trains; how the first changes a metre
 void main() {
   vec2 p = a_p.xy * u_reach;
   float gap = a_p.z * u_reach, z = 0.0, sum = 0.0;
   vec2 off = vec2(0.0), at = (p - u_shore_at.xy) / u_shore_at.z;
   float deep = smoothstep(0.0, 0.5, (textureLod(u_shore, at * 0.5 + 0.5, 0.0).b - 0.5) * 2.0);
+  v_bend = vec4(0.0, 0.0, 1.0, 1.0);
+  v_turn = vec4(0.0);
+  if (u_bend_of.y > 0.0) {
+    vec2 q = at * 0.5 + 0.5;
+    float one = 0.5 * u_bend_of.y / u_shore_at.z;
+    v_bend = textureLod(u_bend, q, 0.0);
+    v_turn = vec4(textureLod(u_bend, q + vec2(one, 0.0), 0.0).xy - v_bend.xy, textureLod(u_bend, q + vec2(0.0, one), 0.0).xy - v_bend.xy) / u_bend_of.y;
+  }
   for (int i = 0; i < ${PARTS}; i++) {
     vec4 w = u_w[i];
+    bool one = float(i) < u_bend_of.x;
+    float turns = length(w.xy);
+    vec2 way = w.xy + turns * (one ? v_turn.xz : v_turn.yw);
     // A wave too short for the sheet's points is left to the light.
-    float a = w.z * u_larger * smoothstep(2.5, 5.0, 6.2832 / length(w.xy) / gap), f = dot(w.xy, p) - w.w * u_time + u_start[i];
+    float a = w.z * u_larger * (one ? v_bend.z : v_bend.w) * smoothstep(2.5, 5.0, 6.2832 / max(length(way), turns) / gap), f = dot(w.xy, p) + turns * (one ? v_bend.x : v_bend.y) - w.w * u_time + u_start[i];
     z += a * cos(f);
-    off -= normalize(w.xy) * a * sin(f) * 0.8;
+    off -= way / max(length(way), 1e-6) * a * sin(f) * 0.8;
     sum += a;
   }
-  float lift = mix(0.12, 1.0, deep);
+  // Higher as the bottom comes up, then broken before the shore.
+  float lift = mix(0.12, 1.0, deep) * (1.0 + 0.35 * deep * (1.0 - smoothstep(0.45, 0.95, (textureLod(u_shore, at * 0.5 + 0.5, 0.0).b - 0.5) * 2.0)));
   v_p = p;
   // Lifted so that the deepest troughs stay clear of the flat water the map draws.
   v_at = vec3(p + off * lift, (z + sum * 0.85) * lift + 0.6);
@@ -67,12 +83,14 @@ precision highp float;
 in vec2 v_p;
 in float v_fade;
 in vec3 v_at;
+in vec4 v_bend, v_turn;
 out vec4 outColor;
 uniform vec4 u_w[${PARTS}];
 uniform float u_start[${PARTS}];
 uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough;
 uniform vec3 u_shore_at, u_colour, u_light, u_eye;
 uniform vec4 u_night;
+uniform vec2 u_bend_of;
 uniform vec2 u_way, u_from;             // the way the waves go; the middle from the ground the waves are counted from (m)
 uniform sampler2D u_shore;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -90,9 +108,13 @@ void main() {
   vec2 g = vec2(0.0);
   for (int i = 0; i < ${PARTS}; i++) {
     vec4 w = u_w[i];
-    float ok = 1.0 - smoothstep(0.14, 0.36, length(w.xy) * px / 6.2832), f = dot(w.xy, v_p) - w.w * u_time + u_start[i];
-    g -= w.xy * w.z * u_larger * sin(f) * ok;
-    z += w.z * cos(f) * ok;
+    bool one = float(i) < u_bend_of.x;
+    float turns = length(w.xy), high = w.z * (one ? v_bend.z : v_bend.w);
+    vec2 way = w.xy + turns * (one ? v_turn.xz : v_turn.yw);
+    float ok = 1.0 - smoothstep(0.14, 0.36, length(way) * px / 6.2832), f = dot(w.xy, v_p) + turns * (one ? v_bend.x : v_bend.y) - w.w * u_time + u_start[i];
+    // Bunched up at the shore they are no steeper than a wave can stand.
+    g -= way * min(1.0, 1.5 * turns / max(length(way), 1e-6)) * high * u_larger * sin(f) * ok;
+    z += high * cos(f) * ok;
     sum += w.z * w.z;
   }
   // Chop too small to lift the sheet only breaks up the light.
@@ -121,7 +143,8 @@ void main() {
   float broad = noise(q * vec2(0.012, 0.007) + 7.0), grain = noise(q * vec2(0.10, 0.05)) * 0.5 + noise(q * vec2(0.32, 0.2)) * 0.3 + noise(q * 0.9) * 0.2;
   float want = u_wind * smoothstep(0.42, 0.78, broad), top = smoothstep(0.74, 0.96, up);
   float caps = smoothstep(0.62 - 0.22 * want, 0.74 - 0.2 * want, grain * top + 0.12 * top) * want, trail = smoothstep(0.63, 0.78, grain) * smoothstep(0.35, 0.8, up) * want * 0.35;
-  float surf = (1.0 - smoothstep(0.3, 0.9, shore)) * smoothstep(0.6, 0.78, up * 0.72 + grain * 0.4), wash = (1.0 - smoothstep(0.02, 0.45, edge)) * smoothstep(0.32, 0.6, grain + 0.2 * up);
+  float left = smoothstep(0.1, 0.6, u_bend_of.x > 7.5 ? v_bend.z : max(v_bend.z, v_bend.w));
+  float surf = left * (1.0 - smoothstep(0.3, 0.9, shore)) * smoothstep(0.6, 0.78, up * 0.72 + grain * 0.4), wash = mix(0.35, 1.0, left) * (1.0 - smoothstep(0.02, 0.45, edge)) * smoothstep(0.32, 0.6, grain + 0.2 * up);
   float foam = clamp(max(caps, trail) + surf * 0.95 + wash * 0.85, 0.0, 1.0) * (1.0 - smoothstep(4.0, 20.0, px / u_stretch) * 0.5);
   c = mix(c, vec3(0.94, 0.97, 1.0) * clamp(0.55 + 0.5 * lit, 0.5, 1.0), foam);
   // Far off it goes into the haze, and at night into the dark.
@@ -130,6 +153,8 @@ void main() {
   outColor = vec4(clamp(c, 0.0, 1.0) * a, a);
 }`;
 
+/** What the shore does to a sea's waves, over the same ground as the shore's own picture. */
+export type SeaBend = ShoreField;
 /** The water the sheet lies on: a picture round a place (red: water; green and blue: the same, blurred, for how near the shore is). */
 export interface SeaShore { x: number; y: number; /** Half its side (mercator). */ half: number; size: number; data: Uint8Array; /** The water's level (m). */ level: number }
 export interface SeaLook {
@@ -150,7 +175,7 @@ export function eyeOf(m: ArrayLike<number>): [number, number, number] {
   return [0, 1, 2].map((c) => det(r.map((x) => x.slice(0, 3).map((v, j) => (j === c ? x[3]! : v)))) / all) as [number, number, number];
 }
 
-const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from'];
+const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
 
 export class SeaLayer implements CustomLayerInterface {
   readonly id = 'wave-sea';
@@ -163,6 +188,9 @@ export class SeaLayer implements CustomLayerInterface {
   private vao: WebGLVertexArrayObject | null = null;
   private buffers: WebGLBuffer[] = [];
   private texture: WebGLTexture | null = null;
+  private bend: SeaBend | null = null;
+  private bendTexture: WebGLTexture | null = null;
+  private bendStale = true;
   private count = 0;
   private shore: SeaShore | null = null;
   private stale = false;
@@ -179,6 +207,8 @@ export class SeaLayer implements CustomLayerInterface {
   constructor(private readonly still = false) {}
 
   setShore(s: SeaShore | null): void { this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
+  /** How the shore turns and calms the waves; null: open sea. */
+  setBend(b: SeaBend | null): void { this.bend = b; this.bendStale = true; this.map?.triggerRepaint(); }
   setSea(sea: DrawnSea | null, look: SeaLook): void { this.sea = sea; this.look = look; this.map?.triggerRepaint(); }
   /** How strongly it shows, 0 to 1. */
   setShow(k: number): void { if (k === this.show) return; this.show = k; this.map?.triggerRepaint(); }
@@ -215,10 +245,10 @@ export class SeaLayer implements CustomLayerInterface {
     clearTimeout(this.timer);
     document.removeEventListener('visibilitychange', this.again);
     const g = this.gl;
-    if (g) { g.deleteProgram(this.program); g.deleteVertexArray(this.vao); g.deleteTexture(this.texture); for (const b of this.buffers) g.deleteBuffer(b); }
-    this.map = this.gl = this.program = this.vao = this.texture = null;
+    if (g) { g.deleteProgram(this.program); g.deleteVertexArray(this.vao); g.deleteTexture(this.texture); g.deleteTexture(this.bendTexture); for (const b of this.buffers) g.deleteBuffer(b); }
+    this.map = this.gl = this.program = this.vao = this.texture = this.bendTexture = null;
     this.buffers = [];
-    this.stale = true;
+    this.stale = this.bendStale = true;
   }
 
   render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
@@ -266,6 +296,21 @@ export class SeaLayer implements CustomLayerInterface {
       this.stale = false;
     } else g.bindTexture(g.TEXTURE_2D, this.texture);
     g.uniform1i(l.u_shore!, 0);
+    g.activeTexture(g.TEXTURE1);
+    this.bendTexture ??= g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, this.bendTexture);
+    if (this.bendStale) {
+      const b = this.bend ?? { size: 1, data: new Float32Array(4) };
+      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, b.size, b.size, 0, g.RGBA, g.FLOAT, b.data);
+      for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.LINEAR);
+      for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
+      this.bendStale = false;
+    }
+    g.uniform1i(l.u_bend!, 1);
+    g.uniform2f(l.u_bend_of!, sea.first, this.bend ? (2 * shore.half) / metre / this.bend.size : 0);
+    g.activeTexture(g.TEXTURE0);
     g.enable(g.DEPTH_TEST);
     g.depthFunc(g.LEQUAL);
     g.depthMask(true);

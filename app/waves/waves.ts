@@ -192,7 +192,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   function stand() {
     if (close.share() === 1 && (here3d = seaHere())) { lean(); drawnAt = performance.now(); return; }
     const [w, s, e, n] = flat(), raised = !!map.getTerrain();
-    const list = crestsOver([mercX(w), mercY(Math.min(84, n)), mercX(e), mercY(Math.max(-80, s))], map.getZoom(), (x, y) => (isWater(x, y) ? wavesAt(lonOf(x), latOf(y)) : null));
+    const list = crestsOver([mercX(w), mercY(Math.min(84, n)), mercX(e), mercY(Math.max(-80, s))], map.getZoom(), (x, y) => (isWater(x, y) ? wavesAt(lonOf(x), latOf(y)) : null), isWater);
     crests.set(list, (c) => (raised ? map.queryTerrainElevation([lonOf(c.x), latOf(c.y)]) ?? 0 : 0));
     crests.setVisible(active && list.length > 0);
     here3d = close.share() > 0 ? seaHere() : null;

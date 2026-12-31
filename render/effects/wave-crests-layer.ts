@@ -6,15 +6,15 @@
 // drawn stronger. The movement is worked out on the graphics chip, so a frame
 // costs the page nothing; hidden or on a page out of sight, no frame is asked for.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
-import { crestLength, type Crest } from '../../core/waves/crests';
+import { crestLength, crestRun, type Crest } from '../../core/waves/crests';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, scaleZ, setGlobeUniforms } from '../globe';
 import { linkProgram, type Uniforms } from '../webgl';
 
 /** Points along a crest. */
 const POINTS = 11;
-/** Numbers a crest: place (2), height above the sea, way (2), wave height, period, phase, half length. */
-const FLOATS = 9;
+/** Numbers a crest: place (2), height above the sea, way (2), wave height, period, phase, half length, strength left, room to run. */
+const FLOATS = 11;
 /** How much faster than life the crests come round: at life's pace the map would seem to stand still. */
 const FASTER = 3;
 /** Time between frames (ms): waves are slow, and the map is redrawn with them. */
@@ -24,6 +24,7 @@ const BODY = `layout(location = 0) in vec2 a_on;      // along the crest -1 to 1
 layout(location = 1) in vec3 a_at;      // from u_origin (mercator), and metres up
 layout(location = 2) in vec2 a_way;
 layout(location = 3) in vec4 a_sea;     // height (m), period (s), phase, half length (points)
+layout(location = 4) in vec2 a_shore;   // strength left and room to run, shares
 uniform vec2 u_origin;
 uniform float u_px;                     // mercator units a point
 uniform float u_up;                     // metres clear of the water
@@ -40,8 +41,8 @@ void main() {
   vec2 out_ = normalize(a_way * len + side * 2.0 * bend * s);
   v_half = wide * 0.5;
   v_across = a_on.y * (v_half + 0.8);
-  vec2 p = a_way * ((life - 0.5) * (8.0 + t * 1.6) + bend * (1.0 - s * s)) + side * len * s + out_ * v_across;
-  v_alpha = u_show * sin(life * 3.14159265) * min(0.95, 0.45 + h * 0.12) * (1.0 - 0.55 * pow(abs(s), 4.0));
+  vec2 p = a_way * ((life - 0.5) * (${crestRun(0).toFixed(1)} + t * ${(crestRun(1) - crestRun(0)).toFixed(2)}) * a_shore.y + bend * (1.0 - s * s)) + side * len * s + out_ * v_across;
+  v_alpha = u_show * a_shore.x * sin(life * 3.14159265) * min(0.95, 0.45 + h * 0.12) * (1.0 - 0.55 * pow(abs(s), 4.0));
   gl_Position = projectTileFor3D(u_origin + a_at.xy + p * u_px, a_at.z + u_up);
 }`;
 
@@ -87,7 +88,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     this.count = crests.length;
     this.data = new Float32Array(crests.length * FLOATS);
     if (crests[0]) this.origin = [crests[0].x, crests[0].y];
-    crests.forEach((c, i) => this.data.set([c.x - this.origin[0], c.y - this.origin[1], up(c), c.dx, c.dy, c.h, c.t, c.phase, crestLength(c.t)], i * FLOATS));
+    crests.forEach((c, i) => this.data.set([c.x - this.origin[0], c.y - this.origin[1], up(c), c.dx, c.dy, c.h, c.t, c.phase, crestLength(c.t), c.left, c.room], i * FLOATS));
     this.stale = true;
     this.map?.triggerRepaint();
   }
@@ -109,7 +110,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     g.bufferData(g.ARRAY_BUFFER, strip, g.STATIC_DRAW);
     g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     g.bindBuffer(g.ARRAY_BUFFER, this.buffers[1]!);
-    [[1, 3, 0], [2, 2, 3], [3, 4, 5]].forEach(([at, size, from]) => { g.enableVertexAttribArray(at!); g.vertexAttribPointer(at!, size!, g.FLOAT, false, FLOATS * 4, from! * 4); g.vertexAttribDivisor(at!, 1); });
+    [[1, 3, 0], [2, 2, 3], [3, 4, 5], [4, 2, 9]].forEach(([at, size, from]) => { g.enableVertexAttribArray(at!); g.vertexAttribPointer(at!, size!, g.FLOAT, false, FLOATS * 4, from! * 4); g.vertexAttribDivisor(at!, 1); });
     g.bindVertexArray(null);
     this.stale = true;
     document.addEventListener('visibilitychange', this.again);
