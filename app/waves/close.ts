@@ -24,11 +24,14 @@ const LEAST_POINTS = 22;
 /** How far the wash and the surf reach from the shore (m); less close in. */
 const WASH = 26, SURF = 150, FULL_REACH = 3000;
 
+/** How far light and shade give way to another layer's colours. */
+const SOFT = 0.6;
+
 /** After a failure the shore is asked for again (ms). */
 const RETRY_MS = 5000;
 
 /** What the forecast has at the middle of the map: height, the waves it is made of, and the wind (km/h). */
-export interface SeaHere { h: number; trains: readonly DrawnTrain[]; wind: number }
+export interface SeaHere { h: number; trains: readonly DrawnTrain[]; wind: number; /** The water's colour when another layer's colours it (0 to 255); else the waves' height does. */ colour?: readonly number[] | undefined }
 
 export function setupClose(map: MapLibreMap, still: boolean) {
   const layer = new SeaLayer(still);
@@ -111,7 +114,7 @@ export function setupClose(map: MapLibreMap, still: boolean) {
       sea = drawnSea(here.trains, LEAST_POINTS * metresPerPoint(Math.round(map.getZoom()), map.getCenter().lat));
       bend();
       layer.setSea(sea, {
-        colour: waveRgb(here.h).map((v) => v / 255) as [number, number, number], wind: here.wind,
+        colour: (here.colour ?? waveRgb(here.h)).map((v) => v / 255) as [number, number, number], wind: here.wind, soft: here.colour ? SOFT : 0,
         light: [Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h)], night: sun ? rgb(sun.wash.colour) : [0, 0, 0], nightShare: sun?.wash.strength ?? 0,
       });
       again();

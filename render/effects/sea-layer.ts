@@ -87,7 +87,7 @@ in vec4 v_bend, v_turn;
 out vec4 outColor;
 uniform vec4 u_w[${PARTS}];
 uniform float u_start[${PARTS}];
-uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough;
+uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough, u_soft;
 uniform vec3 u_shore_at, u_colour, u_light, u_eye;
 uniform vec4 u_night;
 uniform vec2 u_bend_of;
@@ -138,6 +138,8 @@ void main() {
   c += mix(u_colour, vec3(0.75, 0.95, 1.0), 0.45) * 0.42 * u_rough * smoothstep(0.62, 1.0, up) * clamp(0.35 + face * 3.0, 0.0, 1.0);
   c = mix(c, mix(u_colour, vec3(0.84, 0.91, 0.98), 0.7), clamp(glance, 0.0, 1.0) * 0.5 * max(0.0, n.z));
   c += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, normalize(u_light + e)), 0.0), 220.0) * 0.7 * (1.0 - u_night.a);
+  // On another layer's colours the light stays gentle, so that they can still be read.
+  c = mix(c, u_colour, u_soft);
   // White caps where the wind breaks the crests, their foam trailing down the back; surf where the bottom does.
   vec2 q = on - vec2(u_time * 1.2, 0.0);
   float broad = noise(q * vec2(0.012, 0.007) + 7.0), grain = noise(q * vec2(0.10, 0.05)) * 0.5 + noise(q * vec2(0.32, 0.2)) * 0.3 + noise(q * 0.9) * 0.2;
@@ -160,6 +162,8 @@ export interface SeaShore { x: number; y: number; /** Half its side (mercator). 
 export interface SeaLook {
   /** The layer's colour for this height, 0 to 1. */
   colour: readonly [number, number, number];
+  /** How far light and shade give way to the colour, 0 to 1. */
+  soft?: number | undefined;
   /** Wind (km/h), for the white caps. */
   wind: number;
   /** The light's direction: east, north, up. */
@@ -175,7 +179,7 @@ export function eyeOf(m: ArrayLike<number>): [number, number, number] {
   return [0, 1, 2].map((c) => det(r.map((x) => x.slice(0, 3).map((v, j) => (j === c ? x[3]! : v)))) / all) as [number, number, number];
 }
 
-const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
+const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_soft', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
 
 export class SeaLayer implements CustomLayerInterface {
   readonly id = 'wave-sea';
@@ -277,6 +281,7 @@ export class SeaLayer implements CustomLayerInterface {
     g.uniform3f(l.u_shore_at!, (shore.x - x) / metre, (shore.y - y) / metre, shore.half / metre);
     g.uniform1f(l.u_wind!, Math.min(1, Math.max(0, (look.wind - 15) / 45)));
     g.uniform1f(l.u_rough!, sea.rough);
+    g.uniform1f(l.u_soft!, look.soft ?? 0);
     g.uniform1f(l.u_show!, this.show);
     g.uniform3f(l.u_colour!, ...look.colour);
     g.uniform3f(l.u_light!, look.light[0], -look.light[1], look.light[2]);

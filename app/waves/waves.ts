@@ -60,8 +60,13 @@ const SLICE_MS = 7;
 
 const breathe = () => new Promise<void>((r) => { setTimeout(r, 0); });
 
+/** A layer that shows the waves' movement on its own colours (Tides): where its water is, and what colour it has there. */
+export interface WavesHost { wet(x: number, y: number): boolean | null; colourAt(lon: number, lat: number): readonly number[] | null }
+
 export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
-  const part = (): Part => (opts.settings().shown === 'swell' ? 'swell' : 'all');
+  /** Set while another layer shows the movement alone: no colours, no pin, and nothing waits for it. */
+  let host: WavesHost | null = null;
+  const part = (): Part => (!host && opts.settings().shown === 'swell' ? 'swell' : 'all');
   const fill = new TypedRateLayer('waves-grid', wavesRenderStyle());
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, crests = new WaveCrestsLayer(still), close = setupClose(map, still);
   (window as unknown as { tempestWaves: unknown }).tempestWaves = { crests, sea: close.layer };
@@ -153,7 +158,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
       // A new box: the wind's waves on lakes and inlets take a moment to work out, and the last picture's stand in until then.
       const hour = `${t}|${part()}`;
       picture = { key, hour, got: compose(box, nx, ny, models, windy, picture?.hour === hour ? picture.got : null) };
-      fill.setFields([wavesDrawField(picture.got, box.join(','))]);
+      if (!host) fill.setFields([wavesDrawField(picture.got, box.join(','))]);
     }
     document.body.dataset.wavesMap = missing ? 'coarse' : 'forecast';
     stand();
@@ -170,7 +175,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     return got;
   }
   /** Whether the map shows open water at a place (Web Mercator). */
-  const isWater = (x: number, y: number) => wetIn(shapes, x, y) ?? false;
+  const isWater = (x: number, y: number) => (host ? host.wet(x, y) : wetIn(shapes, x, y)) ?? false;
   let here3d: SeaHere | null = null;
   /** The 3D sea and the crests seen from a distance give way to each other as the map comes closer. */
   function lean() { crests.setShow(here3d ? 1 - close.share() : 1); close.update(active ? here3d : null); }
@@ -179,12 +184,14 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     const c = map.getCenter(), t = cursor ? stepOf(cursor) : 0, st = waveState(), p = opts.pin(), swell = part() === 'swell';
     const runs = opts.windRuns(...middle(boxOf(flat()))), w = src.windOf(src.heldWind(runs, boxOf(flat()), map.getZoom(), t), c.lng, c.lat) ?? st.winds.get(t), wind = w ? Math.hypot(w.u, w.v) : 0;
     const near = p && Math.hypot(p.lat - c.lat, (p.lon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) * 111.2 < PIN_NEAR_KM ? st.hours.find((h) => h.time === t) : undefined;
-    if (near) { const trains = near.trains.filter((x) => !swell || x.kind !== 'wind'); if (trains.length) return { h: swell ? swellHeight(near) : near.h, trains, wind }; }
+    if (near && !host) { const trains = near.trains.filter((x) => !swell || x.kind !== 'wind'); if (trains.length) return { h: swell ? swellHeight(near) : near.h, trains, wind }; }
     // The nearest water to the middle: the middle itself may lie on the shore.
     const e = map.getBounds(), dx = (e.getEast() - e.getWest()) / 16, dy = (e.getNorth() - e.getSouth()) / 16;
     for (let r = 0; r <= 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i += Math.abs(j) === r ? 1 : Math.max(1, 2 * r)) {
-      const s = wavesAt(c.lng + i * dx, c.lat + j * dy);
-      if (s && s.h > 0) return { h: s.h, trains: [{ h: s.h, t: s.t, from: (Math.atan2(-s.e, -s.n) * 180) / Math.PI }], wind };
+      const lon = c.lng + i * dx, lat = c.lat + j * dy;
+      if (host && !isWater(mercX(lon), mercY(lat))) continue;
+      const s = wavesAt(lon, lat), colour = s && host ? host.colourAt(lon, lat) : undefined;
+      if (s && s.h > 0 && colour !== null) return { h: s.h, trains: [{ h: s.h, t: s.t, from: (Math.atan2(-s.e, -s.n) * 180) / Math.PI }], wind, colour };
     }
     return null;
   }
@@ -266,6 +273,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (close.share() > 0) { await src.windGrid(opts.windRuns(...middle(box)), box, map.getZoom(), t); if (!here()) return; stand(); }
     document.body.dataset.wavesReady = String(t);
     drawn();
+    // Another layer's Play reads its own hours ahead; the waves follow once it rests.
+    if (host) return;
     const last = steps().at(-1)!.getTime(), ahead = Array.from({ length: READ_AHEAD }, (_, k) => t + (k + 1) * STEP).filter((h) => h <= last), runs = opts.windRuns(...middle(box)), zoom = map.getZoom();
     await fewAtATime(ahead, 2, async (h) => { await read1(h); if (openings && here()) await src.windGrid(runs, box, zoom, h); });
     if (here()) document.body.dataset.wavesAhead = 'ready';
@@ -281,11 +290,11 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
 
   // ---- the water's shape
   const water = waterShapes((next) => { shapes = next; if (active) { fill.setShapes(next); stand(); } }, openWaters);
-  function shape() { if (active) void water.settled(flat(), map.getZoom()); }
+  function shape() { if (active && !host) void water.settled(flat(), map.getZoom()); }
   function shapeSoon() { clearTimeout(shapeTimer); shapeTimer = window.setTimeout(shape, SHAPE_MS); }
   map.on('move', () => {
     if (!active) return;
-    water.moving(flat(), map.getZoom());
+    if (!host) water.moving(flat(), map.getZoom());
     if (here3d || close.share() > 0) lean();
     // A view that leaves the picture gets the next one in the same frame, or its edges would show no waves for a moment.
     if (performance.now() - drawnAt > MOVING_MS || leaves(flat())) draw();
@@ -294,7 +303,10 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
 
   let settled = () => {};
   /** Called with every fill update: the layer is on screen (or not), at this cursor time. Settles once that time is drawn. */
-  async function update(isActive: boolean, t: Date | null, moving = false): Promise<void> {
+  async function update(isActive: boolean, t: Date | null, moving = false, on: WavesHost | null = null): Promise<void> {
+    // From another layer's waves to its own, or back: all is put away first.
+    if (isActive && active && !on !== !host) void update(false, null);
+    if (isActive) host = on;
     const was = active;
     active = isActive;
     cursor = t;
@@ -302,26 +314,30 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
       if (was) { clearTimeout(timer); settled(); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
       return;
     }
-    setWaveState({ cursor: t, shown: part() });
-    if (!was) { water.now(); shapeSoon(); loadPinSafely(); }
+    if (host) pinFirst = Promise.resolve();
+    else {
+      setWaveState({ cursor: t, shown: part() });
+      if (!was) { water.now(); shapeSoon(); loadPinSafely(); }
+    }
     if (!t) return;
     draw();
     if (moving) return;
     clearTimeout(timer);
     settled();
-    await new Promise<void>((done) => {
+    const loaded = new Promise<void>((done) => {
       settled = done;
       timer = window.setTimeout(() => {
         if (!active) { done(); return; }
         load(t).catch((err) => console.warn('waves on the map unavailable', err)).finally(done);
         // Newer runs, or what did not come the last time.
-        if (Date.now() - pinAt > PIN_AGAIN_MS) loadPinSafely();
+        if (!host && Date.now() - pinAt > PIN_AGAIN_MS) loadPinSafely();
       }, SETTLE_MS);
     });
+    if (!host) await loaded;
   }
 
   // The signal came back, or went.
-  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active) return; shapeSoon(); loadPinSafely(); if (cursor) load(cursor, true).catch(console.error); });
+  for (const change of ['online', 'offline']) addEventListener(change, () => { if (!active) return; if (!host) { shapeSoon(); loadPinSafely(); } if (cursor) load(cursor, true).catch(console.error); });
 
   return {
     /** The colours, under the shading of the ground. */
@@ -330,7 +346,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     addWaves(labels?: string) { map.addLayer(crests, labels); map.addLayer(close.layer, labels); },
     update,
     setCursor(t: Date | null) { cursor = t; setWaveState({ cursor: t, shown: part() }); },
-    pinMoved() { if (active) loadPinSafely(); },
+    pinMoved() { if (active && !host) loadPinSafely(); },
     /** All the waves or the swell alone was picked. */
     changed() {
       setWaveState({ shown: part() });

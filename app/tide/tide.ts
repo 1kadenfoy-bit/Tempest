@@ -11,6 +11,8 @@ import { at, type Series } from '../../core/tide/series';
 import { setTideState, tideState } from '../../core/tide/state';
 import { stationNamed, stationTide, type TideStation, type TideStations } from '../../core/tide/stations';
 import { maybeOpen, middleOf, onMap, openSea, waterAt } from '../../core/tide/water';
+import { HEIGHT } from '../../core/tide/colours';
+import { rampColor } from '../../core/color/ramp';
 import { stationTag, tideDrawField, tideRenderStyle } from '../../layers/tide';
 import { TypedRateLayer, type ShapeField } from '../../render/grid-gl/typed-rate-layer';
 import type { MercatorWind } from '../map/wind-field';
@@ -168,6 +170,8 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
 
   /** The box the colours on the map cover; a map that moves out of it gets new ones on the way, not only once it rests. */
   let drawn: BBox | null = null, drawnAt = 0;
+  /** The heights on the map now, for the colour of the waves drawn over them. */
+  let heights: { bbox: BBox; nx: number; ny: number; values: Float32Array }[] = [];
   function drawMoving() {
     const [w, s, e, n] = flat(), now = performance.now();
     if (now - drawnAt < MOVING_MS || (drawn && w >= drawn[0] && s >= drawn[1] && e <= drawn[2] && n <= drawn[3])) return;
@@ -184,14 +188,24 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     // A view whose own grid is still on its way takes the whole sea's, coarser: the colours stay while the map zooms.
     const world = held.includes(null) && sea.covers(run, t) ? sea.heldWorld(run, t) : null;
     const forecast = held.some((g) => g) || !!world;
+    heights = [];
+    const draws = (f: { bbox: readonly [number, number, number, number]; nx: number; ny: number; values: Float32Array; cover?: Float32Array | undefined }, key: string) => { heights.push({ ...f, bbox: [...f.bbox] }); return tideDrawField(f, 'height', key); };
     if (far) fill.setFields((world ? reqs.map((req) => ({ req, g: world.sea, key: `the whole sea|${req.shift}` })) : reqs.flatMap((req, i) => (held[i] ? [{ req, g: held[i].sea, key: req.key }] : [])))
-      .map(({ req, g, key }) => tideDrawField({ ...g, bbox: shifted(g.bbox, req) }, 'height', key)));
+      .map(({ req, g, key }) => draws({ ...g, bbox: shifted(g.bbox, req) }, key)));
     else fill.setFields(reqs.map((req, i) => {
       const got = held[i] ?? world, f = heightsAt(all!, planOf(req), t.getTime(), got?.sea ?? null, got?.surge ?? null, own(t.getTime(), about.surge));
-      return tideDrawField({ ...f, bbox: shifted(req.bbox, req) }, 'height', req.key);
+      return draws({ ...f, bbox: shifted(req.bbox, req) }, req.key);
     }));
     drawn = [Math.min(...reqs.map((q) => q.bbox[0] + q.shift)), Math.min(...reqs.map((q) => q.bbox[1])), Math.max(...reqs.map((q) => q.bbox[2] + q.shift)), Math.max(...reqs.map((q) => q.bbox[3]))];
     document.body.dataset.tideMap = forecast ? 'forecast' : far ? 'none' : 'stations';
+  }
+  /** The colour the height has at a place, or null where none is drawn. */
+  function colourAt(lon: number, lat: number): readonly number[] | null {
+    for (const { bbox: [w, s, e, n], nx, ny, values } of heights) {
+      const x = lon - 360 * Math.floor((lon - w) / 360), v = x < e && lat >= s && lat < n ? values[Math.floor(((lat - s) / (n - s)) * ny) * nx + Math.floor(((x - w) / (e - w)) * nx)] : undefined;
+      if (v !== undefined && Number.isFinite(v)) return rampColor(HEIGHT, v).slice(0, 3);
+    }
+    return null;
   }
   const shifted = (b: readonly [number, number, number, number], req: GridRequest): [number, number, number, number] => [b[0] + req.shift, b[1], b[2] + req.shift, b[3]];
 
@@ -320,6 +334,8 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
   return {
     addLayers(before?: string) { map.addLayer(fill, before); },
     update,
+    /** The waves may move over the heights; over the flow they would hide which way it runs. */
+    waves: { on: () => shown() === 'height', wet, colourAt },
     setCursor(t: Date | null) { cursor = t; setTideState({ cursor: t, shown: shown() }); },
     /** The measured gauges on the map changed: they come before the predicted tags. */
     gaugesShown() { tagStations(); },
