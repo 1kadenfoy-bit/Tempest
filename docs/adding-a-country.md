@@ -71,7 +71,7 @@ Merge one row at a time.
 | **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | Done: the treeline climbs toward the south (`usTreeline`), for the landscapes, the weather cards, snow and cornices. |
 | **3D buildings, base map, terrain, satellite picture** | world | nothing to do | Done |
 | **Fine terrain** (lidar) | where it was flown | `app/map/coverage.ts` reads it by itself | Done: most of the US |
-| **Hikes in Find** | 21,042 | Canada: `.github/workflows/trail-source.yml`, `hikes.yml`; another country as the US: `hikes-us.yml`, `tools/hikes/states.mjs`, a folder of its own read by `app/routes/hike-loader.ts` | Built from the map, a group of states to a machine. No park's own list is read yet |
+| **Hikes in Find** | 21,042 | Canada: `.github/workflows/trail-source.yml`, `hikes.yml`; another country as the US: `hikes-us.yml`, `tools/hikes/states.mjs`, a folder of its own read by `app/routes/hike-loader.ts` | Built from the map, a group of states to a machine. No park's own list is read yet, and the app does not say which hikes need a permit |
 | **Place search** | world, and BC's own names | `app/search/search.ts` | Done with the world's list |
 | **Ski resorts** | world | nothing to do | Done |
 | **Cameras** | roads, resorts, parks | `tools/cameras/`, `adapters/camera-relay/` | Done for 10 states, the national parks and California's fire cameras |

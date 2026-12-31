@@ -36,7 +36,7 @@ async function keepSeen(url, res) {
 // with each version, refreshed when online.
 const INDEXES = ['tiles/basemap.json', 'ates/index.json', 'avalanche/treeline.json', 'places/places.json', 'hikes/index.json', 'ski/index.json', 'tides/stations.bin', 'rivers/gauges.json'];
 // The same, for a big one read only where it is needed: refreshed when online, not fetched with a new version.
-const INDEXES_LATER = ['rivers/gauges-us.json'];
+const INDEXES_LATER = ['rivers/gauges-us.json', 'hikes-us/index.json'];
 
 self.addEventListener('install', (event) => {
   // Keep the page and every built file (listed by the build), fresh from the

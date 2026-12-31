@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { matchPublished, tellApart, tidyStart, wellNamed, withNames } from './finish.mjs';
 import { core, fold } from './make.mjs';
 import { GROUPS, statesOf, stateName } from './states.mjs';
+import { pathOf } from './source.mjs';
 import { difficultyOf, passCamps } from './write.mjs';
 
 const hike = (more: object) => ({ name: 'Ridge Lake', la: 499_000_000, lo: -1230_000_000, m: 4000, shape: 'out-and-back', via: [] as string[], names: ['Ridge Lake'], from: '', start: { kind: 'parking' } as { kind: string; name?: string; road?: string }, ...more });
@@ -84,5 +85,13 @@ describe('the states of the US', () => {
     const all = Object.values(GROUPS).flat();
     expect([all.length, new Set(all).size]).toEqual([51, 51]);
     expect([stateName('new-mexico'), stateName('district-of-columbia')]).toEqual(['New Mexico', 'District of Columbia']);
+  });
+});
+
+describe('which paths are for walking', () => {
+  it('keeps a named trail that asks for a permit, and leaves out closed paths', () => {
+    expect(pathOf({ highway: 'path', name: 'Half Dome Trail', access: 'permit' })).not.toBeNull();
+    expect(pathOf({ highway: 'path', name: 'Half Dome Trail', foot: 'permit' })).not.toBeNull();
+    for (const t of [{ highway: 'path', access: 'permit' }, { highway: 'track', name: 'Mill Road', access: 'permit' }, { highway: 'path', name: 'Old Trail', access: 'private' }, { highway: 'path', name: 'Old Trail', foot: 'no' }]) expect(pathOf(t)).toBeNull();
   });
 });

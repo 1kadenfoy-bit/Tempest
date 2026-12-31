@@ -17,8 +17,10 @@ const NOT_NAMES = /^(trail|path|sentier|unnamed|unknown|hiking trail|footpath|ac
 
 /** How a path counts for a walker, or null when it is not for walking. `cost`: a metre on it counts as this many. */
 export function pathOf(t) {
-  if (t.foot && CLOSED.has(t.foot)) return null;
-  if (t.access && CLOSED.has(t.access) && !YES.has(t.foot)) return null;
+  // A named trail that asks walkers for a permit is still a hike: Half Dome, Angels Landing, Mount Whitney.
+  const shut = (v) => v && CLOSED.has(v) && !(v === 'permit' && t.name && t.highway !== 'track');
+  if (shut(t.foot)) return null;
+  if (shut(t.access) && !YES.has(t.foot)) return null;
   if (t.footway === 'sidewalk' || t.footway === 'traffic_island' || t.footway === 'access_aisle' || t.indoor === 'yes' || t.area === 'yes') return null;
   if (t['disused:highway'] || t['abandoned:highway'] || t.abandoned === 'yes') return null;
   if (t.golf || t.highway === 'steps' && t.conveying) return null;
