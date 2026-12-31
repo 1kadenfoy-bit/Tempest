@@ -49,6 +49,17 @@ function amountText(t: { rainMm: number; snowCm: number }, water: number): { tex
   return { text: formatMmNumber(water), kind: 'mixed' };
 }
 
+/** In place of the bars, for a model that publishes no temperatures by height (Dec 31, 2026: it showed three rows of 0 mm in the rain). */
+const noHeightsCard = (models: string[]): Card => ({
+  kind: 'status', icon: 'info', text: `No graphs by height from ${models.join(' and ')}`,
+  note: 'It gives no temperatures by height, so rain or snow higher up or lower down is not known. Pick Auto or another model to see them.',
+});
+/** In place of the bars while none of the wet hours has its temperatures by height. */
+const HEIGHTS_NOT_LOADED: Card = {
+  kind: 'status', icon: 'info', text: 'Graphs by height not loaded yet',
+  note: 'The temperatures by height have not come from the forecast service, so rain or snow at each height is not known yet.',
+};
+
 /**
  * Three heights over time (Kaden, Dec 15 2026): alpine, mid and base, each a
  * small bar chart in the same columns as the card's bars. The bars share one
@@ -56,6 +67,7 @@ function amountText(t: { rainMm: number; snowCm: number }, water: number): { tex
  * falls there and writes snow in cm, rain in mm. The total from now ends each row.
  */
 function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
+  if (ctx.pin.noHeights?.length) return noHeightsCard(ctx.pin.noHeights);
   const s = withObserved(ctx.pin.series, ctx.pin.observed)!;
   const binHours = ctx.binHours ?? 3;
   const bins = timeBins(s.times, ctx.start, ctx.end, binHours);
@@ -71,10 +83,15 @@ function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
   const water = bins.map((b) => b.idx.reduce((a, i) => a + Math.max(0, s.values.precipitation?.[i] ?? 0), 0));
   const now = new Date(Math.floor(ctx.now.getTime() / H) * H);
   const end = bins[bins.length - 1]!.end;
+  let unknown = 0, wet = 0;
   const rows = (['Alpine', 'Mid', 'Base'] as const).map((band) => {
     const z = heights[band]!;
     const bars = bins.map((b, k) => {
       const t = totalAtHeight(s, z, b.start, b.end, ratio);
+      if (water[k]! >= PRECIP_CUTOFF) wet++;
+      // Hours past the model's end, or wet ones without the temperature by height: not known, so blank and not dry.
+      if (t.unknownHours) unknown++;
+      if (!b.idx.length || t.unknownHours) return { value: NaN, text: '', color: '' };
       const a = amountText(t, water[k]!);
       const rate = water[k]! / binHours;
       const [r, g, bl] = a.kind === 'dry' ? [0, 0, 0] : rampColor(precipRamp(a.kind), Math.max(PRECIP_CUTOFF, rate));
@@ -84,9 +101,12 @@ function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
     const parts = [];
     if (tot.rainMm >= 0.5) parts.push(`${formatMmNumber(tot.rainMm)} ${unitLabel('rain')}`);
     if (tot.snowCm >= 0.5) parts.push(`${formatCmNumber(tot.snowCm)} ${unitLabel('snow')}`);
-    return { label: band === 'Alpine' ? 'Peak' : band, sub: formatElevation(z), pin: band === youBand, total: parts.join(' · ') || `0 ${unitLabel('rain')}`, bars };
+    const sum = parts.join(' · ');
+    const total = tot.unknownHours ? (sum ? `at least ${sum}` : '–') : sum || `0 ${unitLabel('rain')}`;
+    return { label: band === 'Alpine' ? 'Peak' : band, sub: formatElevation(z), pin: band === youBand, total, bars };
   });
-  return { kind: 'height-bars', title: 'By height × time', meta: 'total from now', times: bins.map((b) => b.start), binHours, cursor: ctx.cursor, rows };
+  if (unknown && unknown === wet) return HEIGHTS_NOT_LOADED;
+  return { kind: 'height-bars', title: 'By height × time', meta: 'total from now', times: bins.map((b) => b.start), binHours, cursor: ctx.cursor, rows, note: unknown ? 'Blank bars: the temperatures by height have not loaded for those hours, so rain or snow is not known there.' : undefined };
 }
 
 export function precipDetails(ctx: DetailContext): Card[] {
