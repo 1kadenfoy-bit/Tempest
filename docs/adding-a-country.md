@@ -45,7 +45,7 @@ Merge one row at a time.
 | What | In Canada | Where | USA |
 | --- | --- | --- | --- |
 | **Weather models** (temperature, wind, precipitation, clouds) | HRDPS 2.5 km, RDPS, GDPS | a chain in `adapters/openmeteo-maps/catalogue.ts` | Done: HRRR 3 km, RRFS, GFS. HRDPS leads near the border. Alaska has only RDPS (10 km) and Hawaii GDPS (15 km) |
-| **Rain already measured** (the time line's past) | ECCC's HRDPA | `adapters/eccc-geomet/hrdpa.ts` | Not started |
+| **Rain already measured** (the time line's past) | ECCC's HRDPA | `adapters/eccc-geomet/hrdpa.ts`; `app/data/forecast.ts` picks by country | Done but for Hawaii: the river forecast centres' daily totals (`adapters/nws-rfc-precip/`) |
 | **Radar** | ECCC's composite | `adapters/eccc-radar/` | Done: the same composite holds the US radars |
 | **Weather stations** | ECCC and about 25 networks | `adapters/`, `tools/stations/`, `app/stations/networks.ts` | Done: National Weather Service, SNOTEL, NOAA's industry and home stations, airports |
 | **Weather alerts** | ECCC | `SERVICES` in `app/alerts/alerts.ts` | Done Dec 30: National Weather Service. Its own colour for each kind of alert is not shown |
@@ -55,7 +55,7 @@ Merge one row at a time.
 | **Avalanche forecasts** | Avalanche Canada | `app/avalanche/`, `adapters/avalanche-org/` | Done: the US centres |
 | **Avalanche bands** (where the trees stop) | measured from tree cover | `tools/build-treeline.mjs` | Done in the US centres' zones |
 | **Avalanche terrain ratings, field reports, incidents** | Avalanche Canada | `adapters/avalanche-canada/` | None found that is open for the whole country |
-| **Snow depth now** | ECCC's analysis | `adapters/eccc-geomet/caldas.ts`, `app/snow/` | The north only; elsewhere the forecast's own depth, corrected by stations. The US has an analysis (SNODAS) |
+| **Snow depth now** | ECCC's analysis | `adapters/eccc-geomet/caldas.ts`, `app/snow/start.ts` picks by country | Done for the lower 48 states: SNODAS once a day, cut up by the station helper (`tools/snow/`, `adapters/nohrsc-snow/`). Alaska and Hawaii: the forecast's own depth, corrected by stations |
 | **Snow by the hour, cornices** | worked out | `core/snow/` | Works, from the US models. Its limits are tuned on BC |
 | **Rivers: gauges** | Water Survey of Canada | `adapters/eccc-hydrometric/`, `tools/rivers/`, `app/rivers/` | Not started (US Geological Survey) |
 | **Rivers: lines** | BC's atlas; OpenStreetMap elsewhere | `tools/rivers/lines.mjs`, `canada.mjs` | Not started |
@@ -68,7 +68,7 @@ Merge one row at a time.
 | **3D landscapes: what covers the ground** | 2020 Land Cover of Canada, 30 m | `adapters/nrcan-landcover/`, put in Canada's classes and joined in `app/map/land-cover.ts` | Done: the National Land Cover Database, read from its own map server (`adapters/mrlc-landcover/`) |
 | **3D landscapes: which landscape a place is** | seven, from the world's ecoregions | `tools/build-landscapes.mjs`, `core/landscape/regions.ts` | Done, with four Canada lacks: desert, chaparral, the warm south, Hawaii |
 | **3D landscapes: plants, colours, season dates** | drawn for each | `core/landscape/plants.ts`, `app/map/landscape-colours.ts`, `render/effects/plant-models.ts` | Done: saguaros, palms and corn added. Plants of a part of a landscape: `localAt` |
-| **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | The snow works; the landscapes' treeline follows the US mountains too (`treelineAt`); the bands of the weather cards are still BC's |
+| **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | Done: the treeline climbs toward the south (`usTreeline`), for the landscapes, the weather cards, snow and cornices. |
 | **3D buildings, base map, terrain, satellite picture** | world | nothing to do | Done |
 | **Fine terrain** (lidar) | where it was flown | `app/map/coverage.ts` reads it by itself | Done: most of the US |
 | **Hikes in Find** | 21,042 | `.github/workflows/trail-source.yml`, `hikes.yml`, `tools/hikes/` | Not started |

@@ -15,7 +15,7 @@ export const method: readonly MethodPart[] = [
       { symbol: R`\Delta D / \Delta z`, meaning: 'How depth changes with height in the squares within about 14 km' },
       { symbol: 'D_s,\\ w_s', meaning: 'Depth at each snow station nearby, and its weight: less with distance (60 km) and height difference (800 m)' },
     ],
-    note: 'In Canada from the weather service’s snow analysis, elsewhere from the forecast’s own depth. Checked on Dec 25 2026 at 102 BC snow stations over 900 m, each left out in turn: half were within 11 cm.',
+    note: 'In Canada and the lower 48 states from the weather service’s snow analysis, elsewhere from the forecast’s own depth. Checked on Dec 25 2026 at 102 BC snow stations over 900 m, each left out in turn: half were within 11 cm.',
   },
   {
     title: 'Depth, hour by hour',
@@ -79,7 +79,7 @@ export const method: readonly MethodPart[] = [
 ];
 
 export const sources = [
-  'ECCC: CaLDAS-NSRPS snow depth analysis; snow stations of BC, Alberta and the networks in Credits',
+  'ECCC: CaLDAS-NSRPS snow depth analysis; in the lower 48 states SNODAS (US National Weather Service), once a day; snow stations of BC, Alberta and the networks in Credits',
   'Hedstrom and Pomeroy 1998: density of new snow',
   'Anderson 1976, as used in SNTHERM: settling of new snow',
   'BC Automated Snow Weather Stations: settling of old and rained-on snow',

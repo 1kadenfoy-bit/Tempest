@@ -6,6 +6,8 @@
 import { source as openMeteoMaps } from '../../adapters/openmeteo-maps/run-metadata';
 import { source as openMeteoApi } from '../../adapters/openmeteo-api/point-series';
 import { source as ecccHrdpa } from '../../adapters/eccc-geomet/hrdpa';
+import { source as usRain } from '../../adapters/nws-rfc-precip/observed';
+import { source as nohrscSnow } from '../../adapters/nohrsc-snow/snow';
 import { source as ecccCaldas } from '../../adapters/eccc-geomet/caldas';
 import { currentSource as ecccCurrents, levelSource as ecccSeaLevel } from '../../adapters/eccc-geomet/sea';
 import { coastalSource as ecccCoastalWaves, globalSource as ecccGlobalWaves } from '../../adapters/eccc-geomet/waves';
@@ -93,6 +95,8 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(openMeteoApi),
     adapter(ecccHrdpa),
     adapter(ecccCaldas),
+    adapter(usRain),
+    adapter(nohrscSnow),
     adapter(tideStations),
     adapter(ecccSeaLevel),
     adapter(ecccCurrents),

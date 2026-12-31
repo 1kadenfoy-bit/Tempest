@@ -684,7 +684,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Ask again now (a tap on the top bar's line after a failure). */
   const retry = () => { reports = null; us.retry(); if (canadaHere()) void loadForecasts(true); void us.load(boxOfBounds(onScreen(map)), avalanchePin(), online()); void loadReports(); ates.retry(); };
   const needsRetry = () => !avalancheData() || showingKept || us.data().kept;
-  return { addLayers, update, tapped, recolour, ageLine, retry, needsRetry, /** The past days again, where they did not come. */ history: () => { void loadHistory(); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { loadAll(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { loadAll(); if (touches(minSource.area, boxOfBounds(onScreen(map)))) void loadReports(); paint(); }, close: closePanel };
+  return { addLayers, update, /** The pin stands somewhere else: a US zone's full forecast is asked for the pin's own zone. */ pinMoved: () => { if (active) loadAll(); }, tapped, recolour, ageLine, retry, needsRetry, /** The past days again, where they did not come. */ history: () => { void loadHistory(); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { loadAll(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { loadAll(); if (touches(minSource.area, boxOfBounds(onScreen(map)))) void loadReports(); paint(); }, close: closePanel };
 }
 
 /** A polygon's bounding box, [west, south, east, north]. */

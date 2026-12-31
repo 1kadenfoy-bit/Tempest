@@ -75,6 +75,10 @@ jobs:
       - name: Copy the US air quality index
         continue-on-error: true
         run: node tools/air/relay.mjs ../data
+      # Once a day: the snow on the ground in the US (Dec 31, 2026; adapters/nohrsc-snow/snow.ts).
+      - name: Copy the US snow analysis
+        continue-on-error: true
+        run: node tools/snow/relay.mjs ../data
       # Once a day (it keeps count itself): where the cameras outside BC are. A
       # source it cannot reach is asked again by the next run, and a failure here
       # keeps the stations' readings coming.

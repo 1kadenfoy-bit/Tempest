@@ -438,6 +438,7 @@ const renderPlace = (p: PinState) => {
     peaks.again();
     alertsAt(p.lat, p.lng);
     pastMoved();
+    S.avy?.pinMoved();
     S.air.pinMoved();
     S.sun.pinMoved();
     S.snow.pinMoved();

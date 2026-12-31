@@ -103,7 +103,7 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   const barW = (s.stepHours * 3_600_000 / span) * w;
   const gap = barW > 4 ? 1 : 0;
   const top = 4;
-  // Observed 6-hour totals: grey bars at their hourly rate, in place of the model's bars.
+  // Observed totals: grey bars at their hourly rate, in place of the model's bars.
   const ink3 = getComputedStyle(ctx.canvas).getPropertyValue('--ink-3').trim();
   for (const o of observed ?? []) {
     const right = x(o.end.getTime());

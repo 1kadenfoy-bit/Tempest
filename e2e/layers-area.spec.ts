@@ -3,8 +3,8 @@
 // Each layer and overlay asks its sources only inside their declared areas
 // (core/sources, task 2). Elsewhere it draws nothing and asks nothing: radar,
 // avalanche, air quality (the AQHI and ECCC's smoke), alerts, weather stations
-// and fires. The scrubber's past (observed rain, ECCC's) starts at the model's
-// first hour outside Canada.
+// and fires. The scrubber's past (observed rain, Canada's and the US's) starts at the model's
+// first hour elsewhere.
 //
 // Runs on the "world" set (Zermatt and Aspen, Data area, "Recorded weather"),
 // and the Canadian sources are refused and counted, so no test reads a live
@@ -128,7 +128,8 @@ test('Aspen: radar is asked (the US is in its area); the Canadian sources still 
   await page.waitForTimeout(3000);
   // Radar's frame list was asked for from GeoMet (it answered nothing here: refused), and nothing else Canadian was.
   expect(asked.some((u) => u.includes('geo.weather.gc.ca') && /request=GetCapabilities/i.test(u))).toBe(true);
-  expect(await body(page, 'pastSteps')).toBe('0');
+  // The past is the US centres' measured rain (0 until Dec 31, 2026; Kaden, Dec 27: "make all of North America unified").
+  expect(await body(page, 'pastSteps')).toBe('48');
   await expect(page.locator('#run-age')).not.toHaveText('Radar · no radar covers this area');
   // Canada's other sources (the stations, alerts and observed rain are ECCC's, the bulletins Avalanche Canada's) saw no request from Colorado.
   const others = asked.filter((u) => !u.includes('geo.weather.gc.ca'));
