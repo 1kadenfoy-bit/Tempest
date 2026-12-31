@@ -114,6 +114,18 @@ export function thin(at, names) {
   return out;
 }
 
+/** Fewer whole months than this say too little about a month's average. */
+const FEWEST_MONTHS = 3;
+/** Each month's average flow over all years on record, from monthly means ["1986-09", m³/s]: [average, how many years], and the first year. Null with none. */
+export function averages(rows) {
+  const known = rows.filter((r) => typeof r[1] === 'number' && r[1] >= 0);
+  const avg = Array.from({ length: 12 }, (_, m) => {
+    const q = known.filter((r) => Number(r[0].slice(5, 7)) === m + 1).map((r) => r[1]);
+    return q.length >= FEWEST_MONTHS ? [round(q.reduce((a, b) => a + b, 0) / q.length), q.length] : null;
+  });
+  return avg.some(Boolean) ? { avg, since: Math.min(...known.map((r) => Number(r[0].slice(0, 4)))) } : null;
+}
+
 /** A river's pieces [from, to, area, points] in order going up, joined into longer ones while they touch and drain about the same land (within 12%), up to `most` metres. */
 export function joinPieces(pieces, most = 12_000) {
   const out = [];

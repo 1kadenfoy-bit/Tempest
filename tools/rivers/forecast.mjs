@@ -36,3 +36,15 @@ export function atHour(features, hour) {
   }
   return new Map([...best].map(([id, b]) => [id, b.v]));
 }
+
+/** The Survey's daily means, "id,2026-01-01T08:00:00Z,6,91.5,…" a line, as each gauge's flow by day since 1970; the date is BC's own. */
+export function parseDaily(csv) {
+  const out = new Map();
+  for (const line of csv.split(/\r?\n/)) {
+    const [id, date, what, value] = line.split(','), day = Date.parse(`${date?.slice(0, 10)}T00:00Z`) / 86_400_000;
+    if (what !== '6' || !value || !Number.isInteger(day) || !(Number(value) >= 0)) continue;
+    if (!out.has(id)) out.set(id, new Map());
+    out.get(id).set(day, flowNumber(Number(value)));
+  }
+  return out;
+}

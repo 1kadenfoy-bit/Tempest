@@ -8,6 +8,7 @@
 import './perf.css';
 import type { FrameStats } from './frames';
 import { dropKept, type StepResult, type TourResult } from './run';
+import { shareFile } from './share';
 
 const s = (ms: number | undefined | null) => (typeof ms === 'number' ? `${(ms / 1000).toFixed(1)} s` : '—');
 const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
@@ -175,16 +176,7 @@ export function asText(r: TourResult): string {
 async function saveFile(r: TourResult): Promise<string> {
   const stamp = r.started.slice(0, 16).replace(/[:T]/g, '-');
   const file = new File([JSON.stringify(r, null, 1)], `tempest-speed-${stamp}.json`, { type: 'application/json' });
-  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-  if (nav.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Tempest speed test' }); return 'Saved'; } catch (err) { if ((err as Error).name === 'AbortError') return 'Save file'; }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  return 'Downloaded';
+  return (await shareFile(file, 'Tempest speed test')) ?? 'Save file';
 }
 
 export function showCard(r: TourResult): void {

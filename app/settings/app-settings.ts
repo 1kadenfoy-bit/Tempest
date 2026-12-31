@@ -13,6 +13,7 @@ import { credits } from '../sources/credits';
 import { applyTheme, prefersLight, resolveTheme, watchPhoneTheme, type ThemeChoice } from '../theme/theme';
 import type { Theme } from '../theme/tokens';
 import { settingsBody } from './settings-panel';
+import { keptRecording } from '../perf/recording-kept';
 
 export interface AppSettingsHooks {
   savePrefs(): void;
@@ -79,6 +80,13 @@ export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSett
           // Settings close and the Save for offline card comes up over the home screen (Kaden, Nov 22).
           save: () => { closePanel(); openSaveCard(() => open(origin, shape)); },
           remove: async (a) => { await deleteArea(a); await afterSavedChange(); },
+        },
+        // The recorder loads when it is asked for (app/perf/recorder.ts).
+        recording: {
+          kept: keptRecording(),
+          start: () => { closePanel(); void import('../perf/recorder').then((m) => m.startRecording(S)); },
+          stop: () => { closePanel(); void import('../perf/recorder').then((m) => m.stopRecording()); },
+          show: () => { closePanel(); void import('../perf/recorder').then((m) => m.showKept()); },
         },
       }),
     });

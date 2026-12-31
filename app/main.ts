@@ -102,9 +102,12 @@ import { updateFallbackRoute } from './routes/default-route';
 import { madeUpLine } from './routes/made-up-line';
 import { routeInUse } from '../core/routes/weather';
 import { setSummaryCursor, summaryLayer } from './summary/layer';
+import { keptRecording } from './perf/recording-kept';
 
 // The ?perf test mode (Performance section): loaded only with ?perf in the address.
 if (new URLSearchParams(location.search).has('perf')) void import('./perf').then((m) => m.startPerf(S));
+// A performance recording left on (Settings, Performance): it goes on, so opening the app is recorded too.
+else if (keptRecording()?.on) void import('./perf/recorder').then((m) => m.resumeRecording(S));
 
 // Recorded weather (dev server, ?weather=recorded): before anything asks for data.
 await startRecordedWeather(location.search, document.baseURI);

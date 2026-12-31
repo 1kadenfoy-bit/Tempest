@@ -127,6 +127,30 @@ frame rate: the same version (commit 3daf11b, Dec 11) panned at 18 to 34 fps on
 Kaden's iPhone 12 and 12 to 16 on the Mac, and the Mac itself drifts, so measure
 each version twice, there and back. It says nothing about heat or a phone's memory.
 
+## The recorder (Dec 30)
+
+The speed test plays a fixed tour; the recorder watches Kaden's own use (rule
+17). Settings, Performance, **Record performance**; a small button under the
+top bar shows the time and stops it (so does Settings). It goes on when the
+app is closed and opened again, so openings are recorded, and a crash leaves
+what came before it. It ends by itself after 45 minutes on screen.
+
+- **What it writes down** (`core/perf/recording.ts`): each touch (what was
+  tapped by the control's id or class, or how the map moved), the layer, zoom
+  and tilt, how soon the next picture came, the pictures a second while the
+  map moved, how long until the map and the layer's weather were all drawn,
+  the longest freezes and what ran in them (stopwatch steps; on Chrome also
+  the script and position), and downloads by server. For the time with nobody
+  touching: map draws and freezes. On Chrome also the battery's level.
+- **What it leaves out:** places. No coordinates, place names or addresses.
+- **Where it is:** on the phone only, one at a time
+  (`app/perf/recording-kept.ts`), until **Share** hands it over as
+  `tempest-recording-<date>.txt` (JSON inside; Chrome on Android does not
+  share `.json` files). The card lists the slowest things first.
+- Off, it costs one look at the phone's storage when the app opens.
+- Recording itself costs a little: the stopwatch and a callback every frame.
+  Compare recordings with recordings, and the speed test with the speed test.
+
 ## Its files
 
 The exact list is `performance` in `docs/sections/sections.json`.
@@ -134,6 +158,7 @@ The exact list is `performance` in `docs/sections/sections.json`.
 | Area | Files |
 | --- | --- |
 | The `?perf` test mode (the tour, the feature check, the results card) | `app/perf/` |
+| The recorder of real use, its kept copy, its browser test | `app/perf/recorder.ts`, `app/perf/recording-kept.ts`, `core/perf/recording.ts`, `e2e/recorder.spec.ts` |
 | The stopwatch (core, no UI; on only with `?perf`) | `core/perf/` |
 | Build-machine tour, feature-by-feature runs, profiles | `tools/perf/` |
 | The same tour on GitHub's free Mac | `tools/mac-speed/`, `.github/workflows/mac-speed.yml` |

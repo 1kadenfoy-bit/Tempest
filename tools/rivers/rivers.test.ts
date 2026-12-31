@@ -1,8 +1,8 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { atHour, bcTime, flowNumber, parseClever } from './forecast.mjs';
-import { clip, fitRating, fromAlbers, joinPieces, nameOf, record, simplify } from './lib.mjs';
+import { atHour, bcTime, flowNumber, parseClever, parseDaily } from './forecast.mjs';
+import { averages, clip, fitRating, fromAlbers, joinPieces, nameOf, record, simplify } from './lib.mjs';
 
 const H = 3_600_000;
 const file = (rows: string[]) => `CLEVER,ISSUED AT: 9:30 AM PST 2026-12-24\nDATE,HOUR,Q,LOWER,UPPER\n${rows.join('\n')}\n`;
@@ -53,13 +53,26 @@ describe('a gauge’s record', () => {
   });
 });
 
+it('the past year is each day’s flow on BC’s own date, without the days that have none', () => {
+  const got = parseDaily('\ufeff ID,Date,Parameter,Value\r\n08A,2026-01-02T08:00:00Z,6,91.54,,,Final,,\r\n08A,2026-01-03T08:00:00Z,6,,,,Final,,\r\n08A,2026-01-04T08:00:00Z,47,5,,,Final,,\r\n');
+  expect([...got.get('08A')!]).toEqual([[Date.UTC(2026, 0, 2) / (24 * H), 91.5]]);
+  expect(parseDaily('<html>Busy</html>').size).toBe(0);
+});
+it('a month’s average is over all its years, and needs three', () => {
+  const got = averages([['1950-01', 10], ['1951-01', 20], ['1952-01', 60], ['1952-02', 5], ['1949-03', null]])!;
+  expect(got.avg.slice(0, 2)).toEqual([[30, 3], null]);
+  expect(got.since).toBe(1950);
+  expect(averages([['1950-01', null]])).toBeNull();
+});
+
 it('the file that comes with the app holds what the layer reads', () => {
-  const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; lat: number; lon: number; pct?: number[]; rate?: number[]; basin?: number[][] }[] };
+  const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; lat: number; lon: number; pct?: number[]; avg?: (number[] | null)[]; rate?: number[]; basin?: number[][] }[] };
   expect(gauges.length).toBeGreaterThan(400);
   expect(new Set(gauges.map((g) => g.id)).size).toBe(gauges.length);
   for (const g of gauges) {
     expect(g.lat > 48 && g.lat < 60.1 && g.lon > -139.1 && g.lon < -114, g.id).toBe(true);
     if (g.pct) expect(g.pct.length === 11 && g.pct.every((v, i) => !i || v >= g.pct![i - 1]!), g.id).toBe(true);
+    if (g.pct) expect(g.avg?.length, g.id).toBe(12);
     if (g.rate) expect(g.rate.length, g.id).toBe(4);
     if (g.basin) expect(g.basin.every((p) => p.length === 3), g.id).toBe(true);
   }

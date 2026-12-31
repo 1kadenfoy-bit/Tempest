@@ -959,6 +959,10 @@ const STEP_WAIT = 15_000;
 const FOLLOW_WAIT = 2500;
 /** How many of the coming hours are asked for while Play shows one, for the layers that are slow to read. */
 const PLAY_AHEAD = 2;
+/** Settles once the picture last asked for is on the map, whatever the layer. */
+export async function weatherDrawn(): Promise<void> {
+  for (let seen: unknown; seen !== latest;) { seen = latest; await seen; }
+}
 /**
  * For Play (Kaden, Dec 27 2026): draws the cursor's hour, and answers once it is on the map. The clock used to move on
  * every 0.7 s, and an hour that took longer to come was dropped for the next one, so the map stood still.
@@ -968,8 +972,7 @@ export async function stepShown(): Promise<void> {
   clearTimeout(fillTimer);
   void updateFills();
   const at = S.cursor.index;
-  const drawn = async () => { for (let seen: unknown; seen !== latest;) { seen = latest; await seen; } };
-  await Promise.race([drawn(), atMost(STEP_WAIT)]);
+  await Promise.race([weatherDrawn(), atMost(STEP_WAIT)]);
   await Promise.race([new Promise<void>((done) => { S.map.once('render', () => done()); S.map.triggerRepaint(); }), atMost(500)]);
   if (S.cursor.index !== at) return;
   const next = S.cursor.allSteps.slice(at + 1, at + 1 + PLAY_AHEAD);
