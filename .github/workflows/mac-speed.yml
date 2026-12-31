@@ -19,6 +19,9 @@ on:
       only:
         description: "With parts: only these, apart by semicolons, over eight rounds (tools/mac-speed/parts.mjs names them)."
         default: ""
+      rest:
+        description: "Instead of measuring: leave these layers alone on each of the versions and count what the map draws (Wind,Clouds; tools/perf/rest.mjs)."
+        default: ""
       mac:
         type: choice
         options: [macos-26, macos-15, ubuntu-latest]
@@ -60,8 +63,20 @@ jobs:
           v="${VERSIONS##* }"
           if [ "$v" = main ]; then p=/Tempest/; else p="/Tempest/preview/$v/"; fi
           node tools/mac-speed/parts.mjs --url="https://1kadenfoy-bit.github.io$p" ${ONLY:+"--only=$ONLY" --rounds=8} $(for at in $PARTS; do if [ "$at" = new ]; then printf -- '--new '; elif [ "$at" = clouds ]; then printf -- '--clouds '; else printf -- '--at=%s ' "$at"; fi; done)
+      - name: Rest
+        if: inputs.rest != ''
+        env:
+          VERSIONS: ${{ inputs.versions }}
+          REST: ${{ inputs.rest }}
+        run: |
+          npx playwright install chromium
+          for v in $VERSIONS; do
+            if [ "$v" = main ]; then p=/Tempest/; else p="/Tempest/preview/$v/"; fi
+            echo "== $v"
+            node tools/perf/rest.mjs --url="https://1kadenfoy-bit.github.io$p" --weather=live "--layers=$REST" || true
+          done
       - name: Speed test
-        if: inputs.look == '' && inputs.parts == ''
+        if: inputs.look == '' && inputs.parts == '' && inputs.rest == ''
         env:
           VERSIONS: ${{ inputs.versions }}
         run: |
