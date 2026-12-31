@@ -348,6 +348,8 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     /** The measured gauges on the map changed: they come before the predicted tags. */
     gaugesShown() { tagStations(); },
     pinMoved() { if (active) void loadPin().then(tagStations); },
+    /** The Summary shows the pin's high and low water. */
+    forSummary: () => readStations().then(loadPin),
     /** Height or flow was picked. */
     changed() {
       setTideState({ shown: shown() });

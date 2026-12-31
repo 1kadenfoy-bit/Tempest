@@ -89,7 +89,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `signal.spec.ts` | data | 0.4 | The signal drops mid-load and comes back |
 | `cameras.spec.ts` | weather | 0.5 | Cameras: the switch, markers that never cover each other, a resort camera opening its own picture in the panel, a highway camera's pictures, a missing picture, cameras in the US and the Alps from the copied lists, Japan's pictures by their time, a panorama, offline |
 | `stations.spec.ts` | weather | 1.1 | Weather stations: markers, panels, units, offline; the US, Alps and BC snow networks |
-| `summary.spec.ts` | interface | 0.7 | The Summary layer: three big numbers, which come once (not the valley's wind first), and the picture |
+| `summary.spec.ts` | interface | 0.7 | The Summary layer: seven days and a tile for each layer, whose numbers come once (not the valley's wind first); a day is tapped, a tile opens its layer |
 | `temperature.spec.ts` | weather | 0.1 | Temperature: menu, fill, readout, summary, week values |
 | `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal, and takes over only once the app has finished opening |
 | `weather-lines.spec.ts` | weather | 2 | The freezing and rain/snow lines show on every layer and stay put while zooming |

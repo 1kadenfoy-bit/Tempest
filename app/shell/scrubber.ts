@@ -5,7 +5,7 @@
 import { TimeCursor } from '../../core/time/cursor';
 import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, OBSERVED_LOOKBACK, cardRange, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
-import { formatAxisTime, formatCursorTime, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
+import { formatAxisTime, formatCursorTime, formatDayDate, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
 import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
 import { barsKey, drawBars } from './bars';
 import { icons } from './icons';
@@ -48,8 +48,8 @@ export interface ScrubberLayer {
   /** The first and last hour the layer has something for at the pin, or null when it does not say: a drag stops there. */
   hours?(): { from: Date; to: Date } | null;
   /** The layer's bar size in hours (remembered per layer, Kaden Dec 15 2026). */
-  /** Issued by the day (Avalanche): the time row names the day, not the hour. */
-  daily?: boolean | undefined;
+  /** Issued or shown by the day (Avalanche, Summary): the time row names the day, not the hour. */
+  daily?: boolean | 'date' | undefined;
   bin?: { get(): number | undefined; set(hours: number): void; options?: readonly number[] } | undefined;
 }
 
@@ -123,35 +123,6 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       $('hero-chip-text').textContent = hero.chip.text;
       ($('hero-chip-dot') as HTMLElement).style.background = hero.chip.color;
     }
-    const trio = hero?.trio ?? null;
-    ($('hero').parentElement as HTMLElement).dataset.trio = String(Boolean(trio));
-    $('hero-trio').replaceChildren(...(trio ?? []).map((x) => {
-      const cell = document.createElement('div');
-      cell.className = 'trio-cell';
-      const label = document.createElement('span');
-      label.className = 'trio-label';
-      label.textContent = x.label;
-      const num = document.createElement('span');
-      num.className = 'trio-number';
-      const v = document.createElement('span');
-      v.className = 'trio-value';
-      v.textContent = x.value;
-      const u = document.createElement('span');
-      u.className = 'trio-unit';
-      u.textContent = x.unit;
-      num.append(v, u);
-      cell.append(label, num);
-      if (x.chip) {
-        const chip = document.createElement('span');
-        chip.className = 'hero-chip';
-        const dot = document.createElement('span');
-        dot.className = 'hero-chip-dot';
-        dot.style.background = x.chip.color;
-        chip.append(dot, x.chip.text);
-        cell.append(chip);
-      }
-      return cell;
-    }));
     $('hero-mountain').replaceChildren(...(hero?.mountain ? [mountainSvg(hero.mountain)] : []));
     $('hero').dataset.empty = String(!hero);
     // With a chart drawn, a message sits at its top on its own ground; on an empty one it stands in the middle.
@@ -199,9 +170,9 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     const t = cursor.time;
     const now = new Date();
     // Time row
-    $('cursor-time').textContent = layer?.daily ? formatCursorTime(t ?? now).split(' ')[0]! : t ? formatCursorTime(t) : formatCursorTime(now);
+    $('cursor-time').textContent = layer?.daily === 'date' ? formatDayDate(t ?? now) : layer?.daily ? formatCursorTime(t ?? now).split(' ')[0]! : t ? formatCursorTime(t) : formatCursorTime(now);
     const dayGap = t ? Math.round((dayStart(t).getTime() - dayStart(now).getTime()) / 86_400_000) : 0;
-    $('cursor-note').textContent = layer?.daily ? (dayGap === 0 ? 'today' : dayGap === 1 ? 'tomorrow' : dayGap === -1 ? 'yesterday' : '') : t ? (layer?.frames ? formatMinutesAgo(t, now) : formatRelative(t, now)) : '';
+    $('cursor-note').textContent = layer?.daily === 'date' ? (dayGap === 0 ? 'from now' : '') : layer?.daily ? (dayGap === 0 ? 'today' : dayGap === 1 ? 'tomorrow' : dayGap === -1 ? 'yesterday' : '') : t ? (layer?.frames ? formatMinutesAgo(t, now) : formatRelative(t, now)) : '';
     renderPicker();
     renderHero();
     // Said even before there is a time line (no run reached yet: "No signal…"; Nov 28).
@@ -239,8 +210,6 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     const peek = layer?.peek?.(start, end) ?? null;
     $('card-peek').hidden = !peek;
     $('chart-block').hidden = Boolean(peek);
-    // A picture as tall as the screen is for card up (sheet.ts, shell.css).
-    $('card-peek').dataset.tall = String(Boolean(peek?.classList.contains('picture')));
     if (peek) swapParts($('card-peek'), [peek]);
 
     // Summary
@@ -252,6 +221,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
       el.replaceChildren(...parts.map((p) => { const s = document.createElement('span'); s.textContent = p; return s; }));
     };
     $('window-summary').dataset.kind = sum.kind;
+    $('window-summary').dataset.empty = String(sum.kind === 'whole' && !sum.lines.length);
     if (sum.kind === 'whole') {
       lines($('summary-before'), sum.lines);
       $('summary-before-label').textContent = sum.label;
@@ -476,7 +446,7 @@ export function setupScrubber(cursor: TimeCursor, initialWindowHours = DEFAULT_W
     stopPlay();
     cursor.setTime(new Date(day.dataset.at));
   };
-  // Card down's own chart (the Summary's picture) drags time as the others do; a table of days is tapped.
+  // Card down's own chart drags time as the others do; days are tapped.
   dragTime($('card-peek'), () => !layer?.daily);
   $('card-peek').addEventListener('click', pickDay);
   $('card-peek').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pickDay(e); });

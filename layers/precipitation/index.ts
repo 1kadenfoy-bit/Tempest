@@ -1,7 +1,7 @@
 // The precipitation layer: fills its template slots (needs, map fill, chart,
 // window summary, legend, readout). Asks for data by variable name only.
 import { rampColor } from '../../core/color/ramp';
-import { precipTotals } from '../../core/precip/totals';
+import { precipTotals, type PrecipTotals } from '../../core/precip/totals';
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';
 import { formatCm, formatCmNumber, formatMm, formatMmNumber, formatRate, formatRateNumber, formatRateRange, formatSpan, unitLabel } from '../../core/units/format';
 import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
@@ -65,6 +65,14 @@ export function readoutValue(s: PointSeries | null, i: number, ground = 0, ratio
   if (mm === undefined || Number.isNaN(mm)) return '–';
   if (mm < PRECIP_CUTOFF) return 'Dry';
   return rateTag(mm / s.stepHours, pinShare(s, i, ground), ratioFor(ratio, s, i, ground) ?? PLAIN_RATIO).text;
+}
+
+/** What falls at the pin between two times, by the layer's own rules: what was observed where it covers the hours, then the forecast. */
+export function fallsAtPin(pin: PinData, start: Date, end: Date, set: Record<string, string | boolean>): PrecipTotals {
+  const s = withObserved(pin.series, pin.observed), ground = Math.max(0, pin.elevation ?? 0);
+  if (!s) return { rainMm: 0, mixedMm: 0, snowCm: 0, snowMm: 0, wetHours: 0 };
+  const { p, w } = series(s);
+  return precipTotals(s.times, p, w, start, end, (i) => ratioFor(chosenRatio(set), s, i, ground) ?? PLAIN_RATIO, (i) => pinShare(s, i, ground));
 }
 
 /** Totals as rain and snow, one part each: ["4 mm rain", "12 cm snow"], or ["Dry"]. Mixed hours are split between them. */

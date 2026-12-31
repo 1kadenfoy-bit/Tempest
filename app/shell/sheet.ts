@@ -53,10 +53,8 @@ export function setupSheet(sheet: HTMLElement, handle: HTMLElement, onChange: (s
   const visibleHeights = () => {
     // Measured from the sheet's top: card down is the scrubber, the top of card up
     // (Kaden's Round 5 board, Dec 15 2026).
-    // A tall picture (the Summary's) waits for card up: card down ends above it.
-    const box = scrubber.getBoundingClientRect(), tall = scrubber.querySelector<HTMLElement>('[data-tall="true"]:not([hidden])');
-    const height = tall ? tall.getBoundingClientRect().top - box.top : scrubber.offsetHeight;
-    const top = box.top + scroll.scrollTop - sheet.getBoundingClientRect().top + height;
+    const box = scrubber.getBoundingClientRect();
+    const top = box.top + scroll.scrollTop - sheet.getBoundingClientRect().top + scrubber.offsetHeight;
     return { collapsed: Math.round(top + foot.offsetHeight), tucked: Math.round(TUCKED_HANDLE + foot.offsetHeight) };
   };
   // While a text field is being typed in, the phone's keyboard shrinks the visible area. The sheet

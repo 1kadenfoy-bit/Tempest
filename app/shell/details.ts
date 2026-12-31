@@ -53,6 +53,11 @@ function renderDetailsUntimed() {
     if (c.kind === 'sum') wireSum(el, c, S.active);
     // The direction of the clouds' side view (Kaden, Dec 25 2026).
     if (c.kind === 'cloud-side') wirePicker(el, c.picker, S.active);
+    // A tile of the Summary opens its layer (Kaden, Dec 31 2026).
+    if (c.kind === 'day-tiles') el.onclick = (e) => {
+      const l = S.layers.find((x) => x.id === (e.target as HTMLElement).closest<HTMLElement>('[data-layer]')?.dataset.layer);
+      if (l) app.setActive(l);
+    };
     // Charts along time drag time like the main chart (Kaden, Dec 15 2026).
     if (TIME_CHARTS.has(c.kind)) S.scrubber.dragTime(el, undefined, c.kind === 'sky' ? () => c.hours : undefined);
     nodes.push(el);

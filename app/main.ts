@@ -224,7 +224,7 @@ S.snow = setupSnow(S.map, {
   barHours: () => S.scrubber.binHours,
   weather: snowWeather,
   ground: (lon, lat) => groundNear(lon, lat, MODEL_SPECS[(S.pinTimeline.segments[0]?.model ?? 'hrdps') as ModelId].gridKm),
-  onData: () => { if (S.active === snow) { renderReadout(); S.scrubber.refresh(); } },
+  onData: () => { if (S.active === snow) { renderReadout(); S.scrubber.refresh(); } refreshSummary(); },
   onDrawn: () => peaks.weather(),
   tagsChanged: () => peaks.again(),
 });
@@ -234,7 +234,7 @@ let syncWater: Effects['setWater'] = () => {};
 S.tide = setupTide(S.map, {
   settings: () => settingsFor(tide),
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng, elevation: pinHeight() } : null; },
-  onData: () => { if (S.active === tide) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } },
+  onData: () => { if (S.active === tide) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } refreshSummary(); },
   onSteps: () => { if (S.active === tide) rebuildTimeline(); },
   onFlow: (w, wet) => syncWater(w, wet),
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); },
@@ -245,7 +245,7 @@ S.waves = setupWaves(S.map, {
   settings: () => settingsFor(waves),
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   windRuns: (lat, lon) => chainAt(lon, lat).flatMap((m) => runFor(m, false) ?? []),
-  onData: () => { if (S.active === waves) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } },
+  onData: () => { if (S.active === waves) { renderReadout(); renderRunAge(); S.scrubber.refresh(); } refreshSummary(); },
   onSteps: () => { if (S.active === waves) rebuildTimeline(); },
 });
 
@@ -254,7 +254,7 @@ S.rivers = setupRivers(S.map, {
   settings: () => settingsFor(rivers),
   pin: () => { const p = S.pin?.get(); return p ? { lat: p.lat, lon: p.lng } : null; },
   gaugesOn: S.prefs.gauges,
-  onData: () => { if (S.active === rivers) { renderReadout(); renderRunAge(); S.scrubber.refresh(); renderDetails(); } },
+  onData: () => { if (S.active === rivers) { renderReadout(); renderRunAge(); S.scrubber.refresh(); renderDetails(); } refreshSummary(); },
   onSteps: () => { if (S.active === rivers) rebuildTimeline(); },
   pick: (p) => { S.pin.set({ ...p, kind: 'dropped' }); rememberPin(p); if (S.active !== rivers) setActive(rivers); },
 });
@@ -636,7 +636,7 @@ function setLayerSetting(layer: LayerSlots, key: string, v: string | boolean) {
   if (key === 'feels') void loadPinSky();
 }
 
-/** The card went up for the Summary, whose picture is card up; it comes down again with the next layer. */
+/** The card went up for the Summary, whose tiles are card up; it comes down again with the next layer. */
 let raisedForSummary = false;
 /** Show another condition layer (from the layer menu). */
 function setActive(l: LayerSlots) {

@@ -54,7 +54,7 @@ for (const [layer, chart, hours] of [
   ['Precipitation', '.card-height-bars .hb-canvas', 0],
   ['Sun', '.sky-canvas', 24],
   ['Sun', '#chart', 0],
-  ['Summary', '#card-peek canvas', 0],
+  // The Summary's picture was here until Kaden, Dec 31 2026, picked "Days, then layers": it has no chart along time, and a day is tapped (summary.spec.ts).
 ] as const) {
   test(`${layer}: a finger on ${chart} moves time as far as it goes`, async ({ page }) => {
     test.setTimeout(240_000);

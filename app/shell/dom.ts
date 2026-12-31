@@ -71,7 +71,12 @@ export function setUnderFinger(target: Node | null): void {
  */
 export function swapParts(box: HTMLElement, parts: readonly HTMLElement[]): void {
   const kept = [...box.children].find((x) => underFinger && x.contains(underFinger));
-  if (!kept) { box.replaceChildren(...parts); return; }
+  if (!kept || parts.includes(kept as HTMLElement)) {
+    // A part that is still the same one stays where it is, so a tap that has begun on it is not lost.
+    for (const x of [...box.children]) if (!parts.includes(x as HTMLElement)) x.remove();
+    parts.forEach((p, k) => { if (box.children[k] !== p) box.insertBefore(p, box.children[k] ?? null); });
+    return;
+  }
   for (const x of [...box.children]) if (x !== kept) x.remove();
   kept.classList.add('finger-part');
   kept.setAttribute('aria-hidden', 'true');

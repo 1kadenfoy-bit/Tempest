@@ -19,7 +19,7 @@ import { retryDelay } from '../../core/time/retry';
 import { needsSeries, unionNeeds } from './choice';
 import { groundNear } from '../map/elevation';
 
-/** The layers the Summary reads: its three big numbers, its picture, and the sun and air. */
+/** The layers the Summary asks data for at every pin; the snow, tide, waves and rivers come with the card up (loadSummarySeries). */
 const SHOWN = ['temperature', 'precipitation', 'wind', 'sun', 'avalanche', 'air-quality'];
 /** On while the Summary is shown, or a layer with its own card (Routes: each key point's weather). */
 const isOn = () => Boolean(S.active?.combines || S.active?.ownCard);
@@ -58,7 +58,11 @@ export async function loadSummarySeries() {
   const shown = summaryShown();
   if (shown.includes(avalanche)) S.avy.load();
   // The AQHI is on the pulled-up card only: asked once the card is up, not on every pin move (Data rule 1, the server budget).
-  if (shown.includes(airQuality) && S.active.combines && S.sheet?.get() === 'up') void S.air.forSummary();
+  if (S.active.combines && S.sheet?.get() === 'up') {
+    if (shown.includes(airQuality)) void S.air.forSummary();
+    // The tiles that are there only where the pin has them.
+    for (const part of [S.snow, S.tide, S.waves, S.rivers]) void part.forSummary();
+  }
   if (shown.includes(sun) && S.active !== sun) void S.sun.forSummary();
   if (!needsSeries(shown)) { refreshSummary(); return; }
   const p = S.pin.get();

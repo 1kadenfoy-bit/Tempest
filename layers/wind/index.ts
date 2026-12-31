@@ -121,7 +121,8 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
   }
 }
 
-const color = (s: number) => { const [r, g, b] = rampColor(windRamp(), s); return `rgb(${r},${g},${b})`; };
+/** A speed's colour on the layer's scale. */
+export const color = (s: number) => { const [r, g, b] = rampColor(windRamp(), s); return `rgb(${r},${g},${b})`; };
 
 /**
  * The card's bars (Round 5): bottom = the lull (weakest hour), top = the
