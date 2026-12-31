@@ -68,7 +68,7 @@ Merge one row at a time.
 | **3D landscapes: what covers the ground** | 2020 Land Cover of Canada, 30 m | `adapters/nrcan-landcover/`, put in Canada's classes and joined in `app/map/land-cover.ts` | Done: the National Land Cover Database, read from its own map server (`adapters/mrlc-landcover/`) |
 | **3D landscapes: which landscape a place is** | seven, from the world's ecoregions | `tools/build-landscapes.mjs`, `core/landscape/regions.ts` | Done, with four Canada lacks: desert, chaparral, the warm south, Hawaii |
 | **3D landscapes: plants, colours, season dates** | drawn for each | `core/landscape/plants.ts`, `app/map/landscape-colours.ts`, `render/effects/plant-models.ts` | Done: saguaros, palms and corn added. Plants of a part of a landscape: `localAt` |
-| **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | Done: the treeline climbs toward the south (`usTreeline`), for the landscapes, the weather cards, snow and cornices. The mountains of the east have none of their own yet |
+| **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | Done: the treeline climbs toward the south (`usTreeline`), for the landscapes, the weather cards, snow and cornices. |
 | **3D buildings, base map, terrain, satellite picture** | world | nothing to do | Done |
 | **Fine terrain** (lidar) | where it was flown | `app/map/coverage.ts` reads it by itself | Done: most of the US |
 | **Hikes in Find** | 21,042 | `.github/workflows/trail-source.yml`, `hikes.yml`, `tools/hikes/` | Not started |

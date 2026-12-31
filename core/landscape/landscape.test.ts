@@ -60,7 +60,11 @@ describe('the treeline', () => {
   it('climbs southward, near its real height on known mountains', () => {
     // Typical treelines (m): Rainier, Yosemite, Rocky Mountain National Park, the Tetons, Denali.
     for (const [name, lat, lon, real] of [['Rainier', 46.85, -121.75, 1950], ['Yosemite', 37.85, -119.4, 3150], ['Longs Peak', 40.25, -105.6, 3450], ['Tetons', 43.74, -110.8, 3000], ['Denali', 63.3, -150.5, 850]] as const) expect(Math.abs(treelineAt(lat, lon) - real), name).toBeLessThan(250);
-    expect(treelineAt(44.27, -71.3)).toBe(9000);
+    // The east: Mount Washington, Katahdin; the Smokies' highest (2,025 m) is in the trees; Canada's side has none.
+    expect(Math.abs(treelineAt(44.27, -71.3) - 1450)).toBeLessThan(50);
+    expect(Math.abs(treelineAt(45.9, -68.92) - 1200)).toBeLessThan(100);
+    expect(treelineAt(35.56, -83.5)).toBeGreaterThan(2100);
+    expect(treelineAt(47.3, -71.1)).toBe(9000);
   });
 });
 

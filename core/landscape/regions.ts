@@ -55,7 +55,7 @@ export function regionShares(g: RegionGrid, lon: number, lat: number, out: Float
   return true;
 }
 
-/** Where the trees stop (m): the app's typical figures for the western mountains (core/elevation/bands.ts); further east the land cover alone tells. */
+/** Where the trees stop (m): the app's typical figures (core/elevation/bands.ts); in Canada's east the land cover alone tells. */
 export function treelineAt(lat: number, lon: number): number {
   return usTreeline(lat, lon) ?? (lat >= 49 && lon < -113 ? bandsAt(lat, lon).alpineBottom : 9000);
 }
