@@ -350,7 +350,7 @@ function details(ctx: DetailContext): Card[] {
   if (h) {
     out.push(flowCard(h, ctx), yearCard(h, t), feedCard(h, t), aroundCard(h, ctx));
     if (!h.gauge.pct) out.push({ kind: 'status', icon: 'info', text: 'No long record of flow here', note: 'It takes two years of daily readings to say what is high for a river.' });
-  } else if (r) out.push(flowFromCard(r, t), sharesCard(r, t));
+  } else if (r) out.push(...(st.lines.length ? [flowFromCard(r, t), sharesCard(r, t)] : st.problem ? [] : [{ kind: 'status', icon: 'info', text: 'Still loading.' } as const]));
   else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : st.pin.failed ? 'River lines did not load' : 'No river that drains 30 km² or more close to the pin', note: 'Rivers are drawn in Canada and the US, up to 160 km from a gauge. Outside BC the smaller streams are left out.' });
   if (st.problem) out.push({ kind: 'status', icon: 'info', text: st.problem });
   const prov = province() ?? (areaContains(BC, st.pin.lon, st.pin.lat) ? 'BC' : ''), flood = FLOODS[prov] ?? (isState(prov) ? { href: `https://water.noaa.gov/${h?.gauge.lid ? `gauges/${h.gauge.lid.toLowerCase()}` : ''}`, note: 'US National Weather Service, as issued' } : undefined);

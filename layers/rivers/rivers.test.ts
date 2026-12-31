@@ -121,4 +121,17 @@ describe('the Rivers card without a gauge', () => {
     expect(rivers.bars!(pin, hours(-6), hours(24), 3, {})).toBeNull();
     expect(hero()?.value ?? '').not.toMatch(/\d/);
   });
+  // North Vancouver, Dec 31 2026: the river at the pin was found before any gauge had answered, and the card broke.
+  it.each(['level', 'change'] as const)('a river found before the readings waits for them, and says so if they never come (%s)', (shown) => {
+    const river = { lat: 49.3445, lon: -123.0189, gauge: null, rapids: [], reach: { area: 40, gauges: [{ index: squamish, share: 1 }], joined: { mean: 3, below: { index: squamish, km: 4 }, above: [], beside: [] } } };
+    at(river, { lines: [], waiting: true, shown });
+    expect(hero()).toBeNull();
+    expect(rivers.readout(pin, -1, {}).value).toBe('…');
+    expect(facts().map((f) => f.label)).toEqual(['Drains']);
+    expect(rivers.bars!(pin, hours(-6), hours(24), 3, {})).toBeNull();
+    expect(rivers.details(ctx()).filter((c) => c.kind === 'status')).toMatchObject([{ text: 'Still loading.' }]);
+    at(river, { lines: [], waiting: false, problem: 'The rivers’ readings did not come', shown });
+    expect(hero()).toMatchObject({ value: '–', chip: { text: 'The rivers’ readings did not come' } });
+    expect(rivers.details(ctx()).filter((c) => c.kind === 'status')).toMatchObject([{ text: 'The rivers’ readings did not come' }]);
+  });
 });

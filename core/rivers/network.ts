@@ -21,12 +21,12 @@ const mean = (v: readonly number[]): number => { const k = v.filter(Number.isFin
 
 /** Each gauge's place in its record at a time (ms); NaN without a record, or with nothing near to tell by. */
 export function placesAt(gauges: readonly RiverGauge[], lines: readonly GaugeLine[], near: readonly number[][], t: number): number[] {
-  const own = (i: number, when: number) => { const q = lineAt(lines[i]!, 'flow', when); return gauges[i]!.pct && Number.isFinite(q) ? placeOf(gauges[i]!.pct!, q) : NaN; };
+  const own = (i: number, when: number) => { const q = lineAt(lines[i], 'flow', when); return gauges[i]!.pct && Number.isFinite(q) ? placeOf(gauges[i]!.pct!, q) : NaN; };
   return gauges.map((g, i) => {
     if (!g.pct) return NaN;
     const p = own(i, t);
     if (Number.isFinite(p)) return p;
-    const end = lines[i]!.end * HOUR, last = own(i, end);
+    const end = (lines[i]?.end ?? NaN) * HOUR, last = own(i, end);
     const moved = t > end && Number.isFinite(last) ? mean(near[i]!.map((k) => own(k, t) - own(k, end))) : NaN;
     return Number.isFinite(moved) ? Math.min(10, Math.max(0, last + moved)) : mean(near[i]!.map((k) => own(k, t)));
   });
@@ -38,15 +38,15 @@ export function flowsAt(gauges: readonly RiverGauge[], lines: readonly GaugeLine
     if (!line) return NaN;
     const q = lineAt(line, 'flow', t), end = line.end * HOUR;
     if (Number.isFinite(q) || !(t > end)) return q;
-    return lineAt(line, 'flow', end) * Math.exp(mean(near[i]!.map((k) => { const then = lineAt(lines[k]!, 'flow', end), next = lineAt(lines[k]!, 'flow', t); return then > 0 && next > 0 ? Math.log(next / then) : NaN; })));
+    return lineAt(line, 'flow', end) * Math.exp(mean(near[i]!.map((k) => { const then = lineAt(lines[k], 'flow', end), next = lineAt(lines[k], 'flow', t); return then > 0 && next > 0 ? Math.log(next / then) : NaN; })));
   });
 }
 /** Each gauge's change of flow over the next day (%); its neighbours' where it has no forecast. */
 export function changesAt(gauges: readonly RiverGauge[], lines: readonly GaugeLine[], near: readonly number[][], t: number): number[] {
   return gauges.map((g, i) => {
     if (!g.pct) return NaN;
-    const v = changeAt(lines[i]!, t);
-    return Number.isFinite(v) ? v : mean(near[i]!.map((k) => changeAt(lines[k]!, t)));
+    const v = changeAt(lines[i], t);
+    return Number.isFinite(v) ? v : mean(near[i]!.map((k) => changeAt(lines[k], t)));
   });
 }
 /** A piece of river's value from its gauges'; NaN with none of them known. */
