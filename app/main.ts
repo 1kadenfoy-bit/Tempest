@@ -312,7 +312,8 @@ function pinHeight(): number | null {
 }
 
 function pinData(): PinData {
-  return { series: S.series, elevation: pinHeight(), observed: S.observed, ground: pinGroundNow(), radar: radarPinData(), sky: S.pinSky };
+  return { series: S.series, elevation: pinHeight(), observed: S.observed, ground: pinGroundNow(), radar: radarPinData(), sky: S.pinSky,
+    noHeights: [...new Set((S.pinTimeline?.segments ?? []).map((x) => MODEL_SPECS[x.model as ModelId]).filter((m) => m && !m.profile).map((m) => m.label))] };
 }
 
 // The route the charts make up from the pin, where no trip is picked.

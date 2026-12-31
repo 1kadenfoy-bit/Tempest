@@ -302,7 +302,7 @@ export function renderHeightBars(c: Extract<Card, { kind: 'height-bars' }>, star
   const card = el('div', 'card card-height-bars');
   card.append(head(c.title, c.meta));
   const ROW = 62;
-  const max = Math.max(0.1, ...c.rows.flatMap((r) => r.bars.map((b) => b.value)));
+  const max = Math.max(0.1, ...c.rows.flatMap((r) => r.bars.map((b) => b.value)).filter(Number.isFinite));
   for (const r of c.rows) {
     const row = el('div', `hb-row${r.pin ? ' hb-pin' : ''}`);
     const top = el('div', 'hb-head');
@@ -328,6 +328,7 @@ export function renderHeightBars(c: Extract<Card, { kind: 'height-bars' }>, star
         const cur = c.cursor >= t && c.cursor.getTime() < t.getTime() + c.binHours * H;
         const x = ((t.getTime() - start.getTime()) / span) * w + gap / 2;
         ctx.globalAlpha = past ? 0.45 : 1;
+        if (Number.isNaN(b.value)) { ctx.globalAlpha = 1; return; }
         if (b.value <= 0) { drawZero(ctx, x, base, bw); ctx.globalAlpha = 1; return; }
         const bh = Math.max(3, (b.value / max) * (h - 14));
         ctx.fillStyle = b.color;
@@ -348,6 +349,7 @@ export function renderHeightBars(c: Extract<Card, { kind: 'height-bars' }>, star
     card.append(row);
   }
   card.append(axis(start, end, 0, 0));
+  if (c.note) card.append(el('div', 'card-note', c.note));
   return card;
 }
 

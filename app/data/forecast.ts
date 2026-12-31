@@ -31,6 +31,7 @@ import { SURFACE_VARIABLES } from './profile-source';
 import { savedOnlyActive } from './connection';
 import { newerRunPossible } from '../../core/time/run-schedule';
 import { retryDelay } from '../../core/time/retry';
+import { joinProfile } from '../../core/temperature/join-profile';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { loadPinSky } from './pin-sky';
 import { distanceKm } from '../../core/stations/stations';
@@ -666,7 +667,21 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     return await S.profiles.pinSeries(r, lat, lng, onPartial, { amounts, profile: spec.profile, pastHours: past, noFiles: true, extra });
   } catch (err) {
     if (S.usingSaved || err instanceof OutsideModelError || !S.profiles.apiLongDown) throw err;
-    if (amounts) return fetchPointSeries(S.runs[m]!, precip.needs, lat, lng);
+    if (amounts) {
+      const own = await fetchPointSeries(S.runs[m]!, precip.needs, lat, lng);
+      if (!first || !spec.profile) return own;
+      // Its temperatures by height for the next two days, from the map files too: without them what
+      // falls at each height is not known, and the snow line has no height (Kaden, Dec 31 2026: the
+      // graphs by height worked with HRDPS alone). They take a while, so the amounts
+      // show first and the hours fill in as they come, those nearest now first.
+      partialSeries.add(own);
+      const join = (prof: PointSeries) => { const whole = joinProfile(own, prof); partialSeries.add(whole); return whole; };
+      const profP = S.profiles.nearSeries(S.profileRuns[m] ?? r, lat, lng, NEAR_HOURS, [], (part) => onLater?.(join(part))).catch((e) => { console.warn('no profile for the pin', e); return null; });
+      const quick = await Promise.race([profP, new Promise<null>((res) => setTimeout(() => res(null), 200))]);
+      if (quick) return join(quick);
+      void profP.then((prof) => { if (prof) onLater?.(join(prof)); });
+      return own;
+    }
     // Outside HRDPS the pin's first model reaches days ahead: its next two
     // days come from the map files, so a new place still has a forecast on a
     // day the service's limit is spent (Kaden, Dec 22: Kyrgyzstan said "busy").
