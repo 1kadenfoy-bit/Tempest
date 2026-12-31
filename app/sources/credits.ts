@@ -14,6 +14,8 @@ import { coastalSource as ecccCoastalWaves, globalSource as ecccGlobalWaves } fr
 import { source as openMeteoWaves } from '../../adapters/openmeteo-maps/waves';
 import { source as ecccGauges } from '../../adapters/eccc-hydrometric/gauges';
 import { source as riverForecast } from '../../adapters/bc-river-forecast/forecast';
+import { source as nwsRivers } from '../../adapters/nws-rivers/forecast';
+import { source as usgsRivers } from '../../adapters/usgs-rivers/flows';
 import { rapidsSource, source as riverLines } from '../../adapters/river-lines/lines';
 import { source as tideStations } from '../../adapters/tide-stations/stations';
 import { source as ecccAlerts } from '../../adapters/eccc-alerts/alerts';
@@ -106,6 +108,8 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(openMeteoWaves),
     adapter(ecccGlobalWaves),
     adapter(riverForecast),
+    adapter(usgsRivers),
+    adapter(nwsRivers),
     adapter(riverLines),
     adapter(rapidsSource),
     adapter(ecccAlerts),

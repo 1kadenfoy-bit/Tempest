@@ -8,7 +8,9 @@
 //   node --experimental-strip-types tools/rivers/canada.mjs <cache folder>
 //
 // Run after build.mjs and lines.mjs, whose files it reads. A fresh cache
-// downloads about 200 MB. Sources, read December 31, 2026:
+// downloads about 200 MB. With --us it makes the same of the United States,
+// public/rivers/usa.pmtiles, after usa.mjs and with its cache folder; a tile
+// Canada reaches into holds Canada's lines too. Sources, read December 31, 2026:
 // - OpenStreetMap (ODbL), as Protomaps builds the app's own base map from it:
 //   the rivers' lines, so they lie on the water the map draws, and the lakes
 //   they stop at. Most of Canada's were brought in from the federal survey.
@@ -26,15 +28,19 @@ import { PbfReader } from 'pbf';
 import { mb, openArchive, planBytes, planTiles } from '../lib/pmtiles-cut.mjs';
 import { clip, isLake, km, landOf, neighbours, outside } from './lib.mjs';
 import { drawTiles, EXTENT, FAR_KM, MAX_ZOOM, SMALLEST } from './draw.mjs';
-import { BOX, each, reachesOf } from './sources.mjs';
+import { BOX, each, reachesOf, US_BOX } from './sources.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\.\.?\//.test(name) && !/\.\w+$/.test(name) ? `${name}.ts` : name, context) });
 const { areaContains } = await import('../../core/sources/area.ts');
-const { BC, CANADA } = await import('../../core/sources/areas.ts');
+const { BC, CANADA, US } = await import('../../core/sources/areas.ts');
 
 const CACHE = process.argv[2];
 if (!CACHE) { console.error('usage: node --experimental-strip-types tools/rivers/canada.mjs <cache folder>'); process.exit(2); }
-const gauges = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')).gauges;
+const USA = process.argv.includes('--us'), box = USA ? US_BOX : BOX;
+/** Whether a place is this file's to draw. */
+const mine = USA ? (lon, lat) => areaContains(US, lon, lat) && !areaContains(CANADA, lon, lat) : (lon, lat) => areaContains(CANADA, lon, lat) && !areaContains(BC, lon, lat);
+const listOf = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).gauges : []);
+const gauges = [...listOf('public/rivers/gauges.json'), ...(USA ? listOf('public/rivers/gauges-us.json') : [])];
 const known = gauges.filter((g) => g.pct && g.area);
 /** A river draining more than this (km²) does not change much along the 50 km round a gauge. */
 const LARGE = 3000;
@@ -54,8 +60,9 @@ if (!existsSync(FILE)) {
   let url;
   for (let back = 0; back < 21 && !url; back++) { const at = `https://build.protomaps.com/${new Date(Date.now() - back * 864e5).toISOString().slice(0, 10).replaceAll('-', '')}.pmtiles`; if ((await fetch(at, { method: 'HEAD' }).catch(() => null))?.ok) url = at; }
   const arc = await openArchive(url), corners = (x, y) => [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].map(([i, j]) => placeOf((x + i) * EXTENT, (y + j) * EXTENT));
-  const plan = await planTiles(arc, { bbox: BOX, minZoom: MAX_ZOOM, maxZoom: MAX_ZOOM, keep: (_, x, y) => wanted.has(`${x},${y}`) && corners(x, y).some((p) => areaContains(CANADA, p.lon, p.lat) && !areaContains(BC, p.lon, p.lat)) });
+  const plan = await planTiles(arc, { bbox: box, minZoom: MAX_ZOOM, maxZoom: MAX_ZOOM, keep: (_, x, y) => wanted.has(`${x},${y}`) && corners(x, y).some((p) => mine(p.lon, p.lat)) });
   console.error(`${url}: ${plan.length} tiles, ${mb(planBytes(plan))}`);
+  if (process.argv.includes('--dry-run')) process.exit(0);
   // Tiles that lie side by side in the file come in one request.
   const at = new Map(plan.map((t) => [t.offset, t])), runs = [];
   for (const t of [...at.values()].sort((a, b) => a.offset - b.offset)) { const r = runs.at(-1); if (r && t.offset - r.end < 60_000 && t.offset + t.length - r.from < 6e6) { r.end = t.offset + t.length; r.tiles.push(t); } else runs.push({ from: t.offset, end: t.offset + t.length, tiles: [t] }); }
@@ -91,13 +98,15 @@ for await (const row of createInterface({ input: createReadStream(FILE) })) {
   const [name, flat] = JSON.parse(row), points = [];
   for (let i = 0; i < flat.length; i += 2) points.push(placeOf(flat[i], flat[i + 1]));
   const at = points[points.length >> 1];
-  if (areaContains(CANADA, at.lon, at.lat) && !areaContains(BC, at.lon, at.lat)) lines.push({ name, points });
+  if (mine(at.lon, at.lat)) lines.push({ name, points });
 }
 console.error(`${lines.length} lines of the map`);
 
 // ---- how much land each drains, and the gauges it is estimated from
 
-const river = landOf(lines, await reachesOf(CACHE));
+const reaches = await reachesOf(CACHE, box);
+if (process.argv.includes('--download')) process.exit(0);
+const river = landOf(lines, reaches);
 console.error(`${lines.filter((l) => !l.area).length} lines told nothing`);
 {
   // How well the land agrees at the gauges, which it was not told of.
@@ -107,7 +116,7 @@ console.error(`${lines.filter((l) => !l.area).length} lines told nothing`);
   const named = [];
   const off = [];
   for (const g of known) {
-    if (g.prov === 'BC') continue;
+    if (!mine(g.lon, g.lat)) continue;
     const near = [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => cells.get(key(g.lat + i / 50, g.lon + j / 50)) ?? [])).filter(([p]) => km(p, g) < 0.5).sort((a, b) => Number(b[1].name === g.name) - Number(a[1].name === g.name) || km(a[0], g) - km(b[0], g))[0];
     if (!near) continue;
     at++;
@@ -135,7 +144,11 @@ const drawn = lines.flatMap(({ area, points }) => {
 });
 console.error(`${drawn.length} drawn`);
 
-await drawTiles('public/rivers/canada.pmtiles', drawn, [], 'public/rivers/rivers.pmtiles', {
+if (USA) await drawTiles('public/rivers/usa.pmtiles', drawn, [], 'public/rivers/canada.pmtiles', {
+  name: 'Tempest rivers of the United States',
+  description: '© OpenStreetMap contributors (ODbL), from the Protomaps base map; the land each drains from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with estimated shares of nearby gauges added. In tiles Canada reaches into, its lines and rapids: see canada.pmtiles.',
+});
+else await drawTiles('public/rivers/canada.pmtiles', drawn, [], 'public/rivers/rivers.pmtiles', {
   name: 'Tempest rivers of Canada',
   description: 'Rivers outside BC: © OpenStreetMap contributors (ODbL), from the Protomaps base map; the land each drains from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with estimated shares of nearby gauges added. In tiles BC reaches into, BC\'s lines and rapids: see rivers.pmtiles.',
 });

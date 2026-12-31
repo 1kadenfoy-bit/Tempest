@@ -14,14 +14,14 @@ export const method: readonly MethodPart[] = [
   },
   {
     title: 'Flow, the next 10 days',
-    when: 'at 325 gauges, in BC only',
+    when: 'at 325 gauges in BC and a few thousand in the US',
     equations: [R`Q(t) = F(t)\,\left(\dfrac{Q_{now}}{F_{now}}\right)^{e^{-(t - now)/240\,h}}`],
     terms: [
-      { symbol: 'F', meaning: 'The BC River Forecast Centre’s forecast (its CLEVER model), m³/s' },
+      { symbol: 'F', meaning: 'The BC River Forecast Centre’s forecast (its CLEVER model), or in the US the National Weather Service’s, m³/s' },
       { symbol: R`Q_{now}`, meaning: 'What the gauge measured last' },
       { symbol: R`F_{now}`, meaning: 'What the forecast said for that moment; corrected by up to 4 times' },
     ],
-    note: 'So the forecast goes on from the real river. Its upper bound is the dashed outline. Checked on one forecast over three quiet days in December 2026: typically 6 to 7% off a day ahead, no better than saying the river stays as it is. No storm has been checked yet, and that is where a forecast matters.',
+    note: 'So the forecast goes on from the real river. Its upper bound is the dashed outline. The US forecasts come without one, reach 3 to 10 days, and have not been checked against the rivers. BC’s: checked on one forecast over three quiet days in December 2026: typically 6 to 7% off a day ahead, no better than saying the river stays as it is. No storm has been checked yet, and that is where a forecast matters.',
   },
   {
     title: 'Water level',
@@ -29,7 +29,7 @@ export const method: readonly MethodPart[] = [
     equations: [R`h = h_0 + \left(\dfrac{Q}{a}\right)^{1/b} + c`],
     terms: [
       { symbol: 'h_0', meaning: 'The level where the river would stop flowing' },
-      { symbol: R`a,\ b`, meaning: 'Fitted to the last four years of this gauge’s own readings' },
+      { symbol: R`a,\ b`, meaning: 'Fitted to the last four years of this gauge’s own readings (in the US, to one hour of every other week)' },
       { symbol: 'c', meaning: 'What makes it meet the last level measured' },
     ],
     note: 'Typically 1 to 2 cm off the gauge, up to 25 cm at a few. Depth is the level above h₀: it is for the gauge, not for the middle of a rapid.',
@@ -71,6 +71,8 @@ export const method: readonly MethodPart[] = [
 
 export const sources: readonly string[] = [
   'Water Survey of Canada, live river gauges, daily means since 2014 and of the past year, and monthly means over all years on record',
+  'US Geological Survey, Water Data for the Nation, live river gauges and daily means, public domain',
+  'US National Weather Service, River Forecast Centers, river forecasts, public domain',
   'BC River Forecast Centre, CLEVER model, 10-day forecast',
   'BC Freshwater Atlas, river lines, Open Government Licence – British Columbia',
   'OpenStreetMap, through Protomaps, river lines outside BC, ODbL',

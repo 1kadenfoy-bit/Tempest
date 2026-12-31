@@ -12,8 +12,9 @@ export interface Reach { area: number; gauges: readonly { index: number; share: 
 const COMPANIONS = 4;
 /** For each gauge with a record, the forecast gauges nearest to it, by number: those of its own province, as a forecast for BC says nothing of Ontario. */
 export function companions(gauges: readonly RiverGauge[]): number[][] {
-  const covered = gauges.flatMap((g, i) => (g.fc && g.pct ? [i] : []));
-  return gauges.map((g, i) => (g.pct ? covered.filter((k) => k !== i && gauges[k]!.prov === g.prov).map((k) => ({ k, km: distanceKm(g, gauges[k]!) })).sort((a, b) => a.km - b.km).slice(0, COMPANIONS).map((x) => x.k) : []));
+  const covered = new Map<string | undefined, number[]>();
+  gauges.forEach((g, i) => { if (g.fc && g.pct) covered.set(g.prov, [...(covered.get(g.prov) ?? []), i]); });
+  return gauges.map((g, i) => (g.pct ? (covered.get(g.prov) ?? []).filter((k) => k !== i).map((k) => ({ k, km: distanceKm(g, gauges[k]!) })).sort((a, b) => a.km - b.km).slice(0, COMPANIONS).map((x) => x.k) : []));
 }
 
 const mean = (v: readonly number[]): number => { const k = v.filter(Number.isFinite); return k.length ? k.reduce((a, b) => a + b, 0) / k.length : NaN; };

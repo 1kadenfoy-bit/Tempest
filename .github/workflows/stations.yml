@@ -71,6 +71,10 @@ jobs:
       - name: Copy the rivers' readings and forecast
         continue-on-error: true
         run: node tools/rivers/relay.mjs ../data
+      # The same of the United States' rivers (Dec 31, 2026; tools/rivers/relay-us.mjs).
+      - name: Copy the US rivers' readings and forecasts
+        continue-on-error: true
+        run: node tools/rivers/relay-us.mjs ../data
       # The US Air Quality Index (Dec 30, 2026; adapters/airnow-aqi/aqi.ts).
       - name: Copy the US air quality index
         continue-on-error: true

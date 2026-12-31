@@ -48,3 +48,27 @@ export function parseDaily(csv) {
   }
   return out;
 }
+
+const FOOT = 0.3048;
+const figure = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+/** One hour of the US Geological Survey's readings, in feet or cubic feet a second: [gauge, level m or flow m³/s]. */
+export function usHour(features, what) {
+  return features.flatMap(({ properties: p }) => {
+    const v = figure(p.value);
+    if (v === null || (what === 'flow' && v < 0)) return [];
+    return [[String(p.monitoring_location_id).replace('USGS-', ''), what === 'level' ? Math.round(v * FOOT * 100) / 100 : flowNumber(v * FOOT ** 3)]];
+  });
+}
+
+/** A US Weather Service river forecast as the app reads it: null where it forecasts no flow, or its steps are not even. */
+export function parseNws(json) {
+  const thousands = { kcfs: 1000, cfs: 1 }, side = ['primary', 'secondary'].find((s) => thousands[json?.[`${s}Units`]]);
+  if (!side || !Array.isArray(json.data)) return null;
+  const rows = json.data.map((d) => ({ t: Date.parse(d.validTime) / H, q: d[side] })).filter((r) => Number.isInteger(r.t) && typeof r.q === 'number' && r.q >= 0).sort((a, b) => a.t - b.t);
+  if (rows.length < 2) return null;
+  // The longest even run from the first hour on: some go from an hour to six a step.
+  const step = Math.max(...rows.slice(1).map((r, k) => r.t - rows[k].t)), kept = rows.filter((r) => (r.t - rows[0].t) % step === 0), gap = kept.findIndex((r, k) => r.t !== rows[0].t + k * step);
+  const run = gap < 0 ? kept : kept.slice(0, gap), issued = Date.parse(json.issuedTime);
+  if (run.length < 2 || !Number.isFinite(issued)) return null;
+  return { issued, from: run[0].t, step, q: run.map((r) => flowNumber(r.q * thousands[json[`${side}Units`]] * FOOT ** 3)) };
+}

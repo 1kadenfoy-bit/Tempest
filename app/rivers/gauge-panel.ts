@@ -3,7 +3,7 @@
 // the gauge measured, as measured.
 import '../stations/stations.css';
 import type { FlowReading } from '../../adapters/eccc-hydrometric/flows';
-import { HOUR, placeOf, placeWord, type RiverGauge } from '../../core/rivers/gauges';
+import { HOUR, isState, placeOf, placeWord, type RiverGauge } from '../../core/rivers/gauges';
 import { placeColour, UNKNOWN } from '../../core/rivers/colours';
 import { distanceKm } from '../../core/stations/stations';
 import { timeBins } from '../../core/time/bins';
@@ -35,13 +35,14 @@ function group(title: string, ...children: HTMLElement[]): HTMLElement {
 export interface GaugeWindow { body: HTMLElement; setReadings(list: readonly FlowReading[], whole: boolean): void; setFailed(): void }
 
 export function gaugeWindow(g: RiverGauge, pin: { lat: number; lon: number } | null, now: Date, onForecast: () => void): GaugeWindow {
+  const us = isState(g.prov);
   const body = el('div', 'panel-groups station-panel'), top = el('div', 'fact-grid');
   if (g.area) top.append(fact('Drains', formatArea(g.area)));
   if (pin) top.append(fact('From the pin', formatDistance(distanceKm(pin, g))));
   const latest = el('div', 'group station-latest'), charts = el('div', 'station-charts'), status = el('p', 'panel-note station-chart-status', `Loading the past ${HOURS} hours…`);
   const past = group(`Past ${HOURS} h, as measured`, status, charts);
-  const note = el('p', 'panel-note station-source', `Gauge ${g.id}. Water Survey of Canada, Environment and Climate Change Canada. Live readings, not yet checked. Levels are metres on the gauge’s own zero. `), link = el('a', 'station-link', 'Source');
-  link.href = `https://wateroffice.ec.gc.ca/report/real_time_e.html?stn=${encodeURIComponent(g.id)}`; link.target = '_blank'; link.rel = 'noopener noreferrer';
+  const note = el('p', 'panel-note station-source', `Gauge ${g.id}. ${us ? 'US Geological Survey' : 'Water Survey of Canada, Environment and Climate Change Canada'}. Live readings, not yet checked. Levels are metres on the gauge’s own zero. `), link = el('a', 'station-link', 'Source');
+  link.href = us ? `https://waterdata.usgs.gov/monitoring-location/USGS-${encodeURIComponent(g.id)}/` : `https://wateroffice.ec.gc.ca/report/real_time_e.html?stn=${encodeURIComponent(g.id)}`; link.target = '_blank'; link.rel = 'noopener noreferrer';
   note.append(link);
   const show = el('button', 'link-button', g.fc ? 'See its forecast on the card' : 'See it on the card');
   show.type = 'button';
@@ -89,5 +90,5 @@ export function gaugeWindow(g: RiverGauge, pin: { lat: number; lon: number } | n
     if (charts.childElementCount) status.remove(); else status.textContent = `No readings in the past ${HOURS} hours.`;
     body.dataset.series = 'ready';
   }
-  return { body, setReadings, setFailed() { status.textContent = 'Could not reach the Water Survey of Canada just now.'; body.dataset.series = 'failed'; } };
+  return { body, setReadings, setFailed() { status.textContent = `Could not reach the ${us ? 'US Geological Survey' : 'Water Survey of Canada'} just now.`; body.dataset.series = 'failed'; } };
 }

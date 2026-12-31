@@ -1,6 +1,7 @@
 // The BC terrain zones and glaciers, read from one tile file (public/zones/terrain.pmtiles,
 // built by tools/build-terrain-tiles.mjs). Each tile request reads just that piece of
 // the file, so the map loads only what is on screen instead of every outline at start.
+import { siteFile } from '../data/site-files';
 import { PMTiles } from 'pmtiles';
 import { maplibregl } from './maplibre';
 import { RangeOrWholeSource } from './range-source';
@@ -12,7 +13,7 @@ let archive: PMTiles | null = null;
 
 /** One piece of the zones and glaciers; empty where there are none. */
 export async function terrainPiece(z: number, x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer> {
-  archive ??= new PMTiles(new RangeOrWholeSource(new URL('zones/terrain.pmtiles', document.baseURI).href));
+  archive ??= new PMTiles(new RangeOrWholeSource(siteFile('zones/terrain.pmtiles')));
   return (await archive.getZxy(z, x, y, signal))?.data ?? new ArrayBuffer(0);
 }
 

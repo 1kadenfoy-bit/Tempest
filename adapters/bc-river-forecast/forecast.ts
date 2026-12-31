@@ -41,10 +41,11 @@ const list = (v: unknown): number[] => arr(v).map((x) => (typeof x === 'number' 
 const listOrNull = (v: unknown): (number | null)[] => arr(v).map((x) => (typeof x === 'number' ? x : null));
 
 export function parseForecast(json: unknown): Map<string, FlowForecast> {
-  const step = Number(obj(json).step), out = new Map<string, FlowForecast>();
-  if (!(step > 0)) throw new Error('unexpected river forecast');
+  const every = Number(obj(json).step), out = new Map<string, FlowForecast>();
+  if (!(every > 0)) throw new Error('unexpected river forecast');
   for (const [id, v] of Object.entries(obj(obj(json).gauges))) {
-    const f = obj(v), q = list(f.q), lo = list(f.lo), hi = list(f.hi);
+    // A gauge can have its own step, and none has to have bounds.
+    const f = obj(v), step = typeof f.step === 'number' ? f.step : every, q = list(f.q), lo = f.lo === undefined ? q : list(f.lo), hi = f.hi === undefined ? q : list(f.hi);
     if (q.length > 1 && lo.length === q.length && hi.length === q.length && Number.isFinite(f.from) && Number.isFinite(f.issued)) out.set(id, { issued: f.issued as number, from: f.from as number, step, q, lo, hi });
   }
   return out;
@@ -67,6 +68,6 @@ export function parseYear(json: unknown): DailyFlow {
 }
 /** One gauge's daily flow over the past year. */
 export const fetchYear = async (id: string, fetchFn: typeof fetch = fetch) => parseYear(await read(`year/${id}`, fetchFn));
-export const fetchForecast = async (fetchFn: typeof fetch = fetch) => parseForecast(await read('forecast', fetchFn));
-/** The past three days of a province's gauges (its two letters). */
+export const fetchForecast = async (fetchFn: typeof fetch = fetch, file = 'forecast') => parseForecast(await read(file, fetchFn));
+/** The past three days of a province's or a state's gauges (its two letters). */
 export const fetchPast = async (prov: string, fetchFn: typeof fetch = fetch) => parsePast(await read(prov === 'BC' ? 'past' : `past-${prov}`, fetchFn));

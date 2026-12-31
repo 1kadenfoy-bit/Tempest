@@ -1,13 +1,13 @@
-// The Rivers layer (Kaden, Dec 26 2026): how high Canada's rivers stand, each
+// The Rivers layer (Kaden, Dec 26 2026): how high Canada's and the United States' rivers stand, each
 // against its own record, and how they change over the next day. At a gauge:
 // its level and flow, measured and forecast, and the rapids with their class
 // at that flow. Elsewhere: an estimate from the gauges nearby. Reads what the
 // app holds (core/rivers/state.ts); never sees a provider.
 import type { Bars, Bin, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting } from '../contract';
 import { changeColour, changeGradient, placeColour, placeGradient, UNKNOWN } from '../../core/rivers/colours';
-import { changeAt, HOUR, levelAtFlow, lineAt, placeOf, placeWord, type GaugeLine, type RiverGauge } from '../../core/rivers/gauges';
+import { changeAt, HOUR, isState, levelAtFlow, lineAt, placeOf, placeWord, type GaugeLine, type RiverGauge } from '../../core/rivers/gauges';
 import { areaContains } from '../../core/sources/area';
-import { BC, CANADA } from '../../core/sources/areas';
+import { BC, CANADA_AND_US } from '../../core/sources/areas';
 import { flowEstimate, type FlowEstimate, type FlowWay } from '../../core/rivers/flow';
 import { changesAt, flowsAt, placesAt, reachValue, type Reach } from '../../core/rivers/network';
 import { runAt, stepAt, type RapidsRun } from '../../core/rivers/runs';
@@ -73,8 +73,8 @@ function province(): string | undefined {
   const { gauges, pin } = riversState(), i = pin?.gauge ?? pin?.reach?.gauges[0]?.index;
   return i === undefined ? undefined : gauges[i]?.prov;
 }
-/** Only BC's rivers have a forecast. */
-const forecastHere = () => (province() ?? 'BC') === 'BC';
+/** Only rivers in BC and the US have a forecast. */
+const forecastHere = () => (province() ?? 'BC') === 'BC' || isState(province());
 
 /** Why the pin has no river, or no number yet. */
 function waiting(): string {
@@ -82,7 +82,7 @@ function waiting(): string {
   if (st.problem && !st.lines.some((l) => Number.isFinite(l.end))) return st.problem;
   if (!st.pin || st.waiting) return '…';
   if (here() || st.pin.reach) return forecastHere() ? 'Past the forecast' : st.cursor > Date.now() ? 'No forecast here' : 'No reading here';
-  return st.pin.failed || !areaContains(CANADA, st.pin.lon, st.pin.lat) || !st.gauges.some((g) => g.pct && distanceKm(g, st.pin!) < FAR_KM) ? 'No river data here' : 'No river here';
+  return st.pin.failed || !areaContains(CANADA_AND_US, st.pin.lon, st.pin.lat) || !st.gauges.some((g) => g.pct && distanceKm(g, st.pin!) < FAR_KM) ? 'No river data here' : 'No river here';
 }
 const NONE: Record<string, { value: string; chip: string }> = { 'No river here': { value: 'No river', chip: 'Tap closer to a river' }, 'No river data here': { value: 'No data', chip: 'No river gauges near here' } };
 
@@ -351,9 +351,9 @@ function details(ctx: DetailContext): Card[] {
     out.push(flowCard(h, ctx), yearCard(h, t), feedCard(h, t), aroundCard(h, ctx));
     if (!h.gauge.pct) out.push({ kind: 'status', icon: 'info', text: 'No long record of flow here', note: 'It takes two years of daily readings to say what is high for a river.' });
   } else if (r) out.push(flowFromCard(r, t), sharesCard(r, t));
-  else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : st.pin.failed ? 'River lines did not load' : 'No river that drains 30 km² or more close to the pin', note: 'Rivers are drawn in Canada only, up to 160 km from a gauge. Outside BC the smaller streams are left out.' });
+  else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : st.pin.failed ? 'River lines did not load' : 'No river that drains 30 km² or more close to the pin', note: 'Rivers are drawn in Canada and the US, up to 160 km from a gauge. Outside BC the smaller streams are left out.' });
   if (st.problem) out.push({ kind: 'status', icon: 'info', text: st.problem });
-  const prov = province() ?? (areaContains(BC, st.pin.lon, st.pin.lat) ? 'BC' : ''), flood = FLOODS[prov];
+  const prov = province() ?? (areaContains(BC, st.pin.lon, st.pin.lat) ? 'BC' : ''), flood = FLOODS[prov] ?? (isState(prov) ? { href: `https://water.noaa.gov/${h?.gauge.lid ? `gauges/${h.gauge.lid.toLowerCase()}` : ''}`, note: 'US National Weather Service, as issued' } : undefined);
   if (flood) out.push({ kind: 'link', text: 'Flood warnings', ...flood });
   return out.filter((c) => c !== null);
 }
@@ -380,10 +380,10 @@ function legend(doc: Document): HTMLElement {
 function footer(): string[] {
   const st = riversState(), h = here(), now = new Date();
   if (!h) return ['Estimated: no gauge stands here. Flow comes from the gauges along the same water where there are any, high or low from the nearest in distance and size.', 'Not a measurement, and no level in metres. Look at the river itself before going on it.'];
-  const read = st.read ?? (Number.isFinite(h.line.read) ? h.line.read * HOUR : null);
+  const us = isState(h.gauge.prov), read = st.read ?? (Number.isFinite(h.line.read) ? h.line.read * HOUR : null);
   return [
-    `Gauge ${h.gauge.id}, Water Survey of Canada${read ? ` · read ${formatMinutesAgo(new Date(read), now)}` : ''}. Live readings, not yet checked.`,
-    h.line.issued ? `Forecast: BC River Forecast Centre (CLEVER), issued ${formatAxisTime(new Date(h.line.issued))}, set to meet the last reading. Big storms can rise much higher.` : 'No forecast for this gauge.',
+    `Gauge ${h.gauge.id}, ${us ? 'US Geological Survey' : 'Water Survey of Canada'}${read ? ` · read ${formatMinutesAgo(new Date(read), now)}` : ''}. Live readings, not yet checked.`,
+    h.line.issued ? `Forecast: ${us ? 'US National Weather Service' : 'BC River Forecast Centre (CLEVER)'}, issued ${formatAxisTime(new Date(h.line.issued))}, set to meet the last reading. Big storms can rise much higher.` : 'No forecast for this gauge.',
     'Depth is the level above where the river would stop flowing at the gauge.',
   ];
 }

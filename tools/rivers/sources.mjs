@@ -7,12 +7,15 @@ import { join, resolve } from 'node:path';
 
 const GEOGLOWS = 'https://geoglows-v2.s3.amazonaws.com';
 export const BOX = [-141.1, 41.6, -52.5, 72];
+export const US_BOX = [-180, 18.5, -66, 71.7];
 
 export async function get(url, as = 'json') {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(90_000) });
       if (res.status === 404) return null;
+      // Asked too much of the server: it is left alone for as long as it says, or five minutes.
+      if (res.status === 429) { attempt--; await new Promise((r) => setTimeout(r, (Number(res.headers.get('retry-after')) || 300) * 1000)); continue; }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return as === 'json' ? await res.json() : as === 'head' ? true : Buffer.from(await res.arrayBuffer());
     } catch (e) {
@@ -50,11 +53,11 @@ export async function parquet(cache) {
   return async (from, columns) => parquetReadObjects({ file: /^https:/.test(from) ? await asyncBufferFromUrl({ url: from }) : await asyncBufferFromFile(from), columns, compressors });
 }
 
-/** GEOGLOWS's pieces of river round Canada: [id, into, land drained km², lat, lon]. */
-export const reachesOf = (cache) => cached(cache, 'reaches.json', async () => {
+/** GEOGLOWS's pieces of river in a box round a country: [id, into, land drained km², lat, lon]. Each country has its own cache folder. */
+export const reachesOf = (cache, box = BOX) => cached(cache, 'reaches.json', async () => {
   const table = await parquet(cache), read = (file, columns) => table(`${GEOGLOWS}/tables/${file}`, columns);
   const places = new Map();
-  for (const r of await read('package-metadata-table.parquet', ['LINKNO', 'lat', 'lon'])) if (r.lon > BOX[0] - 1 && r.lon < BOX[2] + 1 && r.lat > BOX[1] - 1 && r.lat < BOX[3] + 1) places.set(Number(r.LINKNO), r);
+  for (const r of await read('package-metadata-table.parquet', ['LINKNO', 'lat', 'lon'])) if (r.lon > box[0] - 1 && r.lon < box[2] + 1 && r.lat > box[1] - 1 && r.lat < box[3] + 1) places.set(Number(r.LINKNO), r);
   const out = [];
   for (const r of await read('v2-model-table.parquet', ['LINKNO', 'DSLINKNO', 'DSContArea'])) { const p = places.get(Number(r.LINKNO)); if (p) out.push([Number(r.LINKNO), Number(r.DSLINKNO), Math.round(Number(r.DSContArea) / 1e4) / 100, +p.lat.toFixed(4), +p.lon.toFixed(4)]); }
   return out;

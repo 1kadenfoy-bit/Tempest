@@ -1,9 +1,9 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { atHour, bcTime, flowNumber, parseClever, parseDaily } from './forecast.mjs';
+import { atHour, bcTime, flowNumber, parseClever, parseDaily, parseNws, usHour } from './forecast.mjs';
 import { join, joinedAt, landAbove } from './net.mjs';
-import { averages, clip, fitRating, fromAlbers, isLake, joinPieces, landOf, nameOf, outside, record, simplify } from './lib.mjs';
+import { averages, clip, fitRating, fromAlbers, isLake, joinPieces, landOf, monthsOf, nameOf, nameOfUs, outside, record, simplify } from './lib.mjs';
 
 const H = 3_600_000;
 const file = (rows: string[]) => `CLEVER,ISSUED AT: 9:30 AM PST 2026-12-24\nDATE,HOUR,Q,LOWER,UPPER\n${rows.join('\n')}\n`;
@@ -143,5 +143,46 @@ describe('the survey’s lines as one river system', () => {
     expect(joinedAt(net, lines, at, 1)).toEqual({ below: { gauge: 70, km: 1 }, above: [], beside: [71] });
     expect(joinedAt(net, lines, at, 3).below).toEqual({ gauge: 72, km: 0 });
     expect(joinedAt(net, lines, new Map([[0, 70]]), 3).below).toBeNull();
+  });
+});
+
+describe('the gauges of the US', () => {
+  it('are named in full, where the Survey shortens each state its own way', () => {
+    const says = (name: string) => { const n = nameOfUs(name); return `${n.short} | ${n.spot}`; };
+    expect(says('MCELMO CREEK NEAR MCKENNEY, UT')).toBe('McElmo Creek | near McKenney');
+    expect(says('MF SNOQUALMIE R NR TANNER, WA')).toBe('Middle Fork Snoqualmie River | near Tanner');
+    expect(says('SALUDA RIVER BELOW LK MURRAY DAM NR COLUMBIA, SC')).toBe('Saluda River | below Lake Murray Dam near Columbia');
+    expect(says('E BR NEVERSINK R NORTHEAST OF DENNING NY')).toContain('East Branch Neversink River');
+    expect(says('GILA DRAIN NO. 1 NEAR YUMA, AZ')).toBe('Gila Drain No. 1 | near Yuma');
+    expect(says('PECOS RIVER (KAISER CHANNEL) NEAR LAKEWOOD, NM')).toBe('Pecos River (Kaiser Channel) | near Lakewood');
+    expect(says("Seco Ck at Rowe Rh nr D'Hanis, TX")).toContain('near D’Hanis');
+  });
+  it('have their monthly averages in m³/s, from the longest record, and none from two years', () => {
+    expect(monthsOf([[1, 100, 40], [1, 900, 5], [2, 100, 2]], 0.3048 ** 3)!.avg.slice(0, 2)).toEqual([[2.83, 40], null]);
+    expect(monthsOf(undefined)).toBeNull();
+  });
+  it('send feet and cubic feet, which come out as metres; no level is not zero', () => {
+    const at = (id: string, value: string | null) => ({ properties: { monitoring_location_id: `USGS-${id}`, value } });
+    expect(usHour([at('1', '10'), at('2', null), at('3', '')], 'level')).toEqual([['1', 3.05]]);
+    expect(usHour([at('1', '1000'), at('2', '-999999')], 'flow')).toEqual([['1', 28.3]]);
+  });
+  it('have the Weather Service’s forecast in even steps, whichever column holds the flow', () => {
+    const row = (h: number, stage: number, kcfs: number) => ({ validTime: new Date(1000 * H + h * H).toISOString(), primary: stage, secondary: kcfs });
+    const f = parseNws({ issuedTime: new Date(999 * H).toISOString(), primaryUnits: 'ft', secondaryUnits: 'kcfs', data: [row(0, 3, 1), row(6, 4, 2), row(12, 5, 3)] })!;
+    expect(f).toEqual({ issued: 999 * H, from: 1000, step: 6, q: [28.3, 56.6, 85] });
+    expect(parseNws({ issuedTime: '', primaryUnits: 'ft', secondaryUnits: '', data: [row(0, 3, 1), row(6, 3, 1)] })).toBeNull();
+  });
+});
+
+describe('the US river files', () => {
+  const read = (file: string) => JSON.parse(readFileSync(`public/rivers/${file}`, 'utf8')) as { after?: number; gauges: { id: string; name: string; prov: string; pct?: number[]; basin?: number[][] }[] };
+  it('follow Canada’s gauges, whose numbers the US lines count on from', () => {
+    expect(read('gauges-us.json').after).toBe(read('gauges.json').gauges.length);
+  });
+  it('name every gauge once, with its record in order', () => {
+    const { gauges } = read('gauges-us.json');
+    expect(new Set(gauges.map((g) => g.id)).size).toBe(gauges.length);
+    expect(gauges.filter((g) => !g.name || !/^[A-Z]{2}$/.test(g.prov))).toEqual([]);
+    expect(gauges.filter((g) => g.pct?.some((v, i, all) => i > 0 && v < all[i - 1]!))).toEqual([]);
   });
 });
