@@ -18,6 +18,7 @@ the old wording moves to "Changed".
 10. (Dec 24) **The streaks look like wind, not squiggles:** thin, smooth lines that fade at the tail and lie along the ground. Their pace is **in proportion to the wind** (40 km/h always moves twice as fast as 20) and slower than it was: 1.6 px a second for each km/h. The wind's true speed would look frozen across a mountain.
 11. (Dec 24) **Streaks are short, and none lie over each other:** about 40 px in a 25 km/h wind, never past 55. Kaden: "I think the streaks are to long. There are a lot that are overlapping. Maybe a couple less and some that don't overlap".
 12. (Dec 24) **A streak travels off the edge of the screen**, tail and all. Kaden: "The wind just hits the end of the screen and disappears. It should travel off".
+13. (Dec 31, our choice for "improve battery use", not yet judged by Kaden) **The wind draws 30 pictures a second, as the waves do, and both stand still** while the card is pulled up or a window is open.
 7. (Nov 27, changed Dec 24) **The wind's look is fixed** (rules 3 and 8 to 12). The temporary Tune button that adjusted it is gone.
 
 ## Clouds

@@ -50,9 +50,13 @@ const RAISED_UNTIL = 7.5;
  * From this zoom buildings are raised (Kaden, Dec 22 2026: he never saw them, they began at zoom 14). The base map holds
  * the largest from zoom 11 and more with each zoom, most of them by 14.
  */
-const BUILDINGS_MINZOOM = 11.5;
-/** Their true height from zoom 15; further out they are drawn taller, up to four times, so a tower is not a speck. */
-const HEIGHT_SCALE: readonly [zoom: number, times: number][] = [[11.5, 4], [13, 2.5], [15, 1]];
+const BUILDINGS_MINZOOM = 11;
+/**
+ * Their true height from zoom 15; further out they are drawn taller, up to four times, so a tower is not a speck. They
+ * rise out of the ground as the map comes closer, and never stand there all at once (Kaden, Dec 27 2026: "I'd like to
+ * minimize popin").
+ */
+const HEIGHT_SCALE: readonly [zoom: number, times: number][] = [[BUILDINGS_MINZOOM, 0], [11.7, 3.8], [13, 2.5], [15, 1]];
 const raised = (metres: unknown) => ['interpolate', ['linear'], ['zoom'], ...HEIGHT_SCALE.flatMap(([z, k]) => [z, ['*', k, metres]])] as never;
 /** Footprints the source gives no height: about two storeys. */
 const DEFAULT_HEIGHT_M = 6;

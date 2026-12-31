@@ -39,13 +39,20 @@ export function skyFor(altitude: number | null, theme: Theme): { 'sky-color': st
 
 let last = '';
 
+/** The haze as the ground is drawn with it: its colours (nearer, and at the horizon), and how far to the end of the ground each begins, 0 to 1. */
+export interface Haze { near: string; far: string; from: number; farFrom: number }
+let haze: Haze = { near: PLAIN.light.fog, far: PLAIN.light.horizon, from: 1, farFrom: 1 };
+/** For what stands on the ground and is not drawn by MapLibre. */
+export const hazeNow = (): Haze => haze;
+
 /** Sets the map's sky for the sun's height (null for none) and the app's look. Cheap to call again: nothing changes unless the colours do. */
 export function applySky(map: MapLibreMap, altitude: number | null, theme: Theme): void {
   // The haze setting (0 to 1) thickens the fog on the ground and at the horizon.
-  const haze = tuning.get().haze;
-  const sky = { ...skyFor(altitude, theme), 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.2 + 0.8 * haze, 'fog-ground-blend': 0.8 * haze };
+  const thick = tuning.get().haze;
+  const sky = { ...skyFor(altitude, theme), 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.2 + 0.8 * thick, 'fog-ground-blend': 0.8 * thick };
   const key = JSON.stringify(sky);
   if (key === last) return;
   last = key;
+  haze = { near: sky['fog-color'], far: sky['horizon-color'], from: sky['fog-ground-blend'], farFrom: sky['horizon-fog-blend'] };
   map.setSky(sky);
 }

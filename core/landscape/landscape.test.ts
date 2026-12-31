@@ -114,6 +114,13 @@ describe('what stands on the ground', () => {
     expect(small(1200).windswept).toBeUndefined();
   });
 
+  it('is told by a small part of its trees far off, which knows how many it stands for', () => {
+    const total = (a: PlantsAsk) => plantsIn(a).squares.reduce((n, q) => n + q.total!, 0);
+    const all = ask(COAST, COVER.needle), part = { ...all, part: 0.03 };
+    expect(plantsIn(part).count).toBeLessThan(plantsIn(all).count * 0.05);
+    expect(Math.abs(total(part) / total(all) - 1)).toBeLessThan(0.15);
+  });
+
   it('stands neither in water, ice nor towns, nor where the map has a road', () => {
     for (const c of [0, COVER.water, COVER.ice, COVER.town]) expect(plantsIn(ask(COAST, c)).count).toBe(0);
     const blocked = new Uint8Array(100 * 100);

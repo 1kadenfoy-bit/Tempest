@@ -72,9 +72,9 @@ async function heightsOver(z: number, x: number, y: number): Promise<Float32Arra
 }
 
 /** What stands on a piece of the map; `clear`: keep its roads, houses and water free. */
-export async function plantsOver(z: number, x: number, y: number, o: { small: boolean; season: Season; most: number; clear: boolean }): Promise<TreeTile> {
+export async function plantsOver(z: number, x: number, y: number, o: { small: boolean; season: Season; most: number; part: number; clear: boolean }): Promise<TreeTile> {
   const n = 2 ** z, map = o.clear ? await S.basemap.tile(z, x, y).catch(() => null) : null;
-  const a = await ask({ what: 'plants', z, x, y, small: o.small, season: o.season, most: o.most, local: localAt(latOf((y + 0.5) / n), lonOf((x + 0.5) / n)), map });
+  const a = await ask({ what: 'plants', z, x, y, small: o.small, season: o.season, most: o.most, part: o.part, local: localAt(latOf((y + 0.5) / n), lonOf((x + 0.5) / n)), map });
   return a.plants!;
 }
 

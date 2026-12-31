@@ -161,6 +161,8 @@ export interface PlantsAsk {
   season: Season;
   /** The most plants to a square: distant tiles are told whole by a part of their trees. */
   most: number;
+  /** The part of all its places that is looked at at all (0 to 1): the furthest tiles never show more. */
+  part?: number;
   /** Classes on a square grid over the tile, `coverSide` to a side, rows from the north. */
   cover: Uint8Array; coverSide: number;
   /** Ground heights (m) on another. */
@@ -190,7 +192,7 @@ interface Choice { some: readonly Some[]; sum: number }
 
 /** Plants for one tile: a dice throw for each place that could hold one, in an order that makes any first part of them a fair sample. */
 export function plantsIn(a: PlantsAsk): TreeTile {
-  const most = a.small ? MOST_SMALL_HA : MOST_TREES_HA, side = a.metres / SQUARES, spots = Math.round((most * side * side) / 10_000);
+  const most = a.small ? MOST_SMALL_HA : MOST_TREES_HA, side = a.metres / SQUARES, spots = Math.round((most * side * side) / 10_000), tries = Math.ceil(spots * (a.part ?? 1));
   const choices = new Map<number, Choice>();
   const choose = (region: number, cover: number, band: number, crop: number): Choice => {
     const key = ((region * 32 + cover) * 4 + band) * 4 + crop;
@@ -208,7 +210,7 @@ export function plantsIn(a: PlantsAsk): TreeTile {
     const column = q % SQUARES, row = Math.floor(q / SQUARES), r = rng(Math.floor(hash(a.x, a.y, q + (a.small ? 100 : 0)) * 4294967296));
     const lists = new Map<number, number[]>();
     let tried = 0, stood = 0;
-    for (; tried < spots && stood < a.most; tried++) {
+    for (; tried < tries && stood < a.most; tried++) {
       // Every spot takes the same number of throws, whatever comes of it.
       const px = r(), py = r(), where = r(), which = r(), tall = r(), rx = r() - 0.5, ry = r() - 0.5;
       const u = (column + px) / SQUARES, v = (row + py) / SQUARES;

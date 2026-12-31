@@ -52,6 +52,22 @@ globe.
 - Gusts lie along the view's average wind and ride the distance the streaks
   have gone (`windClock`), so neither a turn in the wind nor a zoom shuffles them.
 
+## Battery (Dec 31, 2026)
+
+Every picture of an effect redraws the whole 3D map; a layer with nothing
+moving draws nothing while left alone.
+
+- `render/effects/frame-timer.ts` asks for the next picture, and holds every
+  animation still at once (`restMotion`). A new effect asks through it, never
+  with `triggerRepaint` straight from its drawing: on a 120 Hz screen that is
+  120 full maps a second.
+- `app/effects/calm.ts` holds the choices: the wind's 30 pictures a second,
+  and standing still under the pulled-up card or a window. Both can be put
+  back there.
+- With a timer the map comes to rest after every picture, so MapLibre's
+  `idle` fires each time: work hung on `idle` must check it has something new
+  to do.
+
 ## The effects lab
 
 The biggest risk is speed and battery on a phone. The test machine draws with
