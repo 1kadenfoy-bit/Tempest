@@ -286,6 +286,32 @@ test('a hike over several trails: found by its place, with its trails named, and
   await expect(card.locator('.route-meta')).toHaveText(/^Hike, out and back(, (easy|moderate|hard|very hard))?$/);
 });
 
+// Dec 30 2026: "Loop" now and then stayed "one way" on GitHub. The hikes are read in squares of one degree, and the way back
+// from The Black Tusk runs over hikes from the squares north of 50°: tapped before those had come, the page said there was none.
+test.describe('with the hikes slow to come', () => {
+  // The app's service worker would fetch them out of the test's reach.
+  test.use({ serviceWorkers: 'block' });
+  test('Loop waits for the hikes its way back runs over', async ({ page }) => {
+    test.setTimeout(150_000);
+    let hold = true, held = 0;
+    const waiting: (() => void)[] = [];
+    await page.route(/\/hikes\/-12[34]_50\.json/, async (r) => { if (hold) { held++; await new Promise<void>((go) => { waiting.push(go); }); } await r.fallback(); });
+    await page.goto('/?insets=47,34');
+    await page.waitForFunction(() => document.body.dataset.pin === 'ready', null, { timeout: 90_000 });
+    await openFind(page);
+    await findHike(page, 'black tusk');
+    const meta = page.locator('#layer-card .route-meta'), more = page.locator('#layer-card-more');
+    await expect(meta).toHaveText(/^Hike, out and back/, { timeout: 90_000 });
+    await more.getByRole('radio', { name: 'Loop' }).click();
+    await expect(more).toContainText('Looking for another way back to the start');
+    expect(held).toBeGreaterThan(0);
+    hold = false;
+    for (const go of waiting) go();
+    await expect(meta).toHaveText('Hike, loop', { timeout: 30_000 });
+    await expect(more).not.toContainText('way back to the start');
+  });
+});
+
 // The pencil (concept D): tap points on the map; with Follow trails on, the
 // line between two taps runs along the trails; Done gives the route card.
 test('the pencil: draw a route along the trails, undo, and finish it', async ({ page }) => {

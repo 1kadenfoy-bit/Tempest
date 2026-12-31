@@ -680,7 +680,7 @@ export function setupRoutes(opts: {
     dot: (h, done) => { dot = h; followDot(done); },
     light: () => { opts.uv.read(); return route ? lightOf(route) : Promise.resolve(null); },
     seeOnMap: () => { onMap = true; opts.toWeather(); if (route) lookAtRoute(route); },
-    shape: (to) => reshape(to),
+    shape: (to) => void reshape(to),
     reverse: () => reverse(),
     point: (kind) => {
       opts.setPoints({ [kind]: !shownPoints().has(kind) });
@@ -1062,6 +1062,7 @@ export function setupRoutes(opts: {
   function reverse() {
     if (!route) return;
     const r = route;
+    shapeNote = '';
     // The line itself, not the points its heights were read at: those are 10 m apart and cut the tips off switchbacks.
     const walked: LngLat[] = [...wayOf(r)].reverse();
     const b: Base = { ...r.base, line: walked, fromStart: true, asDrawn: false };
@@ -1073,18 +1074,25 @@ export function setupRoutes(opts: {
   const shapesFor = (b: Base): Shape[] => (shapeOf(b.line) === 'loop' ? [] : ['out-and-back', 'one-way', 'loop']);
 
   /** The route made into another shape. A loop comes back along other trails; where none leads back, the shape stays and the card says why. */
-  function reshape(to: Shape) {
+  async function reshape(to: Shape) {
     if (!route || to === route.shape) return;
-    const b = route.base;
+    const r = route, b = r.base;
     shapeNote = '';
     if (to !== 'loop') { void show(b.name, b.line, b.places, b.asDrawn, ++seq, b.via, b.fromStart, to, b); return; }
-    const [w, s, e, n] = boxOf(b.line);
+    const [w, s, e, n] = boxOf(b.line), mine = ++seq;
+    // The way back can run over hikes from a square not read yet (The Black Tusk's needs those north of 50°): without them
+    // the page would say there is none.
+    shapeNote = 'Looking for another way back to the start.';
+    redrawUnheld();
+    await files.ready(roundThem([w, s], [e, n]));
+    if (mine !== seq || route !== r) return;
+    shapeNote = '';
     const lines = followable([w, s], [e, n]);
     const back = wayBack([...lines.map, ...lines.listed], b.line);
     // A loop needs a real stretch of new trail on the way back; a lollipop (back down the same lower trail) is one.
     if (!back || back.newM < Math.max(500, 0.2 * lineLength(b.line))) {
       shapeNote = 'No other trail the map has here leads back to the start, so this route can’t be a loop.';
-      redraw();
+      if (mode === 'route') redrawUnheld();
       return;
     }
     void show(b.name, [...b.line, ...back.way.slice(1)], b.places, b.asDrawn, ++seq, b.via, b.fromStart, 'loop', b);
@@ -1124,14 +1132,18 @@ export function setupRoutes(opts: {
     await show(t.name, t.line, b.places, false, mine, b.via, b.fromStart, t.shape);
   }
 
+  /** The ground round two points where a way between them is looked for: a way rarely strays far beyond them, and fewer lines keep the search quick. */
+  function roundThem(a: LngLat, b: LngLat): [number, number, number, number] {
+    const pad = Math.max(0.015, Math.abs(a[0] - b[0]) * 0.6, Math.abs(a[1] - b[1]) * 0.6);
+    return [Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[0], b[0]) + pad, Math.max(a[1], b[1]) + pad];
+  }
+
   /** Lines a drawn route can follow near two points: the paths and roads the map has loaded, and the listed trails (whole, so a way can leave the screen). */
   function followable(a: LngLat, b: LngLat): { map: LngLat[][]; listed: LngLat[][] } {
     const WALKABLE = ['path', 'minor_road', 'major_road', 'other'];
     const lines = map.querySourceFeatures('protomaps', { sourceLayer: 'roads', filter: ['in', ['get', 'kind'], ['literal', WALKABLE]] })
       .flatMap((f) => (f.geometry.type === 'LineString' ? [f.geometry.coordinates as LngLat[]] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates as LngLat[][] : []));
-    // Only lines near the two points: a way rarely strays far beyond them, and fewer lines keep the search quick.
-    const pad = Math.max(0.015, Math.abs(a[0] - b[0]) * 0.6, Math.abs(a[1] - b[1]) * 0.6);
-    const w = Math.min(a[0], b[0]) - pad, e = Math.max(a[0], b[0]) + pad, so = Math.min(a[1], b[1]) - pad, n = Math.max(a[1], b[1]) + pad;
+    const [w, so, e, n] = roundThem(a, b);
     const near = (l: readonly LngLat[]) => l.some(([x, y]) => x > w && x < e && y > so && y < n);
     const listed: LngLat[][] = [];
     for (const t of files.hikes().sort((p, q) => p.m - q.m)) if (listed.length < 60 && t.bbox[0] < e && t.bbox[2] > w && t.bbox[1] < n && t.bbox[3] > so) listed.push(t.line);

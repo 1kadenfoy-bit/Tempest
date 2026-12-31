@@ -403,6 +403,8 @@ test('installable: manifest, icons and service worker', async ({ page }) => {
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest).toMatchObject({ name: 'Tempest', display: 'standalone' });
   for (const icon of manifest.icons) expect((await page.request.get(`/${icon.src}`)).ok()).toBe(true);
+  // Android cuts the icon to its own shape: one is drawn for that.
+  expect(manifest.icons.filter((i: { purpose: string }) => i.purpose === 'maskable')).toHaveLength(1);
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(scope).toMatch(/\/$/);
   const cdp = await page.context().newCDPSession(page);

@@ -46,7 +46,7 @@ const placeOf = (x, y) => ({ lon: +((x / SIDE) * 360 - 180).toFixed(5), lat: +((
 const FILE = join(CACHE, 'canada-lines.ndjson');
 if (!existsSync(FILE)) {
   const wanted = new Set();
-  for (const g of JSON.parse(readFileSync(join(CACHE, 'stations.json'), 'utf8'))) {
+  for (const g of gauges) {
     if (g.prov === 'BC') continue;
     const x = ((g.lon + 180) / 360) * N, y = ((1 - Math.asinh(Math.tan((g.lat * Math.PI) / 180)) / Math.PI) / 2) * N, r = FAR_KM / ((40_075 * Math.cos((g.lat * Math.PI) / 180)) / N);
     for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(y - r); j <= y + r; j++) if (Math.hypot(i + 0.5 - x, j + 0.5 - y) < r) wanted.add(`${i},${j}`);

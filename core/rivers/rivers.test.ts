@@ -1,4 +1,5 @@
 // Area: weather
+import { flowEstimate, type Joined } from './flow';
 import { describe, expect, it } from 'vitest';
 import { changeColour, inkOn, placeColour } from './colours';
 import { changeAt, HOUR, joinLine, levelAtFlow, levelFromFlow, lineAt, placeOf, placeWord, type FlowForecast, type RiverGauge } from './gauges';
@@ -102,4 +103,37 @@ describe('colours', () => {
     expect(changeColour(-40)).not.toBe(changeColour(100));
     expect([inkOn('place', 2), inkOn('place', 8)]).toEqual(['dark', 'light']);
   });
+});
+
+describe('the flow where no gauge stands (Kaden, Dec 27 2026: "if one of the forks also has a gauge you should be able to deduce the other one")', () => {
+  // 0 is below the fork, 1 on one branch, 2 above on the other, 3 a river nearby.
+  const usual = [100, 60, 30, 50].map((mean) => ({ mean })), near = [{ index: 3, share: 1000 }];
+  const at = (mean: number, joined: Partial<Joined>, flows: number[]) => flowEstimate({ mean, below: null, above: [], beside: [], ...joined }, near, usual, flows);
+  const below = { index: 0, km: 5 };
+  it('a branch without a gauge carries what the gauge below has over the other branch', () => {
+    const e = at(39, { below, beside: [1] }, [200, 50, NaN, NaN])!;
+    expect(e.way).toBe('fork');
+    expect(e.flow).toBeGreaterThan(125);
+    expect(e.flow).toBeLessThan(155);
+  });
+  it('between two gauges it lies between them', () => {
+    const e = at(80, { below, above: [{ index: 1, km: 8 }] }, [220, 100, NaN, NaN])!;
+    expect(e.way).toBe('between');
+    expect(e.flow).toBeGreaterThan(140);
+    expect(e.flow).toBeLessThan(180);
+  });
+  it('right at a gauge it is the gauge’s own flow', () => expect(at(100, { below: { index: 0, km: 0 } }, [220, NaN, NaN, NaN])!.flow).toBeCloseTo(220, 0));
+  it('gets less sure the more the river differs from the one at the gauge', () => {
+    const wide = (mean: number) => { const e = at(mean, { below }, [200, NaN, NaN, NaN])!; return e.hi / e.lo; };
+    expect(wide(50)).toBeGreaterThan(wide(90));
+    expect(wide(10)).toBeGreaterThan(wide(50));
+  });
+  it('is least sure from rivers nearby alone, and nothing without any reading', () => {
+    const e = at(100, {}, [NaN, NaN, NaN, 25])!;
+    expect(e).toMatchObject({ way: 'nearby' });
+    expect(e.flow).toBeCloseTo(50, 5);
+    expect(e.hi / e.flow).toBeGreaterThan(2.5);
+    expect(at(100, { below }, [NaN, NaN, NaN, NaN])).toBeNull();
+  });
+  it('a gauge below that reads less than the branches above does not give a flow below zero', () => expect(at(39, { below, beside: [1] }, [40, 70, NaN, NaN])!.flow).toBeGreaterThan(0));
 });

@@ -15,6 +15,8 @@ export interface RiverGauge {
   lon: number;
   /** The land that drains to it (km²). */
   area?: number;
+  /** The flow its land would usually yield (m³/s), by the same reckoning as the rivers' lines, for those on the BC survey. */
+  mean?: number;
   /** The River Forecast Centre forecasts it. */
   fc?: number;
   /** Flows (m³/s) that 0, 2, 10, 25, 50, 75, 90, 97, 99, 99.8 and 100% of its days stayed under. */
