@@ -31,7 +31,14 @@ const MOST_SECONDS = 45 * 60;
 /** The kept copy is written at most this often while in use. */
 const KEEP_MS = 10_000;
 
-type LongFrame = PerformanceEntry & { scripts?: { duration: number; sourceURL?: string; sourceFunctionName?: string; sourceCharPosition?: number; invokerType?: string }[] };
+/** What more the browser says of a script: time spent laying the page out or paused, and the kind of answer it ran for (never an address). */
+const ran = (s: { invokerType?: string; invoker?: string; forcedStyleAndLayoutDuration?: number; pauseDuration?: number }) => {
+  const layoutMs = Math.round(s.forcedStyleAndLayoutDuration ?? 0), pausedMs = Math.round(s.pauseDuration ?? 0);
+  // Only a promise's own name ("Response.json.then"): other kinds can hold an address.
+  const after = s.invokerType === 'resolve-promise' && /^[\w.]+$/.test(s.invoker ?? '') ? s.invoker : undefined;
+  return { ...(layoutMs ? { layoutMs } : {}), ...(pausedMs ? { pausedMs } : {}), ...(after ? { after } : {}) };
+};
+type LongFrame = PerformanceEntry & { scripts?: { duration: number; sourceURL?: string; sourceFunctionName?: string; sourceCharPosition?: number; invokerType?: string; invoker?: string; forcedStyleAndLayoutDuration?: number; pauseDuration?: number }[] };
 type Battery = { level: number; charging: boolean };
 
 /** What a control is, without any words from it: a list's rows can carry place names. */
@@ -71,7 +78,7 @@ class Recorder {
   private pill = document.createElement('button');
   private stopEvents = new AbortController();
   private observers: PerformanceObserver[] = [];
-  private longFrames: { from: number; to: number; scripts: { at: string; ms: number }[] }[] = [];
+  private longFrames: { from: number; to: number; scripts: NonNullable<Freeze['scripts']> }[] = [];
   private raf = 0;
   private last = 0;
   private keptAt = 0;
@@ -154,7 +161,7 @@ class Recorder {
     };
     see('resource', (e) => this.download(e as PerformanceResourceTiming));
     see('long-animation-frame', (e) => {
-      const scripts = ((e as LongFrame).scripts ?? []).map((s) => ({ at: `${(s.sourceURL ?? '').split(/[?#]/)[0]!.split('/').pop() || s.invokerType || '?'} ${s.sourceFunctionName ?? ''}:${s.sourceCharPosition ?? ''}`, ms: Math.round(s.duration) }));
+      const scripts = ((e as LongFrame).scripts ?? []).map((s) => ({ at: `${(s.sourceURL ?? '').split(/[?#]/)[0]!.split('/').pop() || s.invokerType || '?'} ${s.sourceFunctionName ?? ''}:${s.sourceCharPosition ?? ''}`, ms: Math.round(s.duration), ...ran(s) }));
       this.longFrames.push({ from: e.startTime, to: e.startTime + e.duration, scripts: scripts.sort((a, b) => b.ms - a.ms).slice(0, 4) });
       if (this.longFrames.length > 200) this.longFrames.shift();
     });

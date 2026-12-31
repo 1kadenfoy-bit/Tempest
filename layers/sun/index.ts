@@ -418,6 +418,7 @@ export const sun: LayerSlots = {
   methodSources: sources,
   id,
   ownData: true,
+  ownWater: true,
   title,
   swatches: [uvGradient()],
   pinNeeds: [],

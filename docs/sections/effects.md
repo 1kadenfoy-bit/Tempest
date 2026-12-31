@@ -64,6 +64,9 @@ moving draws nothing while left alone.
 - `app/effects/calm.ts` holds the choices: the wind's 30 pictures a second,
   and standing still under the pulled-up card or a window. Both can be put
   back there.
+- The waves every layer has on its water move by a clock of their own
+  (`RestingClock`): it runs while the map moves, when the map is redrawn
+  anyway, and stops 3.5 seconds later. A look that is always on should use it.
 - With a timer the map comes to rest after every picture, so MapLibre's
   `idle` fires each time: work hung on `idle` must check it has something new
   to do.

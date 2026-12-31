@@ -10,7 +10,7 @@ import { crestLength, crestRun, type Crest } from '../../core/waves/crests';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, scaleZ, setGlobeUniforms } from '../globe';
 import { linkProgram, type Uniforms } from '../webgl';
-import { FrameTimer, SLOW_MS, motionRests, motionSeconds } from './frame-timer';
+import { FrameTimer, SLOW_MS, motionRests, motionSeconds, type RestingClock } from './frame-timer';
 
 /** Points along a crest. */
 const POINTS = 11;
@@ -77,11 +77,15 @@ export class WaveCrestsLayer implements CustomLayerInterface {
   private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
   /** Waves are slow, and the map is redrawn with them. */
   private readonly timer = new FrameTimer(this.again);
+  private clock: RestingClock | null = null;
   /** Frames drawn moving so far; stands still while hidden (for tests). */
   frames = 0;
 
   /** `still`: the crests stand where they are (a phone set to less motion). */
   constructor(private readonly still = false) {}
+
+  /** The clock they move by when they come to rest with the map; null: they go on by themselves. */
+  setClock(c: RestingClock | null): void { if (c === this.clock) return; this.clock = c; this.map?.triggerRepaint(); }
 
   /** The crests over the view; `up` gives the height of the water under each (m). */
   set(crests: readonly Crest[], up: (c: Crest) => number): void {
@@ -93,7 +97,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     this.map?.triggerRepaint();
   }
   get size(): number { return this.count; }
-  setVisible(on: boolean): void { if (on === this.visible) return; this.visible = on; this.map?.triggerRepaint(); }
+  setVisible(on: boolean): void { if (on === this.visible) return; this.visible = on; if (on) this.clock?.wake(); this.map?.triggerRepaint(); }
   /** How strongly they show, 0 to 1: they give way to the sea drawn in 3D close in. */
   setShow(k: number): void { this.show = k; }
 
@@ -140,7 +144,8 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     g.uniform2f(loc.u_origin!, this.origin[0] + Math.round(mercX(lng) - this.origin[0]), this.origin[1]);
     g.uniform1f(loc.u_px!, px);
     g.uniform1f(loc.u_up!, 1.5 * px * metresPerUnitAt(Math.abs(mercY(lat) - this.origin[1]) < 0.1 ? lat : 0));
-    g.uniform1f(loc.u_time!, this.still ? 0 : motionSeconds() % 3600);
+    const rests = this.clock?.tick();
+    g.uniform1f(loc.u_time!, this.still ? 0 : (rests ? rests.seconds : motionSeconds()) % 3600);
     g.uniform1f(loc.u_show!, this.show);
     g.bindVertexArray(this.vao);
     if (this.stale) { g.bindBuffer(g.ARRAY_BUFFER, this.buffers[1]!); g.bufferData(g.ARRAY_BUFFER, this.data, g.DYNAMIC_DRAW); this.stale = false; }
@@ -153,7 +158,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, POINTS * 2, this.count);
     g.depthMask(true);
     g.bindVertexArray(null);
-    if (this.still || document.hidden) return;
+    if (this.still || document.hidden || rests?.moves === false) return;
     if (!motionRests()) this.frames++;
     this.timer.next(SLOW_MS);
   }

@@ -10,7 +10,7 @@ import { PARTS, type DrawnSea } from '../../core/waves/drawn';
 import type { ShoreField } from '../../core/waves/shore';
 import { isGlobe, metresPerUnitAt } from '../globe';
 import { linkProgram, type Uniforms } from '../webgl';
-import { FrameTimer, SLOW_MS, motionRests, motionSeconds } from './frame-timer';
+import { FrameTimer, SLOW_MS, motionRests, motionSeconds, type RestingClock } from './frame-timer';
 
 /** Points along a side of the sheet: closest together in the middle. */
 const SIDE = 260;
@@ -86,7 +86,7 @@ in vec4 v_bend, v_turn;
 out vec4 outColor;
 uniform vec4 u_w[${PARTS}];
 uniform float u_start[${PARTS}];
-uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough, u_soft;
+uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough, u_soft, u_glass;
 uniform vec3 u_shore_at, u_colour, u_light, u_eye;
 uniform vec4 u_night;
 uniform vec2 u_bend_of;
@@ -147,7 +147,17 @@ void main() {
   float left = smoothstep(0.1, 0.6, u_bend_of.x > 7.5 ? v_bend.z : max(v_bend.z, v_bend.w));
   float surf = left * (1.0 - smoothstep(0.3, 0.9, shore)) * smoothstep(0.6, 0.78, up * 0.72 + grain * 0.4), wash = mix(0.35, 1.0, left) * (1.0 - smoothstep(0.02, 0.45, edge)) * smoothstep(0.32, 0.6, grain + 0.2 * up);
   float foam = clamp(max(caps, trail) + surf * 0.95 + wash * 0.85, 0.0, 1.0) * (1.0 - smoothstep(4.0, 20.0, px / u_stretch) * 0.5);
-  c = mix(c, vec3(0.94, 0.97, 1.0) * clamp(0.55 + 0.5 * lit, 0.5, 1.0), foam);
+  vec3 white = vec3(0.94, 0.97, 1.0) * clamp(0.55 + 0.5 * lit, 0.5, 1.0);
+  if (u_glass > 0.5) {
+    // Only the light and shade of the waves, over whatever colours the water has there already.
+    const vec3 EYE = vec3(0.299, 0.587, 0.114);
+    float flat_ = dot(u_colour, EYE), here = dot(c, EYE), dim = 1.0 - 0.75 * u_night.a;
+    float shade = clamp(1.0 - here / flat_, 0.0, 0.6), light = clamp((here - flat_) / (1.0 - flat_), 0.0, 0.8) * dim, spray = foam * 0.8 * dim;
+    vec4 glass = vec4(vec3(0.02, 0.07, 0.15) * shade, shade) + vec4(vec3(0.9, 0.96, 1.0) * light, light);
+    outColor = mix(glass, vec4(white, 1.0), spray) * a;
+    return;
+  }
+  c = mix(c, white, foam);
   // Far off it goes into the haze, and at night into the dark.
   c = mix(c, vec3(0.8, 0.87, 0.93), smoothstep(0.35, 1.0, length(v_p) / u_reach) * 0.35);
   c = mix(c, u_night.rgb, u_night.a);
@@ -163,6 +173,8 @@ export interface SeaLook {
   colour: readonly [number, number, number];
   /** How far light and shade give way to the colour, 0 to 1. */
   soft?: number | undefined;
+  /** Draw the waves' light and shade alone, over the colours the water already has. */
+  glass?: boolean | undefined;
   /** Wind (km/h), for the white caps. */
   wind: number;
   /** The light's direction: east, north, up. */
@@ -178,7 +190,7 @@ export function eyeOf(m: ArrayLike<number>): [number, number, number] {
   return [0, 1, 2].map((c) => det(r.map((x) => x.slice(0, 3).map((v, j) => (j === c ? x[3]! : v)))) / all) as [number, number, number];
 }
 
-const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_soft', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
+const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_soft', 'u_glass', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
 
 export class SeaLayer implements CustomLayerInterface {
   readonly id = 'wave-sea';
@@ -204,13 +216,17 @@ export class SeaLayer implements CustomLayerInterface {
   private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
   /** Waves are slow, and the map is redrawn with them. */
   private readonly timer = new FrameTimer(this.again);
+  private clock: RestingClock | null = null;
   /** Frames drawn so far (for tests). */
   frames = 0;
 
   /** `still`: the sea stands (a phone set to less motion). */
   constructor(private readonly still = false) {}
 
-  setShore(s: SeaShore | null): void { this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
+  /** The clock they move by when they come to rest with the map; null: they go on by themselves. */
+  setClock(c: RestingClock | null): void { if (c === this.clock) return; this.clock = c; this.map?.triggerRepaint(); }
+
+  setShore(s: SeaShore | null): void { if (s) this.clock?.wake(); this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
   /** How the shore turns and calms the waves; null: open sea. */
   setBend(b: SeaBend | null): void { this.bend = b; this.bendStale = true; this.map?.triggerRepaint(); }
   setSea(sea: DrawnSea | null, look: SeaLook): void { this.sea = sea; this.look = look; this.map?.triggerRepaint(); }
@@ -274,7 +290,8 @@ export class SeaLayer implements CustomLayerInterface {
     g.uniformMatrix4fv(l.u_matrix!, false, new Float32Array(own));
     g.uniform4fv(l.u_w!, sea.waves);
     g.uniform1fv(l.u_start!, starts);
-    g.uniform1f(l.u_time!, this.still ? 0 : motionSeconds() % 3600);
+    const rests = this.clock?.tick();
+    g.uniform1f(l.u_time!, this.still ? 0 : (rests ? rests.seconds : motionSeconds()) % 3600);
     g.uniform1f(l.u_larger!, sea.larger);
     g.uniform1f(l.u_stretch!, sea.stretch);
     g.uniform1f(l.u_reach!, reach);
@@ -282,6 +299,7 @@ export class SeaLayer implements CustomLayerInterface {
     g.uniform1f(l.u_wind!, Math.min(1, Math.max(0, (look.wind - 15) / 45)));
     g.uniform1f(l.u_rough!, sea.rough);
     g.uniform1f(l.u_soft!, look.soft ?? 0);
+    g.uniform1f(l.u_glass!, look.glass ? 1 : 0);
     g.uniform1f(l.u_show!, this.show);
     g.uniform3f(l.u_colour!, ...look.colour);
     g.uniform3f(l.u_light!, look.light[0], -look.light[1], look.light[2]);
@@ -329,7 +347,7 @@ export class SeaLayer implements CustomLayerInterface {
     g.drawElements(g.TRIANGLES, this.count, g.UNSIGNED_INT, 0);
     g.bindVertexArray(null);
     g.disable(g.POLYGON_OFFSET_FILL);
-    if (this.still || document.hidden) return;
+    if (this.still || document.hidden || rests?.moves === false) return;
     if (!motionRests()) this.frames++;
     this.timer.next(SLOW_MS);
   }

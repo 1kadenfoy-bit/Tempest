@@ -114,6 +114,10 @@ Tried by Kaden on the preview the same day: "Okay I like these environments."
 73. The landscapes are drawn in the USA as in Canada, with four of its own: desert (saguaros, sagebrush on sand), chaparral (oaks, golden hills), the warm south (pines, palms, green bushes in winter) and Hawaii (palms, rainforest). Farmland there has corn too. (Kaden, Dec 27, 2026: "make all of North America unified... (data, environmental 3d models, etc)")
 74. Things in 3D never appear all at once: trees grow out of the ground over about a second when their piece of the map comes, sparse ones first over the whole view and then the full forest, and those they replace go back only as they rise. Buildings rise as the map comes closer, from zoom 11. (Kaden, Dec 27, 2026: "I'd like to minimize popin")
 
+## Waves on the water (Dec 31)
+
+75. The sea and lakes have the forecast's waves on every layer that shows the map's own water, as the mountains have their snow: crests from zoom 8, the 3D sea close in. They move while the map does, then settle within a few seconds and stand still, so that a map left alone draws nothing (battery). A switch in the Map panel puts them away. (Kaden, Dec 27, 2026: "having the wave layers on the water might be a nice default layer. Like having snow on the landscape". When they move, the zoom, the switch and the layers left out are our choices.)
+
 ## Changed
 
 - Rule 54's line went to the nearest named peak at least 150 m higher within 15 km, and to the lowest ground within 3 km, until Dec 26, 2026 (Kaden: "If you select a peak it often just finds a higher peak to go to, same with the valley. Instead it should just have the pin be at the peak or valley. Also sometimes it finds mountains and valleys that make no sense").

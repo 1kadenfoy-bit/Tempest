@@ -485,6 +485,32 @@ test('avalanche: a labelled line where the forecasts end, the issued colours unc
   expect({ value: await regionValue(page, -123.08, 49.6), paint: await fillPaint() }).toEqual(before);
 });
 
+// Kaden's first recording (Dec 31 2026): 25 to 46 pictures a second on Avalanche close in and tilted. The colours and
+// the edge line were handed to the map again twice a second while it moved, and each time it painted the 3D ground again.
+test('avalanche: moving the map hands it nothing that has not changed', async ({ page, context }) => {
+  await stub(context);
+  await pickAvalanche(page);
+  await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.jumpTo({ center: [-126, 53], zoom: 5 }));
+  await page.waitForFunction(() => (document.body.dataset.borderOnScreen ?? '').includes('Avalanche Canada ends here'), null, { timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  const handed = await page.evaluate(async () => {
+    const map = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap;
+    const line = map.getSource('source-border') as import('maplibre-gl').GeoJSONSource, labels = map.getSource('source-border-labels') as import('maplibre-gl').GeoJSONSource;
+    const n = { colours: 0, line: 0, labels: 0 };
+    const colour = map.setFeatureState.bind(map), one = line.setData.bind(line), two = labels.setData.bind(labels);
+    map.setFeatureState = (...a) => { n.colours += 1; return colour(...a); };
+    line.setData = (...a) => { n.line += 1; return one(...a); };
+    labels.setData = (...a) => { n.labels += 1; return two(...a); };
+    await new Promise<void>((done) => { map.once('moveend', () => done()); map.panBy([40, 30], { duration: 1500 }); });
+    await new Promise((r) => setTimeout(r, 600));
+    return n;
+  });
+  // The names along the line still follow the screen; the colours and the line, painted on the ground, stay.
+  expect(handed.labels).toBeGreaterThan(0);
+  expect(handed).toMatchObject({ colours: 0, line: 0 });
+  expect((await page.evaluate(() => document.body.dataset.borderOnScreen ?? '')).split('|')).toContain('Avalanche Canada');
+});
+
 // The US avalanche centres (Kaden, Dec 18 2026: "the states has the same system"),
 // through avalanche.org, stubbed from saved real answers of Dec 18, 2026 (NWAC,
 // Stevens Pass), moved by whole days so their current day is the page's today.
