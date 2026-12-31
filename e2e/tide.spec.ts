@@ -137,7 +137,7 @@ for (const shown of ['Height', 'Flow'] as const) test(`the water keeps its colou
     const water: [number, number][] = [[-123.6, 49.2], [-123.45, 49.1], [-123.7, 48.25]], px = new Uint8Array(4), out: string[] = [];
     // A name over the water would be read as a colour.
     for (const l of map.getStyle().layers) if (l.type === 'symbol') map.setLayoutProperty(l.id, 'visibility', 'none');
-    let seen = 0;
+    let seen = 0, from = 0, to = 0;
     const look = () => {
       const k = canvas.width / canvas.clientWidth;
       for (const at of water) {
@@ -145,10 +145,12 @@ for (const shown of ['Height', 'Flow'] as const) test(`the water keeps its colou
         if (p.x < 5 || p.y < 115 || p.x > 310 || p.y > 480) continue;
         gl.readPixels(Math.floor(p.x * k), canvas.height - Math.floor(p.y * k), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         seen++;
-        if (px[1]! <= px[2]! + 4) out.push(`${at.join()} at zoom ${map.getZoom().toFixed(1)}: ${px.join()}`);
+        if (px[1]! <= px[2]! + 4) out.push(`${at.join()} at zoom ${map.getZoom().toFixed(1)}: ${px.join()} (${Math.round(performance.now() - from)} ms into the zoom to ${to}, the map's pieces ${map.areTilesLoaded() ? '' : 'not '}all in)`);
       }
     };
     for (const zoom of [8, 6.5, 5.2, 7]) {
+      from = performance.now();
+      to = zoom;
       map.on('render', look);
       map.easeTo({ center: [-123.45, 49], zoom, duration: 600 });
       await new Promise((go) => setTimeout(go, 2_500));

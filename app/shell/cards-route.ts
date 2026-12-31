@@ -22,8 +22,11 @@ const NOTHING = 'rgba(214,224,234,0.16)';
 
 /** Where the chart was scrolled to (metres of route at its left edge), kept while the card is drawn again. */
 let kept: { route: string; m: number } | null = null;
+/** Notes where the chart on screen stands. A swipe's own word comes a frame later, and a card drawn again in between would miss it. */
+let note = () => {};
 
 export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTMLElement {
+  note();
   const card = el('div', 'card along-route');
   const head = el('div', 'card-head');
   const { chart: ch, route: r } = c;
@@ -52,10 +55,11 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
   const over = 34 + (ch.bars.some((b) => b.arrow !== undefined) ? 18 : 0) + (ch.spans ? 16 : 0);
   const y = (e: number) => sky ? PICTURE * (1 - riseOf(Math.max(0, e), sky.top)) : PICTURE - FOOT - ((e - low) / Math.max(1, high - low)) * (PICTURE - FOOT - over);
   const key = `${r.name}|${leave.lng.toFixed(4)},${leave.lat.toFixed(4)}`;
-  let scale = 0;
+  let scale = 0, painted = 0;
   const paint = () => {
     const view = scroller.clientWidth;
-    if (!view) return;
+    if (!view || view === painted) return;
+    painted = view;
     const slotM = ch.bars.length ? ch.bars[0]!.to - ch.bars[0]!.from || 500 : 500;
     // As many stretches in view as the time chart above has bars, the same width (Kaden, Dec 16 2026); the rest scroll sideways.
     const pxPerM = view / barsFor(view) / slotM;
@@ -202,7 +206,11 @@ export function renderAlongRoute(c: Extract<Card, { kind: 'along-route' }>): HTM
     }
   };
   new ResizeObserver(paint).observe(scroller);
-  scroller.addEventListener('scroll', () => { if (scale) kept = { route: key, m: scroller.scrollLeft / scale }; });
+  // Stands where it was as soon as it is on the page, before anyone can swipe it.
+  queueMicrotask(paint);
+  // Off the page its place reads 0.
+  note = () => { if (scale && scroller.isConnected) kept = { route: key, m: scroller.scrollLeft / scale }; };
+  scroller.addEventListener('scroll', note);
   if (ch.row) card.append(el('div', 'along-row-label', `${ch.row.label}${ch.row.cells.length ? '' : ': none published on this route'}`));
   card.append(el('div', 'chart-caption along-caption', ch.caption));
   return card;
