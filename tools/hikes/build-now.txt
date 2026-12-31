@@ -1,0 +1,1 @@
+Change this line on a chat branch to build the hikes of Canada again (.github/workflows/hikes.yml): 2026-12-25

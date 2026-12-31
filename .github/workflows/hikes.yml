@@ -3,14 +3,14 @@ name: Hikes of Canada
 # Builds the hikes in Find (public/hikes/) from the newest OpenStreetMap and
 # the parks' own open data: tools/hikes/build.mjs, docs/sections/maps.md.
 # Started by hand after "Trail source for the hikes" has cut a new source, or
-# by a change to this file on a chat branch. The built edition goes into the
+# by a change to tools/hikes/build-now.txt on a chat branch. The built edition goes into the
 # release "hikes-data"; the app uses it once tools/hikes/data.json names it,
 # which the run's summary shows ready to paste.
 on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['.github/workflows/hikes.yml']
+    paths: ['tools/hikes/build-now.txt']
 
 concurrency:
   group: hikes
@@ -24,7 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
+      # The key to the repository stays out of the folder that outside libraries run in: only the steps that use it get it.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
