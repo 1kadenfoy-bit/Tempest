@@ -333,6 +333,11 @@ export function formatAxisTime(d: Date, timeZone: string = zoneNow()): string {
   return `${hour} ${period}`;
 }
 
+/** "Sun Dec 13": a day by its name and date, in the place's time. */
+export function formatDayDate(d: Date, timeZone: string = zoneNow()): string {
+  return dtf('en-US', timeZone, { weekday: 'short', month: 'short', day: 'numeric' }).format(d).replace(',', '');
+}
+
 /** Week strip day label: "Today", else "Wed 11". */
 export function formatDayLabel(d: Date, today: Date, timeZone: string = zoneNow()): string {
   if (dayKey(d, timeZone) === dayKey(today, timeZone)) return 'Today';

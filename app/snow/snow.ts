@@ -268,6 +268,8 @@ export function setupSnow(map: MapLibreMap, opts: SnowOptions) {
       if (active && t && series && !near) void load(t);
     },
     pinMoved() { if (active) void loadPin(); },
+    /** The Summary shows the pin's depth. */
+    forSummary: () => loadPin(),
     /** A setting changed: the map switches between depth and change. */
     changed() { setSnowState({ shown: shown() }); fill.setStyle(snowRenderStyle(shown())); draw(); },
     /** The snow on the map at a place standing `height` metres high (cm), or null where the map has none. */

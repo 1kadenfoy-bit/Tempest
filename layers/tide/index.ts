@@ -53,6 +53,13 @@ function turns(from: number, to: number): Turn[] {
   kept.set(key, { inputs, out });
   return out;
 }
+/** The highest and the lowest water at the pin between two times; null where there is no tide, or none known yet. */
+export function tideBetween(from: Date, to: Date): { high: string; low: string; unit: string } | null {
+  const h = here(), all = h ? turns(from.getTime(), to.getTime()) : [];
+  const of = (high: boolean) => all.filter((x) => x.high === high).map((x) => x.level + h!.middle);
+  const high = of(true), low = of(false);
+  return high.length && low.length ? { high: formatWaterNumber(Math.max(...high)), low: formatWaterNumber(Math.min(...low)), unit: metres() } : null;
+}
 /** What to say while there is no level: it has no tide, or is still loading, or did not come. */
 const waiting = (): string => { const st = tideState(); return st.water?.kind === 'none' ? 'No tide' : st.water && st.problem ? st.problem : '…'; };
 

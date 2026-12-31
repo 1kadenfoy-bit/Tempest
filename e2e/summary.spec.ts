@@ -1,10 +1,10 @@
 // Area: interface
 import { expect, pickLayer, test, type Page, reportDir } from './fixtures';
 
-// The Summary layer: three big numbers, then one picture of the sky,
-// temperature, freezing level, rain and snow, wind and avalanche danger on one
-// time line (Kaden, Dec 24 2026: the first of five designs). Until then these
-// tests checked a section per layer (Kaden, Dec 15 2026, Rounds 7–9).
+// The Summary layer: seven days to choose from, then a tile for each layer
+// about the day chosen (Kaden, Dec 31 2026: "Option 1", the first of three
+// designs, "Days, then layers"). Until then these tests checked three big
+// numbers over one picture (Kaden, Dec 24 2026).
 
 // Mt Seymour area, where the v8 screens place "You · 1,180 m". On recorded weather.
 test.use({ geolocation: { latitude: 49.3895, longitude: -122.948 }, permissions: ['geolocation'] });
@@ -35,7 +35,8 @@ test.describe('on a windy day', () => {
     await page.evaluate(() => {
       const seen: string[] = ((window as unknown as { winds: string[] }).winds = []);
       new MutationObserver(() => {
-        const v = [...document.querySelectorAll('#hero-trio .trio-cell')].map((c) => c.textContent ?? '').find((x) => x.startsWith('Wind'));
+        // The wind is in its tile and on the pin's label since Kaden's pick of Dec 31 2026.
+        const v = document.querySelector('.day-tile[data-layer="wind"]')?.textContent;
         if (v && seen.at(-1) !== v) seen.push(v);
       }).observe(document.body, { childList: true, subtree: true, characterData: true });
     });
@@ -44,65 +45,76 @@ test.describe('on a windy day', () => {
     await expect(page.locator('body')).toHaveAttribute('data-summary', 'waiting');
     release();
     await expect(page.locator('body')).toHaveAttribute('data-summary', 'ready', { timeout: 90_000 });
-    await expect(page.locator('#hero-trio .trio-cell')).toHaveCount(3);
+    await expect(page.locator('.day-tile[data-layer="wind"]')).toBeVisible();
     await page.waitForFunction(() => document.body.dataset.idle === 'true');
     const winds = await page.evaluate(() => (window as unknown as { winds: string[] }).winds);
-    expect(winds).toEqual([expect.stringMatching(/^Wind4\d/)]);
+    expect(winds).toEqual([expect.stringMatching(/^Wind4\d km/)]);
+    await expect(page.locator('.pin-readout')).toContainText(/ · 4\d km\/h/);
   });
 });
 
-test('Summary: opens as one picture; dragging it moves the time; lowered, it is three numbers over the map', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(HOME);
-  await ready(page);
-  await pickLayer(page, 'Summary');
-  await expect(page.locator('body')).toHaveAttribute('data-summary', 'ready', { timeout: 90_000 });
-  const trio = page.locator('#hero-trio .trio-cell');
-  await expect(trio).toHaveCount(3);
-  await expect(trio.locator('.trio-label')).toHaveText(['Temperature', 'Next 24 h', 'Wind']);
-  await expect(trio.nth(0).locator('.trio-unit')).toHaveText('°C');
+// Kaden, Dec 31 2026, picked "Days, then layers" in place of the picture of Dec 24: the days are tapped, not dragged.
+// On the set recorded at midday: the usual one's moment is 11 PM or midnight in BC, by whether the browser knows that BC
+// keeps its summer clock from 2026, so its "today" is one day or the next, and the first has no recorded bulletin.
+test.describe('at midday', () => {
+  test.use({ weather: 'borders' });
+  test('Summary: seven days, a tap picks one, and a tile opens its layer', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(HOME);
+    await ready(page);
+    await pickLayer(page, 'Summary');
+    await expect(page.locator('body')).toHaveAttribute('data-summary', 'ready', { timeout: 90_000 });
 
-  // The card is up, with the picture under the numbers.
-  await expect(page.locator('body')).toHaveAttribute('data-sheet', 'up');
-  await expect(page.locator('#chart-block')).toBeHidden();
-  const picture = page.locator('#card-peek .picture canvas');
-  await expect(picture).toBeVisible();
-  await expect(picture).toHaveAttribute('aria-label', /^Temperature .+, rain and snow .+, wind .+/);
-  // Who issued the avalanche danger, and when.
-  await expect(page.locator('#card-peek .danger-note')).toContainText(/ · issued .+ · valid to /, { timeout: 60_000 });
-  await expect(page.locator('body')).toHaveAttribute('data-details', 'ready');
-  await expect(page.locator('.details .card-title')).toHaveText(['Sun and air', 'Where it comes from']);
-  // The AQHI as issued, on the card and not past its edge.
-  const aqhi = page.locator('.details .stat', { hasText: 'AQHI' });
-  await expect(aqhi.locator('.stat-value')).toHaveText(/^(\d+\+?|–)$/);
-  expect(await aqhi.locator('.stat-value').evaluate((e) => e.scrollWidth <= e.parentElement!.clientWidth)).toBe(true);
-  await page.screenshot({ path: `${SHOTS}/01-summary-up.png` });
+    // The card is up: the days, today chosen, and the tiles under them.
+    await expect(page.locator('body')).toHaveAttribute('data-sheet', 'up');
+    await expect(page.locator('#chart-block')).toBeHidden();
+    const days = page.locator('#card-peek .day'), tiles = page.locator('.details .day-tile');
+    await expect(days).toHaveCount(7);
+    await expect(days.first()).toHaveText(/^Today/);
+    await expect(days.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#cursor-note')).toHaveText('from now');
+    for (const name of ['Temperature', 'Rain and snow', 'Wind', 'Freezing level', 'Clouds', 'Sun', 'Air quality']) await expect(tiles.filter({ hasText: name }).first()).toBeVisible();
+    // The avalanche danger as issued, with who issued it and when.
+    const danger = page.locator('.day-tile[data-layer="avalanche"]');
+    await expect(danger.locator('.day-band')).toHaveCount(3, { timeout: 60_000 });
+    await expect(danger.locator('.day-danger-note')).toContainText(/ · issued .+ · valid to /);
+    await page.waitForFunction(() => document.body.dataset.idle === 'true');
+    await page.evaluate(() => Promise.all(document.querySelector('#sheet')!.getAnimations().map((a) => a.finished)));
+    // Nothing runs past its tile, and everything tapped is big enough for a finger.
+    const tight = await page.evaluate(() => [...document.querySelectorAll('.days *, .day-tiles *')].filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    expect(tight).toEqual([]);
+    const small = await page.evaluate(() => [...document.querySelectorAll('.day, .day-tile')].map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
+    expect(small).toBe(0);
+    await page.screenshot({ path: `${SHOTS}/01-summary-up.png` });
 
-  const time = page.locator('#cursor-time');
-  const before = await time.textContent();
-  await page.evaluate(() => Promise.all(document.querySelector('#sheet')!.getAnimations().map((a) => a.finished)));
-  const box = (await picture.boundingBox())!;
-  await page.mouse.move(box.x + 100, box.y + 120);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 220, box.y + 122, { steps: 8 });
-  await page.mouse.up();
-  await expect(time).not.toHaveText(before!);
+    // Another day: the time line names it, and the tiles are that day's.
+    const before = await tiles.filter({ hasText: 'Temperature' }).first().textContent();
+    await days.nth(2).click();
+    await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true');
+    await expect(days.first()).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#cursor-time')).toHaveText(/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+$/);
+    await expect(page.locator('#cursor-note')).toHaveText('');
+    await expect(tiles.filter({ hasText: 'Temperature' }).first()).not.toHaveText(before!);
+    await page.click('#now-button');
+    await expect(days.first()).toHaveAttribute('aria-pressed', 'true');
 
-  // Lowered: the numbers stay, the picture goes, and most of the map shows.
-  await page.click('#sheet-handle');
-  await expect(page.locator('body')).toHaveAttribute('data-sheet', 'collapsed');
-  await expect(trio.nth(2)).toBeVisible();
-  await expect(picture).toBeHidden();
-  await expect.poll(async () => (await page.locator('#sheet').boundingBox())!.y).toBeGreaterThan(844 / 2);
-  await page.screenshot({ path: `${SHOTS}/02-summary-down.png` });
+    // Lowered: the days stay, the tiles go, and most of the map shows.
+    await page.click('#sheet-handle');
+    await expect(page.locator('body')).toHaveAttribute('data-sheet', 'collapsed');
+    await expect(days.nth(6)).toBeVisible();
+    await expect(tiles.first()).toBeHidden();
+    await expect.poll(async () => (await page.locator('#sheet').boundingBox())!.y).toBeGreaterThan(844 / 2);
+    await page.screenshot({ path: `${SHOTS}/02-summary-down.png` });
 
-  // The next layer has its own card down, also when the Summary was left with the card up.
-  await page.click('#sheet-handle');
-  await pickLayer(page, 'Wind');
-  await expect(page.locator('body')).toHaveAttribute('data-sheet', 'collapsed');
-  await expect(page.locator('#chart-block')).toBeVisible();
-  expect(errors).toEqual([]);
+    // A tile opens its layer, which has its own card down, also when the Summary was left with the card up.
+    await page.click('#sheet-handle');
+    await page.locator('.day-tile[data-layer="wind"]').click();
+    await expect(page.locator('#layer-name')).toHaveText('Wind');
+    await expect(page.locator('body')).toHaveAttribute('data-sheet', 'collapsed');
+    await expect(page.locator('#chart-block')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });
 
 test('press-and-hold is gone: holding on the map only moves the pin, as a tap does', async ({ page }) => {

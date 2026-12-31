@@ -101,11 +101,6 @@ export interface Hero {
    * three separate bands, alpine on top, each in its issued colour with its rating.
    */
   mountain?: { text: string; color: string; ink: string }[] | undefined;
-  /**
-   * Three big numbers side by side in place of one (Summary, Kaden, Dec 15
-   * 2026, Round 8): each with its label over it and a chip under it.
-   */
-  trio?: { label: string; value: string; unit: string; chip?: { text: string; color: string } | undefined }[] | undefined;
 }
 
 /** A labelled fact beside the big number ("Freezing level" over "850 m"). */
@@ -226,8 +221,8 @@ export interface LayerSlots extends DetailSlots {
   drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: PinData, start: Date, end: Date, settings?: Record<string, string | boolean>): void;
   /** The card's big number at step i (Round 5 card); without it the shell shows the readout. */
   hero?(pin: PinData, i: number, settings: Record<string, string | boolean>): Hero | null;
-  /** Issued by the day (Avalanche): the card's time row names the day. */
-  daily?: boolean;
+  /** Issued by the day (Avalanche), or shown by the day (Summary): the card's time row names the day, 'date' with its date. */
+  daily?: boolean | 'date';
   /** The bar sizes the card's picker offers, when not the usual 1, 3 and 6 h. */
   binOptions?: readonly number[];
   /** The bar size it starts with, when not the usual one. */
@@ -475,23 +470,25 @@ export type Card =
       kind: 'along-route'; chart: AlongChart; route: RouteInUse;
     }
   | {
-      /**
-       * The Summary's one picture (Kaden, Dec 24 2026): the sky, temperature,
-       * freezing level, rain and snow, wind and avalanche danger, one under
-       * the other on the card's time line.
-       */
-      kind: 'picture';
-      start: Date; end: Date; cursor: Date; now: Date; binHours: number;
-      /** The pin's height (m), against the freezing level. */
-      pin: number;
-      units: { temperature: string; precipitation: string; wind: string };
-      sky: { at: Date; form: 'sun' | 'moon' | 'sun-cloud' | 'moon-cloud' | 'cloud' | 'rain' | 'mixed' | 'snow' }[];
-      temperature: Bars | null;
-      freezing: { at: Date; height: number | null }[];
-      precipitation: Bars | null;
-      wind: Bars | null;
-      /** The danger table, as issued; none where there is no bulletin. */
-      danger: Extract<Card, { kind: 'danger-table' }> | null;
+      /** Days to choose from (Summary, Kaden, Dec 31 2026): a tap moves the time to that day. */
+      kind: 'days';
+      days: {
+        /** Where a tap moves the time. */
+        at: Date; name: string; current: boolean;
+        sky: 'sun' | 'moon' | 'sun-cloud' | 'moon-cloud' | 'cloud' | 'rain' | 'mixed' | 'snow' | null;
+        hi: string; lo: string;
+        /** What falls that day, on its colour; null for nothing, when `dry` stands there. */
+        fall: { text: string; color: string } | null; dry: string;
+      }[];
+    }
+  | {
+      /** What each layer says about one day (Summary, Kaden, Dec 31 2026); a tap opens that layer, by its id. */
+      kind: 'day-tiles';
+      /** A bar every 3 hours: its size 0 to 1, no colour where there is nothing. */
+      tiles: { layer: string; title: string; value: string; unit: string; note: string; strip: { size: number; color: string; past: boolean }[] }[];
+      small: { layer: string; title: string; value: string }[];
+      /** The avalanche danger as issued, or in words why there is none. */
+      danger: { layer: string; bands: { band: string; text: string; color: string; ink: string }[]; note: string };
     }
   | {
       /**

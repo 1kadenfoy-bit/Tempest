@@ -359,20 +359,9 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row, #map-pages), body
 .hero-chip-dot { width: 11px; height: 11px; border-radius: 4px; flex: 0 0 auto; }
 .hero-mountain { flex: 0 0 auto; align-self: flex-start; }
 .hero-mountain:empty { display: none; }
-/* Three big numbers in place of one (Summary). */
-.hero-trio { display: flex; justify-content: space-between; gap: 8px; }
-.hero-trio:empty { display: none; }
-.window-row[data-trio='true'] .hero { display: none; }
-.trio-cell { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-left: 10px; border-left: 3px solid var(--fill-control); }
-.trio-label { font: var(--type-caption); line-height: 16px; color: var(--ink-3); }
-.trio-number { display: flex; align-items: baseline; gap: 3px; }
-.trio-value { font: 700 30px/30px var(--font-number); letter-spacing: -0.02em; color: var(--ink); }
-.trio-unit { font: 600 14px var(--font-number); color: var(--ink-3); }
-.trio-cell .hero-chip { gap: 5px; font: var(--type-micro); text-overflow: ellipsis; }
-.trio-cell .hero-chip-dot { width: 9px; height: 9px; border-radius: 3px; }
 /* The two facts, on one line under the header. */
 .facts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
-.facts:empty, .facts:not(:empty) ~ .window-summary, .hero-trio:not(:empty) ~ .window-summary { display: none; }
+.facts:empty, .facts:not(:empty) ~ .window-summary, .window-summary[data-empty='true'] { display: none; }
 .hero-fact { min-width: 0; display: flex; align-items: baseline; gap: 6px; line-height: 20px; white-space: nowrap; }
 .hero-fact-label { flex: 0 1 auto; min-width: 0; font: var(--type-caption); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
 .hero-fact-value { flex: 0 0 auto; max-width: 100%; font: 700 16px var(--font-number); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
@@ -1053,8 +1042,46 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .card-link { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .card-link-note { font: var(--type-caption); color: var(--ink-3); }
 
-/* The Summary's picture shows as the card is pulled up; card down is its three numbers over the map. */
-.sheet:not([data-state='up'], [data-dragging]) .card-peek[data-tall='true'] { visibility: hidden; }
+/* The Summary's days (Kaden, Dec 31 2026): one is chosen, on the card's own ground. */
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: var(--radius-button-tile-row); background: var(--fill-control); }
+.day { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0; border-radius: var(--radius-chart-and-time-track); color: var(--ink); }
+.day[aria-pressed='true'] { background: var(--segment); }
+.day-weekday { font: 600 13px/16px var(--font-body); }
+.day:first-child .day-weekday { font-weight: 700; }
+.day-sky { width: 24px; height: 24px; }
+.day-hi { font: 700 15px/18px var(--font-number); }
+.day-lo { min-height: 15px; font: 600 13px/15px var(--font-number); color: var(--ink-2); }
+.day-fall { min-height: 18px; margin-top: 2px; padding: 0 4px; border-radius: 5px; font: 700 12px/18px var(--font-number); color: var(--ink-2); white-space: nowrap; }
+.day-fall[data-ink] { background: var(--at); }
+[data-ink='dark'] { color: var(--on-data); }
+[data-ink='light'] { color: var(--on-fill); }
+/* What each layer says about that day; a tile opens its layer. */
+.day-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.day-tile { min-width: 0; padding: 10px 12px; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-small); color: var(--ink); text-align: left; }
+.day-tile-big { display: flex; flex-direction: column; gap: 6px; }
+.day-tile-head { display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 14px/18px var(--font-body); color: var(--ink-2); white-space: nowrap; }
+.day-disc { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--chip); color: var(--on-fill); }
+.day-disc svg { width: 17px; height: 17px; }
+.day-tile-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; white-space: nowrap; }
+.day-tile-value { font: 700 20px/24px var(--font-number); }
+.day-tile-unit { font: 600 13px var(--font-number); color: var(--ink-3); }
+.day-tile-note { min-width: 0; font: 500 12px/16px var(--font-body); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.day-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; align-items: end; height: 22px; }
+.day-strip span { min-height: 3px; border-radius: 3px; background: var(--stroke-strong); }
+.day-strip span[data-past='true'] { opacity: 0.35; }
+.day-small { display: grid; grid-auto-rows: minmax(44px, 1fr); gap: 8px; min-width: 0; }
+.day-tile-small[data-wide='true'] { grid-column: 1 / -1; }
+.day-tile-small { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-block: 0; white-space: nowrap; }
+.day-tile-small > :last-child { min-width: 0; display: flex; flex-direction: column; }
+.day-small-title { font: 600 12px/15px var(--font-body); color: var(--ink-2); }
+.day-small-value { font: 700 15px/18px var(--font-number); overflow: hidden; text-overflow: ellipsis; }
+.day-tile-danger { grid-column: 1 / -1; display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 4px 10px; min-height: 48px; }
+.day-bands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.day-band { min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 600 12px/15px var(--font-body); color: var(--ink-2); white-space: nowrap; }
+.day-rating { height: 24px; border-radius: 7px; font: 700 13px/24px var(--font-number); text-align: center; }
+.day-danger-words { display: flex; justify-content: space-between; gap: 8px; font: 600 14px/18px var(--font-body); color: var(--ink-2); }
+.day-danger-words :last-child { font-weight: 500; text-align: right; }
+.day-danger-note { grid-column: 2; font: var(--type-micro); color: var(--ink-3); }
 
 /* Along the route (Kaden, Dec 15 2026, Round 9): scrolls sideways on its own. */
 .along-route { display: flex; flex-direction: column; gap: 8px; }

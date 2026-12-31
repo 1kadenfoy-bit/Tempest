@@ -16,7 +16,8 @@ import { autoChain, catalogue, chainAt, menuModels, modelCoversAt } from './cata
 import type { Area } from '../../core/sources/area';
 import type { Box } from '../../core/sources/area';
 import { MODELS, fetchPointSeries } from '../../adapters/openmeteo-maps/point-series';
-import { fetchRunMetadata, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
+import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
+import { latestRun } from './latest-run';
 import { OutsideModelError, fetchApiRun } from '../../adapters/openmeteo-api/point-series';
 import * as hrdpa from '../../adapters/eccc-geomet/hrdpa';
 import * as usRain from '../../adapters/nws-rfc-precip/observed';
@@ -29,7 +30,6 @@ import { groundNear } from '../map/elevation';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { SURFACE_VARIABLES } from './profile-source';
 import { savedOnlyActive } from './connection';
-import { newerRunPossible } from '../../core/time/run-schedule';
 import { retryDelay } from '../../core/time/retry';
 import { joinProfile } from '../../core/temperature/join-profile';
 import { stopwatch } from '../../core/perf/stopwatch';
@@ -331,7 +331,7 @@ export function pinGroundNow(): Record<string, number> | null {
 
 export async function loadPinGround() {
   const p = S.pin?.get();
-  // Wind and the feels-like read it: the layer on the map, or a strip in the forecast summary window. So do the clouds in the Summary's picture and on a trip's page.
+  // Wind and the feels-like read it: the layer on the map, or a strip in the forecast summary window. So do the clouds in the Summary's days and on a trip's page.
   if (!p || (S.active.id !== 'wind' && S.active.id !== 'temperature' && !app.summaryOn())) return;
   const models = [...new Set(S.pinTimeline.segments.map((x) => x.model as ModelId))];
   if (!models.length) return; // the pin's models are not picked yet
@@ -452,20 +452,6 @@ export async function sharedRun(latest: RunMetadata): Promise<RunMetadata> {
   return { ...latest, referenceTime: api, validTimes: latest.validTimes.map((t) => new Date(t.getTime() - shift)) };
 }
 
-/**
- * Each map-file model's newest run as last read, so it is asked again only
- * once a newer run could be there (core/time/run-schedule.ts; Data rule 1).
- * Without signal it is always asked: the answer (none) is what sends the app
- * to its saved areas.
- */
-const latestRead = new Map<string, RunMetadata>();
-async function latestRun(mapModel: string): Promise<RunMetadata> {
-  const had = latestRead.get(mapModel);
-  if (had?.completed && navigator.onLine && !newerRunPossible(mapModel, had.referenceTime, new Date())) return had;
-  const got = await fetchRunMetadata(mapModel);
-  latestRead.set(mapModel, got);
-  return got;
-}
 /**
  * HRDPS's shared run (sharedRun), asked again only when the map files have a
  * newer run, or while the point API still serves an older one than they do.

@@ -96,6 +96,12 @@ function facts(pin: PinData) {
   return [{ label: 'Last 24 h', value: say(t - 24 * H, t) }, { label: 'Next 24 h', value: say(t, t + 24 * H) }];
 }
 
+/** The snow's depth at the end of these hours, and what they change it by; null where it is not known. */
+export function depthOver(pin: PinData, start: Date, end: Date): { depth: string; change: string; unit: string; cm: number } | null {
+  const c = changeOver(atPin(pin), start.getTime(), end.getTime());
+  return c && { depth: deep(c.to), change: signed(c.to - c.from), unit: unitLabel('snow'), cm: Math.max(c.from, c.to) * 100 };
+}
+
 /** Lines across the chart at round depths, in the unit shown. */
 function levelsBetween(lo: number, hi: number): { at: number; text: string }[] {
   const unit = unitSystem() === 'imperial' ? 2.54 : 1, a = lo / unit, b = hi / unit;

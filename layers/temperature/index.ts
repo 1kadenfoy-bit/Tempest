@@ -47,7 +47,8 @@ function radiantAt(pin: PinData, t: number, rh: number, time: Date, lat: number,
   return meanRadiant({ t, rh, shortwave: sw, cloud, sunElevation: sunElevation(new Date(time.getTime() - 1_800_000), lat, lon) });
 }
 
-function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}): PinValues | null {
+/** The temperature and the feels-like at the pin's height, step by step; null until the series and the height are in. */
+export function pinValues(pin: PinData, settings: Record<string, string | boolean> = {}): PinValues | null {
   const s = pin.series;
   if (!s || pin.elevation === null) return null;
   const z = Math.max(0, pin.elevation);
@@ -234,7 +235,7 @@ function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin
 }
 
 /** "rgb(…)" for a temperature, from the layer's ramp. */
-function color(c: number): string {
+export function color(c: number): string {
   const [r, g, b] = rampColor(temperatureRamp(), c);
   return `rgb(${r},${g},${b})`;
 }

@@ -20,7 +20,7 @@ import { savedOnlyActive } from '../data/connection';
 import { weatherCover } from '../map/map-layer';
 import { onScreen } from '../map/on-screen';
 import { fewAtATime } from '../tide/kept';
-import { openWaters, waterShapes, wetIn } from '../tide/water-shape';
+import { openWaters, waterAtPlace, waterShapes, wetIn } from '../tide/water-shape';
 import { setupClose, type SeaHere } from './close';
 import { lakesRound } from './lakes';
 import { loadPin } from './pin';
@@ -391,6 +391,16 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     update,
     setCursor(t: Date | null) { cursor = t; setWaveState({ cursor: t, shown: part() }); },
     pinMoved() { if (active && !host) loadPinSafely(); },
+    /** The Summary shows the pin's waves: asked for only where the pin is on water, and again only for another pin or after a while. */
+    async forSummary(): Promise<void> {
+      const p = opts.pin(), key = p ? `${p.lat.toFixed(4)},${p.lon.toFixed(4)}` : '';
+      if (!p || (key === pinKey && Date.now() - pinAt <= PIN_AGAIN_MS)) return;
+      const water = await waterAtPlace(p.lat, p.lon), now = opts.pin();
+      if (now?.lat !== p.lat || now.lon !== p.lon) return;
+      if (water && water !== 'land' && water !== 'river') { loadPinSafely(); return; }
+      // The last pin's waves are not this one's.
+      if (key !== pinKey && waveState().hours.length) { pinKey = ''; setWaveState({ water, hours: [], places: [] }); opts.onData(); }
+    },
     /** All the waves or the swell alone was picked. */
     changed() {
       setWaveState({ shown: part() });

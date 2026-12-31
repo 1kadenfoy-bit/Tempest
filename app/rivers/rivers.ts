@@ -244,6 +244,8 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
     /** A tap beside a river lands on it; null with no river close enough. */
     snap: (lat: number, lon: number): Promise<{ lat: number; lon: number } | null> => riverPoint(lat, lon, map.getZoom()).catch(() => null),
     pinMoved(): void { if (active) void loadPin(); },
+    /** The Summary shows the pin's river where it has a gauge. */
+    async forSummary(): Promise<void> { await loadPin(); if (!active) opts.onData(); },
     /** Level or change was picked. */
     changed(): void { setRiversState({ shown: shown() }); draw(true); },
     /** The map options' switch. */

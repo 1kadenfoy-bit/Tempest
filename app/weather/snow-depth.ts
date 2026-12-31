@@ -9,6 +9,7 @@ import { modelArea } from '../../adapters/openmeteo-maps/catalogue';
 import * as uv from '../../adapters/openmeteo-maps/uv';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import type { Mosaic } from '../map/elevation';
+import { latestRun } from '../data/latest-run';
 
 /** How long a run's list is trusted before it is asked for again. */
 const RUN_TTL = 30 * 60_000;
@@ -29,7 +30,8 @@ function runs(ask: () => Promise<RunMetadata>, what: string): () => Promise<RunM
     return asking;
   };
 }
-const nearRun = runs(() => uv.fetchSnowRun(), 'HRDPS');
+// The forecast reads HRDPS's list too: the one it has serves here.
+const nearRun = runs(() => latestRun(uv.SNOW_NEAR_MODEL, () => uv.fetchSnowRun()), 'HRDPS');
 const farRun = runs(() => uv.fetchUvRun(), 'GFS');
 
 /** Noon of the day holding t, moved into the run's hours. */

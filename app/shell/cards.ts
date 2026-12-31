@@ -10,7 +10,7 @@ import { icons } from './icons';
 import { canvasBox, canvasFont, css, el } from './dom';
 import { renderDangerTable, renderHeightBars, renderHeightTime, renderSky, renderSum } from './cards-grid';
 import { renderAlongRoute } from './cards-route';
-import { renderPicture } from './cards-picture';
+import { renderDays, renderDayTiles } from './cards-days';
 import { renderMonth, renderRows, renderTurns } from './cards-tide';
 import { renderNumbers, renderRose, renderTrains } from './cards-waves';
 import { renderMeasuredForecast, renderRapids, renderShares, renderYear } from './cards-rivers';
@@ -299,8 +299,10 @@ export function renderCard(c: Card, bands: BandsInfo, start: Date, end: Date): H
       return renderCloudSide(c);
     case 'cloud-list':
       return renderCloudList(c);
-    case 'picture':
-      return renderPicture(c);
+    case 'days':
+      return renderDays(c);
+    case 'day-tiles':
+      return renderDayTiles(c);
     case 'rows':
       return renderRows(c);
     case 'turns':
