@@ -42,6 +42,7 @@ import { linesFor } from './lines';
 import { readAhead, stepsAhead, stopReadingAhead } from './read-ahead';
 import { steadyLinesFor } from './steady-lines';
 import { features } from '../shell/feature-switches';
+import { groundLater } from './model-ground';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
 import { colorToken, type Theme } from '../theme/tokens';
 import { mapTheme } from '../map/map-theme';
@@ -406,9 +407,30 @@ function keepGround(k: string, g: Float32Array): void {
 const maskIds = new WeakMap<SourceMask, number>();
 let maskCount = 0;
 const maskId = (mk: SourceMask) => { let id = maskIds.get(mk); if (id === undefined) maskIds.set(mk, (id = ++maskCount)); return id; };
+const gridKmOf = (id: ModelId) => REGISTRY[id]?.gridKm || 2.5;
+/** Being smoothed in the worker, by mosaic and grid. */
+const groundsComing = new Map<string, Promise<void>>();
+/** Has the models' grounds under this mosaic ready for groundFor, smoothed off the page. */
+async function groundsReady(m: Mosaic, ids: readonly ModelId[]): Promise<void> {
+  await Promise.all([...new Set(ids.map(gridKmOf))].map((km) => {
+    const k = `${m.key}|${km}`;
+    if (m.key === groundMosaic && groundCache.has(k)) return undefined;
+    let p = groundsComing.get(k);
+    if (!p) {
+      p = groundLater(m, km).then((g) => {
+        // Another view's by now: not kept.
+        if (mosaic?.key !== m.key) return;
+        if (m.key !== groundMosaic) { groundCache.clear(); groundMosaic = m.key; }
+        keepGround(k, g);
+      }).finally(() => groundsComing.delete(k));
+      groundsComing.set(k, p);
+    }
+    return p;
+  }));
+}
 function groundFor(m: Mosaic, plan: ViewPlan, got: { src: PlanSource }[]): { key: string; data: Float32Array } {
   if (m.key !== groundMosaic) { groundCache.clear(); groundMosaic = m.key; }
-  const kmOf = (id: ModelId) => REGISTRY[id]?.gridKm || 2.5;
+  const kmOf = gridKmOf;
   const own = (km: number) => {
     const k = `${m.key}|${km}`;
     let g = groundCache.get(k);
@@ -487,6 +509,10 @@ export async function updateWind(when: Date, mine: number, cachedOnly = false) {
     windLayer.setProfiles(null);
     unavailable('Wind');
     return;
+  }
+  if (!cachedOnly) {
+    await groundsReady(m, got.map((x) => x.src.id));
+    if (mine !== fillSeq || S.active.id !== 'wind') return;
   }
   const ground = groundFor(m, plan, got);
   windGround = ground;

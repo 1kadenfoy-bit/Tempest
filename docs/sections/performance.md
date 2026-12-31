@@ -141,13 +141,20 @@ what came before it. It ends by itself after 45 minutes on screen.
   map moved, how long until the map and the layer's weather were all drawn,
   the longest freezes and what ran in them (stopwatch steps; on Chrome also
   the script and position), and downloads by server. For the time with nobody
-  touching: map draws and freezes. On Chrome also the battery's level.
+  touching: map draws (in all and by layer) and freezes. On Chrome also the battery's level.
 - **What it leaves out:** places. No coordinates, place names or addresses.
 - **Where it is:** on the phone only, one at a time
   (`app/perf/recording-kept.ts`), until **Share** hands it over as
   `tempest-recording-<date>.txt` (JSON inside; Chrome on Android does not
   share `.json` files). The card lists the slowest things first.
 - Off, it costs one look at the phone's storage when the app opens.
+- **The first one** (Kaden's Pixel, Dec 31, 4.5 minutes): Wind stood still up
+  to 0.25 s while zooming (each streak and each place of the In view list asked
+  MapLibre for the 3D ground under it, 256 looks each; now `render/ground-under.ts`)
+  and about 0.1 s at each new view (the model's ground; now in a worker), Waves
+  and Tides 0.1 to 0.2 s (the water's shape and the shore; now in
+  `app/tide/water-worker.ts`). One freeze of 0.55 s after the pin moved was in
+  no timed step; the likely steps are timed since.
 - Recording itself costs a little: the stopwatch and a callback every frame.
   Compare recordings with recordings, and the speed test with the speed test.
 

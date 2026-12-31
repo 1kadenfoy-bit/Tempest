@@ -8,6 +8,7 @@
 // 10,000 a day; a request asking for more than 10 variables counts as one
 // call per 10, per place. `cell_selection=nearest` reads the nearest model
 // cell, as the app reads the map files, so both agree for the same run.
+import { stopwatch } from '../../core/perf/stopwatch';
 import type { PointSeries, VariableName } from '../../core/vocabulary';
 import { WORLD } from '../../core/sources/area';
 
@@ -185,7 +186,7 @@ export async function fetchApiSeries(model: string, run: Date, variables: readon
     if (res.status === 400 && outsideReason(json.reason)) throw new OutsideModelError(json.reason!);
     if (res.status >= 500) { lastErr = new Error(json.reason ?? `point API ${res.status}`); continue; }
     if (!res.ok) throw new Error(json.reason ?? `point API ${res.status}`);
-    return parseApiSeries(json, model, run, variables, points, validTimes);
+    return stopwatch.time('Forecast points: read the answer', () => parseApiSeries(json, model, run, variables, points, validTimes));
   }
   throw lastErr;
 }

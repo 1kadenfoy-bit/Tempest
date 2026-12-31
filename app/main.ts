@@ -99,6 +99,7 @@ import { features } from './shell/feature-switches';
 import { loadSummarySeries, refreshSummary, summaryOn, summaryWants, tripWaiting, tripWeather, weatherAtPlace } from './summary/wiring';
 import { bandAtHeight, bandHeightsFor } from '../core/avalanche/slopes';
 import { bandName, bulletinAt, DANGER_COLOURS, dayAt, historyAt, LEVELS, plainName } from '../core/avalanche/danger';
+import { stopwatch } from '../core/perf/stopwatch';
 import { updateFallbackRoute } from './routes/default-route';
 import { madeUpLine } from './routes/made-up-line';
 import { routeInUse } from '../core/routes/weather';
@@ -324,7 +325,8 @@ function drawMadeUpLine() {
   madeUp.show(S.active.along && r?.fallback ? r : null);
 }
 
-function renderReadout() {
+function renderReadout() { stopwatch.time('Card: write the values', writeReadout); }
+function writeReadout() {
   // The avalanche layer needs no model run: until the time line is built, it reads now.
   setAvalancheCursor(S.cursor.time ?? new Date());
   // The time dragged back before today: the past bulletins, as issued.
