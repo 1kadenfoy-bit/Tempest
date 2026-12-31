@@ -1,9 +1,9 @@
 // The landscapes' colours (Maps section): each plant's and each kind of
 // ground's, in spring, summer, fall and winter, from the seven scenes Kaden picked
-// (Dec 24 2026; spring added Dec 30). The forest's own greens are the map's (terrain-colours.ts).
+// (Dec 24 2026; spring added Dec 30), and in their manner for the US ones. The forest's own greens are the map's (terrain-colours.ts).
 import type { Theme } from '../theme/tokens';
-import { FIRST_SMALL, KINDS, CANOLA, COVER, HAY, WHEAT, type Kind } from '../../core/landscape/plants';
-import { ARCTIC, COAST, DRY, LEAFY, MOUNTAINS, NORTH, PRAIRIE, REGIONS, type Look, type Season } from '../../core/landscape/regions';
+import { FIRST_SMALL, KINDS, CANOLA, CORN, COVER, HAY, WHEAT, type Kind } from '../../core/landscape/plants';
+import { ARCTIC, CHAPARRAL, COAST, DESERT, DRY, HAWAII, LEAFY, MOUNTAINS, NORTH, PRAIRIE, REGIONS, SOUTH, type Look, type Season } from '../../core/landscape/regions';
 import type { KindLook } from '../../render/effects/tree-layer';
 import { mapWater } from './style';
 import { mix } from './style-mix';
@@ -23,6 +23,8 @@ const PLANTS: Record<Kind, { leaves: Four; fall?: Four; spring?: Four; bark: str
   leafy: { leaves: ['#5F8F3C', '#6F9D42', '#7BA848', '#568539'], fall: ['#D2401F', '#EE8A1D', '#F3BD2B', '#A92A22'], spring: ['#A9C94F', '#BBD45E', '#CDB662', '#9BBF48'], bark: '#6B5644', twigs: '#7F736A' },
   birch: { leaves: ['#93BB52', '#8FB850', '#9DC25C', '#86AE49'], fall: ['#F6CD3F', '#F4C22D', '#EDB92F', '#F7D658'], spring: ['#B4D85C', '#ABD055', '#BEDE6A', '#A2C94F'], bark: '#DCD8CC', twigs: '#A9A29A' },
   windswept: { leaves: ['#46683F', '#3F5F3B', '#4D6E44', '#42623E'], bark: '#7B6A58' },
+  cactus: { leaves: ['#5E7F4C', '#688954', '#577846', '#719059'], bark: '#7A6E4E' },
+  palm: { leaves: ['#5C8A3A', '#6B9944', '#527D34', '#78A34E'], bark: '#94826A' },
   shrub: { leaves: ['#6F8A45', '#7D9048', '#66803F', '#879A52'], fall: ['#C4432A', '#B0482F', '#D0702F', '#A83A2A'], spring: ['#A3BF55', '#B2C864', '#F2E6E0', '#97B54C'], bark: '#6A5A4A', twigs: '#7D6449' },
   sage: { leaves: ['#9DA982', '#A8B28D', '#929F78', '#B0B896'], bark: '#7A6E5E' },
   grass: { leaves: ['#90B85A', '#A5B863', '#86A951', '#B3BF6C'], fall: ['#D8A854', '#CF9A4A', '#E0B765', '#C48E42'], spring: ['#86BC4C', '#97C558', '#7BB144', '#A2CB62'], bark: '#7A7A40' },
@@ -33,17 +35,32 @@ const PLANTS: Record<Kind, { leaves: Four; fall?: Four; spring?: Four; bark: str
   wheat: { leaves: ['#EEC65A', '#E6BA4C', '#F0CF6A', '#DDB045'], bark: '#C79A3A' },
   canola: { leaves: ['#F1DD3A', '#EAD233', '#F6E651', '#DCCB3A'], bark: '#6F9040' },
   cotton: { leaves: ['#FFFFFF', '#FBFAF4', '#FFFFFF', '#F4F2EA'], bark: '#8A8648' },
+  corn: { leaves: ['#6F9A3A', '#7CA743', '#648E34', '#8AB14E'], bark: '#7A9440' },
 };
+/** Trees that keep their leaves all year: the live oaks of California, and Hawaii's. */
+const EVERGREEN: Partial<Record<number, Four>> = {
+  [CHAPARRAL]: ['#5B7440', '#677F48', '#526A3A', '#718850'],
+  [HAWAII]: ['#4F8A3A', '#5F9A44', '#467D34', '#6CA64E'],
+};
+/** Where the bushes keep theirs too: palmetto, chamise. */
+const GREEN_SHRUBS: readonly number[] = [CHAPARRAL, SOUTH, HAWAII];
+/** The desert's mesquite and palo verde. */
+const DESERT_LEAVES: Four = ['#8FA24F', '#9CAF5A', '#84964A', '#A8B964'];
 /** Grass that is dry even in summer. */
 const DRY_GRASS: Four = ['#ECD38C', '#DCC07A', '#D0B06A', '#E4C880'];
 /** And green for its few weeks of spring. */
 const DRY_GRASS_SPRING: Four = ['#A9BE5E', '#B7C56A', '#9DB455', '#C0C876'];
+/** Landscapes whose grass is gold once the rain stops. */
+const goldGrass = (region: number) => region === DRY || region === DESERT || region === CHAPARRAL;
 /** Spring's first flowers: balsamroot and lupine in the dry hills, trilliums under the maples, crocuses on the prairie, saxifrage on the tundra. */
 const SPRING_FLOWERS: Partial<Record<number, Four>> = {
   [DRY]: ['#F4CF2A', '#EFC21F', '#F7D94A', '#7E5BD0'],
   [LEAFY]: ['#FFFFFF', '#FBFAF4', '#FFFFFF', '#F3D9E4'],
   [PRAIRIE]: ['#9C86D8', '#B3A2E4', '#8A74CC', '#F4CF2A'],
   [ARCTIC]: ['#B4479E', '#C65BAF', '#FFFFFF', '#A23C90'],
+  // Brittlebush and lupine; California poppies.
+  [DESERT]: ['#F4CF2A', '#F7D94A', '#EFC21F', '#8A74CC'],
+  [CHAPARRAL]: ['#F08A1C', '#F59A2E', '#EC7B14', '#7E5BD0'],
 };
 /** Rocks in dry country are warmer. */
 const DRY_ROCK: Four = ['#A08C74', '#AA967E', '#94816B', '#B0A08A'];
@@ -55,14 +72,16 @@ const blend = (a: Four, b: Four, t: number) => a.map((c, i) => mix(c, b[i]!, t))
 /** How each kind looks where the map is: by theme, landscape and season. */
 export function kindLooks(theme: Theme, region: number, look: Look): KindLook[] {
   return KINDS.map((kind, k) => {
-    const p = PLANTS[kind], winter = look.season === 'winter', spring = look.season === 'spring', other = spring ? p.spring : p.fall, down = winter && Boolean(p.twigs) && k < FIRST_SMALL;
+    const p = PLANTS[kind], winter = look.season === 'winter', spring = look.season === 'spring', other = spring ? p.spring : p.fall, always = kind === 'leafy' ? EVERGREEN[region] : kind === 'shrub' && GREEN_SHRUBS.includes(region) ? p.leaves : undefined, down = winter && Boolean(p.twigs) && k < FIRST_SMALL && !always;
     let leaves: Four = kind === 'fir' ? (Array(4).fill(terrainColour('forest', theme)) as unknown as Four)
-      : region === DRY && kind === 'grass' ? (spring ? blend(DRY_GRASS, DRY_GRASS_SPRING, look.turn) : DRY_GRASS) : region === DRY && kind === 'rock' ? DRY_ROCK
+      : goldGrass(region) && kind === 'grass' ? (spring ? blend(DRY_GRASS, DRY_GRASS_SPRING, look.turn) : DRY_GRASS) : (region === DRY || region === DESERT) && kind === 'rock' ? DRY_ROCK
         : spring && kind === 'flower' ? SPRING_FLOWERS[region] ?? p.leaves
           : other ? blend(p.leaves, other, look.turn) : p.leaves;
     // The leafy trees of the west turn yellow, not red; nor do they bud red in spring, as the maples do.
     if (kind === 'leafy' && region !== LEAFY && other) leaves = blend(p.leaves, spring ? [other[0], other[1], other[3], other[1]] : [other[2], other[1], other[2], '#D9A92C'], look.turn);
-    if (winter && p.twigs) leaves = Array(4).fill(p.twigs) as unknown as Four;
+    if (kind === 'leafy' && region === DESERT) leaves = DESERT_LEAVES;
+    if (always) leaves = always;
+    if (winter && p.twigs && !always) leaves = Array(4).fill(p.twigs) as unknown as Four;
     if (theme === 'light' && kind !== 'fir') leaves = leaves.map((c) => mix(c, '#FFFFFF', LIGHTER)) as unknown as Four;
     return { leaves: leaves.map(rgb) as unknown as KindLook['leaves'], bark: rgb(p.bark), bare: down, greens: kind === 'fir' };
   });
@@ -74,15 +93,27 @@ const FOREST: Partial<Record<number, Ground>> = {
   [COAST]: ['#3F6A41', '#446A3F', '#41643F', '#47743F'],
   [DRY]: ['#A79A5C', '#A8925A', '#A08C5C', '#98A25A'],
   [NORTH]: ['#5A7345', '#7C6B3C', '#66693F', '#677F45'],
+  [DESERT]: ['#A0935F', '#9E8E5C', '#988A5E', '#949A5C'],
+  [CHAPARRAL]: ['#97905A', '#948A56', '#7F8A50', '#7D9150'],
+  [SOUTH]: ['#62803F', '#77783F', '#7C7547', '#6C9044'],
+  [HAWAII]: ['#4A7A3A', '#4A7A3A', '#4A7A3A', '#4A7A3A'],
 };
 const LEAVES: Partial<Record<number, Ground>> = {
   [LEAFY]: ['#5F8A43', '#96683F', '#85735E', '#8BAB4C'],
+  [SOUTH]: ['#5E8840', '#A0783C', '#867556', '#82A84A'],
+  [DESERT]: ['#93975A', '#A8954F', '#938763', '#96A05A'],
+  [CHAPARRAL]: ['#8A8C52', '#8C8650', '#738A4C', '#76934A'],
+  [HAWAII]: ['#4F8A3C', '#4F8A3C', '#4F8A3C', '#4F8A3C'],
 };
 const GRASS: Partial<Record<number, Ground>> = {
   [DRY]: ['#CDB06C', '#C4A566', '#BFA268', '#A3B25E'],
   [PRAIRIE]: ['#A9B563', '#BFA25A', '#B39B66', '#9DB85C'],
   [MOUNTAINS]: ['#83A455', '#B07E3E', '#99925F', '#8DB35A'],
   [COAST]: ['#83A455', '#A78A48', '#99925F', '#8DB658'],
+  [DESERT]: ['#CDB27C', '#C6A974', '#C0A675', '#B3AE6C'],
+  [CHAPARRAL]: ['#D3B566', '#CBA95E', '#97A85A', '#8FB452'],
+  [SOUTH]: ['#8FAE56', '#A9A55A', '#ACA26A', '#8FB857'],
+  [HAWAII]: ['#8CB04E', '#8CB04E', '#8CB04E', '#8CB04E'],
 };
 const COMMON: Record<number, Ground> = {
   [COVER.leaf]: ['#6A9049', '#C9A03A', '#8A7D66', '#93B052'],
@@ -97,8 +128,19 @@ const COMMON: Record<number, Ground> = {
 };
 /** Streets, yards and roofs from above. The worker mixes it with the grass around by how built up a place is. */
 const PAVED: Ground = ['#A39F93', '#A19A8D', '#9C968A', '#A39F93'];
-const SHRUB_DRY: Ground = ['#B7A66C', '#B49A62', '#AB9868', '#A5AC66'];
-const CROPS: Record<number, Ground> = { [WHEAT]: ['#C9A64C', '#C79F45', '#B99A5B', '#8C8A4E'], [CANOLA]: ['#B9BA47', '#A88A4C', '#A58D5E', '#85694A'], [HAY]: ['#8FAE4C', '#B79C50', '#A99260', '#84B04C'] };
+const SHRUB: Partial<Record<number, Ground>> = {
+  [DRY]: ['#B7A66C', '#B49A62', '#AB9868', '#A5AC66'],
+  [DESERT]: ['#C9A67A', '#C4A075', '#BE9D75', '#BDA673'],
+  [CHAPARRAL]: ['#8D8A55', '#8B8252', '#7B854F', '#7F8F50'],
+  [SOUTH]: ['#7F9A50', '#8E8C4A', '#8C8354', '#88A351'],
+  [HAWAII]: ['#7A9A4A', '#7A9A4A', '#7A9A4A', '#7A9A4A'],
+};
+/** Bare ground: the desert's sand and red rock, Hawaii's dark lava. */
+const BARE: Partial<Record<number, Ground>> = {
+  [DESERT]: ['#CFA783', '#CFA783', '#CCA583', '#CFA783'],
+  [HAWAII]: ['#6B625B', '#6B625B', '#6B625B', '#6B625B'],
+};
+const CROPS: Record<number, Ground> = { [WHEAT]: ['#C9A64C', '#C79F45', '#B99A5B', '#8C8A4E'], [CANOLA]: ['#B9BA47', '#A88A4C', '#A58D5E', '#85694A'], [HAY]: ['#8FAE4C', '#B79C50', '#A99260', '#84B04C'], [CORN]: ['#6E9A3E', '#C2A055', '#B39A66', '#94805A'] };
 /** Fields lie side by side in the prairies; elsewhere they are pasture. */
 export const CROP_SLOT = 20;
 /** Classes to a landscape in the list below. */
@@ -106,7 +148,7 @@ export const SLOTS = 32;
 const SEASONS: Season[] = ['summer', 'fall', 'winter', 'spring'];
 
 /** The needle trees that make up a landscape's forest, whose green it has from far off; the map's own forest green elsewhere. */
-const CONIFERS: Partial<Record<number, Kind>> = { [DRY]: 'pine', [NORTH]: 'spruce', [ARCTIC]: 'spruce' };
+const CONIFERS: Partial<Record<number, Kind>> = { [DRY]: 'pine', [NORTH]: 'spruce', [ARCTIC]: 'spruce', [DESERT]: 'pine', [CHAPARRAL]: 'pine', [SOUTH]: 'pine' };
 
 /** How the treetops look from far off, in the ground's own list: the trees' green, not the needles and moss under them. */
 export function woodsPalette(theme: Theme, ground: Uint8Array): Uint8Array {
@@ -135,11 +177,12 @@ export function groundPalette(theme: Theme, look: (region: number) => Look): Uin
         case COVER.taiga: return FOREST[NORTH]!;
         case COVER.leaf: return leaves;
         case COVER.mixed: return [0, 1, 2, 3].map((i) => mix(needles[i]!, leaves[i]!, 0.5)) as unknown as Ground;
-        case COVER.shrub: return region === DRY ? SHRUB_DRY : COMMON[cover]!;
+        case COVER.shrub: return SHRUB[region] ?? COMMON[cover]!;
+        case COVER.bare: return BARE[region] ?? COMMON[cover]!;
         case COVER.town: return PAVED;
         case COVER.grass: return GRASS[region] ?? COMMON[COVER.grass]!;
         case COVER.crops: return region === PRAIRIE ? CROPS[WHEAT]! : CROPS[HAY]!;
-        case CROP_SLOT: case CROP_SLOT + 1: case CROP_SLOT + 2: return CROPS[cover - CROP_SLOT]!;
+        case CROP_SLOT: case CROP_SLOT + 1: case CROP_SLOT + 2: case CROP_SLOT + 3: return CROPS[cover - CROP_SLOT]!;
         default: return COMMON[cover] ?? null;
       }
     };

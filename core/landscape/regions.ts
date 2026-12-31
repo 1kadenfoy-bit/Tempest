@@ -1,33 +1,35 @@
-// Which of seven landscapes a place in Canada belongs to, and its season
+// Which of eleven landscapes a place in Canada or the United States belongs to, and its season
 // (Kaden, Dec 24 2026: coastal rainforest, dry interior, high alpine, northern
-// spruce, leafy forest, prairie and Arctic tundra, each where it really is).
+// spruce, leafy forest, prairie and Arctic tundra, each where it really is; Dec 27: "I'd like to now
+// include USA in the mix ... (data, environmental 3d models, etc)", for which
+// the desert, the chaparral, the warm south and Hawaii were added).
 //
-// The areas are the world's ecoregions (RESOLVE 2017), sorted into the seven
+// The areas are the world's ecoregions (RESOLVE 2017), sorted into them
 // and drawn on a grid of a tenth of a degree (public/landscape/regions.bin,
 // tools/build-landscapes.mjs). What stands on the ground inside an area comes
 // from the land cover map (core/landscape/plants.ts).
 import { bandsAt } from '../elevation/bands';
 
 /** In the grid's own numbers; 0 is nowhere (the open sea, and countries without a land cover map yet). */
-export const COAST = 1, DRY = 2, MOUNTAINS = 3, NORTH = 4, LEAFY = 5, PRAIRIE = 6, ARCTIC = 7;
-export const REGIONS = 8;
+export const COAST = 1, DRY = 2, MOUNTAINS = 3, NORTH = 4, LEAFY = 5, PRAIRIE = 6, ARCTIC = 7, DESERT = 8, CHAPARRAL = 9, SOUTH = 10, HAWAII = 11;
+export const REGIONS = 12;
 
 export interface RegionGrid { west: number; north: number; perDegree: number; nx: number; ny: number; cells: Uint8Array }
 
 const HEAD = 12;
 /**
- * The file: west and north edge (degrees), cells to a degree, columns and rows, one spare, two bytes each; then runs of
- * one landscape, row by row from the north-west: its number in the low three bits and the run's length above them, or
- * 31 there and the length in the next two bytes.
+ * The file: west and north edge (degrees), cells to a degree, columns and rows, and how many bits hold a landscape's number
+ * (0: three), two bytes each; then runs of one landscape, row by row from the north-west: its number in the low bits and
+ * the run's length above them, or all of those set and the length in the next two bytes.
  */
 export function readRegions(file: ArrayBuffer): RegionGrid {
-  const v = new DataView(file), nx = v.getUint16(6, true), ny = v.getUint16(8, true), cells = new Uint8Array(nx * ny);
+  const v = new DataView(file), nx = v.getUint16(6, true), ny = v.getUint16(8, true), bits = v.getUint16(10, true) || 3, long = (1 << (8 - bits)) - 1, cells = new Uint8Array(nx * ny);
   let at = 0, p = HEAD;
   while (p < file.byteLength && at < cells.length) {
     const b = v.getUint8(p++);
-    let run = b >> 3;
-    if (run === 31) { run = v.getUint16(p, true); p += 2; }
-    cells.fill(b & 7, at, at + run);
+    let run = b >> bits;
+    if (run === long) { run = v.getUint16(p, true); p += 2; }
+    cells.fill(b & ((1 << bits) - 1), at, at + run);
     at += run;
   }
   if (at !== cells.length || p !== file.byteLength) throw new Error('landscapes: the runs do not fill the grid');
@@ -53,8 +55,21 @@ export function regionShares(g: RegionGrid, lon: number, lat: number, out: Float
   return true;
 }
 
-/** Where the trees stop (m): the app's typical figures for the western mountains; further east the land cover alone tells. */
-export const treelineAt = (lat: number, lon: number): number => (lon < -113 ? bandsAt(lat, lon).alpineBottom : 9000);
+const between = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+/**
+ * Where the trees stop (m): the app's typical figures for the western mountains; further east the land cover alone tells.
+ * South of Canada and in Alaska, rounded typical heights: the Cascades some 1,900 at Rainier and 2,100 at Hood, the
+ * Sierra 3,200, the Rockies 2,500 in Montana, 3,000 in Wyoming and 3,500 in Colorado; Alaska 1,000 falling to 600 in the
+ * Brooks Range; Hawaii 2,800.
+ */
+export function treelineAt(lat: number, lon: number): number {
+  if (lat < 23) return 2800;
+  if (lon < -141) return between(1050 - (lat - 60) * 50, 600, 1050);
+  if (lat >= 49) return lon < -113 ? bandsAt(lat, lon).alpineBottom : 9000;
+  if (lon > -103.5) return 9000;
+  const coast = between(1700 + (48.5 - lat) * 136, 1650, 3300), rockies = between(2450 + (47.5 - lat) * 125, 2250, 3650), east = between((lon + 119) / 6, 0, 1);
+  return coast + (rockies - coast) * east;
+}
 
 /** The landscape a place has most of, or 0. */
 export function regionAt(g: RegionGrid, lon: number, lat: number): number {
@@ -83,6 +98,12 @@ const DATES: Record<number, readonly [out: number, green: number, turning: numbe
   [LEAFY]: [5.3, 6.4, 9.8, 11.1],
   [PRAIRIE]: [5.4, 6.6, 9.3, 10.5],
   [ARCTIC]: [6.6, 7.4, 8.6, 9.8],
+  [DESERT]: [2.5, 4.2, 11.0, 12.5],
+  // The hills are green while it rains, and gold all summer.
+  [CHAPARRAL]: [1.0, 5.6, 12.5, 13.1],
+  [SOUTH]: [3.2, 4.5, 10.8, 12.3],
+  // No seasons to speak of.
+  [HAWAII]: [0, 0, 14, 15],
 };
 /** Leaves take this long to turn, in months. */
 const TURNING = 0.5;

@@ -149,6 +149,37 @@ function windswept(sides: number, layers: number): Float32Array {
   }
   return s.done();
 }
+/** A saguaro: a ribbed column, with an arm or two that bend up beside it. */
+function cactus(sides: number, arms: number): Float32Array {
+  const s = new Shape();
+  const column = (x: number, y: number, from: number, to: number, r: number) => {
+    for (let k = 0; k < sides; k++) {
+      const [a, b] = [k, k + 1].map((i) => (i / sides) * 2 * Math.PI) as [number, number], m = (a + b) / 2, n: V3 = [Math.cos(m) * 0.95, Math.sin(m) * 0.95, 0.3];
+      const at = (w: number, z: number, t: number): V3 => [x + Math.cos(w) * t, y + Math.sin(w) * t, z], high = to - r * 0.12;
+      s.triangle(at(a, from, r * 0.85), at(b, from, r * 0.85), at(a, high, r), [0.45, 0.45, 0.9], n).triangle(at(a, high, r), at(b, from, r * 0.85), at(b, high, r), [0.9, 0.45, 0.9], n);
+      s.triangle(at(a, high, r), at(b, high, r), [x, y, to], [0.9, 0.9, 1], [n[0] * 0.4, n[1] * 0.4, 0.9]);
+    }
+  };
+  column(0, 0, 0, 1, 0.3);
+  for (let i = 0; i < arms; i++) {
+    const a = i * 2.6 + 0.4, x = Math.cos(a) * 0.78, y = Math.sin(a) * 0.78, z = 0.38 + 0.09 * i;
+    s.clump([x * 0.62, y * 0.62, z], [0.42, 0.42, 0.045], Math.max(4, sides - 1), 1, i + 3, 0, () => 0.6);
+    column(x, y, z - 0.02, 0.72 + 0.1 * jitter(i + 2), 0.2);
+  }
+  return s.done();
+}
+/** A palm: a bare trunk and a head of fronds that arch over. */
+function palm(fronds: number, trunk: number): Float32Array {
+  const s = new Shape();
+  s.stick([0, 0, 0], [0.04, 0, 0.8], trunk, 0.8);
+  for (let i = 0; i < fronds; i++) {
+    const a = i * 2.4, c = Math.cos(a), d = Math.sin(a), rise = i % 3 === 0 ? 0.19 : i % 3 === 1 ? 0.1 : -0.02, wide = 0.24;
+    const at = (r: number, w: number, z: number): V3 => [0.04 + c * r - d * w, d * r + c * w, z];
+    s.triangle([0.04, 0, 0.79], at(0.55, wide, 0.8 + rise * 0.9), at(0.55, -wide, 0.8 + rise * 0.9), [0.4, 0.85, 0.85], [c * 0.3, d * 0.3, 0.9]);
+    s.triangle(at(0.55, wide, 0.8 + rise * 0.9), at(1, 0, 0.7 + rise), at(0.55, -wide, 0.8 + rise * 0.9), [0.85, 0.9, 0.85], [c * 0.5, d * 0.5, 0.75]);
+  }
+  return s.done();
+}
 const rock = (sides: number, rows: number, seed: number) => new Shape().clump([0, 0, 0.32], [1, 0.85, 0.6], sides, rows, seed, 0.2, (z) => 0.35 + 0.65 * z).done();
 const bush = (sides: number, clumps: number) => {
   const s = new Shape();
@@ -184,6 +215,8 @@ export const FORMS: Record<Kind, Form> = {
   leafy: { wide: [1.2, 0.22], typical: 17, models: [ROUND, ROUNDER, crown(6, 0.24, 0.26, 0.58, 5, 2, 0.05), crown(10, 0.24, 0.2, 0.5, 7, 3, 0.05)], bare: BARE },
   birch: { wide: [0.8, 0.14], typical: 13, models: [ROUND, ROUNDER, crown(5, 0.32, 0.24, 0.62, 5, 2, 0.06), crown(8, 0.32, 0.18, 0.55, 7, 3, 0.06)], bare: BARE },
   windswept: { wide: [0.4, 0.45], typical: 4, models: [bush(4, 1), windswept(4, 2), windswept(5, 4)] },
+  cactus: { wide: [0.3, 0.13], typical: 7, models: [cactus(4, 0), cactus(5, 2), cactus(8, 3)] },
+  palm: { wide: [1.4, 0.12], typical: 11, models: [palm(5, 0.05), palm(9, 0.06), palm(16, 0.07)] },
   shrub: { wide: [0, 0.8], typical: 1.2, models: [bush(5, 2), bush(6, 3), bush(7, 5)] },
   sage: { wide: [0, 0.8], typical: 1.1, models: [bush(5, 2), bush(6, 3), bush(7, 5)] },
   grass: { wide: [0.25, 0.85], typical: 1, models: [tuft(5, 0.26, 0.75), tuft(9, 0.13, 0.8)] },
@@ -194,4 +227,5 @@ export const FORMS: Record<Kind, Form> = {
   wheat: { wide: [0.5, 0.7], typical: 1, models: [tuft(5, 0.3, 0.6), tuft(9, 0.12, 0.65), tuft(12, 0.05, 0.65, 0.12)] },
   canola: { wide: [0.5, 0.7], typical: 1, models: [tuft(5, 0.3, 0.6), tuft(7, 0.06, 0.65, 0.22), tuft(12, 0.05, 0.7, 0.15)] },
   cotton: { wide: [0.1, 0.7], typical: 0.7, models: [tuft(3, 0.05, 0.6, 0.3), tuft(6, 0.04, 0.7, 0.16)] },
+  corn: { wide: [0.35, 0.2], typical: 2.2, models: [tuft(5, 0.3, 0.7), tuft(8, 0.15, 0.8), tuft(13, 0.09, 0.85)] },
 };

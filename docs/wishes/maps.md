@@ -111,6 +111,7 @@ Tried by Kaden on the preview the same day: "Okay I like these environments."
 ## Roofs (Dec 30)
 
 72. 3D buildings have roofs: close in, shingles on houses and gravel with seams and vents on larger ones; white with snow where the ground around them is white, from as far out as the buildings show. (Kaden, Dec 27, 2026: "Like a snowy room dry roof or dry roof")
+73. The landscapes are drawn in the USA as in Canada, with four of its own: desert (saguaros, sagebrush on sand), chaparral (oaks, golden hills), the warm south (pines, palms, green bushes in winter) and Hawaii (palms, rainforest). Farmland there has corn too. (Kaden, Dec 27, 2026: "make all of North America unified... (data, environmental 3d models, etc)")
 
 ## Changed
 
