@@ -24,6 +24,8 @@ export interface SettingsHandlers {
     save(): void;
     remove(area: SavedArea): Promise<void>;
   };
+  /** The performance recording: what is on the phone, and its buttons. */
+  recording: { kept: { on: boolean } | null; start(): void; stop(): void; show(): void };
 }
 
 function group(title: string): HTMLElement {
@@ -145,6 +147,24 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   sync();
   if (listEl.children.length) saved.append(note('Swipe left on an item to delete it.'));
 
+  // The performance recorder (app/perf/recorder.ts): on, off, and the last one while it is kept.
+  const perf = group('Performance');
+  const { kept } = h.recording;
+  const wide = (id: string, text: string, onTap: () => void) => {
+    const b = document.createElement('button');
+    b.className = 'wide-button';
+    b.id = id;
+    b.textContent = text;
+    b.addEventListener('click', onTap);
+    perf.append(b);
+  };
+  if (kept?.on) wide('stop-recording', 'Stop recording', h.recording.stop);
+  else wide('start-recording', kept ? 'Record again' : 'Record performance', h.recording.start);
+  if (kept && !kept.on) wide('show-recording', 'See the last recording', h.recording.show);
+  perf.append(note(kept && !kept.on
+    ? 'Recording again replaces the last one.'
+    : 'Records how fast the app answers while you use it. It stays on this phone until you share it, and leaves out where you looked.'));
+
   // Credits sit at the bottom, folded away until asked for.
   const credits = group('Credits');
   const fold = document.createElement('button');
@@ -183,6 +203,6 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   line.id = 'app-version';
   version.append(line);
 
-  wrap.append(units, time, theme, saved, credits, version);
+  wrap.append(units, time, theme, saved, perf, credits, version);
   return wrap;
 }
