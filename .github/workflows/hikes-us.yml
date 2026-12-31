@@ -60,7 +60,7 @@ jobs:
         run: |
           mkdir -p work cut
           for s in $(node tools/hikes/states.mjs "$GROUP"); do
-            curl -fsSL --retry 4 -o all.pbf "https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf"
+            curl -fsSL --retry 8 --retry-delay 20 --retry-all-errors -o all.pbf "https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf"
             osmium fileinfo all.pbf | grep -i timestamp | tail -1 >> work/about.txt
             osmium tags-filter all.pbf -o "cut/trails-$s.pbf" \
               w/highway=path,footway,track,bridleway,steps,via_ferrata,cycleway,pedestrian \
