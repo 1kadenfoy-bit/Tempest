@@ -153,5 +153,28 @@ export function compose(bbox: readonly [number, number, number, number], nx: num
       cover[k] = 1;
     }
   }
+  // A square whose middle lies on the shore is worked out for no waves: it takes its neighbours', and the map's own shoreline cuts the colours.
+  if (lakes) reachShore({ bbox, nx, ny, h, t, e, n, cover });
   return { bbox, nx, ny, h, t, e, n, cover };
+}
+
+/** Squares the picture's waves are carried in over the shore. */
+const OVER_SHORE = 3;
+/** Carries the waves a few squares past their edge, each ring the mean of the known squares beside it. In place. */
+function reachShore(p: WavePicture): void {
+  const { nx, ny, h, t, e, n, cover } = p, parts = [h, t, e, n];
+  for (let r = 0; r < OVER_SHORE; r++) {
+    const ring: number[] = [], means: number[] = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i, sum = [0, 0, 0, 0];
+      if (cover[k]) continue;
+      let c = 0;
+      for (let b = Math.max(0, j - 1); b <= Math.min(ny - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(nx - 1, i + 1); a++) {
+        const q = b * nx + a;
+        if (cover[q]) { c++; parts.forEach((v, m) => { sum[m]! += v[q]!; }); }
+      }
+      if (c) { ring.push(k); means.push(...sum.map((v) => v / c)); }
+    }
+    ring.forEach((k, q) => { parts.forEach((v, m) => { v[k] = means[q * 4 + m]!; }); cover[k] = 1; });
+  }
 }
