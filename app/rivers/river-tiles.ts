@@ -1,5 +1,5 @@
-// The rivers of Canada and the rapids of BC, read from the two tile files that
-// come with the app (public/rivers, tools/rivers/lines.mjs and canada.mjs): for
+// The rivers of Canada and the US and the rapids of BC, read from the tile files
+// that come with the app (public/rivers, tools/rivers/lines.mjs and canada.mjs): for
 // the map, and for the river and the rapids at the pin.
 import { VectorTile, type VectorTileLayer } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
@@ -15,7 +15,7 @@ let archives: PMTiles[] | null = null, registered = false;
 
 async function piece(z: number, x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer> {
   archives ??= TILES.files.map((file) => new PMTiles(new RangeOrWholeSource(new URL(file, document.baseURI).href)));
-  // The first that has the tile: where both reach, Canada's holds BC's lines too.
+  // The first that has the tile: where both reach, the United States' holds Canada's lines too, and Canada's BC's.
   for (const archive of archives) { const got = await archive.getZxy(z, x, y, signal); if (got) return got.data; }
   return new ArrayBuffer(0);
 }

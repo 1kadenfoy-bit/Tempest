@@ -57,10 +57,10 @@ Merge one row at a time.
 | **Avalanche terrain ratings, field reports, incidents** | Avalanche Canada | `adapters/avalanche-canada/` | None found that is open for the whole country |
 | **Snow depth now** | ECCC's analysis | `adapters/eccc-geomet/caldas.ts`, `app/snow/start.ts` picks by country | Done for the lower 48 states: SNODAS once a day, cut up by the station helper (`tools/snow/`, `adapters/nohrsc-snow/`). Alaska and Hawaii: the forecast's own depth, corrected by stations |
 | **Snow by the hour, cornices** | worked out | `core/snow/` | Works, from the US models. Its limits are tuned on BC |
-| **Rivers: gauges** | Water Survey of Canada | `adapters/eccc-hydrometric/`, `tools/rivers/`, `app/rivers/` | Not started (US Geological Survey) |
-| **Rivers: lines** | BC's atlas; OpenStreetMap elsewhere | `tools/rivers/lines.mjs`, `canada.mjs` | Not started |
-| **Rivers: forecast** | BC only | `adapters/bc-river-forecast/` | Not started (National Water Prediction Service) |
-| **Rivers: rapids, flow between gauges** | BC only | `layers/rivers/`, `tools/rivers/` | Not started |
+| **Rivers: gauges** | Water Survey of Canada | `adapters/eccc-hydrometric/`, `adapters/usgs-rivers/`, `tools/rivers/`, `app/rivers/` | Done: 8,304 gauges of the US Geological Survey (`tools/rivers/usa.mjs`), their past three days copied by the station helper (`relay-us.mjs`) |
+| **Rivers: lines** | BC's atlas; OpenStreetMap elsewhere | `tools/rivers/lines.mjs`, `canada.mjs` | Done: OpenStreetMap's, with `canada.mjs --us` |
+| **Rivers: forecast** | BC only | `adapters/bc-river-forecast/`, `adapters/nws-rivers/` | Done where the National Weather Service issues one: up to 4,355 gauges, many of them only in high water |
+| **Rivers: rapids, flow between gauges** | BC only | `layers/rivers/`, `tools/rivers/` | Not started: they rest on BC's own river survey |
 | **Tides** | 5,690 stations of the world | `adapters/tide-stations/`, gauges in `app/stations/networks.ts` | Done, with NOAA's measured gauges |
 | **Currents** | ECCC's coastal models | `app/tide/currents.ts` | The world's 8 km model; ECCC's near the border |
 | **Waves** | ECCC 2.5 km; world 8 km; lakes worked out | `adapters/eccc-geomet/waves.ts`, `app/waves/` | Works: ECCC's on the Great Lakes and near the border, the world's elsewhere |
@@ -91,6 +91,9 @@ Merge one row at a time.
   the dry hills turn to fir, and the treeline, both climb toward the south.
 - An official list can hold rows nobody closed: most of the US wildfire list is
   small fires months old. Read a whole day's answer before choosing what to ask.
+- The US Geological Survey answers some hundreds of requests, then refuses for
+  a while: the gauges' records take hours to fetch. Keep the cache folder, and
+  start the script again where it stopped.
 - Look at the new landscapes in the app, in summer and in winter: Florida first
   came out with bare trees and red bushes in December.
 - The National Weather Service answers "out of bounds" for a place outside the

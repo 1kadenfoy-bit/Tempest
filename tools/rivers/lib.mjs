@@ -28,9 +28,9 @@ export function record(rows) {
  * Level from flow, h = h0 + (Q / a)^(1/b), fitted to the last four years a
  * gauge has: [ln a, b, h0, typical miss in cm]. Null when they do not go together.
  */
-export function fitRating(rows) {
+export function fitRating(rows, fewest = 200) {
   const both = rows.filter((r) => typeof r[1] === 'number' && r[2] > 0).slice(-1460);
-  if (both.length < 200) return null;
+  if (both.length < fewest) return null;
   const h = both.map((r) => r[1]), lnQ = both.map((r) => Math.log(r[2])), lowest = Math.min(...h), span = Math.max(...h) - lowest;
   if (span < 0.1) return null;
   let best = null;
@@ -67,6 +67,31 @@ export function nameOf(name) {
   const at = name.search(/ (NEAR|ABOVE|BELOW|AT|BETWEEN|NO\.) ?/);
   const short = words(at > 0 ? name.slice(0, at) : name);
   return { short: short[0].toUpperCase() + short.slice(1), spot: at > 0 ? words(name.slice(at + 1)) : '' };
+}
+
+const SHORT = { R: 'River', RV: 'River', RIV: 'River', C: 'Creek', CR: 'Creek', CK: 'Creek', CRK: 'Creek', FK: 'Fork', FRK: 'Fork', BR: 'Branch', LK: 'Lake', BYU: 'Bayou', SLU: 'Slough', TRIB: 'Tributary', SPR: 'Spring', SPGS: 'Springs', MF: 'Middle Fork', NF: 'North Fork', SF: 'South Fork', EF: 'East Fork', WF: 'West Fork', NB: 'North Branch', SB: 'South Branch', EB: 'East Branch', WB: 'West Branch', CYN: 'Canyon', LTL: 'Little', LIL: 'Little', MTN: 'Mountain', MT: 'Mount' };
+const STATE_END = /(?:[,.] *| +)\(?(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|Nebr|Florida|Calif|Tex|Ariz|Wash)\.?\)?$/i;
+const SIDES = { N: 'North', S: 'South', E: 'East', W: 'West', M: 'Middle', MID: 'Middle', NO: 'North', SO: 'South' };
+const WHERE = { NR: 'near', BL: 'below', BLW: 'below', BLO: 'below', AB: 'above', ABV: 'above', '@': 'at' };
+const PLACES = { RD: 'Road', HWY: 'Highway', ST: 'Street', DR: 'Drive', AV: 'Avenue', AVE: 'Avenue', PKWY: 'Parkway', CYN: 'Canyon', CONFL: 'confluence', BNDY: 'boundary', BLVD: 'Boulevard', LN: 'Lane', CO: 'County', DIV: 'Diversion', RES: 'Reservoir', SPGS: 'Springs', CRK: 'Creek', CTR: 'Center', LK: 'Lake', CR: 'Creek', CK: 'Creek', R: 'River', C: 'Creek', FK: 'Fork', BR: 'Bridge', MTN: 'Mountain', JCT: 'Junction' };
+/** "MF SNOQUALMIE R NR TANNER, WA" as a name, "Middle Fork Snoqualmie River", and where on it, "near Tanner": the US Geological Survey shortens its words, each state in its own way. */
+export function nameOfUs(name) {
+  const all = name.replace(/\s+/g, ' ').trim().replace(STATE_END, '').replace(/\.(?= |$|,)/g, '').replaceAll('@', ' @ ').replace(/\bNO (?=\d)/gi, '№').replace(/\s+/g, ' ').split(' ');
+  const plain = (w) => w.toUpperCase().replace(/,$/, '');
+  let at = all.findIndex((w, i) => i > 0 && (WHERE[plain(w)] || /^(NEAR|ABOVE|BELOW|AT|BETWEEN|BTW|DS|US|UPSTREAM|DOWNSTREAM)$/.test(plain(w)) || (plain(w) === 'A' && i > 1)));
+  if (at < 0) at = all.length;
+  const say = (w) => (/^\d+(ST|ND|RD|TH)$/i.test(w) ? w.toLowerCase() : /\d/.test(w) ? w : (w[0] === '(' ? w.slice(0, 2) : w[0]).toUpperCase() + w.slice(w[0] === '(' ? 2 : 1).toLowerCase().replace(/([-/'’])(\w)(?=\w)/g, (_, s, c) => s + c.toUpperCase()));
+  const tail = (w) => (w.endsWith(',') ? ',' : ''), little = new Set(['OF', 'THE', 'AND', 'TO', 'IN', 'ON', 'A', 'DE', 'AT', 'NEAR', 'ABOVE', 'BELOW', 'BETWEEN', 'UPSTREAM', 'DOWNSTREAM', 'MOUTH']);
+  const short = all.slice(0, at).map((w, i) => (i > 0 && little.has(plain(w)) ? w.toLowerCase() : `${(i > 0 || SHORT[plain(w)]?.includes(' ') || ['LTL', 'LIL', 'MT'].includes(plain(w)) ? SHORT[plain(w)] : undefined) ?? (i < at - 1 ? SIDES[plain(w)] : undefined) ?? say(plain(w))}${tail(w)}`)).join(' ');
+  const spot = all.slice(at).map((w, i) => (i === 0 && plain(w) === 'A' ? 'at' : WHERE[plain(w)] ?? (little.has(plain(w)) ? w.toLowerCase() : `${(i > 1 || ['HWY', 'LK', 'CRK', 'SPGS'].includes(plain(w)) ? PLACES[plain(w)] : undefined) ?? (/^(N|S|E|W)$/.test(plain(w)) && i < all.length - at - 1 ? SIDES[plain(w)] : undefined) ?? say(w.replace(/,$/, ''))}${tail(w)}`))).join(' ');
+  const tidy = (t) => t.replace(/,$/, '').replaceAll("'", '’').replaceAll('№', 'No. ').replace(/\bMc([a-z])(?=[a-z])/g, (_, c) => `Mc${c.toUpperCase()}`);
+  return { short: tidy(short), spot: tidy(spot) };
+}
+
+/** Each month's average over all years, from the Survey's own table [month, average, how many years]. Null with none. */
+export function monthsOf(rows, unit = 1) {
+  const avg = Array.from({ length: 12 }, (_, m) => { const r = (rows ?? []).filter((x) => x[0] === m + 1 && typeof x[1] === 'number' && x[1] >= 0).sort((a, b) => b[2] - a[2])[0]; return r && r[2] >= FEWEST_MONTHS ? [round(r[1] * unit), r[2]] : null; });
+  return avg.some(Boolean) ? { avg } : null;
 }
 
 /**

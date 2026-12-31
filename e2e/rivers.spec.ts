@@ -11,12 +11,14 @@ import { expect, test, pickLayer, type Page } from './fixtures';
 
 test.use({ serviceWorkers: 'block' });
 const H = 3_600_000, NOW = Date.parse('2026-11-28T06:30:00Z'), hour = Math.floor(NOW / H), headers = { 'access-control-allow-origin': '*' };
-const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; prov: string; fc?: 1; pct?: number[] }[] };
+const listed = (file: string) => (JSON.parse(readFileSync(`public/rivers/${file}`, 'utf8')) as { gauges: { id: string; prov: string; fc?: 1; pct?: number[] }[] }).gauges;
+const gauges = [...listed('gauges.json'), ...listed('gauges-us.json')];
 const PLACES = {
   squamish: { lng: -123.2032, lat: 49.795, label: 'Squamish River' },
   // On the river since Dec 30, 2026: a pin a kilometre off it, as before, now has no river (Kaden, Dec 27: "if far say no river").
   elaho: { lng: -123.47841, lat: 50.1332, label: 'Elaho River' },
   bow: { lng: -115.5718, lat: 51.1722, label: 'Bow River' },
+  skykomish: { lng: -121.6668, lat: 47.8373, label: 'Skykomish River' },
   ridge: { lng: -123.4, lat: 49.42, label: 'Ridge' },
 };
 
@@ -151,6 +153,20 @@ test('outside BC a gauge reads the same, and the rivers round it are drawn', asy
   await expect(page.locator('body')).toHaveAttribute('data-river-pin', '05BB001');
   await expect(page.locator('#hero-chip-text')).toHaveText('Usual for this river');
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-114.6, 51.1], zoom: 8.5 }));
+  await expect(marks(page).first()).toBeAttached();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { tempestMap: { queryRenderedFeatures(o: unknown): unknown[] } }).tempestMap.queryRenderedFeatures({ layers: ['rivers-line'] }).length), { timeout: 30_000 }).toBeGreaterThan(10);
+});
+
+// Kaden, Dec 27, 2026: "make all of North America unified".
+test('in the US a gauge reads the same, with its own services named', async ({ page }) => {
+  await open(page, 'skykomish');
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', '12134500');
+  await expect(page.locator('#hero-chip-text')).toHaveText('Usual for this river');
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toContainText('Gauge 12134500, US Geological Survey');
+  await expect(page.locator('#sheet')).toContainText('US National Weather Service');
+  await page.click('#sheet-handle');
+  await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-121.7, 47.7], zoom: 8.5 }));
   await expect(marks(page).first()).toBeAttached();
   await expect.poll(() => page.evaluate(() => (window as unknown as { tempestMap: { queryRenderedFeatures(o: unknown): unknown[] } }).tempestMap.queryRenderedFeatures({ layers: ['rivers-line'] }).length), { timeout: 30_000 }).toBeGreaterThan(10);
 });

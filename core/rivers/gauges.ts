@@ -3,13 +3,13 @@
 
 export const HOUR = 3_600_000;
 
-/** One gauge as the app's own file holds it (tools/rivers/build.mjs). */
+/** One gauge as the app's own files hold it (tools/rivers/build.mjs, usa.mjs). */
 export interface RiverGauge {
   id: string;
   name: string;
   /** Where on the river ("near Brackendale"). */
   spot: string;
-  /** The province or territory it stands in, two letters. */
+  /** The province, territory or US state it stands in, two letters: none is shared by both countries. */
   prov?: string;
   lat: number;
   lon: number;
@@ -17,8 +17,10 @@ export interface RiverGauge {
   area?: number;
   /** The flow its land would usually yield (m³/s), by the same reckoning as the rivers' lines, for those on the BC survey. */
   mean?: number;
-  /** The River Forecast Centre forecasts it. */
+  /** The BC River Forecast Centre, or the US Weather Service, forecasts it. */
   fc?: number;
+  /** The Weather Service's own letters for it, in the US. */
+  lid?: string;
   /** Flows (m³/s) that 0, 2, 10, 25, 50, 75, 90, 97, 99, 99.8 and 100% of its days stayed under. */
   pct?: number[];
   /** Each month's flow on a low, a middle and a high day (1 in 10, 5 in 10, 9 in 10). */
@@ -34,6 +36,10 @@ export interface RiverGauge {
   /** Places that stand for the land draining to it: latitude, longitude, share of 100. */
   basin?: number[][];
 }
+const PROVINCES = new Set(['BC', 'AB', 'SK', 'MB', 'ON', 'QC', 'NB', 'NS', 'PE', 'NL', 'YT', 'NT', 'NU']);
+/** Whether a gauge's two letters are a US state's. */
+export const isState = (prov: string | undefined): boolean => prov !== undefined && !PROVINCES.has(prov);
+
 /** Readings on whole hours since 1970: level (m, the gauge's own zero) and flow (m³/s). */
 export interface Readings { from: number; level: (number | null)[]; flow: (number | null)[] }
 /** A gauge's average flow each day (m³/s), from a day counted since 1970. */

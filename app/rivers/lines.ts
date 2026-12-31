@@ -24,8 +24,9 @@ function width(add: number): ExpressionSpecification {
 export function lineColour(values: readonly number[], shown: 'level' | 'change'): ExpressionSpecification | string {
   if (!values.some(Number.isFinite)) return look.unknown;
   // A gauge nothing is known of has no say; a river with no other is drawn as unknown.
-  const list = values.map((v) => (Number.isFinite(v) ? Number(v.toFixed(2)) : NOTHING));
-  const parts = Array.from({ length: GAUGES_A_REACH }, (_, k) => k), at = (k: number) => ['at', ['coalesce', ['get', `g${k}`], 0], ['var', 'values']], share = (k: number) => ['coalesce', ['get', `w${k}`], 0];
+  // One more at the end stands for a gauge whose list has not come yet.
+  const list = [...values.map((v) => (Number.isFinite(v) ? Number(v.toFixed(2)) : NOTHING)), NOTHING];
+  const parts = Array.from({ length: GAUGES_A_REACH }, (_, k) => k), at = (k: number) => ['at', ['min', values.length, ['coalesce', ['get', `g${k}`], 0]], ['var', 'values']], share = (k: number) => ['coalesce', ['get', `w${k}`], 0];
   const known = (k: number, then: unknown) => ['case', ['==', at(k), NOTHING], 0, then];
   const sum = ['+', ...parts.map((k) => known(k, ['*', at(k), share(k)]))], shares = ['+', ...parts.map((k) => known(k, share(k)))];
   return ['let', 'values', ['literal', list], ['let', 'shares', shares, ['case', ['==', ['var', 'shares'], 0], look.unknown,
