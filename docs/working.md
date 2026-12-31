@@ -125,6 +125,10 @@ version at:
   published.
 - It reads live weather from Kaden's phone, keeps no offline copy, and never
   mixes with the installed app.
+- The whole site may hold 1 GB, and BC's base map is 680 MB of it. A preview
+  reads the big folders it did not change from the main site
+  (`app/data/site-files.ts`), and the oldest previews are left out when the site
+  is full.
 - If the branch fails to build, its preview is missing until it builds again:
   check the "Publish to GitHub Pages" run when Kaden says the link is gone or
   unchanged.

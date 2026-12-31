@@ -35,6 +35,8 @@ async function keepSeen(url, res) {
 // Files that are not built (no content hash) but the app reads at start: kept
 // with each version, refreshed when online.
 const INDEXES = ['tiles/basemap.json', 'ates/index.json', 'avalanche/treeline.json', 'places/places.json', 'hikes/index.json', 'ski/index.json', 'tides/stations.bin', 'rivers/gauges.json'];
+// The same, for a big one read only where it is needed: refreshed when online, not fetched with a new version.
+const INDEXES_LATER = ['rivers/gauges-us.json'];
 
 self.addEventListener('install', (event) => {
   // Keep the page and every built file (listed by the build), fresh from the
@@ -138,7 +140,7 @@ self.addEventListener('fetch', (event) => {
 
   // The manifest, the base map index and the other indexes (not hashed,
   // refreshed by hand): newest first, the kept copy without signal or on a weak one.
-  if (url.pathname.endsWith('.webmanifest') || INDEXES.some((f) => url.pathname.endsWith(`/${f}`))) {
+  if (url.pathname.endsWith('.webmanifest') || [...INDEXES, ...INDEXES_LATER].some((f) => url.pathname.endsWith(`/${f}`))) {
     const newest = fetch(req).then(async (res) => {
       if (res.ok) await (await caches.open(CACHE)).put(req.url, res.clone());
       return res;

@@ -14,6 +14,7 @@
 //
 // Under a weather layer, and with a hike on the map, it is all see-through, so
 // the weather's colours and the trail read through the forest.
+import { siteFile } from '../data/site-files';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { S } from '../state';
 import { NONE_BELOW, readTreeTile, shareFrom, TYPICAL_M, type TreeTile } from '../../core/trees/trees';
@@ -106,7 +107,7 @@ export function setupTrees3d(map: MapLibreMap, beforeId: string | undefined): vo
     if (now !== standing) crownsUnderTrees(map, standing = now);
   };
 
-  const file = (name: string) => fetch(new URL(`trees/${name}`, document.baseURI)).then((r) => { if (!r.ok) throw new Error(`trees ${r.status}`); return r; });
+  const file = (name: string) => fetch(siteFile(`trees/${name}`)).then((r) => { if (!r.ok) throw new Error(`trees ${r.status}`); return r; });
 
   /** The pieces near enough to show something from here, nearest first. */
   const wanted = (): Wanted[] => {

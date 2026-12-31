@@ -2,6 +2,7 @@
 // and forecasts, the rivers on the map, and the river at the pin. It hands
 // what it holds to the layer through core/rivers/state; the layer never sees a
 // provider. Asked only while the layer, or the gauges' switch, is on.
+import { siteBase } from '../data/site-files';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { fetchForecast, fetchPast, fetchYear } from '../../adapters/bc-river-forecast/forecast';
 import { fetchGauge, fetchProvince, type FlowReading } from '../../adapters/eccc-hydrometric/flows';
@@ -76,7 +77,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
 
   // ---- the files that come with the app
   let files: Promise<void> | null = null;
-  const loadFiles = (): Promise<void> => (files ??= fetchGauges(import.meta.env.BASE_URL).then((gauges) => { filesFailed = false; setRiversState({ gauges, near: companions(gauges) }); })
+  const loadFiles = (): Promise<void> => (files ??= fetchGauges(siteBase('rivers')).then((gauges) => { filesFailed = false; setRiversState({ gauges, near: companions(gauges) }); })
     .catch((err) => { console.warn('river gauges unavailable', err); files = null; filesFailed = true; setRiversState({ problem: 'The list of river gauges did not load', waiting: false }); }));
   // The United States' list is three times Canada's: it comes once the map or the pin is there.
   let usFiles: Promise<void> | null = null, usFailed = false;
@@ -89,7 +90,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
   const loadUs = async (): Promise<void> => {
     const { gauges } = riversState();
     if (!gauges.length || !inUs()) return;
-    await (usFiles ??= fetchUsGauges(import.meta.env.BASE_URL, gauges.length).then((more) => { usFailed = false; const all = [...gauges, ...more]; setRiversState({ gauges: all, near: companions(all) }); if (riversState().lines.length) redraw(); })
+    await (usFiles ??= fetchUsGauges(siteBase('rivers'), gauges.length).then((more) => { usFailed = false; const all = [...gauges, ...more]; setRiversState({ gauges: all, near: companions(all) }); if (riversState().lines.length) redraw(); })
       .catch((err) => { console.warn('US river gauges unavailable', err); usFiles = null; usFailed = true; }));
   };
 

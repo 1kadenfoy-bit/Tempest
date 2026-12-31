@@ -94,6 +94,9 @@ Merge one row at a time.
 - The US Geological Survey answers some hundreds of requests, then refuses for
   a while: the gauges' records take hours to fetch. Keep the cache folder, and
   start the script again where it stopped.
+- The whole site may hold 1 GB, and BC's base map is 680 MB of it. The US's
+  rivers took 30 MB and its hikes about 85: another country of that size does
+  not fit until the base map is made smaller or kept elsewhere.
 - Look at the new landscapes in the app, in summer and in winter: Florida first
   came out with bare trees and red bushes in December.
 - The National Weather Service answers "out of bounds" for a place outside the

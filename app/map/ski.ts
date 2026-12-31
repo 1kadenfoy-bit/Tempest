@@ -11,6 +11,7 @@
 //
 // A tap on a lift shows its length, climb and top; a tap on a resort's name
 // its lifts, heights and what the colours mean.
+import { siteFile } from '../data/site-files';
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { onScreen } from './on-screen';
 import {
@@ -68,7 +69,7 @@ export function setupSki(map: MapLibreMap, changed: () => void) {
   function askIndex(): Promise<void> {
     return (indexAsked ??= (async () => {
       try {
-        const res = await fetch(new URL('ski/index.json', document.baseURI));
+        const res = await fetch(siteFile('ski/index.json'));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         index = new Set(((await res.json()) as SkiIndex).cells);
       } catch (err) {
@@ -110,7 +111,7 @@ export function setupSki(map: MapLibreMap, changed: () => void) {
   async function ask(cell: string): Promise<void> {
     asking.add(cell);
     try {
-      const got = await fetchKeptBytes(new URL(`ski/${cell}.json`, document.baseURI).href, `ski-${cell}`, FRESH_MS, !savedOnlyActive());
+      const got = await fetchKeptBytes(siteFile(`ski/${cell}.json`), `ski-${cell}`, FRESH_MS, !savedOnlyActive());
       if (got) held.set(cell, unpack(JSON.parse(new TextDecoder().decode(got.bytes)) as SkiCell));
       else failed.add(cell);
     } catch (err) {
