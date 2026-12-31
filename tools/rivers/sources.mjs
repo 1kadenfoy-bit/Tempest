@@ -32,15 +32,21 @@ export async function each(list, atOnce, work) {
   return out;
 }
 
-/** Reads parquet files, with readers installed only in the cache folder, so the app does not carry them. */
-export async function parquet(cache) {
-  const dir = resolve(cache, 'parquet');
-  if (!existsSync(join(dir, 'node_modules/hyparquet-compressors'))) {
+/** A reader kept only in the cache folder, so the app does not carry it. */
+function tool(cache, folder, ...packages) {
+  const dir = resolve(cache, folder);
+  if (!existsSync(join(dir, 'node_modules', packages.at(-1).split('@')[0]))) {
     mkdirSync(dir, { recursive: true });
-    execFileSync('npm', ['install', '--silent', '--no-save', '--ignore-scripts', '--prefix', dir, 'hyparquet@1', 'hyparquet-compressors@1'], { stdio: 'inherit' });
+    execFileSync('npm', ['install', '--silent', '--no-save', '--ignore-scripts', '--prefix', dir, ...packages], { stdio: 'inherit' });
   }
-  const { asyncBufferFromUrl, asyncBufferFromFile, parquetReadObjects } = await import(join(dir, 'node_modules/hyparquet/src/node.js'));
-  const { compressors } = await import(join(dir, 'node_modules/hyparquet-compressors/src/index.js'));
+  return join(dir, 'node_modules');
+}
+
+/** Reads parquet files. */
+export async function parquet(cache) {
+  const dir = tool(cache, 'parquet', 'hyparquet@1', 'hyparquet-compressors@1');
+  const { asyncBufferFromUrl, asyncBufferFromFile, parquetReadObjects } = await import(join(dir, 'hyparquet/src/node.js'));
+  const { compressors } = await import(join(dir, 'hyparquet-compressors/src/index.js'));
   return async (from, columns) => parquetReadObjects({ file: /^https:/.test(from) ? await asyncBufferFromUrl({ url: from }) : await asyncBufferFromFile(from), columns, compressors });
 }
 
@@ -52,4 +58,22 @@ export const reachesOf = (cache) => cached(cache, 'reaches.json', async () => {
   const out = [];
   for (const r of await read('v2-model-table.parquet', ['LINKNO', 'DSLINKNO', 'DSContArea'])) { const p = places.get(Number(r.LINKNO)); if (p) out.push([Number(r.LINKNO), Number(r.DSLINKNO), Math.round(Number(r.DSContArea) / 1e4) / 100, +p.lat.toFixed(4), +p.lon.toFixed(4)]); }
   return out;
+});
+
+/** Years of GEOGLOWS's past flows the usual flow is the mean of, counted from 1940: 1990 to 2022, every fourth. */
+const YEARS = [50, 54, 58, 62, 66, 70, 74, 78, 82];
+/** BC and a little round it: [w, s, e, n]. */
+const NEAR_BC = [-140.5, 47, -113, 61];
+/** How much water the land above each of GEOGLOWS's pieces of river round BC yields, from its model of past weather: [lat, lon, land km², m³/s for each km²]. */
+export const yieldsOf = (cache) => cached(cache, 'yields.json', async () => {
+  const { Blosc } = await import(join(tool(cache, 'zarr', 'numcodecs@0.3'), 'numcodecs/dist/index.js')), blosc = Blosc.fromConfig({ id: 'blosc' });
+  const open = async (part) => { const b = await blosc.decode(new Uint8Array(await get(`${GEOGLOWS}/retrospective/yearly-timesteps.zarr/${part}`, 'bytes'))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+  const PART = 2_500_000, place = new Map([...new Int32Array(await open('river_id/0'))].map((id, i) => [id, i]));
+  const mine = (await reachesOf(cache)).filter(([id, , area, lat, lon]) => area > 0 && place.has(id) && lon > NEAR_BC[0] && lat > NEAR_BC[1] && lon < NEAR_BC[2] && lat < NEAR_BC[3]);
+  const sums = new Float64Array(mine.length), parts = [...new Set(mine.map(([id]) => Math.floor(place.get(id) / PART)))];
+  await each(YEARS.flatMap((y) => parts.map((p) => [y, p])), 4, async ([y, p]) => {
+    const q = new Float32Array(await open(`Q/${y}.${p}`));
+    mine.forEach(([id], i) => { const at = place.get(id); if (Math.floor(at / PART) === p) sums[i] += q[at % PART] / YEARS.length; });
+  });
+  return mine.map(([, , area, lat, lon], i) => [lat, lon, area, +(sums[i] / area).toPrecision(4)]);
 });

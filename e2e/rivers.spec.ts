@@ -65,13 +65,18 @@ test('at a gauge the card says the level, how that is for the river, and the rap
   await expect(page.getByRole('link', { name: 'Flood warnings' })).toHaveAttribute('href', /^https:/);
 });
 
-test('without a gauge it says high or low, and which gauges say so', async ({ page }) => {
+// Since Dec 31, 2026 the flow is estimated from the gauges down and up the same
+// river (Kaden, Dec 27: "you can estimate its flow along that river based on
+// the gauge"), so here the card leads with it instead of with "Usual".
+test('without a gauge it estimates the flow, says that it does, and which gauges say so', async ({ page }) => {
   await open(page, 'elaho');
   await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'estimate');
-  await expect(page.locator('#hero-value')).toHaveText('Usual');
-  await expect(page.locator('#hero-chip-text')).toHaveText('No gauge, estimate');
+  await expect(page.locator('#hero-value')).toHaveText(/^~\d+$/);
+  await expect(page.locator('#hero-chip-text')).toHaveText('Estimate · usual');
+  await expect(page.locator('#sheet')).toContainText('Likely');
   await page.click('#sheet-handle');
-  await expect(page.locator('#sheet')).toContainText('Estimated from these gauges');
+  await expect(page.locator('#sheet')).toContainText('Flow worked out from');
+  await expect(page.locator('#sheet')).toContainText('High or low, from these gauges');
 });
 
 test('gauges stand on the map as weather stations do, with a window of what was measured', async ({ page }) => {

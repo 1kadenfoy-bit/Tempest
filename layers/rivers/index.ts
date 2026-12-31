@@ -8,7 +8,8 @@ import { changeColour, changeGradient, placeColour, placeGradient, UNKNOWN } fro
 import { changeAt, HOUR, levelAtFlow, lineAt, placeOf, placeWord, type GaugeLine, type RiverGauge } from '../../core/rivers/gauges';
 import { areaContains } from '../../core/sources/area';
 import { BC, CANADA } from '../../core/sources/areas';
-import { changesAt, placesAt, reachValue, type Reach } from '../../core/rivers/network';
+import { flowEstimate, type FlowEstimate, type FlowWay } from '../../core/rivers/flow';
+import { changesAt, flowsAt, placesAt, reachValue, type Reach } from '../../core/rivers/network';
 import { runAt, stepAt, type RapidsRun } from '../../core/rivers/runs';
 import { riversState } from '../../core/rivers/state';
 import { distanceKm } from '../../core/stations/stations';
@@ -38,10 +39,11 @@ const reachHere = (): Reach | null => riversState().pin?.reach ?? null;
 
 /** All gauges' places or changes at a time, kept while the redraws of one moment ask for the same ones. */
 const kept = new Map<string, { lines: unknown; v: number[] }>();
-function all(what: 'place' | 'change', t: number): number[] {
+const reckon = { place: placesAt, change: changesAt, flow: flowsAt };
+function all(what: keyof typeof reckon, t: number): number[] {
   const st = riversState(), key = `${what}|${t}`, had = kept.get(key);
   if (had && had.lines === st.lines) return had.v;
-  const v = (what === 'place' ? placesAt : changesAt)(st.gauges, st.lines, st.near, t);
+  const v = reckon[what](st.gauges, st.lines, st.near, t);
   if (kept.size > 200) kept.clear();
   kept.set(key, { lines: st.lines, v });
   return v;
@@ -53,6 +55,14 @@ const flowAt = (h: Here, t: number) => lineAt(h.line, 'flow', t);
 const levelAt = (h: Here, t: number) => { const v = lineAt(h.line, 'level', t); return v < HIGH_ZERO ? v : NaN; };
 const placeAt = (h: Here, t: number) => { const q = flowAt(h, t); return h.gauge.pct && Number.isFinite(q) ? placeOf(h.gauge.pct, q) : NaN; };
 const estimate = (t: number) => { const r = reachHere(); return r ? reachValue(r, placesNow(t)) : NaN; };
+/** An estimate whose likely most is over this many times its middle is too rough for one number: the card says high or low, and gives the flow as a range. */
+const ROUGH = 2.5;
+const flowHere = (t: number): FlowEstimate | null => { const r = reachHere(); return r?.joined ? flowEstimate(r.joined, r.gauges, riversState().gauges, all('flow', t)) : null; };
+const sureFlow = (t: number): FlowEstimate | null => { const e = flowHere(t); return e && e.hi / e.flow <= ROUGH ? e : null; };
+/** An estimated flow never looks like a measured one: "~" goes before it, and no more than two figures. */
+const twoFigures = (q: number) => formatFlowNumber(Number(q.toPrecision(2)));
+const aboutFlow = (q: number) => `~${twoFigures(q)}`;
+const likely = (e: FlowEstimate) => `${twoFigures(e.lo)}–${twoFigures(e.hi)} ${flowUnit()}`;
 const changeHere = (t: number) => { const h = here(), r = reachHere(); return h ? changeAt(h.line, t) : r ? reachValue(r, changesNow(t)) : NaN; };
 const floorOf = (h: Here): number => h.gauge.rate?.[2] ?? NaN;
 
@@ -87,7 +97,8 @@ function hero(): Hero | null {
     if (Number.isFinite(q)) return { value: formatFlowNumber(q), unit: flowUnit(), chip };
     return { value: '–', unit: metres(), chip: { text: riversState().waiting ? 'Reading the gauge…' : t > h.line.end * HOUR ? 'No forecast for this gauge' : 'No reading', color: 'var(--ink-3)' } };
   }
-  const p = estimate(t), why = waiting();
+  const p = estimate(t), why = waiting(), flow = sureFlow(t);
+  if (flow) return { value: aboutFlow(flow.flow), unit: flowUnit(), chip: { text: Number.isFinite(p) ? `Estimate · ${placeWord(p).toLowerCase()}` : 'No gauge, estimate', color: Number.isFinite(p) ? placeColour(p) : 'var(--ink-3)' } };
   if (Number.isFinite(p)) return { value: placeWord(p), unit: '', chip: { text: 'No gauge, estimate', color: placeColour(p) } };
   if (why === '…') return null;
   const none = NONE[why];
@@ -103,8 +114,16 @@ function readout(): Readout {
     if (Number.isFinite(q)) return { value: formatFlow(q), color };
     return { value: waiting() };
   }
-  const p = estimate(t);
+  const p = estimate(t), flow = sureFlow(t);
+  if (flow) return { value: `${aboutFlow(flow.flow)} ${flowUnit()}`, note: 'estimate', color: Number.isFinite(p) ? placeColour(p) : undefined };
   return Number.isFinite(p) ? { value: placeWord(p), color: placeColour(p) } : { value: waiting() };
+}
+
+/** The nearest gauge along the water. */
+function nearestOnRiver(r: Reach | null): { index: number; km: number; down: boolean } | null {
+  const { below, above } = r?.joined ?? {}, up = above?.[0];
+  if (below && !(up && up.km < below.km)) return { ...below, down: true };
+  return up ? { ...up, down: false } : null;
 }
 
 function facts(): Fact[] {
@@ -117,9 +136,12 @@ function facts(): Fact[] {
     else if (Number.isFinite(change)) out.push({ label: 'Next 24 h', value: `${formatChange(change)} flow` });
     return out;
   }
-  const r = reachHere(), v = changeHere(t);
-  if (r) out.push({ label: 'Drains', value: formatArea(r.area) });
-  if (r && Number.isFinite(v)) out.push({ label: 'Next 24 h', value: `${formatChange(v)} flow` });
+  const r = reachHere(), v = changeHere(t), flow = flowHere(t), near = nearestOnRiver(r);
+  if (flow) out.push({ label: flow.hi / flow.flow <= ROUGH ? 'Likely' : 'Flow', value: likely(flow) });
+  if (flow && near) out.push({ label: 'Gauge', value: `${formatDistance(near.km, undefined, true)} ${near.down ? 'down' : 'up'}` });
+  // The card has room for two beside a flow; the land is in the details.
+  if (r && !flow) out.push({ label: 'Drains', value: formatArea(r.area) });
+  if (r && out.length < 2 && Number.isFinite(v)) out.push({ label: 'Next 24 h', value: `${formatChange(v)} flow` });
   return out;
 }
 
@@ -134,6 +156,14 @@ function bars(start: Date, end: Date, binHours: number): Bars | null {
   const slots = timeBins([], start, end, binHours), h = here();
   if (!h) {
     if (!reachHere()) return null;
+    const flows = slots.map((b) => sureFlow(middle(b)));
+    if (sureFlow(riversState().cursor) && flows.some(Boolean)) {
+      const top = Math.max(...flows.map((f) => f?.hi ?? 0)) * 1.03;
+      return {
+        bins: slots.map((b, k): Bin => { const f = flows[k], p = estimate(middle(b)); return f ? { start: b.start, end: b.end, lo: 0, hi: f.flow, ghost: f.hi, label: twoFigures(f.flow), colorLo: Number.isFinite(p) ? placeColour(p * 0.86) : UNKNOWN, colorHi: Number.isFinite(p) ? placeColour(p) : UNKNOWN } : { start: b.start, end: b.end, ...NOTHING }; }),
+        min: 0, max: top, levels: [], caption: `Each bar: estimated flow, ${binHours} h, ${flowUnit()} · dashed: could be`,
+      };
+    }
     const bins = slots.map((b): Bin => { const p = estimate(middle(b)); return { start: b.start, end: b.end, ...(Number.isFinite(p) ? { lo: 0, hi: p, label: '', colorLo: placeColour(p * 0.8), colorHi: placeColour(p) } : NOTHING) }; });
     if (!bins.some((b) => Number.isFinite(b.hi))) return null;
     return { bins, min: 0, max: 10, levels: [{ at: 3, text: 'Low' }, { at: 5, text: 'High' }, { at: 9, text: 'Record' }], caption: `Each bar: how high for this river, ${binHours} h · estimated from gauges nearby` };
@@ -266,10 +296,37 @@ function yearCard(h: Here, t: number): Card | null {
   };
 }
 
+/** What an estimate rests on, and how far off each way was at gauges hidden one at a time (tools/rivers/hide.mjs). */
+const WAYS: Record<FlowWay, string> = {
+  between: 'Between gauges: the flow above, and a share of what comes in on the way, by the land here. At gauges hidden to test it, typically 9% off.',
+  fork: 'A branch without a gauge: the flow below the fork, less what the other branches carry. At gauges hidden to test it, typically 27% off, but only 12 could be tried.',
+  along: 'The gauge’s flow, made larger or smaller for the land that drains here. At gauges hidden to test it, typically 29% off.',
+  nearby: 'No gauge on this water tells enough, so mostly from what rivers nearby carry for their land. At gauges hidden to test it, typically 57% off.',
+};
+/** At most so many gauges are listed. */
+const MOST_ROWS = 6;
+function flowFromCard(r: Reach, t: number): Card | null {
+  const est = flowHere(t), j = r.joined;
+  if (!est || !j) return null;
+  const { gauges } = riversState(), flows = all('flow', t);
+  const row = (index: number, where: string, share: string) => ({ name: gauges[index]!.name, note: [gauges[index]!.spot, where, Number.isFinite(flows[index]) ? formatFlow(flows[index]!) : 'no reading'].filter(Boolean).join(' · '), share, color: Number.isFinite(placesNow(t)[index]) ? placeColour(placesNow(t)[index]!) : UNKNOWN });
+  const by = (a: number, b: number) => (flows[b] || 0) - (flows[a] || 0);
+  const rows = [
+    ...(j.below ? [row(j.below.index, `${formatDistance(j.below.km, undefined, true)} down`, 'Below')] : []),
+    ...[...j.above].sort((a, b) => by(a.index, b.index)).map((g) => row(g.index, `${formatDistance(g.km, undefined, true)} up`, 'Above')),
+    ...[...j.beside].sort(by).map((i) => row(i, 'joins further down', 'Other branch')),
+  ], more = rows.length - MOST_ROWS;
+  if (!rows.length) return null;
+  return {
+    kind: 'shares', title: 'Flow worked out from', meta: est.hi / est.flow <= ROUGH ? `${aboutFlow(est.flow)} ${flowUnit()}` : likely(est), rows: rows.slice(0, MOST_ROWS),
+    note: `${more > 0 ? `And ${more} smaller. ` : ''}${WAYS[est.way]} Eight times in ten the real flow is within ${likely(est)}. ${formatArea(r.area)} drains here. Dams and diversions are not known to it.`,
+  };
+}
+
 function sharesCard(r: Reach, t: number): Card {
   const st = riversState(), places = placesNow(t), whole = r.gauges.reduce((s, g) => s + g.share, 0);
   return {
-    kind: 'shares', title: 'Estimated from these gauges', meta: 'share',
+    kind: 'shares', title: 'High or low, from these gauges', meta: 'share',
     rows: r.gauges.flatMap((s) => {
       const g = st.gauges[s.index], line = st.lines[s.index], p = places[s.index]!;
       if (!g || !line || !Number.isFinite(p)) return [];
@@ -293,7 +350,7 @@ function details(ctx: DetailContext): Card[] {
   if (h) {
     out.push(flowCard(h, ctx), yearCard(h, t), feedCard(h, t), aroundCard(h, ctx));
     if (!h.gauge.pct) out.push({ kind: 'status', icon: 'info', text: 'No long record of flow here', note: 'It takes two years of daily readings to say what is high for a river.' });
-  } else if (r) out.push(sharesCard(r, t));
+  } else if (r) out.push(flowFromCard(r, t), sharesCard(r, t));
   else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : st.pin.failed ? 'River lines did not load' : 'No river that drains 30 km² or more close to the pin', note: 'Rivers are drawn in Canada only, up to 160 km from a gauge. Outside BC the smaller streams are left out.' });
   if (st.problem) out.push({ kind: 'status', icon: 'info', text: st.problem });
   const prov = province() ?? (areaContains(BC, st.pin.lon, st.pin.lat) ? 'BC' : ''), flood = FLOODS[prov];
@@ -322,7 +379,7 @@ function legend(doc: Document): HTMLElement {
 
 function footer(): string[] {
   const st = riversState(), h = here(), now = new Date();
-  if (!h) return ['Estimated here from the gauges nearest in distance and size.', 'Good for high or low, not for a level in metres.'];
+  if (!h) return ['Estimated: no gauge stands here. Flow comes from the gauges along the same water where there are any, high or low from the nearest in distance and size.', 'Not a measurement, and no level in metres. Look at the river itself before going on it.'];
   const read = st.read ?? (Number.isFinite(h.line.read) ? h.line.read * HOUR : null);
   return [
     `Gauge ${h.gauge.id}, Water Survey of Canada${read ? ` · read ${formatMinutesAgo(new Date(read), now)}` : ''}. Live readings, not yet checked.`,

@@ -135,12 +135,12 @@ export function averages(rows) {
   return avg.some(Boolean) ? { avg, since: Math.min(...known.map((r) => Number(r[0].slice(0, 4)))) } : null;
 }
 
-/** A river's pieces [from, to, area, points] in order going up, joined into longer ones while they touch and drain about the same land (within 12%), up to `most` metres. */
+/** A river's pieces [from, to, area, points, line, gauged] in order going up, joined into longer ones while they touch and drain about the same land (within 12%), up to `most` metres and none past a gauge. Each keeps the numbers of its lines. */
 export function joinPieces(pieces, most = 12_000) {
   const out = [];
-  for (const [from, to, area, points] of [...pieces].sort((a, b) => a[0] - b[0])) {
+  for (const [from, to, area, points, line, gauged] of [...pieces].sort((a, b) => a[0] - b[0])) {
     const last = out.at(-1);
-    if (last && Math.abs(from - last.to) < 1 && to - last.from < most && Math.abs(Math.log(last.area / area)) < 0.12) { last.points.push(...points.slice(1)); last.to = to; } else out.push({ from, to, area, points: [...points] });
+    if (last && !last.gauged && Math.abs(from - last.to) < 1 && to - last.from < most && Math.abs(Math.log(last.area / area)) < 0.12) { last.points.push(...points.slice(1)); last.to = to; last.lines.push(line); last.gauged = gauged; } else out.push({ from, to, area, points: [...points], lines: [line], gauged });
   }
   return out;
 }

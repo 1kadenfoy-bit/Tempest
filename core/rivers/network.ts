@@ -3,10 +3,11 @@
 // records, each by its share (tools/rivers/lib.mjs). A gauge the forecast does
 // not cover is carried ahead by what the nearest ones it covers do.
 import { distanceKm } from '../stations/stations';
+import type { Joined } from './flow';
 import { changeAt, HOUR, lineAt, placeOf, type GaugeLine, type RiverGauge } from './gauges';
 
-/** A piece of river: the land it drains (km²) and its gauges, by number, with their shares. */
-export interface Reach { area: number; gauges: readonly { index: number; share: number }[] }
+/** A piece of river: the land it drains (km²), its gauges, by number, with their shares, and in BC the gauges down and up its own water. */
+export interface Reach { area: number; gauges: readonly { index: number; share: number }[]; joined?: Joined | undefined }
 
 const COMPANIONS = 4;
 /** For each gauge with a record, the forecast gauges nearest to it, by number: those of its own province, as a forecast for BC says nothing of Ontario. */
@@ -27,6 +28,16 @@ export function placesAt(gauges: readonly RiverGauge[], lines: readonly GaugeLin
     const end = lines[i]!.end * HOUR, last = own(i, end);
     const moved = t > end && Number.isFinite(last) ? mean(near[i]!.map((k) => own(k, t) - own(k, end))) : NaN;
     return Number.isFinite(moved) ? Math.min(10, Math.max(0, last + moved)) : mean(near[i]!.map((k) => own(k, t)));
+  });
+}
+/** Each gauge's flow at a time (m³/s). One the forecast does not cover is carried ahead by how much the nearest ones it covers rise or fall. */
+export function flowsAt(gauges: readonly RiverGauge[], lines: readonly GaugeLine[], near: readonly number[][], t: number): number[] {
+  return gauges.map((_, i) => {
+    const line = lines[i];
+    if (!line) return NaN;
+    const q = lineAt(line, 'flow', t), end = line.end * HOUR;
+    if (Number.isFinite(q) || !(t > end)) return q;
+    return lineAt(line, 'flow', end) * Math.exp(mean(near[i]!.map((k) => { const then = lineAt(lines[k]!, 'flow', end), next = lineAt(lines[k]!, 'flow', t); return then > 0 && next > 0 ? Math.log(next / then) : NaN; })));
   });
 }
 /** Each gauge's change of flow over the next day (%); its neighbours' where it has no forecast. */

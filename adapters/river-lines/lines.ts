@@ -11,7 +11,7 @@ export const source = {
   name: 'River lines (BC Freshwater Atlas, OpenStreetMap, GEOGLOWS)',
   provides: 'The rivers of Canada as lines, and the land each drains, on the Rivers layer',
   licence: 'Open Government Licence – British Columbia; ODbL; CC BY-SA 4.0',
-  attribution: 'Contains information licensed under the Open Government Licence – British Columbia (Freshwater Atlas). Rivers outside BC: © OpenStreetMap contributors, through Protomaps. Land each river drains: GEOGLOWS v2 (TDX-Hydro, NGA), CC BY-SA 4.0',
+  attribution: 'Contains information licensed under the Open Government Licence – British Columbia (Freshwater Atlas). Rivers outside BC: © OpenStreetMap contributors, through Protomaps. Land each river drains outside BC, and the flow it yields: GEOGLOWS v2 (TDX-Hydro, NGA), CC BY-SA 4.0',
   link: 'https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-stream-network',
   kind: 'river-lines',
   variables: ['rivers'],

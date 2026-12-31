@@ -5,6 +5,7 @@ import { VectorTile, type VectorTileLayer } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 import { TILES } from '../../adapters/river-lines/lines';
+import type { Joined } from '../../core/rivers/flow';
 import type { Reach } from '../../core/rivers/network';
 import { maplibregl } from '../map/maplibre';
 import { RangeOrWholeSource } from '../map/range-source';
@@ -36,6 +37,13 @@ export const RAPIDS_KM = 8;
 export const GAUGES_A_REACH = 5;
 
 const FINGER_PX = 44;
+
+/** What its flow is worked out from, as tools/rivers/lines.mjs wrote it: a list of gauges is "number:km,number:km". */
+function joinedOf(p: Record<string, number | string>): Joined | undefined {
+  if (!p.m) return undefined;
+  const list = (v: number | string | undefined) => (v === undefined ? [] : String(v).split(',').map((x) => { const [index, km] = x.split(':').map(Number); return { index: index!, km: km ?? 0 }; }));
+  return { mean: Number(p.m) / 100, below: p.d === undefined ? null : { index: Number(p.d), km: Number(p.dk ?? 0) }, above: list(p.u), beside: list(p.v).map((g) => g.index) };
+}
 
 /** The river at a place, a larger one winning from a little further, and the
  * rapids round it, nearest first. Rivers are looked for among those the map
@@ -94,7 +102,7 @@ async function reachNear(lat: number, lon: number, z: number, zoom: number, area
       }
       const km = (near / f.extent) * side, p = f.properties as Record<string, number>, score = km / Math.log10(p.a!);
       if (km > most || (best && score >= best.score)) continue;
-      best = { score, x: nx, y: ny, reach: { area: p.a!, gauges: Array.from({ length: GAUGES_A_REACH }, (_, i) => ({ index: p[`g${i}`]!, share: p[`w${i}`]! })).filter((g) => g.index !== undefined && g.share > 0) } };
+      best = { score, x: nx, y: ny, reach: { area: p.a!, gauges: Array.from({ length: GAUGES_A_REACH }, (_, i) => ({ index: p[`g${i}`]!, share: p[`w${i}`]! })).filter((g) => g.index !== undefined && g.share > 0), joined: joinedOf(p) } };
     }
   });
   const got = best as { reach: Reach; x: number; y: number } | null, n = 2 ** z;
