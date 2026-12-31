@@ -53,8 +53,17 @@ export function fitRating(rows) {
 
 const SMALL = new Set(['near', 'above', 'below', 'at', 'the', 'of', 'mouth', 'and', 'outlet', 'intake', 'upper', 'lower', 'km']);
 const words = (s) => s.toLowerCase().replace(/[a-z0-9’'.]+/g, (w) => (SMALL.has(w) ? w : /\.\w/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).replaceAll("'", '’');
+const SMALL_FR = new Set(['a', 'au', 'aux', 'de', 'du', 'des', 'la', 'le', 'les', 'en', 'aval', 'amont', 'sur', 'dans', 'pres', 'km', 'et', 'du', 'avec', 'confluence', 'pont', 'barrage', 'route']);
+const WATERS = { RIVIERE: 'Rivière', LAC: 'Lac', RUISSEAU: 'Ruisseau', FLEUVE: 'Fleuve', CANAL: 'Canal', RESERVOIR: 'Réservoir' };
+/** "LOUP (RIVIERE DU) A 0,6 KM EN AMONT DU PONT": "Rivière du Loup", "à 0,6 km en amont du pont". The Survey writes them without accents. */
+function frenchName([, name, water, of, spot]) {
+  const say = (t) => t.toLowerCase().replace(/[a-z0-9]+/g, (w) => (SMALL_FR.has(w) ? w : w[0].toUpperCase() + w.slice(1))).replaceAll("'", '’').replace(/\ba\b/g, 'à').replace(/\bpres\b/g, 'près');
+  return { short: `${WATERS[water]}${of ? say(of) : ''} ${say(name)}`, spot: say(spot) };
+}
 /** "SQUAMISH RIVER NEAR BRACKENDALE" as a name and where on the river it is. */
 export function nameOf(name) {
+  const french = /^(.+?) \((RIVIERE|LAC|RUISSEAU|FLEUVE|CANAL|RESERVOIR)( [A-Z' ]+)?\) ?(.*)$/.exec(name.replace(/\s+/g, ' '));
+  if (french) return frenchName(french);
   const at = name.search(/ (NEAR|ABOVE|BELOW|AT|BETWEEN|NO\.) ?/);
   const short = words(at > 0 ? name.slice(0, at) : name);
   return { short: short[0].toUpperCase() + short.slice(1), spot: at > 0 ? words(name.slice(at + 1)) : '' };
@@ -182,4 +191,99 @@ export function fromAlbers(x, y) {
   let lat = Math.asin(q / 2);
   for (let k = 0; k < 6; k++) { const s = Math.sin(lat), w = 1 - E2 * s * s; lat += ((w * w) / (2 * Math.cos(lat))) * (q / (1 - E2) - s / w + Math.log((1 - ECC * s) / (1 + ECC * s)) / (2 * ECC)); }
   return [-126 + Math.atan2(dx, dy) / N / RAD, lat / RAD];
+}
+
+/** Whether a place is inside a shape of rings: an outline, then its islands. */
+export function inside(shape, p) {
+  let odd = false;
+  for (const ring of shape) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) odd = !odd;
+  }
+  return odd;
+}
+const boxOf = (points) => points.reduce((b, p) => [Math.min(b[0], p.x), Math.min(b[1], p.y), Math.max(b[2], p.x), Math.max(b[3], p.y)], [Infinity, Infinity, -Infinity, -Infinity]);
+
+/** The parts of a line outside every shape, cut where it crosses a shore; crumbs shorter than `least` left by a cut are dropped. */
+export function outside(points, shapes, least = 10) {
+  const mine = boxOf(points), near = shapes.map((shape) => ({ shape, box: boxOf(shape[0]) })).filter(({ box }) => box[0] <= mine[2] && box[2] >= mine[0] && box[1] <= mine[3] && box[3] >= mine[1]);
+  if (!near.length) return [points];
+  const out = [];
+  let part = null;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], dx = b.x - a.x, dy = b.y - a.y, seg = boxOf([a, b]), cuts = [0, 1];
+    const here = near.filter(({ box }) => box[0] <= seg[2] && box[2] >= seg[0] && box[1] <= seg[3] && box[3] >= seg[1]);
+    for (const { shape } of here) for (const ring of shape) for (let k = 0; k < ring.length; k++) {
+      const c = ring[k], d = ring[(k + 1) % ring.length], ex = d.x - c.x, ey = d.y - c.y, by = dx * ey - dy * ex;
+      if (!by) continue;
+      const t = ((c.x - a.x) * ey - (c.y - a.y) * ex) / by, u = ((c.x - a.x) * dy - (c.y - a.y) * dx) / by;
+      if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
+    }
+    cuts.sort((p, q) => p - q);
+    for (let k = 1; k < cuts.length; k++) {
+      if (cuts[k] - cuts[k - 1] < 1e-9) continue;
+      const at = (t) => ({ x: a.x + t * dx, y: a.y + t * dy }), mid = at((cuts[k] + cuts[k - 1]) / 2);
+      if (here.some(({ shape }) => inside(shape, mid))) { part = null; continue; }
+      if (!part) out.push(part = [at(cuts[k - 1])]);
+      part.push(at(cuts[k]));
+    }
+  }
+  return out.filter((p) => p.length > 1 && (out.length === 1 || lengthOf(p) >= least));
+}
+const lengthOf = (p) => p.reduce((s, b, i) => (i ? s + Math.hypot(b.x - p[i - 1].x, b.y - p[i - 1].y) : 0), 0);
+
+/** Water the map does not name as a lake or a river: a lake where it is wide for the length of river inside it (over a quarter as wide as long). */
+export function isLake(shape, lines) {
+  const area = shape.reduce((s, r, i) => s + (i ? -1 : 1) * Math.abs(r.reduce((t, a, k) => t + a.x * r[(k + 1) % r.length].y - r[(k + 1) % r.length].x * a.y, 0) / 2), 0);
+  const all = lines.reduce((s, l) => s + lengthOf(l), 0), out = lines.reduce((s, l) => s + outside(l, [shape], 0).reduce((t, p) => t + lengthOf(p), 0), 0), within = all - out;
+  return within > 0 && area / within ** 2 > 0.25;
+}
+
+/**
+ * Gives each line ({ name, points }) the land it drains, `area`, from GEOGLOWS's
+ * pieces of river [id, into, area, lat, lon]. Each piece speaks for the line
+ * nearest to it. A line takes the largest it is told, unless that is far more
+ * than its own river's usual: a larger river's piece beside its mouth. One told
+ * nothing takes its river's nearest, or the smallest it touches. Gives back the
+ * lines of the same river round a line, by number.
+ */
+export function landOf(lines, reaches, most = 1.5) {
+  const SIZE = 0.03, cells = new Map(), key = (i, j) => i * 100_000 + j;
+  lines.forEach((l, n) => {
+    for (let i = 1; i < l.points.length; i++) {
+      const a = l.points[i - 1], b = l.points[i], parts = Math.max(1, Math.ceil(km(a, b) / 0.3));
+      for (let k = 0; k < parts; k++) { const lat = a.lat + ((b.lat - a.lat) * k) / parts, lon = a.lon + ((b.lon - a.lon) * k) / parts, c = key(Math.floor(lat / SIZE), Math.floor((lon + 180) / SIZE)); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(lat, lon, n); }
+    }
+  });
+  const told = lines.map(() => []);
+  for (const [, , area, lat, lon] of reaches) {
+    const i = Math.floor(lat / SIZE), j = Math.floor((lon + 180) / SIZE), wide = Math.cos(lat * RAD);
+    let best = most / 111.2, line = -1;
+    for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) { const c = cells.get(key(i + p, j + q)); if (c) for (let k = 0; k < c.length; k += 3) { const far = Math.hypot(c[k] - lat, (c[k + 1] - lon) * wide); if (far < best) { best = far; line = c[k + 2]; } } }
+    if (line >= 0) told[line].push(area);
+  }
+  // Lines of one name, close by, are one river.
+  const same = new Map(), middle = (l) => l.points[l.points.length >> 1];
+  lines.forEach((l, n) => { if (l.name && told[n].length) { const m = middle(l), c = `${l.name}|${Math.floor(m.lat / 0.3)}|${Math.floor(m.lon / 0.45)}`; if (!same.has(c)) same.set(c, []); same.get(c).push(n); } });
+  const round = lines.map((l) => { if (!l.name) return []; const m = middle(l), i = Math.floor(m.lat / 0.3), j = Math.floor(m.lon / 0.45); return [-1, 0, 1].flatMap((p) => [-1, 0, 1].flatMap((q) => same.get(`${l.name}|${i + p}|${j + q}`) ?? [])); });
+  const usual = (n) => { const v = (round[n].length ? round[n] : [n]).flatMap((k) => told[k]).sort((a, b) => a - b); return v.length ? quantile(v, 0.8) : NaN; };
+  lines.forEach((l, n) => { const cap = usual(n) * 3, v = told[n].filter((a) => a <= cap); if (v.length) l.area = Math.max(...v); });
+  lines.forEach((l, n) => { if (!l.area) { const m = middle(l), near = round[n].filter((k) => told[k].length && lines[k].area).sort((a, b) => km(middle(lines[a]), m) - km(middle(lines[b]), m))[0]; if (near !== undefined) l.area = lines[near].area; } });
+  // A long stretch with nothing told: the same name further off, up to 150 km.
+  const byName = new Map();
+  for (const l of lines) if (l.name && l.area) { if (!byName.has(l.name)) byName.set(l.name, []); byName.get(l.name).push(l); }
+  for (const [l, area] of lines.filter((x) => x.name && !x.area).flatMap((x) => {
+    const m = middle(x), best = (byName.get(x.name) ?? []).map((o) => [km(middle(o), m), o.area]).sort((a, b) => a[0] - b[0])[0];
+    return best && best[0] < 150 ? [[x, best[1]]] : [];
+  })) l.area = area;
+  const ends = new Map(), end = (p) => `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`, tips = (l) => [l.points[0], l.points.at(-1)];
+  let left = lines.filter((l) => !l.area);
+  for (const l of lines) if (l.area) for (const p of tips(l)) ends.set(end(p), Math.min(l.area, ends.get(end(p)) ?? Infinity));
+  for (let pass = 0; pass < 10; pass++) {
+    const got = left.map((l) => [l, Math.min(...tips(l).map((p) => ends.get(end(p)) ?? Infinity))]).filter(([, area]) => area < Infinity);
+    if (!got.length) break;
+    for (const [l, area] of got) { l.area = area; for (const p of tips(l)) ends.set(end(p), Math.min(area, ends.get(end(p)) ?? Infinity)); }
+    left = left.filter((l) => !l.area);
+  }
+  return round;
 }

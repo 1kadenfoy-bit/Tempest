@@ -1,4 +1,4 @@
-// The Rivers layer (Kaden, Dec 26 2026): how high BC's rivers stand, each
+// The Rivers layer (Kaden, Dec 26 2026): how high Canada's rivers stand, each
 // against its own record, and how they change over the next day. At a gauge:
 // its level and flow, measured and forecast, and the rapids with their class
 // at that flow. Elsewhere: an estimate from the gauges nearby. Reads what the
@@ -7,7 +7,7 @@ import type { Bars, Bin, Card, DetailContext, Fact, Hero, LayerSlots, Readout, S
 import { changeColour, changeGradient, placeColour, placeGradient, UNKNOWN } from '../../core/rivers/colours';
 import { changeAt, HOUR, levelAtFlow, lineAt, placeOf, placeWord, type GaugeLine, type RiverGauge } from '../../core/rivers/gauges';
 import { areaContains } from '../../core/sources/area';
-import { BC } from '../../core/sources/areas';
+import { BC, CANADA } from '../../core/sources/areas';
 import { changesAt, placesAt, reachValue, type Reach } from '../../core/rivers/network';
 import { runAt, stepAt, type RapidsRun } from '../../core/rivers/runs';
 import { riversState } from '../../core/rivers/state';
@@ -56,15 +56,25 @@ const estimate = (t: number) => { const r = reachHere(); return r ? reachValue(r
 const changeHere = (t: number) => { const h = here(), r = reachHere(); return h ? changeAt(h.line, t) : r ? reachValue(r, changesNow(t)) : NaN; };
 const floorOf = (h: Here): number => h.gauge.rate?.[2] ?? NaN;
 
+/** Rivers further than this (km) from any gauge are not drawn (tools/rivers/draw.mjs). */
+const FAR_KM = 160;
+/** The province the pin is in, as the gauges there or near say. */
+function province(): string | undefined {
+  const { gauges, pin } = riversState(), i = pin?.gauge ?? pin?.reach?.gauges[0]?.index;
+  return i === undefined ? undefined : gauges[i]?.prov;
+}
+/** Only BC's rivers have a forecast. */
+const forecastHere = () => (province() ?? 'BC') === 'BC';
+
 /** Why the pin has no river, or no number yet. */
 function waiting(): string {
   const st = riversState();
   if (st.problem && !st.lines.some((l) => Number.isFinite(l.end))) return st.problem;
   if (!st.pin || st.waiting) return '…';
-  if (here() || st.pin.reach) return 'Past the forecast';
-  return st.pin.failed || !areaContains(BC, st.pin.lon, st.pin.lat) ? 'No river data here' : 'No river here';
+  if (here() || st.pin.reach) return forecastHere() ? 'Past the forecast' : st.cursor > Date.now() ? 'No forecast here' : 'No reading here';
+  return st.pin.failed || !areaContains(CANADA, st.pin.lon, st.pin.lat) || !st.gauges.some((g) => g.pct && distanceKm(g, st.pin!) < FAR_KM) ? 'No river data here' : 'No river here';
 }
-const NONE: Record<string, { value: string; chip: string }> = { 'No river here': { value: 'No river', chip: 'Tap closer to a river' }, 'No river data here': { value: 'No data', chip: 'Rivers are in BC only' } };
+const NONE: Record<string, { value: string; chip: string }> = { 'No river here': { value: 'No river', chip: 'Tap closer to a river' }, 'No river data here': { value: 'No data', chip: 'No river gauges near here' } };
 
 // ---- the card
 
@@ -270,6 +280,12 @@ function sharesCard(r: Reach, t: number): Card {
   };
 }
 
+/** Where a province issues its flood warnings. */
+const FLOODS: Record<string, { href: string; note: string }> = {
+  BC: { href: 'https://bcrfc.env.gov.bc.ca/warnings/index.htm', note: 'BC River Forecast Centre, as issued' },
+  AB: { href: 'https://rivers.alberta.ca/', note: 'Alberta River Basins, as issued' },
+};
+
 function details(ctx: DetailContext): Card[] {
   const st = riversState(), h = here(), r = reachHere(), t = ctx.cursor.getTime();
   if (!st.pin) return [{ kind: 'status', icon: 'info', text: st.problem ?? 'Still loading.' }];
@@ -278,9 +294,10 @@ function details(ctx: DetailContext): Card[] {
     out.push(flowCard(h, ctx), yearCard(h, t), feedCard(h, t), aroundCard(h, ctx));
     if (!h.gauge.pct) out.push({ kind: 'status', icon: 'info', text: 'No long record of flow here', note: 'It takes two years of daily readings to say what is high for a river.' });
   } else if (r) out.push(sharesCard(r, t));
-  else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : st.pin.failed ? 'River lines did not load' : 'No river that drains 30 km² or more close to the pin', note: 'Rivers are drawn in BC only, with the land they drain counted.' });
+  else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : st.pin.failed ? 'River lines did not load' : 'No river that drains 30 km² or more close to the pin', note: 'Rivers are drawn in Canada only, up to 160 km from a gauge. Outside BC the smaller streams are left out.' });
   if (st.problem) out.push({ kind: 'status', icon: 'info', text: st.problem });
-  out.push({ kind: 'link', text: 'Flood warnings', href: 'https://bcrfc.env.gov.bc.ca/warnings/index.htm', note: 'BC River Forecast Centre, as issued' });
+  const prov = province() ?? (areaContains(BC, st.pin.lon, st.pin.lat) ? 'BC' : ''), flood = FLOODS[prov];
+  if (flood) out.push({ kind: 'link', text: 'Flood warnings', ...flood });
   return out.filter((c) => c !== null);
 }
 

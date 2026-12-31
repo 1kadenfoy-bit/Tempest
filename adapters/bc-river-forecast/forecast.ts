@@ -1,6 +1,6 @@
 // Adapter: the BC River Forecast Centre's 10-day forecast of flow (its CLEVER
-// model), and the past three days of every gauge, copied for the app by the
-// station helper (tools/rivers/relay.mjs) into two small files on the branch
+// model), and the past three days of every gauge in Canada, copied for the app by the
+// station helper (tools/rivers/relay.mjs) into small files on the branch
 // "station-data", as the Centre's server lets no web page read it.
 //
 // The helper also keeps each gauge's daily flow of the past year, one small file
@@ -68,4 +68,5 @@ export function parseYear(json: unknown): DailyFlow {
 /** One gauge's daily flow over the past year. */
 export const fetchYear = async (id: string, fetchFn: typeof fetch = fetch) => parseYear(await read(`year/${id}`, fetchFn));
 export const fetchForecast = async (fetchFn: typeof fetch = fetch) => parseForecast(await read('forecast', fetchFn));
-export const fetchPast = async (fetchFn: typeof fetch = fetch) => parsePast(await read('past', fetchFn));
+/** The past three days of a province's gauges (its two letters). */
+export const fetchPast = async (prov: string, fetchFn: typeof fetch = fetch) => parsePast(await read(prov === 'BC' ? 'past' : `past-${prov}`, fetchFn));

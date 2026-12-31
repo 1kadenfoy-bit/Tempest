@@ -14,7 +14,7 @@ export const method: readonly MethodPart[] = [
   },
   {
     title: 'Flow, the next 10 days',
-    when: 'at 325 gauges',
+    when: 'at 325 gauges, in BC only',
     equations: [R`Q(t) = F(t)\,\left(\dfrac{Q_{now}}{F_{now}}\right)^{e^{-(t - now)/240\,h}}`],
     terms: [
       { symbol: 'F', meaning: 'The BC River Forecast Centre’s forecast (its CLEVER model), m³/s' },
@@ -42,7 +42,7 @@ export const method: readonly MethodPart[] = [
       { symbol: 'd_i', meaning: 'How far away it is, km' },
       { symbol: R`A_i,\ A`, meaning: 'The land it drains, and the land this river drains' },
     ],
-    note: 'Tested at gauges as if they had none: the right one of five classes 64 times in 100, and within one class 96 times. Dams are not known to it.',
+    note: 'Tested at gauges as if they had none: the right one of five classes 64 times in 100, and within one class 96 times (in the rest of Canada 64 and 94). Dams are not known to it.',
   },
   {
     title: 'What feeds it',
@@ -60,6 +60,7 @@ export const sources: readonly string[] = [
   'Water Survey of Canada, live river gauges, daily means since 2014 and of the past year, and monthly means over all years on record',
   'BC River Forecast Centre, CLEVER model, 10-day forecast',
   'BC Freshwater Atlas, river lines, Open Government Licence – British Columbia',
+  'OpenStreetMap, through Protomaps, river lines outside BC, ODbL',
   'GEOGLOWS v2 (TDX-Hydro), drained land, CC BY-SA 4.0',
   'BC Freshwater Atlas and BC Geographical Names, where rapids are',
   'BC Whitewater, the flows at which the Elaho and Squamish change class; trip reports, names and classes of rapids',

@@ -1,4 +1,4 @@
-// Makes the Rivers layer's lines:
+// Makes the Rivers layer's lines in BC (canada.mjs makes the rest of Canada's):
 //
 //   public/rivers/rivers.pmtiles the rivers of BC as lines, each with the land
 //                                it drains and the gauges its size is
@@ -21,11 +21,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
-import { writePmtiles, zxyToTileId } from '../../core/pmtiles/writer.ts';
-import { clip, fromAlbers, joinPieces, km, neighbours, simplify, thin } from './lib.mjs';
-import { BOX, cached, each, get, parquet, reachesOf } from './sources.mjs';
-import { encodeTile } from './tiles.mjs';
+import { drawTiles, FAR_KM, MAX_ZOOM, SMALLEST } from './draw.mjs';
+import { fromAlbers, joinPieces, km, neighbours, thin } from './lib.mjs';
+import { cached, each, get, parquet, reachesOf } from './sources.mjs';
 
 // The app's own files name each other without their ending, as its bundler reads them.
 registerHooks({ resolve: (name, context, next) => next(/^\.\.?\//.test(name) && !/\.\w+$/.test(name) ? `${name}.ts` : name, context) });
@@ -37,15 +35,6 @@ if (!CACHE) { console.error('usage: node --experimental-strip-types tools/rivers
 mkdirSync(join(CACHE, 'streams'), { recursive: true });
 
 const ATLAS = 'https://nrs.objectstore.gov.bc.ca/bchamp/fwapg';
-const MIN_ZOOM = 4, MAX_ZOOM = 10, EXTENT = 4096;
-/** The smallest river drawn at each zoom, by the land it drains (km²). */
-const SMALLEST = { 4: 8000, 5: 3000, 6: 1200, 7: 500, 8: 200, 9: 80, 10: 30 };
-/** A river further than this (km) from any gauge has no estimate and is left out. */
-const FAR_KM = 160;
-/** A piece's points may be this far off (tile units): under half a screen pixel, and about 6 m at the closest zoom, which is drawn larger from there on. */
-const OFF = 3, OFF_CLOSEST = 1;
-/** Lines run this far past a tile's side (tile units), so no gap shows. */
-const PAST = 64;
 /** The survey's main lines: a river's own line, and the middle of one drawn with two banks. Side channels are left out. */
 const MAIN = new Set([1000, 1050, 1100, 1200, 1250]);
 /** Streams with fewer springs above them than this drain less than the smallest river shown. */
@@ -71,7 +60,7 @@ console.error(`${streams.length} lines of the survey`);
 // size its springs say, or that size itself
 
 const gauges = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')).gauges;
-const known = gauges.filter((g) => g.pct && g.area);
+const known = gauges.filter((g) => g.pct && g.area && g.prov === 'BC');
 const cellsOf = (list, place, size) => {
   const cells = new Map(), key = (lat, lon) => `${Math.floor(lat / size)},${Math.floor(lon / size)}`;
   for (const x of list) { const k = key(...place(x)); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(x); }
@@ -133,44 +122,7 @@ const rapids = await cached(CACHE, 'rapids.json', async () => {
 const spots = thin(rapids.at, rapids.names);
 console.error(`${spots.length} rapids, ${spots.filter((s) => s.name).length} with a name`);
 
-// ---- the tiles
-
-const across = (lon, z) => ((lon + 180) / 360) * 2 ** z;
-const down = (lat, z) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z;
-const tiles = [];
-for (let z = MIN_ZOOM; z <= MAX_ZOOM; z++) {
-  const held = new Map();
-  const at = (x, y) => { const key = `${x},${y}`; if (!held.has(key)) held.set(key, { x, y, rivers: [], rapids: [] }); return held.get(key); };
-  for (const { props, points } of drawn) {
-    if (props.a < SMALLEST[z]) continue;
-    const line = simplify(points.map((p) => ({ x: across(p.lon, z) * EXTENT, y: down(p.lat, z) * EXTENT })), z === MAX_ZOOM ? OFF_CLOSEST : OFF);
-    const xs = line.map((p) => p.x), ys = line.map((p) => p.y), first = (v) => Math.floor((Math.min(...v) - PAST) / EXTENT), last = (v) => Math.floor((Math.max(...v) + PAST) / EXTENT);
-    for (let x = first(xs); x <= last(xs); x++) for (let y = first(ys); y <= last(ys); y++) {
-      const parts = clip(line.map((p) => ({ x: p.x - x * EXTENT, y: p.y - y * EXTENT })), -PAST, EXTENT + PAST)
-        .map((part) => part.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })).filter((p, k, all) => !k || p.x !== all[k - 1].x || p.y !== all[k - 1].y)).filter((part) => part.length > 1);
-      if (parts.length) at(x, y).rivers.push({ props, parts });
-    }
-  }
-  if (z === MAX_ZOOM) for (const s of spots) {
-    const px = across(s.lon, z), py = down(s.lat, z), x = Math.floor(px), y = Math.floor(py);
-    at(x, y).rapids.push({ props: s.name ? { name: s.name } : {}, parts: [[{ x: Math.round((px - x) * EXTENT), y: Math.round((py - y) * EXTENT) }]] });
-  }
-  let bytes = 0;
-  for (const t of held.values()) {
-    const data = gzipSync(encodeTile([{ name: 'rivers', kind: 2, features: t.rivers }, { name: 'rapids', kind: 1, features: t.rapids }].filter((l) => l.features.length), EXTENT), { level: 9 });
-    bytes += data.length;
-    tiles.push({ tileId: zxyToTileId(z, t.x, t.y), data: new Uint8Array(data) });
-  }
-  console.error(`zoom ${z}: ${held.size} tiles, ${(bytes / 1e6).toFixed(2)} MB`);
-}
-const archive = await writePmtiles(tiles.sort((a, b) => a.tileId - b.tileId), {
-  bbox: BOX, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, tileType: 1, tileCompression: 2,
-  metadata: {
-    name: 'Tempest BC rivers and rapids',
-    description: 'Rivers: BC Freshwater Atlas, Open Government Licence - British Columbia; the land each drains from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with estimated shares of nearby gauges added; this file is under CC BY-SA 4.0. Rapids: BC Freshwater Atlas and BC Geographical Names, Open Government Licence - British Columbia.',
-    built: new Date().toISOString().slice(0, 10),
-    vector_layers: [{ id: 'rivers', fields: { a: 'Number' }, minzoom: MIN_ZOOM, maxzoom: MAX_ZOOM }, { id: 'rapids', fields: { name: 'String' }, minzoom: MAX_ZOOM, maxzoom: MAX_ZOOM }],
-  },
+await drawTiles('public/rivers/rivers.pmtiles', drawn, spots, null, {
+  name: 'Tempest BC rivers and rapids',
+  description: 'Rivers: BC Freshwater Atlas, Open Government Licence - British Columbia; the land each drains from GEOGLOWS v2 (TDX-Hydro), CC BY-SA 4.0, with estimated shares of nearby gauges added; this file is under CC BY-SA 4.0. Rapids: BC Freshwater Atlas and BC Geographical Names, Open Government Licence - British Columbia.',
 });
-writeFileSync('public/rivers/rivers.pmtiles', archive);
-console.error(`public/rivers/rivers.pmtiles: ${(archive.length / 1e6).toFixed(2)} MB, ${tiles.length} tiles`);

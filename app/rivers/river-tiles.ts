@@ -1,6 +1,6 @@
-// The rivers and rapids of BC, read from the one tile file that comes with the
-// app (public/rivers/rivers.pmtiles, tools/rivers/lines.mjs): for the map, and
-// for the river and the rapids at the pin.
+// The rivers of Canada and the rapids of BC, read from the two tile files that
+// come with the app (public/rivers, tools/rivers/lines.mjs and canada.mjs): for
+// the map, and for the river and the rapids at the pin.
 import { VectorTile, type VectorTileLayer } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
@@ -10,11 +10,13 @@ import { maplibregl } from '../map/maplibre';
 import { RangeOrWholeSource } from '../map/range-source';
 
 export const RIVERS_PROTOCOL = 'rivers';
-let archive: PMTiles | null = null, registered = false;
+let archives: PMTiles[] | null = null, registered = false;
 
 async function piece(z: number, x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer> {
-  archive ??= new PMTiles(new RangeOrWholeSource(new URL(TILES.file, document.baseURI).href));
-  return (await archive.getZxy(z, x, y, signal))?.data ?? new ArrayBuffer(0);
+  archives ??= TILES.files.map((file) => new PMTiles(new RangeOrWholeSource(new URL(file, document.baseURI).href)));
+  // The first that has the tile: where both reach, Canada's holds BC's lines too.
+  for (const archive of archives) { const got = await archive.getZxy(z, x, y, signal); if (got) return got.data; }
+  return new ArrayBuffer(0);
 }
 /** Lets MapLibre ask for `rivers://z/x/y` tiles. Safe to call again. */
 export function ensureRiversProtocol(): void {

@@ -10,7 +10,7 @@ import { CANADA } from '../../core/sources/areas';
 export const source = {
   id: 'eccc-hydrometric',
   name: 'River gauges (Water Survey of Canada)',
-  provides: 'The level and flow of BC’s rivers on the Rivers layer, and the Fraser’s and Pitt River’s levels on the Tides layer',
+  provides: 'The level and flow of Canada’s rivers on the Rivers layer, and the Fraser’s and Pitt River’s levels on the Tides layer',
   baseUrl: 'https://api.weather.gc.ca/collections/hydrometric-realtime/items',
   licence: 'Open Government Licence – Canada',
   attribution: 'Contains information from Environment and Climate Change Canada (Water Survey of Canada), provisional readings',

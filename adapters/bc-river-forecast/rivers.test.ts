@@ -15,7 +15,7 @@ describe('live gauges', () => {
     expect(() => parseFlows({ error: 'busy' })).toThrow();
   });
   it('are asked for by the quarter hour, so one answer serves many', () => {
-    expect(provinceUrl(new Date('2026-12-26T18:01:00Z'))).toBe(provinceUrl(new Date('2026-12-26T18:14:00Z')));
+    expect(provinceUrl('BC', new Date('2026-12-26T18:01:00Z'))).toBe(provinceUrl('BC', new Date('2026-12-26T18:14:00Z')));
     expect(gaugeUrl('08GA022', new Date('2026-12-26T18:01:00Z'))).toContain('STATION_NUMBER=08GA022&datetime=2026-12-26T18:00:00Z/..');
   });
   it('a refusal is an error, not an empty river', async () => { await expect(fetchGauge('x', new Date(0), async () => new Response('', { status: 503 }))).rejects.toThrow('503'); });

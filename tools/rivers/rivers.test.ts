@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { atHour, bcTime, flowNumber, parseClever, parseDaily } from './forecast.mjs';
-import { averages, clip, fitRating, fromAlbers, joinPieces, nameOf, record, simplify } from './lib.mjs';
+import { averages, clip, fitRating, fromAlbers, isLake, joinPieces, landOf, nameOf, outside, record, simplify } from './lib.mjs';
 
 const H = 3_600_000;
 const file = (rows: string[]) => `CLEVER,ISSUED AT: 9:30 AM PST 2026-12-24\nDATE,HOUR,Q,LOWER,UPPER\n${rows.join('\n')}\n`;
@@ -65,14 +65,18 @@ it('a month’s average is over all its years, and needs three', () => {
   expect(averages([['1950-01', null]])).toBeNull();
 });
 
+/** Gauges in Ontario and Quebec with daily flows but no three whole years of any month: the Survey has no monthly means to average. */
+const NO_AVERAGE = new Set(['02LA029', '03OB009', '03OE013']);
 it('the file that comes with the app holds what the layer reads', () => {
-  const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; lat: number; lon: number; pct?: number[]; avg?: (number[] | null)[]; rate?: number[]; basin?: number[][] }[] };
-  expect(gauges.length).toBeGreaterThan(400);
+  const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; prov: string; lat: number; lon: number; pct?: number[]; avg?: (number[] | null)[]; rate?: number[]; basin?: number[][] }[] };
+  expect(gauges.length).toBeGreaterThan(2500);
+  // All of Canada since Dec 31, 2026 (Kaden, Dec 27: "Find all the data for all of Canada").
+  expect(new Set(gauges.map((g) => g.prov)).size).toBe(13);
   expect(new Set(gauges.map((g) => g.id)).size).toBe(gauges.length);
   for (const g of gauges) {
-    expect(g.lat > 48 && g.lat < 60.1 && g.lon > -139.1 && g.lon < -114, g.id).toBe(true);
+    expect(g.prov === 'BC' ? g.lat > 48 && g.lat < 60.1 && g.lon > -139.1 && g.lon < -114 : g.lat > 41.6 && g.lat < 83 && g.lon > -141.1 && g.lon < -52.5, g.id).toBe(true);
     if (g.pct) expect(g.pct.length === 11 && g.pct.every((v, i) => !i || v >= g.pct![i - 1]!), g.id).toBe(true);
-    if (g.pct) expect(g.avg?.length, g.id).toBe(12);
+    if (g.pct && !NO_AVERAGE.has(g.id)) expect(g.avg?.length, g.id).toBe(12);
     if (g.rate) expect(g.rate.length, g.id).toBe(4);
     if (g.basin) expect(g.basin.every((p) => p.length === 3), g.id).toBe(true);
   }
@@ -97,5 +101,26 @@ describe('the river lines', () => {
   });
   it('are cut at a tile’s sides, in as many parts as they come back', () => {
     expect(clip([p(-5, 5), p(5, 5), p(5, 15), p(8, 15), p(8, 5)], 0, 10)).toEqual([[p(0, 5), p(5, 5), p(5, 10)], [p(8, 10), p(8, 5)]]);
+  });
+});
+
+describe('the lines outside BC', () => {
+  const p = (x: number, y: number) => ({ x, y }), lake = [[p(100, -50), p(200, -50), p(200, 50), p(100, 50)]];
+  it('stop at a lake’s shore and go on where the river leaves it', () => {
+    expect(outside([p(0, 0), p(300, 0)], [lake])).toEqual([[p(0, 0), p(100, 0)], [p(200, 0), p(300, 0)]]);
+    expect(outside([p(0, 90), p(300, 90)], [lake])).toEqual([[p(0, 90), p(300, 90)]]);
+  });
+  it('take water with no name of its kind for a lake only where it is wide', () => {
+    expect(isLake(lake, [[p(0, 0), p(300, 0)]])).toBe(true);
+    expect(isLake([[p(0, -5), p(300, -5), p(300, 5), p(0, 5)]], [[p(0, 0), p(300, 0)]])).toBe(false);
+  });
+  it('are told the land they drain by the pieces beside them, but not by a larger river’s at the mouth', () => {
+    const line = (name: string, lat: number, from: number, to: number) => ({ name, points: [{ lat, lon: from }, { lat, lon: to }] }) as { name: string; area?: number; points: { lat: number; lon: number }[] };
+    const creek = [line('Creek', 50, -100, -100.05), line('Creek', 50, -100.05, -100.1), line('Creek', 50, -100.1, -100.12)];
+    landOf(creek, [[1, 2, 40, 50.001, -100.02], [2, 3, 45, 50.001, -100.03], [3, 4, 50, 50.001, -100.07], [5, 6, 9000, 50.001, -100.09], [7, 8, 42, 50.001, -100.06], [9, 8, 43, 50.001, -100.055]]);
+    expect(creek.map((l) => l.area)).toEqual([45, 50, 50]);
+  });
+  it('a Quebec gauge’s name reads as French is written', () => {
+    expect(nameOf('LOUP (RIVIERE DU) A 0,6 KM EN AMONT DU PONT-ROUTE 185')).toEqual({ short: 'Rivière du Loup', spot: 'à 0,6 km en amont du pont-route 185' });
   });
 });
