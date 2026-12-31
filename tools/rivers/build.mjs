@@ -53,3 +53,4 @@ writeFileSync('public/rivers/gauges.json', JSON.stringify({
   made: new Date().toISOString().slice(0, 10),
   gauges: gauges.map((g) => ({ id: g.id, name: g.short, spot: g.spot, lat: +g.lat.toFixed(4), lon: +g.lon.toFixed(4), ...(g.area ? { area: Math.round(g.area) } : {}), ...(g.fc ? { fc: 1 } : {}), ...(g.rec ?? {}), ...(g.rate ? { rate: g.rate } : {}), ...(g.basin ? { basin: g.basin } : {}) })),
 }).replaceAll('},{"id"', '},\n{"id"'));
+await import('./averages.mjs');

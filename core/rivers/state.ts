@@ -1,6 +1,6 @@
 // What the Rivers layer holds, set by the app's wiring (app/rivers) and read by
 // the layer (layers/rivers), so the layer never sees a provider. Pure state, no UI.
-import type { GaugeLine, RiverGauge } from './gauges';
+import type { DailyFlow, GaugeLine, RiverGauge } from './gauges';
 import type { Reach } from './network';
 
 /** Water falling and melting on the land above a gauge, each hour from `from` (hours since 1970), in mm of water over that land. */
@@ -26,6 +26,8 @@ export interface RiversState {
   pin: RiverPin | null;
   /** By gauge id: what feeds it. */
   feeds: ReadonlyMap<string, Feed>;
+  /** By gauge id: its flow each day of the past year. */
+  years: ReadonlyMap<string, DailyFlow>;
   /** The newest reading of the pin's gauge, to the minute (ms). */
   read: number | null;
   /** Readings are on their way. */
@@ -35,6 +37,6 @@ export interface RiversState {
   shown: 'level' | 'change';
 }
 
-let state: RiversState = { gauges: [], lines: [], near: [], pin: null, feeds: new Map(), read: null, waiting: true, problem: null, cursor: 0, shown: 'level' };
+let state: RiversState = { gauges: [], lines: [], near: [], pin: null, feeds: new Map(), years: new Map(), read: null, waiting: true, problem: null, cursor: 0, shown: 'level' };
 export const riversState = (): RiversState => state;
 export function setRiversState(patch: Partial<RiversState>): void { state = { ...state, ...patch }; }

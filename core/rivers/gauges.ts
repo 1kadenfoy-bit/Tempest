@@ -19,6 +19,10 @@ export interface RiverGauge {
   pct?: number[];
   /** Each month's flow on a low, a middle and a high day (1 in 10, 5 in 10, 9 in 10). */
   mon?: (number[] | null)[];
+  /** Each month's average flow over all years on record, and how many years that is. */
+  avg?: (number[] | null)[];
+  /** The first year of those averages. */
+  since?: number;
   years?: number;
   last?: string;
   /** Level from flow: ln a, b, h0 (m), typical miss (cm). */
@@ -28,6 +32,8 @@ export interface RiverGauge {
 }
 /** Readings on whole hours since 1970: level (m, the gauge's own zero) and flow (m³/s). */
 export interface Readings { from: number; level: (number | null)[]; flow: (number | null)[] }
+/** A gauge's average flow each day (m³/s), from a day counted since 1970. */
+export interface DailyFlow { from: number; flow: (number | null)[] }
 /** A forecast of the flow, every `step` hours, with its lower and upper bound. */
 export interface FlowForecast { issued: number; from: number; step: number; q: number[]; lo: number[]; hi: number[] }
 

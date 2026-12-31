@@ -5,6 +5,11 @@
 //                         days: { made, from, gauges: { id: [[level…], [flow…]] } }
 //   rivers/forecast.json  the BC River Forecast Centre's 10-day forecast
 //                         (CLEVER): { made, step, gauges: { id: { issued, from, q, lo, hi } } }
+//   rivers/year/<id>.json one gauge's flow, the average of each day of the
+//                         past year, once a day: { from, flow: [m³/s…] }, days
+//                         counted since 1970. wateroffice.ec.gc.ca lets no web
+//                         page read it, and api.weather.gc.ca holds only the
+//                         past month and the years already checked.
 //
 //   node tools/rivers/relay.mjs <folder>
 //
@@ -15,7 +20,7 @@
 // file is asked for every six hours, with the date of the copy held.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { atHour, parseClever, STEP } from './forecast.mjs';
+import { atHour, parseClever, parseDaily, STEP } from './forecast.mjs';
 
 const OUT = process.argv[2];
 if (!OUT) { console.error('usage: node tools/rivers/relay.mjs <folder>'); process.exit(2); }
@@ -77,5 +82,24 @@ if (due) {
   // Its hours all gone: nothing left to show.
   const ahead = Object.fromEntries(Object.entries(next).filter(([, f]) => f.from + (f.q.length - 1) * STEP >= NOW / H));
   save('forecast.json', { made: NOW, asked: NOW, step: STEP, gauges: ahead });
+}
+// ---- the past year, a day at a time
+const DAY = 24 * H, DAYS = 367, asked = held('year/asked.json');
+if (!asked || NOW > asked.next) {
+  mkdirSync(join(dir, 'year'), { recursive: true });
+  const today = Math.floor(NOW / DAY), first = today - DAYS + 1, batches = [], date = (day) => new Date(day * DAY).toISOString().slice(0, 10);
+  const flowing = gauges.filter((g) => g.mon);
+  for (let i = 0; i < flowing.length; i += 20) batches.push(flowing.slice(i, i + 20));
+  let missed = 0;
+  await each(batches, 2, async (batch) => {
+    try {
+      const res = await get(`https://wateroffice.ec.gc.ca/services/real_time_data/csv/inline?${batch.map((g) => `stations[]=${g.id}`).join('&')}&parameters[]=6&start_date=${date(first)}%2000:00:00&end_date=${date(today + 1)}%2000:00:00`);
+      if (res.status !== 200) throw new Error(`the past year: HTTP ${res.status}`);
+      for (const [id, days] of parseDaily(await res.text())) save(`year/${id}.json`, { from: first, flow: Array.from({ length: DAYS }, (_, i) => days.get(first + i) ?? null) });
+    } catch (e) { missed++; failed++; console.error(e.message); }
+  });
+  // Every day, or three hours on where some did not come; those gauges keep their last copy.
+  save('year/asked.json', { made: NOW, next: NOW + (missed ? 3 : 23) * H });
+  console.log(`the past year: ${batches.length - missed} of ${batches.length} requests`);
 }
 console.log(`${Object.keys(past).length} gauges, ${missing.length} hours asked, forecast ${due ? 'asked' : 'held'}, ${failed} failures`);
