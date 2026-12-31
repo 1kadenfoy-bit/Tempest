@@ -11,8 +11,11 @@ export interface Freeze {
   during: { name: string; ms: number }[];
   /** The part no timed step covers. */
   untimedMs: number;
-  /** The code that ran, where the browser says (Chrome): file, function, position. */
-  scripts?: { at: string; ms: number }[];
+  /**
+   * The code that ran, where the browser says (Chrome): file, function, position. Of its time, `layoutMs` went on
+   * laying the page out and `pausedMs` on waiting; `after`: the answer it was waiting for, where that is what started it.
+   */
+  scripts?: { at: string; ms: number; layoutMs?: number; pausedMs?: number; after?: string }[];
 }
 
 /** One thing the person did: a tap, a drag, a move of the map. */

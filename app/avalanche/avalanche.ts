@@ -414,7 +414,11 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     const band = bandOf(opts.settings());
     for (const id of regionIds) {
       const b = of(id);
-      map.setFeatureState({ source: 'avy-regions', id }, { value: mapValue(b, cursor, band), edge: mapValue(b, cursor, 'highest') });
+      const value = mapValue(b, cursor, band), edge = mapValue(b, cursor, 'highest');
+      // Only a value that changed: any call, even with the same values, makes the map paint the whole 3D ground again,
+      // and this runs about twice a second while the map moves.
+      const has = map.getFeatureState({ source: 'avy-regions', id });
+      if (has?.value !== value || has?.edge !== edge) map.setFeatureState({ source: 'avy-regions', id }, { value, edge });
     }
     document.body.dataset.avalancheMap = 'ready';
   }

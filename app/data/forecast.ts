@@ -702,7 +702,8 @@ export function overlay(base: PointSeries, top: PointSeries): PointSeries {
  * each model's hours up to its last step, hourly, so totals never skip
  * hours. Each stretch names its model and run.
  */
-export function stitch(parts: (PointSeries | null)[]): PointSeries | null {
+export const stitch = (parts: (PointSeries | null)[]): PointSeries | null => stopwatch.time('Pin forecast: join the models', () => stitchUntimed(parts));
+function stitchUntimed(parts: (PointSeries | null)[]): PointSeries | null {
   const firstPart = parts[0];
   const tl = S.pinTimeline;
   if (!firstPart || !tl.segments.length) return firstPart ?? null;

@@ -51,6 +51,8 @@ const grown = ([w, s, e, n]: BBox, by: number): BBox => [w - (e - w) * by, Math.
 const MARGIN = 0.12, AROUND = 4.5;
 /** The wide picture is made again once the screen is this much smaller than it. */
 const TOO_WIDE = 30;
+/** The world's picture, px along its longer side (about 4 MB). At half this, straits like Juan de Fuca came out half covered and lost their colour while it stood in. */
+const WORLD_SIDE = 2048;
 
 /**
  * The water where the map is, kept ahead of the map: the screen's own, sharp;
@@ -73,7 +75,7 @@ export function waterShapes(show: (shapes: (ShapeField | null)[]) => void, sort:
   async function whole() {
     if (world || makingWorld) return;
     makingWorld = true;
-    try { world = await waterShape([-180, -LAT, 180, LAT], 2, 1024, sort); now(); } catch (err) { failed(err); } finally { makingWorld = false; }
+    try { world = await waterShape([-180, -LAT, 180, LAT], 2, WORLD_SIDE, sort); now(); } catch (err) { failed(err); } finally { makingWorld = false; }
   }
   return {
     /** What is held, shown again at once. */

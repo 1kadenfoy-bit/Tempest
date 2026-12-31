@@ -140,7 +140,8 @@ what came before it. It ends by itself after 45 minutes on screen.
   and tilt, how soon the next picture came, the pictures a second while the
   map moved, how long until the map and the layer's weather were all drawn,
   the longest freezes and what ran in them (stopwatch steps; on Chrome also
-  the script and position), and downloads by server. For the time with nobody
+  the script and position, the answer it was waiting for, and how much of its
+  time went on laying the page out or waiting), and downloads by server. For the time with nobody
   touching: map draws (in all and by layer) and freezes. On Chrome also the battery's level.
 - **What it leaves out:** places. No coordinates, place names or addresses.
 - **Where it is:** on the phone only, one at a time
