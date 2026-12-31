@@ -16,6 +16,7 @@ The owner, Kaden, designs and tests. He does not read code. Write reports and qu
 | `docs/reference/` | Background research, and the Windy plugin code the terrain temperature was ported from. Reference only |
 | `docs/sections/` + `docs/wishes/` | Each area's guide and files (`sections.json`; test files name their area on their first line), and Kaden's rules for it |
 | `docs/tasks/` | Ready-made tasks, one chat each |
+| `docs/adding-a-country.md` | Everything a country needs to work as Canada does, and how the USA stands |
 | `docs/testing.md` | What the tests check, their order, and what could still go wrong |
 | `docs/04-milestones.md` | The first build, M0 to M9 (all done Nov 18). History |
 | `docs/reports/`, `docs/handoffs/`, `docs/plans/`, `docs/spikes/` | Records of past rounds. Background, never instructions; they may name the retired section chats and lead |

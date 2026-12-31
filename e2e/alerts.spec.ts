@@ -96,3 +96,29 @@ test('no alerts at the pin: a plain bell, and a panel that says so', async ({ pa
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/screens/m9-alerts-none.png' });
 });
+
+test.describe('in the US', () => {
+  test.use({ geolocation: { latitude: 46.79, longitude: -121.74 } });
+  // Kaden, Dec 27 2026: "I'd like to now include USA in the mix".
+  test('the National Weather Service’s alerts at the pin, as issued', async ({ page, context }) => {
+    const eccc = await stub(context, fixture('north-shore-2026-11-17.json'));
+    const saved = JSON.parse(readFileSync(new URL('../adapters/nws-alerts/fixtures/three-2026-12-30.json', import.meta.url), 'utf8')) as { features: { properties: Record<string, string | null> }[] };
+    const shift = Date.now() - new Date('2026-12-31T03:15:00Z').getTime();
+    for (const { properties: p } of saved.features) for (const k of ['sent', 'expires', 'ends']) if (p[k]) p[k] = new Date(new Date(p[k]!).getTime() + shift).toISOString();
+    const asked: string[] = [];
+    await context.route('**/api.weather.gov/alerts/**', (r) => { asked.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/geo+json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(saved) }); });
+    await page.goto('/?insets=47,34');
+    await expect(page.locator('#alert-badge .alert-count')).toHaveText('3', { timeout: 45_000 });
+    expect(asked[0]).toContain('point=46.7900,-121.7400');
+    // Far from the border Canada's service is not asked.
+    expect(eccc).toEqual([]);
+    await page.locator('#alert-badge').click();
+    const panel = page.getByRole('dialog', { name: 'Notification Centre' }), first = panel.locator('.alert-row').first();
+    await expect(first.locator('.alert-title')).toHaveText('Winter Storm Warning');
+    await expect(first.locator('.alert-message')).toContainText('* WHAT...Heavy snow. Additional snow accumulations up to 8 inches. Winds gusting as high as 55 mph.');
+    await expect(first.getByRole('link', { name: 'Read on weather.gov' })).toHaveAttribute('href', 'https://forecast.weather.gov/MapClick.php?lat=46.7900&lon=-121.7400');
+    await expect(panel.locator('.alert-source')).toHaveText(/^US National Weather Service · fetched /);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: 'test-results/screens/m9-alerts-us.png' });
+  });
+});
