@@ -339,7 +339,8 @@ export function setupStations(map: MapLibreMap, opts: StationsOptions) {
         if (readingOf(s.data)) fill(s);
         else { s.marker.remove(); shown.delete(id); }
       }
-      if (enabled) schedule(0);
+      // Said at once, not when the timer fires: until then the count would still be the last layer's.
+      if (enabled) { status('loading'); schedule(0); }
     },
     /** Units changed: the labels are written again. */
     redraw() {

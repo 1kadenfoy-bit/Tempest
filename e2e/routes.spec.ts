@@ -498,6 +498,14 @@ test.describe('no route picked', () => {
     await expect(page.locator('.along-route[data-old]')).toHaveCount(0);
     await page.waitForTimeout(300);
     expect(await left()).toBe(0);
+    // And when it is drawn again in the same moment as the swipe, or swiped before the new one's first frame (GitHub's machine, Dec 31 2026).
+    const redraw = `document.getElementById('sheet').dispatchEvent(new Event('sheet-drag-start'))`, to = (px: number) => `document.querySelector('.along-scroll').scrollLeft = ${px}`;
+    await page.evaluate(`${to(20)}; ${redraw}`);
+    await page.waitForTimeout(300);
+    expect(await left(), 'swiped, then drawn again').toBe(20);
+    await page.evaluate(`${redraw}; Promise.resolve().then(() => { ${to(0)}; })`);
+    await page.waitForTimeout(300);
+    expect(await left(), 'drawn again, then swiped').toBe(0);
   });
 });
 

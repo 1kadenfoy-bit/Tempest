@@ -1,5 +1,5 @@
-// The hikes of Canada as the app reads them (public/hikes/, made by
-// tools/hikes/build.mjs): a file for each square degree, read when the map is
+// The hikes of Canada and the US as the app reads them (public/hikes/,
+// public/hikes-us/, made by tools/hikes/build.mjs): a file for each square degree, read when the map is
 // there, and every hike's name in one short file for the search. No UI here.
 import { metres, type LngLat } from './join.ts';
 import { boundsOf, unpackLine } from './packed-line.ts';
@@ -110,7 +110,7 @@ export interface FoundName { id: number; name: string; from: string; kind: HikeK
 export function namesOf(file: NamesFile, index: HikeIndex): { hike: FoundName; names: string[]; words: string; at: LngLat }[] {
   const number = new Map(index.squares.map((k, i) => [k, i]));
   return file.hikes.flatMap(([key, rows]) => {
-    const square = number.get(key), [x, y] = key.split('_').map(Number);
+    const square = number.get(key), [x, y] = key.slice(key.indexOf('/') + 1).split('_').map(Number);
     if (square === undefined) return [];
     return rows.map(([names, from, kind, trip, where], i) => {
       const all = names.split('|'), place = file.words[where] ?? '';
@@ -120,7 +120,7 @@ export function namesOf(file: NamesFile, index: HikeIndex): { hike: FoundName; n
 }
 
 /**
- * The hikes a typed name finds, anywhere in Canada: every word typed starts a
+ * The hikes a typed name finds: every word typed starts a
  * word of its names, its start or its park. The name itself first, then names
  * that begin with it, then the rest, each closest to `near` first.
  */

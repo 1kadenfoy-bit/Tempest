@@ -6,8 +6,10 @@ import { readOsm } from './osm-pbf.mjs';
 const rank = (t) => {
   const s = `${t['name:en'] ?? ''} ${t.name ?? ''} ${t.official_name ?? ''} ${t.protection_title ?? ''}`;
   if (t.boundary === 'national_park' && /national|nationale/i.test(s)) return 0;
-  if (/provincial park|parc provincial|parc national|national park|park reserve|territorial park|marine park/i.test(s)) return 1;
+  if (/provincial park|parc provincial|parc national|national park|park reserve|territorial park|marine park|state park|national (monument|preserve|recreation area|seashore|lakeshore|scenic area|river)/i.test(s)) return 1;
   if (/wilderness|wildland|conservation|recreation (site|area)|natural area|protected area|regional park|parc r[ée]gional|réserve|reserve/i.test(s)) return 2;
+  // The largest of all, and what lies in them says more: a wilderness, a park.
+  if (/national (forest|grassland)/i.test(s)) return 2.5;
   return t.leisure === 'park' || t.boundary ? 3 : 4;
 };
 

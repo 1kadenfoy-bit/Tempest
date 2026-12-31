@@ -1,0 +1,129 @@
+name: Hikes of the United States
+
+# Builds the hikes in Find for the US (public/hikes-us/) from OpenStreetMap
+# (contributors, ODbL), as "Trail source for the hikes" and "Hikes of Canada" do
+# for Canada: a group of states to a machine (tools/hikes/states.mjs), then all
+# of them written out together. Started by hand, or by adding the file
+# tools/hikes/build-us-now.txt on a chat branch (leave it out of main). A group's
+# name in that file builds that group alone, as a trial, and keeps no edition.
+# The built edition goes into the release "hikes-data"; the app uses it once
+# tools/hikes/data-us.json names it, which the run's summary shows ready to paste.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['tools/hikes/build-us-now.txt']
+
+concurrency:
+  group: hikes-us
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  groups:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+      trial: ${{ steps.list.outputs.trial }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        run: |
+          one=$(tr -cd 'a-z' < tools/hikes/build-us-now.txt 2>/dev/null || true)
+          if [ -n "$one" ]; then echo "list=[\"$one\"]"; echo trial=yes; else echo "list=$(node tools/hikes/states.mjs)"; echo trial=no; fi >> "$GITHUB_OUTPUT"
+  build:
+    needs: groups
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      # A few at a time: they all ask one free server for the terrain.
+      max-parallel: 5
+      matrix:
+        group: ${{ fromJSON(needs.groups.outputs.list) }}
+    env:
+      GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: Each state's paths, roads and places from Geofabrik
+        run: |
+          mkdir -p work cut
+          for s in $(node tools/hikes/states.mjs "$GROUP"); do
+            curl -fsSL --retry 8 --retry-delay 20 --retry-all-errors -o all.pbf "https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf"
+            osmium fileinfo all.pbf | grep -i timestamp | tail -1 >> work/about.txt
+            osmium tags-filter all.pbf -o "cut/trails-$s.pbf" \
+              w/highway=path,footway,track,bridleway,steps,via_ferrata,cycleway,pedestrian \
+              w/route=ferry w/aerialway r/route=hiking,foot,walking r/type=superroute \
+              n/highway=trailhead,bus_stop nwr/amenity=parking,shelter,ferry_terminal n/railway=station,halt \
+              nwr/natural=peak,saddle,volcano,glacier,beach,cave_entrance,hot_spring,arch,cape \
+              nwr/waterway=waterfall nwr/tourism=viewpoint,alpine_hut,wilderness_hut,camp_site,attraction,information \
+              nwr/man_made=lighthouse,tower nwr/mountain_pass
+            osmium tags-filter all.pbf -o "cut/roads-$s.pbf" \
+              w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,service,road
+            osmium tags-filter all.pbf -o water.pbf --overwrite nwr/natural=water
+            osmium tags-filter water.pbf -o "cut/lakes-$s.pbf" nwr/name
+            osmium tags-filter all.pbf -o "cut/land-$s.pbf" \
+              wr/boundary=national_park,protected_area wr/leisure=nature_reserve,park wr/landuse=military w/piste:type
+            rm all.pbf water.pbf
+          done
+          for f in trails roads lakes land; do osmium merge cut/$f-*.pbf -o "work/$f.osm.pbf"; done
+          rm -r cut; cat work/about.txt; ls -la work
+      - name: Cut the group into areas
+        run: node --max-old-space-size=13000 tools/hikes/build.mjs --us="$GROUP" --work=work --step=cut
+      - name: Work out each area's hikes
+        run: node tools/hikes/build.mjs --us="$GROUP" --work=work --step=areas
+      - name: Parks and climbs
+        run: |
+          node --max-old-space-size=8000 tools/hikes/build.mjs --us="$GROUP" --work=work --step=finish
+          mkdir done; gzip -c work/group.ndjson > "done/$GROUP.ndjson.gz"; ls -la done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hikes-${{ matrix.group }}
+          path: done
+          retention-days: 7
+  join:
+    needs: [groups, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          path: work
+          merge-multiple: true
+      - run: gunzip work/*.gz && node --max-old-space-size=13000 tools/hikes/build.mjs --work=work --step=join --out=public/hikes-us
+      - name: Pack the edition
+        run: |
+          node tools/hikes/data.mjs pack --us --out="$RUNNER_TEMP/hikes-us-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}.tar.gz"
+          { echo 'tools/hikes/data-us.json:'; echo '```json'; cat tools/hikes/data-us.json; echo '```'; du -sh public/hikes-us; ls -la public/hikes-us/names.json public/hikes-us/index.json; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: needs.groups.outputs.trial == 'yes'
+        with:
+          name: trial
+          path: ${{ runner.temp }}/hikes-us-*.tar.gz
+          retention-days: 7
+      - name: Keep the edition in the release
+        if: needs.groups.outputs.trial == 'no'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload hikes-data "$RUNNER_TEMP"/hikes-us-*.tar.gz
