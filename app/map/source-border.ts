@@ -26,11 +26,19 @@ let shownLabels: string[] = [];
 let sidesShown = new Set<string>();
 export const sidesOnScreen = (): ReadonlySet<string> => sidesShown;
 
+/**
+ * The pieces the map holds now. The line lies on the ground, so handing it over again makes
+ * the map paint the 3D ground under it again: only a line that changed is handed over.
+ */
+let drawn: readonly BorderPiece[] = [];
+
 const paint = (t: Theme) => ({ line: colorToken('ink-2', t), text: colorToken('ink', t), halo: colorToken('surface', t) });
 
 /** The border's line and label layers, added once over the weather and under the map's labels. */
 export function addBorderLayers(map: MapLibreMap, theme: Theme, beforeId?: string): void {
   const c = paint(theme);
+  drawn = [];
+  kept = null;
   map.addSource(ID, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addSource(`${ID}-labels`, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: ID, type: 'line', source: ID, paint: { 'line-color': c.line, 'line-width': 1.5, 'line-opacity': 0.9, 'line-dasharray': [5, 3] } }, beforeId);
@@ -64,7 +72,6 @@ const NEAR = 180;
  */
 export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labelOf: (id: string | null, other: string | null) => string | null): void {
   coverageKey = '';
-  const lines: LineFeature[] = pieces.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: p.coords } }));
   const labels: LabelFeature[] = [];
   const seen = new Set<string>();
   const sides = new Set<string>();
@@ -122,7 +129,12 @@ export function setBorder(map: MapLibreMap, pieces: readonly BorderPiece[], labe
       }
     }
   }
-  (map.getSource(ID) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: lines });
+  const line = map.getSource(ID) as GeoJSONSource | undefined;
+  if (line && pieces !== drawn && (pieces.length || drawn.length)) {
+    const lines: LineFeature[] = pieces.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: p.coords } }));
+    line.setData({ type: 'FeatureCollection', features: lines });
+    drawn = pieces;
+  }
   (map.getSource(`${ID}-labels`) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: labels });
   shownLabels = [...seen].sort();
   sidesShown = sides;
@@ -143,16 +155,31 @@ export function clearBorder(map: MapLibreMap): void {
  * line when the area holds the whole view or does not reach it.
  */
 let coverageKey = '';
+/**
+ * The line as last worked out, with the box round the view it reaches. It serves while the
+ * view stays inside that box: the line is the same line, cut off further out than anyone sees.
+ */
+let kept: { area: string; box: Box; pieces: BorderPiece[] } | null = null;
+/** Zoomed in until the view is less than this much of the box, the line is worked out more finely. */
+const KEPT_SHARE = 0.5;
 export function setCoverageBorder(map: MapLibreMap, area: Area, inside: string, outside: string): void {
   const b = onScreen(map);
   const w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
   // Asked at every frame and cursor step: worked out again only when the view or the area changes.
   const key = `${area.name}|${area.rings.length}|${[w, s, e, n].map((x) => x.toFixed(4)).join()}|${inside}|${outside}`;
   if (key === coverageKey) return;
-  const dx = (e - w) * 0.25, dy = (n - s) * 0.25;
-  const box: Box = [w - dx, Math.max(-85, s - dy), e + dx, Math.min(85, n + dy)];
-  const choose = (lon: number, lat: number) => (holds(area, lon, lat) ? 'in' : null);
-  const pieces = borderLines(area.rings, choose, box, Math.max(1e-3, (box[2] - box[0]) / 240));
+  const name = `${area.name}|${area.rings.length}`;
+  const k = kept;
+  const fits = !!k && k.area === name && w >= k.box[0] && s >= k.box[1] && e <= k.box[2] && n <= k.box[3] && e - w >= (k.box[2] - k.box[0]) * KEPT_SHARE;
+  let pieces: BorderPiece[];
+  if (fits) pieces = k.pieces;
+  else {
+    const dx = (e - w) * 0.25, dy = (n - s) * 0.25;
+    const box: Box = [w - dx, Math.max(-85, s - dy), e + dx, Math.min(85, n + dy)];
+    const choose = (lon: number, lat: number) => (holds(area, lon, lat) ? 'in' : null);
+    pieces = borderLines(area.rings, choose, box, Math.max(1e-3, (box[2] - box[0]) / 240));
+    kept = { area: name, box, pieces };
+  }
   if (!pieces.length) clearBorder(map);
   else setBorder(map, pieces, (id, other) => (id === 'in' ? inside : other === 'in' ? outside : null));
   coverageKey = key;
