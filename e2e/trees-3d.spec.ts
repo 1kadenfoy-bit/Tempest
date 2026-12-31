@@ -52,9 +52,14 @@ test('away from the surveyed trees, the land cover puts each landscape\'s own pl
   const drawn = (kind: string) => page.evaluate((k) => (window as unknown as Win).tempestTrees?.pieces.filter((p) => p.kind === k).reduce((s, p) => s + p.count, 0) ?? 0, KINDS.indexOf(kind as Kind));
   for (const kind of ['pine', 'sage', 'grass']) await expect.poll(() => drawn(kind), { timeout: 90_000, message: kind }).toBeGreaterThan(200);
   expect(await drawn('cedar')).toBe(0);
-  // No flowers in fall; they come with summer.
+  // No flowers in fall.
   expect(await drawn('flower')).toBe(0);
+  // Spring has the first ones, and its own snow, left on the high ground (Kaden, Dec 27 2026: "the season landscape is missing spring").
+  await pick('Spring');
+  await expect.poll(() => drawn('flower'), { timeout: 60_000 }).toBeGreaterThan(20);
+  await expect(page.locator('body')).toHaveAttribute('data-snow-line', /^1\d{3}$/);
   await pick('Summer');
+  await expect(page.locator('body')).toHaveAttribute('data-snow-line', '');
   await expect.poll(() => drawn('flower'), { timeout: 60_000 }).toBeGreaterThan(20);
   await page.screenshot({ path: 'test-results/screens/3d-landscape.png' });
   expect(errors).toEqual([]);

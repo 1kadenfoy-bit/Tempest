@@ -62,28 +62,37 @@ export function regionAt(g: RegionGrid, lon: number, lat: number): number {
   return regionShares(g, lon, lat, shares) ? shares.indexOf(Math.max(...shares)) : 0;
 }
 
-export type Season = 'summer' | 'fall' | 'winter';
-/** The season's look: `turn`, how far the leaves have turned from green, 0 to 1. */
+/** How far below the treeline the snow still lies in a picked spring (m): a typical late April or May, not a forecast. */
+const SPRING_SNOW_BELOW_M = 300;
+/** The height (m) the snow has melted back to in a picked spring, or null where no mountains reach above the trees. */
+export function springSnowLine(lat: number, lon: number): number | null {
+  const treeline = treelineAt(lat, lon);
+  return treeline >= 9000 ? null : treeline - SPRING_SNOW_BELOW_M;
+}
+
+export type Season = 'spring' | 'summer' | 'fall' | 'winter';
+/** The season's look: `turn`, how far the leaves are from summer's green, 0 to 1: just out in spring, or turned in fall. */
 export interface Look { season: Season; turn: number }
 
-/** Month and day as one number, 1 Jan = 1.0, 15 Sep = 9.5: when leaves come out, begin to turn, and are down. Typical dates, not a forecast. */
-const DATES: Record<number, readonly [out: number, turning: number, down: number]> = {
-  [COAST]: [4.6, 10.1, 11.4],
-  [DRY]: [4.8, 9.8, 11.1],
-  [MOUNTAINS]: [6.0, 9.4, 10.6],
-  [NORTH]: [5.8, 9.1, 10.3],
-  [LEAFY]: [5.3, 9.8, 11.1],
-  [PRAIRIE]: [5.4, 9.3, 10.5],
-  [ARCTIC]: [6.6, 8.6, 9.8],
+/** Month and day as one number, 1 Jan = 1.0, 15 Sep = 9.5: when leaves come out, are in full summer green, begin to turn, and are down. Typical dates, not a forecast. */
+const DATES: Record<number, readonly [out: number, green: number, turning: number, down: number]> = {
+  [COAST]: [4.6, 6.0, 10.1, 11.4],
+  [DRY]: [4.8, 6.1, 9.8, 11.1],
+  [MOUNTAINS]: [6.0, 7.1, 9.4, 10.6],
+  [NORTH]: [5.8, 6.9, 9.1, 10.3],
+  [LEAFY]: [5.3, 6.4, 9.8, 11.1],
+  [PRAIRIE]: [5.4, 6.6, 9.3, 10.5],
+  [ARCTIC]: [6.6, 7.4, 8.6, 9.8],
 };
 /** Leaves take this long to turn, in months. */
 const TURNING = 0.5;
 
 /** How a landscape looks on a day; a landscape not known looks like the mountains. */
 export function lookOn(region: number, day: Date): Look {
-  const at = day.getMonth() + 1 + (day.getDate() - 1) / 31, [out, turning, down] = DATES[region] ?? DATES[MOUNTAINS]!;
+  const at = day.getMonth() + 1 + (day.getDate() - 1) / 31, [out, green, turning, down] = DATES[region] ?? DATES[MOUNTAINS]!;
   if (at < out || at >= down) return { season: 'winter', turn: 1 };
+  if (at < green) return { season: 'spring', turn: (green - at) / (green - out) };
   return at < turning ? { season: 'summer', turn: 0 } : { season: 'fall', turn: Math.min(1, (at - turning) / TURNING) };
 }
-/** The look of a season picked by hand: fall at its brightest. */
+/** The look of a season picked by hand: spring at its freshest, fall at its brightest. */
 export const lookOf = (season: Season): Look => ({ season, turn: season === 'summer' ? 0 : 1 });
