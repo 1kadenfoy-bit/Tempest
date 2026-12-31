@@ -59,7 +59,8 @@ export const method: readonly MethodPart[] = [
 export const sources: readonly string[] = [
   'Water Survey of Canada, live river gauges and daily means since 2014',
   'BC River Forecast Centre, CLEVER model, 10-day forecast',
-  'GEOGLOWS v2 (TDX-Hydro), river lines and drained land, CC BY-SA 4.0',
+  'BC Freshwater Atlas, river lines, Open Government Licence – British Columbia',
+  'GEOGLOWS v2 (TDX-Hydro), drained land, CC BY-SA 4.0',
   'BC Freshwater Atlas and BC Geographical Names, where rapids are',
   'BC Whitewater, the flows at which the Elaho and Squamish change class; trip reports, names and classes of rapids',
 ];
