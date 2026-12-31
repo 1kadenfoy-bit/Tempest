@@ -20,7 +20,7 @@ export interface IssuedAlert {
   status: string;
   issued: Date;
   expires: Date;
-  /** Two-letter province or territory, "BC". */
+  /** Two-letter province or territory, "BC"; empty when the issuer gives none. */
   province: string;
   /** The issuer's full message: what, when, where. Blank lines part its paragraphs; empty when it gives none. */
   text: string;
@@ -44,8 +44,8 @@ const rank = (order: string[], v: string | null) => {
  * newest first within a level. Expired and ended alerts are dropped. An alert
  * that covers the pin through two of its areas is listed once, with both areas.
  */
-export function currentAlerts(alerts: readonly IssuedAlert[], now: Date): IssuedAlert[] {
-  const byAlert = new Map<string, IssuedAlert>();
+export function currentAlerts<A extends IssuedAlert>(alerts: readonly A[], now: Date): A[] {
+  const byAlert = new Map<string, A>();
   for (const a of alerts) {
     if (a.expires.getTime() <= now.getTime() || OVER.has(a.status.toLowerCase())) continue;
     const seen = byAlert.get(a.alertId);

@@ -15,6 +15,7 @@ import { source as riverForecast } from '../../adapters/bc-river-forecast/foreca
 import { rapidsSource, source as riverLines } from '../../adapters/river-lines/lines';
 import { source as tideStations } from '../../adapters/tide-stations/stations';
 import { source as ecccAlerts } from '../../adapters/eccc-alerts/alerts';
+import { source as nwsAlerts } from '../../adapters/nws-alerts/alerts';
 import { source as ecccRadar } from '../../adapters/eccc-radar/radar';
 import { source as avalancheCanada } from '../../adapters/avalanche-canada/forecasts';
 import { source as avalancheMin } from '../../adapters/avalanche-canada/min';
@@ -101,6 +102,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(riverLines),
     adapter(rapidsSource),
     adapter(ecccAlerts),
+    adapter(nwsAlerts),
     adapter(ecccRadar),
     adapter(ecccSwob),
     adapter(avcanWeather),

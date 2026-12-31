@@ -533,6 +533,14 @@ Checked Nov 17, 2026 (used by `adapters/eccc-alerts/`):
 - **On Nov 17, 2026** there were 119 alert-areas in Canada (Alberta snowfall warnings and statements, a Yukon blizzard warning), none in BC. The test answers saved in `adapters/eccc-alerts/fixtures/` are real ones from Lethbridge, Calgary and the North Shore (empty).
 - **Licence.** Open Government Licence – Canada, attribution to ECCC.
 
+Checked Dec 30, 2026 (used by `adapters/nws-alerts/`), the US National Weather Service:
+
+- **Request.** `https://api.weather.gov/alerts/active?point=lat,lon`: GeoJSON, one feature per alert in force at the point. No key, CORS `*`. A point outside the US answers HTTP 400, "out of bounds".
+- **Shape.** `event` ("Winter Storm Warning"), `areaDesc`, `sent`, `expires` (when this message runs out) and `ends` (when the event does; null for statements), `messageType` (Alert, Update, Cancel), `description` and `instruction`: the full message, its lines broken every 69 letters, which the app joins back into paragraphs. `references` lists every earlier version and makes most of the answer.
+- **Link.** `https://forecast.weather.gov/MapClick.php?lat=…&lon=…`, the service's page for the point. Not opened from the build machine.
+- **Colours.** None in the answer. The service's map has one for each kind of alert, on a page the build machine may not open, so none is shown.
+- **Licence.** US government work, public domain.
+
 ### Water
 
 | Need | Source | Notes |

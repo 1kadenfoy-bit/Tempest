@@ -1,0 +1,90 @@
+# Adding a country
+
+What a country needs so that the app works there as it does in Canada: its
+data, its 3D landscapes, its looks. Kaden, Dec 27, 2026: "You should make
+instructions [of] everything to add to make it work the same way (data,
+environmental 3d models, etc). That way when I ask to include a different
+country we don't miss anything."
+
+Go down the table. Each row is one thing the app shows. "Where" is what to
+change; the last column is how the USA stands, as the worked example. A row is
+done when it works there, or when what is missing and why is written here.
+
+## How to go about it
+
+1. **Outline.** The country in `core/sources/areas.ts` (corners by hand, good
+   to about 20 km). Everything that asks "whose data has this place?" uses it.
+   A service near a border should say itself whether a place is its own
+   (`app/alerts/alerts.ts` asks both sides).
+2. **Look for each source in this order:** the country's weather service and
+   other official bodies; the neighbours' (Canada's models, radar and stations
+   reach over the border); the world's.
+3. **Check each source before using it** ("How a new source joins",
+   `docs/sections/data.md`): terms, licence, whether a web page may read it
+   (CORS), limits, whether a cloud session may reach it (Kaden allows new
+   hosts). Three ways in, best first:
+   - the app asks the server itself;
+   - the station helper copies it every half hour (`tools/stations/`,
+     `tools/rivers/`, on the branch `station-data`), for a server that lets no
+     web page read it, or an answer too large for a phone;
+   - a file built once (`tools/`), for what does not change.
+4. **An adapter** per source with its `source` card, listed in
+   `app/data/catalogue.ts` and `app/sources/credits.ts`.
+5. **Safety data as issued**: alerts, avalanche, fires, air quality index. In
+   the service's own words, scale and colours, never turned into Canada's.
+6. **Search the code for Canada's names** once the rows are done, for sentences
+   that would now be wrong:
+   `grep -rnE "Canada|\bBC\b|ECCC" app layers core --include=*.ts`.
+7. **Look at it** in five places there: a coast, a range, a plain, a city, the
+   far corner; in each season; on every layer. Then tell Kaden what is weak.
+
+Merge one row at a time.
+
+## The list
+
+| What | In Canada | Where | USA |
+| --- | --- | --- | --- |
+| **Weather models** (temperature, wind, precipitation, clouds) | HRDPS 2.5 km, RDPS, GDPS | a chain in `adapters/openmeteo-maps/catalogue.ts` | Done: HRRR 3 km, RRFS, GFS. HRDPS leads near the border. Alaska has only RDPS (10 km) and Hawaii GDPS (15 km) |
+| **Rain already measured** (the time line's past) | ECCC's HRDPA | `adapters/eccc-geomet/hrdpa.ts` | Not started |
+| **Radar** | ECCC's composite | `adapters/eccc-radar/` | Done: the same composite holds the US radars |
+| **Weather stations** | ECCC and about 25 networks | `adapters/`, `tools/stations/`, `app/stations/networks.ts` | Done: National Weather Service, SNOTEL, NOAA's industry and home stations, airports |
+| **Weather alerts** | ECCC | `SERVICES` in `app/alerts/alerts.ts` | Done Dec 30: National Weather Service. Its own colour for each kind of alert is not shown |
+| **Smoke and fine particles** | ECCC RAQDPS 10 km | `app/air/air.ts` | The model reaches the US; the map reads it only around BC |
+| **Air quality index** | AQHI | `adapters/eccc-aqhi/`, `layers/air-quality/` | Not started. The US has its own index and scale, the AQI (AirNow) |
+| **Wildfires** | BC only | `adapters/bc-wildfire/`, `app/air/fires.ts` | Not started (the interagency fire centre's list) |
+| **Avalanche forecasts** | Avalanche Canada | `app/avalanche/`, `adapters/avalanche-org/` | Done: the US centres |
+| **Avalanche bands** (where the trees stop) | measured from tree cover | `tools/build-treeline.mjs` | Done in the US centres' zones |
+| **Avalanche terrain ratings, field reports, incidents** | Avalanche Canada | `adapters/avalanche-canada/` | None found that is open for the whole country |
+| **Snow depth now** | ECCC's analysis | `adapters/eccc-geomet/caldas.ts`, `app/snow/` | The north only; elsewhere the forecast's own depth, corrected by stations. The US has an analysis (SNODAS) |
+| **Snow by the hour, cornices** | worked out | `core/snow/` | Works, from the US models. Its limits are tuned on BC |
+| **Rivers: gauges** | Water Survey of Canada | `adapters/eccc-hydrometric/`, `tools/rivers/`, `app/rivers/` | Not started (US Geological Survey) |
+| **Rivers: lines** | BC's atlas; OpenStreetMap elsewhere | `tools/rivers/lines.mjs`, `canada.mjs` | Not started |
+| **Rivers: forecast** | BC only | `adapters/bc-river-forecast/` | Not started (National Water Prediction Service) |
+| **Rivers: rapids, flow between gauges** | BC only | `layers/rivers/`, `tools/rivers/` | Not started |
+| **Tides** | 5,690 stations of the world | `adapters/tide-stations/`, gauges in `app/stations/networks.ts` | Done, with NOAA's measured gauges |
+| **Currents** | ECCC's coastal models | `app/tide/currents.ts` | The world's 8 km model; ECCC's near the border |
+| **Waves** | ECCC 2.5 km; world 8 km; lakes worked out | `adapters/eccc-geomet/waves.ts`, `app/waves/` | Works: ECCC's on the Great Lakes and near the border, the world's elsewhere |
+| **Sun and UV** | world | nothing to do | Done |
+| **3D landscapes: what covers the ground** | 2020 Land Cover of Canada, 30 m | `adapters/nrcan-landcover/` | Not started |
+| **3D landscapes: which landscape a place is** | seven, from the world's ecoregions | `tools/build-landscapes.mjs`, `core/landscape/regions.ts` | Not started. The US also needs ones Canada lacks: desert, chaparral, the warm south, Hawaii |
+| **3D landscapes: plants, colours, season dates** | drawn for each | `core/landscape/plants.ts`, `app/map/landscape-colours.ts`, `render/effects/` | With the row above |
+| **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | The snow works; the treeline's height is set for the western mountains |
+| **3D buildings, base map, terrain, satellite picture** | world | nothing to do | Done |
+| **Fine terrain** (lidar) | where it was flown | `app/map/coverage.ts` reads it by itself | Done: most of the US |
+| **Hikes in Find** | 21,042 | `.github/workflows/trail-source.yml`, `hikes.yml`, `tools/hikes/` | Not started |
+| **Place search** | world, and BC's own names | `app/search/search.ts` | Done with the world's list |
+| **Ski resorts** | world | nothing to do | Done |
+| **Cameras** | roads, resorts, parks | `tools/cameras/`, `adapters/camera-relay/` | Done for 10 states, the national parks and California's fire cameras |
+| **Glaciers** | world, finer in BC | `app/map/osm-glaciers.ts` | Done with the world's |
+| **Offline** | saved areas; the base map's own files are BC's | `tools/regions.json`, `app/offline/` | The weather can be saved; the base map cannot (the site has a 1 GB limit) |
+| **Words and links** | Canada's bodies named in cards, notes, "How it's calculated" | each layer's `index.ts` and `method.ts` | With each row |
+| **Units** | metric | `core/units/` | Same as in Canada: Kaden's settings, not the country's |
+| **Tests** | each area's | `e2e/`, a pin there on recorded weather | With each row |
+
+## What the USA taught
+
+- The National Weather Service answers "out of bounds" for a place outside the
+  US, so it settles the border itself. Our outlines are too rough to be trusted
+  with "no alerts here".
+- An answer from one service does not mean another's silence is "none": where
+  one could not be reached, the panel says so.

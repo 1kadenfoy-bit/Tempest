@@ -158,6 +158,7 @@ Kaden: "comments could apply to multiple parts so make sure when you read the co
 85. (Dec 25) **The Snow layer's map switches between Depth and Change with a vertical switch on the map** ("Move the toggle to this location. And rotate it so it's vertical"). It stands at the right edge, on top of the locate button: the exact spot Kaden pointed at could not be read, so the place is our guess until told otherwise.
 86. (Dec 25) **A layer's own round buttons stand at the right edge, above the locate button**: See-through on Clouds, the terrain ratings on Avalanche. (Kaden: "There are custom buttons on cloud and avalanche they should go to the right. Above the locate button")
 87. (Dec 30) **The app installs properly on Kaden's Android phone** (Google Pixel): its icon is drawn for the phone's own shape, and the phone's back gesture closes what is open, one thing at a time, and leaves the app only when nothing is. (Kaden: "I would like to properly install it on my device". The back gesture is our reading of "properly".)
+88. (Dec 27) **Weather alerts work in the USA as in Canada**: the National Weather Service's, at the pin, in its own words, with its page. Close to the border both services are asked. (Kaden: "I'd like to make all of North America unified")
 
 ## Changed
 

@@ -81,7 +81,8 @@
         "app/notify/**",
         "app/alerts/**",
         "core/alerts/**",
-        "adapters/eccc-alerts/**"
+        "adapters/eccc-alerts/**",
+        "adapters/nws-alerts/**"
       ]
     },
     "weather": {
@@ -274,6 +275,7 @@
       ".gitignore",
       "docs/reports/m*/**",
       "docs/working.md",
+      "docs/adding-a-country.md",
       "docs/testing.md",
       "docs/tasks/**",
       "tools/lib/sections.mjs",
