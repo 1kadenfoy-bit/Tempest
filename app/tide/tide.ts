@@ -223,7 +223,15 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     document.body.dataset.tideMap = parts.length ? 'forecast' : 'none';
   }
 
-  /** The hour looked at first, then the hours after it, for as long as the map and the layer stay. */
+  /** The hours of the time line: a day back and as far as the sea's forecast goes; the currents end sooner, and their chart says so. */
+  function steps(): Date[] {
+    const from = Math.floor((Date.now() - BACK) / H) * H, end = sea.heldLevelRun()?.to.getTime() ?? from + BACK + AHEAD;
+    return Array.from({ length: Math.round((end - from) / H) + 1 }, (_, k) => new Date(from + k * H));
+  }
+  let line = '';
+  /** Tells the time line only when its hours are others: it redraws the fills, which come back here. Told every time, the layer went round three times a second for as long as it was open (Dec 31 2026). */
+  function tellSteps() { const l = steps(), k = `${l[0]!.getTime()}|${l.length}`; if (k !== line) { line = k; opts.onSteps(); } }
+
   /** Reads the time's own numbers, draws them (`drawn`), then reads the hours after it. */
   async function load(t0: Date, drawn = () => {}) {
     delete document.body.dataset.tideAhead;
@@ -233,7 +241,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     if (shown() === 'flow') { await loadFlow(t, here, drawn); return; }
     const run = await sea.levelRun();
     if (!run || !here()) { if (here()) { draw(); opts.onData(); } return; }
-    opts.onSteps();
+    tellSteps();
     const reqs = requests(), far = map.getZoom() < STATIONS_FROM;
     const read = async (h: Date) => { if (!here() || !sea.covers(run, h)) return; await Promise.all(reqs.map((r) => sea.seaAt(run, r, h, far))); };
     await read(t);
@@ -301,7 +309,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
     active = isActive;
     cursor = t;
     if (!active) {
-      if (was) { clearTimeout(timer); settled(); clearTimeout(shapeTimer); ++seq; fill.setFields([]); fill.setShapes(null); marks.clear(); opts.onFlow(null); }
+      if (was) { clearTimeout(timer); settled(); clearTimeout(shapeTimer); ++seq; line = ''; fill.setFields([]); fill.setShapes(null); marks.clear(); opts.onFlow(null); }
       return;
     }
     setTideState({ cursor: t, shown: shown() });
@@ -351,11 +359,7 @@ export function setupTide(map: MapLibreMap, opts: TideOptions) {
       tagStations();
       if (cursor) load(cursor).catch(console.error);
     },
-    /** The hours of the time line: a day back and as far as the sea's forecast goes; the currents end sooner, and their chart says so. */
-    steps(): Date[] {
-      const from = Math.floor((Date.now() - BACK) / H) * H, end = sea.heldLevelRun()?.to.getTime() ?? from + BACK + AHEAD;
-      return Array.from({ length: Math.round((end - from) / H) + 1 }, (_, k) => new Date(from + k * H));
-    },
+    steps,
     /** What the line under the layer's name says: how old the forecast or the gauges' reading is, or that the tide alone is shown. */
     ageLine(now = new Date()): { text: string; stale: boolean } {
       const st = tideState(), flow = shown() === 'flow';

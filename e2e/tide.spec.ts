@@ -72,6 +72,20 @@ test('the card says how high the water stands, and its parts add up', async ({ p
   await page.screenshot({ path: 'test-results/tide-up.png' });
 });
 
+// Found Dec 31 2026, looking for what drains the battery: the layer had the whole map styled again three times a second for as long as it was open.
+test('left alone, the map is not styled again', async ({ page }) => {
+  await open(page, 'bay');
+  await expect(page.locator('body')).toHaveAttribute('data-tide-map', 'forecast', { timeout: 60_000 });
+  await page.waitForTimeout(4000);
+  const styled = await page.evaluate(() => new Promise<number>((done) => {
+    const map = (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap, own = map.setPaintProperty;
+    let n = 0;
+    map.setPaintProperty = function (...a) { n++; return own.apply(map, a); };
+    setTimeout(() => { map.setPaintProperty = own; done(n); }, 3000);
+  }));
+  expect(styled).toBe(0);
+});
+
 test('the upright switch turns the map and the card from height to flow', async ({ page }) => {
   await open(page, 'bay');
   await page.locator('#map-switch').getByRole('button', { name: 'Flow' }).click();
