@@ -11,24 +11,25 @@ import { expect, test, pickLayer, type Page } from './fixtures';
 
 test.use({ serviceWorkers: 'block' });
 const H = 3_600_000, NOW = Date.parse('2026-11-28T06:30:00Z'), hour = Math.floor(NOW / H), headers = { 'access-control-allow-origin': '*' };
-const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; fc?: 1; pct?: number[] }[] };
+const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; prov: string; fc?: 1; pct?: number[] }[] };
 const PLACES = {
   squamish: { lng: -123.2032, lat: 49.795, label: 'Squamish River' },
   // On the river since Dec 30, 2026: a pin a kilometre off it, as before, now has no river (Kaden, Dec 27: "if far say no river").
   elaho: { lng: -123.47841, lat: 50.1332, label: 'Elaho River' },
+  bow: { lng: -115.5718, lat: 51.1722, label: 'Bow River' },
   ridge: { lng: -123.4, lat: 49.42, label: 'Ridge' },
 };
 
 async function open(page: Page, at: keyof typeof PLACES, files = true) {
   await page.route(/api\.weather\.gc\.ca.*hydrometric/, (r) => {
-    const one = /STATION_NUMBER=(\w+)/.exec(r.request().url())?.[1], list = one ? gauges.filter((g) => g.id === one) : gauges;
+    const one = /STATION_NUMBER=(\w+)/.exec(r.request().url())?.[1], prov = /PROV_TERR_STATE_LOC=(\w+)/.exec(r.request().url())?.[1], list = gauges.filter((g) => (one ? g.id === one : g.prov === prov));
     const features = list.flatMap((g) => Array.from({ length: one ? 72 : 2 }, (_, k) => ({ properties: { STATION_NUMBER: g.id, DATETIME: new Date(NOW - 30 * 60_000 - k * H).toISOString(), LEVEL: 2, DISCHARGE: g.pct?.[4] ?? 1 } })));
     return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ features }) });
   });
   await page.route('**/station-data/rivers/*.json', (r) => {
     if (!files) return r.fulfill({ status: 404, headers, body: '' });
-    const from = hour - (hour % 3), body = r.request().url().endsWith('past.json')
-      ? { made: NOW, from: hour - 72, gauges: Object.fromEntries(gauges.map((g) => [g.id, [new Array(73).fill(2), new Array(73).fill(g.pct?.[4] ?? 1)]])) }
+    const from = hour - (hour % 3), prov = /past-?(\w*)\.json$/.exec(r.request().url())?.[1], body = prov !== undefined
+      ? { made: NOW, from: hour - 72, gauges: Object.fromEntries(gauges.filter((g) => g.prov === (prov || 'BC')).map((g) => [g.id, [new Array(73).fill(2), new Array(73).fill(g.pct?.[4] ?? 1)]])) }
       : { made: NOW, asked: NOW, step: 3, gauges: Object.fromEntries(gauges.filter((g) => g.fc && g.pct).map((g) => { const q = Array.from({ length: 80 }, (_, i) => g.pct![4]! * Math.min(2, 1 + i / 8)); return [g.id, { issued: NOW - 12 * H, from, q, lo: q.map((v) => v * 0.8), hi: q.map((v) => v * 1.4) }]; })) };
     return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify(body) });
   });
@@ -136,4 +137,15 @@ test('a tap beside a river lands on it, and one far from any says there is none'
   await tap(-123.4, 49.42);
   await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'none');
   await expect(page.locator('#hero-value')).toHaveText('No river');
+});
+
+// Kaden, Dec 27, 2026: "The river data is currently just for bc. Find all the
+// data for all of Canada".
+test('outside BC a gauge reads the same, and the rivers round it are drawn', async ({ page }) => {
+  await open(page, 'bow');
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', '05BB001');
+  await expect(page.locator('#hero-chip-text')).toHaveText('Usual for this river');
+  await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-114.6, 51.1], zoom: 8.5 }));
+  await expect(marks(page).first()).toBeAttached();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { tempestMap: { queryRenderedFeatures(o: unknown): unknown[] } }).tempestMap.queryRenderedFeatures({ layers: ['rivers-line'] }).length), { timeout: 30_000 }).toBeGreaterThan(10);
 });

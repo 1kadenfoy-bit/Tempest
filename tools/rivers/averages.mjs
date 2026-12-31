@@ -1,10 +1,10 @@
 // Adds each month's average flow, over every year on record, to the gauges
 // that come with the app (public/rivers/gauges.json): `avg` and `since`.
 //
-//   node tools/rivers/averages.mjs
+//   node tools/rivers/averages.mjs [--refresh]
 //
-// tools/rivers/build.mjs runs it after writing that file; alone it takes about
-// a minute. Source: Water Survey of Canada, monthly means of whole months
+// tools/rivers/build.mjs runs it after writing that file. Only gauges without
+// averages are asked for, or all of them with --refresh (about five minutes). Source: Water Survey of Canada, monthly means of whole months
 // (api.weather.gc.ca, hydrometric-monthly-mean), Open Government Licence –
 // Canada, read December 31, 2026.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ async function monthly(id) {
   }
 }
 // Only gauges with a record of flow: the others have no year to show.
-const queue = file.gauges.filter((g) => g.mon);
+const queue = file.gauges.filter((g) => g.mon && (!g.avg || process.argv.includes('--refresh')));
 let n = 0;
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let g; (g = queue.shift()); ) {

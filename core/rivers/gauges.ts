@@ -9,6 +9,8 @@ export interface RiverGauge {
   name: string;
   /** Where on the river ("near Brackendale"). */
   spot: string;
+  /** The province or territory it stands in, two letters. */
+  prov?: string;
   lat: number;
   lon: number;
   /** The land that drains to it (km²). */

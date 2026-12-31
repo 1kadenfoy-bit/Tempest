@@ -65,7 +65,7 @@ jobs:
           code=0
           node tools/stations/relay.mjs ../data || code=$?
           if [ "$code" = 3 ]; then echo "missed=true" >> "$GITHUB_OUTPUT"; elif [ "$code" != 0 ]; then exit "$code"; fi
-      # BC's rivers: the gauges' past three days, and the BC River Forecast
+      # Canada's rivers: the gauges' past three days and year, and the BC River Forecast
       # Centre's forecast, asked for only when newer. A failure keeps the last
       # run's files, and the stations' readings coming.
       - name: Copy the rivers' readings and forecast

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const GEOGLOWS = 'https://geoglows-v2.s3.amazonaws.com';
-export const BOX = [-139.1, 48.2, -114, 60];
+export const BOX = [-141.1, 41.6, -52.5, 72];
 
 export async function get(url, as = 'json') {
   for (let attempt = 1; ; attempt++) {
@@ -44,7 +44,7 @@ export async function parquet(cache) {
   return async (from, columns) => parquetReadObjects({ file: /^https:/.test(from) ? await asyncBufferFromUrl({ url: from }) : await asyncBufferFromFile(from), columns, compressors });
 }
 
-/** GEOGLOWS's pieces of river round BC: [id, into, land drained km², lat, lon]. */
+/** GEOGLOWS's pieces of river round Canada: [id, into, land drained km², lat, lon]. */
 export const reachesOf = (cache) => cached(cache, 'reaches.json', async () => {
   const table = await parquet(cache), read = (file, columns) => table(`${GEOGLOWS}/tables/${file}`, columns);
   const places = new Map();

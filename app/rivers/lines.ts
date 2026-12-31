@@ -11,6 +11,8 @@ import { ensureRiversProtocol, GAUGES_A_REACH, RIVERS_PROTOCOL } from './river-t
 const SOURCE = 'rivers', LINE = 'rivers-line', EDGE = 'rivers-edge', RAPIDS = 'rivers-rapids', ICON = 'rapids-mark';
 const RAPIDS_FROM = 10.2;
 const look = tokens.data.rivers;
+/** Stands for a gauge nothing is known of: below any place or change. */
+const NOTHING = -999;
 
 /** Wider for a river that drains more, and closer in; `add` is the edge's part. */
 function width(add: number): ExpressionSpecification {
@@ -20,13 +22,14 @@ function width(add: number): ExpressionSpecification {
 
 /** The colour of each piece from its gauges' values, by gauge number. */
 export function lineColour(values: readonly number[], shown: 'level' | 'change'): ExpressionSpecification | string {
-  const known = values.filter(Number.isFinite).sort((a, b) => a - b);
-  if (!known.length) return look.unknown;
-  // A gauge nothing is known of counts as the middle one, and changes little: it is one of five.
-  const middle = known[Math.floor(known.length / 2)]!, list = values.map((v) => Number((Number.isFinite(v) ? v : middle).toFixed(2)));
-  const parts = Array.from({ length: GAUGES_A_REACH }, (_, k) => k), sum = ['+', ...parts.map((k) => ['*', ['at', ['coalesce', ['get', `g${k}`], 0], ['literal', list]], ['coalesce', ['get', `w${k}`], 0]])];
-  const value = ['/', sum, ['max', 1, ['+', ...parts.map((k) => ['coalesce', ['get', `w${k}`], 0])]]];
-  return ['interpolate', ['linear'], value, ...(shown === 'change' ? changeStops() : placeStops()).flat()] as unknown as ExpressionSpecification;
+  if (!values.some(Number.isFinite)) return look.unknown;
+  // A gauge nothing is known of has no say; a river with no other is drawn as unknown.
+  const list = values.map((v) => (Number.isFinite(v) ? Number(v.toFixed(2)) : NOTHING));
+  const parts = Array.from({ length: GAUGES_A_REACH }, (_, k) => k), at = (k: number) => ['at', ['coalesce', ['get', `g${k}`], 0], ['var', 'values']], share = (k: number) => ['coalesce', ['get', `w${k}`], 0];
+  const known = (k: number, then: unknown) => ['case', ['==', at(k), NOTHING], 0, then];
+  const sum = ['+', ...parts.map((k) => known(k, ['*', at(k), share(k)]))], shares = ['+', ...parts.map((k) => known(k, share(k)))];
+  return ['let', 'values', ['literal', list], ['let', 'shares', shares, ['case', ['==', ['var', 'shares'], 0], look.unknown,
+    ['interpolate', ['linear'], ['/', sum, ['var', 'shares']], ...(shown === 'change' ? changeStops() : placeStops()).flat()]]]] as unknown as ExpressionSpecification;
 }
 
 /** The waves' picture in the theme's colours, twice the size it is shown at. */

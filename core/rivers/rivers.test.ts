@@ -62,6 +62,9 @@ describe('rivers without a gauge', () => {
   const gauges = [gauge('fc', 50, { fc: 1 }), gauge('plain', 50.1), gauge('new', 50.2, {}, false), gauge('far', 58, { fc: 1 })];
   const hours = 25, steady = (v: number) => ({ from: FROM, level: [], flow: new Array<number>(hours).fill(v) });
   const lines = [joinLine(gauges[0]!, FROM, steady(40), forecast([40, ...new Array<number>(80).fill(80)], FROM + 24)), joinLine(gauges[1]!, FROM, steady(20), null), joinLine(gauges[2]!, FROM, steady(5), null), joinLine(gauges[3]!, FROM, steady(40), forecast(new Array<number>(81).fill(40), FROM + 24))];
+  it('a forecast says nothing of another province’s rivers', () => {
+    expect(companions([gauge('bc', 50, { fc: 1, prov: 'BC' }), gauge('bc2', 50.1, { prov: 'BC' }), gauge('ab', 50.1, { prov: 'AB' })])).toEqual([[], [0], []]);
+  });
   it('a gauge without a forecast moves as its nearest neighbours with one do', () => {
     const near = companions(gauges);
     expect(near).toEqual([[3], [0, 3], [], [0]]);

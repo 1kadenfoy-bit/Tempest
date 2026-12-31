@@ -40,6 +40,8 @@ const BACK = 72;
 const AT_GAUGE = 1.5, BESIDE_GAUGE = 0.3, SAME_RIVER = 1.6;
 /** Readings are asked for again after this long, forecasts and the past three days less often. */
 const LIVE_AGAIN = 10 * 60_000, COPY_AGAIN = 30 * 60_000, GAUGE_AGAIN = 5 * 60_000, BASIN_AGAIN = 60 * 60_000, YEAR_AGAIN = 6 * 60 * 60_000;
+/** Gauges this near the pin (km) tell of its river: their provinces are read. */
+const PIN_KM = 160;
 /** Colours follow the time bar at most this often (ms). */
 const COLOUR_MS = 60;
 
@@ -63,7 +65,8 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
   const online = () => navigator.onLine && !savedOnlyActive(), wanted = () => active || gaugesOn;
 
   const askProvince = keeper<Map<string, FlowReading[]>>(LIVE_AGAIN), askPast = keeper<Map<string, Readings>>(COPY_AGAIN), askForecast = keeper<Map<string, FlowForecast>>(COPY_AGAIN), askGauge = keeper<FlowReading[]>(GAUGE_AGAIN), askBasin = keeper<Awaited<ReturnType<typeof fetchBasin>>>(BASIN_AGAIN), askYear = keeper<DailyFlow>(YEAR_AGAIN);
-  let past: Map<string, Readings> | null = null, forecast: Map<string, FlowForecast> | null = null;
+  const past = new Map<string, Map<string, Readings>>();
+  let forecast: Map<string, FlowForecast> | null = null;
   const live = new Map<string, FlowReading[]>();
 
   // ---- the files that come with the app
@@ -76,7 +79,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
     const { gauges } = riversState(), last = Math.round(Date.now() / HOUR), from = last - BACK;
     setRiversState({
       lines: gauges.map((g) => {
-        const had = past?.get(g.id), n = last - from + 1;
+        const had = past.get(g.prov ?? '')?.get(g.id), n = last - from + 1;
         const r: Readings = { from, level: Array.from({ length: n }, (_, i) => had?.level[from + i - had.from] ?? null), flow: Array.from({ length: n }, (_, i) => had?.flow[from + i - had.from] ?? null) };
         // Newer than the copy: each hour takes the reading nearest to it, the last one the newest there is.
         const off = new Map<number, number>();
@@ -95,22 +98,35 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
   const pinned = () => { const { pin, gauges } = riversState(); return pin?.gauge != null ? gauges[pin.gauge] ?? null : null; };
   function redraw(): void { join(); draw(true); if (active) { opts.onSteps(); opts.onData(); } }
 
-  let loading: Promise<void> | null = null;
+  /** The provinces whose gauges are on the map now, or near the pin. */
+  function provinces(): string[] {
+    const b = map.getBounds(), p = opts.pin(), out = new Set<string>();
+    for (const g of riversState().gauges) {
+      if (!g.prov || out.has(g.prov)) continue;
+      if ((g.lon > b.getWest() && g.lon < b.getEast() && g.lat > b.getSouth() && g.lat < b.getNorth()) || (active && p && distanceKm(g, p) < PIN_KM)) out.add(g.prov);
+    }
+    return [...out].sort();
+  }
+  let loading: Promise<void> | null = null, loaded = '';
   function load(): Promise<void> {
-    loading ??= loadNow().finally(() => { loading = null; });
+    loading ??= loadNow().finally(() => { loading = null; askMore(); });
     return loading;
   }
+  /** Asks for the provinces that have come on the map since. */
+  function askMore(): void { if (wanted() && !loading && loaded && online() && provinces().some((p) => !loaded.includes(p))) void load(); }
   async function loadNow(): Promise<void> {
     await loadFiles();
     if (!riversState().gauges.length || !wanted()) return;
     if (!online()) { setRiversState({ waiting: false, problem: 'River readings need a connection' }); redraw(); return; }
     // Each redraws as it comes: the colours of now first, then the days before and after.
+    const here = provinces();
+    loaded = here.join() || '-';
     const parts = await Promise.all([
-      askProvince('readings', () => fetchProvince(new Date())).then((got) => { if (got) { for (const [id, list] of got) if ((live.get(id)?.at(-1)?.t ?? 0) < list.at(-1)!.t) live.set(id, [...(live.get(id) ?? []).filter((r) => r.t < list[0]!.t), ...list]); redraw(); } return !!got; }),
-      askPast('past days', fetchPast).then((got) => { if (got && got !== past) { past = got; redraw(); } return !!got; }),
+      Promise.all(here.map((prov) => askProvince(`readings ${prov}`, () => fetchProvince(prov, new Date())).then((got) => { if (got) { for (const [id, list] of got) if ((live.get(id)?.at(-1)?.t ?? 0) < list.at(-1)!.t) live.set(id, [...(live.get(id) ?? []).filter((r) => r.t < list[0]!.t), ...list]); redraw(); } return !!got; }))),
+      Promise.all(here.map((prov) => askPast(`past days ${prov}`, () => fetchPast(prov)).then((got) => { if (got && got !== past.get(prov)) { past.set(prov, got); redraw(); } return !!got; }))),
       askForecast('forecast', fetchForecast).then((got) => { if (got && got !== forecast) { forecast = got; redraw(); } return !!got; }),
     ]);
-    const missing = [!parts[0] && !parts[1] && 'readings', !parts[2] && 'forecast'].filter(Boolean);
+    const missing = [here.some((_, i) => !parts[0][i] && !parts[1][i]) && 'readings', !parts[2] && 'forecast'].filter(Boolean);
     setRiversState({ waiting: false, problem: missing.length ? `The rivers’ ${missing.join(' and ')} did not come` : null });
     document.body.dataset.rivers = missing.length ? 'part' : 'ready';
     if (active) opts.onData();
@@ -139,6 +155,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
       document.body.dataset.riverPin = gauge !== null ? gauges[gauge]!.id : reach ? 'estimate' : 'none';
       draw(true);
       opts.onData();
+      askMore();
     }
     const g = pinned();
     if (!g || !online()) return;
@@ -161,7 +178,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
     if (active && riversState().lines.length) lines.colour(shown() === 'change' ? changesNow(cursor) : placesNow(cursor), shown());
     marks.draw(wanted(), active, cursor);
   }
-  map.on('moveend', () => { if (wanted()) draw(); });
+  map.on('moveend', () => { if (wanted()) { draw(); askMore(); } });
 
   // ---- a gauge's window
   function openGauge(i: number, el: HTMLElement): void {
@@ -222,9 +239,9 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
       const st = riversState(), issued = Math.max(0, ...st.lines.map((l) => l.issued ?? 0)), read = Math.max(0, ...st.lines.map((l) => (Number.isFinite(l.read) ? l.read * HOUR : 0)));
       const ago = (t: number) => (t ? formatMinutesAgo(new Date(Math.min(t, now.getTime())), now) : 'not loaded');
       return [
-        { id: 'eccc-gauges', label: 'River gauges', detail: `Water Survey of Canada · ${st.gauges.length || 'all'} in BC, live`, age: ago(read) },
-        { id: 'bc-river-forecast', label: 'BC River Forecast Centre', detail: 'CLEVER · 325 gauges · 10 days', age: issued ? `issued ${ago(issued)}` : 'not loaded' },
-        { id: 'river-lines', label: 'BC Freshwater Atlas', detail: 'River lines; the land each drains from GEOGLOWS', age: 'comes with the app' },
+        { id: 'eccc-gauges', label: 'River gauges', detail: `Water Survey of Canada · ${st.gauges.length || 'all'} in Canada, live`, age: ago(read) },
+        { id: 'bc-river-forecast', label: 'BC River Forecast Centre', detail: 'CLEVER · 325 gauges in BC · 10 days', age: issued ? `issued ${ago(issued)}` : 'not loaded' },
+        { id: 'river-lines', label: 'River lines', detail: 'BC Freshwater Atlas; OpenStreetMap elsewhere; the land each drains from GEOGLOWS', age: 'comes with the app' },
       ];
     },
     needsRetry: () => filesFailed || (!!riversState().problem && !riversState().lines.some((l) => Number.isFinite(l.read))),
