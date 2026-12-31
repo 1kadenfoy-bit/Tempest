@@ -12,9 +12,14 @@ export function appManifest(): Plugin {
   const tokens = JSON.parse(readFileSync(new URL('../design/tokens.json', import.meta.url), 'utf8')) as Tokens;
   const ground = tokens.color['map-ground']?.dark ?? '#000000';
   const surface = tokens.color['surface']?.dark ?? '#000000';
+  // A chat's preview installed beside the app says which one it is.
+  const preview = process.env.VITE_PREVIEW;
+  const name = preview ? `Tempest preview ${preview}` : 'Tempest';
   const manifest = JSON.stringify({
-    name: 'Tempest',
-    short_name: 'Tempest',
+    // What the phone knows the app by: the address it had before it was named here, so installed copies stay the same app.
+    id: `${process.env.BASE_PATH ?? '/'}`,
+    name,
+    short_name: name,
     description: 'Map-first mountain weather for BC',
     start_url: './',
     scope: './',
@@ -25,6 +30,8 @@ export function appManifest(): Plugin {
     icons: [
       { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      // Android cuts icons to the phone's own shape: this one's picture keeps inside the part that is never cut.
+      { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
   }, null, 2);

@@ -23,7 +23,7 @@ export function drawDrawing(box: HTMLElement, v: DrawView, calls: PageCalls): vo
   const how = choice('route-shapes', 'Between points', [['trails', 'Follow trails'], ['straight', 'Straight lines']] as const, v.follow ? 'trails' : 'straight', (to) => calls.drawFollow(to === 'trails'));
   const line = v.stats ? statRow([['Distance', v.stats.distance], ['Up', v.stats.up], ['Down', v.stats.down], ['Time', v.stats.time]]) : el('div', 'route-draw-line', v.line);
   const actions = el('div', 'route-actions');
-  const undo = button('route-action', 'Undo', () => calls.drawUndo());
+  const undo = button('route-action draw-undo', 'Undo', () => calls.drawUndo());
   undo.disabled = !v.canUndo;
   actions.append(undo);
   if (v.edit) {

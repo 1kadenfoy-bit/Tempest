@@ -42,7 +42,7 @@ self.addEventListener('install', (event) => {
   // old copy stays, and the browser tries again at the next launch.
   event.waitUntil((async () => {
     const list = await (await fetch('asset-manifest.json', { cache: 'no-store' })).json();
-    const files = new Set(['./', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...INDEXES]);
+    const files = new Set(['./', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', ...INDEXES]);
     for (const [src, e] of Object.entries(list)) {
       // The pages themselves (index.html, the phone test page…), then their files.
       if (src.endsWith('.html') && src !== 'index.html') files.add(src);

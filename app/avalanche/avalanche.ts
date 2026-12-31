@@ -564,7 +564,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     box.append(pic, cap, close);
     const done = () => { box.remove(); document.removeEventListener('keydown', key, true); };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); done(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
       if (e.key === 'ArrowRight') { e.stopPropagation(); show(Math.min(r.images.length - 1, i + 1)); }
       if (e.key === 'ArrowLeft') { e.stopPropagation(); show(Math.max(0, i - 1)); }
     };

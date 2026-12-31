@@ -206,7 +206,8 @@ export function openPanel(opts: PanelOptions): void {
   };
   scrim.addEventListener('click', () => close());
   panel.querySelector('.panel-close')!.addEventListener('click', () => close());
-  function onKey(e: KeyboardEvent) { if (e.key === 'Escape') close(); }
+  // Prevented, so the key closes this window alone (back.ts also hears it).
+  function onKey(e: KeyboardEvent) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
   document.addEventListener('keydown', onKey);
   current = { close, origin: opts.origin, panel };
   (panel.querySelector('.panel-close') as HTMLElement).focus({ preventScroll: true });

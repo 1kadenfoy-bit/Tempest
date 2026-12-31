@@ -66,6 +66,7 @@ import { setupSheet, type SheetState } from './shell/sheet';
 import { closePanel } from './shell/panel';
 import { setupPages } from './shell/pages';
 import { setupViewport } from './shell/viewport';
+import { setupBack } from './shell/back';
 import { AVALANCHE_SOURCES, renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb, syncMapSwitch } from './shell/top-bar';
 import { renderDetails, scheduleDetails } from './shell/details';
 import { mapTheme, mapThemeChanged } from './map/map-theme';
@@ -124,6 +125,7 @@ S.settings = startAppSettings(S.prefs, {
 });
 applyInsetOverride(document, location.search);
 setupViewport(document);
+setupBack(document);
 hydrateIcons(document);
 
 // The shared state starts empty; the parts fill it as data arrives.
