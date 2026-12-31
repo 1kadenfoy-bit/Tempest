@@ -75,6 +75,26 @@ describe('the past year at a gauge (Kaden, Dec 27 2026: "the trend of the river 
   });
 });
 
+describe('the flow worked out from gauges on the same water (Kaden, Dec 27 2026)', () => {
+  const elaho = index('08GA071'), on = (mean: number, joined: object = {}) => at({ lat: 50, lon: -123.4, gauge: null, rapids: [], reach: { area: 1000, gauges: [{ index: elaho, share: 1000 }], joined: { mean, below: { index: squamish, km: 14 }, above: [{ index: elaho, km: 9 }], beside: [], ...joined } } });
+  it('looks different from a measurement: "~", "Estimate", and how far off it may be', () => {
+    on((gauges[squamish]!.mean! + gauges[elaho]!.mean!) / 2);
+    expect(hero()!.value).toMatch(/^~\d+$/);
+    expect(hero()!.chip!.text).toMatch(/^Estimate · /);
+    expect(rivers.readout(pin, -1, {})).toMatchObject({ note: 'estimate' });
+    expect(facts()[0]).toMatchObject({ label: 'Likely' });
+    expect(facts()[1]!.value).toMatch(/9.* up$/);
+    const c = rivers.details(ctx()).find((x) => x.kind === 'shares' && x.title === 'Flow worked out from') as Extract<Card, { kind: 'shares' }>;
+    expect(c.rows.map((r) => r.share)).toEqual(['Below', 'Above']);
+    expect(c.note).toContain('typically');
+  });
+  it('too rough for one number, says high or low and gives a range', () => {
+    on(0.5, { below: null, above: [] });
+    expect(hero()!.value).toBe('Usual');
+    expect(facts()[0]).toMatchObject({ label: 'Flow' });
+  });
+});
+
 describe('the Rivers card without a gauge', () => {
   it('says high or low and that it is an estimate, never a level', () => {
     between();

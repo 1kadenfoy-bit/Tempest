@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { atHour, bcTime, flowNumber, parseClever, parseDaily } from './forecast.mjs';
+import { join, joinedAt, landAbove } from './net.mjs';
 import { averages, clip, fitRating, fromAlbers, isLake, joinPieces, landOf, nameOf, outside, record, simplify } from './lib.mjs';
 
 const H = 3_600_000;
@@ -122,5 +123,25 @@ describe('the lines outside BC', () => {
   });
   it('a Quebec gauge’s name reads as French is written', () => {
     expect(nameOf('LOUP (RIVIERE DU) A 0,6 KM EN AMONT DU PONT-ROUTE 185')).toEqual({ short: 'Rivière du Loup', spot: 'à 0,6 km en amont du pont-route 185' });
+  });
+});
+
+describe('the survey’s lines as one river system', () => {
+  // A river of three lines going up; a side stream comes in at the top of the first, and a dam's lake lies on the last.
+  const line = (code: string, spot: string, from: number, points: number[][], more = {}) => ({ river: code, code, spot, from, to: from + 1000, springs: 20, points, main: 1, dam: false, ...more });
+  const lines = [line('900', '900', 0, [[0, 0], [0, 1]]), line('900', '900-300000', 1000, [[0, 1], [0, 2]]), line('900', '900-600000', 2000, [[0, 2], [0, 3]], { dam: true }), line('900', '900-800000', 3000, [[0, 3], [0, 4]]), line('900-300000', '900-300000', 0, [[0, 1], [1, 1]])];
+  const net = join(lines);
+  it('knows what flows into what', () => {
+    expect(net.down).toEqual([-1, 0, 1, 2, 0]);
+    expect(net.ups[0]).toEqual([1, 4]);
+  });
+  it('adds up the land above, a side stream’s only below where it comes in', () => {
+    expect(landAbove(lines, [['900|900', 1], ['900|900-300000', 10], ['900|900-600000', 100], ['900|900-800000', 1000], ['900-300000|900-300000', 5], ['900-300000|900-300000-500000', 7]])).toEqual([1123, 1110, 1100, 1000, 12]);
+  });
+  it('finds the gauges below, above and on the other branch, none past a dam', () => {
+    const at = new Map([[0, 70], [4, 71], [3, 72]]);
+    expect(joinedAt(net, lines, at, 1)).toEqual({ below: { gauge: 70, km: 1 }, above: [], beside: [71] });
+    expect(joinedAt(net, lines, at, 3).below).toEqual({ gauge: 72, km: 0 });
+    expect(joinedAt(net, lines, new Map([[0, 70]]), 3).below).toBeNull();
   });
 });

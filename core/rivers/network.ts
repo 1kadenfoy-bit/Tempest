@@ -7,7 +7,7 @@ import type { Joined } from './flow';
 import { changeAt, HOUR, lineAt, placeOf, type GaugeLine, type RiverGauge } from './gauges';
 
 /** A piece of river: the land it drains (km²), its gauges, by number, with their shares, and in BC the gauges down and up its own water. */
-export interface Reach { area: number; gauges: readonly { index: number; share: number }[]; joined?: Joined }
+export interface Reach { area: number; gauges: readonly { index: number; share: number }[]; joined?: Joined | undefined }
 
 const COMPANIONS = 4;
 /** For each gauge with a record, the forecast gauges nearest to it, by number: those of its own province, as a forecast for BC says nothing of Ontario. */

@@ -241,7 +241,7 @@ export function setupRivers(map: MapLibreMap, opts: RiversOptions) {
       return [
         { id: 'eccc-gauges', label: 'River gauges', detail: `Water Survey of Canada · ${st.gauges.length || 'all'} in Canada, live`, age: ago(read) },
         { id: 'bc-river-forecast', label: 'BC River Forecast Centre', detail: 'CLEVER · 325 gauges in BC · 10 days', age: issued ? `issued ${ago(issued)}` : 'not loaded' },
-        { id: 'river-lines', label: 'River lines', detail: 'BC Freshwater Atlas; OpenStreetMap elsewhere; the land each drains from GEOGLOWS', age: 'comes with the app' },
+        { id: 'river-lines', label: 'River lines', detail: 'BC Freshwater Atlas; OpenStreetMap elsewhere; the flow the land yields from GEOGLOWS', age: 'comes with the app' },
       ];
     },
     needsRetry: () => filesFailed || (!!riversState().problem && !riversState().lines.some((l) => Number.isFinite(l.read))),

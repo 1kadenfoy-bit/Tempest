@@ -137,10 +137,11 @@ function facts(): Fact[] {
     return out;
   }
   const r = reachHere(), v = changeHere(t), flow = flowHere(t), near = nearestOnRiver(r);
-  if (flow) out.push({ label: flow.hi / flow.flow <= ROUGH ? 'Likely' : 'Flow, roughly', value: likely(flow) });
-  if (near) out.push({ label: 'Nearest gauge', value: `${formatDistance(near.km, undefined, true)} ${near.down ? 'down' : 'up'}` });
-  if (r) out.push({ label: 'Drains', value: formatArea(r.area) });
-  if (r && Number.isFinite(v)) out.push({ label: 'Next 24 h', value: `${formatChange(v)} flow` });
+  if (flow) out.push({ label: flow.hi / flow.flow <= ROUGH ? 'Likely' : 'Flow', value: likely(flow) });
+  if (flow && near) out.push({ label: 'Gauge', value: `${formatDistance(near.km, undefined, true)} ${near.down ? 'down' : 'up'}` });
+  // The card has room for two beside a flow; the land is in the details.
+  if (r && !flow) out.push({ label: 'Drains', value: formatArea(r.area) });
+  if (r && out.length < 2 && Number.isFinite(v)) out.push({ label: 'Next 24 h', value: `${formatChange(v)} flow` });
   return out;
 }
 
@@ -297,10 +298,10 @@ function yearCard(h: Here, t: number): Card | null {
 
 /** What an estimate rests on, and how far off each way was at gauges hidden one at a time (tools/rivers/hide.mjs). */
 const WAYS: Record<FlowWay, string> = {
-  between: 'Between gauges: the flow above, and a share of what comes in on the way, by the land here. WAY_BETWEEN',
-  fork: 'A branch without a gauge: the flow below the fork, less what the other branches carry. WAY_FORK',
-  along: 'The gauge’s flow, made larger or smaller for the land that drains here. WAY_ALONG',
-  nearby: 'No gauge on this water tells enough, so mostly from what rivers nearby carry for their land. WAY_NEARBY',
+  between: 'Between gauges: the flow above, and a share of what comes in on the way, by the land here. At gauges hidden to test it, typically 9% off.',
+  fork: 'A branch without a gauge: the flow below the fork, less what the other branches carry. At gauges hidden to test it, typically 27% off, but only 12 could be tried.',
+  along: 'The gauge’s flow, made larger or smaller for the land that drains here. At gauges hidden to test it, typically 29% off.',
+  nearby: 'No gauge on this water tells enough, so mostly from what rivers nearby carry for their land. At gauges hidden to test it, typically 57% off.',
 };
 /** At most so many gauges are listed. */
 const MOST_ROWS = 6;
@@ -317,8 +318,8 @@ function flowFromCard(r: Reach, t: number): Card | null {
   ], more = rows.length - MOST_ROWS;
   if (!rows.length) return null;
   return {
-    kind: 'shares', title: 'Flow worked out from', meta: `${aboutFlow(est.flow)} ${flowUnit()}`, rows: rows.slice(0, MOST_ROWS),
-    note: `${more > 0 ? `And ${more} smaller. ` : ''}${WAYS[est.way]} Eight times in ten the real flow is within ${likely(est)}. Dams and diversions are not known to it.`,
+    kind: 'shares', title: 'Flow worked out from', meta: est.hi / est.flow <= ROUGH ? `${aboutFlow(est.flow)} ${flowUnit()}` : likely(est), rows: rows.slice(0, MOST_ROWS),
+    note: `${more > 0 ? `And ${more} smaller. ` : ''}${WAYS[est.way]} Eight times in ten the real flow is within ${likely(est)}. ${formatArea(r.area)} drains here. Dams and diversions are not known to it.`,
   };
 }
 
