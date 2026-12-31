@@ -18,7 +18,8 @@ import type { Box } from '../../core/sources/area';
 import { MODELS, fetchPointSeries } from '../../adapters/openmeteo-maps/point-series';
 import { fetchRunMetadata, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { OutsideModelError, fetchApiRun } from '../../adapters/openmeteo-api/point-series';
-import { fetchObserved, source as observedSource } from '../../adapters/eccc-geomet/hrdpa';
+import * as hrdpa from '../../adapters/eccc-geomet/hrdpa';
+import * as usRain from '../../adapters/nws-rfc-precip/observed';
 import { areaContains as areaHolds, boxOfBounds, coverage, touches } from '../../core/sources/area';
 import * as precip from '../../layers/precipitation';
 import { WIND_NEEDS } from '../../layers/wind';
@@ -94,14 +95,21 @@ export function shownBox(): Box {
 }
 
 /**
+ * The sources of observed past precipitation: ECCC's analysis in Canada, the
+ * river forecast centres' in the US (Kaden, Dec 27: the US as Canada).
+ */
+const OBSERVED = [hrdpa, usRain];
+const observedAtPoint = (lon: number, lat: number) => OBSERVED.find((o) => areaHolds(o.source.area, lon, lat));
+
+/**
  * Whether observed past precipitation exists where the scrubber looks (globe
- * task 10): it is Canadian (ECCC's analysis), so it is read at the pin when
- * the pin is in Canada, and with no pin where the screen touches Canada.
+ * task 10): at the pin, and with no pin where the screen touches a country
+ * that has it.
  */
 export function observedHere(): boolean {
   const p = S.pin?.get();
-  if (p) return areaHolds(observedSource.area, p.lng, p.lat);
-  return !S.map || touches(observedSource.area, S.viewBox ?? viewBox());
+  if (p) return !!observedAtPoint(p.lng, p.lat);
+  return !S.map || OBSERVED.some((o) => touches(o.source.area, S.viewBox ?? viewBox()));
 }
 /** The scrubber's past as last built: when it changes (the pin or the map crossed the border), the time line is built again. */
 let pastWas = true;
@@ -277,13 +285,13 @@ function rebuildTimelineUntimed(pinOnly = false) {
   S.run = S.timeline.segments[0] ? S.runs[S.timeline.segments[0].model as ModelId] ?? null : null;
   // The week's past, hour by hour, before the forecast's first step: the pin
   // has it (earlier runs, observed precipitation), the map does not. Outside
-  // Canada the scrubber starts at the model's first hour (globe task 10):
-  // observed past precipitation is Canadian.
+  // Canada and the US the scrubber starts at the model's first hour (globe
+  // task 10): nobody's observed past precipitation is read there.
   const firstStep = S.timeline.steps[0];
   pastWas = observedHere();
   const pastHours = layer.pastHours ?? PAST_HOURS;
   S.pastSteps = firstStep && !S.usingSaved && pastWas ? Array.from({ length: pastHours }, (_, k) => new Date(firstStep.getTime() - (pastHours - k) * 3_600_000)) : [];
-  // For tests: how many hours of past the scrubber reaches (0 outside Canada).
+  // For tests: how many hours of past the scrubber reaches (0 where no country's observed rain is read).
   document.body.dataset.pastSteps = String(S.pastSteps.length);
   // An observed layer (radar): the one cursor steps through its frames instead.
   if (S.active.frames) { app.setFrameSteps(); return; }
@@ -335,12 +343,13 @@ export async function loadPinGround() {
  */
 let observedFor = '';
 let observedAtPlace = '';
-const observedKept = new Map<string, Awaited<ReturnType<typeof fetchObserved>>>();
+const observedKept = new Map<string, NonNullable<typeof S.observed>>();
 export async function loadObserved() {
   const p = S.pin?.get();
   if (!p || S.usingSaved) return;
-  // ECCC's analysis is asked only inside Canada (globe task 10).
-  if (!areaHolds(observedSource.area, p.lng, p.lat)) { if (S.observed) { S.observed = undefined; observedFor = observedAtPlace = ''; app.scheduleDetails(); app.refreshSummary(); } return; }
+  // A country's analysis is asked only inside that country (globe task 10).
+  const from = observedAtPoint(p.lng, p.lat);
+  if (!from) { if (S.observed) { S.observed = undefined; observedFor = observedAtPlace = ''; app.scheduleDetails(); app.refreshSummary(); } return; }
   const now = new Date();
   const key = `${p.lat.toFixed(3)},${p.lng.toFixed(3)}|${Math.floor(now.getTime() / 21_600_000)}`;
   if (key === observedFor) return;
@@ -364,7 +373,7 @@ export async function loadObserved() {
     app.refreshSummary();
   }
   try {
-    const got = await fetchObserved(p.lat, p.lng, new Date(now.getTime() - PAST_HOURS * 3_600_000), now);
+    const got = await from.fetchObserved(p.lat, p.lng, new Date(now.getTime() - PAST_HOURS * 3_600_000), now);
     observedKept.set(key, got);
     if (observedKept.size > 16) observedKept.delete(observedKept.keys().next().value!);
     if (key !== observedFor) return;

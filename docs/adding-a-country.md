@@ -45,7 +45,7 @@ Merge one row at a time.
 | What | In Canada | Where | USA |
 | --- | --- | --- | --- |
 | **Weather models** (temperature, wind, precipitation, clouds) | HRDPS 2.5 km, RDPS, GDPS | a chain in `adapters/openmeteo-maps/catalogue.ts` | Done: HRRR 3 km, RRFS, GFS. HRDPS leads near the border. Alaska has only RDPS (10 km) and Hawaii GDPS (15 km) |
-| **Rain already measured** (the time line's past) | ECCC's HRDPA | `adapters/eccc-geomet/hrdpa.ts` | Not started |
+| **Rain already measured** (the time line's past) | ECCC's HRDPA | `adapters/eccc-geomet/hrdpa.ts`; `app/data/forecast.ts` picks by country | Done but for Hawaii: the river forecast centres' daily totals (`adapters/nws-rfc-precip/`) |
 | **Radar** | ECCC's composite | `adapters/eccc-radar/` | Done: the same composite holds the US radars |
 | **Weather stations** | ECCC and about 25 networks | `adapters/`, `tools/stations/`, `app/stations/networks.ts` | Done: National Weather Service, SNOTEL, NOAA's industry and home stations, airports |
 | **Weather alerts** | ECCC | `SERVICES` in `app/alerts/alerts.ts` | Done Dec 30: National Weather Service. Its own colour for each kind of alert is not shown |

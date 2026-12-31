@@ -18,7 +18,7 @@ The exact list is `data` in `docs/sections/sections.json`.
 | --- | --- |
 | Runs, the time line joining the models, the pin's series | `app/data/forecast.ts`, `app/data/profile-source.ts` |
 | Fetching politely and keeping answers | `app/data/api-cache.ts`, `kept-fetch.ts`, `connection.ts`; map file pieces kept on the phone: `render/openmeteo-starter/kept-blocks.ts`; terrain already seen: `public/sw.js` |
-| Open-Meteo map files and point API, ECCC precipitation analysis | `adapters/openmeteo-maps/`, `adapters/openmeteo-api/`, `adapters/eccc-geomet/hrdpa*`, `render/openmeteo-starter/` |
+| Open-Meteo map files and point API, ECCC precipitation analysis | `adapters/openmeteo-maps/`, `adapters/openmeteo-api/`, `adapters/eccc-geomet/hrdpa*`, the US's `adapters/nws-rfc-precip/`, `render/openmeteo-starter/` |
 | The source catalogue and its picker (Data rule 4): what each source gives, where, when, how sharp, offline; the model chains | `core/sources/` (picker, areas), `app/data/catalogue.ts` (the list), each adapter's `source`, `adapters/openmeteo-maps/catalogue.ts` (the models); `docs/03-architecture.md`, "The resolver" and "How to add a source" |
 | Store, time, grid requests; the run timetable and retries (when to ask again, Data rule 1) | `core/store/`, `core/time/` (`run-schedule.ts`, `retry.ts`), `core/geo/grid-request*` |
 | Saved areas and the region file; the app's offline copy | `app/offline/`, `core/offline/`, `core/region-file/`, `public/sw.js` (stamped per build by `tools/stamp-sw.ts`, so each version installs whole) |

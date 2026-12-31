@@ -190,6 +190,7 @@
         "adapters/openmeteo-maps/**",
         "adapters/openmeteo-api/**",
         "adapters/eccc-geomet/hrdpa*",
+        "adapters/nws-rfc-precip/**",
         "adapters/eccc-geomet/fixtures/hrdpa*",
         "render/openmeteo-starter/**",
         "core/store/**",

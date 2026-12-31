@@ -73,7 +73,7 @@ export interface AppState {
   series: PointSeries | null;
   /** True when the runs come from a saved area (no signal, or saved data only). */
   usingSaved: boolean;
-  /** Observed precipitation at the pin for the week's past (HRDPA), online only. */
+  /** Observed precipitation at the pin for the week's past (HRDPA in Canada, the river forecast centres' in the US), online only. */
   observed: PinData['observed'];
   /** The model's own ground near the pin, per model (wind reads the terrain against it). */
   pinGround: { key: string; values: Record<string, number> };

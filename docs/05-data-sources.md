@@ -140,7 +140,7 @@ The free limits are shared by the app, the tests and every chat, so the app asks
 | Tree-free ground (GEDTM30) | Never, for one version of the file | One 7 MB block when a route on satellite-only ground is opened; the newest 4 stay on the phone (`tempest-tree-free-v1`) |
 | Radar frames (GeoMet) | Every 6 minutes | At most once every 6 minutes, only while radar is shown |
 | Radar at the pin | Final once issued | Once per frame and place; a failure once more after 3 s |
-| Observed precipitation (HRDPA) | Every 6 hours | Once per place and 6 hours; the last 16 places kept |
+| Observed precipitation (HRDPA; the US's daily totals) | Every 6 hours; once a day | Once per place and 6 hours; the last 16 places kept |
 | Avalanche bulletins | Once a day (late afternoon), updated now and then | At most every 30 min, only while the layer or its summary strip is shown; kept on the phone. Safety data: an update is never held back for a day |
 | Avalanche field reports | As they come | At most every 10 min while shown |
 | Weather alerts | As issued | When the pin moves or the app comes back, at most every 5 min per place |
@@ -247,6 +247,7 @@ Stations give the ground truth models miss: ridge wind, valley cold pools, new s
 | Source | What it gives | Access |
 | --- | --- | --- |
 | [HRDPA (CaPA)](https://eccc-msc.github.io/open-data/msc-data/nwp_hrdpa/readme_hrdpa_en) | Best-estimate 6 h and 24 h precipitation at 2.5 km, blending gauges, radar and HRDPS | GeoMet layers; GRIB2 on Datamart |
+| [US river forecast centers' estimates](https://mapservices.weather.noaa.gov/raster/rest/services/obs/rfc_qpe/MapServer) | What fell in 24 h (to 12 UTC) at about 4 km, from gauges, radar and satellites, checked by a forecaster; hour by hour only in the East and the Plains; none in Hawaii | NOAA's map service (`obs/rfc_qpe`), one question per point, public domain. Used as `adapters/nws-rfc-precip/`. The radar-only totals beside it (`obs/mrms_qpe`) are not: a radar misses what falls behind a mountain |
 | [BC Automated Snow Weather Stations](https://catalogue.data.gov.bc.ca/dataset/current-season-automated-snow-weather-station-data) | Hourly snow depth, snow water equivalent, temperature and precipitation at high remote sites | CSV, near real time |
 | [Avalanche Canada weather stations](https://avalanche.ca/api-docs) | Station list and measurements, last week by default | JSON API |
 | ECCC observations | Real-time surface observations and hourly climate records | [OGC API collections](https://api.weather.gc.ca/collections) |
