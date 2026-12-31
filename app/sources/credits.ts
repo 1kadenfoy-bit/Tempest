@@ -40,6 +40,7 @@ import { source as resortCameras } from '../../adapters/resort-cameras/resorts';
 import { sources as copiedCameras } from '../../adapters/camera-relay/relay';
 import { source as ecccRaqdps } from '../../adapters/eccc-geomet/raqdps';
 import { source as ecccAqhi } from '../../adapters/eccc-aqhi/aqhi';
+import { source as airnowAqi } from '../../adapters/airnow-aqi/aqi';
 import { source as bcWildfire } from '../../adapters/bc-wildfire/fires';
 import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoOcean } from '../../adapters/openmeteo-maps/ocean';
@@ -125,6 +126,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     adapter(avalancheOrg),
     adapter(ecccRaqdps),
     adapter(ecccAqhi),
+    adapter(airnowAqi),
     adapter(openMeteoAir),
     adapter(openMeteoUv),
     adapter(bcWildfire),

@@ -48,6 +48,19 @@ export interface AqhiNear {
   link: string;
 }
 
+/** The US Air Quality Index of the reporting area nearest the pin, as AirNow issues it. */
+export interface AqiNear {
+  /** "Denver-Boulder, CO". */
+  area: string;
+  agency: string;
+  km: number;
+  /** The area's own clock, hours from UTC: its forecast is by the day. */
+  zoneHours: number;
+  observed: { time: Date; value: number; category: string; pollutant: string } | null;
+  /** `value` is null where only the category is forecast. */
+  days: { day: string; value: number | null; category: string; pollutant: string; actionDay: boolean }[];
+}
+
 export interface AirState {
   source: AirSource | null;
   /** The source's run, when it has one, and when its numbers were fetched. */
@@ -59,6 +72,8 @@ export interface AirState {
   problem: string | null;
   /** 'outside': the pin is outside Canada, where ECCC issues the AQHI (nothing is asked; globe task 10). */
   aqhi: AqhiNear | null | 'error' | 'outside';
+  /** The US index, for a pin in the US; 'outside' elsewhere, 'none' where no reporting area is near. */
+  aqi: AqiNear | null | 'error' | 'outside' | 'none';
   fires: { list: Fire[]; fetchedAt: Date; kept: boolean } | null;
   firesShown: boolean;
   /** False when the pin is outside British Columbia, where BC Wildfire Service's fires are (nothing is asked there). */
@@ -70,7 +85,7 @@ export interface AirState {
 }
 
 let state: AirState = {
-  source: null, run: null, fetchedAt: null, series: null, problem: null, aqhi: null, fires: null, firesShown: true, firesCovered: true, view: [], cursor: null, pin: null,
+  source: null, run: null, fetchedAt: null, series: null, problem: null, aqhi: null, aqi: 'outside', fires: null, firesShown: true, firesCovered: true, view: [], cursor: null, pin: null,
 };
 
 export function airState(): AirState { return state; }
@@ -93,4 +108,10 @@ export function airValue(s: PointSeries | null, i: number): number | null {
 export function aqhiForecastAt(f: AqhiForecast | null, t: Date | null): { time: Date; value: number } | null {
   if (!f || !t) return null;
   return f.hours.find((h) => h.time.getTime() === t.getTime()) ?? null;
+}
+
+/** The AQI forecast for the day at t, by the area's own calendar, or null. */
+export function aqiDayAt(a: AqiNear, t: Date): AqiNear['days'][number] | null {
+  const day = new Date(t.getTime() + a.zoneHours * 3_600_000).toISOString().slice(0, 10);
+  return a.days.find((d) => d.day === day) ?? null;
 }

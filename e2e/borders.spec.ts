@@ -14,6 +14,7 @@
 //
 // Runs on the set "borders" (recorded/borders: Squamish and the US border,
 // zoomed out; Dec 5), recorded by these tests (npm run weather:record).
+import { readFileSync } from 'node:fs';
 import { expect, test, upTo } from './fixtures';
 import { SQUAMISH, SHOTS, body, openAt, view } from './borders-zoom';
 
@@ -130,6 +131,10 @@ test('ECMWF IFS by hand on temperature: its own 2 m temperature, said to have no
 
 test('air quality, Auto: RAQDPS, CAMS beyond, and the line between them', async ({ page }) => {
   test.setTimeout(upTo(300_000, 180_000));
+  // RAQDPS is read over all of Canada and the US since Dec 30 2026 (Kaden, Dec 27: "include USA in the mix"); it was BC's
+  // surroundings only. The set was recorded before, so it lacks that wider picture: a recorded one of Manning Park stands in.
+  const picture = readFileSync(new URL('../adapters/eccc-geomet/fixtures/wcs-RAQDPS.Sfc_PM2.5-WildfireSmokePlume-manning-2026-11-18T12.tif', import.meta.url));
+  await page.context().route(/geo\.weather\.gc\.ca\/geomet.*request=GetCoverage.*RAQDPS/, (r) => r.fulfill({ contentType: 'image/tiff', headers: { 'access-control-allow-origin': '*' }, body: picture }));
   await openAt(page, SQUAMISH, 'air-quality');
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: object): void } }).tempestMap.jumpTo({ center: [-125, 50], zoom: 4 }));
   await page.waitForFunction(() => document.body.dataset.airSources === 'eccc,cams' || document.body.dataset.airSources === 'cams,eccc', null, { timeout: upTo(120_000) });
