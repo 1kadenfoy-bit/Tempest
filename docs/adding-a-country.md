@@ -77,7 +77,7 @@ Merge one row at a time.
 | **Ski resorts** | world | nothing to do | Done |
 | **Cameras** | roads, resorts, parks | `tools/cameras/`, `adapters/camera-relay/` | Done for 10 states, the national parks and California's fire cameras |
 | **Glaciers** | world, finer in BC | `app/map/osm-glaciers.ts` | Done with the world's |
-| **Offline** | saved areas; the base map's own files are BC's | `tools/regions.json`, `app/offline/` | The weather can be saved; the base map cannot (the site has a 1 GB limit) |
+| **Offline** | saved areas; the base map's own files are BC's | `tools/regions.json`, `app/offline/` | The weather can be saved; the base map cannot, by choice (Kaden, Dec 31, 2026: "Leave it out"): the site has a 1 GB limit, and the western states alone take 1 GB or more |
 | **Words and links** | Canada's bodies named in cards, notes, "How it's calculated" | each layer's `index.ts` and `method.ts` | With each row |
 | **Units** | metric | `core/units/` | Same as in Canada: Kaden's settings, not the country's |
 | **Tests** | each area's | `e2e/`, a pin there on recorded weather | With each row |
