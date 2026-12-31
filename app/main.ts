@@ -33,7 +33,7 @@ import { formatElevation, onTimeZoneChange, setTimeZone } from '../core/units/fo
 import { startRecordedWeather } from './data/recorded';
 import { ProfileSource } from './data/profile-source';
 import { savedOnlyActive } from './data/connection';
-import { handOutside, leaveSeries, loadPinGround, loadRun, loadSeries, mapTime, pastMoved, rebuildTimeline, runFor, seriesRetry, viewSettled } from './data/forecast';
+import { handOutside, leaveSeries, loadPinGround, pinGroundNow, loadRun, loadSeries, mapTime, pastMoved, rebuildTimeline, runFor, seriesRetry, viewSettled } from './data/forecast';
 import { loadPinSky } from './data/pin-sky';
 import { MODELS as MODEL_SPECS, modelForMapModel, type ModelId } from '../adapters/openmeteo-maps/models';
 import { clearBorder } from './map/source-border';
@@ -145,7 +145,7 @@ Object.assign(S, {
   series: null,
   usingSaved: false,
   observed: undefined,
-  pinGround: { key: '', values: {} },
+  pinGround: { key: '', values: null },
   pinSky: undefined,
   store: new MemoryStore<PointSeries>(32),
   savedAreas: [],
@@ -312,7 +312,7 @@ function pinHeight(): number | null {
 }
 
 function pinData(): PinData {
-  return { series: S.series, elevation: pinHeight(), observed: S.observed, ground: S.pinGround.values, radar: radarPinData(), sky: S.pinSky };
+  return { series: S.series, elevation: pinHeight(), observed: S.observed, ground: pinGroundNow(), radar: radarPinData(), sky: S.pinSky };
 }
 
 // The route the charts make up from the pin, where no trip is picked.

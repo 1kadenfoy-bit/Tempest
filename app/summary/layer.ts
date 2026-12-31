@@ -82,7 +82,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
 
   function trio(): Hero | null {
     const { pin, i } = pinNow();
-    if (!pin.series || i < 0) return null;
+    if (!pin.series || i < 0 || pin.ground === null) return null;
     const cells: NonNullable<Hero['trio']> = [];
     for (const id of TRIO) {
       const l = byId(id);

@@ -16,9 +16,11 @@ export interface PinData {
   /**
    * The model's own ground near the pin (the terrain smoothed over one model
    * cell), by model id, as segments name them. Wind uses it: ground standing
-   * above the model's ground reaches into the wind aloft.
+   * above the model's ground reaches into the wind aloft. Null while it is
+   * still being read: the wind there is not known yet. A model whose ground
+   * could not be read is left out.
    */
-  ground?: Record<string, number> | undefined;
+  ground?: Record<string, number> | null | undefined;
   /** Radar at the pin (observed frames, online only); only while an image layer with frames is shown. */
   radar?: RadarAtPin | undefined;
   /** Sunshine (W/m², the hour before each step) and cloud (0 to 1) at the pin, for the feels-like's Sky part; only while a model that uses it is picked. */
