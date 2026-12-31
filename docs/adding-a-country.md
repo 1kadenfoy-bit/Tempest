@@ -65,10 +65,10 @@ Merge one row at a time.
 | **Currents** | ECCC's coastal models | `app/tide/currents.ts` | The world's 8 km model; ECCC's near the border |
 | **Waves** | ECCC 2.5 km; world 8 km; lakes worked out | `adapters/eccc-geomet/waves.ts`, `app/waves/` | Works: ECCC's on the Great Lakes and near the border, the world's elsewhere |
 | **Sun and UV** | world | nothing to do | Done |
-| **3D landscapes: what covers the ground** | 2020 Land Cover of Canada, 30 m | `adapters/nrcan-landcover/` | Not started |
-| **3D landscapes: which landscape a place is** | seven, from the world's ecoregions | `tools/build-landscapes.mjs`, `core/landscape/regions.ts` | Not started. The US also needs ones Canada lacks: desert, chaparral, the warm south, Hawaii |
-| **3D landscapes: plants, colours, season dates** | drawn for each | `core/landscape/plants.ts`, `app/map/landscape-colours.ts`, `render/effects/` | With the row above |
-| **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | The snow works; the treeline's height is set for the western mountains |
+| **3D landscapes: what covers the ground** | 2020 Land Cover of Canada, 30 m | `adapters/nrcan-landcover/`, put in Canada's classes and joined in `app/map/land-cover.ts` | Done: the National Land Cover Database, read from its own map server (`adapters/mrlc-landcover/`) |
+| **3D landscapes: which landscape a place is** | seven, from the world's ecoregions | `tools/build-landscapes.mjs`, `core/landscape/regions.ts` | Done, with four Canada lacks: desert, chaparral, the warm south, Hawaii |
+| **3D landscapes: plants, colours, season dates** | drawn for each | `core/landscape/plants.ts`, `app/map/landscape-colours.ts`, `render/effects/plant-models.ts` | Done: saguaros, palms and corn added. Plants of a part of a landscape: `localAt` |
+| **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | The snow works; the landscapes' treeline follows the US mountains too (`treelineAt`); the bands of the weather cards are still BC's |
 | **3D buildings, base map, terrain, satellite picture** | world | nothing to do | Done |
 | **Fine terrain** (lidar) | where it was flown | `app/map/coverage.ts` reads it by itself | Done: most of the US |
 | **Hikes in Find** | 21,042 | `.github/workflows/trail-source.yml`, `hikes.yml`, `tools/hikes/` | Not started |
@@ -83,6 +83,14 @@ Merge one row at a time.
 
 ## What the USA taught
 
+- Land cover: look first for a map server that draws the classes in their legend
+  colours and answers any page (a WMS). It saves hosting gigabytes, and it is
+  quick zoomed out too. Class names differ: a wooded wetland is bog in the north
+  and tall forest in the south.
+- A landscape's rule that holds in BC can be about its latitude: the height where
+  the dry hills turn to fir, and the treeline, both climb toward the south.
+- Look at the new landscapes in the app, in summer and in winter: Florida first
+  came out with bare trees and red bushes in December.
 - The National Weather Service answers "out of bounds" for a place outside the
   US, so it settles the border itself. Our outlines are too rough to be trusted
   with "no alerts here".

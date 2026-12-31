@@ -1,7 +1,7 @@
 // The landscapes (Maps section): the ground's colours and what stands on it,
 // where each really is (Kaden, Dec 24 2026: "I like all of those! Implement
-// them!"). What covers the ground comes from the 2020 Land Cover of Canada
-// (adapters/nrcan-landcover), the landscape around it from the world's
+// them!"). What covers the ground comes from the land cover maps of Canada and
+// the US (land-cover.ts), the landscape around it from the world's
 // ecoregions (core/landscape/regions.ts), and the season from the day on the
 // time line. The work is done in a worker; this file asks it, and draws the
 // ground as a picture under the snow. The plants are app/map/trees-3d.ts's.
@@ -11,9 +11,10 @@
 import type { Map as MapLibreMap, RasterTileSource, StyleSpecification } from 'maplibre-gl';
 import { S } from '../state';
 import { latOf, lonOf } from '../../core/geo/mercator';
+import { localAt } from '../../core/landscape/plants';
 import { treelineAt, type Season } from '../../core/landscape/regions';
 import type { TreeTile } from '../../core/trees/trees';
-import { CANADA } from '../../core/sources/areas';
+import { CANADA_AND_US } from '../../core/sources/areas';
 import { areaContains } from '../../core/sources/area';
 import { savedOnlyActive } from '../data/connection';
 import { tileHeights, type Heights } from './elevation';
@@ -52,9 +53,6 @@ async function ask(what: Unsent<LandscapeAsk>): Promise<LandscapeAnswer> {
   });
 }
 
-/** Subalpine larches: the southern Rockies, the Purcells and the Cascades. */
-const larchesAt = (lat: number, lon: number) => lat < 51.8 && lon > -121 && lon < -113.5;
-
 /** Heights are read from terrain pieces of this zoom, some 25 m a pixel here, and handed on this fine; pieces of wide country finer, as mountains are small there. */
 const HEIGHTS_ZOOM = 11, HEIGHTS_SIDE = 64, HEIGHTS_SIDE_WIDE = 256, WIDE_ZOOM = 10;
 const heightsSide = (z: number) => (z < WIDE_ZOOM ? HEIGHTS_SIDE_WIDE : HEIGHTS_SIDE);
@@ -76,7 +74,7 @@ async function heightsOver(z: number, x: number, y: number): Promise<Float32Arra
 /** What stands on a piece of the map; `clear`: keep its roads, houses and water free. */
 export async function plantsOver(z: number, x: number, y: number, o: { small: boolean; season: Season; most: number; clear: boolean }): Promise<TreeTile> {
   const n = 2 ** z, map = o.clear ? await S.basemap.tile(z, x, y).catch(() => null) : null;
-  const a = await ask({ what: 'plants', z, x, y, small: o.small, season: o.season, most: o.most, larches: larchesAt(latOf((y + 0.5) / n), lonOf((x + 0.5) / n)), map });
+  const a = await ask({ what: 'plants', z, x, y, small: o.small, season: o.season, most: o.most, local: localAt(latOf((y + 0.5) / n), lonOf((x + 0.5) / n)), map });
   return a.plants!;
 }
 
@@ -165,7 +163,7 @@ class GroundCover {
 
   /** The base map's style as the app opens: the finer flat ground is left out where the landscapes are about to cover it. */
   startStyle(style: StyleSpecification, at: [number, number]): StyleSpecification {
-    if (!threeDHere() || !navigator.onLine || savedOnlyActive() || !areaContains(CANADA, ...at)) return style;
+    if (!threeDHere() || !navigator.onLine || savedOnlyActive() || !areaContains(CANADA_AND_US, ...at)) return style;
     const under: readonly string[] = L.underLand;
     return { ...style, layers: style.layers.map((l) => (under.includes(l.id) ? { ...l, layout: { ...l.layout, visibility: 'none' } } as typeof l : l)) };
   }
@@ -185,7 +183,7 @@ class GroundCover {
   private hidesGround(map: MapLibreMap): boolean {
     if (!this.map || !this.wanted || !navigator.onLine || savedOnlyActive()) return false;
     const c = map.getCenter().wrap(), b = map.getBounds(), near = Math.min(MAX_ZOOM, Math.floor(map.getZoom())) - NEAR_PIECES;
-    if (!areaContains(CANADA, c.lng, c.lat)) return false;
+    if (!areaContains(CANADA_AND_US, c.lng, c.lat)) return false;
     const [w, s, e, n] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     return ![...this.open.values()].some(({ z, box }) => z >= near && box[0] < e && box[2] > w && box[1] < n && box[3] > s);
   }

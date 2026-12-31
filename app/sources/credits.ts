@@ -46,6 +46,7 @@ import { source as openMeteoAir } from '../../adapters/openmeteo-air/cams';
 import { source as openMeteoOcean } from '../../adapters/openmeteo-maps/ocean';
 import { source as openMeteoUv } from '../../adapters/openmeteo-maps/uv';
 import { source as gedtm30 } from '../../adapters/gedtm30/heights';
+import { source as mrlcLandCover } from '../../adapters/mrlc-landcover/landcover';
 import { source as nrcanLandCover } from '../../adapters/nrcan-landcover/landcover';
 import { originators } from '../../adapters/openmeteo-maps/models';
 import { terrainSource } from '../map/terrain-source';
@@ -145,6 +146,7 @@ export function credits(basemapAttribution: string = BASEMAP_ATTRIBUTION): Credi
     },
     { ...adapter(gedtm30), group: 'Base map and terrain' },
     { ...adapter(nrcanLandCover), group: 'Base map and terrain' },
+    { ...adapter(mrlcLandCover), group: 'Base map and terrain' },
     {
       id: 'resolve-ecoregions', group: 'Base map and terrain', name: 'RESOLVE Ecoregions 2017',
       provides: 'Which of the 3D landscapes each part of Canada belongs to',

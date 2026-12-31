@@ -40,7 +40,7 @@
         "core/landscape/**",
         "public/landscape/**",
         "tools/build-landscapes.mjs",
-        "adapters/nrcan-landcover/**",
+        "adapters/nrcan-landcover/**", "adapters/mrlc-landcover/**",
         "core/snow/**",
         "tools/build-terrain-tiles.mjs",
         "tools/lib/mvt.mjs",

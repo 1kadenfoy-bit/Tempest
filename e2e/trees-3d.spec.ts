@@ -1,4 +1,5 @@
 // Area: maps
+import { crc32, deflateSync } from 'node:zlib';
 import { expect, openMapOptions, test, type Page } from './fixtures';
 import { KINDS, type Kind } from '../core/landscape/plants';
 
@@ -63,4 +64,39 @@ test('away from the surveyed trees, the land cover puts each landscape\'s own pl
   await expect.poll(() => drawn('flower'), { timeout: 60_000 }).toBeGreaterThan(20);
   await page.screenshot({ path: 'test-results/screens/3d-landscape.png' });
   expect(errors).toEqual([]);
+});
+
+/** A PNG of 512 × 512 points in one colour. */
+function flatPicture(hex: string): Buffer {
+  const side = 512, row = Buffer.concat([Buffer.from([0]), Buffer.from(hex.repeat(side), 'hex')]);
+  const part = (name: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(name), data]), size = Buffer.alloc(4), check = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    check.writeUInt32BE(crc32(body));
+    return Buffer.concat([size, body, check]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(side, 0);
+  head.writeUInt32BE(side, 4);
+  head.set([8, 2], 8);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), part('IHDR', head), part('IDAT', deflateSync(Buffer.concat(Array<Buffer>(side).fill(row)))), part('IEND', Buffer.alloc(0))]);
+}
+
+// Kaden, Dec 27 2026: "make all of North America unified". The US land cover comes from a map server; here it answers with one picture, all shrub.
+test('the desert of the US has its saguaros and sagebrush, from the US land cover', async ({ page }) => {
+  test.setTimeout(180_000);
+  let asked = 0;
+  await page.context().route('https://www.mrlc.gov/**', (route) => {
+    asked++;
+    return route.fulfill({ body: flatPicture('ccba7c'), contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.goto('/?insets=47,34&3d');
+  await page.waitForFunction(() => (window as unknown as Win).tempestMap?.getLayer('hillshade'), null, { timeout: 60_000 });
+  // The hills west of Tucson.
+  await page.evaluate(() => (window as unknown as Win).tempestMap.jumpTo({ center: [-111.17, 32.25], zoom: 16 }));
+  const drawn = (kind: Kind) => page.evaluate((k) => (window as unknown as Win).tempestTrees?.pieces.filter((p) => p.kind === k).reduce((s, p) => s + p.count, 0) ?? 0, KINDS.indexOf(kind));
+  for (const kind of ['cactus', 'sage'] as const) await expect.poll(() => drawn(kind), { timeout: 90_000, message: kind }).toBeGreaterThan(50);
+  expect(await drawn('cedar')).toBe(0);
+  expect(asked).toBeGreaterThan(0);
+  await page.screenshot({ path: 'test-results/screens/3d-landscape-us.png' });
 });

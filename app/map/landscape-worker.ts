@@ -3,16 +3,16 @@
 // ground. app/map/landscape.ts asks.
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
-import { landCoverAt } from '../../adapters/nrcan-landcover/landcover';
 import { latOf, lonOf } from '../../core/geo/mercator';
-import { COVER, cropAt, MIX_M, patch, plantsIn, wander } from '../../core/landscape/plants';
+import { CORN, COVER, cropAt, dryBelow, MIX_M, patch, plantsIn, wander, type Local } from '../../core/landscape/plants';
 import { COAST, DRY, MOUNTAINS, PRAIRIE, readRegions, regionShares, REGIONS, type RegionGrid, type Season, treelineAt } from '../../core/landscape/regions';
 import type { TreeTile } from '../../core/trees/trees';
+import { landCoverAt } from './land-cover';
 
 interface Place { z: number; x: number; y: number; regions: string; heights: Float32Array | null; heightsSide: number; treeline: number }
 export type LandscapeAsk = Place & (
   /** `map`: the base map's own piece, for the roads, houses and water to keep clear. */
-  | { what: 'plants'; small: boolean; season: Season; most: number; larches: boolean; map: ArrayBuffer | null }
+  | { what: 'plants'; small: boolean; season: Season; most: number; local: Local; map: ArrayBuffer | null }
   /** Colours as groundPalette and woodsPalette (app/map/landscape-colours.ts) list them. */
   | { what: 'ground'; palette: Uint8Array; treetops: Uint8Array; slots: number; cropSlot: number; side: number });
 /** `woods`: the forest alone, as its treetops look from far off, to lie over the snow. `gaps`: some land in the piece has no land cover (another country). */
@@ -100,14 +100,11 @@ async function plants(a: LandscapeAsk & { what: 'plants' }): Promise<TreeTile> {
   return plantsIn({
     x: a.x, y: a.y, metres, small: a.small, season: a.season, most: a.most,
     cover, coverSide: side, heights: a.heights ?? new Float32Array(1), heightsSide: a.heights ? a.heightsSide : 1,
-    treeline: a.treeline, larches: a.larches, corners: cornersOf(a, g),
+    treeline: a.treeline, local: a.local, corners: cornersOf(a, g),
     lonLat: [west, north, 360 / n, north - latOf((a.y + 1) / n)],
     blocked: a.map ? blockedOn(a.map, metres, a.small) : null, blockedSide: BLOCKED_SIDE,
   });
 }
-
-/** Above this the dry interior is mountains (core/landscape/plants.ts). */
-const DRY_BELOW_M = 1000;
 
 /** Patches across the whole map: some 170 m each here. */
 const PATCHES = 150_000;
@@ -156,7 +153,7 @@ async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: U
   const { parts, shares, treelines } = sharesOn(a, g), town = builtUp(cover, side, rim), out = new Uint8ClampedArray(side * side * 4), woods = new Uint8ClampedArray(side * side * 4), share = new Float32Array(REGIONS);
   let gaps = false;
   for (let j = 0; j < side; j++) {
-    const v = (j + 0.5) / side, lat = latOf((a.y + v) / n), down = Math.floor(v * parts), fv = v * parts - down;
+    const v = (j + 0.5) / side, lat = latOf((a.y + v) / n), down = Math.floor(v * parts), fv = v * parts - down, dry = dryBelow(lat);
     for (let i = 0; i < side; i++) {
       const k = j * side + i, seen = cover[(j + rim) * wide + i + rim]!;
       if (!seen) { gaps ||= landAt(a, (i + 0.5) / side, (j + 0.5) / side); continue; }
@@ -166,14 +163,14 @@ async function ground(a: LandscapeAsk & { what: 'ground' }): Promise<{ ground: U
       const [nw, ne, sw, se] = [shares[q]!, shares[q + 1]!, shares[q + parts + 1]!, shares[q + parts + 2]!];
       for (let r = 1; r < REGIONS; r++) share[r] = (nw[r]! * (1 - fu) + ne[r]! * fu) * (1 - fv) + (sw[r]! * (1 - fu) + se[r]! * fu) * fv;
       // As the plants do, the ground changes gradually with height, its borders wandering.
-      const here = height + wander(lonOf((a.x + u) / n), lat), up = share[DRY]! * Math.min(1, Math.max(0, (here - DRY_BELOW_M) / (2 * MIX_M) + 0.5));
+      const here = height + wander(lonOf((a.x + u) / n), lat), up = share[DRY]! * Math.min(1, Math.max(0, (here - dry) / (2 * MIX_M) + 0.5));
       share[MOUNTAINS]! += up; share[DRY]! -= up;
-      const tops = TREETOPS[c];
+      const tops = TREETOPS[c], crop = c === COVER.crops ? cropAt(lonOf((a.x + u) / n), lat) : 0;
       let red = 0, green = 0, blue = 0, sum = 0, bare = 0, topRed = 0, topGreen = 0, topBlue = 0;
       for (let r = 1; r < REGIONS; r++) {
         const s = share[r]!;
         if (s <= 0) continue;
-        const at = (r * a.slots + (c === COVER.crops && r === PRAIRIE ? a.cropSlot + cropAt(lonOf((a.x + u) / n), lat) : c)) * 3;
+        const at = (r * a.slots + (c === COVER.crops && (r === PRAIRIE || crop === CORN) ? a.cropSlot + crop : c)) * 3;
         // Near the treeline the meadows show between the trees.
         const open = c === COVER.needle && (r === MOUNTAINS || r === COAST) ? 0.5 * Math.min(1, Math.max(0, (here - treeline + 500) / 500)) : c === COVER.town ? 1 - PAVED * Math.min(1, town![k]! * 1.2) : 0, also = (r * a.slots + COVER.grass) * 3;
         const mixed = (q: number) => palette[at + q]! * (1 - open) + palette[also + q]! * open;

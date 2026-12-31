@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Which of the seven landscapes each part of Canada belongs to, as a small grid
+// Which of the landscapes each part of Canada and the United States belongs to, as a small grid
 // (public/landscape/regions.bin, read by core/landscape/regions.ts), from the
 // RESOLVE Ecoregions 2017 (CC BY 4.0, https://ecoregions.appspot.com).
 //
@@ -16,15 +16,19 @@ if (!dir) { console.error('usage: node tools/build-landscapes.mjs <folder with E
 
 /** The landscapes in the order of core/landscape/regions.ts, and their ecoregions (ECO_ID). */
 const LANDSCAPES = [
-  [349, 351, 360, 364, 365, 420], // coastal rainforest
-  [354, 362, 398], // dry interior
-  [345, 350, 355, 358, 361, 380, 405], // mountains
-  [370, 373, 374, 375, 376, 377, 378, 379, 381, 382, 383], // northern spruce
-  [328, 333, 334, 335, 338, 342, 343, 344], // leafy forest
-  [386, 394, 396, 397], // prairie
-  [408, 411, 412, 413, 414, 415, 416, 418, 419, 421], // Arctic tundra
+  [349, 351, 359, 360, 364, 365, 403, 420], // coastal rainforest, with the redwoods
+  [346, 348, 354, 356, 362, 398, 429, 430, 434, 438], // dry interior: pine, sage and bunchgrass
+  [345, 350, 352, 353, 355, 357, 358, 361, 366, 367, 368, 380, 405], // mountains
+  [369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 381, 382, 383], // northern spruce
+  [328, 329, 331, 333, 334, 335, 336, 338, 339, 340, 342, 343, 344, 347], // leafy forest
+  [386, 387, 388, 389, 390, 391, 392, 394, 395, 396, 397, 401, 402], // prairie
+  [404, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 418, 419, 421], // Arctic tundra
+  [326, 428, 433, 435, 436, 437], // desert
+  [385, 422, 423, 424, 425], // chaparral and oak savanna
+  [330, 332, 337, 341, 363, 384, 393, 399, 400, 581, 612], // the warm south: pine, oak, cypress and palmetto
+  [623, 636, 639, 640, 641], // Hawaii
 ];
-const WEST = -142, SOUTH = 41, EAST = -52, NORTH = 84;
+const WEST = -180, SOUTH = 18, EAST = -52, NORTH = 84;
 /** Drawn twice as fine as it is kept. */
 const PER_DEGREE = 10, FINE = 20, SHORE = 12;
 const nx = (EAST - WEST) * FINE, ny = (NORTH - SOUTH) * FINE;
@@ -42,7 +46,7 @@ for (let p = 100, i = 0; i < rows; i++) {
   const length = shp.readInt32BE(p + 4) * 2, at = p + 8;
   p = at + length;
   const landscape = LANDSCAPES.findIndex((l) => l.includes(Math.round(Number(read(ID, i))))) + 1;
-  if (!landscape || read(REALM, i) !== 'Nearctic' || shp.readInt32LE(at) !== 5) continue;
+  if (!landscape || !['Nearctic', 'Neotropic', 'Oceania'].includes(read(REALM, i)) || shp.readInt32LE(at) !== 5) continue;
   const parts = shp.readInt32LE(at + 36), points = shp.readInt32LE(at + 40), first = at + 44 + parts * 4;
   for (let k = 0; k < parts; k++) {
     const a = shp.readInt32LE(at + 44 + k * 4), b = k + 1 < parts ? shp.readInt32LE(at + 48 + k * 4) : points, ring = [];
@@ -79,13 +83,14 @@ const skip = FINE / PER_DEGREE, w = nx / skip, h = ny / skip;
 const kept = Uint8Array.from({ length: w * h }, (_, k) => grid[Math.floor(k / w) * skip * nx + (k % w) * skip]);
 const out = Buffer.alloc(12), runs = [];
 [WEST, NORTH].forEach((v, i) => out.writeInt16LE(v, i * 2));
-[PER_DEGREE, w, h].forEach((v, i) => out.writeUInt16LE(v, 4 + i * 2));
+// A landscape's number takes four bits.
+[PER_DEGREE, w, h, 4].forEach((v, i) => out.writeUInt16LE(v, 4 + i * 2));
 for (let i = 0; i < kept.length;) {
   let n = 1;
   while (i + n < kept.length && kept[i + n] === kept[i] && n < 65535) n++;
-  runs.push(...(n < 31 ? [kept[i] | (n << 3)] : [kept[i] | (31 << 3), n & 255, n >> 8]));
+  runs.push(...(n < 15 ? [kept[i] | (n << 4)] : [kept[i] | (15 << 4), n & 255, n >> 8]));
   i += n;
 }
 mkdirSync('public/landscape', { recursive: true });
 writeFileSync('public/landscape/regions.bin', Buffer.concat([out, Buffer.from(runs)]));
-console.log(`${w} × ${h} cells, ${out.length + runs.length} bytes;`, kept.reduce((c, v) => { c[v]++; return c; }, Array(8).fill(0)).join(' '));
+console.log(`${w} × ${h} cells, ${out.length + runs.length} bytes;`, kept.reduce((c, v) => { c[v]++; return c; }, Array(LANDSCAPES.length + 1).fill(0)).join(' '));
