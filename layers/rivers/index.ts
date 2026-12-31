@@ -6,6 +6,8 @@
 import type { Bars, Bin, Card, DetailContext, Fact, Hero, LayerSlots, Readout, Setting } from '../contract';
 import { changeColour, changeGradient, placeColour, placeGradient, UNKNOWN } from '../../core/rivers/colours';
 import { changeAt, HOUR, levelAtFlow, lineAt, placeOf, placeWord, type GaugeLine, type RiverGauge } from '../../core/rivers/gauges';
+import { areaContains } from '../../core/sources/area';
+import { BC } from '../../core/sources/areas';
 import { changesAt, placesAt, reachValue, type Reach } from '../../core/rivers/network';
 import { runAt, stepAt, type RapidsRun } from '../../core/rivers/runs';
 import { riversState } from '../../core/rivers/state';
@@ -59,8 +61,10 @@ function waiting(): string {
   const st = riversState();
   if (st.problem && !st.lines.some((l) => Number.isFinite(l.end))) return st.problem;
   if (!st.pin || st.waiting) return '…';
-  return here() || st.pin.reach ? 'Past the forecast' : 'No river here';
+  if (here() || st.pin.reach) return 'Past the forecast';
+  return st.pin.failed || !areaContains(BC, st.pin.lon, st.pin.lat) ? 'No river data here' : 'No river here';
 }
+const NONE: Record<string, { value: string; chip: string }> = { 'No river here': { value: 'No river', chip: 'Tap closer to a river' }, 'No river data here': { value: 'No data', chip: 'Rivers are in BC only' } };
 
 // ---- the card
 
@@ -75,7 +79,9 @@ function hero(): Hero | null {
   }
   const p = estimate(t), why = waiting();
   if (Number.isFinite(p)) return { value: placeWord(p), unit: '', chip: { text: 'No gauge, estimate', color: placeColour(p) } };
-  return why === '…' ? null : { value: why === 'No river here' ? 'No river' : '–', unit: '', chip: { text: why === 'No river here' ? 'Tap a coloured river' : why, color: 'var(--ink-3)' } };
+  if (why === '…') return null;
+  const none = NONE[why];
+  return { value: none?.value ?? '–', unit: '', chip: { text: riversState().pin?.failed ? 'River lines did not load' : none?.chip ?? why, color: 'var(--ink-3)' } };
 }
 
 function readout(): Readout {
@@ -250,7 +256,7 @@ function details(ctx: DetailContext): Card[] {
     out.push(flowCard(h, ctx), feedCard(h, t), aroundCard(h, ctx), yearCard(h, t));
     if (!h.gauge.pct) out.push({ kind: 'status', icon: 'info', text: 'No long record of flow here', note: 'It takes two years of daily readings to say what is high for a river.' });
   } else if (r) out.push(sharesCard(r, t));
-  else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : 'No river of 30 km² or more near the pin', note: 'Rivers are drawn in BC only, with the land they drain counted.' });
+  else out.push({ kind: 'status', icon: 'info', text: waiting() === '…' ? 'Still loading.' : st.pin.failed ? 'River lines did not load' : 'No river that drains 30 km² or more close to the pin', note: 'Rivers are drawn in BC only, with the land they drain counted.' });
   if (st.problem) out.push({ kind: 'status', icon: 'info', text: st.problem });
   out.push({ kind: 'link', text: 'Flood warnings', href: 'https://bcrfc.env.gov.bc.ca/warnings/index.htm', note: 'BC River Forecast Centre, as issued' });
   return out.filter((c) => c !== null);
