@@ -267,6 +267,8 @@ class GroundSnow {
   private due = false;
   private asked = 0;
   private timer = 0;
+  /** Hears each time the snow is worked out or drawn again: the roofs (app/map/three-d.ts). */
+  onDrawn: () => void = () => {};
 
   /** The line the map shows now in its middle (m), or null for no snow. */
   now(): number | null {
@@ -346,6 +348,7 @@ class GroundSnow {
   /** Draws the snow as it stands: after a change of the line, of the theme, or of the switch. */
   draw(): void {
     const map = this.map;
+    this.onDrawn();
     if (!map?.getLayer(L.snow)) return;
     map.setPaintProperty(L.snow, 'color-relief-color', snowRamp(mapTheme(), pickedSeason()));
     map.setLayoutProperty(L.snow, 'visibility', this.wanted ? 'visible' : 'none');

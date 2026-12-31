@@ -108,6 +108,10 @@ Tried by Kaden on the preview the same day: "Okay I like these environments."
 68. The ground keeps its colours all the way out: forest, fields, tundra and snow look from the whole country as they do close in, only smaller, with the forest green showing through the snow once its trees are too small to stand alone. Canada only for now; elsewhere the map keeps its flat colours, with the day's snow. (Kaden, Dec 24, 2026: "If it's white from snow it should stay that as it goes out"; "I want to keep that visualization as you zoom way out (all the way)"; "let's just focus on canada for now")
 69. The weather never stays gone from the map. When the phone takes the map's drawing away (short of graphics memory, most often in the background), the app loads itself again by itself and comes back with the same layer, place and time; with Find or a trip open it waits for the map. (Kaden, Dec 24, 2026: "The cloud seems back now that it reloaded")
 
+## Roofs (Dec 30)
+
+72. 3D buildings have roofs: close in, shingles on houses and gravel with seams and vents on larger ones; white with snow where the ground around them is white, from as far out as the buildings show. (Kaden, Dec 27, 2026: "Like a snowy room dry roof or dry roof")
+
 ## Changed
 
 - Rule 54's line went to the nearest named peak at least 150 m higher within 15 km, and to the lowest ground within 3 km, until Dec 26, 2026 (Kaden: "If you select a peak it often just finds a higher peak to go to, same with the valley. Instead it should just have the pin be at the peak or valley. Also sometimes it finds mountains and valleys that make no sense").

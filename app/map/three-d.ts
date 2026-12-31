@@ -22,6 +22,7 @@ import { icons } from '../shell/icons';
 import { DrapeKeeper, halveDrapes, keepDrapes, layerTypes } from './drape-keeper';
 import { TERRAIN_3D_SOURCE } from './terrain';
 import { FLAT_FROM } from './globe';
+import { drawRoofImages, groundInView, roofPattern, roofSnow } from './roofs';
 import { addWindowImages, wallPattern } from './windows';
 
 export interface ThreeDState { terrain: boolean; buildings: boolean }
@@ -60,6 +61,8 @@ const BUILDINGS_LAYER = 'buildings-3d';
 const WINDOWS_FROM = 15;
 const WALLS_LAYER = 'buildings-walls';
 const ROOFS_LAYER = 'buildings-roofs';
+/** Further out a snowy roof is plain white over the building's own colour; a dry one needs nothing. */
+const FAR_ROOFS_LAYER = 'buildings-roofs-far';
 const HEIGHT = ['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M];
 const BASE = ['coalesce', ['get', 'min_height'], 0];
 
@@ -154,6 +157,11 @@ const BUILDINGS: Record<Theme, readonly [low: string, tall: string]> = { dark: [
 const TALL_M = 120;
 const buildingColour = (theme: Theme) => ['interpolate', ['linear'], ['coalesce', ['get', 'height'], DEFAULT_HEIGHT_M], 0, BUILDINGS[theme][0], TALL_M, BUILDINGS[theme][1]] as never;
 
+type Rgb = [number, number, number];
+const rgbOf = (hex: string) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)) as Rgb;
+/** The far roofs' colour with this much snow. */
+const farRoof = (theme: Theme, snow: number, white: Rgb) => `rgb(${rgbOf(BUILDINGS[theme][0]).map((c, k) => Math.round(c + (white[k]! - c) * snow)).join(', ')})`;
+
 export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => Theme) {
   const compass = document.createElement('button');
   compass.className = 'thumb';
@@ -195,6 +203,19 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
     if (on) map.touchZoomRotate.enableRotation(); else map.touchZoomRotate.disableRotation();
   };
 
+  /** How much snow lies on the roofs now, and its colour. */
+  let snow = 0;
+  let white: Record<Theme, Rgb> = { light: [255, 255, 255], dark: [255, 255, 255] };
+  /** The far roofs are first built where there is snow. From then on they are only left undrawn without it: taking them out would build every piece again. */
+  let farBuilt = false;
+  const farRoofs = (t: Theme) => {
+    if (!map.getLayer(FAR_ROOFS_LAYER)) return;
+    farBuilt ||= snow > 0;
+    map.setPaintProperty(FAR_ROOFS_LAYER, 'fill-extrusion-color', farRoof(t, snow, white[t]));
+    map.setPaintProperty(FAR_ROOFS_LAYER, 'fill-extrusion-opacity', snow > 0 ? 1 : 0);
+    map.setLayoutProperty(FAR_ROOFS_LAYER, 'visibility', state.buildings && farBuilt ? 'visible' : 'none');
+  };
+
   const buildings = (on: boolean) => {
     if (on && !map.getLayer(BUILDINGS_LAYER)) {
       // Over every line on the ground and under the labels. Lines on both sides of the buildings would be painted onto
@@ -203,10 +224,15 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
       const lastLine = layers.map((l) => l.type).lastIndexOf('line');
       const firstLabel = layers.slice(lastLine + 1).find((l) => l.type === 'symbol')?.id;
       addWindowImages(map);
+      drawRoofImages(map, snow, white);
       const shape = { type: 'fill-extrusion', source: 'protomaps', 'source-layer': 'buildings' } as const;
       map.addLayer({
         ...shape, id: BUILDINGS_LAYER, minzoom: BUILDINGS_MINZOOM, maxzoom: WINDOWS_FROM,
         paint: { 'fill-extrusion-color': buildingColour(theme()), 'fill-extrusion-height': raised(HEIGHT), 'fill-extrusion-base': raised(BASE), 'fill-extrusion-opacity': 1 },
+      }, firstLabel);
+      map.addLayer({
+        ...shape, id: FAR_ROOFS_LAYER, minzoom: BUILDINGS_MINZOOM, maxzoom: WINDOWS_FROM, layout: { visibility: 'none' },
+        paint: { 'fill-extrusion-color': farRoof(theme(), snow, white[theme()]), 'fill-extrusion-height': raised(HEIGHT), 'fill-extrusion-base': raised(HEIGHT), 'fill-extrusion-opacity': 0 },
       }, firstLabel);
       map.addLayer({
         ...shape, id: WALLS_LAYER, minzoom: WINDOWS_FROM,
@@ -214,10 +240,11 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
       }, firstLabel);
       map.addLayer({
         ...shape, id: ROOFS_LAYER, minzoom: WINDOWS_FROM,
-        paint: { 'fill-extrusion-color': buildingColour(theme()), 'fill-extrusion-height': HEIGHT as never, 'fill-extrusion-base': HEIGHT as never },
+        paint: { 'fill-extrusion-pattern': roofPattern(HEIGHT, theme()), 'fill-extrusion-height': HEIGHT as never, 'fill-extrusion-base': HEIGHT as never },
       }, firstLabel);
     }
     for (const id of [BUILDINGS_LAYER, WALLS_LAYER, ROOFS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    farRoofs(theme());
   };
 
   return {
@@ -246,8 +273,25 @@ export function setupThreeD(map: MapLibreMap, bar: HTMLElement, theme: () => The
     on: () => state.terrain,
     /** Recolour the raised buildings for a theme. */
     applyTheme(t: Theme) {
-      for (const id of [BUILDINGS_LAYER, ROOFS_LAYER]) if (map.getLayer(id)) map.setPaintProperty(id, 'fill-extrusion-color', buildingColour(t));
+      if (map.getLayer(BUILDINGS_LAYER)) map.setPaintProperty(BUILDINGS_LAYER, 'fill-extrusion-color', buildingColour(t));
+      if (map.getLayer(ROOFS_LAYER)) map.setPaintProperty(ROOFS_LAYER, 'fill-extrusion-pattern', roofPattern(HEIGHT, t));
+      farRoofs(t);
       if (map.getLayer(WALLS_LAYER)) map.setPaintProperty(WALLS_LAYER, 'fill-extrusion-pattern', wallPattern(HEIGHT, t));
+    },
+    /** Snow on the roofs where the ground around them is white: `line` is the map's snow line (m, null for no snow), `edge` how softly it ends, `colours` the snow's. */
+    snowOnRoofs(line: number | null, edge: number, colours: Record<Theme, string>) {
+      if (!state.terrain || map.getZoom() < BUILDINGS_MINZOOM) return;
+      const ground = groundInView(map);
+      // Until the ground's heights are there the roofs stay as they are.
+      if (line !== null && ground === null) return;
+      const next = roofSnow(line, ground, edge);
+      if (next === snow) return;
+      snow = next;
+      const rgb = (t: Theme) => colours[t].split(',').map(Number) as Rgb;
+      white = { light: rgb('light'), dark: rgb('dark') };
+      if (map.getLayer(ROOFS_LAYER)) drawRoofImages(map, snow, white);
+      farRoofs(theme());
+      document.body.dataset.roofSnow = String(snow);
     },
   };
 }
