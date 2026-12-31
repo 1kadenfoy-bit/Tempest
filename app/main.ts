@@ -541,6 +541,7 @@ const ski = setupSki(S.map, () => peaks.again());
 // The locate button, the place line and the map panel (app/map).
 setupMapControls();
 
+let taps = 0;
 S.map.on('click', (e) => {
   // While an area is chosen for saving, a finger on the map traces it: no pin moves.
   if (document.body.dataset.saving === 'true') return;
@@ -562,8 +563,15 @@ S.map.on('click', (e) => {
   const named = namedPlaceAt(S.map, e.point);
   const at = named ?? { lng: e.lngLat.lng, lat: e.lngLat.lat };
   const name = named?.name ?? nameNear(S.map, e.point);
-  S.pin.set({ lng: at.lng, lat: at.lat, kind: 'dropped', name });
-  rememberPin({ lng: at.lng, lat: at.lat, name });
+  const put = (p: { lng: number; lat: number }, called: typeof name) => { S.pin.set({ ...p, kind: 'dropped', name: called }); rememberPin({ ...p, name: called }); };
+  const tap = ++taps;
+  // Rivers: a tap beside a river lands on it, before any peak or trail near.
+  if (S.active === rivers) {
+    const beside = nameNear(S.map, e.point);
+    void S.rivers.snap(e.lngLat.lat, e.lngLat.lng).then((on) => { if (tap === taps) put(on ? { lng: on.lon, lat: on.lat } : at, on ? beside : name); });
+    return;
+  }
+  put({ lng: at.lng, lat: at.lat }, name);
   // Avalanche: the tapped region's forecast opens, as on Avalanche Canada's map.
   if (S.active.id === 'avalanche') S.avy.tapped(e.point, e.lngLat);
 });

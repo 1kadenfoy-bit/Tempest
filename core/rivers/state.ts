@@ -15,6 +15,8 @@ export interface RiverPin {
   reach: Reach | null;
   /** The rapids on record near it, nearest first. */
   rapids: readonly { km: number; name?: string | undefined }[];
+  /** The river lines could not be read, so whether there is a river here is not known. */
+  failed?: boolean;
 }
 export interface RiversState {
   gauges: readonly RiverGauge[];

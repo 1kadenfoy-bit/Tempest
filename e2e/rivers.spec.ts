@@ -14,7 +14,8 @@ const H = 3_600_000, NOW = Date.parse('2026-11-28T06:30:00Z'), hour = Math.floor
 const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8')) as { gauges: { id: string; fc?: 1; pct?: number[] }[] };
 const PLACES = {
   squamish: { lng: -123.2032, lat: 49.795, label: 'Squamish River' },
-  elaho: { lng: -123.4, lat: 50.12, label: 'Elaho River' },
+  // On the river since Dec 30, 2026: a pin a kilometre off it, as before, now has no river (Kaden, Dec 27: "if far say no river").
+  elaho: { lng: -123.47841, lat: 50.1332, label: 'Elaho River' },
   ridge: { lng: -123.4, lat: 49.42, label: 'Ridge' },
 };
 
@@ -105,4 +106,30 @@ test('without the copied forecast the rivers still show what the gauges read now
   await expect(page.locator('#hero-value')).toHaveText(/^2\.\d\d$/);
   await wide(page);
   await expect(marks(page).first()).toBeAttached();
+});
+
+// Kaden, Dec 27, 2026: "When you click off the river it should snap to the
+// river if close enough or if far say no river or no data".
+test('a tap beside a river lands on it, and one far from any says there is none', async ({ page }) => {
+  await open(page, 'ridge');
+  const tap = async (lng: number, lat: number) => {
+    const at = await page.evaluate(([x, y]) => {
+      const map = (window as unknown as { tempestMap: { jumpTo(o: unknown): void; project(p: unknown): { x: number; y: number } } }).tempestMap;
+      map.jumpTo({ center: [x, y], zoom: 13, pitch: 0 });
+      return map.project([x!, y!]);
+    }, [lng, lat]);
+    await page.waitForTimeout(500);
+    await page.mouse.click(at.x, at.y);
+  };
+  const pin = () => page.evaluate(() => (JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { lastPin: { lng: number; lat: number } }).lastPin);
+  // 150 m east of the spot on the Elaho.
+  await tap(PLACES.elaho.lng + 0.0021, PLACES.elaho.lat);
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'estimate');
+  const from = async (lng: number, lat: number) => { const p = await pin(); return Math.hypot((p.lng - lng) * 71_300, (p.lat - lat) * 111_200); };
+  // The river runs aslant here, so its nearest point is between the two: moved off the tap, and closer to the spot.
+  await expect.poll(() => from(PLACES.elaho.lng + 0.0021, PLACES.elaho.lat)).toBeGreaterThan(50);
+  expect(await from(PLACES.elaho.lng, PLACES.elaho.lat)).toBeLessThan(120);
+  await tap(-123.4, 49.42);
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'none');
+  await expect(page.locator('#hero-value')).toHaveText('No river');
 });

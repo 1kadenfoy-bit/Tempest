@@ -113,3 +113,61 @@ export function thin(at, names) {
   }
   return out;
 }
+
+/** A river's pieces [from, to, area, points] in order going up, joined into longer ones while they touch and drain about the same land (within 12%), up to `most` metres. */
+export function joinPieces(pieces, most = 12_000) {
+  const out = [];
+  for (const [from, to, area, points] of [...pieces].sort((a, b) => a[0] - b[0])) {
+    const last = out.at(-1);
+    if (last && Math.abs(from - last.to) < 1 && to - last.from < most && Math.abs(Math.log(last.area / area)) < 0.12) { last.points.push(...points.slice(1)); last.to = to; } else out.push({ from, to, area, points: [...points] });
+  }
+  return out;
+}
+
+/** Fewer points for the same line: none left out is further than `off` from it (Douglas and Peucker's way). */
+export function simplify(points, off) {
+  const keep = new Uint8Array(points.length), todo = [[0, points.length - 1]];
+  keep[0] = keep[points.length - 1] = 1;
+  while (todo.length) {
+    const [i, j] = todo.pop(), a = points[i], b = points[j], dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+    let far = off, at = -1;
+    for (let k = i + 1; k < j; k++) {
+      const p = points[k], t = len ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0, d = Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+      if (d > far) { far = d; at = k; }
+    }
+    if (at > 0) { keep[at] = 1; todo.push([i, at], [at, j]); }
+  }
+  return points.filter((_, k) => keep[k]);
+}
+
+/** The parts of a line inside a square from `lo` to `hi` both ways, cut at its sides. */
+export function clip(points, lo, hi) {
+  const out = [];
+  let part = null;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], dx = b.x - a.x, dy = b.y - a.y;
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[-dx, a.x - lo], [dx, hi - a.x], [-dy, a.y - lo], [dy, hi - a.y]]) {
+      if (p === 0) { if (q < 0) t1 = -1; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+    }
+    if (t0 > t1) { part = null; continue; }
+    if (!part || t0 > 0) out.push(part = [{ x: a.x + t0 * dx, y: a.y + t0 * dy }]);
+    part.push({ x: a.x + t1 * dx, y: a.y + t1 * dy });
+    if (t1 < 1) part = null;
+  }
+  return out;
+}
+
+// BC Albers (EPSG:3005), the province's own map grid, on the GRS80 ellipsoid.
+const E2 = 0.00669438002290, ECC = Math.sqrt(E2), SEMI = 6_378_137;
+const qOf = (sin) => (1 - E2) * (sin / (1 - E2 * sin * sin) - Math.log((1 - ECC * sin) / (1 + ECC * sin)) / (2 * ECC));
+const mOf = (lat) => Math.cos(lat) / Math.sqrt(1 - E2 * Math.sin(lat) ** 2);
+const [P1, P2, P0] = [50, 58.5, 45].map((d) => d * RAD);
+const N = (mOf(P1) ** 2 - mOf(P2) ** 2) / (qOf(Math.sin(P2)) - qOf(Math.sin(P1))), C = mOf(P1) ** 2 + N * qOf(Math.sin(P1)), RHO0 = (SEMI * Math.sqrt(C - N * qOf(Math.sin(P0)))) / N;
+/** A point of BC Albers (metres) as [lon, lat]. */
+export function fromAlbers(x, y) {
+  const dx = x - 1_000_000, dy = RHO0 - y, q = (C - ((Math.hypot(dx, dy) * N) / SEMI) ** 2) / N;
+  let lat = Math.asin(q / 2);
+  for (let k = 0; k < 6; k++) { const s = Math.sin(lat), w = 1 - E2 * s * s; lat += ((w * w) / (2 * Math.cos(lat))) * (q / (1 - E2) - s / w + Math.log((1 - ECC * s) / (1 + ECC * s)) / (2 * ECC)); }
+  return [-126 + Math.atan2(dx, dy) / N / RAD, lat / RAD];
+}
