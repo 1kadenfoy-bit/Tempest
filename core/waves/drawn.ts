@@ -27,6 +27,8 @@ export interface DrawnSea {
   starts: Float32Array;
   /** Times life size, along and up. */
   stretch: number; larger: number;
+  /** How many of them belong to the highest train; the rest to the second. */
+  first: number;
   /** How rough it looks: near 0 a calm lake, 1 from waves of about half a metre. */
   rough: number;
 }
@@ -39,7 +41,7 @@ export function drawnSea(trains: readonly DrawnTrain[], least: number): DrawnSea
   const waves = new Float32Array(PARTS * 4), starts = new Float32Array(PARTS);
   for (let i = 0; i < PARTS; i++) waves[i * 4] = 1e-3;
   const tr = trains.filter((q) => q.h > 0 && q.t > 0).sort((a, b) => b.h - a.h).slice(0, 2);
-  if (!tr.length) return { waves, starts, stretch: 1, larger: LARGER, rough: 0 };
+  if (!tr.length) return { waves, starts, stretch: 1, larger: LARGER, first: PARTS, rough: 0 };
   const height = Math.hypot(...tr.map((q) => q.h)), long = wavelength(tr[0]!.t), stretch = Math.min(MOST_STRETCH, Math.max(1, least / long));
   const rough = Math.min(1, height / ROUGH) ** 0.7, larger = Math.min(LARGER * stretch, (STEEPEST * rough * long * stretch) / height), each = PARTS / tr.length;
   tr.forEach((q, j) => {
@@ -51,7 +53,7 @@ export function drawnSea(trains: readonly DrawnTrain[], least: number): DrawnSea
       starts[o] = (o * 2.39996 * 7) % (2 * Math.PI);
     }
   });
-  return { waves, starts, stretch, larger, rough };
+  return { waves, starts, stretch, larger, first: each, rough };
 }
 
 /** `data` blurred by about `radius` squares: three passes of a running mean each way. */

@@ -4,7 +4,8 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { latOf, lonOf, mercX, mercY, metresPerPoint } from '../../core/geo/mercator';
 import { waveRgb } from '../../core/waves/colours';
-import { blurred, drawnSea, type DrawnTrain } from '../../core/waves/drawn';
+import { blurred, drawnSea, type DrawnSea, type DrawnTrain } from '../../core/waves/drawn';
+import { shoreField, type ShoreWave } from '../../core/waves/shore';
 import { joined, nearestWet, wet, type WaterGrid } from '../../core/waves/growth';
 import { metresPerUnitAt } from '../../render/globe';
 import { REACH, SeaLayer } from '../../render/effects/sea-layer';
@@ -16,6 +17,8 @@ import { openWaters, waterShape } from '../tide/water-shape';
 export const CLOSE_FROM = 12.8, CLOSE_TO = 13.3;
 /** Squares along a side of the shore's picture, and how much further than the sheet it reaches. */
 const SIZE = 1024, WIDER = 1.35;
+/** Squares of that picture to one of the picture of what the shore does to the waves. */
+const COARSER = 4;
 /** Points of the screen between crests, at least: shorter waves are drawn longer. By whole zooms, so they hold still under a pinch. */
 const LEAST_POINTS = 22;
 /** How far the wash and the surf reach from the shore (m); less close in. */
@@ -30,10 +33,23 @@ export interface SeaHere { h: number; trains: readonly DrawnTrain[]; wind: numbe
 export function setupClose(map: MapLibreMap, still: boolean) {
   const layer = new SeaLayer(still);
   interface Made { x: number; y: number; zoom: number; half: number }
+  /** The water the waves meet the shore on, and the waves the shore's work was last done for. */
+  let water: { wet: Uint8Array; size: number; cell: number } | null = null, sea: DrawnSea | null = null, bentFor = '';
   let made: Made | null = null, making: Made | null = null, seq = 0;
   /** Whether the 3D sea is called for now. */
   let wanted = false;
   const share = () => Math.min(1, Math.max(0, (map.getZoom() - CLOSE_FROM) / (CLOSE_TO - CLOSE_FROM)));
+
+  /** What the shore does to the waves, worked out again only for another shore, or waves that go another way (5 degrees) or are longer or shorter by a tenth. */
+  function bend(): void {
+    if (!water || !sea) return;
+    const { waves, first } = sea, list: ShoreWave[] = [];
+    for (let i = 0; i < waves.length / 4; i += first) { const e = waves[i * 4]!, s = waves[i * 4 + 1]!, turns = Math.hypot(e, s); if (waves[i * 4 + 2]) list.push({ e: e / turns, s: s / turns, long: (2 * Math.PI) / turns }); }
+    const key = list.map((w) => `${Math.round((Math.atan2(w.s, w.e) * 36) / Math.PI)} ${Math.round(Math.log(w.long) * 10)}`).join();
+    if (key === bentFor) return;
+    bentFor = key;
+    layer.setBend(shoreField(water.wet, water.size, water.cell, list));
+  }
 
   /** The shore round the middle, unless the one held still reaches. */
   async function shore(): Promise<void> {
@@ -66,6 +82,11 @@ export function setupClose(map: MapLibreMap, still: boolean) {
       if (z !== null) levels.push(z);
     }
     levels.sort((a, b) => a - b);
+    const across = n / COARSER, open = new Uint8Array(across * across);
+    for (let j = 0; j < across; j++) for (let i = 0; i < across; i++) { let sum = 0; for (let k = 0; k < COARSER * COARSER; k++) sum += whole[(j * COARSER + Math.floor(k / COARSER)) * n + i * COARSER + (k % COARSER)]!; open[j * across + i] = sum >= COARSER * COARSER * 128 ? 1 : 0; }
+    water = { wet: open, size: across, cell: (2 * half * metre) / across };
+    bentFor = '';
+    bend();
     layer.setShore({ x, y, half, size: n, data, level: levels[levels.length >> 1] ?? (at && map.getTerrain() ? map.queryTerrainElevation([lonOf(x + (at[0] / n - 0.5) * 2 * half), latOf(y + (at[1] / tall - 0.5) * 2 * half)]) ?? 0 : 0) });
   }
 
@@ -80,15 +101,17 @@ export function setupClose(map: MapLibreMap, still: boolean) {
     layer,
     /** How much of the 3D sea shows at this zoom, 0 to 1. */
     share,
-    /** The map moved, or the forecast's hour did. `sea` null: no waves here. */
-    update(sea: SeaHere | null): void {
-      const k = sea ? share() : 0;
+    /** The map moved, or the forecast's hour did. `here` null: no waves here. */
+    update(here: SeaHere | null): void {
+      const k = here ? share() : 0;
       layer.setShow(k);
       wanted = k > 0;
-      if (!sea || !k) return;
+      if (!here || !k) return;
       const sun = mapSun.light(), up = sun && sun.altitude > 0 ? sun : { azimuth: 312, altitude: 53 }, a = (up.azimuth * Math.PI) / 180, h = (Math.max(18, up.altitude) * Math.PI) / 180;
-      layer.setSea(drawnSea(sea.trains, LEAST_POINTS * metresPerPoint(Math.round(map.getZoom()), map.getCenter().lat)), {
-        colour: waveRgb(sea.h).map((v) => v / 255) as [number, number, number], wind: sea.wind,
+      sea = drawnSea(here.trains, LEAST_POINTS * metresPerPoint(Math.round(map.getZoom()), map.getCenter().lat));
+      bend();
+      layer.setSea(sea, {
+        colour: waveRgb(here.h).map((v) => v / 255) as [number, number, number], wind: here.wind,
         light: [Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h)], night: sun ? rgb(sun.wash.colour) : [0, 0, 0], nightShare: sun?.wash.strength ?? 0,
       });
       again();
