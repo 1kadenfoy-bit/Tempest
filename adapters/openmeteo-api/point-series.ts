@@ -32,6 +32,7 @@ export const source = {
 /** The map files' model names, as the point API calls them. */
 export const API_MODEL: Record<string, string> = {
   cmc_gem_hrdps: 'gem_hrdps_continental',
+  cmc_gem_hrdps_west: 'gem_hrdps_west',
   cmc_gem_rdps_10km: 'gem_regional',
   cmc_gem_gdps_15km: 'gem_global',
   cmc_gem_gdps_15km_upper_level: 'gem_global',
@@ -47,11 +48,11 @@ export const API_MODEL: Record<string, string> = {
 };
 /** Days ahead to ask for: each model's own reach (asking for more than 2 weeks counts extra against the limit). */
 const FORECAST_DAYS: Record<string, number> = {
-  cmc_gem_hrdps: 3, cmc_gem_rdps_10km: 5, cmc_gem_gdps_15km: 11, cmc_gem_gdps_15km_upper_level: 11, ecmwf_ifs: 14,
+  cmc_gem_hrdps: 3, cmc_gem_hrdps_west: 3, cmc_gem_rdps_10km: 5, cmc_gem_gdps_15km: 11, cmc_gem_gdps_15km_upper_level: 11, ecmwf_ifs: 14,
   ncep_hrrr_conus: 3, ncep_rrfs_conus: 5, ncep_gfs013: 16, ncep_gfs025: 16, dwd_icon_d2: 3, dwd_icon_eu: 6, dwd_icon: 8,
 };
 const GRID_KM: Record<string, number> = {
-  cmc_gem_hrdps: 2.5, cmc_gem_rdps_10km: 10, cmc_gem_gdps_15km: 15, cmc_gem_gdps_15km_upper_level: 15, ecmwf_ifs: 9,
+  cmc_gem_hrdps: 2.5, cmc_gem_hrdps_west: 1, cmc_gem_rdps_10km: 10, cmc_gem_gdps_15km: 15, cmc_gem_gdps_15km_upper_level: 15, ecmwf_ifs: 9,
   ncep_hrrr_conus: 3, ncep_rrfs_conus: 3, ncep_gfs013: 13, ncep_gfs025: 25, dwd_icon_d2: 2, dwd_icon_eu: 7, dwd_icon: 13,
 };
 

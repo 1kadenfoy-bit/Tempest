@@ -23,6 +23,8 @@ export interface PinData {
   radar?: RadarAtPin | undefined;
   /** Sunshine (W/m², the hour before each step) and cloud (0 to 1) at the pin, for the feels-like's Sky part; only while a model that uses it is picked. */
   sky?: { times: Date[]; shortwave: number[]; cloud: number[] } | undefined;
+  /** The names of the pin's models that publish no temperatures by height; empty or missing when all do. */
+  noHeights?: string[] | undefined;
 }
 
 /** What one observed frame (radar) shows at the pin, as its source gives it. */
@@ -429,7 +431,9 @@ export type Card =
       /** A small bar chart per height (precipitation at alpine, mid and base), one bar per time step, with the total from now. */
       kind: 'height-bars'; title: string; meta?: string | undefined;
       times: Date[]; binHours: number; cursor: Date;
+      /** A bar whose value is NaN is not known: it stays blank, unlike a dry one (0). */
       rows: { label: string; sub: string; pin: boolean; total: string; bars: { value: number; text: string; color: string }[] }[];
+      note?: string | undefined;
     }
   | {
       /**
