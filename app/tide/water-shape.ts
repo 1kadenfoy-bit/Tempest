@@ -49,6 +49,8 @@ const grown = ([w, s, e, n]: BBox, by: number): BBox => [w - (e - w) * by, Math.
 
 /** Margin of the finest picture round the screen, and of the wide one beneath it, as shares of the screen. */
 const MARGIN = 0.12, AROUND = 4.5;
+/** Screens of room kept round the view inside the wide picture: another is asked for while the map still has some left, not once it is out. */
+const AHEAD = 1;
 /** The wide picture is made again once the screen is this much smaller than it. */
 const TOO_WIDE = 30;
 /** The world's picture, px along its longer side (about 4 MB). At half this, straits like Juan de Fuca came out half covered and lost their colour while it stood in. */
@@ -80,8 +82,8 @@ export function waterShapes(show: (shapes: (ShapeField | null)[]) => void, sort:
   return {
     /** What is held, shown again at once. */
     now,
-    /** The map moves: only a view that leaves the wide picture asks for another. */
-    moving(view: BBox, zoom: number) { if (!aroundBox || !holds(aroundBox, view)) void wide(view, zoom); },
+    /** The map moves: only a view that comes near the edge of the wide picture asks for another. */
+    moving(view: BBox, zoom: number) { if (!aroundBox || !holds(aroundBox, grown(view, AHEAD))) void wide(view, zoom); },
     /** The map rests here. */
     async settled(view: BBox, zoom: number): Promise<void> {
       const mine = ++seq;
@@ -92,7 +94,7 @@ export function waterShapes(show: (shapes: (ShapeField | null)[]) => void, sort:
         now();
       } catch (err) { failed(err); }
       await whole();
-      if (mine === seq && (!aroundBox || !holds(aroundBox, grown(view, 1)) || widthOf(aroundBox) > TOO_WIDE * widthOf(view))) await wide(view, zoom);
+      if (mine === seq && (!aroundBox || !holds(aroundBox, grown(view, AHEAD)) || widthOf(aroundBox) > TOO_WIDE * widthOf(view))) await wide(view, zoom);
     },
   };
 }
