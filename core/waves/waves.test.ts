@@ -83,6 +83,17 @@ describe('the picture of a view', () => {
     expect(p.h[55]).toBeGreaterThan(0.1); expect(p.h[55]).toBeLessThan(3);
     expect(p.e[55]).toBeGreaterThan(0.8);
   });
+  // Kaden, Dec 27 2026: "waves and tides shore lines don’t match to the land very well".
+  it('carries the waves over the shore, for the map’s own shoreline to cut', () => {
+    const half = Uint8Array.from({ length: 4096 }, (_, k) => (k % 64 < 32 ? 255 : 0)), y = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2, box = [-130, 48, -129, 49] as const;
+    const work = measure({ merc: [50 / 360, y(49), 51 / 360, y(48)], water: { width: 64, height: 64, km: 1.2, data: half }, fresh: half }, box, 10, 10, () => true);
+    let step = work.next();
+    while (!step.done) step = work.next();
+    const p = compose(box, 10, 10, [], { openings: step.value, winds: () => Array.from({ length: 10 }, () => ({ u: 30, v: 0 })) });
+    expect(p.h[54]).toBeGreaterThan(0.1);
+    expect(p.cover[55]).toBe(1); expect(p.h[55]).toBeGreaterThan(0.1);
+    expect(p.cover[59], 'only a little way').toBe(0);
+  });
   // Kaden, Dec 27 2026: "panning and zooming causes them to loose that color and go the base blue again".
   it('keeps the last picture’s waves on lakes while the next box’s are worked out', () => {
     const sea = carryIn(grid((i) => (i < 2 ? 6 : NaN)), 0), lake = { ...grid(() => 0.4), cover: new Float32Array(100).fill(1) };

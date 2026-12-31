@@ -168,6 +168,16 @@ export async function waterShape([w, s, e, n]: BBox, zoom: number, side = 2048, 
   return { merc, width, height, data };
 }
 
+/** Whether a place (Web Mercator) is water, by the finest shape that reaches it; null where none does. */
+export function wetIn(shapes: readonly (ShapeField | null)[], x: number, y: number): boolean | null {
+  for (const s of shapes) {
+    if (!s) continue;
+    const u = (x - s.merc[0] - Math.floor(x - s.merc[0])) / (s.merc[2] - s.merc[0]), v = (y - s.merc[1]) / (s.merc[3] - s.merc[1]);
+    if (u >= 0 && v >= 0 && u < 1 && v < 1) return s.data[Math.floor(v * s.height) * s.width + Math.floor(u * s.width)]! >= 128;
+  }
+  return null;
+}
+
 const widthOf = (b: BBox) => b[2] - b[0];
 const holds = (a: BBox, b: BBox) => a[0] <= b[0] && a[1] <= Math.max(-LAT, b[1]) && a[2] >= b[2] && a[3] >= Math.min(LAT, b[3]);
 const LAT = 85;
