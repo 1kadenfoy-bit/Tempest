@@ -22,7 +22,7 @@ export function difficultyOf(h) {
 }
 const RATING = { easy: 'easy', moderate: 'moderate', difficult: 'hard' };
 
-export const flagsOf = (h) => (h.sac >= 4 ? FLAGS.scramble : 0) | (h.sac === 3 ? FLAGS.steep : 0) | (h.faint ? FLAGS.faint : 0) | (h.rough ? FLAGS.rough : 0) | (h.noDogs ? FLAGS.noDogs : 0) | (h.paved > 0.5 ? FLAGS.paved : 0) | (h.camp ? FLAGS.camp : 0);
+export const flagsOf = (h) => (h.sac >= 4 ? FLAGS.scramble : 0) | (h.sac === 3 ? FLAGS.steep : 0) | (h.faint ? FLAGS.faint : 0) | (h.rough ? FLAGS.rough : 0) | (h.noDogs ? FLAGS.noDogs : 0) | (h.paved > 0.5 ? FLAGS.paved : 0) | (h.camp ? FLAGS.camp : 0) | (h.permit ? FLAGS.permit : 0);
 
 /** Marks the hikes that pass a campsite or hut on the way, within 150 m; those that end at one say so already. */
 export function passCamps(hikes, places) {

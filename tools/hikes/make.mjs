@@ -2,7 +2,7 @@
 // car (or boat), goes to a named place, round a loop, or along a named trail to
 // its end, and follows mapped trails all the way (docs/sections/maps.md, "The hikes").
 import { buildGraph, endOf, gap, lengthOf, other, search, wayFrom } from './graph.mjs';
-import { nameOf, pathOf, placeOf, roadOf, sacOf, ROAD, TRACK, TRAIL } from './source.mjs';
+import { asksPermit, nameOf, pathOf, placeOf, roadOf, sacOf, ROAD, TRACK, TRAIL } from './source.mjs';
 
 /** Walking less than this one way is a stop beside the road, not a hike. */
 export const MIN_WAY_M = 500;
@@ -261,7 +261,7 @@ export function makeHikes(S, official = [], log = () => {}) {
   };
   const add = (h) => {
     const es = h.edges;
-    let trail = 0, m = 0, sac = 0, faint = 0, road = 0, noDogs = false, paved = 0;
+    let trail = 0, m = 0, sac = 0, faint = 0, road = 0, noDogs = false, permit = false, paved = 0;
     for (const e of es) {
       const w = walk[g.way[e]]; m += g.len[e];
       if (w.kind === TRAIL || w.gated || w.kind === TRACK && WALKED.test(w.name || w.road || '') && !DRIVEN.test(w.name || w.road)) trail += g.len[e];
@@ -269,6 +269,7 @@ export function makeHikes(S, official = [], log = () => {}) {
       if (w.sac > sac && g.len[e] > 40) sac = w.sac;
       if (w.faint) faint += g.len[e];
       if (w.dog === 'no') noDogs = true;
+      if (asksPermit(w.tags) && g.len[e] > 40) permit = true;
       if (/paved|asphalt|concrete/.test(w.surface ?? '') && w.surface !== 'unpaved') paved += g.len[e];
     }
     if (road / m > 0.4) return;
@@ -278,7 +279,7 @@ export function makeHikes(S, official = [], log = () => {}) {
     const via = viaOf(es);
     if (!via.length && h.source === 'place' && (trail / m < 0.6 || h.start.kind === 'road' && (trail / m < 0.9 || !['waterfall', 'viewpoint', 'peak'].includes(h.kind)))) return;
     if (NOT_ON_FOOT.test(h.name) && !h.official) return;
-    hikes.push({ ...h, m, trailShare: trail / m, roadShare: road / m, sac, faint: faint / m > 0.2, rough: !!h.start.rough, noDogs, paved: paved / m, via });
+    hikes.push({ ...h, m, trailShare: trail / m, roadShare: road / m, sac, faint: faint / m > 0.2, rough: !!h.start.rough, noDogs, permit, paved: paved / m, via });
     return true;
   };
 

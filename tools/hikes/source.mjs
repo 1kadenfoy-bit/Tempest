@@ -44,6 +44,9 @@ export function pathOf(t) {
   return { kind: TRAIL, cost, bike };
 }
 
+/** Whether a walker needs a permit on it, as the map says. */
+export const asksPermit = (t) => t.foot === 'permit' || t.access === 'permit' && !YES.has(t.foot);
+
 /** How hard a path is to walk, from its tags: 0 unknown, 1 path, 2 mountain path, 3 steep and exposed, 4 scrambling, 5 alpine. */
 export const sacOf = (t) => (t.highway === 'via_ferrata' ? 5 : ['', 'hiking', 'mountain_hiking', 'demanding_mountain_hiking', 'alpine_hiking', 'demanding_alpine_hiking', 'difficult_alpine_hiking'].indexOf(t.sac_scale ?? '') > 4 ? 5 : Math.max(0, ['', 'hiking', 'mountain_hiking', 'demanding_mountain_hiking', 'alpine_hiking'].indexOf(t.sac_scale ?? '')));
 

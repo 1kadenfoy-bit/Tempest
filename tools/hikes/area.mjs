@@ -34,7 +34,7 @@ for (const h of hikes) {
   if (line.some(edge)) { cutOff++; continue; }
   rows.push({
     t: 'hike', name: h.name, from: h.from || undefined, also: h.also.length ? h.also : undefined, names: h.names, kind: h.kind, shape: h.shape, m: Math.round(h.m),
-    start: { kind: h.start.kind, name: h.start.name || undefined, road: h.start.road }, la: h.la, lo: h.lo, via: h.via, sac: h.sac, faint: h.faint, rough: h.rough, noDogs: h.noDogs, paved: h.paved,
+    start: { kind: h.start.kind, name: h.start.name || undefined, road: h.start.road }, la: h.la, lo: h.lo, via: h.via, sac: h.sac, faint: h.faint, rough: h.rough, noDogs: h.noDogs, permit: h.permit || undefined, paved: h.paved,
     official: h.official && { source: h.official.source, name: h.official.name, rating: h.official.rating }, marked: h.marked || undefined, source: h.source, relation: h.relation && { name: h.relation.name, network: h.relation.network, website: h.relation.website },
     line: simplifyLine(line, LINE_M),
   });

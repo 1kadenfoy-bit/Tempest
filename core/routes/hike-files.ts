@@ -10,8 +10,9 @@ export type HikeShape = 'loop' | 'out-and-back' | 'one-way';
 export type Level = 'easy' | 'moderate' | 'hard' | 'very hard';
 
 /** What a hiker should know before setting out, as bits of one number. */
-export const FLAGS = { scramble: 1, steep: 2, faint: 4, rough: 8, noDogs: 16, paved: 32, camp: 64 } as const;
+export const FLAGS = { scramble: 1, steep: 2, faint: 4, rough: 8, noDogs: 16, paved: 32, camp: 64, permit: 128 } as const;
 const FLAG_WORDS: [number, string][] = [
+  [FLAGS.permit, 'Part of it needs a permit'],
   [FLAGS.scramble, 'Hands needed: part of it is a scramble'], [FLAGS.steep, 'Steep or exposed in places'], [FLAGS.faint, 'The trail is faint in places'],
   [FLAGS.rough, 'The start is on a rough road'], [FLAGS.noDogs, 'No dogs'], [FLAGS.paved, 'Mostly paved'],
   [FLAGS.camp, 'Passes a campsite or hut'],
