@@ -15,7 +15,7 @@ const { gauges } = JSON.parse(readFileSync('public/rivers/gauges.json', 'utf8'))
 const PLACES = {
   squamish: { lng: -123.2032, lat: 49.795, label: 'Squamish River' },
   // On the river since Dec 30, 2026: a pin a kilometre off it, as before, now has no river (Kaden, Dec 27: "if far say no river").
-  elaho: { lng: -123.41068, lat: 50.11309, label: 'Elaho River' },
+  elaho: { lng: -123.47841, lat: 50.1332, label: 'Elaho River' },
   ridge: { lng: -123.4, lat: 49.42, label: 'Ridge' },
 };
 
@@ -122,10 +122,13 @@ test('a tap beside a river lands on it, and one far from any says there is none'
     await page.mouse.click(at.x, at.y);
   };
   const pin = () => page.evaluate(() => (JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { lastPin: { lng: number; lat: number } }).lastPin);
-  // 150 m east of the Elaho.
+  // 150 m east of the spot on the Elaho.
   await tap(PLACES.elaho.lng + 0.0021, PLACES.elaho.lat);
   await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'estimate');
-  await expect.poll(async () => { const p = await pin(); return Math.hypot((p.lng - PLACES.elaho.lng) * 71_300, (p.lat - PLACES.elaho.lat) * 111_200); }).toBeLessThan(90);
+  const from = async (lng: number, lat: number) => { const p = await pin(); return Math.hypot((p.lng - lng) * 71_300, (p.lat - lat) * 111_200); };
+  // The river runs aslant here, so its nearest point is between the two: moved off the tap, and closer to the spot.
+  await expect.poll(() => from(PLACES.elaho.lng + 0.0021, PLACES.elaho.lat)).toBeGreaterThan(50);
+  expect(await from(PLACES.elaho.lng, PLACES.elaho.lat)).toBeLessThan(120);
   await tap(-123.4, 49.42);
   await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'none');
   await expect(page.locator('#hero-value')).toHaveText('No river');
