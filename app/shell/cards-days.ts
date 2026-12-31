@@ -94,17 +94,18 @@ export const renderDayTiles = kept<TilesCard>((c) => {
     b.append(head, line, strip);
     grid.append(b);
   }
-  // The small ones stand two to a column; the first column fills the place beside the last tile with bars.
-  for (let k = 0; k < c.small.length; k += 2) {
-    const box = el('div', 'day-small');
-    for (const s of c.small.slice(k, k + 2)) {
-      const b = tile(s.layer, 'day-tile-small'), words = el('span');
-      words.append(el('span', 'day-small-title', s.title), el('span', 'day-small-value', s.value));
-      b.append(disc(s.layer), words);
-      box.append(b);
-    }
-    grid.append(box);
-  }
+  // The first two small ones share the place beside the last tile with bars; the others stand side by side under them.
+  const small = c.small.map((s) => {
+    const b = tile(s.layer, 'day-tile-small'), words = el('span');
+    words.append(el('span', 'day-small-title', s.title), el('span', 'day-small-value', s.value));
+    b.append(disc(s.layer), words);
+    return b;
+  });
+  const pair = el('div', 'day-small');
+  pair.append(...small.slice(0, 2));
+  // One left over takes the whole row.
+  if (small.length % 2) small.at(-1)!.dataset.wide = 'true';
+  grid.append(pair, ...small.slice(2));
   const d = c.danger, b = tile(d.layer, 'day-tile-danger');
   b.append(disc(d.layer));
   if (d.bands.length) {

@@ -89,6 +89,11 @@ describe('the strip of days', () => {
     expect(days[1]).toMatchObject({ fall: null, dry: '0' });
     expect(days[3]).toMatchObject({ hi: '–', lo: '', sky: null, fall: null, dry: '' });
   });
+  it('draws nothing falling that fell before now', () => {
+    // Snow until 2 PM, none after.
+    const falls = (from: Date): Falls => { const wet = from < new Date('2026-12-10T22:00:00Z'); return { rainMm: 0, snowCm: wet ? 2 : 0, snowMm: wet ? 2 : 0, mixedMm: 0 }; };
+    expect(daysCard(input({ falls })).days[0]).toMatchObject({ sky: null, fall: null });
+  });
   it('has the day of the time looked at chosen', () => {
     expect(daysCard(input({ cursor: new Date('2026-12-11T20:00:00Z') })).days.map((d) => d.current).indexOf(true)).toBe(1);
   });

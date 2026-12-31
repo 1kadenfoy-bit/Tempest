@@ -131,7 +131,7 @@ function hardest(x: DaysInput, d: Day): string | null {
 function daySky(x: DaysInput, d: Day): Sky | null {
   const all = stepsIn(x, d.from, d.end), lit = all.filter((i) => isUp(x, x.series.times[i]!)), idx = lit.length ? lit : all;
   if (!idx.length) return null;
-  const first = x.series.times[idx[0]!]!, fall = x.falls(new Date(Math.max(d.start.getTime(), first.getTime() - H)), x.series.times[idx.at(-1)!]!);
+  const first = x.series.times[idx[0]!]!, fall = x.falls(new Date(Math.max(d.from.getTime(), first.getTime() - H)), x.series.times[idx.at(-1)!]!);
   const m = mainFall(fall), water = fall.rainMm + fall.snowMm;
   const cover = idx.flatMap((i) => skyAt(x, i)?.cover ?? []);
   return skyForm(cover.length ? mean(cover) : null, lit.length > 0, m ? (fall.mixedMm > water / 2 ? 'mixed' : m.kind) : null);

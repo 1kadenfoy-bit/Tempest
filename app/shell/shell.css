@@ -1070,8 +1070,7 @@ body[data-saving='true'] .sheet, body[data-saving='true'] .thumbs { visibility: 
 .day-strip span { min-height: 3px; border-radius: 3px; background: var(--stroke-strong); }
 .day-strip span[data-past='true'] { opacity: 0.35; }
 .day-small { display: grid; grid-auto-rows: minmax(44px, 1fr); gap: 8px; min-width: 0; }
-/* One left over takes the whole row. */
-.day-small:has(> :only-child) { grid-column: 1 / -1; }
+.day-tile-small[data-wide='true'] { grid-column: 1 / -1; }
 .day-tile-small { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-block: 0; white-space: nowrap; }
 .day-tile-small > :last-child { min-width: 0; display: flex; flex-direction: column; }
 .day-small-title { font: 600 12px/15px var(--font-body); color: var(--ink-2); }
