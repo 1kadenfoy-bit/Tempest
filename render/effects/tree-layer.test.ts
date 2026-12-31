@@ -1,9 +1,14 @@
 // Area: effects
 import { describe, expect, it } from 'vitest';
-import { eyeOf, serves } from './tree-layer';
+import { eyeOf, riseStep, serves } from './tree-layer';
 import { FORMS, treeModel, VERTEX_FLOATS } from './plant-models';
 
 describe('tree layer', () => {
+  it('takes several frames to bring new trees up, however slow they are', () => {
+    expect(riseStep(5000)).toBeLessThan(0.4);
+    expect(riseStep(90)).toBeCloseTo(0.1);
+  });
+
   it('finds where the camera stands from its matrix', () => {
     // A camera at (2, 3, 5) looking straight down: x and y are offsets, and the depth below it is w.
     const columns = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, -2, -3, 0, 5];
