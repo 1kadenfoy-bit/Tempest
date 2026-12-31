@@ -53,7 +53,7 @@ export async function drawTiles(file, drawn, spots, beside, about) {
     }
     if (z === MAX_ZOOM) for (const s of spots) {
       const px = across(s.lon, z), py = down(s.lat, z), x = Math.floor(px), y = Math.floor(py);
-      at(x, y).rapids.push({ props: s.name ? { name: s.name } : {}, parts: [[{ x: Math.round((px - x) * EXTENT), y: Math.round((py - y) * EXTENT) }]] });
+      at(x, y).rapids.push({ props: { ...(s.name ? { name: s.name } : {}), ...(s.cls ? { cls: s.cls } : {}) }, parts: [[{ x: Math.round((px - x) * EXTENT), y: Math.round((py - y) * EXTENT) }]] });
     }
     let bytes = 0;
     for (const t of held.values()) {
@@ -69,7 +69,7 @@ export async function drawTiles(file, drawn, spots, beside, about) {
     metadata: {
       ...about,
       built: new Date().toISOString().slice(0, 10),
-      vector_layers: [{ id: 'rivers', fields: { a: 'Number' }, minzoom: MIN_ZOOM, maxzoom: MAX_ZOOM }, { id: 'rapids', fields: { name: 'String' }, minzoom: MAX_ZOOM, maxzoom: MAX_ZOOM }],
+      vector_layers: [{ id: 'rivers', fields: { a: 'Number' }, minzoom: MIN_ZOOM, maxzoom: MAX_ZOOM }, { id: 'rapids', fields: { name: 'String', cls: 'String' }, minzoom: MAX_ZOOM, maxzoom: MAX_ZOOM }],
     },
   });
   writeFileSync(file, archive);

@@ -60,7 +60,8 @@ Merge one row at a time.
 | **Rivers: gauges** | Water Survey of Canada | `adapters/eccc-hydrometric/`, `adapters/usgs-rivers/`, `tools/rivers/`, `app/rivers/` | Done: 8,304 gauges of the US Geological Survey (`tools/rivers/usa.mjs`), their past three days copied by the station helper (`relay-us.mjs`) |
 | **Rivers: lines** | BC's atlas; OpenStreetMap elsewhere | `tools/rivers/lines.mjs`, `canada.mjs` | Done: OpenStreetMap's, with `canada.mjs --us` |
 | **Rivers: forecast** | BC only | `adapters/bc-river-forecast/`, `adapters/nws-rivers/` | Done where the National Weather Service issues one: up to 4,355 gauges, many of them only in high water |
-| **Rivers: rapids, flow between gauges** | BC only | `layers/rivers/`, `tools/rivers/` | Not started: they rest on BC's own river survey |
+| **Rivers: flow between gauges** | BC's survey; GEOGLOWS's river system elsewhere | `core/rivers/flow.ts`, `tools/rivers/reach-net.mjs`, `hide.mjs` | Done (Dec 31, 2026), with `canada.mjs`. For another country, run `hide.mjs` on its own gauges' past: it says whether the likely range is wide enough there (`wideAt`) |
+| **Rivers: rapids** | BC only | `tools/rivers/rapids-us.mjs`, `rapidsOf` in `lib.mjs` | Done (Dec 31, 2026): where they are, some names, few classes. The rest of Canada has none yet |
 | **Tides** | 5,690 stations of the world | `adapters/tide-stations/`, gauges in `app/stations/networks.ts` | Done, with NOAA's measured gauges |
 | **Currents** | ECCC's coastal models | `app/tide/currents.ts` | The world's 8 km model; ECCC's near the border |
 | **Waves** | ECCC 2.5 km; world 8 km; lakes worked out | `adapters/eccc-geomet/waves.ts`, `app/waves/` | Works: ECCC's on the Great Lakes and near the border, the world's elsewhere |
@@ -71,12 +72,12 @@ Merge one row at a time.
 | **Snow on the ground, treeline** | models and stations | `core/snow/snow-line.ts`, `core/elevation/bands.ts` | Done: the treeline climbs toward the south (`usTreeline`), for the landscapes, the weather cards, snow and cornices. |
 | **3D buildings, base map, terrain, satellite picture** | world | nothing to do | Done |
 | **Fine terrain** (lidar) | where it was flown | `app/map/coverage.ts` reads it by itself | Done: most of the US |
-| **Hikes in Find** | 21,042 | Canada: `.github/workflows/trail-source.yml`, `hikes.yml`; another country as the US: `hikes-us.yml`, `tools/hikes/states.mjs`, a folder of its own read by `app/routes/hike-loader.ts` | Built from the map, a group of states to a machine. No park's own list is read yet, and the app does not say which hikes need a permit |
+| **Hikes in Find** | 21,042 | Canada: `.github/workflows/trail-source.yml`, `hikes.yml`; another country as the US: `hikes-us.yml`, `tools/hikes/states.mjs`, a folder of its own read by `app/routes/hike-loader.ts` | Built from the map, a group of states to a machine. No park's own list is read yet, only the best known permit hikes are named with their rules (`core/routes/permits.ts`, by hand), and the rest where the map itself says a permit is needed |
 | **Place search** | world, and BC's own names | `app/search/search.ts` | Done with the world's list |
 | **Ski resorts** | world | nothing to do | Done |
 | **Cameras** | roads, resorts, parks | `tools/cameras/`, `adapters/camera-relay/` | Done for 10 states, the national parks and California's fire cameras |
 | **Glaciers** | world, finer in BC | `app/map/osm-glaciers.ts` | Done with the world's |
-| **Offline** | saved areas; the base map's own files are BC's | `tools/regions.json`, `app/offline/` | The weather can be saved; the base map cannot (the site has a 1 GB limit) |
+| **Offline** | saved areas; the base map's own files are BC's | `tools/regions.json`, `app/offline/` | The weather can be saved; the base map cannot, by choice (Kaden, Dec 31, 2026: "Leave it out"): the site has a 1 GB limit, and the western states alone take 1 GB or more |
 | **Words and links** | Canada's bodies named in cards, notes, "How it's calculated" | each layer's `index.ts` and `method.ts` | With each row |
 | **Units** | metric | `core/units/` | Same as in Canada: Kaden's settings, not the country's |
 | **Tests** | each area's | `e2e/`, a pin there on recorded weather | With each row |

@@ -67,16 +67,23 @@ export const reachesOf = (cache, box = BOX) => cached(cache, 'reaches.json', asy
 const YEARS = [50, 54, 58, 62, 66, 70, 74, 78, 82];
 /** BC and a little round it: [w, s, e, n]. */
 const NEAR_BC = [-140.5, 47, -113, 61];
-/** How much water the land above each of GEOGLOWS's pieces of river round BC yields, from its model of past weather: [lat, lon, land km², m³/s for each km²]. */
-export const yieldsOf = (cache) => cached(cache, 'yields.json', async () => {
+/** The usual flow (m³/s, a year's mean) of pieces of river by id, from GEOGLOWS's model of past weather. */
+async function usualFlows(cache, ids) {
   const { Blosc } = await import(join(tool(cache, 'zarr', 'numcodecs@0.3'), 'numcodecs/dist/index.js')), blosc = Blosc.fromConfig({ id: 'blosc' });
   const open = async (part) => { const b = await blosc.decode(new Uint8Array(await get(`${GEOGLOWS}/retrospective/yearly-timesteps.zarr/${part}`, 'bytes'))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
   const PART = 2_500_000, place = new Map([...new Int32Array(await open('river_id/0'))].map((id, i) => [id, i]));
-  const mine = (await reachesOf(cache)).filter(([id, , area, lat, lon]) => area > 0 && place.has(id) && lon > NEAR_BC[0] && lat > NEAR_BC[1] && lon < NEAR_BC[2] && lat < NEAR_BC[3]);
-  const sums = new Float64Array(mine.length), parts = [...new Set(mine.map(([id]) => Math.floor(place.get(id) / PART)))];
+  const at = ids.map((id) => place.get(id) ?? -1), sums = new Float64Array(ids.length), parts = [...new Set(at.filter((p) => p >= 0).map((p) => Math.floor(p / PART)))];
   await each(YEARS.flatMap((y) => parts.map((p) => [y, p])), 4, async ([y, p]) => {
     const q = new Float32Array(await open(`Q/${y}.${p}`));
-    mine.forEach(([id], i) => { const at = place.get(id); if (Math.floor(at / PART) === p) sums[i] += q[at % PART] / YEARS.length; });
+    at.forEach((a, i) => { if (a >= 0 && Math.floor(a / PART) === p) sums[i] += q[a % PART] / YEARS.length; });
   });
-  return mine.map(([, , area, lat, lon], i) => [lat, lon, area, +(sums[i] / area).toPrecision(4)]);
+  return [...sums].map((v, i) => (at[i] < 0 ? 0 : +v.toPrecision(4)));
+}
+/** The usual flow of each of `reaches` (reachesOf), in their order. */
+export const meansOf = (cache, reaches) => cached(cache, 'means.json', () => usualFlows(cache, reaches.map((r) => r[0])));
+/** How much water the land above each of GEOGLOWS's pieces of river round BC yields: [lat, lon, land km², m³/s for each km²]. */
+export const yieldsOf = (cache) => cached(cache, 'yields.json', async () => {
+  const mine = (await reachesOf(cache)).filter(([, , area, lat, lon]) => area > 0 && lon > NEAR_BC[0] && lat > NEAR_BC[1] && lon < NEAR_BC[2] && lat < NEAR_BC[3]);
+  const flows = await usualFlows(cache, mine.map((r) => r[0]));
+  return mine.map(([, , area, lat, lon], i) => [lat, lon, area, +(flows[i] / area).toPrecision(4)]).filter((r) => r[3] > 0);
 });

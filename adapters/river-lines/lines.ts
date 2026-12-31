@@ -3,7 +3,7 @@
 // usa.mjs, December 31, 2026): Canada's gauges and the United States' with
 // their record, and three tile files with the rivers as lines: BC's with its
 // rapids as points, the rest of Canada's, and the United States'.
-import { BC, CANADA_AND_US } from '../../core/sources/areas';
+import { BC, CANADA_AND_US, US } from '../../core/sources/areas';
 import type { RiverGauge } from '../../core/rivers/gauges';
 import { arr, obj } from '../read-json';
 
@@ -31,6 +31,20 @@ export const rapidsSource = {
   kind: 'river-lines',
   variables: ['rapids'],
   area: BC,
+  time: { kind: 'fixed' },
+  gridKm: null,
+  offline: true,
+} as const;
+export const usRapidsSource = {
+  id: 'us-rapids',
+  name: 'Rapids (US Geological Survey, OpenStreetMap)',
+  provides: 'Where rapids are on record in the US, with a name or class where one is told',
+  licence: 'Public domain; ODbL',
+  attribution: 'National Hydrography Dataset, US Geological Survey. © OpenStreetMap contributors',
+  link: 'https://www.usgs.gov/national-hydrography/national-hydrography-dataset',
+  kind: 'river-lines',
+  variables: ['rapids'],
+  area: US,
   time: { kind: 'fixed' },
   gridKm: null,
   offline: true,

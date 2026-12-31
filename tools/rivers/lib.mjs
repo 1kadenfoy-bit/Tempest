@@ -148,6 +148,26 @@ export function thin(at, names) {
   return out;
 }
 
+/** A rapid's class as the International Scale writes it ("3+" is "III+", "2-3" is "II–III"); undefined where it is none. */
+export function classOf(text) {
+  const one = (t) => { const m = /^(?:class )?(?:([1-6])|(VI|IV|V|I{1,3}))([+-]?)$/i.exec(t.trim()); return m ? (m[1] ? ['I', 'II', 'III', 'IV', 'V', 'VI'][m[1] - 1] : m[2].toUpperCase()) + m[3].replace('-', '−') : null; };
+  const whole = one(text);
+  if (whole) return whole;
+  const ends = text.split(/\s*(?:[-–/;]|to)\s*/).filter(Boolean).map(one);
+  return ends.length === 2 && ends.every(Boolean) ? (ends[0] === ends[1] ? ends[0] : `${ends[0]}–${ends[1]}`) : undefined;
+}
+/** The rapids of the US from rapids-us.json's rows [lon, lat, name, class]: one for each within 60 m, a name or class told twice within 2 km kept once. */
+export function rapidsOf(rows) {
+  const out = thin(rows.filter((r) => !r[2] && !r[3]), []), told = rows.filter((r) => r[2] || r[3]).map(([lon, lat, name, cls]) => ({ lon, lat, name: name || undefined, cls: classOf(cls) }));
+  const cells = new Map(), key = (s, i = 0, j = 0) => `${Math.floor(s.lat * 40) + i},${Math.floor(s.lon * 40) + j}`, put = (s) => { const k = key(s); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(s); }, near = (s, far) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => cells.get(key(s, i, j)) ?? [])).map((o) => [km(o, s), o]).filter((x) => x[0] < far).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  out.forEach(put);
+  for (const s of told) {
+    const twin = s.name && near(s, 2).find((o) => o.name?.toLowerCase() === s.name.toLowerCase()), spot = twin ?? near(s, 0.3).find((o) => (!o.name || !s.name) && (!o.cls || !s.cls));
+    if (spot) { spot.name ??= s.name; spot.cls ??= s.cls; } else { out.push(s); put(s); }
+  }
+  return out;
+}
+
 /** Fewer whole months than this say too little about a month's average. */
 const FEWEST_MONTHS = 3;
 /** Each month's average flow over all years on record, from monthly means ["1986-09", m³/s]: [average, how many years], and the first year. Null with none. */
@@ -167,6 +187,26 @@ export function joinPieces(pieces, most = 12_000) {
     const last = out.at(-1);
     if (last && !last.gauged && Math.abs(from - last.to) < 1 && to - last.from < most && Math.abs(Math.log(last.area / area)) < 0.12) { last.points.push(...points.slice(1)); last.to = to; last.lines.push(line); last.gauged = gauged; } else out.push({ from, to, area, points: [...points], lines: [line], gauged });
   }
+  return out;
+}
+
+/** A line in parts of no more than about `most` km each, which end where the next begins. */
+export function cutUp(points, most) {
+  const out = [];
+  let part = [points[0]], long = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], far = km(a, b);
+    let done = 0;
+    while (long + far - done > most && far > 0) {
+      done += most - long;
+      const at = { lat: a.lat + ((b.lat - a.lat) * done) / far, lon: a.lon + ((b.lon - a.lon) * done) / far };
+      part.push(at); out.push(part); part = [at]; long = 0;
+    }
+    long += far - done;
+    part.push(b);
+  }
+  // A crumb at the end stays with the part before it.
+  if (out.length && long < most / 4) out.at(-1).push(...part.slice(1)); else out.push(part);
   return out;
 }
 
@@ -269,7 +309,8 @@ export function isLake(shape, lines) {
  * pieces of river [id, into, area, lat, lon]. Each piece speaks for the line
  * nearest to it. A line takes the largest it is told, unless that is far more
  * than its own river's usual: a larger river's piece beside its mouth. One told
- * nothing takes its river's nearest, or the smallest it touches. Gives back the
+ * nothing takes its river's nearest, or the smallest it touches, and is marked
+ * `guess`. Gives back the
  * lines of the same river round a line, by number.
  */
 export function landOf(lines, reaches, most = 1.5) {
@@ -290,6 +331,7 @@ export function landOf(lines, reaches, most = 1.5) {
   // Lines of one name, close by, are one river.
   const same = new Map(), middle = (l) => l.points[l.points.length >> 1];
   lines.forEach((l, n) => { if (l.name && told[n].length) { const m = middle(l), c = `${l.name}|${Math.floor(m.lat / 0.3)}|${Math.floor(m.lon / 0.45)}`; if (!same.has(c)) same.set(c, []); same.get(c).push(n); } });
+  told.forEach((v, n) => { if (!v.length) lines[n].guess = true; });
   const round = lines.map((l) => { if (!l.name) return []; const m = middle(l), i = Math.floor(m.lat / 0.3), j = Math.floor(m.lon / 0.45); return [-1, 0, 1].flatMap((p) => [-1, 0, 1].flatMap((q) => same.get(`${l.name}|${i + p}|${j + q}`) ?? [])); });
   const usual = (n) => { const v = (round[n].length ? round[n] : [n]).flatMap((k) => told[k]).sort((a, b) => a - b); return v.length ? quantile(v, 0.8) : NaN; };
   lines.forEach((l, n) => { const cap = usual(n) * 3, v = told[n].filter((a) => a <= cap); if (v.length) l.area = Math.max(...v); });

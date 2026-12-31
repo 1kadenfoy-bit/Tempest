@@ -19,6 +19,8 @@ const PLACES = {
   elaho: { lng: -123.47841, lat: 50.1332, label: 'Elaho River' },
   bow: { lng: -115.5718, lat: 51.1722, label: 'Bow River' },
   skykomish: { lng: -121.6668, lat: 47.8373, label: 'Skykomish River' },
+  monroe: { lng: -121.9922, lat: 47.8386, label: 'Skykomish River' },
+  canyon: { lng: -112.13461, lat: 36.09938, label: 'Colorado River' },
   ridge: { lng: -123.4, lat: 49.42, label: 'Ridge' },
 };
 
@@ -169,4 +171,23 @@ test('in the US a gauge reads the same, with its own services named', async ({ p
   await page.evaluate(() => (window as unknown as { tempestMap: { jumpTo(o: unknown): void } }).tempestMap.jumpTo({ center: [-121.7, 47.7], zoom: 8.5 }));
   await expect(marks(page).first()).toBeAttached();
   await expect.poll(() => page.evaluate(() => (window as unknown as { tempestMap: { queryRenderedFeatures(o: unknown): unknown[] } }).tempestMap.queryRenderedFeatures({ layers: ['rivers-line'] }).length), { timeout: 30_000 }).toBeGreaterThan(10);
+});
+
+test('in the US the rapids on record are named, with who marked them', async ({ page }) => {
+  await open(page, 'canyon');
+  await page.click('#sheet-handle');
+  await expect(page.locator('#sheet')).toContainText('Horn Creek Rapids');
+  await expect(page.locator('#sheet')).toContainText('Marked by the US Geological Survey and OpenStreetMap');
+});
+
+test('in the US the flow between gauges is estimated as in BC', async ({ page }) => {
+  await open(page, 'monroe');
+  await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'estimate');
+  await expect(page.locator('#hero-value')).toHaveText(/^~\d+$/);
+  await page.click('#sheet-handle');
+  const sheet = page.locator('#sheet');
+  await expect(sheet).toContainText('Flow worked out from');
+  // One river system: the gauge below, those above, and the branch that joins on the way.
+  for (const name of ['Snohomish River', 'Sultan River', 'Snoqualmie River']) await expect(sheet).toContainText(name);
+  await expect(sheet).toContainText('Other branch');
 });
