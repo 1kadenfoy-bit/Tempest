@@ -13,7 +13,7 @@ import { ATES_COLOURS, ATES_CLASSES, ATES_ORDER, atesRatingAt, type AtesRating }
 import type { RouteInUse } from '../../core/routes/weather';
 import { stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
-import { formatDateTime, formatElevation, formatIssuedWeekday, formatWhen } from '../../core/units/format';
+import { dtf, formatDateTime, formatElevation, formatIssuedWeekday, formatWhen } from '../../core/units/format';
 import type { Card, DetailContext, Fact, Hero, LayerSlots, PinData, Readout, Setting, WindowSummary } from '../contract';
 import { stepGradient } from '../../core/color/ramp';
 import { method, sources } from './method';
@@ -201,13 +201,13 @@ function dayTime(date: string, timeZone: string, now = new Date()): Date {
   if (localDate(now, timeZone) === date) return now;
   // Midday UTC, moved by the zone's offset at that moment, is midday local (to within an hour across a clock change).
   const utcNoon = new Date(`${date}T12:00:00Z`);
-  const local = new Date(utcNoon.toLocaleString('en-US', { timeZone }));
-  const asUtc = new Date(utcNoon.toLocaleString('en-US', { timeZone: 'UTC' }));
+  const clock = (zone: string) => new Date(dtf('en-US', zone, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).format(utcNoon));
+  const local = clock(timeZone), asUtc = clock('UTC');
   return new Date(utcNoon.getTime() + (asUtc.getTime() - local.getTime()));
 }
 
 /** "Wed" for "2026-12-16" (the calendar date's own weekday). */
-const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+const weekdayOf = (date: string) => dtf('en-CA', 'UTC', { weekday: 'short' }).format(new Date(`${date}T12:00:00Z`)).replace('.', '');
 
 /** The band the pin stands in, from its ground height and the band heights (the issuer's where published, else where the trees stop on a slope facing the pin's way); null until the height is known. */
 function pinBand(pin: PinData): Band | null {

@@ -113,7 +113,7 @@ test('a place tapped while the phone is still finding itself stays', async ({ pa
 // Kaden, Dec 27 2026: "pin locations seem to not look correctly located when placed (like floating or just off of location). When
 // moving around to look at the pin it appears to move". The heights came after the tap, and the pin waited for the next pan.
 test('a pin dropped before the finer heights came stays on its spot when they do', async ({ page, context }) => {
-  type M = { loaded(): boolean; isMoving(): boolean; jumpTo(o: object): void; project(c: [number, number]): { x: number; y: number }; queryTerrainElevation(c: [number, number]): number | null };
+  type M = { once(e: 'render', f: () => void): void; loaded(): boolean; isMoving(): boolean; jumpTo(o: object): void; project(c: [number, number]): { x: number; y: number }; queryTerrainElevation(c: [number, number]): number | null };
   let letIn = () => {};
   const gate = new Promise<void>((r) => { letIn = r; });
   let held = 0;
@@ -123,15 +123,25 @@ test('a pin dropped before the finer heights came stays on its spot when they do
   await page.evaluate(() => (window as unknown as { tempestMap: M }).tempestMap.jumpTo({ center: [-123.04, 49.9], zoom: 13 }));
   await expect.poll(() => held).toBeGreaterThan(0);
   await page.mouse.click(60, 460);
-  const look = () => page.evaluate(() => {
-    const m = (window as unknown as { tempestMap: M }).tempestMap, r = document.querySelector('.pin-dot')!.getBoundingClientRect();
-    const p = (JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { lastPin: { lng: number; lat: number } }).lastPin, at = m.project([p.lng, p.lat]);
-    return { off: Math.hypot(r.x + r.width / 2 - at.x, r.y + r.height / 2 - at.y), height: m.queryTerrainElevation([p.lng, p.lat]) ?? 0, y: at.y };
-  });
+  /** Where the pin stands; `drawn`: if it is off its spot, in the next picture the map draws by itself. */
+  const look = (drawn = false) => page.evaluate((drawn) => {
+    const m = (window as unknown as { tempestMap: M }).tempestMap;
+    const measure = () => {
+      const r = document.querySelector('.pin-dot')!.getBoundingClientRect();
+      const p = (JSON.parse(localStorage.getItem('tempest.prefs.v1')!) as { lastPin: { lng: number; lat: number } }).lastPin, at = m.project([p.lng, p.lat]);
+      return { off: Math.hypot(r.x + r.width / 2 - at.x, r.y + r.height / 2 - at.y), height: m.queryTerrainElevation([p.lng, p.lat]) ?? 0, y: at.y };
+    };
+    const now = measure();
+    return !drawn || now.off < 2 ? now : new Promise<typeof now>((done) => m.once('render', () => done(measure())));
+  }, drawn);
+  // The tap's pin is down: a slow machine takes a moment over it.
+  await page.waitForFunction(() => !!(JSON.parse(localStorage.getItem('tempest.prefs.v1') ?? '{}') as { lastPin?: unknown }).lastPin, undefined, { timeout: 20_000 });
   const before = await look();
   expect(before.off).toBeLessThan(2);
   letIn();
   // The ground moves under the pin, by enough to see, and the pin goes with it though the map stands still.
   await expect.poll(async () => Math.abs((await look()).y - before.y), { timeout: 60_000 }).toBeGreaterThan(3);
-  await expect.poll(async () => (await look()).off, { timeout: 5_000 }).toBeLessThan(2);
+  // In the next picture, not within 5 s: the new heights are known before they are drawn, and GitHub's machines can take longer
+  // than that to draw one, with the pin still on the ground on screen (Kaden, Dec 31 2026: "Change it").
+  expect((await look(true)).off).toBeLessThan(2);
 });

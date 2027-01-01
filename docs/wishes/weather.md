@@ -56,7 +56,7 @@ the old wording moves to "Changed".
 ## Lines on the map (Dec 22)
 
 20. (Dec 22) **The rain/snow line and the freezing line are like contour lines:** they stay where they are when zooming in and out, and they show on **every** layer while their map panel switch is on. The forecast behind them is read at fixed places about 25 km apart whatever the zoom, so close in a line can sit slightly off the edge of the map's finer colours.
-57. (Dec 31) **Both lines follow the real ground's height with every model**, HRDPS West and ECMWF IFS included (Kaden: "snow rain line and freezing line seem wrong. They are based on model not elevation"). Zoomed out below zoom 4, rule 2 still holds.
+57. (Dec 31) **Both lines follow the real ground's height with every model**, HRDPS West and ECMWF IFS included (Kaden: "snow rain line and freezing line seem wrong. They are based on model not elevation"), and come from the model named on the card, on the Summary as elsewhere (our reading of Kaden's photo of the Summary). Zoomed out below zoom 4, rule 2 still holds.
 
 ## Clouds (Dec 22)
 

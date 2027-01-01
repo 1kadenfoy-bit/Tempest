@@ -5,7 +5,7 @@
 import { TimeCursor } from '../../core/time/cursor';
 import { CARD_LOOKBACK, DEFAULT_WINDOW_HOURS, OBSERVED_LOOKBACK, cardRange, dayStart, weekRange } from '../../core/time/window';
 import { BIN_OPTIONS, barsFor, binForSpan } from '../../core/time/bins';
-import { formatAxisTime, formatCursorTime, formatDayDate, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
+import { dtf, formatAxisTime, formatCursorTime, formatDayDate, formatDayLabel, formatMinutesAgo, formatRelative, formatSpan, timeZone } from '../../core/units/format';
 import type { Bars, Fact, Hero, WindowSummary } from '../../layers/contract';
 import { barsKey, drawBars } from './bars';
 import { icons } from './icons';
@@ -57,7 +57,7 @@ const H = 3_600_000;
 
 /** "W18": the weekday's first letter and the date, in the place's time (crowded strips). */
 function shortDay(d: Date, dateOnly = false): string {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone: timeZone(), weekday: 'narrow', day: 'numeric' }).formatToParts(d);
+  const p = dtf('en-US', timeZone(), { weekday: 'narrow', day: 'numeric' }).formatToParts(d);
   const day = p.find((x) => x.type === 'day')?.value ?? '';
   return dateOnly ? day : `${p.find((x) => x.type === 'weekday')?.value ?? ''}${day}`;
 }

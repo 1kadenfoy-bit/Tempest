@@ -5,6 +5,7 @@
 // file only looks values up and picks which issued day applies.
 
 import { inRing } from '../geo/ring';
+import { dtf } from '../units/format';
 
 /** The words Avalanche Canada's data uses for a rating (its own values). */
 export type DangerValue =
@@ -220,7 +221,7 @@ export function titleParts(title: string): { short: string; names: string[] } {
 
 /** Calendar date of an instant in a time zone, "2026-11-17". */
 export function localDate(t: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+  return dtf('en-CA', timeZone, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
 }
 
 /** True when the three days all carry the same non-level rating in every band (an early-season or spring bulletin). */
