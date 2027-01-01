@@ -9,6 +9,7 @@ import type { Credit } from '../sources/credits';
 import { areaNote } from '../offline/offline-panel';
 import type { SavedArea } from '../../core/offline/saved-area';
 import { swipeRow } from './swipe-row';
+import { testingPart } from '../feedback/settings';
 
 export interface SettingsState { units: UnitSystem; theme: ThemeChoice; utc: boolean }
 
@@ -26,6 +27,8 @@ export interface SettingsHandlers {
   };
   /** The performance recording: what is on the phone, and its buttons. */
   recording: { kept: { on: boolean } | null; start(): void; stop(): void; show(): void };
+  /** The automatic check (app/perf/check.ts). */
+  check(): void;
 }
 
 function group(title: string): HTMLElement {
@@ -164,6 +167,8 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   perf.append(note(kept && !kept.on
     ? 'Recording again replaces the last one.'
     : 'Records how fast the app answers while you use it. It stays on this phone until you share it, and leaves out where you looked.'));
+  wide('check-everything', 'Check everything', h.check);
+  perf.append(note('The app runs itself and looks for bugs and slow spots.'));
 
   // Credits sit at the bottom, folded away until asked for.
   const credits = group('Credits');
@@ -203,6 +208,6 @@ export function settingsBody(state: SettingsState, list: Credit[], h: SettingsHa
   line.id = 'app-version';
   version.append(line);
 
-  wrap.append(units, time, theme, saved, perf, credits, version);
+  wrap.append(units, time, theme, saved, perf, testingPart(), credits, version);
   return wrap;
 }

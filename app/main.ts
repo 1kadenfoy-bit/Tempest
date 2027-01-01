@@ -106,6 +106,8 @@ import { madeUpLine } from './routes/made-up-line';
 import { routeInUse } from '../core/routes/weather';
 import { setSummaryCursor, summaryLayer } from './summary/layer';
 import { keptRecording } from './perf/recording-kept';
+import { cutOffCheck } from './perf/check-kept';
+import { takeLink, tester } from './feedback/tester';
 
 // The ?perf test mode (Performance section): loaded only with ?perf in the address.
 if (new URLSearchParams(location.search).has('perf')) void import('./perf').then((m) => m.startPerf(S));
@@ -115,6 +117,10 @@ else if (keptRecording()?.on) void import('./perf/recorder').then((m) => m.resum
 // Recorded weather (dev server, ?weather=recorded): before anything asks for data.
 await startRecordedWeather(location.search, document.baseURI);
 
+// An automatic check that a crash cut off: the choices it had changed go back before they are read.
+const cutOff = cutOffCheck();
+// The temporary tester feedback (app/feedback): a private link turns it on.
+takeLink();
 S.prefs = loadPrefs();
 // App settings: units and theme apply before anything draws; the hooks redraw
 // what CSS cannot reach (called only on a change).
@@ -820,3 +826,6 @@ if (preview) {
 if ('serviceWorker' in navigator && import.meta.env.PROD && !preview) {
   keepAppCopy(S.map);
 }
+
+if (cutOff) void import('./perf/check').then((m) => m.showCutOff(cutOff));
+if (tester()) void import('./feedback').then((m) => m.startFeedback());

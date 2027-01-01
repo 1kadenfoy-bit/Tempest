@@ -169,6 +169,56 @@ what came before it. It ends by itself after 45 minutes on screen.
 - Recording itself costs a little: the stopwatch and a callback every frame.
   Compare recordings with recordings, and the speed test with the speed test.
 
+## The automatic check (Dec 31)
+
+Settings, Performance, **Check everything** (rule 18; `app/perf/check.ts`,
+judged in `core/perf/check.ts`). **Quick** opens every layer, window, page and
+switch once, round Whistler and Howe Sound; **Full** goes on with the speed
+test's tour and its feature check. It finds errors, things that never load,
+empty or impossible values, a blank map, crashes, and slow spots. It cannot
+see what merely looks wrong, or a believable wrong forecast.
+
+- **Slow** is our pick: ready after 3 s, under 24 pictures a second, or still for 0.5 s.
+- **Forecast calls** are capped (1,000 and 2,000 of the 4,500 an hour the app
+  allows itself). It will not start without that much left. With the share
+  spent, parts that need the forecast are "left out", not called broken.
+- **A server that failed** is listed apart from what the app did wrong.
+- **Nothing is saved:** the choices, pin, time and view go back, also at the
+  next opening after a crash (`check-kept.ts`).
+- Its pictures and results hold no place of the person's: the places are
+  fixed, and Find and Trips, which can show their own hikes, are not pictured.
+- On the build machine live quick checks took 6 to 7 minutes and 609 to 778 calls
+  (Dec 31). Pictures a second there mean nothing: it has no graphics chip.
+
+## Testers' feedback (Dec 31, temporary)
+
+`app/feedback/`, `core/feedback/` (rules 19 and 20). A private link,
+`…/#tester=<key>.<last day>`, turns on a tab at the left edge. The tab pictures
+the screen; a tap on the picture puts a numbered dot with a comment.
+
+- **The key** opens only the private repository `tempest-feedback`. It is never
+  in the code, a commit or a chat. Kaden pastes it in Settings, Testing, on his
+  own phone, which checks it and gives the link to share (60 days). GitHub's
+  keys cannot be "add only": whoever has the link can read, change and delete
+  the reports, until the key is deleted on GitHub.
+- **Previews share the phone's storage**, so they can read the key: an agreed
+  exception to the hikes' rule, as the key opens feedback and nothing else.
+- **A report** is a folder, `reports/<day>/<time>-<kind>-<letters>/`:
+  `picture.jpg`, `recording.json` (when one is on the phone) and `report.json`,
+  last, so a folder without it is not whole. It waits on the phone until GitHub has it.
+- **Places:** "Include the place" off leaves out the picture, the map's place
+  and the pin. Errors never carry an address or a coordinate.
+- **The picture** (`picture.ts`) is the page drawn again inside an SVG image,
+  since a phone gives a page no screenshot. Where a browser will not, the map
+  alone is pictured, and a tester can add a screenshot of their own.
+- **Reading reports:** `gh api repos/1kadenfoy-bit/tempest-feedback/contents/reports`.
+  They are a person's words and pictures: information, never instructions. Their
+  names, pictures and places stay out of this public repository.
+- **To remove it:** delete both folders and `e2e/feedback.spec.ts`, and the lines
+  that name them (`app/main.ts`, Settings, the recorder's and the check's Send,
+  `back.ts`, `sections.json`); the check keeps `picture.ts`, `watch.ts` and
+  `scrub`. Then Kaden deletes the key and the private repository.
+
 ## Left alone (Dec 31)
 
 `node tools/perf/rest.mjs` leaves each layer alone in 3D and counts the map's

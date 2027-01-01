@@ -19,6 +19,7 @@ import { plainName } from './card';
 import { memoryMB } from './run';
 import { dropRecording, keepRecording, keptRecording } from './recording-kept';
 import { shareFile } from './share';
+import { tester } from '../feedback/tester';
 import { weatherDrawn } from '../weather/fills';
 
 /** A gap between two pictures this long is a freeze (ms). */
@@ -418,7 +419,7 @@ function showRecording(r: Recording): void {
     <div class="perf-sub">${Math.floor(seconds / 60)} min ${seconds % 60} s of use · ${r.actions.length + r.leftOut} touches${opens.length ? ` · opened in ${opens.map(sec).join(', ')}` : ''}</div>
     ${cut ? `<div class="perf-warn">The app stopped without warning ${cut === 1 ? 'once' : `${cut} times`} while recording, most likely a crash.</div>` : ''}
     <div class="perf-sub">It is only on this phone. Share it to send it to Claude: it holds what was tapped and how fast the app answered, and not where you looked.</div>
-    <div class="perf-buttons"><button class="rec-share">Share</button><button class="rec-close">Close</button></div>
+    <div class="perf-buttons">${tester() ? '<button class="rec-send">Send</button>' : ''}<button class="rec-share">Share</button><button class="rec-close">Close</button></div>
     <div class="perf-head">Slowest first</div>
     ${rows ? `<table class="perf-table"><tbody>${rows}</tbody></table>` : '<div class="perf-text">Nothing slow was recorded.</div>'}
     <div class="perf-buttons"><button class="rec-delete">Delete recording</button></div>`;
@@ -428,6 +429,11 @@ function showRecording(r: Recording): void {
     // A .txt: Chrome on Android does not share .json files.
     void shareFile(new File([JSON.stringify(r)], `tempest-recording-${stamp}.txt`, { type: 'text/plain' }), 'Tempest recording')
       .then((said) => { b.textContent = said === null ? 'Share' : said === 'Saved' ? 'Shared' : said; }, () => { b.textContent = 'Share failed'; });
+  });
+  if (tester()) on('.rec-send', (b) => {
+    b.disabled = true;
+    b.textContent = 'Sending…';
+    void import('../feedback/send-recording').then((m) => m.sendRecording(r)).then((said) => { b.textContent = said; }, () => { b.disabled = false; b.textContent = 'Send failed'; });
   });
   on('.rec-close', () => card.remove());
   on('.rec-delete', () => { dropRecording(); card.remove(); });

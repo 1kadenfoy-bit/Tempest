@@ -31,6 +31,13 @@ the old wording moves to "Changed".
 
 17. A recording tool watches how I use the app and records its performance, so we can see the best way to make it feel even snappier. (Dec 27, 2026)
 
+18. The manual performance recording stays. Beside it there is an automatic button that tests every feature by itself, and looks for bugs as well as performance. (Dec 31, 2026)
+
+## Testers' feedback (temporary)
+
+19. A temporary button, not in the way, lets a friend make comments on the screen, to report bugs and give feedback. A report holds everything needed to look into it, and goes to a place Claude can read. (Dec 31, 2026)
+20. Reports go straight to a private GitHub repository, with the key in the private link sent to the friend ("Lets do this method"). (Dec 31, 2026)
+
 ## Changed
 
 _Nothing yet._
