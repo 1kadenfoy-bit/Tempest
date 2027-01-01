@@ -118,7 +118,10 @@ function clockStep(): number {
   return round(min, 3);
 }
 
-/** Waits until the map has every piece in view and the app has no request on its way, or the time runs out. */
+/**
+ * Waits until the map has every piece in view and the app has no request on its way, or the time runs out.
+ * Without `state` requests do not count: many layers read the next hours ahead long after their picture is there.
+ */
 export async function settled(S: AppState, state: PerfState | null, maxMs: number): Promise<number | null> {
   const t0 = performance.now();
   await sleep(100);

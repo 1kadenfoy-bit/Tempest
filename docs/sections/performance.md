@@ -182,6 +182,11 @@ see what merely looks wrong, or a believable wrong forecast.
 - **Forecast calls** are capped (1,000 and 2,000 of the 4,500 an hour the app
   allows itself). It will not start without that much left. With the share
   spent, parts that need the forecast are "left out", not called broken.
+- **Ready** means the layer's picture is there: its own marker says so and every
+  map piece in view is in. Requests still on their way do not count, since
+  Tides and Waves go on reading later hours for half a minute. They did count
+  at first: Kaden's first check (Jan 1) called Waves broken for it, and waited
+  15 s on each layer without a ready mark.
 - **A server that failed** is listed apart from what the app did wrong.
 - **Nothing is saved:** the choices, pin, time and view go back, also at the
   next opening after a crash (`check-kept.ts`).
