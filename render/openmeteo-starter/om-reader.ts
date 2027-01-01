@@ -8,6 +8,7 @@
 import { LruBlockCache, OmDataType, type OmFileReader } from '@openmeteo/file-reader';
 import { GridFactory, domainOptions } from '@openmeteo/weather-map-layer';
 import type { NativeBox } from './index';
+import { readIndex } from './file-index';
 import { KeptPool } from './kept-blocks';
 import { valuesIn, wideTurn } from './wide-turn';
 
@@ -30,8 +31,12 @@ const wideCache = new LruBlockCache(WIDE_BLOCK, 512);
 // measured Nov 27). A reader is a few numbers; the blocks stay in `cache`,
 // and on the phone between openings (kept-blocks.ts).
 export const pool = new KeptPool({ backendOptions: { retries: 2, timeoutMs: 20_000 }, maxBackends: 1024 });
-/** Browsers open about six connections per host; more only queue. */
-const PARALLEL = 6;
+/**
+ * Variables of one file read together. More than the six downloads that run at
+ * once (kept-blocks.ts), so that pieces beside each other are asked for at the
+ * same moment and come in one download.
+ */
+const PARALLEL = 64;
 
 /** The starter library's description of a model (its grid), or an error for an unknown one. */
 export function domainFor(model: string) {
@@ -115,6 +120,7 @@ async function readOne(root: OmFileReader, variable: string, ranges: { start: nu
 export async function readBoxFast(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[]): Promise<NativeBox> {
   const values: Record<string, Float32Array> = {};
   await pool.withReader(fileUrl, cache, async (root) => {
+    await readIndex(model, root, variables);
     const got = await limited(variables.map((v) => () => readOne(root, v, ranges)));
     variables.forEach((v, i) => { values[v] = got[i]!; });
   });
@@ -167,6 +173,7 @@ export async function readPlaces(model: string, fileUrl: string, variables: stri
   });
   const values: Record<string, Float32Array> = {};
   await pool.withReader(fileUrl, wideCache, async (root) => {
+    await readIndex(model, root, variables);
     await limited(variables.map((v) => async () => {
       const out = new Float32Array(places.length).fill(NaN);
       await Promise.all(cells.map(async (c, i) => {
@@ -175,7 +182,7 @@ export async function readPlaces(model: string, fileUrl: string, variables: stri
         if (src.length) out[i] = c.grid.getInterpolatedValue(src, c.lat, c.lon, 'nearest');
       }));
       values[v] = out;
-    }), PARALLEL * 2);
+    }), PARALLEL);
   });
   return values;
 }

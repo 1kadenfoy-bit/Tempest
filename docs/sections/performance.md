@@ -142,7 +142,10 @@ what came before it. It ends by itself after 45 minutes on screen.
   the longest freezes and what ran in them (stopwatch steps; on Chrome also
   the script and position, the answer it was waiting for, and how much of its
   time went on laying the page out or waiting), and downloads by server. For the time with nobody
-  touching: map draws (in all and by layer) and freezes. On Chrome also the battery's level.
+  touching: map draws (in all and by layer) and freezes. By layer, over the whole
+  time: seconds, map draws and downloads. On Chrome also the battery's level,
+  unless the browser will not say (it must then answer "full and charging", as
+  Kaden's does): ask Kaden for the percentage before and after instead.
 - **What it leaves out:** places. No coordinates, place names or addresses.
 - **Where it is:** on the phone only, one at a time
   (`app/perf/recording-kept.ts`), until **Share** hands it over as

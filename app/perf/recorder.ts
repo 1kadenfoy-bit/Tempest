@@ -11,7 +11,7 @@
 import './perf.css';
 import type { AppState } from '../state';
 import { stopwatch } from '../../core/perf/stopwatch';
-import { addAction, frames, moveKind, slowest, type Action, type Freeze, type Recording, type Session } from '../../core/perf/recording';
+import { addAction, frames, moveKind, slowest, tellsBattery, type Action, type Freeze, type Recording, type Session } from '../../core/perf/recording';
 import { timeFrames } from './frame-timing';
 import { nextPaint } from './frames';
 import { watchLoad } from './marks';
@@ -102,7 +102,7 @@ class Recorder {
       actions: [],
       leftOut: 0,
     };
-    this.session = { started: new Date().toISOString(), seconds: 0, untouched: { seconds: 0, mapDraws: 0, freezes: [], byLayer: {} }, downloads: {} };
+    this.session = { started: new Date().toISOString(), seconds: 0, untouched: { seconds: 0, mapDraws: 0, freezes: [], byLayer: {} }, byLayer: {}, downloads: {} };
     if (before) {
       // An opening the recording was on for: the load is timed from the moment the page was asked for.
       this.session.open = watchLoad(() => S.map) as Record<string, number | undefined>;
@@ -136,7 +136,11 @@ class Recorder {
   /** The count for the layer on screen while nobody touches. */
   private leftAlone() { return (this.session.untouched.byLayer![this.S.active.id] ??= { seconds: 0, mapDraws: 0 }); }
 
+  /** The count for the layer on screen, touched or not. */
+  private layerNow() { return (this.session.byLayer![this.S.active?.id ?? 'opening'] ??= { seconds: 0, mapDraws: 0, downloads: 0 }); }
+
   private onRender = () => {
+    this.layerNow().mapDraws++;
     if (!this.doing) { this.session.untouched.mapDraws++; this.leftAlone().mapDraws++; }
     else if (this.S.map.isMoving()) this.doing.moveDraws++;
   };
@@ -170,13 +174,17 @@ class Recorder {
     const nav = navigator as Navigator & { getBattery?: () => Promise<Battery> };
     void nav.getBattery?.().then((b) => {
       this.battery = b;
-      this.session.battery = { from: b.level, to: b.level, charging: b.charging };
+      if (tellsBattery(b)) this.session.battery = { from: b.level, to: b.level, charging: b.charging };
     }).catch(() => { /* not allowed here */ });
     this.raf = requestAnimationFrame(this.tick);
   }
 
   private down(e: PointerEvent): void {
     if (this.pill.contains(e.target as Node)) return;
+    // The first finger down: no other is on the screen, whatever was heard of its lift. A lift that never came (the
+    // system took the swipe, or the page rebuilt what was under the finger) made one move of everything after it
+    // (Kaden's second recording: 13 of its 15 minutes).
+    if (e.isPrimary) this.fingers.clear();
     this.fingers.add(e.pointerId);
     // A second finger joins the first one's move.
     if (this.fingers.size > 1 && this.doing && !this.doing.up) { this.doing.dragged = true; return; }
@@ -234,6 +242,7 @@ class Recorder {
     if (!from || document.hidden) return;
     const gap = now - from;
     this.usedMs += gap;
+    this.layerNow().seconds += gap / 1000;
     const d = this.doing;
     if (d) {
       // A touch that came during a freeze: the freeze began before it, and is what it had to wait for.
@@ -314,6 +323,7 @@ class Recorder {
     h.totalMs += Math.round(e.duration);
     h.maxMs = Math.max(h.maxMs, Math.round(e.duration));
     h.kB += Math.round(e.transferSize / 1024);
+    this.layerNow().downloads++;
     if (this.doing) this.doing.downloads++;
   }
 
@@ -321,7 +331,7 @@ class Recorder {
   private keep(leaving = false): void {
     if (this.stopped) return;
     this.keptAt = performance.now();
-    if (this.battery && this.session.battery) this.session.battery.to = this.battery.level;
+    if (this.battery && this.session.battery) { this.session.battery.to = this.battery.level; this.session.battery.charging ||= this.battery.charging; }
     const m = memoryMB();
     if (m !== null && Number.isFinite(m)) this.session.memoryMB = Math.max(this.session.memoryMB ?? 0, m);
     // On screen, a copy that is never followed by another means the app was cut off.

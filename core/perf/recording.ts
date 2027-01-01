@@ -54,7 +54,10 @@ export interface Session {
   cutOff?: boolean;
   /** Time with nobody touching: how often the map was drawn, and the freezes. */
   untouched: { seconds: number; mapDraws: number; freezes: Freeze[]; /** The same by layer, for what a layer costs the battery left alone (from Dec 31). */ byLayer?: Record<string, { seconds: number; mapDraws: number }> };
+  /** The whole time on screen by layer, touched or not: what each costs the battery (from Jan 1, 2027). */
+  byLayer?: Record<string, { seconds: number; mapDraws: number; downloads: number }>;
   downloads: Record<string, Host>;
+  /** Left out where the browser will not say (`tellsBattery`). */
   battery?: { from: number; to: number; charging: boolean };
   memoryMB?: number;
 }
@@ -69,6 +72,14 @@ export interface Recording {
   /** Smooth actions left out to keep the file small. */
   leftOut: number;
 }
+
+/**
+ * Whether these are a real battery's numbers. A browser that will not say
+ * must answer "full and charging" (the Battery Status standard), so those
+ * mean nothing: Kaden's phone answered so both times, and lost 7% during the
+ * second recording (Dec 31, 2026).
+ */
+export const tellsBattery = (b: { level: number; charging: boolean }): boolean => !(b.charging && b.level === 1);
 
 /** The most actions kept. */
 export const MOST_ACTIONS = 400;
