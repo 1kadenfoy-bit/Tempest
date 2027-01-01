@@ -12,6 +12,10 @@ describe('grid request', () => {
   });
   it('uses model spacing close in and coarser far out', () => {
     expect(spacingForZoom(11)).toBe(0.0225);
+    // A 1 km model in its own squares close in, and never coarser than before for a coarse one.
+    expect(spacingForZoom(11, 0, 0.009)).toBe(0.009);
+    expect(spacingForZoom(8, 0, 0.009)).toBe(0.0225);
+    expect(spacingForZoom(11, 0, 0.2)).toBe(0.0225);
     expect(spacingForZoom(5)).toBe(0.09);
     const r = gridRequest([-124, 49, -122, 50], 10, BC)!;
     expect(r.ny).toBe(44);

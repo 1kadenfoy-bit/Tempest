@@ -41,7 +41,4 @@ describe('precipitation by height', () => {
   it('says the graphs are not loaded when no wet hour has them', () => {
     expect(precipDetails(ctx(() => false))[0]).toMatchObject({ kind: 'status', text: 'Graphs by height not loaded yet' });
   });
-  it('says so for a model that publishes no temperatures by height', () => {
-    expect(precipDetails(ctx(() => false, { noHeights: ['ECMWF IFS'] }))[0]).toMatchObject({ kind: 'status', text: 'No graphs by height from ECMWF IFS' });
-  });
 });

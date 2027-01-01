@@ -24,7 +24,7 @@ export function windAtPin(s: PointSeries, elevation: number, ground: Record<stri
   if (hit) return hit;
   const speed: number[] = [], gust: number[] = [], dir: number[] = [];
   s.times.forEach((_, i) => {
-    // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 10 m wind and gust, with no terrain detail.
+    // Before the values by height have come: the model's own 10 m wind and gust.
     if (s.values.geopotential_height_850hPa === undefined) {
       const sp = s.values.wind_speed_10m?.[i] ?? NaN;
       speed.push(sp); gust.push(s.values.wind_gusts_10m?.[i] ?? sp); dir.push(s.values.wind_direction_10m?.[i] ?? NaN);

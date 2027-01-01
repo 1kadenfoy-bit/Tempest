@@ -20,15 +20,22 @@ export const MAP_LAT = 85.05;
 /** The whole map. */
 export const WORLD_LIMIT: BBox = [-180, -MAP_LAT, 180, MAP_LAT];
 
+/** About 2.5 km, HRDPS's own spacing. */
+const NATIVE = 0.0225;
+/** From this zoom a model's squares of 2.5 km can be told apart. */
+const FINEST_FROM = 9;
+
 /**
  * Grid spacing in degrees of latitude for a zoom: model-native close in,
  * coarser far out. From zoom 4 in, as before Dec 4. Below zoom 4 (the globe
  * zoomed out, task 8) a cell stays about 2.5 screen points or less across at
  * the view's middle latitude `lat` (the map is drawn larger towards the poles
  * at the same zoom): one of 0.125°, 0.25°, 0.5° or 1°.
+ * A model finer than HRDPS (`finest`, degrees) is read at its own spacing from FINEST_FROM in.
  */
-export function spacingForZoom(zoom: number, lat = 0): number {
-  if (zoom >= 8) return 0.0225; // about 2.5 km, HRDPS's own spacing
+export function spacingForZoom(zoom: number, lat = 0, finest = NATIVE): number {
+  if (zoom >= FINEST_FROM) return Math.min(NATIVE, finest);
+  if (zoom >= 8) return NATIVE;
   if (zoom >= 6.5) return 0.045;
   if (zoom >= 4) return 0.09;
   const degPerPoint = (360 / (512 * 2 ** zoom)) * Math.cos((Math.min(80, Math.abs(lat)) * Math.PI) / 180);
@@ -51,14 +58,14 @@ export const askable = (lat: number, lon: number): { lat: number; lon: number } 
  */
 export const snapFor = (spacing: number): number => Math.max(1, spacing * 10);
 
-export function gridRequest(view: BBox, zoom: number, limit: BBox, snap?: number, lat = 0): GridRequest | null {
+export function gridRequest(view: BBox, zoom: number, limit: BBox, snap?: number, lat = 0, finest?: number): GridRequest | null {
   snap ??= snapFor(spacingForZoom(zoom, lat));
   const w = Math.max(limit[0], Math.floor(view[0] / snap) * snap);
   const s = Math.max(limit[1], Math.floor(view[1] / snap) * snap);
   const e = Math.min(limit[2], Math.ceil(view[2] / snap) * snap);
   const n = Math.min(limit[3], Math.ceil(view[3] / snap) * snap);
   if (w >= e || s >= n) return null;
-  let dLat = spacingForZoom(zoom, lat);
+  let dLat = spacingForZoom(zoom, lat, finest);
   // Square-ish cells on the ground: longitude steps widen with latitude.
   const widen = 1 / Math.max(0.05, Math.cos((((s + n) / 2) * Math.PI) / 180));
   const size = (d: number) => ({ nx: Math.max(2, Math.round((e - w) / (d * widen))), ny: Math.max(2, Math.round((n - s) / d)) });
@@ -74,7 +81,7 @@ export function gridRequest(view: BBox, zoom: number, limit: BBox, snap?: number
  * shows it. A view that goes all the way round (the globe zoomed out) is the
  * whole Earth once.
  */
-export function gridRequests(view: BBox, zoom: number, limit: BBox = WORLD_LIMIT): GridRequest[] {
+export function gridRequests(view: BBox, zoom: number, limit: BBox = WORLD_LIMIT, finest?: number): GridRequest[] {
   const [vw, vs, ve, vn] = view;
   const pieces: { box: BBox; shift: number }[] = [];
   if (ve - vw >= 360) {
@@ -89,7 +96,7 @@ export function gridRequests(view: BBox, zoom: number, limit: BBox = WORLD_LIMIT
   const lat = (Math.max(-MAP_LAT, vs) + Math.min(MAP_LAT, vn)) / 2;
   const out: GridRequest[] = [];
   for (const p of pieces) {
-    const r = gridRequest(p.box, zoom, limit, undefined, lat);
+    const r = gridRequest(p.box, zoom, limit, undefined, lat, finest);
     if (r) out.push({ ...r, shift: p.shift });
   }
   return out;

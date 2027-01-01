@@ -259,7 +259,7 @@ export function renderRunAge() {
   const missing = [...gone, ...old];
   const missingText = (gone.length ? ` · ${gone.join(', ')} unavailable` : '') + (old.length ? ` · ${old.join(', ')} too old` : '');
   // Where the sources are (Dec 5): both named at a border, or where a model picked by hand ends or reaches.
-  const note = placeNote(shownPlan(), shownBox(), S.active.id, sidesOnScreen());
+  const note = placeNote(shownPlan(), shownBox(), sidesOnScreen());
   const where = note ? ` · ${note}` : '';
   const model = (seg?.model ?? r.model) as ModelId;
   // How old the data is, and when the next run should arrive (one cycle after this one did).
@@ -480,14 +480,13 @@ modelBtn().addEventListener('click', () => {
   const choice = choiceOf(layer.id);
   // Every model the layer can show (Dec 5): those reaching the view first (Auto's chain for it, then the rest by grid), the others under "Elsewhere".
   const box = viewBox();
-  const plainHere = !!layer.profile;
   const reaching = (m: ModelId) => touches(areaOf(m), box);
   const chainFirst = [...S.viewChain, 'ecmwf' as ModelId];
   const rank = (m: ModelId) => { const i = chainFirst.indexOf(m); return i >= 0 ? i : 100 + REGISTRY[m].gridKm; };
   const ordered = allModels().sort((a, b) => rank(a) - rank(b));
   const rowsNow = (checking: boolean) => ordered.map((m) => ({
     spec: REGISTRY[m], age: checking && !S.runs[m] ? undefined : modelAge(m), stale: tooOld(m), current: m === choice,
-    elsewhere: !reaching(m), plain: plainHere && !REGISTRY[m].profile,
+    elsewhere: !reaching(m),
   }));
   const pick = (spec: (typeof REGISTRY)[ModelId] | null) => {
     closePanel();

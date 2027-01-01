@@ -81,7 +81,10 @@ describe('the source catalogue', () => {
   it('carries the height data each model’s files hold', () => {
     const byId = new Map(modelEntries().map((m) => [m.id, m]));
     expect(byId.get('hrdps')!.variables).toContain(TEMPERATURE_PROFILE);
-    expect(byId.get('ecmwf')!.variables).not.toContain(TEMPERATURE_PROFILE);
+    // Kaden, Jan 1 2027 ("It should use elevation data like the other models"): ECMWF's own levels are read now.
+    expect(byId.get('ecmwf')!.variables).toContain(TEMPERATURE_PROFILE);
+    expect(byId.get('ecmwf')!.profileLevels).toEqual([1000, 925, 850, 700, 600]);
+    expect(byId.get('hrdps-west')!.variables).not.toContain(TEMPERATURE_PROFILE);
     expect(byId.get('hrrr')!.profileLevels).not.toContain(985);
     expect(byId.get('icon-d2')!.profileLevels).toEqual([1000, 950, 850, 700, 600]);
     // The new models are catalogue entries only: no menu shows them yet.

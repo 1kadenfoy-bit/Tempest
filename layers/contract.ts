@@ -25,8 +25,6 @@ export interface PinData {
   radar?: RadarAtPin | undefined;
   /** Sunshine (W/m², the hour before each step) and cloud (0 to 1) at the pin, for the feels-like's Sky part; only while a model that uses it is picked. */
   sky?: { times: Date[]; shortwave: number[]; cloud: number[] } | undefined;
-  /** The names of the pin's models that publish no temperatures by height; empty or missing when all do. */
-  noHeights?: string[] | undefined;
 }
 
 /** What one observed frame (radar) shows at the pin, as its source gives it. */
@@ -291,9 +289,7 @@ export interface LayerSlots extends DetailSlots {
    */
   pastHours?: number | undefined;
   /**
-   * Read at the terrain from the models' pressure-level profiles (temperature,
-   * wind): a model without profiles shows its own surface values instead,
-   * labelled as such.
+   * Read at the terrain from the models' values by height (temperature, wind).
    */
   profile?: boolean | undefined;
   /**

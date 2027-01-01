@@ -57,7 +57,7 @@ export interface ViewPlan {
 const entry = (id: string) => catalogue().sources.find((s) => s.kind === 'model' && s.id === id);
 export const areaOf = (id: string): Area => entry(id)?.area ?? { name: id, rings: [] };
 
-/** The models a layer can show, in the menu's sense: all ten; temperature and wind read ECMWF IFS without terrain detail. */
+/** The models a layer can show, in the menu's sense. */
 export const layerModels = (): ModelId[] => Object.keys(REGISTRY) as ModelId[];
 
 /** The models Auto hands over between (in a chain), with what the layer needs: temperature and wind need the height profile. */
@@ -153,18 +153,16 @@ function withSteps(plan: ViewPlan, when: Date, serving: Map<ModelId, { run: RunM
 
 /**
  * A side's label: the model and its grid ("HRDPS 2.5 km"), its steps when
- * coarser than the time bar's ("GDPS 15 km · 3-hourly"), and "no terrain
- * detail" where a model without height data stands for temperature or wind.
+ * coarser than the time bar's ("GDPS 15 km · 3-hourly").
  * By hand, the side where it does not reach says where it ends ("HRDPS ends
  * here").
  */
-export function sideLabel(plan: ViewPlan, id: string | null, other: string | null, layer: LayerSlots): string | null {
+export function sideLabel(plan: ViewPlan, id: string | null, other: string | null): string | null {
   if (id === null) return plan.hand && other === plan.hand ? `${REGISTRY[plan.hand].label} ends here` : null;
   const spec = REGISTRY[id as ModelId];
   if (!spec) return id;
   const s = plan.sources.find((x) => x.id === id);
-  const plain = !!layer.profile && !spec.profile;
-  return `${spec.label} ${formatDistance(spec.gridKm)}${s?.coarser ? ` · ${s.coarser}-hourly` : ''}${plain ? ' · no terrain detail' : ''}`;
+  return `${spec.label} ${formatDistance(spec.gridKm)}${s?.coarser ? ` · ${s.coarser}-hourly` : ''}`;
 }
 
 /** The plan's models in plain words for the top bar: "HRDPS · GDPS beyond the line". */
@@ -202,16 +200,13 @@ export function visibleSources(plan: ViewPlan, box: Box): ModelId[] {
  * that does not reach it at all, "HRDPS covers Canada and the northern US".
  * Empty when one source fills the screen.
  */
-export function placeNote(plan: ViewPlan | null, box: Box, layerId = '', labelled?: ReadonlySet<string>): string {
+export function placeNote(plan: ViewPlan | null, box: Box, labelled?: ReadonlySet<string>): string {
   if (!plan) return '';
   const shown = visibleSources(plan, box);
   if (plan.hand) {
     const name = REGISTRY[plan.hand].label;
     if (!shown.length) return `${name} covers ${areaOf(plan.hand).name}`;
-    // ECMWF IFS on temperature or wind: its plain 2 m / 10 m values, said wherever it shows.
-    const plain = (layerId === 'temperature' || layerId === 'wind') && !REGISTRY[plan.hand].profile ? 'no terrain detail' : '';
-    const part = coverage(areaOf(plan.hand), box) < 0.995 ? `this view reaches outside ${name}` : '';
-    return [plain, part].filter(Boolean).join(' · ');
+    return coverage(areaOf(plan.hand), box) < 0.995 ? `this view reaches outside ${name}` : '';
   }
   // Auto: only sources either side of a line labelled on screen, so the words match what is seen
   // (a corner of another model too small to label is not named).

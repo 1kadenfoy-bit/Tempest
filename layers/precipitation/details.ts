@@ -49,11 +49,6 @@ function amountText(t: { rainMm: number; snowCm: number }, water: number): { tex
   return { text: formatMmNumber(water), kind: 'mixed' };
 }
 
-/** In place of the bars, for a model that publishes no temperatures by height (Dec 31, 2026: it showed three rows of 0 mm in the rain). */
-const noHeightsCard = (models: string[]): Card => ({
-  kind: 'status', icon: 'info', text: `No graphs by height from ${models.join(' and ')}`,
-  note: 'It gives no temperatures by height, so rain or snow higher up or lower down is not known. Pick Auto or another model to see them.',
-});
 /** In place of the bars while none of the wet hours has its temperatures by height. */
 const HEIGHTS_NOT_LOADED: Card = {
   kind: 'status', icon: 'info', text: 'Graphs by height not loaded yet',
@@ -67,7 +62,6 @@ const HEIGHTS_NOT_LOADED: Card = {
  * falls there and writes snow in cm, rain in mm. The total from now ends each row.
  */
 function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
-  if (ctx.pin.noHeights?.length) return noHeightsCard(ctx.pin.noHeights);
   const s = withObserved(ctx.pin.series, ctx.pin.observed)!;
   const binHours = ctx.binHours ?? 3;
   const bins = timeBins(s.times, ctx.start, ctx.end, binHours);

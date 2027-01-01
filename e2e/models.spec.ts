@@ -66,14 +66,13 @@ test('model menu: only fitting models, info card, switching changes everything t
   expect(await page.textContent('#run-age')).not.toBe('');
   void before;
 
-  // Temperature: ECMWF IFS has no height data. Before Dec 5 it was not offered; now every model is
-  // listed (Kaden, Dec 5), and its row says it shows no terrain detail.
+  // Temperature: every model is listed (Kaden, Dec 5), and since Jan 1 2027 every one is read at the real
+  // ground's height (Kaden: "It should use elevation data like the other models"), so no row says it has no terrain detail.
   await page.click('#layer-button');
   await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Temperature' }).click();
   await page.click('#model-pill');
   await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row .model-name')).toHaveCount(12); // eleven models since Dec 18 (Kaden)
-  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="ecmwf"] .model-grid')).toContainText('no terrain detail');
-  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-row[data-source="hrdps-west"] .model-grid')).toContainText('no terrain detail');
+  await expect(page.getByRole('dialog', { name: 'Model' }).locator('.model-grid', { hasText: 'no terrain detail' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

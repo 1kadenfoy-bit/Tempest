@@ -119,3 +119,16 @@ test('the lines on the Summary are from the model its card names', async ({ page
   const heights = (await line(page, 'freezing-line')).map((f) => Number(f.properties.label.replace(/^.*· |\D/g, '')));
   for (const h of heights) expect(Math.abs(h - 1100)).toBeLessThan(230);
 });
+
+// Kaden, Jan 1 2027: "It should use elevation data like the other models." ECMWF's temperatures by height come under
+// another name than its surface values, which answer nothing by height.
+test('ECMWF IFS is read at the real ground\'s height, like the other models', async ({ page }) => {
+  const levels = new Set<string>();
+  page.on('request', (r) => { if (/api\.open-meteo\.com\/v1\/forecast/.test(r.url()) && /hPa/.test(r.url())) levels.add(new URL(r.url()).searchParams.get('models')!); });
+  await open(page, 'temperature', { temperature: 'ecmwf' });
+  await expect.poll(async () => (await line(page, 'freezing-line')).map((f) => f.properties.label)[0], { timeout: 60_000 }).toMatch(/^0 °C · [\d,]+ m$/);
+  const heights = (await line(page, 'freezing-line')).map((f) => Number(f.properties.label.replace(/^.*· |\D/g, '')));
+  for (const h of heights) expect(Math.abs(h - 1100)).toBeLessThan(230);
+  expect([...levels]).toEqual(['ecmwf_ifs025']);
+  await expect(page.locator('#run-age')).not.toContainText('terrain detail');
+});

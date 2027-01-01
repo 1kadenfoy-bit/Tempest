@@ -24,7 +24,7 @@ the old wording moves to "Changed".
 
 ## Model borders (Dec 5)
 
-3. (Dec 5) Every weather layer (precipitation, temperature, wind) uses **all ten models**: Auto fills each spot from the best model that reaches it and draws the labelled border where the model changes (Interface rules 36 to 40). ECMWF IFS, picked by hand, shows temperature and wind as its plain 2 m and 10 m values ("no terrain detail"); the 3D wind streaks follow whatever the map shows. Air quality: RAQDPS, then CAMS global beyond it, with the line between them. Radar: a line where ECCC's radar network ends. Avalanche: a line where Avalanche Canada's forecast regions end; the issued colours are never changed by it. The Map layer: a plain line only where a source truly stops (the satellite picture's edge). Overlays (stations, alerts, fires) have no border.
+3. (Dec 5) Every weather layer (precipitation, temperature, wind) uses **all ten models**: Auto fills each spot from the best model that reaches it and draws the labelled border where the model changes (Interface rules 36 to 40). Every one is read at the real ground's height (rule 58); the 3D wind streaks follow whatever the map shows. Air quality: RAQDPS, then CAMS global beyond it, with the line between them. Radar: a line where ECCC's radar network ends. Avalanche: a line where Avalanche Canada's forecast regions end; the issued colours are never changed by it. The Map layer: a plain line only where a source truly stops (the satellite picture's edge). Overlays (stations, alerts, fires) have no border.
 
 ## Sun (Dec 13)
 
@@ -57,6 +57,7 @@ the old wording moves to "Changed".
 
 20. (Dec 22) **The rain/snow line and the freezing line are like contour lines:** they stay where they are when zooming in and out, and they show on **every** layer while their map panel switch is on. The forecast behind them is read at fixed places about 25 km apart whatever the zoom, so close in a line can sit slightly off the edge of the map's finer colours.
 57. (Dec 31) **Both lines follow the real ground's height with every model**, HRDPS West and ECMWF IFS included (Kaden: "snow rain line and freezing line seem wrong. They are based on model not elevation"), and come from the model named on the card, on the Summary as elsewhere (our reading of Kaden's photo of the Summary). Zoomed out below zoom 4, rule 2 still holds.
+58. (Dec 31) **Every model uses and shows its data the same way, at the real elevation**: "Hrdps west model shows blocky squares for temp … It should use elevation data like the other models. Confirm every model uses and displays the data the same way, correctly", and "Check this for every model (source of data) and layer". Temperature, wind, rain or snow, the two lines, the peaks' labels, the graphs by height and the card all read it at the place's real height. What a source does not publish is said, never made up: HRDPS West has no humidity high in the air, so no clouds.
 
 ## Clouds (Dec 22)
 
@@ -94,9 +95,11 @@ the old wording moves to "Changed".
 52. (Dec 27) **The waves move on the Tides layer too**: "might be cool to have the wave animation play on the tide layer."
 49. (Dec 27) **The river card shows the past year and each month’s average over the whole record**: "So you can see the trend of the river over the year but also what it’s been like on average at the current time if the year."
 54. (Dec 27) **Rivers have a flow between and beyond the gauges**: "You can estimate its flow along that river based on the gauge. Up until there is a fork in the river. But if one of the forks also has a gauge you should be able to deduce the other one", with the distance from the gauge shown, as it "lets you know it's less accurate". An estimate never looks like a measurement (our reading). All of Canada and the US since Dec 31.
-56. (Dec 31) **The precipitation by height graphs work with every model that gives temperatures by height**, not HRDPS alone (Kaden: "The precip by height graphs only seem to work with hrps"). ECMWF IFS and HRDPS West give none, so the card says that in place of the graphs. Hours whose temperatures have not loaded are blank, never 0 (our reading).
+56. (Dec 31) **The precipitation by height graphs work with every model that gives temperatures by height**, not HRDPS alone (Kaden: "The precip by height graphs only seem to work with hrps"). Since Jan 1, 2027 (rule 58) ECMWF IFS and HRDPS West have them too. Hours whose temperatures have not loaded are blank, never 0 (our reading).
 
 ## Changed
+
+- ECMWF IFS and HRDPS West showed temperature and wind as the model's own values on its own ground ("no terrain detail"), and had no graphs by height, until Jan 1, 2027 (rule 58).
 
 - Rule 22's clear space reached a little past the middle of the map until Kaden's list of Dec 27, 2026 ("the cloud see through feature pushes the clouds to far away. They should be more like 2-3 km away from the screen (maybe)").
 - Rule 22's See-through button faded the clouds to a faint veil in every view, until Dec 24, 2026 (Kaden: "The view through the clouds doesn't work very").

@@ -7,8 +7,10 @@
 // - RDPS (cmc_gem_rdps_10km): 10 km, 84 h hourly, profile on pressure levels.
 // - GDPS (cmc_gem_gdps_15km): 15 km, 10 days; its profile is in a separate
 //   file set (cmc_gem_gdps_15km_upper_level), every 3 hours.
-// - ECMWF IFS (ecmwf_ifs): 9 km, 15 days; no pressure levels in either the
-//   map files or the point API, so it serves precipitation only.
+// - ECMWF IFS (ecmwf_ifs): 9 km, 15 days; its surface values only. ECMWF
+//   publishes its values by height at 25 km, in a separate file set
+//   (ecmwf_ifs025: 1000, 925, 850, 700 and 600 hPa, every 3 hours; checked Jan 1,
+//   2027, with temperature, humidity, height and wind at each).
 
 //
 // Added Dec 4, 2026 for Auto by area (docs/tasks/globe.md, task 6): the US
@@ -22,8 +24,9 @@
 // Open-Meteo's server code (Sources/App/Gem/GemDomain.swift): 1 km, 48 h
 // hourly, runs at 00 and 12 UTC ready about 6.5 h later, from ECCC's
 // experimental server. Neither the map files nor the point API carry
-// pressure levels for it (asked for 850 hPa: no values), so like ECMWF IFS it
-// shows temperature and wind as its plain 2 m and 10 m values.
+// pressure levels for it (asked for 850 hPa: no values): its temperature by
+// height is worked out from its own values 40 m above its ground (core/temperature/ground-profile.ts),
+// and its wind above the ground is the one it publishes at 40, 80 and 120 m.
 
 export type ModelId = 'hrdps' | 'hrdps-west' | 'rdps' | 'gdps' | 'ecmwf' | 'hrrr' | 'rrfs' | 'gfs' | 'icon-d2' | 'icon-eu' | 'icon';
 
@@ -42,7 +45,10 @@ export interface ModelSpec {
   reachHours: number;
   runsPerDay: number;
   covers: string;
-  /** Carries the profile (temperature and height on pressure levels). */
+  /**
+   * Publishes its profile (temperature, height and wind on pressure levels).
+   * False: worked out from its values near its own ground instead (app/weather/near-ground.ts, app/data/near-ground.ts).
+   */
   profile: boolean;
   strengths: string[];
   cautions: string[];
@@ -74,7 +80,7 @@ export const MODELS: Record<ModelId, ModelSpec> = {
     ],
     cautions: [
       'Experimental: ECCC publishes it on its test server, so a run can be late or missing.',
-      'No height data, so temperature and wind show its plain 2 m and 10 m values, and rain or snow uses its own split rather than the wet-bulb rule.',
+      'It publishes no temperatures high in the air. The app works out how its temperature changes with height from its own values just above its ground within 40 km, then reads that at the real ground’s height. Above its highest ground that is an estimate.',
       'Two runs a day (00 and 12 UTC), each ready about 6.5 h later. Ends at 48 h.',
       'Not part of Auto: pick it by hand.',
     ],
@@ -103,10 +109,10 @@ export const MODELS: Record<ModelId, ModelSpec> = {
   },
   ecmwf: {
     id: 'ecmwf', label: 'ECMWF IFS', fullName: 'ECMWF Integrated Forecasting System (HRES)', group: 'global',
-    mapModel: 'ecmwf_ifs', apiModel: 'ecmwf_ifs', gridKm: 9, reachHours: 360, runsPerDay: 4, covers: 'The world', profile: false,
+    mapModel: 'ecmwf_ifs', profileMapModel: 'ecmwf_ifs025', apiModel: 'ecmwf_ifs', gridKm: 9, reachHours: 360, runsPerDay: 4, covers: 'The world', profile: true,
     strengths: ['Strongest for days 3 to 10; the second-ranked model for BC after HRDPS.', 'Open since 1 Oct 2025 under CC BY 4.0.'],
     cautions: [
-      'No height profile in the open data, so it serves precipitation only, with its own rain/snow split rather than the wet-bulb rule.',
+      'Its height data is on a 25 km grid, every 3 hours, with five levels below 4 km (1000, 925, 850, 700, 600 hPa), so temperature on the terrain is coarser.',
       'Rankings beyond the Canadian models are general guidance, not a BC verification.',
     ],
     source: 'European Centre for Medium-Range Weather Forecasts (CC BY 4.0), through Open-Meteo. Attribution required.',

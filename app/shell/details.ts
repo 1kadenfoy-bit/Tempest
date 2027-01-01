@@ -83,14 +83,12 @@ function renderDetailsUntimed() {
   const chain = [...new Set(pinSegs.map((x) => x.model))];
   const model = chain.length ? `${label(chain[0]!)}${chain.length > 1 ? ` · then ${chain.slice(1).map((m) => REGISTRY[m as ModelId]?.label ?? m).join(', ')}` : ''}`
     : S.run ? modelForMapModel(S.run.model)?.label ?? S.run.model : '';
-  // A model without height data on temperature or wind (ECMWF IFS, picked by hand): said here too (Dec 5).
-  const plainHere = !!S.active.profile && pinSegs.some((x) => REGISTRY[x.model as ModelId] && !REGISTRY[x.model as ModelId].profile);
   // A model picked by hand that does not reach the pin: no run is read there.
   const outside = !S.active.frames && !S.active.mapOnly && !S.active.ownData ? handOutside(S.active, p.lng, p.lat) : null;
-  const modelLine = outside ? `Outside ${REGISTRY[outside].label} · it covers ${areaOf(outside).name}` : [model + (plainHere ? ' · no terrain detail' : ''), runText].filter(Boolean).join(' · ');
+  const modelLine = outside ? `Outside ${REGISTRY[outside].label} · it covers ${areaOf(outside).name}` : [model, runText].filter(Boolean).join(' · ');
   // The map's models where it shows more than one (Auto at a border), or where a model picked by hand ends.
   const plan = shownPlan();
-  const mapNote = plan ? placeNote(plan, shownBox(), S.active.id, sidesOnScreen()) : '';
+  const mapNote = plan ? placeNote(plan, shownBox(), sidesOnScreen()) : '';
   const extra = S.active.footer(ctx);
   // Radar is observed and an avalanche bulletin is issued: their own lines only (no model or run of the app's).
   // The Map layer: where the map comes from.
