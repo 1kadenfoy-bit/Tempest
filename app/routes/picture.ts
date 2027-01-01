@@ -6,14 +6,15 @@
 import { bandsAt } from '../../core/elevation/bands';
 import { mercX, mercY, metresPerPoint } from '../../core/geo/mercator';
 import type { LngLat } from '../../core/routes/join';
-import { hikePicture, type Palette, type Rgb } from '../../core/routes/picture';
+import type { Palette, Picture, Rgb } from '../../core/routes/picture';
 import { elevationMosaic } from '../map/elevation';
 import { groundSnow } from '../map/snow';
 import { TERRAIN, TOWN } from '../map/terrain-colours';
-import { townAndWater } from '../map/town-tiles';
+import { townPieces } from '../map/town-tiles';
 import { skyFor } from '../map/atmosphere';
 import { css, el } from '../shell/dom';
 import { colorToken, type Theme } from '../theme/tokens';
+import { pictureFrom, type PictureAnswer, type PictureAsk } from './picture-worker';
 
 /** How many pictures are kept: a full list and the trips, a few megabytes. */
 const KEPT = 40;
@@ -91,6 +92,36 @@ function stroke(g: CanvasRenderingContext2D, points: readonly { x: number; y: nu
   g.globalAlpha = 1;
 }
 
+let worker: Worker | null = null;
+let asked = 0;
+const answers = new Map<number, { done: (p: Picture) => void; failed: (e: Error) => void }>();
+
+function start(): Worker {
+  const w = new Worker(new URL('./picture-worker.ts', import.meta.url), { type: 'module', name: 'hike-pictures' });
+  w.onmessage = ({ data: m }: MessageEvent<PictureAnswer>) => {
+    const asker = answers.get(m.id);
+    answers.delete(m.id);
+    if ('error' in m) asker?.failed(new Error(m.error)); else asker?.done(m.picture);
+  };
+  // The worker did not load (the app was updated meanwhile): nothing is left waiting, and the next picture starts another.
+  w.onerror = () => {
+    if (worker === w) worker = null;
+    w.terminate();
+    for (const x of answers.values()) x.failed(new Error('the pictures’ worker stopped'));
+    answers.clear();
+  };
+  return w;
+}
+
+/** Drawn in the worker; on the page only where a browser cannot draw in one. */
+function drawn(ask: PictureAsk): Promise<Picture> {
+  if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return Promise.resolve(pictureFrom(ask));
+  worker ??= start();
+  const id = ++asked, to = worker;
+  // The map's pieces are this picture's own copies and are handed over; the heights may be read by others too.
+  return new Promise((done, failed) => { answers.set(id, { done, failed }); to.postMessage({ id, ...ask }, [...(ask.land?.cover ?? []), ...(ask.land?.near ?? [])].map((p) => p.data)); });
+}
+
 async function draw(a: Ask): Promise<void> {
   const { line } = a;
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -103,16 +134,16 @@ async function draw(a: Ask): Promise<void> {
   const [x0, y0, x1, y1] = m.merc;
   const bands = bandsAt(lat, lng);
   const cell = metresPerPoint(Math.log2(m.width / 512 / (x1 - x0)), lat);
-  // A picture without its towns and lakes is still the hike's mountain.
-  const land = await townAndWater(m.merc, m.width, m.height, cell).catch(() => null);
-  const got = hikePicture({
-    ground: { width: m.width, height: m.height, data: m.data, cell },
-    route: line.map(([x, y]) => ({ x: ((mercX(x) - x0) / (x1 - x0)) * m.width - 0.5, y: ((mercY(y) - y0) / (y1 - y0)) * m.height - 0.5 })),
-    forestTop: bands.alpineBottom - 150, alpineFrom: bands.alpineBottom,
-    snowFrom: groundSnow.now(),
-    town: land?.town ?? null, water: land?.water ?? null,
-    palette: palette(a.theme),
-  }, a.width, a.height);
+  const got = await drawn({
+    scene: {
+      ground: { width: m.width, height: m.height, data: m.data, cell },
+      route: line.map(([x, y]) => ({ x: ((mercX(x) - x0) / (x1 - x0)) * m.width - 0.5, y: ((mercY(y) - y0) / (y1 - y0)) * m.height - 0.5 })),
+      forestTop: bands.alpineBottom - 150, alpineFrom: bands.alpineBottom,
+      snowFrom: groundSnow.now(),
+      palette: palette(a.theme),
+    },
+    merc: m.merc, land: await townPieces(m.merc).catch(() => null), width: a.width, height: a.height,
+  });
   const g = a.canvas.getContext('2d')!;
   g.putImageData(new ImageData(got.pixels as Uint8ClampedArray<ArrayBuffer>, a.width, a.height), 0, 0);
   stroke(g, got.route, a.width);
