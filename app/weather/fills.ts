@@ -721,6 +721,13 @@ async function cellPacks(plan: ViewPlan, { lons, lats }: { lons: number[]; lats:
   });
 }
 
+/**
+ * Whether the card's button names a forecast model for this layer: the lines are then that model's. Elsewhere
+ * (the plain map, radar, a layer with sources of its own) they are the one picked for Temperature. Until Jan 1, 2027
+ * the Summary said HRDPS while its lines came from the model picked on Temperature (Kaden's photo, Dec 31 2026).
+ */
+const namesModel = (l: typeof S.active): boolean => !!l.picksModel || !(l.mapOnly || l.frames || l.ownData);
+
 let lineSeq = 0;
 let lineRetry = 0;
 /**
@@ -745,8 +752,7 @@ export async function updateLines(): Promise<void> {
   const view = marginView();
   if (!view) { clear(); return; }
   try {
-    // The layer's own model where it is a forecast layer; Temperature's elsewhere.
-    const plan = viewPlan(weather ? S.active : temperature, when, view, !zoomedOut());
+    const plan = viewPlan(namesModel(S.active) ? S.active : temperature, when, view, !zoomedOut());
     if (!plan.sources.length) { clear(); return; }
     const snow = kinds.includes('wetbulb');
     if (zoomedOut()) {

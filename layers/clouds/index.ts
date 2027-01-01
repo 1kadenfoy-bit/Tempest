@@ -254,6 +254,7 @@ export const clouds: LayerSlots = {
   id,
   title: 'Clouds',
   ownData: true,
+  picksModel: true,
   ownWater: true,
   method,
   methodSources: sources,
