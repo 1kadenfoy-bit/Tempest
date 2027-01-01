@@ -37,10 +37,11 @@ import { nearestStep } from '../../core/sources/plan';
 import { retryDelay } from '../../core/time/retry';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { elevationMosaic, type Mosaic } from '../map/elevation';
-import { groundLines, levelLine, type GroundPiece, type LineFeatures, type LineKind, type LineResult } from '../map/freezing-line';
+import { groundLines, levelLine, packLineGrid, type GroundPiece, type LineFeatures, type CellPack, type LineKind, type LineResult } from '../map/freezing-line';
 import { linesFor } from './lines';
 import { readAhead, stepsAhead, stopReadingAhead } from './read-ahead';
 import { steadyLinesFor } from './steady-lines';
+import { meanGround } from '../../core/temperature/ground-profile';
 import { features } from '../shell/feature-switches';
 import { groundLater } from './model-ground';
 import { mercatorWind, modelGround, nodeProfiles, packWind, screenWind, windComplete, type MercatorWind } from '../map/wind-field';
@@ -680,6 +681,46 @@ function putLines(l: Record<LineKind, LineFeatures>): void {
   (S.map.getSource('snow-line') as GeoJSONSource | undefined)?.setData(l.wetbulb);
 }
 
+/** The real ground a model's cells stand on is read at this zoom (about 100 m a value), or coarser over a wide view. */
+const CELL_GROUND_ZOOM = 9;
+/** The ground under the cells last asked for: the same at every hour. */
+let cellGround: { key: string; heights: number[] } = { key: '', heights: [] };
+/**
+ * What the lines need to work out temperature (and humidity) by height for a model without
+ * height data picked by hand (HRDPS West, ECMWF IFS), from its own 2 m values
+ * and the real ground under each of its cells (core/temperature/ground-profile.ts).
+ * Until Jan 1, 2027 the lines were traced straight from the 2 m values, so they
+ * followed the model's ground and not the mountain's height (Kaden, Dec 31 2026:
+ * "They are based on model not elevation"). Null when not all of it came.
+ */
+async function cellPacks(plan: ViewPlan, { lons, lats }: { lons: number[]; lats: number[] }, snow: boolean): Promise<{ id: string; pack: CellPack }[] | null> {
+  // Every node with the cells round it, so a line does not move as the map does.
+  const pad = 0.4, wide = pad / Math.max(0.1, Math.cos((lats[0]! * Math.PI) / 180));
+  const box: Box = [lons[0]! - wide, Math.max(-MAP_LAT, lats[0]! - pad), lons[lons.length - 1]! + wide, Math.min(MAP_LAT, lats[lats.length - 1]! + pad)];
+  const [ground, got] = await Promise.all([elevationMosaic(box, CELL_GROUND_ZOOM), groundPieces(plan, lineVars(snow), false, box)]);
+  if (!got) return null;
+  return plan.sources.flatMap((src) => {
+    const lon: number[] = [], lat: number[] = [], temp: number[] = [], rh: number[] = [];
+    const mine = got.filter((g) => g.src.id === src.id);
+    for (const { own: f, req } of mine) {
+      const [w, s, e, n] = f.bbox, t = f.values.temperature_2m, h = f.values.relative_humidity_2m;
+      for (let j = 0; t && j < f.ny; j++) {
+        const y = s + ((j + 0.5) / f.ny) * (n - s);
+        if (y < box[1] || y > box[3]) continue;
+        for (let i = 0; i < f.nx; i++) {
+          const x = w + ((i + 0.5) / f.nx) * (e - w) + req.shift, k = j * f.nx + i;
+          if (x < box[0] || x > box[2] || !Number.isFinite(t[k]!)) continue;
+          lon.push(x); lat.push(y); temp.push(t[k]!); rh.push(h?.[k] ?? NaN);
+        }
+      }
+    }
+    if (!lon.length) return [];
+    const key = `${src.id}|${ground.key}|${mine.map((g) => g.req.key).join(';')}|${box.join(',')}|${lon.length}`;
+    if (cellGround.key !== key) cellGround = { key, heights: lon.map((x, i) => meanGround(ground, x, lat[i]!, REGISTRY[src.id].gridKm)) };
+    return [{ id: src.id, pack: { lons, lats, cells: { lon, lat, height: cellGround.heights, temp, rh: snow && mine.every((g) => g.own.values.relative_humidity_2m) ? rh : null } } }];
+  });
+}
+
 let lineSeq = 0;
 let lineRetry = 0;
 /**
@@ -708,15 +749,24 @@ export async function updateLines(): Promise<void> {
     const plan = viewPlan(weather ? S.active : temperature, when, view, !zoomedOut());
     if (!plan.sources.length) { clear(); return; }
     const snow = kinds.includes('wetbulb');
-    if (zoomedOut() || plainModel(plan)) {
+    if (zoomedOut()) {
       const got = await groundPieces(plan, S.active === wind ? lineVars(snow) : outVars(), false);
       if (mine !== lineSeq || !got) return;
       const b = onScreen(S.map);
       putLines(groundLines(got.map((g) => toGround(g.own, g.req.shift)), kinds, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]).lines);
       return;
     }
-    const withProfile = { ...plan, sources: plan.sources.filter((x) => REGISTRY[x.id].profile) };
     const lattice = lineLattice(view);
+    if (plainModel(plan)) {
+      const [m, packs] = await Promise.all([elevationMosaic(view, S.map.getZoom(), mosaic), cellPacks(plan, lattice, snow)]);
+      if (mine !== lineSeq || !packs) return;
+      if (!packs.length) { clear(); return; }
+      const each = await steadyLinesFor(packs.map((x) => x.pack), m, kinds);
+      if (!each || mine !== lineSeq) return;
+      putLines(plan.single ? each[0]! : joinLines(packs.map(({ id }, k) => ({ id, res: { lines: each[k]!, cells: [], share: null } })), plan.mask).lines);
+      return;
+    }
+    const withProfile = { ...plan, sources: plan.sources.filter((x) => REGISTRY[x.id].profile) };
     const [m, grids] = await Promise.all([
       elevationMosaic(view, S.map.getZoom(), mosaic),
       planGrids(withProfile, lattice, [...nodeNeeds(temperature, false), ...(snow ? PROFILE_RH_VARIABLES : [])], false),
@@ -726,7 +776,7 @@ export async function updateLines(): Promise<void> {
     // The forecast service is busy: asked again when it may be.
     if (got.length < withProfile.sources.length && S.profiles.apiRetryAt) lineRetry = window.setTimeout(() => void updateLines(), S.profiles.apiRetryAt - clockNow() + 500);
     if (!got.length) { clear(); return; }
-    const each = await steadyLinesFor(got.map((x) => x.grid), m, kinds);
+    const each = await steadyLinesFor(got.map((x) => packLineGrid(x.grid)), m, kinds);
     if (!each || mine !== lineSeq) return;
     putLines(plan.single || each.length === 1 ? each[0]! : joinLines(got.map(({ src }, k) => ({ id: src.id, res: { lines: each[k]!, cells: [], share: null } })), plan.mask).lines);
   } catch (err) {
@@ -1103,10 +1153,10 @@ interface GroundRead {
   own: GridField;
 }
 
-/** Each model's surface values over its part of the screen, piece by piece; null when `cachedOnly` and not all in memory. */
-async function groundPieces(plan: ViewPlan, vars: SurfaceVariable[], cachedOnly: boolean): Promise<GroundRead[] | null> {
+/** Each model's surface values over its part of the screen (or of `area`), piece by piece; null when `cachedOnly` and not all in memory. */
+async function groundPieces(plan: ViewPlan, vars: SurfaceVariable[], cachedOnly: boolean, area?: Box): Promise<GroundRead[] | null> {
   const b = onScreen(S.map);
-  const screen: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  const screen: Box = area ?? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   // Every model's pieces at once: one after another, four models zoomed out took a minute (Dec 5).
   const asks = plan.sources.flatMap((src) => pieceRequests(plan, src, screen, S.map.getZoom()).map((req) => ({ src, req })));
   const settled = await Promise.allSettled(asks.map(({ src, req }) => groundField(src.run, src.step, vars, req, cachedOnly)));
