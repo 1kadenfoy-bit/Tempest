@@ -64,9 +64,9 @@ let log: [number, number][] = (() => {
  * How long to wait before a request of this weight fits under every limit (0:
  * now). Exported for tests, with the log passed in.
  */
-export function waitFor(weight: number, entries: [number, number][], now: number, forPin = false): number {
+export function waitFor(weight: number, entries: [number, number][], now: number, forPin = false, limits = LIMITS): number {
   let wait = 0;
-  for (const { ms, max: most, pin } of LIMITS) {
+  for (const { ms, max: most, pin } of limits) {
     const max = forPin ? pin : most;
     const recent = entries.filter(([t]) => t > now - ms).sort((x, y) => x[0] - y[0]);
     let used = recent.reduce((s, [, w]) => s + w, 0);
@@ -83,6 +83,11 @@ export function waitFor(weight: number, entries: [number, number][], now: number
   if (today + weight > (forPin ? DAY.pin : DAY.max)) wait = Math.max(wait, midnight + DAY.ms + 30_000 - now);
   return wait;
 }
+
+/** How long until this many calls fit under the hour's and the day's limits (0: now), for the automatic check (app/perf/check.ts). */
+export const roomIn = (calls: number): number => waitFor(calls, log, clockNow(), false, LIMITS.slice(1));
+/** Calls counted since a moment of clockNow(). */
+export const callsSince = (t: number): number => log.reduce((s, [at, w]) => (at >= t ? s + w : s), 0);
 
 /**
  * Held back on this side: the request would go over the phone's own count of

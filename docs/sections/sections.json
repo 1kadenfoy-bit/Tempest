@@ -221,6 +221,8 @@
       "title": "Performance",
       "brief": "docs/sections/performance.md",
       "paths": [
+        "app/feedback/**",
+        "core/feedback/**",
         "app/perf/**",
         "core/perf/**",
         "tools/perf/**",

@@ -88,6 +88,7 @@ export function startAppSettings(prefs: Prefs, hooks: AppSettingsHooks): AppSett
           stop: () => { closePanel(); void import('../perf/recorder').then((m) => m.stopRecording()); },
           show: () => { closePanel(); void import('../perf/recorder').then((m) => m.showKept()); },
         },
+        check: () => { closePanel(); void import('../perf/check').then((m) => m.openCheck(S)); },
       }),
     });
   };

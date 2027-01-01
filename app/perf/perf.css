@@ -83,3 +83,6 @@
   white-space: nowrap;
 }
 .perf-table .rec-what { white-space: normal; color: var(--ink); }
+
+/* The automatic check (check.ts): its Stop sits under the banner, over everything it opens. */
+.check-stop { z-index: 61; top: calc(var(--safe-top) + var(--topbar-h) + 48px); }

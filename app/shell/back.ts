@@ -9,6 +9,7 @@ type WatcherClass = new () => Watcher;
 
 /** The buttons that step back, topmost first. A window that is already closing has data-open="false". */
 const WAYS = [
+  '.fb-form .fb-close',
   '.avy-photo-close',
   '.perf-card .perf-close, .perf-card .rec-close',
   ".panel:not([data-open='false']) .panel-back",

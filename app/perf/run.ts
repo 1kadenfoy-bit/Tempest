@@ -196,7 +196,13 @@ export class Runner {
   private said: string[] = [];
   private sayObs: MutationObserver | null = null;
 
-  constructor(readonly S: AppState, readonly state: PerfState) {
+  /** Why the next part is left out (the check's budget is spent, or it was stopped); null: go on. */
+  gate: () => string | null = () => null;
+  /** Called after each part. */
+  after: (r: StepResult) => void | Promise<void> = () => undefined;
+
+  /** `title`: the test's name on screen. `keepAs`: where the results so far are kept, when not with the speed test's. */
+  constructor(readonly S: AppState, readonly state: PerfState, private title = 'Speed test', private keepAs?: (r: TourResult) => void) {
     this.rec = new FrameRecorder(S.map);
     this.readyObs = new MutationObserver((recs) => {
       for (const r of recs) if (document.body.getAttribute(r.attributeName!) === 'ready') this.readyTimes.push(performance.now());
@@ -236,7 +242,7 @@ export class Runner {
   }
 
   say(s: string): void {
-    this.banner.textContent = `Speed test: ${s} · please don't touch`;
+    this.banner.textContent = `${this.title}: ${s} · please don't touch`;
   }
 
   /**
@@ -251,7 +257,7 @@ export class Runner {
         const card = document.createElement('div');
         card.className = 'perf-card perf-start-card';
         card.setAttribute('role', 'dialog');
-        card.innerHTML = `<div class="perf-title">Speed test</div>
+        card.innerHTML = `<div class="perf-title">${this.title}</div>
           <p class="perf-text">This phone would not keep its screen on for the test. So it doesn't turn off halfway, set Auto-Lock to Never first: Settings, then Display &amp; Brightness, then Auto-Lock.</p>
           <p class="perf-text">Then come back and tap Start. Don't touch the screen until the results appear.</p>
           <div class="perf-buttons"><button class="perf-start">Start</button></div>`;
@@ -266,6 +272,13 @@ export class Runner {
 
   /** Runs one part of the test: its frames are recorded by the part itself; the stopwatch, hiding and messages here. */
   async step(name: string, group: string, fn: (r: StepResult) => Promise<void>): Promise<StepResult> {
+    const out = this.gate();
+    if (out !== null) {
+      const r: StepResult = { name, group, notes: [`left out: ${out}`], data: { leftOut: out } };
+      this.result.steps.push(r);
+      await this.after(r);
+      return r;
+    }
     this.say(name);
     stopwatch.part = name;
     this.said = [];
@@ -285,6 +298,7 @@ export class Runner {
     if (api.length) r.pointService = { requests: api.length, calls: round(api.reduce((s, f) => s + apiWeight(f.url), 0), 1) };
     if (this.said.length) r.said = [...new Set(this.said)];
     this.result.steps.push(r);
+    await this.after(r);
     this.keep();
     stopwatch.part = 'between';
     await sleep(500);
@@ -333,6 +347,7 @@ export class Runner {
 
   /** Keeps the results so far on the phone (keptResult). */
   keep(): void {
+    if (this.keepAs) { this.keepAs(this.result); return; }
     try { localStorage.setItem(KEPT, JSON.stringify(this.result)); } catch { /* storage full: the last copy stays */ }
   }
 }

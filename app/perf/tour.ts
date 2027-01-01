@@ -21,7 +21,7 @@ import { drawCost, fly, move, pairSteps, settled, tap, type Runner, type StepRes
  * the whole range around it at zoom 9: the zooms he uses most on a real day.
  */
 /** Whistler Peak (2,182 m) and Whistler Village at the bottom (about 670 m), for the pin drops (rule 16). */
-const PINS = {
+export const PINS = {
   peak: { name: 'peak', lng: -122.9569, lat: 50.0589 },
   village: { name: 'village', lng: -122.9574, lat: 50.1163 },
 };
@@ -43,7 +43,7 @@ function markAfter(t0: number, attrs: string[], ready: () => boolean, maxMs: num
  * soon its whole forecast (chart, cards) is in, and the map's frames
  * meanwhile. The pin goes back where it was after; nothing is saved.
  */
-async function pinDrops(run: Runner, r: StepResult): Promise<void> {
+export async function pinDrops(run: Runner, r: StepResult): Promise<void> {
   const { S } = run;
   const before = S.pin.get();
   const drops: { where: string; shownMs: number | null; forecastMs: number | null; readout: string }[] = [];
@@ -64,7 +64,7 @@ async function pinDrops(run: Runner, r: StepResult): Promise<void> {
   r.notes.push(drops.map((d) => `${d.where}: shown ${d.shownMs ?? '—'} ms, forecast ${d.forecastMs ?? '—'} ms (${d.readout})`).join(' · '));
 }
 
-const MOUNTAINS = {
+export const MOUNTAINS = {
   /** Whistler and Blackcomb; out to the Garibaldi Ranges. */
   whistler: { peak: [-122.93, 50.07] as [number, number], range: [-122.85, 50.0] as [number, number], zoom: 11.5 },
   /** Frosty Mountain; out to the Cascades round Manning Park. */
@@ -80,7 +80,7 @@ const PLACES = {
 };
 
 /** Switches to a layer through the layer menu, the way a finger does, and times it. */
-async function pickLayer(run: Runner, l: LayerSlots): Promise<Record<string, unknown>> {
+export async function pickLayer(run: Runner, l: LayerSlots): Promise<Record<string, unknown>> {
   const { S, state } = run;
   const open = await tap(document.getElementById('layer-button'));
   await sleep(500);
@@ -114,7 +114,7 @@ async function switchLayers(run: Runner, r: StepResult, order: LayerSlots[]): Pr
 }
 
 /** Four one-second moves, about a third of the screen each, ending where it began. */
-async function pan(S: AppState, dx = 140, dy = 220): Promise<void> {
+export async function pan(S: AppState, dx = 140, dy = 220): Promise<void> {
   for (const [x, y] of [[dx, 0], [0, dy], [-dx, 0], [0, -dy]] as const) await move(S, { offset: [0, 0], center: S.map.unproject([innerWidth / 2 + x, innerHeight / 2 + y]), duration: 1000 });
 }
 
@@ -138,7 +138,7 @@ async function arrive(run: Runner, r: StepResult, to: Parameters<AppState['map']
  * redrawn, 3 s in, the detail back. The frames out are the part's own; the
  * frames in, and how long each end took to draw its weather, are in `data`.
  */
-async function mountainToRange(run: Runner, r: StepResult, m: typeof MOUNTAINS.whistler): Promise<void> {
+export async function mountainToRange(run: Runner, r: StepResult, m: typeof MOUNTAINS.whistler): Promise<void> {
   const { S, state } = run;
   const pitch = S.map.getPitch(), bearing = S.map.getBearing();
   S.map.jumpTo({ center: m.peak, zoom: 13.5, pitch, bearing });
