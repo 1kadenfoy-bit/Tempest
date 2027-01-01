@@ -148,12 +148,34 @@ const kept = new KeptBlocks();
 /** The library's own record of a file, which it keeps in private fields. */
 interface Fields { fileSize: number | null; lastModified: string | null; eTag: string | null; metadataPromise: Promise<void> | null }
 
+/** Downloads under way at once, over every file: browsers open about six connections to a server, and more only queue. */
+const AT_ONCE = 6;
+/** How long a piece waits for its neighbours, and the most one download holds. */
+const GATHER = 15;
+export const MOST_JOINED = 256 * 1024;
+let under = 0;
+const queue: (() => void)[] = [];
+const slot = (): Promise<void> | void => { if (under < AT_ONCE) { under += 1; return; } return new Promise((res) => { queue.push(res); }); };
+const freed = () => { const next = queue.shift(); if (next) next(); else under -= 1; };
+
+interface Ask { offset: number; size: number; done: (data: Uint8Array) => void; failed: (err: unknown) => void }
+
+/** Takes the first pieces that touch each other out of `asks`, for one download. */
+export function takeJoined<T extends { offset: number; size: number }>(asks: T[], most = MOST_JOINED): T[] {
+  asks.sort((a, b) => a.offset - b.offset);
+  let n = 1, total = asks[0]!.size;
+  while (n < asks.length && asks[n]!.offset === asks[n - 1]!.offset + asks[n - 1]!.size && total + asks[n]!.size <= most) { total += asks[n]!.size; n += 1; }
+  return asks.splice(0, n);
+}
+
 /** One file: its size, tag and pieces from the phone when they are there, else from the network and then kept. */
 class KeptBackend extends OmHttpBackend {
   private asking: Promise<void> | null = null;
   /** The kept record this file was opened from, if it was. */
   private from: KeptFile | null = null;
   private refused = false;
+  private asks: Ask[] = [];
+  private gathering = false;
 
   constructor(private address: string, options: { retries: number; timeoutMs: number }) { super({ ...options, url: address }); }
 
@@ -179,18 +201,46 @@ class KeptBackend extends OmHttpBackend {
     if (this.id.tag) kept.keep(this.id);
   }
 
+  /**
+   * A piece from the network, in one download with the pieces beside it that
+   * are wanted at the same time. One hour of a temperature profile was about
+   * 120 downloads of 8 kB, half of them neighbours; a pin read from the files
+   * took some 6,000, minutes with the phone's radio on (Dec 31, 2026: Kaden's
+   * phone lost 7% in 15 minutes).
+   */
+  private joined(offset: number, size: number): Promise<Uint8Array> {
+    return new Promise((done, failed) => {
+      this.asks.push({ offset, size, done, failed });
+      if (!this.gathering) { this.gathering = true; setTimeout(() => void this.send(), GATHER); }
+    });
+  }
+
+  private async send(): Promise<void> {
+    await slot();
+    // Whatever came while it waited goes along.
+    const run = takeJoined(this.asks);
+    if (this.asks.length) void this.send(); else this.gathering = false;
+    const from = run[0]!.offset, last = run[run.length - 1]!;
+    try {
+      const data = await super.getBytes(from, last.offset + last.size - from);
+      for (const a of run) a.done(run.length === 1 ? data : data.slice(a.offset - from, a.offset - from + a.size));
+    } catch (err) {
+      for (const a of run) a.failed(err);
+    } finally { freed(); }
+  }
+
   override async asCachedReader(cache: BlockCache<bigint> | BlockCache<string>): Promise<OmFileReader> {
     await this.known();
     return super.asCachedReader(cache);
   }
 
-  override async getBytes(offset: number, size: number, signal?: AbortSignal): Promise<Uint8Array> {
+  override async getBytes(offset: number, size: number): Promise<Uint8Array> {
     await this.known();
     const id = this.id;
     const hit = id.tag ? await kept.piece(id, offset, size) : undefined;
     if (hit) return hit;
     try {
-      const data = await super.getBytes(offset, size, signal);
+      const data = await this.joined(offset, size);
       if (id.tag) kept.keep(id, { offset, data });
       return data;
     } catch (err) {

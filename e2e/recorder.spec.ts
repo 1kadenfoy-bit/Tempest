@@ -27,6 +27,8 @@ test('records use across a reopening, and shares a file without places', async (
   await page.mouse.up();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/screens/recorder-on.png' });
+  // A finger whose lift is never heard (Kaden's second recording, Jan 1, 2027): what comes after is still written down by itself.
+  await page.evaluate(() => document.querySelector('#map canvas')!.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 99, isPrimary: true, bubbles: true, clientX: 195, clientY: 330 })));
   await page.click('#layer-button');
   await page.waitForTimeout(500);
   await page.getByRole('dialog', { name: 'Layers' }).getByRole('button', { name: 'Tides' }).click();
@@ -53,6 +55,8 @@ test('records use across a reopening, and shares a file without places', async (
   expect(what).toContain('Tap: layer button');
   expect(what).toContain('Switch to tide');
   expect(r.actions.find((a) => a.what === 'Pan the map')!.steps.length).toBeGreaterThan(0);
+  expect(r.sessions[0]!.byLayer!.tide!.seconds).toBeGreaterThan(1);
+  expect(Object.values(r.sessions[0]!.byLayer!).reduce((n, l) => n + l.mapDraws, 0)).toBeGreaterThan(0);
   expect(text).not.toMatch(/49\.\d{2}|122\.\d{2}|lat|https?:/i);
 
   await card.locator('.rec-delete').click();

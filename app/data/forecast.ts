@@ -621,20 +621,23 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     // numbers (the same model cell; checked hour by hour Nov 17), so the map,
     // the pin and saved areas still agree.
     try {
-      return await S.profiles.pinSeries(r, lat, lng, onPartial, { amounts: true, pastHours: past, extra, noFiles: true });
+      return await S.profiles.pinSeries(r, lat, lng, onPartial, { amounts: true, pastHours: past, extra });
     } catch (err) {
       console.warn('point API unavailable for the pin; reading the map files', err);
     }
   }
+  // Hour by hour from the map files (minutes, thousands of downloads) only when the service is out for long (its hourly
+  // or daily limit), and only what this layer shows: every layer's wind by height was a third of it (Jan 1, 2027).
+  const fromFiles = (onPart?: (s: PointSeries) => void) => S.profiles.nearSeries(r, lat, lng, Infinity, layer.pinNeeds.filter((v) => !isAmount(v)), onPart);
   if (m === 'hrdps' && amounts) {
     // Without the point API (or offline): amounts from the map files or the
     // saved area. The profile joins from the files hour by hour (minutes,
-    // thousands of reads) only when the service is out for long (its daily
-    // limit); a brief refusal waits for the service (the series asks again).
+    // thousands of reads) only when the service is out for long (its hourly
+    // or daily limit); a brief refusal waits for the service (the series asks again).
     // Before Nov 28 it always read the files: about 6,000 pieces a pin.
     const own = (S.usingSaved ? await savedSeries(r, lat, lng) : null) ?? (S.usingSaved ? null : await fetchPointSeries(r, precip.needs, lat, lng));
     if (!own) throw new Error('the pin is outside the saved areas');
-    const profP = S.profiles.pinSeries(r, lat, lng, undefined, { amounts: past > 0, pastHours: past, extra, noFiles: !S.profiles.apiLongDown }).catch((err) => { console.warn('no profile for the pin', err); return null; });
+    const profP = (!S.usingSaved && S.profiles.apiLongDown ? fromFiles() : S.profiles.pinSeries(r, lat, lng, undefined, { amounts: past > 0, pastHours: past, extra })).catch((err) => { console.warn('no profile for the pin', err); return null; });
     const quick = await Promise.race([profP, new Promise<null>((res) => setTimeout(() => res(null), 5000))]);
     if (quick) return overlay(quick, own);
     void profP.then((prof) => { if (prof) onLater?.(overlay(prof, own)); });
@@ -644,8 +647,13 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     if (!S.usingSaved) partialSeries.add(own);
     return own;
   }
-  // Hour by hour from the map files (minutes) only when the service is out for long (its hourly or daily limit).
-  if (m === 'hrdps') return S.profiles.pinSeries(r, lat, lng, onPartial, { amounts, profile: spec.profile, pastHours: past, extra, noFiles: !S.profiles.apiLongDown });
+  if (m === 'hrdps' && !S.usingSaved && S.profiles.apiLongDown) {
+    const own = await fromFiles(onPartial);
+    // Without the past hours: asked of the service once it answers again.
+    partialSeries.add(own);
+    return own;
+  }
+  if (m === 'hrdps') return S.profiles.pinSeries(r, lat, lng, onPartial, { amounts, profile: spec.profile, pastHours: past, extra });
   // Longer models: the point API gives every hour in one request. Without it,
   // precipitation reads its amounts from the model's map files (the profile,
   // hour by hour over days, would be too slow; rain or snow then uses the
@@ -654,7 +662,7 @@ export async function modelSeries(layer: LayerSlots, m: ModelId, first: boolean,
     // Never days of map files hour by hour (that takes many minutes): without
     // the service, profiles wait for it (the series asks again); amounts read
     // their own files only when the service is out for long, like the profile.
-    return await S.profiles.pinSeries(r, lat, lng, onPartial, { amounts, profile: spec.profile, pastHours: past, noFiles: true, extra });
+    return await S.profiles.pinSeries(r, lat, lng, onPartial, { amounts, profile: spec.profile, pastHours: past, extra });
   } catch (err) {
     if (S.usingSaved || err instanceof OutsideModelError || !S.profiles.apiLongDown) throw err;
     if (amounts) {
