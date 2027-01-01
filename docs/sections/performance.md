@@ -177,7 +177,7 @@ see what merely looks wrong, or a believable wrong forecast.
   next opening after a crash (`check-kept.ts`).
 - Its pictures and results hold no place of the person's: the places are
   fixed, and Find and Trips, which can show their own hikes, are not pictured.
-- On the build machine a live quick check took 7 minutes and 609 calls
+- On the build machine live quick checks took 6 to 7 minutes and 609 to 778 calls
   (Dec 31). Pictures a second there mean nothing: it has no graphics chip.
 
 ## Testers' feedback (Dec 31, temporary)

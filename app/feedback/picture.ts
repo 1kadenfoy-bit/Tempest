@@ -42,16 +42,24 @@ async function inside(url: string): Promise<string | null> {
   } catch { return null; }
 }
 
+/** A sheet as it was written. The browser's own reading of a rule loses a `font: var(…)` that a later line adds to. */
+async function written(sheet: CSSStyleSheet, rules: CSSRuleList): Promise<string> {
+  const text = sheet.href ? await fetch(sheet.href).then((r) => (r.ok ? r.text() : null)).catch(() => null) : sheet.ownerNode?.textContent;
+  return (text ?? [...rules].map((r) => r.cssText).join('\n')).replace(/@font-face\s*\{[^}]*\}|@charset[^;]*;/g, '');
+}
+
 /** The page's style sheets as text, the app's own fonts inside. */
 async function styles(): Promise<string> {
   const out: string[] = [];
+  const sheets: Promise<string>[] = [];
   const fonts: Promise<void>[] = [];
   const files = new Map<string, Promise<string | null>>();
   for (const sheet of document.styleSheets) {
     let rules: CSSRuleList;
     try { rules = sheet.cssRules; } catch { continue; }
+    sheets.push(written(sheet, rules));
     for (const rule of rules) {
-      if (!(rule instanceof CSSFontFaceRule)) { out.push(rule.cssText); continue; }
+      if (!(rule instanceof CSSFontFaceRule)) continue;
       const file = /url\("?([^")]+\.woff2[^")]*)"?\)/.exec(rule.cssText)?.[1], letters = rule.style.getPropertyValue('unicode-range');
       // Plain letters only, and not the equations' many fonts.
       if (!file || /katex/i.test(rule.style.getPropertyValue('font-family')) || (letters && !/U\+0*-/i.test(letters))) continue;
@@ -63,7 +71,7 @@ async function styles(): Promise<string> {
   }
   await Promise.all(fonts);
   // What was moving stands at its end.
-  return `${out.join('\n')}\n*,*::before,*::after{animation:none!important;transition:none!important}`;
+  return `${[...out, ...await Promise.all(sheets)].join('\n')}\n*,*::before,*::after{animation:none!important;transition:none!important}`;
 }
 
 /** The whole screen as a JPEG data address, and whether the cards over the map are in it. */
