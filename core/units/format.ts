@@ -143,7 +143,7 @@ export function phoneTimeZone(): string {
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 /** One formatter per locale, zone and options: building them is the slow part of formatting a time. */
-function dtf(locale: string, timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+export function dtf(locale: string, timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `${locale}|${timeZone}|${JSON.stringify(options)}`;
   let f = formatters.get(key);
   if (!f) { f = new Intl.DateTimeFormat(locale, { timeZone, ...options }); formatters.set(key, f); }
