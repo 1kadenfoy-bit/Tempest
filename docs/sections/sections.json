@@ -207,6 +207,7 @@
         "public/recorded-sw.js",
         "recorded/**",
         "tools/record-weather.mjs",
+        "tools/icon-cells.mjs",
         "tools/recorded-weather.mjs",
         "tools/record/**",
         "e2e/readings.ts",

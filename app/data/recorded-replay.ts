@@ -95,31 +95,31 @@ export function makeReplay(entries: Record<string, RecordedEntry>): Replay {
     return null;
   };
 
-  return {
-    find(method, url, range) {
-      const hit = entries[keyOf(method, url, range)];
-      if (hit) {
-        const parts = hit.offset !== undefined && hit.length !== undefined ? [{ offset: hit.offset, length: hit.length }] : [];
-        return { status: hit.status, headers: hit.headers, parts };
-      }
-      if (method !== 'GET' && method !== 'HEAD') return null;
-      const all = piecesOf(url);
-      if (!all.length) return null;
-      // Pieces of one version of the file only (they all are: a run's files never change).
-      const first = all[0]!;
-      const total = first.total;
-      const tag = first.entry.headers['etag'];
-      const list = all.filter((p) => p.total === total && p.entry.headers['etag'] === tag);
-      const headers = fileHeaders(first.entry);
-      if (method === 'HEAD') return { status: 200, headers: { ...headers, 'content-length': String(total) }, parts: [] };
-      if (!range) {
-        const parts = cover(list, 0, total - 1);
-        return parts ? { status: 200, headers, parts } : null;
-      }
-      const want = parseRange(range, total);
-      if (!want) return null;
-      const parts = cover(list, want[0], want[1]);
-      return parts ? { status: 206, headers: { ...headers, 'content-range': `bytes ${want[0]}-${want[1]}/${total}` }, parts } : null;
-    },
+  const find = (method: string, url: string, range?: string | null): ReplayAnswer | null => {
+    const hit = entries[keyOf(method, url, range)];
+    if (hit) {
+      const parts = hit.offset !== undefined && hit.length !== undefined ? [{ offset: hit.offset, length: hit.length }] : [];
+      return { status: hit.status, headers: hit.headers, parts };
+    }
+    if (method !== 'GET' && method !== 'HEAD') return null;
+    const all = piecesOf(url);
+    if (!all.length) return null;
+    // Pieces of one version of the file only (they all are: a run's files never change).
+    const first = all[0]!;
+    const total = first.total;
+    const tag = first.entry.headers['etag'];
+    const list = all.filter((p) => p.total === total && p.entry.headers['etag'] === tag);
+    const headers = fileHeaders(first.entry);
+    if (method === 'HEAD') return { status: 200, headers: { ...headers, 'content-length': String(total) }, parts: [] };
+    if (!range) {
+      const parts = cover(list, 0, total - 1);
+      return parts ? { status: 200, headers, parts } : null;
+    }
+    const want = parseRange(range, total);
+    if (!want) return null;
+    const parts = cover(list, want[0], want[1]);
+    return parts ? { status: 206, headers: { ...headers, 'content-range': `bytes ${want[0]}-${want[1]}/${total}` }, parts } : null;
   };
+  // DWD's models under the names they had when the sets were recorded, on rows and columns (the reader takes both).
+  return { find: (method, url, range) => find(method, url, range) ?? (/_native\//.test(url) ? find(method, url.replace('_global_native/', '/').replace('_native/', '/'), range) : null) };
 }

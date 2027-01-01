@@ -7,6 +7,7 @@
 // Small blocks and parallel reads fetch only the chunks the box touches.
 import { LruBlockCache, OmDataType, type OmFileReader } from '@openmeteo/file-reader';
 import { GridFactory, domainOptions } from '@openmeteo/weather-map-layer';
+import { fill, planFor, readSpans, type CellPlan, type PlainGrid } from './icon-cells';
 import type { NativeBox } from './index';
 import { KeptPool } from './kept-blocks';
 import { valuesIn, wideTurn } from './wide-turn';
@@ -85,18 +86,34 @@ async function limited<T>(tasks: (() => Promise<T>)[], limit = PARALLEL): Promis
 /** Map files hold [y, x], or [y, x, time] with one time. */
 const fileRanges = (child: OmFileReader, ranges: { start: number; end: number }[]) => (child.getDimensions().length === 3 ? [...ranges, { start: 0, end: 1 }] : ranges);
 
-/** Download a variable's pieces into the block cache, without unpacking them. */
-async function fetchOne(root: OmFileReader, variable: string, ranges: { start: number; end: number }[]): Promise<void> {
-  const child = await root.getChildByName(variable);
-  try { await child?.readPrefetch({ ranges: fileRanges(child, ranges) }); } finally { child?.dispose(); }
+/** For a file of DWD's triangles (icon-cells.ts), how a box of the model's plain grid is filled from it; null for every other file. */
+const planOf = (model: string, url: string, field: OmFileReader, ranges: { start: number; end: number }[]): Promise<CellPlan> | null =>
+  planFor(url, field.getDimensions(), domainFor(model).grid as PlainGrid, ranges, (u, c, use) => pool.withReader(u, c, use), wideCache);
+
+/** One field's values over a box. */
+async function readField(model: string, url: string, field: OmFileReader, ranges: { start: number; end: number }[]): Promise<Float32Array> {
+  const plan = await planOf(model, url, field, ranges);
+  if (plan) return fill(await readSpans(field, plan.spans), plan.from);
+  return (await field.read({ type: OmDataType.FloatArray, ranges: fileRanges(field, ranges) })) as Float32Array;
 }
 
-async function readOne(root: OmFileReader, variable: string, ranges: { start: number; end: number }[]): Promise<Float32Array> {
+/** Download a variable's pieces into the block cache, without unpacking them. */
+async function fetchOne(model: string, url: string, root: OmFileReader, variable: string, ranges: { start: number; end: number }[]): Promise<void> {
+  const child = await root.getChildByName(variable);
+  if (!child) return;
+  try {
+    const plan = await planOf(model, url, child, ranges);
+    if (plan) await Promise.all(plan.spans.map((s) => child.readPrefetch({ ranges: [{ start: 0, end: 1 }, s] })));
+    else await child.readPrefetch({ ranges: fileRanges(child, ranges) });
+  } finally { child.dispose(); }
+}
+
+async function readOne(model: string, url: string, root: OmFileReader, variable: string, ranges: { start: number; end: number }[]): Promise<Float32Array> {
   const child = await root.getChildByName(variable);
   if (!child) return new Float32Array(0);
   try {
     // The reader makes this array for this read alone, so it is changed in place, not copied.
-    const out = (await child.read({ type: OmDataType.FloatArray, ranges: fileRanges(child, ranges) })) as Float32Array;
+    const out = await readField(model, url, child, ranges);
     // The files keep wind in m/s; the app's vocabulary is km/h (checked Nov 17
     // against the point service, which answers in km/h).
     if (/^wind_(speed|gusts)_/.test(variable)) for (let i = 0; i < out.length; i++) out[i]! *= 3.6;
@@ -115,7 +132,7 @@ async function readOne(root: OmFileReader, variable: string, ranges: { start: nu
 export async function readBoxFast(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[]): Promise<NativeBox> {
   const values: Record<string, Float32Array> = {};
   await pool.withReader(fileUrl, cache, async (root) => {
-    const got = await limited(variables.map((v) => () => readOne(root, v, ranges)));
+    const got = await limited(variables.map((v) => () => readOne(model, fileUrl, root, v, ranges)));
     variables.forEach((v, i) => { values[v] = got[i]!; });
   });
   return { model, ranges, values };
@@ -130,7 +147,7 @@ export const GROUND = 'ground';
  * file that holds this one field: the file is the field, not a list of them.
  */
 export async function readGround(model: string, fileUrl: string, ranges: { start: number; end: number }[], wide = false): Promise<NativeBox> {
-  const got = await pool.withReader(fileUrl, wide ? wideCache : cache, (root) => root.read({ type: OmDataType.FloatArray, ranges: fileRanges(root, ranges) })) as Float32Array;
+  const got = await pool.withReader(fileUrl, wide ? wideCache : cache, (root) => readField(model, fileUrl, root, ranges));
   return { model, ranges, values: { [GROUND]: got.map((v) => (v <= SEA ? 0 : v)) } };
 }
 
@@ -142,10 +159,10 @@ export async function readGround(model: string, fileUrl: string, ranges: { start
  */
 export function readWideBox<T>(model: string, fileUrl: string, variables: string[], ranges: { start: number; end: number }[], use: (box: NativeBox) => Promise<T>): Promise<T> {
   return pool.withReader(fileUrl, wideCache, async (root) => {
-    await Promise.all(variables.map((v) => fetchOne(root, v, ranges)));
+    await Promise.all(variables.map((v) => fetchOne(model, fileUrl, root, v, ranges)));
     return wideTurn(valuesIn(ranges, variables.length), async () => {
       const values: Record<string, Float32Array> = {};
-      for (const v of variables) values[v] = await readOne(root, v, ranges);
+      for (const v of variables) values[v] = await readOne(model, fileUrl, root, v, ranges);
       return use({ model, ranges, values });
     });
   });
@@ -171,7 +188,7 @@ export async function readPlaces(model: string, fileUrl: string, variables: stri
       const out = new Float32Array(places.length).fill(NaN);
       await Promise.all(cells.map(async (c, i) => {
         if (!c) return;
-        const src = await readOne(root, v, c.ranges);
+        const src = await readOne(model, fileUrl, root, v, c.ranges);
         if (src.length) out[i] = c.grid.getInterpolatedValue(src, c.lat, c.lon, 'nearest');
       }));
       values[v] = out;
