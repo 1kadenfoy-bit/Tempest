@@ -129,6 +129,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
     combines: true,
     stationReading: 'any',
     ownData: true,
+    picksModel: true,
     daily: 'date',
     chartLabel: 'Seven days: the sky, the highest and lowest temperature, and the rain or snow of each.',
     legend: (doc) => doc.createElement('div'),
