@@ -127,8 +127,9 @@ export function joinLine(g: RiverGauge, from: number, past: Readings | null, for
   return line;
 }
 
-/** The line's value at a time (ms), blended between its hours; NaN outside. */
-export function lineAt(line: GaugeLine, of: 'flow' | 'lo' | 'hi' | 'level', t: number): number {
+/** The line's value at a time (ms), blended between its hours; NaN outside, and before the gauge's readings have come. */
+export function lineAt(line: GaugeLine | undefined, of: 'flow' | 'lo' | 'hi' | 'level', t: number): number {
+  if (!line) return NaN;
   const v = line[of], x = t / HOUR - line.from, i = Math.floor(x);
   if (!(i >= 0) || i >= v.length) return NaN;
   const a = v[i]!, b = v[i + 1];
@@ -141,7 +142,8 @@ export function levelAtFlow(g: RiverGauge, line: GaugeLine, q: number): number {
   return levelFromFlow(g.rate, q) + (was !== undefined && was > 0 && Number.isFinite(h) ? h! - levelFromFlow(g.rate, was) : 0);
 }
 /** The change of flow over the day after a time (%); NaN where the day is not covered. */
-export function changeAt(line: GaugeLine, t: number): number {
+export function changeAt(line: GaugeLine | undefined, t: number): number {
+  if (!line) return NaN;
   const a = lineAt(line, 'flow', t), b = lineAt(line, 'flow', t + 24 * HOUR);
   return a > 0 && Number.isFinite(b) && t / HOUR + 24 <= line.end ? (b / a - 1) * 100 : NaN;
 }

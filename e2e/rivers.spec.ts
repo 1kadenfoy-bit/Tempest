@@ -21,10 +21,11 @@ const PLACES = {
   skykomish: { lng: -121.6668, lat: 47.8373, label: 'Skykomish River' },
   monroe: { lng: -121.9922, lat: 47.8386, label: 'Skykomish River' },
   canyon: { lng: -112.13461, lat: 36.09938, label: 'Colorado River' },
+  lynn: { lng: -123.0189, lat: 49.3445, label: 'North Vancouver' },
   ridge: { lng: -123.4, lat: 49.42, label: 'Ridge' },
 };
 
-async function open(page: Page, at: keyof typeof PLACES, files = true) {
+async function open(page: Page, at: keyof typeof PLACES, files = true, before = async () => {}, opened = async () => {}) {
   await page.route(/api\.weather\.gc\.ca.*hydrometric/, (r) => {
     const one = /STATION_NUMBER=(\w+)/.exec(r.request().url())?.[1], prov = /PROV_TERR_STATE_LOC=(\w+)/.exec(r.request().url())?.[1], list = gauges.filter((g) => (one ? g.id === one : g.prov === prov));
     const features = list.flatMap((g) => Array.from({ length: one ? 72 : 2 }, (_, k) => ({ properties: { STATION_NUMBER: g.id, DATETIME: new Date(NOW - 30 * 60_000 - k * H).toISOString(), LEVEL: 2, DISCHARGE: g.pct?.[4] ?? 1 } })));
@@ -41,8 +42,10 @@ async function open(page: Page, at: keyof typeof PLACES, files = true) {
   await page.addInitScript((pin) => {
     if (!localStorage.getItem('tempest.prefs.v1')) localStorage.setItem('tempest.prefs.v1', JSON.stringify({ lastPin: pin }));
   }, PLACES[at]);
+  await before();
   await page.goto('/?insets=47,34');
   await pickLayer(page, 'Rivers');
+  await opened();
   await expect(page.locator('body')).toHaveAttribute('data-river-pin', /./, { timeout: 60_000 });
   await expect(page.locator('body')).toHaveAttribute('data-rivers', files ? 'ready' : 'part', { timeout: 60_000 });
 }
@@ -81,6 +84,24 @@ test('without a gauge it estimates the flow, says that it does, and which gauges
   await page.click('#sheet-handle');
   await expect(page.locator('#sheet')).toContainText('Flow worked out from');
   await expect(page.locator('#sheet')).toContainText('High or low, from these gauges');
+});
+
+// Dec 31, 2026, North Vancouver: the river lines come with the app and the
+// readings over the network, so the river at the pin is often found first.
+test('a river found before the gauges have answered waits for them', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await open(page, 'lynn', true, async () => {
+    await page.route(/hydrometric|station-data\/rivers/, async (r) => { await held; await r.fallback(); });
+  }, async () => {
+    await expect(page.locator('body')).toHaveAttribute('data-river-pin', 'estimate', { timeout: 60_000 });
+    await expect(page.locator('#hero-value')).not.toHaveText(/\d/);
+    answer();
+  });
+  await expect(page.locator('#hero-value')).toHaveText(/^(~[\d.]+|Usual)$/);
+  expect(errors).toEqual([]);
 });
 
 test('gauges stand on the map as weather stations do, with a window of what was measured', async ({ page }) => {
