@@ -50,9 +50,9 @@ async function steadyLine(page: Page, id: string): Promise<Feature[]> {
   return now;
 }
 
-async function open(page: Page, layer: string) {
+async function open(page: Page, layer: string, layerModels: Record<string, string> = {}) {
   await page.route('https://api.open-meteo.com/v1/forecast?**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: profiles(r.request().url()) }));
-  await page.addInitScript((l) => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: l, features: { freezingLine: true, snowLine: true } })), layer);
+  await page.addInitScript(([l, m]) => localStorage.setItem('tempest.prefs.v1', JSON.stringify({ layer: l, layerModels: m, features: { freezingLine: true, snowLine: true } })), [layer, layerModels] as const);
   await page.goto(HOME);
   await settled(page);
 }
@@ -107,4 +107,15 @@ test('the freezing line stays where it is as the map zooms', async ({ page }) =>
     // Within 3 screen points: the ground itself is drawn more coarsely further out, as contour lines are.
     expect(median / pixel, `zoom ${zoom}`).toBeLessThan(3);
   }
+});
+
+// Kaden's photo, Dec 31 2026: the Summary said HRDPS while its lines came from the model picked on Temperature.
+test('the lines on the Summary are from the model its card names', async ({ page }) => {
+  await open(page, 'wind', { temperature: 'hrdps-west' });
+  await pickLayer(page, 'Summary');
+  await expect(page.locator('#model-pill')).toContainText(/^HRDPS$/);
+  await expect.poll(async () => (await line(page, 'freezing-line')).map((f) => f.properties.label)[0], { timeout: 60_000 }).toMatch(/^0 °C · [\d,]+ m$/);
+  // The made-up profiles' freezing level, which only a model with temperatures by height reads.
+  const heights = (await line(page, 'freezing-line')).map((f) => Number(f.properties.label.replace(/^.*· |\D/g, '')));
+  for (const h of heights) expect(Math.abs(h - 1100)).toBeLessThan(230);
 });

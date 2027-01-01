@@ -269,6 +269,8 @@ export interface LayerSlots extends DetailSlots {
    * layer's name (Dec 11, 2026).
    */
   ownData?: boolean | undefined;
+  /** An `ownData` layer whose source button still picks a forecast model (clouds, the Summary). */
+  picksModel?: boolean | undefined;
   /** An `ownData` layer whose time line is its source's own hours, not the forecast models' (air quality, tides). */
   ownHours?: boolean | undefined;
   /**
