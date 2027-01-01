@@ -1,9 +1,8 @@
 // Hands the 0 °C and snow lines to their worker (steady-lines-worker.ts). One
 // handover at a time: a newer one replaces an older one still waiting. Without a
 // worker (a browser without one, or its file did not load) they are worked out here.
-import { lineHeights, packLineGrid, steadyLines, type LineFeatures, type LineKind, type LinePack } from '../map/freezing-line';
+import { lineHeights, linesOfModel, type CellPack, type LineFeatures, type LineKind, type LinePack } from '../map/freezing-line';
 import type { Mosaic } from '../map/elevation';
-import type { NodeData } from '../data/profile-source';
 import { unitSystem, type UnitSystem } from '../../core/units/format';
 
 /** Grid cells across the longer side of the view and its margin: about one every 3 screen points on a phone. */
@@ -17,13 +16,13 @@ export interface SteadyAsk {
   mosaic?: Pick<Mosaic, 'merc' | 'width' | 'height' | 'data'>;
   maxSize: number;
   kinds: LineKind[];
-  packs: LinePack[];
+  packs: (LinePack | CellPack)[];
   /** The labels' heights are written in the app's units, which a worker does not share. */
   units: UnitSystem;
 }
 export interface SteadyAnswer { seq: number; lines: Lines[] | null }
 
-interface Job { m: Mosaic; kinds: LineKind[]; packs: LinePack[]; done: (lines: Lines[] | null) => void }
+interface Job { m: Mosaic; kinds: LineKind[]; packs: (LinePack | CellPack)[]; done: (lines: Lines[] | null) => void }
 
 let worker: Worker | null | undefined;
 let workerHas = '';
@@ -33,7 +32,7 @@ let queued: Job | null = null;
 
 function here(job: Job): Lines[] {
   const hts = lineHeights(job.m, MAX_SIZE);
-  return job.packs.map((p) => steadyLines(p, hts, job.kinds));
+  return job.packs.map((p) => linesOfModel(p, hts, job.kinds));
 }
 
 function next(): void {
@@ -78,11 +77,11 @@ function startWorker(): void {
   };
 }
 
-/** The lines of each model's nodes over the terrain; null when a newer ask replaced this one. */
-export function steadyLinesFor(grids: NodeData[], m: Mosaic, kinds: LineKind[]): Promise<Lines[] | null> {
+/** The lines of each model's nodes (packed: packLineGrid, or cellPacks in fills.ts) over the terrain; null when a newer ask replaced this one. */
+export function steadyLinesFor(packs: (LinePack | CellPack)[], m: Mosaic, kinds: LineKind[]): Promise<Lines[] | null> {
   startWorker();
   return new Promise((done) => {
-    const job: Job = { m, kinds, packs: grids.map((g) => packLineGrid(g)), done };
+    const job: Job = { m, kinds, packs, done };
     if (!busy) { send(job); return; }
     queued?.done(null);
     queued = job;
