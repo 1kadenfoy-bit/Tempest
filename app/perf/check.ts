@@ -32,7 +32,7 @@ import { sleep, type FrameStats } from './frames';
 import { watchFetches, type FetchRecord } from './marks';
 import { move, Runner, settled, type StepResult } from './run';
 import { shareFile } from './share';
-import { mountainToRange, MOUNTAINS, pan, pickLayer, pinDrops, PINS } from './tour';
+import { mountainToRange, MOUNTAINS, hasOwnMark, ownMark, pan, pickLayer, pinDrops, PINS } from './tour';
 
 /** Where the water layers are looked at: Horseshoe Bay, on Howe Sound. */
 const SEA = { lng: -123.27, lat: 49.385 };
@@ -157,7 +157,7 @@ async function run(S: AppState, kind: CheckKind): Promise<void> {
     const found = judge(feature, {
       wrong: seen.wrong,
       errors: errors.filter((e) => e.at >= e0).map((e) => e.text),
-      sources: failed(f0),
+      sources: [...new Set([...failed(f0), ...(seen.wrong.length ? waiting(f0) : [])])],
       readyMs: seen.readyMs ?? null,
       fps: seen.frames?.fps ?? null,
       worstMs: Math.max(seen.freezeMs ?? 0, seen.frames?.worstMs ?? 0),
@@ -212,6 +212,11 @@ function failed(since: number): string[] {
   return [...new Set(bad.map((f) => `${host(f.url)}${f.status ? ` (${f.status})` : ''}`))];
 }
 
+/** Servers that have kept the app waiting for more than 10 s since a request. */
+function waiting(since: number): string[] {
+  return fetches!.slice(since).filter((f) => f.status === 0 && !f.error && f.ms === 0 && performance.now() - f.start > 10_000).map((f) => host(f.url));
+}
+
 function judgePart(r: StepResult, threw: string[], sources: string[]): Finding {
   const feature = `${r.group === 'Features' ? '' : 'Tour: '}${r.name}`;
   if (r.data.leftOut) return { feature, verdict: 'skipped', said: [String(r.data.leftOut)] };
@@ -239,7 +244,7 @@ async function quickCheck(S: AppState, run: Runner, look: LookAt): Promise<void>
     const wrong: string[] = [];
     map.jumpTo({ center: MOUNTAINS.whistler.peak, zoom: MOUNTAINS.whistler.zoom, bearing: 0 });
     pinAt(PINS.peak);
-    const ready = await settled(S, run.state, 20_000);
+    const ready = await settled(S, null, 20_000);
     if (ready === null) wrong.push('the map was not complete after 20 s');
     const shot = await mapPicture(map);
     if (!shot) wrong.push('the map did not draw');
@@ -255,10 +260,12 @@ async function quickCheck(S: AppState, run: Runner, look: LookAt): Promise<void>
 
   const layer = async (l: LayerSlots): Promise<Look> => {
     const wrong: string[] = [];
-    const x = l === S.active ? null : await pickLayer(run, l);
+    const x = l === S.active ? null : await pickLayer(run, l, false);
     if (S.active !== l) return { wrong: ['it did not open from the Layers window'] };
-    const ready = (x?.readyMs ?? x?.settleMs ?? null) as number | null;
+    const ready = (x?.readyMs ?? null) as number | null;
     if (x && x.readyMs === null && DRAWN.includes(l.id) && document.body.dataset.fill !== 'ready') wrong.push('no weather on the map in 15 s');
+    if (x && x.readyMs === null && hasOwnMark(l) && !ownMark(l)) wrong.push('nothing of it on the map in 15 s');
+    if (ownMark(l) === 'error') wrong.push('its data did not come');
     if (x && x.settleMs === null) wrong.push('the map was not complete after 15 s');
     if (!l.mapOnly) {
       if ((await until(() => document.querySelector<HTMLElement>('.pin-readout')?.dataset.loading === 'false', 25_000)) === null) wrong.push('the pin never showed a value');
@@ -281,14 +288,14 @@ async function quickCheck(S: AppState, run: Runner, look: LookAt): Promise<void>
   if (sea.length) {
     map.jumpTo({ center: [SEA.lng, SEA.lat], zoom: 11 });
     pinAt(SEA);
-    await settled(S, run.state, 15_000);
+    await settled(S, null, 15_000);
     for (const l of sea) await look(l.title, () => layer(l));
     map.jumpTo({ center: MOUNTAINS.whistler.peak, zoom: MOUNTAINS.whistler.zoom });
     pinAt(PINS.peak);
   }
   // The rest on a layer with a forecast.
   const forecast = S.layers.find((l) => l.id === 'temperature') ?? first;
-  if (S.active !== forecast && run.gate() === null) await pickLayer(run, forecast);
+  if (S.active !== forecast && run.gate() === null) await pickLayer(run, forecast, false);
 
   await look('The pin', async () => {
     const r: StepResult = { name: 'pins', group: 'Check', notes: [], data: {} };
@@ -313,7 +320,7 @@ async function quickCheck(S: AppState, run: Runner, look: LookAt): Promise<void>
     const drawn = await run.readyAfter(t - 300, 15_000);
     if (drawn === null) wrong.push('the map did not follow the time in 15 s');
     S.cursor.setIndex(start);
-    await settled(S, run.state, 10_000);
+    await settled(S, null, 10_000);
     return { wrong, readyMs: drawn };
   });
 
@@ -348,7 +355,7 @@ async function quickCheck(S: AppState, run: Runner, look: LookAt): Promise<void>
     await move(S, { pitch: 55, bearing: 40, duration: 1500 });
     await move(S, { pitch, bearing: 0, duration: 1500 });
     const frames = run.rec.stop();
-    return { wrong: (await settled(S, run.state, 15_000)) === null ? ['the map was not complete after 15 s'] : [], frames };
+    return { wrong: (await settled(S, null, 15_000)) === null ? ['the map was not complete after 15 s'] : [], frames };
   });
 
   for (const [name, id] of [['Layers window', 'layer-button'], ['Source window', 'model-pill'], ['Map options', 'map-layers'], ['Search window', 'search-button']] as const) {
@@ -412,9 +419,9 @@ async function quickCheck(S: AppState, run: Runner, look: LookAt): Promise<void>
     run.rec.start();
     await move(S, { center: [-110, 45], zoom: 1.6, pitch: 0, duration: 3000 });
     const frames = run.rec.stop();
-    const wrong = (await settled(S, run.state, 20_000)) === null ? ['the map was not complete after 20 s'] : [];
+    const wrong = (await settled(S, null, 20_000)) === null ? ['the map was not complete after 20 s'] : [];
     map.jumpTo({ center: MOUNTAINS.whistler.peak, zoom: MOUNTAINS.whistler.zoom });
-    await settled(S, run.state, 15_000);
+    await settled(S, null, 15_000);
     return { wrong, frames };
   });
 }
@@ -431,7 +438,7 @@ async function switches(S: AppState, run: Runner): Promise<string[]> {
     b.click();
     await sleep(250);
     if (tile(name)?.getAttribute('aria-pressed') === was) wrong.push(`${name} did not switch`);
-    await settled(S, run.state, 8000);
+    await settled(S, null, 8000);
     if (tile(name)?.getAttribute('aria-pressed') !== was) tile(name)?.click();
     await sleep(250);
   }

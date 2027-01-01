@@ -79,8 +79,34 @@ const PLACES = {
   pacific: { center: [179.6, -40.5] as [number, number], zoom: 5 },
 };
 
-/** Switches to a layer through the layer menu, the way a finger does, and times it. */
-export async function pickLayer(run: Runner, l: LayerSlots): Promise<Record<string, unknown>> {
+/** Layers that set one of the ready marks the Runner times (`READY_MARKS` in run.ts). */
+const MARKED = new Set(['precipitation', 'temperature', 'wind', 'radar', 'air-quality', 'avalanche']);
+/** The body's marker of each layer that has one of its own. */
+const OWN_MARK: Record<string, string> = { clouds: 'clouds', sun: 'sunFill', snow: 'snowMap', tide: 'tideMap', waves: 'wavesMap', rivers: 'rivers' };
+
+export const hasOwnMark = (l: LayerSlots) => l.id in OWN_MARK;
+
+/** What a layer's own marker says: null when it has none or is still loading. */
+export const ownMark = (l: LayerSlots): string | null => {
+  const said = OWN_MARK[l.id] ? document.body.dataset[OWN_MARK[l.id]!] : undefined;
+  return said && said !== 'loading' ? said : null;
+};
+
+/** Waits for a layer without a ready mark: its own marker, if it has one, and every map piece in view. */
+async function shownAfter(S: AppState, l: LayerSlots, since: number, maxMs: number): Promise<number | null> {
+  await sleep(100);
+  while (performance.now() - since < maxMs) {
+    if ((!OWN_MARK[l.id] || ownMark(l)) && S.map.areTilesLoaded() && !S.map.isMoving()) return performance.now() - since;
+    await sleep(20);
+  }
+  return null;
+}
+
+/**
+ * Switches to a layer through the layer menu, the way a finger does, and times it.
+ * `quiet`: also waits for the requests it goes on making in the background.
+ */
+export async function pickLayer(run: Runner, l: LayerSlots, quiet = true): Promise<Record<string, unknown>> {
   const { S, state } = run;
   const open = await tap(document.getElementById('layer-button'));
   await sleep(500);
@@ -89,9 +115,9 @@ export async function pickLayer(run: Runner, l: LayerSlots): Promise<Record<stri
   const pick = await tap(tile);
   const sub = new FrameRecorder(S.map);
   sub.start();
-  // Its picture: the layer's ready mark, else the map settling (layers without a mark).
-  const mark = await run.readyAfter(t0, 15_000);
-  const settle = await settled(S, state, 15_000);
+  // Its picture: the layer's ready mark, or what stands in for one.
+  const mark = MARKED.has(l.id) ? await run.readyAfter(t0, 15_000) : await shownAfter(S, l, t0, 15_000);
+  const settle = await settled(S, quiet ? state : null, 15_000);
   const f = sub.stop();
   // A menu left open (no tile found) is closed, so the next part starts clean.
   document.querySelector<HTMLElement>('.panel .panel-close')?.click();
