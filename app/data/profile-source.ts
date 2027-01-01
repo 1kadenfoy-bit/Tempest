@@ -90,6 +90,15 @@ function everyHour(times: readonly Date[]): Date[] {
   return Array.from({ length: Math.floor((last - first) / 3_600_000) + 1 }, (_, k) => new Date(first + k * 3_600_000));
 }
 
+/** Settles at once while the app is on the screen, else when it is back. */
+const shown = (): Promise<void> | void => {
+  if (typeof document === 'undefined' || !document.hidden) return;
+  return new Promise((res) => {
+    const look = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', look); res(); };
+    document.addEventListener('visibilitychange', look);
+  });
+};
+
 export interface Lattice { lats: number[]; lons: number[] }
 
 const placesBox = (places: readonly { lat: number; lon: number }[]): [number, number, number, number] => {
@@ -355,6 +364,9 @@ export class ProfileSource {
   /** Whether the point service may be asked now (not over its limits, not cut off). */
   get apiUp(): boolean { return clockNow() > this.apiDownUntil; }
 
+  /** The place the pin was last read for: reading another place's hours from the map files stops there. */
+  private pinPlace = '';
+
   /** Pin series already read, so switching layers does not ask again. */
   private pins = new MemoryStore<PointSeries>(8);
 
@@ -365,8 +377,9 @@ export class ProfileSource {
    * for a model without pressure levels. `pastHours`: also that many hours
    * before the run's first hour, from earlier runs (the week's past).
    */
-  async pinSeries(run: RunMetadata, lat: number, lon: number, onPartial?: (s: PointSeries) => void, opts: { amounts?: boolean; profile?: boolean; pastHours?: number; noFiles?: boolean; extra?: readonly VariableName[] } = {}): Promise<PointSeries> {
-    const o = { amounts: false, profile: true, pastHours: 0, noFiles: false, extra: [] as readonly VariableName[], ...opts };
+  async pinSeries(run: RunMetadata, lat: number, lon: number, onPartial?: (s: PointSeries) => void, opts: { amounts?: boolean; profile?: boolean; pastHours?: number; extra?: readonly VariableName[] } = {}): Promise<PointSeries> {
+    const o = { amounts: false, profile: true, pastHours: 0, extra: [] as readonly VariableName[], ...opts };
+    this.pinPlace = placeKey(lat, lon);
     const key = `${run.model}|${run.referenceTime.toISOString()}|${lat.toFixed(4)}|${lon.toFixed(4)}|${o.amounts}|${o.profile}|${o.pastHours}|${o.extra.length}`;
     const hit = this.pins.get(key);
     if (hit) return hit;
@@ -376,7 +389,7 @@ export class ProfileSource {
     return s;
   }
 
-  private async readPin(run: RunMetadata, lat: number, lon: number, onPartial: ((s: PointSeries) => void) | undefined, o: { amounts: boolean; profile: boolean; pastHours: number; noFiles: boolean; extra: readonly VariableName[] }): Promise<PointSeries> {
+  private async readPin(run: RunMetadata, lat: number, lon: number, onPartial: ((s: PointSeries) => void) | undefined, o: { amounts: boolean; profile: boolean; pastHours: number; extra: readonly VariableName[] }): Promise<PointSeries> {
     const pinVars = [...new Set([...PIN_VARIABLES, ...o.extra])];
     // Saved first when the run is a saved one (no signal), else the API.
     const fromSaved = await this.savedSeries(run, lat, lon, o.amounts ? [...pinVars, 'precipitation', 'snowfall_water_equivalent'] : pinVars);
@@ -398,17 +411,10 @@ export class ProfileSource {
         // The pin outside the model's area: asking again never helps, and the service is not busy (Dec 5).
         if (err instanceof OutsideModelError) throw err;
         this.apiFailed(err);
-        // Over the per-minute limit: waiting for the next minute is far quicker
-        // than reading every hour from the map files (minutes, thousands of reads).
-        if (!o.noFiles && err instanceof ApiLimitError && resetsAt(err) - clockNow() < 75_000) {
-          await stopwatch.wait('Pin forecast: waiting out the per-minute limit', new Promise((res) => setTimeout(res, Math.max(0, resetsAt(err) - clockNow()))));
-          return this.readPin(run, lat, lon, onPartial, o);
-        }
       }
     }
-    // The caller reads what it needs from the map files itself (long models: hour by hour is too slow).
-    if (o.noFiles) throw new Error('point API unavailable');
-    return stopwatch.wait('Pin forecast: from the map files', this.fileSeries(run, lat, lon, onPartial, pinVars));
+    // What the service cannot give now the caller reads from the map files itself, hour by hour (nearSeries).
+    throw new Error('point API unavailable');
   }
 
   private async savedBoxFor(run: RunMetadata, t: Date, fits: (a: SavedArea) => boolean, extra: readonly VariableName[] = []): Promise<NativeBox | null> {
@@ -467,11 +473,13 @@ export class ProfileSource {
   /**
    * The pin's next hours from the map files, for a model whose whole reach is
    * days (GDPS, GFS): only the steps up to `hours` from now. The caller asks
-   * the point service for the rest when it answers again.
+   * the point service for the rest when it answers again. Infinity: the
+   * whole run, for a model that ends in two days (HRDPS).
    */
   nearSeries(run: RunMetadata, lat: number, lon: number, hours: number, extra: readonly VariableName[], onPartial?: (s: PointSeries) => void): Promise<PointSeries> {
+    this.pinPlace = placeKey(lat, lon);
     const now = clockNow();
-    const times = run.validTimes.filter((t) => t.getTime() > now - 3 * 3_600_000 && t.getTime() <= now + hours * 3_600_000);
+    const times = !Number.isFinite(hours) ? run.validTimes : run.validTimes.filter((t) => t.getTime() > now - 3 * 3_600_000 && t.getTime() <= now + hours * 3_600_000);
     if (!times.length) return Promise.reject(new Error('no steps near now in the map files'));
     const vars = [...new Set([...PIN_VARIABLES, ...extra])];
     const key = `near|${run.model}|${run.referenceTime.toISOString()}|${lat.toFixed(4)}|${lon.toFixed(4)}|${times[0]!.toISOString()}|${times.length}|${vars.join(',')}`;
@@ -500,6 +508,9 @@ export class ProfileSource {
     const worker = async () => {
       while (next < order.length) {
         const i = order[next++]!;
+        // Minutes of downloads: none of them for a place the pin has left, and none while the app is off the screen.
+        await shown();
+        if (this.pinPlace !== placeKey(lat, lon)) throw new Error('the pin has moved on');
         const boxes = await this.stepBoxes(run, times[i]!, vars, [{ lat, lon }]);
         for (const v of vars) values[v]![i] = sampleStep(boxes, v, lat, lon);
         // A fresh copy each time: readers may cache by object.
