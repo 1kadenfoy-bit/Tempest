@@ -168,6 +168,9 @@ test('the list: hikes in view, search, filters, and picking one opens its page',
   await expect(sheet).toHaveAttribute('data-state', 'up');
   const items = sheet.locator('.route-item');
   await expect(items.first().locator('.hike-picture')).toHaveCount(1);
+  // Its picture is drawn, and off the page: on it, the towns and lakes alone stopped the map for up to 0.85 s (Kaden's recording, Dec 31).
+  await expect(items.first().locator('canvas[data-drawn="true"]')).toHaveCount(1, { timeout: 60_000 });
+  expect(page.workers().some((w) => w.url().includes('picture-worker'))).toBe(true);
   // Each hike says how far it is and, once its heights are read, its climb and time.
   await expect(items.first().locator('.route-item-line')).toHaveText(/ km, [\d,]+ m up, \d+ (h|min)/, { timeout: 60_000 });
   await page.screenshot({ path: `${reportDir('routes')}/list.png` });

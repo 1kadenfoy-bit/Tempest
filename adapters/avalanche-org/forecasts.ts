@@ -35,6 +35,7 @@
 import { BANDS, localDate, rating, type AvalancheProblem, type Band, type Bulletin, type BulletinDay, type ForecastRegion, type Rating } from '../../core/avalanche/danger';
 import { arr, date, obj, str, webLink, type Obj } from '../read-json';
 import { US } from '../../core/sources/areas';
+import { dtf } from '../../core/units/format';
 
 export const source = {
   id: 'avalanche-org',
@@ -189,7 +190,7 @@ const nextDate = (d: string) => {
   t.setUTCDate(t.getUTCDate() + 1);
   return t.toISOString().slice(0, 10);
 };
-const weekday = (d: string) => new Intl.DateTimeFormat('en-CA', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+const weekday = (d: string) => dtf('en-CA', 'UTC', { weekday: 'long' }).format(new Date(`${d}T12:00:00Z`));
 
 /** The issued days of a product (only those with at least one band rated). */
 export function productDays(p: Obj, timeZone: string): BulletinDay[] {

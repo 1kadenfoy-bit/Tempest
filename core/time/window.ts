@@ -2,7 +2,7 @@
 // together. The window is centred on the cursor (the needle sits mid-chart).
 // Days are the place's days: the zone is kept in core/units/format.ts.
 
-import { timeZone as placeZone } from '../units/format';
+import { dtf, timeZone as placeZone } from '../units/format';
 
 export const WINDOW_OPTIONS = [
   { hours: 12, label: '12 h' },
@@ -35,7 +35,7 @@ export function cardRange(cursor: Date, hours: number, lookback = CARD_LOOKBACK)
 
 /** Start of the calendar day holding t in the place's zone, as a UTC instant. */
 export function dayStart(t: Date, timeZone: string = placeZone()): Date {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t);
+  const parts = dtf('en-CA', timeZone, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t);
   const get = (k: string) => Number(parts.find((p) => p.type === k)?.value);
   const sinceMidnight = (get('hour') * 60 + get('minute')) * 60_000 + t.getUTCSeconds() * 1000 + t.getUTCMilliseconds();
   return new Date(t.getTime() - sinceMidnight);
