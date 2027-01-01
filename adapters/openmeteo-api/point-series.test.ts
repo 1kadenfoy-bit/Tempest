@@ -34,6 +34,23 @@ describe('Open-Meteo point API adapter', () => {
   });
 });
 
+describe('ECMWF IFS, which the service keeps under two names (Jan 1, 2027)', () => {
+  it('asks each for its own part and joins them hour by hour', async () => {
+    const asked: string[] = [];
+    const fetchFn = (async (input: string) => {
+      const q = new URL(input).searchParams, model = q.get('models')!, names = q.get('hourly')!.split(',');
+      asked.push(`${model}: ${names.join()}`);
+      // The levels start an hour later than the surface.
+      const time = model === 'ecmwf_ifs025' ? times.slice(2) : times;
+      return new Response(JSON.stringify({ latitude: 49, longitude: -123, hourly: { time, ...Object.fromEntries(names.map((v) => [v, time.map((t) => (t - t0) / 3600)])) } }));
+    }) as typeof fetch;
+    const [s] = await fetchApiSeries('ecmwf_ifs', run, ['temperature_2m', 'temperature_850hPa'], [{ lat: 49, lon: -123 }], valid, fetchFn);
+    expect(asked.sort()).toEqual(['ecmwf_ifs025: temperature_850hPa', 'ecmwf_ifs: temperature_2m']);
+    expect(s!.values.temperature_2m).toEqual([0, 1]);
+    expect(s!.values.temperature_850hPa).toEqual([NaN, 1]);
+  });
+});
+
 describe('point API refusals and retries', () => {
   const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
   const one = { latitude: 49, longitude: -123, hourly: { time: [1_763_337_600], temperature_850hPa: [-2] } };

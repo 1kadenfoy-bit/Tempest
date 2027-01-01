@@ -31,6 +31,7 @@ export const RUN_SCHEDULE: Record<string, RunSchedule> = {
   cmc_gem_gdps_15km: { everyHours: 12, earliestHours: 4.5 },
   cmc_gem_gdps_15km_upper_level: { everyHours: 12, earliestHours: 4.5 },
   ecmwf_ifs: { everyHours: 6, earliestHours: 5.5 },
+  ecmwf_ifs025: { everyHours: 6, earliestHours: 5.5 },
   cmc_gem_hrdps_west: { everyHours: 12, earliestHours: 6 },
 };
 

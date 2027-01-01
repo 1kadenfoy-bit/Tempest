@@ -15,8 +15,8 @@ describe('run timetable', () => {
   });
 
   it('is never later than the fastest run seen (Nov 20 to 27)', () => {
-    const fastest: Record<string, number> = { cmc_gem_hrdps: 3.33, cmc_gem_rdps_10km: 3.9, cmc_gem_gdps_15km: 4.83, cmc_gem_gdps_15km_upper_level: 4.83, ecmwf_ifs: 5.96 };
-    const runEvery: Record<string, number> = { cmc_gem_hrdps: 6, cmc_gem_rdps_10km: 6, cmc_gem_gdps_15km: 12, cmc_gem_gdps_15km_upper_level: 12, ecmwf_ifs: 6 };
+    const fastest: Record<string, number> = { cmc_gem_hrdps: 3.33, cmc_gem_rdps_10km: 3.9, cmc_gem_gdps_15km: 4.83, cmc_gem_gdps_15km_upper_level: 4.83, ecmwf_ifs: 5.96, ecmwf_ifs025: 5.96 };
+    const runEvery: Record<string, number> = { cmc_gem_hrdps: 6, cmc_gem_rdps_10km: 6, cmc_gem_gdps_15km: 12, cmc_gem_gdps_15km_upper_level: 12, ecmwf_ifs: 6, ecmwf_ifs025: 6 };
     const run = at('2026-11-27T00:00Z');
     for (const [m, h] of Object.entries(fastest)) {
       const seen = run.getTime() + (runEvery[m]! + h) * 3_600_000;

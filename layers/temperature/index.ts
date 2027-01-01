@@ -58,11 +58,9 @@ export function pinValues(pin: PinData, settings: Record<string, string | boolea
   if (!byKey) { byKey = new Map(); memo.set(s, byKey); }
   const hit = byKey.get(key);
   if (hit) return hit;
-  // A model without height data (ECMWF IFS, picked by hand; Dec 5): its own 2 m temperature, with no terrain detail.
-  const plain = s.values.geopotential_height_850hPa === undefined;
-  const temp = plain ? s.times.map((_, i) => s.values.temperature_2m?.[i] ?? NaN) : terrainTemperatures(s, z);
+  const temp = terrainTemperatures(s, z);
   // The wind at the pin's height waits for the models' ground, and the feels-like with it.
-  const waiting = pin.ground === null && !plain;
+  const waiting = pin.ground === null;
   const winds = waiting ? [] : windAtPin(s, pin.elevation, pin.ground ?? undefined).speed;
   const feels: number[] = [];
   const inputs: (FeelsInput | null)[] = [];

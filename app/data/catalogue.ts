@@ -218,7 +218,7 @@ export const worldModel = (m: string): boolean => m === 'ecmwf' || !!entry(m)?.a
 
 /**
  * The model menu's models for a chain (task 6: "the models that cover the
- * screen"): the chain's own, with ECMWF IFS (the world, precipitation only)
+ * screen"): the chain's own, with ECMWF IFS (the world)
  * before the world model, as v8 04 lists them. Over BC: HRDPS, RDPS, ECMWF
  * IFS, GDPS, as before.
  */

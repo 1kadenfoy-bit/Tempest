@@ -150,13 +150,13 @@ export const method: readonly MethodPart[] = [
     note: 'Rounded to the hour and shown as “about”. Highs, lows and averages use real model hours only. Between hours the map blends two hours’ columns for the picture only.',
   },
   {
-    title: 'Zoomed out, or ECMWF IFS',
-    when: 'Below zoom 4, or ECMWF IFS picked by hand',
+    title: 'Zoomed out',
+    when: 'Below zoom 4',
     equations: ['T = T_{2m}'],
     terms: [
       { symbol: 'T_{2m}', meaning: 'The model’s own 2 m temperature, averaged over each map cell' },
     ],
-    note: 'No terrain correction. Zoomed out, the pin stays corrected. ECMWF IFS has no height levels, so its map and pin both show its own value, marked “no terrain detail”.',
+    note: 'No terrain correction. The pin stays corrected.',
   },
 ];
 

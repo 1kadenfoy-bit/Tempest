@@ -27,6 +27,7 @@ import { WIND_NEEDS } from '../../layers/wind';
 import { airQuality } from '../../layers/air-quality';
 import { sampleNative } from '../../render/openmeteo-starter';
 import { groundNear } from '../map/elevation';
+import { fetchModelGround } from '../../adapters/openmeteo-maps/cloud-air';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
 import { SURFACE_VARIABLES } from './profile-source';
 import { savedOnlyActive } from './connection';
@@ -236,8 +237,7 @@ export function mapTime(t: Date): Date {
  * is the only one, everywhere and at every time (Kaden, Dec 5): no stand-in
  * where it does not reach, no hand-over down the chain after its last hour.
  * The time line ends where it ends; the map is grey outside its area. Any
- * model can be picked for any weather layer: ECMWF IFS, without height data,
- * shows temperature and wind with no terrain detail.
+ * model can be picked for any weather layer.
  */
 function orderOf(chain: readonly ModelId[], canUse: (m: string) => boolean, choice: string): string[] {
   if (choice !== 'auto' && choice in REGISTRY) return [choice];
@@ -329,6 +329,10 @@ export function pinGroundNow(): Record<string, number> | null {
   return p && S.pinGround.key.startsWith(groundPlace(p)) ? S.pinGround.values : null;
 }
 
+/** A model's own ground at a place: the one it was read over (near-ground.ts) where it publishes no pressure levels, else the real ground averaged over its grid. */
+const groundOf = async (m: ModelId, lng: number, lat: number): Promise<number> =>
+  (REGISTRY[m].profile ? null : await fetchModelGround(REGISTRY[m].mapModel, lat, lng)) ?? groundNear(lng, lat, REGISTRY[m].gridKm);
+
 export async function loadPinGround() {
   const p = S.pin?.get();
   // Wind and the feels-like read it: the layer on the map, or a strip in the forecast summary window. So do the clouds in the Summary's days and on a trip's page.
@@ -342,7 +346,7 @@ export async function loadPinGround() {
   S.pinGround.key = key;
   if (known && models.every((m) => m in known)) return;
   S.pinGround.values = null;
-  const got = await Promise.all(models.map(async (m) => [m, await groundNear(p.lng, p.lat, REGISTRY[m].gridKm).catch(() => null)] as const));
+  const got = await Promise.all(models.map(async (m) => [m, await groundOf(m, p.lng, p.lat).catch(() => null)] as const));
   if (key !== S.pinGround.key) return;
   S.pinGround.values = Object.fromEntries(got.flatMap(([m, g]) => (g === null ? [] : [[m, g] as const])));
   app.renderReadout();

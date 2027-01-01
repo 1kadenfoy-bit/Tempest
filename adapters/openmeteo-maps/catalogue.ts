@@ -72,11 +72,12 @@ const shownModel = (id: ModelId, profileLevels: readonly number[], perDay = MODE
 
 const DECLARED: Declared[] = [
   shownModel('hrdps', ALL),
-  // No pressure levels in its files (Dec 18), and in no chain: a choice by hand, like ECMWF IFS.
+  // No pressure levels in its files (Dec 18), and in no chain: a choice by hand.
   shownModel('hrdps-west', []),
   shownModel('rdps', ALL),
   shownModel('gdps', ALL),
-  shownModel('ecmwf', []),
+  // Its levels are in ECMWF's 25 km files (checked Jan 1, 2027).
+  { ...shownModel('ecmwf', without(1015, 985, 970, 950, 900, 875, 800, 750, 650)), windStored: 'parts' },
   {
     id: 'hrrr', label: 'HRRR', name: 'High-Resolution Rapid Refresh', maker: 'noaa', mapModel: 'ncep_hrrr_conus', apiModel: 'gfs_hrrr',
     gridKm: 3, reachHours: 48, perDay: 24, profileLevels: without(1015, 985, 970), windStored: 'parts',

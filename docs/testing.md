@@ -92,7 +92,7 @@ about. Minutes are from the Dec 11 run of main (`e2e/durations.json`).
 | `summary.spec.ts` | interface | 0.7 | The Summary layer: seven days and a tile for each layer, whose numbers come once (not the valley's wind first); a day is tapped, a tile opens its layer |
 | `temperature.spec.ts` | weather | 0.1 | Temperature: menu, fill, readout, summary, week values |
 | `update.spec.ts` | data | 2.4 | A new app version over an old offline copy still opens without signal, and takes over only once the app has finished opening |
-| `weather-lines.spec.ts` | weather | 2 | The freezing and rain/snow lines show on every layer and stay put while zooming |
+| `weather-lines.spec.ts` | weather | 2 | The freezing and rain/snow lines show on every layer, stay put while zooming, and are at the real height with ECMWF IFS too |
 | `wind.spec.ts` | weather | 1.7 | Wind: fill, streaks, readout, chart, cards; a missing piece is asked again |
 
 **Flat or in 3D in the tests** (Dec 23). The app is always in 3D (Maps rule 1),
@@ -342,11 +342,9 @@ service's daily limit that day).**
   the line (HRRR is used there although RDPS covers the whole screen: Auto
   looks up the best model for every part of the screen); at (-120, 47) HRRR by hand shows only HRRR and "HRRR ends here".
 - **Every layer's menu:** all ten models for precipitation, temperature and
-  wind, grouped "Covers this view" / "Elsewhere", ECMWF IFS saying "no terrain
-  detail" on temperature and wind; air quality, radar, avalanche and the map
+  wind, grouped "Covers this view" / "Elsewhere", none saying "no terrain
+  detail"; air quality, radar, avalanche and the map
   list their sources under the same groups.
-- **ECMWF IFS by hand on temperature:** its own 2 m value on the map and at the
-  pin, "no terrain detail" in the top bar.
 - **Air quality on Auto:** RAQDPS, CAMS beyond, the line between them.
 - **A pin on the open sea** (36° N, 142° W) reads "0 m" and its value. Kaden,
   Dec 5: "the pin should just use the elevation of that body of water". The

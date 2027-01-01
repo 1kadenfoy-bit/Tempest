@@ -101,7 +101,7 @@ A layer never names a provider. It asks for "precipitation, this box, these time
 
 - **Adapters declare themselves.** Each adapter's `source` object carries these fields. The models' entries are in `adapters/openmeteo-maps/catalogue.ts`, their outlines read from the starter library through `render/openmeteo-starter/` (`domainOutline`). Sources without an adapter (terrain heights, the base map, the terrain zones, the satellite picture) are declared in `app/data/catalogue.ts`.
 - **The areas.** Canada, BC and the US are simplified outlines drawn by hand (`core/sources/areas.ts`): land borders within about 20 km, coasts 20 to 50 km out to sea. A model's outline is its grid's, so it is exact.
-- **The chains.** Models that hand over to each other, finest first: Canada (HRDPS, RDPS, GDPS), the US (HRRR, RRFS, GFS), Europe (ICON-D2, ICON-EU, ICON), and the world (GDPS). ECMWF IFS is in no chain: picked by hand only (temperature and wind without terrain detail, Dec 5).
+- **The chains.** Models that hand over to each other, finest first: Canada (HRDPS, RDPS, GDPS), the US (HRRR, RRFS, GFS), Europe (ICON-D2, ICON-EU, ICON), and the world (GDPS). ECMWF IFS is in no chain: picked by hand only (at the real elevation since Jan 1, 2027).
 
 **The picker** (`core/sources/catalogue.ts`, pure, unit-tested). For a kind, a place or box and a time:
 
@@ -169,7 +169,7 @@ Checked Dec 3, 2026, for an American or European source:
 | A new kind of data, such as waves | New vocabulary entries, usually a new layer | None in existing layers |
 | A one-off source, such as avalanche forecasts | One adapter; the resolver has a single candidate | Its own layer only |
 
-A new model appears in the source menu of every layer whose needs it meets, once the app shows it (`shown` in its catalogue entry; until task 6 only HRDPS, RDPS, GDPS and ECMWF IFS). A derived layer lists it only if it supplies the inputs: terrain-corrected temperature needs a temperature profile.
+A new model appears in the source menu of every layer whose needs it meets, once the app shows it (`shown` in its catalogue entry; until task 6 only HRDPS, RDPS, GDPS and ECMWF IFS). Terrain-corrected temperature needs a temperature profile, or values near the model's own ground to work one out from (HRDPS West).
 
 ### Transforms
 

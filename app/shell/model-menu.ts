@@ -1,8 +1,7 @@
 // The model menu (v8 04-ModelMenu) and the model info card (05-ModelInfo).
 // Grows from the model button. Lists every model the layer can show, in two
 // groups: those that cover the view and those elsewhere (Kaden, Dec 5; no v8
-// design for the groups: rows on a card under each group's title). A model
-// without height data says "no terrain detail" on temperature and wind. The
+// design for the groups: rows on a card under each group's title). The
 // choice is remembered per layer. The "Compare two models" button is left out
 // until the compare view is designed.
 import type { ModelSpec } from '../../adapters/openmeteo-maps/models';
@@ -15,8 +14,6 @@ export interface ModelRow {
   age: string | null | undefined;
   /** Its area does not reach the view: listed under "Elsewhere". */
   elsewhere: boolean;
-  /** Shown without the layer's full method (ECMWF IFS on temperature and wind: no terrain detail). */
-  plain?: boolean;
   /** The newest run is too old to use (task 6): counted as missing, shown with its age. */
   stale?: boolean;
   current: boolean;
@@ -63,7 +60,7 @@ export function modelMenuBody(rows: ModelRow[], auto: boolean, onPick: (s: Model
       row.disabled = !r.age || !!r.stale;
       row.innerHTML = `<span class="model-names"><span class="model-name"></span><span class="model-grid"></span></span><span class="model-age"></span><span class="model-check">${icons.check}</span>`;
       row.querySelector('.model-name')!.textContent = r.spec.label;
-      row.querySelector('.model-grid')!.textContent = `${formatDistance(r.spec.gridKm)} · to ${reach(r.spec.reachHours)}${r.plain ? ' · no terrain detail' : ''}`;
+      row.querySelector('.model-grid')!.textContent = `${formatDistance(r.spec.gridKm)} · to ${reach(r.spec.reachHours)}`;
       row.querySelector('.model-age')!.textContent = r.age === undefined ? 'checking…' : r.age === null ? 'unavailable' : r.stale ? `too old · ${r.age}` : r.age;
       row.addEventListener('click', () => onPick(r.spec));
       const info = document.createElement('button');

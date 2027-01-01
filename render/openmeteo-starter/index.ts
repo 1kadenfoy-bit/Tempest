@@ -9,11 +9,12 @@ import {
   defaultOmProtocolSettings,
   getDomainBoundary,
   getProtocolInstance,
+  variableUsesDeltaTime,
   type OmProtocolSettings,
 } from '@openmeteo/weather-map-layer';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { regridAsync } from './regrid';
-import { coveringRanges, domainFor, pool } from './om-reader';
+import { coveringRanges, domainFor, pool, readBoxFast } from './om-reader';
 import { valuesIn, wideTurn } from './wide-turn';
 
 // Reader settings. Since M3 the app draws with its own renderer
@@ -61,10 +62,19 @@ function libraryReader() {
   return reader;
 }
 
+/** DWD's own triangles (icon-cells.ts), which the library's reader does not know. */
+const onTriangles = (fileUrl: string) => /_native\//.test(fileUrl);
+
 /** Read the model cells covering a box (plus a margin) from one step's file. */
 export async function readNativeBox(model: string, fileUrl: string, variables: string[], bbox: [number, number, number, number], stepHours = 1): Promise<NativeBox> {
   const domain = domainFor(model);
   const ranges = coveringRanges(model, bbox);
+  if (onTriangles(fileUrl)) {
+    // Amounts come per hour, as the library's reader gives them.
+    const box = await readBoxFast(model, fileUrl, variables, ranges);
+    for (const v of variables) if (stepHours !== 1 && variableUsesDeltaTime(v)) box.values[v] = box.values[v]!.map((x) => x / stepHours);
+    return box;
+  }
   const reader = libraryReader();
   const values: Record<string, Float32Array> = {};
   for (const v of variables) {
@@ -228,7 +238,7 @@ export async function readRegularGrid(
     // Fitted in a worker (Performance fix 14); the box was read for this alone, so its arrays are handed over.
     return regridAsync(box, variables, bbox, nx, ny, mean, 0, true);
   };
-  if (!mean) return read();
+  if (!mean || onTriangles(fileUrl)) return read();
   // A wide box: its pieces are downloaded at once, then it waits its turn to be unpacked (wide-turn.ts).
   const ranges = coveringRanges(model, bbox);
   await Promise.all(variables.map((v) => libraryReader().prefetchVariable(fileUrl, v, ranges)));

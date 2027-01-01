@@ -17,6 +17,7 @@ import { sampleNative, type NativeBox } from '../../render/openmeteo-starter';
 import { coveringRanges, readBoxFast, readPlaces, roundLikePointApi } from '../../render/openmeteo-starter/om-reader';
 import { fromDirection, windParts } from '../../adapters/openmeteo-maps/surface-field';
 import { loadSavedWeather, savedStep } from '../offline/saved-areas';
+import { nearGroundLevels } from './near-ground';
 import { stopwatch } from '../../core/perf/stopwatch';
 
 const MINUTELY = /minutely/i;
@@ -39,7 +40,7 @@ const nodeKey = (r: RunMetadata, lat: number, lon: number) => `${r.model}|${r.re
 /** Node profiles at one step, with any extra variables asked for (per node). */
 export interface NodeData extends NodeGrid { values: Record<string, number>[] }
 
-/** One step's values from the map files: a model's own file, and its surface file where that is a separate one (GDPS, GFS). */
+/** One step's values from the map files: a model's own file, and its surface file where that is a separate one (GDPS, GFS, ECMWF IFS). */
 type StepBoxes = (NativeBox | PlaceValues)[];
 /** A wide view's values: at the nodes only (`at`: a place's index in every array). */
 interface PlaceValues { at: Map<string, number>; values: Record<string, Float32Array> }
@@ -83,6 +84,12 @@ function profileFromBoxes(boxes: StepBoxes, lat: number, lon: number): Profile {
 const complete = isComplete;
 /** A value at a pressure level ("relative_humidity_850hPa"). */
 const LEVEL_VALUE = /_\d+hPa$/;
+
+/** A series with the values by height worked out at `times`, at its own hours. */
+function joinLevels(s: PointSeries, levels: PointSeries['values'], times: readonly Date[]): PointSeries {
+  const at = new Map(times.map((t, i) => [t.getTime(), i])), where = s.times.map((t) => at.get(t.getTime()) ?? -1);
+  return { ...s, values: { ...s.values, ...Object.fromEntries(Object.entries(levels).map(([k, v]) => [k, where.map((i) => v[i] ?? NaN)])) } };
+}
 
 /** Every hour from the first time to the last. */
 function everyHour(times: readonly Date[]): Date[] {
@@ -186,7 +193,7 @@ export class ProfileSource {
   constructor(
     private savedAreas: () => SavedArea[],
     private offline: () => boolean = () => false,
-    /** The same model run's surface files, when its height data has files of its own (GDPS, GFS). */
+    /** The same model run's surface files, when its height data has files of its own (GDPS, GFS, ECMWF IFS). */
     private surfaceOf: (run: RunMetadata) => RunMetadata | undefined = () => undefined,
   ) {}
 
@@ -374,7 +381,7 @@ export class ProfileSource {
    * The pin's series: every hour, profile and surface values, from its
    * nearest model cell. `amounts`: also precipitation and its snow part (for
    * models whose amounts are not read from the map files). `profile`: false
-   * for a model without pressure levels. `pastHours`: also that many hours
+   * for a model without pressure levels (they are worked out: ./near-ground.ts). `pastHours`: also that many hours
    * before the run's first hour, from earlier runs (the week's past).
    */
   async pinSeries(run: RunMetadata, lat: number, lon: number, onPartial?: (s: PointSeries) => void, opts: { amounts?: boolean; profile?: boolean; pastHours?: number; extra?: readonly VariableName[] } = {}): Promise<PointSeries> {
@@ -397,7 +404,7 @@ export class ProfileSource {
     if (this.offline()) throw new Error('the pin is outside the saved areas');
     if (clockNow() > this.apiDownUntil) {
       try {
-        // A model without height data: its surface values only (2 m air, 10 m wind and gusts), never levels it would refuse.
+        // A model without pressure levels: its surface values (2 m air, 10 m wind and gusts), never levels it would refuse; those are worked out from its values near the ground.
         const surface = [...SURFACE_VARIABLES, ...o.extra.filter((v) => !LEVEL_VALUE.test(v))];
         const vars: VariableName[] = [...new Set([...(o.profile ? pinVars : surface), ...(o.amounts ? (['precipitation', 'snowfall_water_equivalent'] as VariableName[]) : [])])];
         const first = run.validTimes[0]!.getTime();
@@ -405,8 +412,12 @@ export class ProfileSource {
         // Past a long model's hourly steps (GDPS after 84 h) an amount is still one hour's: every hour is kept, or two of three went missing from the totals.
         const steps = o.amounts ? everyHour(run.validTimes) : run.validTimes;
         // Timed for ?perf (task 17): the pin's own request, refusals and retries included (a held-back wait is timed in api-cache.ts).
-        const [s] = await stopwatch.wait(`Pin forecast: point service (${run.model})`, fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], [...past, ...steps], cachedFetch(run.referenceTime, undefined, true)));
-        return s!;
+        const times = [...past, ...steps], pinFetch = cachedFetch(run.referenceTime, undefined, true);
+        const [[s], levels] = await stopwatch.wait(`Pin forecast: point service (${run.model})`, Promise.all([
+          fetchApiSeries(run.model, run.referenceTime, vars, [{ lat, lon }], times, pinFetch),
+          o.profile ? null : nearGroundLevels(run, lat, lon, times, pinFetch),
+        ]));
+        return levels ? joinLevels(s!, levels, times) : s!;
       } catch (err) {
         // The pin outside the model's area: asking again never helps, and the service is not busy (Dec 5).
         if (err instanceof OutsideModelError) throw err;

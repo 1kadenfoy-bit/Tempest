@@ -94,15 +94,10 @@ test('every layer’s source menu lists all its sources, grouped by whether they
     // Over Squamish: Canada's models cover the view; the Alps' do not.
     expect(rows.find((r) => r.name === 'HRDPS')!.group).toBe('covers');
     expect(rows.find((r) => r.name === 'ICON-D2')!.group).toBe('elsewhere');
-    // ECMWF IFS is listed for temperature and wind too, and says what it lacks.
-    const ecmwf = rows.find((r) => r.name === 'ECMWF IFS')!;
-    if (layer === 'Precipitation') expect(ecmwf.grid).not.toContain('no terrain detail');
-    else expect(ecmwf.grid).toContain('no terrain detail');
-    // So does HRDPS West (no height data either), which covers Squamish.
+    // Every model has terrain detail since Jan 1 2027 (Kaden: "It should use elevation data like the other models"); ECMWF IFS and HRDPS West said "no terrain detail" before.
+    for (const r of rows) expect(r.grid, r.name).not.toContain('no terrain detail');
     const west = rows.find((r) => r.name === 'HRDPS West')!;
     expect(west.group).toBe('covers');
-    if (layer === 'Precipitation') expect(west.grid).not.toContain('no terrain detail');
-    else expect(west.grid).toContain('no terrain detail');
     // The menu grows from its button: the picture once it has finished.
     if (layer === 'Temperature') { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/model-menu.png` }); }
     await close();
@@ -117,16 +112,6 @@ test('every layer’s source menu lists all its sources, grouped by whether they
     expect(titles[0]).toBe('Covers this view');
     await close();
   }
-});
-
-test('ECMWF IFS by hand on temperature: its own 2 m temperature, said to have no terrain detail', async ({ page }) => {
-  test.setTimeout(upTo(300_000, 180_000));
-  await openAt(page, SQUAMISH, 'temperature', { temperature: 'ecmwf' });
-  await view(page, SQUAMISH.longitude, SQUAMISH.latitude, 8);
-  expect(await body(page, 'mapSources')).toBe('ecmwf');
-  await expect(page.locator('#run-age')).toContainText('no terrain detail');
-  // The pin reads ECMWF's own 2 m temperature: a number, not "–".
-  await expect(page.locator('.pin-readout')).toContainText('°', { timeout: upTo(90_000) });
 });
 
 test('air quality, Auto: RAQDPS, CAMS beyond, and the line between them', async ({ page }) => {

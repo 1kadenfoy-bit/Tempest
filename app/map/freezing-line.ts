@@ -11,7 +11,6 @@ import { formatElevation, formatTemp } from '../../core/units/format';
 import { shareFromWetBulb } from '../../core/precip/type';
 import { PROFILE_LEVELS } from '../../core/vocabulary';
 import { fillLevels } from '../../core/temperature/profile';
-import { profilesFromGround, type GroundCells } from '../../core/temperature/ground-profile';
 import type { Mosaic } from './elevation';
 import { stopwatch } from '../../core/perf/stopwatch';
 import { latOf, mercY } from '../../core/geo/mercator';
@@ -82,15 +81,6 @@ export function lineHeights(m: Pick<Mosaic, 'merc' | 'width' | 'height' | 'data'
     }
   }
   return { merc: m.merc, w, h, z };
-}
-
-/** A model without height data: its 2 m values, and the nodes to work its temperatures by height out at. */
-export interface CellPack { lons: number[]; lats: number[]; cells: GroundCells }
-
-/** steadyLines from either kind of model: nodes that carry levels, or 2 m values (core/temperature/ground-profile.ts). */
-export function linesOfModel(p: LinePack | CellPack, hts: LineHeights, kinds: readonly LineKind[]): Record<LineKind, LineFeatures> {
-  const pack = 'cells' in p ? profilesFromGround(p.cells, p.lons, p.lats) : p;
-  return pack ? steadyLines(pack, hts, kinds) : { '0c': { type: 'FeatureCollection', features: [] }, wetbulb: { type: 'FeatureCollection', features: [] } };
 }
 
 /** Grid cells across one profile's block in steadyLines: the profile varies over kilometres, the ground over metres. */
