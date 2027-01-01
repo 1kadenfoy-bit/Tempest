@@ -156,7 +156,7 @@ what came before it. It ends by itself after 45 minutes on screen.
   and Tides 0.1 to 0.2 s (the water's shape and the shore; now in
   `app/tide/water-worker.ts`). One freeze of 0.55 s after the pin moved was in
   no timed step; the likely steps are timed since.
-- **The second one** (same phone, Dec 31, 15.5 minutes, charging): Find stood
+- **The second one** (same phone, Dec 31, 15.5 minutes): Find stood
   still up to 0.85 s, as the towns and lakes of each hike card's picture were
   read and drawn on the page (now the whole picture is made in
   `app/routes/picture-worker.ts`). About 0.36 s after a downloaded answer, with
