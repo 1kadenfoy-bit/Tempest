@@ -42,7 +42,7 @@ describe('the map files when the point service’s daily limit is spent', () => 
   it('gives a pin in a new place its next two days, surface values from the model’s other files', async () => {
     const { ProfileSource } = await import('./profile-source');
     const source = new ProfileSource(() => [], () => false, () => surface);
-    await expect(source.pinSeries(upper, KARAKOL.lat, KARAKOL.lon, undefined, { noFiles: true })).rejects.toThrow();
+    await expect(source.pinSeries(upper, KARAKOL.lat, KARAKOL.lon)).rejects.toThrow();
     expect(source.apiLongDown).toBe(true);
     const s = await source.nearSeries(upper, KARAKOL.lat, KARAKOL.lon, 48, []);
     expect(s.times[0]!.getTime()).toBeLessThanOrEqual(NOW.getTime());
@@ -54,6 +54,16 @@ describe('the map files when the point service’s daily limit is spent', () => 
 
   // Kaden, Dec 23 2026 ("fully out it works, zoomed in it works, in between it just doesn't seem to load"): a wide view of a
   // fine model (HRDPS) is filled from the map files too. This test said it was left empty until then.
+  it('stops reading a place’s hours once the pin is somewhere else', async () => {
+    const { ProfileSource } = await import('./profile-source');
+    const source = new ProfileSource(() => [], () => false, () => surface);
+    const left = source.nearSeries(upper, KARAKOL.lat, KARAKOL.lon, 48, []).then(() => 'read', () => 'stopped');
+    await source.nearSeries(upper, KARAKOL.lat + 1, KARAKOL.lon, 6, []);
+    expect(await left).toBe('stopped');
+    // The second place's few hours and the two that were under way, of the 48 hours' 17 steps (two files each).
+    expect(new Set(read.mock.calls.map((c) => c[1] as string)).size).toBeLessThan(10);
+  });
+
   it('fills a wide view, of a coarse model and of a fine one', async () => {
     const { ProfileSource } = await import('./profile-source');
     const source = new ProfileSource(() => [], () => false, () => surface);

@@ -1,10 +1,15 @@
 // Area: performance
 import { describe, expect, it } from 'vitest';
-import { addAction, felt, frames, MOST_ACTIONS, moveKind, slowest, type Action, type Recording } from './recording';
+import { addAction, felt, frames, MOST_ACTIONS, moveKind, slowest, tellsBattery, type Action, type Recording } from './recording';
 
 const act = (over: Partial<Action> = {}): Action => ({ what: 'Tap: locate', layer: 'wind', at: 1, zoom: 10, tilt: 0, worstMs: 17, freezes: [], steps: [], downloads: 0, ...over });
 
 describe('a recording of real use', () => {
+  it('takes "full and charging" as a browser that will not say', () => {
+    expect(tellsBattery({ level: 1, charging: true })).toBe(false);
+    expect(tellsBattery({ level: 1, charging: false })).toBe(true);
+    expect(tellsBattery({ level: 0.8, charging: true })).toBe(true);
+  });
   it('counts a smooth action as not felt, and a map that never settled as felt', () => {
     expect(felt(act({ answerMs: 40, settledMs: 300 }))).toBe(0);
     expect(felt(act({ settledMs: null }))).toBeGreaterThan(0);
