@@ -4,6 +4,8 @@
 // layers (avalanche, air quality, sun) asked for while the Summary is on the
 // map. It replaced the press-and-hold summary window. Reads the shared state
 // in app/state.ts.
+import type { SnowRatio } from '../../core/precip/by-elevation';
+import type { TripWeather } from '../routes/views';
 import { clockNow } from '../data/api-cache';
 import { S, app } from '../state';
 import type { LayerSlots, PinData } from '../../layers/contract';
@@ -136,20 +138,22 @@ export const summaryPlace = (): { lat: number; lng: number } | null => { const p
 const modelOf = (s: PointSeries): ModelId | undefined => (modelForMapModel(s.label.model)?.id ?? (s.label.model in REGISTRY ? s.label.model as ModelId : undefined));
 /** The forecast model's own ground at the pin (m); null until it is known. */
 export const summaryGround = (s: PointSeries): number | null => pinGroundNow()?.[modelOf(s) ?? ''] ?? null;
+/** The snow ratio chosen on Precipitation, so a trip's snow agrees with the layer's. */
+const snowRatio = () => app.settingsFor(precipitation).ratio as SnowRatio | undefined;
 /** That series and the model's ground, for the page of a trip whose high point the pin is on; null until it is the pin's own. */
-export function tripWeather(): { series: PointSeries; ground: number } | null {
+export function tripWeather(): TripWeather | null {
   const p = S.pin.get();
   if (!summarySeries || !p || !summaryFor.includes(`|${p.lat.toFixed(4)},${p.lng.toFixed(4)}|`)) return null;
   // The amounts can come before the rest: a page of a trip waits for the temperature.
   if (!summarySeries.values.temperature_2m?.some(Number.isFinite)) return null;
   // And for the models' ground: without it a ridge would show its valley's wind.
   if (!pinGroundNow()) return null;
-  return { series: summarySeries, ground: summaryGround(summarySeries) ?? Math.max(0, p.elevation ?? 0) };
+  return { series: summarySeries, ground: summaryGround(summarySeries) ?? Math.max(0, p.elevation ?? 0), ratio: snowRatio() };
 }
 /** Why there is none, in words. */
 export const tripWaiting = (): string => summaryStatus(temperature) || 'Loading the forecast…';
 /** The forecast at a place the pin is not on, for the next trip's picture; null when it does not come. */
-export async function weatherAtPlace(lng: number, lat: number, height: number): Promise<{ series: PointSeries; ground: number } | null> {
+export async function weatherAtPlace(lng: number, lat: number, height: number): Promise<TripWeather | null> {
   const segs = pinTimelineNow().segments;
   if (!S.run || !segs.length) return null;
   const layer: LayerSlots = { ...precipitation, id: 'summary', pinNeeds: [...new Set([...unionNeeds(summaryShown()).variables, 'snow_depth' as const])] };
@@ -158,7 +162,7 @@ export async function weatherAtPlace(lng: number, lat: number, height: number): 
     const series = stitch(parts);
     if (!series) return null;
     const model = modelOf(series);
-    return { series, ground: model ? await groundNear(lng, lat, REGISTRY[model].gridKm).catch(() => Math.max(0, height)) : Math.max(0, height) };
+    return { series, ground: model ? await groundNear(lng, lat, REGISTRY[model].gridKm).catch(() => Math.max(0, height)) : Math.max(0, height), ratio: snowRatio() };
   } catch (err) { console.warn('no forecast for the next trip', err); return null; }
 }
 

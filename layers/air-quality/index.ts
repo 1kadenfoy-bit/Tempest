@@ -111,15 +111,18 @@ export function bars(start: Date, end: Date, binHours: number): Bars | null {
   };
 }
 
+/** What a station measured, for the hour that is now; null for any other hour. */
+const measuredNow = <T,>(o: T | null | undefined, t: Date | null, now: Date): T | null => (o && t && Math.abs(t.getTime() - now.getTime()) < 3_600_000 ? o : null);
+
 /**
- * Beside the big number: ECCC's forecast AQHI at the nearest station for
- * this hour (as issued), and the wildfires burning near the pin.
+ * Beside the big number: the AQHI at the nearest station, measured for the hour
+ * that is now and ECCC's forecast for the others (as issued), and the wildfires burning near the pin.
  */
 export function facts(now: Date): Fact[] {
   const s = airState();
   const t = s.cursor;
   const a = s.aqhi;
-  const at = a && a !== 'error' && a !== 'outside' ? aqhiForecastAt(a.forecast, t) : null;
+  const at = a && a !== 'error' && a !== 'outside' ? measuredNow(a.observed, t, now) ?? aqhiForecastAt(a.forecast, t) : null;
   const sh = at ? aqhiShown(at.value) : null;
   let fires = '–';
   if (s.firesShown && s.firesFrom && s.fires && s.pin && t) {
@@ -229,7 +232,7 @@ function aqhiCards(s: AirState, t: Date, now: Date): Card[] {
   if (!a) return card('Loading the air quality index…');
   const o = a.observed, f = a.forecast, at = aqhiForecastAt(f, t);
   const shown = (v: number) => { const sh = aqhiShown(v); return `AQHI ${sh.text} · ${sh.risk}`; };
-  if (o && Math.abs(t.getTime() - now.getTime()) < 3_600_000) {
+  if (o && measuredNow(o, t, now)) {
     return card(shown(o.value), `ECCC · measured ${o.time ? formatWhen(o.time, now) : o.timeText}, ${formatDistance(o.km, undefined, true)} away`);
   }
   if (f && at) return card(shown(at.value), `ECCC · forecast issued ${formatWhen(f.published, now)}`);

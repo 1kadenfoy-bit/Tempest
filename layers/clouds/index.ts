@@ -41,7 +41,7 @@ const sidePicker = (v: unknown): Picker => {
 
 /** Heights are said to the nearest 100 m: the base is not known better than that. */
 const round = (z: number) => Math.round(z / 100) * 100;
-const range = (d: Pick<Deck, 'base' | 'top'>) => `${formatElevationNumber(round(d.base))} to ${formatElevation(round(d.top))}`;
+const range = (d: Pick<Deck, 'base' | 'top'>) => (round(d.base) === round(d.top) ? `About ${formatElevation(round(d.base))}` : `${formatElevationNumber(round(d.base))} to ${formatElevation(round(d.top))}`);
 /** Thickness in words: high cloud under 700 m is just thin. */
 const thick = (d: Deck) => (d.base >= 6000 && d.top - d.base < 700 ? 'thin' : formatElevation(Math.max(100, round(d.top - d.base))));
 

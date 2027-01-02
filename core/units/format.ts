@@ -54,10 +54,11 @@ const upToOne = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 });
 const upToTwo = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 });
 const upToThree = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
 
+const SHORE_NOISE_M = 3;
 /** "1,180" or "3,871": a height's number in the shown unit, whole. */
 export function formatElevationNumber(metres: number, u: UnitSystem = current): string {
-  // A hair under the sea's level is 0, not −0.
-  return intl.format(Math.round(elevationValue(metres, u)) || 0);
+  // The height data's noise along a shore (a metre or two under the sea) is the sea's level; lower land has a real minus sign.
+  return intl.format(metres < 0 && metres > -SHORE_NOISE_M ? 0 : Math.round(elevationValue(metres, u)) || 0).replace('-', '−');
 }
 
 /** "1,180 m" or "3,871 ft". Rounds to the metre (or foot). */

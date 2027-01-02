@@ -2,7 +2,7 @@
 // a point's ground height for every hour of its series.
 import { PROFILE_LEVELS, type PointSeries } from '../vocabulary';
 import { freezingLevel, newProfile, sampleProfile, type Profile } from './toposcale';
-import { snowLine, type MoistProfile } from './wet-bulb';
+import { SNOW_WET_BULB, snowLine, wetBulb, type MoistProfile } from './wet-bulb';
 
 /** Fewest levels a model must have for its missing ones to be filled in (ICON-D2 has five of the app's 14). */
 export const MIN_LEVELS = 4;
@@ -56,13 +56,14 @@ export function terrainTemperatures(s: PointSeries, elevation: number): number[]
   });
 }
 
-/** Freezing level at step i, or null where the profile is missing or has no crossing. */
+/** Freezing level at step i: 0 (sea level) where all the air is below freezing, null where the profile is missing or has no crossing. */
 export function freezingAt(s: PointSeries, i: number): number | null {
   const p = profileAt(s.values, i);
-  return isComplete(p) ? freezingLevel(p) : null;
+  if (!isComplete(p)) return null;
+  return freezingLevel(p) ?? (p.temp[0]! < 0 ? 0 : null);
 }
 
-/** Freezing level for each step, or null where the profile has no crossing. */
+/** Freezing level for each step, as freezingAt. */
 export const freezingLevels = (s: PointSeries): (number | null)[] => s.times.map((_, i) => freezingAt(s, i));
 
 /** The profile with humidity at step i, or null when humidity is missing. */
@@ -73,10 +74,10 @@ export function moistProfileAt(values: PointSeries['values'], i: number): MoistP
   return isComplete(p) && rh.every(Number.isFinite) ? { ...p, rh } : null;
 }
 
-/** Wet-bulb snow line for each step, or null where it is missing or snow reaches sea level. */
+/** Wet-bulb snow line for each step: 0 (sea level) where it snows all the way down, null where it is missing. */
 export function snowLines(s: PointSeries): (number | null)[] {
   return s.times.map((_, i) => {
     const p = moistProfileAt(s.values, i);
-    return p ? snowLine(p) : null;
+    return p ? snowLine(p) ?? (wetBulb(p.temp[0]!, p.rh[0]!) < SNOW_WET_BULB ? 0 : null) : null;
   });
 }

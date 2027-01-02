@@ -7,7 +7,7 @@ import { rampColor, tokenRamp } from '../../core/color/ramp';
 import { precipColour } from '../../core/precip/colours';
 import { freezingAt } from '../../core/temperature/profile';
 import { grades } from '../../core/routes/route';
-import { fallAt, stepAt, tempAt, windAt } from '../../core/routes/weather';
+import { fallAt, fallStepAt, stepAt, tempAt, windAt } from '../../core/routes/weather';
 import { sampleAt } from '../../core/routes/day';
 import { formatClock, formatDegrees, formatElevation, formatHourOfDay, formatSpeed } from '../../core/units/format';
 import { dayStart, hoursOfStep } from '../../core/time/window';
@@ -67,9 +67,9 @@ function colourAt(v: TripView, look: DayLook): (z: number, t: number) => Rgb | n
   if (look === 'temperature') return (z, t) => { const x = between(t, (i) => tempAt(s, i, z)); return Number.isFinite(x) ? rampColor(TEMP, x) : null; };
   if (look === 'wind') return (z, t) => { const x = between(t, (i) => windAt(s, i, z, ground).speed); return Number.isFinite(x) ? rampColor(WIND, x) : null; };
   return (z, t) => {
-    const i = stepAt(s, new Date(t));
+    const i = fallStepAt(s, new Date(t));
     if (i < 0) return null;
-    const f = fallAt(s, i, z), rate = f.mm / hoursOfStep(s, i);
+    const f = fallAt(s, i, z, v.weather?.ratio), rate = f.mm / hoursOfStep(s, i);
     return Number.isFinite(rate) && rate >= 0.1 ? rgb(precipColour(f.type, rate)) : null;
   };
 }

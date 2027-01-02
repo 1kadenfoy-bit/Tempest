@@ -15,7 +15,7 @@ import { degreesOf, sampleAt, weatherThere, type AtPoint } from '../../core/rout
 import { FLAGS, notesOf } from '../../core/routes/hike-files';
 import { hoursOfStep } from '../../core/time/window';
 import type { LightAlong } from '../../core/routes/light';
-import { fallAt, stepAt } from '../../core/routes/weather';
+import { fallAt, fallStepAt } from '../../core/routes/weather';
 import { MAX_NAME, MAX_NOTE } from '../../core/routes/saved';
 import { formatClock, formatCm, formatDegrees, formatDistance, formatDuration, formatElevation, formatElevationNumber, formatMm, formatSpeed, formatUvIndex, unitLabel } from '../../core/units/format';
 import { chartLegend, dayChart, smallMountain, tempColour, windColour, type DayLook } from './day-chart';
@@ -91,7 +91,7 @@ function cellsFor(v: TripView, look: DayLook, i: number, t: Date, at: AtPoint | 
     return out.length < 3 ? [...out, slope] : out;
   }
   if (!at) return [slope];
-  const s = v.weather!.series, k = stepAt(s, new Date(v.start.getTime() + v.route.hours[i]! * HOUR)), f = fallAt(s, k, v.route.samples[i]!.e);
+  const s = v.weather!.series, k = fallStepAt(s, new Date(v.start.getTime() + v.route.hours[i]! * HOUR)), f = fallAt(s, k, v.route.samples[i]!.e, v.weather!.ratio);
   const falling = Number.isFinite(f.mm) && f.mm / hoursOfStep(s, k) >= 0.1;
   const out = [
     cell('Feels like', formatDegrees(at.feels, false), '', tempColour(at.feels)),

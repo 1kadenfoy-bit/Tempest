@@ -40,3 +40,10 @@ it('reads a 3-hour step as three hours, in a forecast that begins hour by hour',
   expect([1, 2].map((i) => precipitation.readout(pin, i, {}).value)).toEqual(['6.0 mm/h rain', '2.0 mm/h rain']);
   expect(hero(pin, 2)!.value).toBe('2.0');
 });
+
+it('gives a little snow as a little, never as dry under a card that says it is snowing', () => {
+  // Whistler, Jan 1, 2027: "0.2 cm/h snow" now and "Next 24 h: Dry" beside it.
+  const times = Array.from({ length: 30 }, (_, k) => new Date(k * 3_600_000)), water = times.map((_, k) => (k > 0 && k < 3 ? 0.15 : 0));
+  const pin = { series: { times, stepHours: 1, values: { precipitation: water, snowfall_water_equivalent: water } } as unknown as PointSeries, elevation: 948 };
+  expect(facts(pin, 0)[0]).toEqual({ label: 'Next 24 h', value: '0.3 cm' });
+});

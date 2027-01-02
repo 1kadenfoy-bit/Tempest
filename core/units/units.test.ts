@@ -30,6 +30,9 @@ describe('metric (the default)', () => {
   });
   it('formats every kind as before', () => {
     expect(formatElevation(1180.4)).toBe('1,180 m');
+    // A shore's noise is the sea's level; real low land has a real minus sign.
+    expect(formatElevation(-1)).toBe('0 m');
+    expect(formatElevation(-86)).toBe('−86 m');
     expect(formatElevationNumber(1150)).toBe('1,150');
     expect(formatTemp(-0.6)).toBe('−1 °C');
     expect(formatTempSigned(2.2)).toBe('+2 °C');

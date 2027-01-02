@@ -11,6 +11,7 @@ import type { TripDay } from '../../core/routes/day';
 import type { Activity, KeyPoint, Pace, PointKind, Sample, Shape, Totals } from '../../core/routes/route';
 import type { LightAlong } from '../../core/routes/light';
 import type { PointSeries } from '../../core/vocabulary';
+import type { SnowRatio } from '../../core/precip/by-elevation';
 
 /** A listed trail's number, or a saved hike's id. */
 export type HikeId = number | string;
@@ -135,6 +136,9 @@ export interface DayView {
   danger: ReturnType<DangerAt>;
 }
 
+/** The forecast a trip reads: the series, the model's own ground there, and the snow ratio chosen on Precipitation. */
+export interface TripWeather { series: PointSeries; ground: number; ratio?: SnowRatio | undefined }
+
 export interface TripView {
   kind: 'trip';
   route: TripRoute;
@@ -148,7 +152,7 @@ export interface TripView {
   /** Hours from the start to the dot. */
   dot: number;
   /** The forecast over the high point and its model's ground; null until it is in. */
-  weather: { series: PointSeries; ground: number } | null;
+  weather: TripWeather | null;
   /** Why there is no weather, in words; empty when there is. */
   waiting: string;
   /** Whether anyone rates avalanche danger here. */

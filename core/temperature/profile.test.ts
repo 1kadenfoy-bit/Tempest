@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PROFILE_LEVELS } from '../vocabulary';
-import { fillLevels, isComplete, profileAt } from './profile';
+import { PROFILE_LEVELS, type PointSeries } from '../vocabulary';
+import { fillLevels, freezingAt, isComplete, profileAt, snowLines } from './profile';
 
 // A smooth made-up atmosphere: height and temperature linear in log pressure.
 const gh = (p: number) => 8000 * Math.log(1013 / p);
@@ -31,4 +31,18 @@ describe('levels a model lacks (globe task 6)', () => {
     fillLevels([a]);
     expect(a[PROFILE_LEVELS.indexOf(900)]).toBeCloseTo(900, -1);
   });
+});
+
+// Halifax, Jan 1, 2027: at −2° the card's freezing level and the Summary said there was no forecast.
+it('puts the freezing level and the snow line at sea level when it is cold all the way down, and knows none without a profile', () => {
+  const at = (shift: number): PointSeries => {
+    const values = Object.fromEntries(PROFILE_LEVELS.flatMap((l) => [[`geopotential_height_${l}hPa`, [gh(l)]], [`temperature_${l}hPa`, [temp(l) + shift]], [`relative_humidity_${l}hPa`, [90]]]));
+    return { times: [new Date(0)], stepHours: 1, values } as unknown as PointSeries;
+  };
+  expect(freezingAt(at(-20), 0)).toBe(0);
+  expect(snowLines(at(-20))).toEqual([0]);
+  expect(freezingAt(at(0), 0)).toBeCloseTo(1538, -1);
+  const none = { times: [new Date(0)], stepHours: 1, values: {} } as unknown as PointSeries;
+  expect(freezingAt(none, 0)).toBeNull();
+  expect(snowLines(none)).toEqual([null]);
 });
