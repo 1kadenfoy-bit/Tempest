@@ -612,23 +612,24 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row, #map-pages), body
 .row-card > * + * { border-top: 1px solid var(--stroke); }
 
 /* Choices as tiles, with a filled mark on the ones that are on. */
-.toggle-grid, .ground-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-controls); }
-.toggle-tile, .ground-tile {
+.ground-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-controls); }
+.ground-tile {
   min-height: 48px; padding: 6px 10px 6px 12px; border-radius: var(--radius-button-tile-row);
   background: var(--card); box-shadow: var(--shadow-card); color: var(--ink);
   display: flex; align-items: center; justify-content: flex-start; gap: 9px; text-align: left; font: 600 13px var(--font-body); line-height: 16px;
 }
 .ground-tile[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ink); }
 .tile-icon { flex: 0 0 auto; display: inline-flex; }
-.toggle-tile > svg {
-  flex: 0 0 auto; width: 22px; height: 22px; margin-left: auto; padding: 4px; border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--stroke-strong); color: transparent;
-}
-.toggle-tile[aria-pressed='true'] > svg { background: var(--ink); box-shadow: none; color: var(--on-ink); }
+/* Map options: round switches, four to a row, dark while on. */
+.map-options { gap: 14px; }
+.toggle-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; }
+.toggle-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: var(--ink); }
+.tile-disc { width: 50px; height: 50px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow-card); display: flex; align-items: center; justify-content: center; }
+.tile-disc > svg { width: 22px; height: 22px; }
+.toggle-tile[aria-pressed='true'] .tile-disc { background: var(--ink); box-shadow: none; color: var(--on-ink); }
 /* A note beside a switch that cannot work now (map panel: Weather stations offline). */
 .toggle-tile:disabled, .ground-tile:disabled { opacity: 0.5; }
 .toggle-note { align-self: center; font: var(--type-caption); color: var(--ink-3); }
-.tile-soon { margin-left: auto; font: var(--type-micro); font-style: normal; color: var(--ink-3); }
 
 /* Model menu and model info */
 .model-list { gap: 0; }
@@ -656,13 +657,18 @@ body[data-map-only='true'] .sheet-scrubber > :not(.window-row, #map-pages), body
 .fact-list a { color: var(--ink); }
 
 /* The Layers window: round discs in the layers' own colours, the name under each, a ring on the one shown. */
-.layer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 4px; padding: 6px 0 4px; }
-.layer-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.layer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; }
+.layer-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .layer-tile-icon {
   position: relative; width: 58px; height: 58px; border-radius: 50%; background: var(--chip); color: var(--on-fill);
   display: flex; align-items: center; justify-content: center;
 }
 .layer-tile[aria-pressed='true'] .layer-tile-icon { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
+.layer-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 4px; }
+.layer-groups > * { grid-column: 1 / -1; }
+.layer-groups .group-title { margin: 0; }
+.layer-groups > [data-half='true'] { grid-column: auto; }
+[data-half='true'] > .layer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .layer-tile-name { max-width: 100%; font: 600 13px var(--font-body); line-height: 16px; }
 
 /* Map attribution, at the left of the lowest round button, just over the card */

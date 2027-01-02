@@ -1,10 +1,11 @@
 // The Layers window (the always-3D mockup, Kaden, Dec 23 2026): a round disc per
 // layer in the layer's own colours, its name under it and a ring on the one
-// shown, then the rows of the app's own: map options, settings.
+// shown, in groups (layer-groups.ts), then the rows of the app's own: settings.
 // Only built layers are listed.
 import type { LayerSlots } from '../../layers/contract';
 import { el } from './dom';
 import { icons, type IconName } from './icons';
+import { groupedLayers } from './layer-groups';
 
 export interface MenuRow {
   id: string;
@@ -17,9 +18,8 @@ export interface MenuRow {
 }
 
 export function layerMenuBody(layers: LayerSlots[], activeId: string, onPick: (l: LayerSlots) => void, rows: MenuRow[]): HTMLElement {
-  const wrap = el('div', 'panel-groups');
-  const grid = el('div', 'layer-grid');
-  for (const l of layers) {
+  const wrap = el('div', 'panel-groups layer-groups');
+  const tile = (l: LayerSlots) => {
     const b = document.createElement('button');
     b.className = 'layer-tile';
     b.setAttribute('aria-pressed', String(l.id === activeId));
@@ -32,8 +32,17 @@ export function layerMenuBody(layers: LayerSlots[], activeId: string, onPick: (l
     name.textContent = l.title;
     b.append(icon, name);
     b.addEventListener('click', () => onPick(l));
-    grid.append(b);
-  }
+    return b;
+  };
+  const groups = groupedLayers(layers).map((g) => {
+    const box = el('div', 'group');
+    const grid = el('div', 'layer-grid');
+    grid.append(...g.layers.map(tile));
+    box.append(el('h3', 'group-title', g.title), grid);
+    // Two layers or fewer take half the width, so Overview and Snow share a row.
+    box.dataset.half = String(g.layers.length <= 2);
+    return box;
+  });
   const list = el('div', 'row-card');
   for (const r of rows) {
     const b = el('button', 'icon-row');
@@ -48,6 +57,6 @@ export function layerMenuBody(layers: LayerSlots[], activeId: string, onPick: (l
     b.addEventListener('click', r.onPick);
     list.append(b);
   }
-  wrap.append(grid, list);
+  wrap.append(...groups, list);
   return wrap;
 }

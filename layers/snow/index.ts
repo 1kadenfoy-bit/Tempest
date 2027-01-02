@@ -225,6 +225,7 @@ export const snow: LayerSlots = {
   id: 'snow',
   stationReading: 'snow',
   title: 'Snow',
+  menu: { group: 'snow', place: 1 },
   swatches: [depthGradient(), changeGradient()],
   method,
   methodSources: sources,

@@ -31,6 +31,7 @@ import { el } from './dom';
 import { icons, type IconName } from './icons';
 import { renderCard } from './cards';
 import { bandsAt } from '../../core/elevation/bands';
+import { menuOrder } from './layer-groups';
 import { layerMenuBody } from './layer-menu';
 import { mapAgeLine, mapSource } from './map-source';
 import { source as avalancheSource } from '../../adapters/avalanche-canada/forecasts';
@@ -379,7 +380,7 @@ window.addEventListener('pointerup', (e) => {
   // The tap that ends a swipe is not a tap on the pill. One that never comes must not swallow the next.
   swiped = true;
   setTimeout(() => { swiped = false; }, 50);
-  const row = S.layers.filter((l) => !l.ownCard), at = row.indexOf(S.active), step = dx < 0 ? 1 : -1;
+  const row = menuOrder(S.layers), at = row.indexOf(S.active), step = dx < 0 ? 1 : -1;
   if (at < 0) return;
   closePanel();
   app.setActive(row[(at + step + row.length) % row.length]!);
@@ -403,7 +404,7 @@ layerBtn.addEventListener('click', (e) => {
     shape,
     title: 'Layers',
     caption: '',
-    body: layerMenuBody(S.layers.filter((l) => !l.ownCard), S.active.id, (l) => { closePanel(); app.setActive(l); }, [
+    body: layerMenuBody(S.layers, S.active.id, (l) => { closePanel(); app.setActive(l); }, [
       { id: 'open-settings', icon: icons.gear, title: 'Settings', note: 'Units, time, light or dark, saved data', onPick: () => S.settings.open(layerBtn, shape) },
     ]),
   });

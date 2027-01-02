@@ -195,6 +195,7 @@ export function radarLayer(shownNow: () => RadarShown): LayerSlots {
     id: 'radar',
     stationReading: 'precip',
     title: 'Radar',
+    menu: { group: 'weather', place: 2 },
     method,
     methodSources: sources,
     swatches,

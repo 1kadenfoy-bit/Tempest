@@ -420,6 +420,7 @@ export const sun: LayerSlots = {
   ownData: true,
   ownWater: true,
   title,
+  menu: { group: 'weather', place: 6 },
   swatches: [uvGradient()],
   pinNeeds: [],
   saveNeeds: [],

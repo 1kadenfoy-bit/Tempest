@@ -124,9 +124,10 @@ test('the ground keeps its natural colours under the weather; Find shows it with
   // The Layers window lists the weather layers, each with its icon, and not the map alone.
   await page.click('#layer-button');
   const menu = page.getByRole('dialog', { name: 'Layers' });
-  // The plain map comes first (Kaden, Dec 24 2026: a map with no weather, as a layer of its own), then the weather.
+  // The plain map comes first (Kaden, Dec 24 2026: a map with no weather, as a layer of its own), then Summary beside it
+  // (Kaden, Jan 1 2027: the layers stand in groups, Overview first).
   await expect(menu.locator('.layer-tile').first()).toHaveText('Map');
-  await expect(menu.locator('.layer-tile').nth(1)).toHaveText('Precipitation');
+  await expect(menu.locator('.layer-tile').nth(1)).toHaveText('Summary');
   await expect(menu.locator('.layer-tile').first().locator('svg')).toHaveCount(1);
   await expect(menu.getByRole('button', { name: 'Routes' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -166,16 +167,16 @@ test('a sideways swipe on the layer pill goes to the next layer and back', async
     await page.mouse.move(b.x + b.width / 2 + dx, b.y + 28, { steps: 4 });
     await page.mouse.up();
   };
+  // The row is the Layers window's own order, group by group (Kaden, Jan 1 2027: the layers stand in groups).
   await swipe(-90);
-  await expect(page.locator('#layer-name')).toHaveText('Temperature');
+  await expect(page.locator('#layer-name')).toHaveText('Radar');
   await swipe(90);
   await expect(page.locator('#layer-name')).toHaveText('Precipitation');
-  // The plain map comes before Precipitation (Kaden, Dec 24 2026: a map with no weather, as a layer of its own).
-  await swipe(90);
-  await expect(page.locator('#layer-name')).toHaveText('Map');
-  // The row goes round, and a swipe opens nothing.
-  await swipe(90);
-  await expect(page.locator('#layer-name')).toHaveText('Summary');
+  // The row goes round, past the plain map to the last layer, and a swipe opens nothing.
+  for (const name of ['Avalanche', 'Snow', 'Summary', 'Map', 'Waves']) {
+    await swipe(90);
+    await expect(page.locator('#layer-name')).toHaveText(name);
+  }
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -447,6 +448,7 @@ test.describe('shell pixels (map hidden)', () => {
     // is on the Routes layer only since Dec 22 2026, Kaden's word; its picture no longer has to load first.)
     await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    // Round switches in groups since Jan 1 2027 (Kaden picked "Round buttons in groups").
     // The picture has the River gauges switch since Dec 26 2026 (Kaden: "the reading locations should be added like weather stations").
     await expect(page).toHaveScreenshot('shell-map-panel.png', live(page));
   });

@@ -404,6 +404,7 @@ export const avalanche: LayerSlots = {
   // Back to the start of the third archived day, whatever the hour (Kaden, Dec 18 2026: past days can be picked).
   pastHours: 4 * 24,
   title,
+  menu: { group: 'snow', place: 2 },
   swatches: (['low', 'moderate', 'considerable', 'high', 'extreme'] as DangerValue[]).map((v) => DANGER_COLOURS[v]),
   pinNeeds: [],
   // Online only until Avalanche Canada's terms on keeping bulletins are confirmed.

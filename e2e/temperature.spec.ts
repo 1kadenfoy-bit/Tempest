@@ -27,7 +27,9 @@ test('temperature: layer menu, terrain fill, readout, summary, week values', asy
   // Kaden, Dec 26 2026: "The tide mockup looks great please implement": Tides is a layer of its own, after Sun.
   // Kaden, Dec 26 2026: "Looks good implement layer" (the wave mockup): Waves is a layer of its own, after Tides.
   // Kaden, Dec 26 2026: "Once updated river mockup. Start implementing it": Rivers is one too, after Tides.
-  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Precipitation', 'Temperature', 'Wind', 'Snow', 'Radar', 'Clouds', 'Avalanche', 'Air quality', 'Sun', 'Tides', 'Waves', 'Rivers', 'Summary']);
+  // Kaden, Jan 1 2027: the layers stand in groups (picked "Round buttons in groups"), so the order is the groups' own.
+  await expect(menu.locator('.group-title')).toHaveText(['Overview', 'Snow', 'Weather', 'Water']);
+  await expect(menu.locator('.layer-tile')).toHaveText(['Map', 'Summary', 'Snow', 'Avalanche', 'Precipitation', 'Radar', 'Temperature', 'Wind', 'Clouds', 'Sun', 'Air quality', 'Rivers', 'Tides', 'Waves']);
   await expect(menu.getByRole('button', { name: 'Precipitation' })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Temperature' }).click();
 

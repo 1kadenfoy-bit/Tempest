@@ -213,6 +213,7 @@ function footer(): string[] {
 export const waves: LayerSlots = {
   id: 'waves',
   title: 'Waves',
+  menu: { group: 'water', place: 3 },
   swatches: [waveGradient()],
   method,
   methodSources: sources,

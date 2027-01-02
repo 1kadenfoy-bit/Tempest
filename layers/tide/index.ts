@@ -357,6 +357,7 @@ function footer(): string[] {
 export const tide: LayerSlots = {
   id: 'tide',
   title: 'Tides',
+  menu: { group: 'water', place: 2 },
   swatches: [heightGradient(), flowGradient()],
   method,
   methodSources: sources,

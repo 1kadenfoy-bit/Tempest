@@ -1,10 +1,11 @@
 // The map panel (grows from the map options button): Ground (Terrain or
-// Satellite, one at a time, on the Routes layer only) and what else is on the
-// map (toggle tiles). The map is always in 3D, so there is no 2D or 3D choice. What each button does to the map is app/map/map-settings.ts
-// (Maps section); this file only shows the buttons and calls mapSettings.set.
-// The weather lines and 3D animations are switches other sections listen to
-// (feature-switches.ts). The choices are remembered in
-// prefs.mapSettings. No v8 design: built from the segmented control and tiles.
+// Satellite, one at a time, on the plain Map layer only), then what is on the map
+// as round switches in five groups (Kaden, Jan 1 2027), and the season of the
+// landscapes. The map is always in 3D, so there is no 2D or 3D choice. What each
+// button does to the map is app/map/map-settings.ts (Maps section); this file
+// only shows the buttons and calls mapSettings.set. The clouds and the weather
+// lines are switches other sections listen to (feature-switches.ts). The
+// choices are remembered in prefs.mapSettings.
 import { mapSettings, type MapSettings } from '../map/map-settings';
 import { threeDHere } from '../map/three-d';
 import { pickedSeason, pickSeason } from '../map/season';
@@ -32,11 +33,14 @@ export interface MapPanelState {
   stationsOffline?: boolean | undefined;
 }
 
-/** Weather lines and 3D animations: the buttons are here; Weather and Effects listen (app/shell/feature-switches.ts). */
-const LINE_FEATURES: [FeatureId, string, string][] = [['snowLine', 'Rain/snow line', icons.mapRainSnow], ['freezingLine', 'Freezing line', icons.mapFreezing]];
-const ANIM_FEATURES: [FeatureId, string, string][] = [['clouds', 'Clouds', icons.mapCloud]];
-const featureTile = ([id, label, icon]: [FeatureId, string, string]) => {
-  const t = tile(label, features.get(id), (on) => features.set(id, on), false, icon);
+/** The clouds and the weather lines: the buttons are here; Weather and Effects listen (app/shell/feature-switches.ts). */
+const WEATHER_FEATURES: [FeatureId, string, string, string?][] = [
+  ['clouds', 'Clouds', icons.mapCloud],
+  ['snowLine', 'Rain/snow line', icons.mapRainSnow, 'Snow line'],
+  ['freezingLine', 'Freezing line', icons.mapFreezing],
+];
+const featureTile = ([id, label, icon, name]: (typeof WEATHER_FEATURES)[number]) => {
+  const t = tile(label, features.get(id), (on) => features.set(id, on), icon, name);
   t.dataset.feature = id;
   return t;
 };
@@ -48,19 +52,14 @@ function setMap(change: Partial<MapSettings>): void {
   savePrefs(S.prefs);
 }
 
-function tile(label: string, on: boolean, onChange: (on: boolean) => void, soon = false, icon?: string): HTMLButtonElement {
+/** A round switch: dark while it is on. `name` is the short name under it, where the full one is too long. */
+function tile(label: string, on: boolean, onChange: (on: boolean) => void, icon: string, name = label): HTMLButtonElement {
   const b = document.createElement('button');
   b.className = 'toggle-tile';
-  b.setAttribute('aria-pressed', String(on && !soon));
-  const lead = icon ? `<span class="tile-icon" aria-hidden="true">${icon}</span>` : '';
-  b.innerHTML = soon ? `${lead}<span></span>` : `${lead}<span></span>${icons.check}`;
-  b.querySelector('span:not(.tile-icon)')!.textContent = label;
-  if (soon) {
-    b.disabled = true;
-    b.dataset.soon = 'true';
-    b.querySelector('span:not(.tile-icon)')!.insertAdjacentHTML('afterend', '<em class="tile-soon">Soon</em>');
-    return b;
-  }
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', label);
+  b.innerHTML = `<span class="tile-disc" aria-hidden="true">${icon}</span><span class="layer-tile-name"></span>`;
+  b.querySelector('.layer-tile-name')!.textContent = name;
   b.addEventListener('click', () => {
     const next = b.getAttribute('aria-pressed') !== 'true';
     b.setAttribute('aria-pressed', String(next));
@@ -95,6 +94,14 @@ function section(title: string, ...kids: HTMLElement[]): HTMLElement {
   return g;
 }
 
+/** A group of round switches, four to a row. */
+function switches(title: string, ...tiles: HTMLElement[]): HTMLElement {
+  const grid = document.createElement('div');
+  grid.className = 'toggle-grid';
+  grid.append(...tiles);
+  return section(title, grid);
+}
+
 export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) => void, _offlineGroup?: HTMLElement): HTMLElement {
   void _offlineGroup;
   const m = mapSettings.get();
@@ -121,55 +128,55 @@ export function mapPanelBody(state: MapPanelState, onChange: (s: MapPanelState) 
   });
   ground.append(...groundBtns);
 
-  // Overlays: toggle tiles. Contour lines and weather stations work as they did; the Maps section's overlays call mapSettings.
   const trailsOn = () => { const s = mapSettings.get(); return s.trails || s.huts || s.camps; };
-  const stations = tile('Weather stations', state.stations, (on) => { state.stations = on; onChange({ ...state }); }, false, icons.mapStation);
+  const stations = tile('Weather stations', state.stations, (on) => { state.stations = on; onChange({ ...state }); }, icons.mapStation, 'Stations');
   stations.id = 'stations-switch';
-  const gauges = tile('River gauges', state.gauges, (on) => { state.gauges = on; onChange({ ...state }); }, false, icons.mapGauge);
+  const gauges = tile('River gauges', state.gauges, (on) => { state.gauges = on; onChange({ ...state }); }, icons.mapGauge);
   gauges.id = 'gauges-switch';
-  const cameras = tile('Cameras', state.cameras, (on) => { state.cameras = on; onChange({ ...state }); }, false, icons.mapCamera);
+  const cameras = tile('Cameras', state.cameras, (on) => { state.cameras = on; onChange({ ...state }); }, icons.mapCamera);
   cameras.id = 'cameras-switch';
   if (state.stationsOffline) { stations.disabled = true; gauges.disabled = true; cameras.disabled = true; }
-  const one = (label: string, key: keyof MapSettings, icon: string) => tile(label, Boolean(mapSettings.get()[key]), (on) => setMap({ [key]: on }), false, icon);
-  const grid = document.createElement('div');
-  grid.className = 'toggle-grid';
-  // Trail names and peak heights are always on, so they are not choices here. Each boundary kind is its own tile.
-  grid.append(
-    tile('Trails, huts and campsites', trailsOn(), (on) => setMap({ trails: on, huts: on, camps: on }), false, icons.mapTrails),
-    one('Peaks', 'peaks', icons.mapPeaks),
-    one('Contour lines', 'contours', icons.mapContours),
-    ...(threeDHere() ? [one('Snow on the ground', 'snow', icons.mapRainSnow), one('Waves on the water', 'waves', icons.mapWaves)] : []),
-    one('Small roads', 'smallRoads', icons.mapRoads),
-    one('Ski resorts', 'skiLifts', icons.mapSki),
-    one('Park boundaries', 'parkBoundaries', icons.mapPark),
-    one('Regional boundaries', 'regionBoundaries', icons.mapRegion),
-    one('Municipal boundaries', 'municipalBoundaries', icons.mapCity),
-    stations,
-    gauges,
-    cameras,
-    ...LINE_FEATURES.map(featureTile),
-  );
-  const overlays = section('On the map', grid);
+  const one = (label: string, key: keyof MapSettings, icon: string, name?: string) => tile(label, Boolean(mapSettings.get()[key]), (on) => setMap({ [key]: on }), icon, name);
+  // The map's sun and shadows follow the time scrubber, on Terrain and on Satellite.
+  const sun = one('Sync map day/night time', 'sun', icons.mapDayNight, 'Day and night');
+  sun.id = 'sun-switch';
+
+  const live = switches('Live readings', stations, gauges, cameras);
   const why = state.stationsOffline ? 'Needs a connection' : state.stationsNone;
   if (why) {
     const note = document.createElement('span');
     note.className = 'toggle-note';
     note.textContent = why;
-    overlays.append(note);
+    live.append(note);
   }
-
-  // Clouds is a switch the Effects section
-  // listens to; the day/night sync works now: the map's sun and shadows follow the time scrubber, on Terrain and on Satellite.
-  const sun = tile('Sync map day/night time', m.sun, (on) => setMap({ sun: on }), false, icons.mapDayNight);
-  sun.id = 'sun-switch';
-  const animGrid = document.createElement('div');
-  animGrid.className = 'toggle-grid';
-  const buildings = state.buildings3d === undefined ? [] : [tile('3D buildings', state.buildings3d, (on) => { state.buildings3d = on; onChange({ ...state }); }, false, icons.mapBuildings)];
-  const trees = threeDHere() ? [one('3D landscapes', 'trees3d', icons.mapTree)] : [];
-  animGrid.append(sun, ...buildings, ...trees, ...ANIM_FEATURES.map(featureTile));
+  const buildings = state.buildings3d === undefined ? [] : [tile('3D buildings', state.buildings3d, (on) => { state.buildings3d = on; onChange({ ...state }); }, icons.mapBuildings)];
+  const threeD = threeDHere();
+  const landscape = [
+    ...(threeD ? [one('3D landscapes', 'trees3d', icons.mapTree, '3D land')] : []),
+    ...buildings,
+    ...(threeD ? [one('Snow on the ground', 'snow', icons['layer-snow'], 'Snow cover'), one('Waves on the water', 'waves', icons.mapWaves, 'Waves')] : []),
+  ];
 
   const wrap = document.createElement('div');
-  wrap.className = 'panel-groups';
-  wrap.append(...(S.active.mapOnly ? [section('Ground', ground)] : []), overlays, section('Light, buildings and clouds', animGrid), ...(threeDHere() ? [section('Season of the landscapes', seasonPicker())] : []), howButton(MAP_METHOD));
+  wrap.className = 'panel-groups map-options';
+  // Trail names and peak heights are always on, so they are not choices here.
+  wrap.append(
+    ...(S.active.mapOnly ? [section('Ground', ground)] : []),
+    switches('Weather and light', ...WEATHER_FEATURES.map(featureTile), sun),
+    live,
+    switches('Outdoors',
+      tile('Trails, huts and campsites', trailsOn(), (on) => setMap({ trails: on, huts: on, camps: on }), icons.mapTrails, 'Trails'),
+      one('Peaks', 'peaks', icons.mapPeaks),
+      one('Contour lines', 'contours', icons.mapContours, 'Contours'),
+      one('Ski resorts', 'skiLifts', icons.mapSki)),
+    switches('Roads and boundaries',
+      one('Small roads', 'smallRoads', icons.mapRoads),
+      one('Park boundaries', 'parkBoundaries', icons.mapPark, 'Parks'),
+      one('Regional boundaries', 'regionBoundaries', icons.mapRegion, 'Regions'),
+      one('Municipal boundaries', 'municipalBoundaries', icons.mapCity, 'Cities')),
+    ...(landscape.length ? [switches('Landscape', ...landscape)] : []),
+    ...(threeD ? [section('Season of the landscapes', seasonPicker())] : []),
+    howButton(MAP_METHOD),
+  );
   return wrap;
 }
