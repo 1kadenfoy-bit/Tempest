@@ -391,6 +391,7 @@ function footer(): string[] {
 export const rivers: LayerSlots = {
   id: 'rivers',
   title: 'Rivers',
+  menu: { group: 'water', place: 1 },
   swatches: [placeGradient(), changeGradient()],
   method,
   methodSources: sources,

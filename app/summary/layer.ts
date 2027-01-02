@@ -122,6 +122,7 @@ export function summaryLayer(deps: SummaryDeps): LayerSlots {
   return {
     id: SUMMARY_ID,
     title: 'Summary',
+    menu: { group: 'overview', place: 2 },
     // The layer menu's tile wears the Summary ring (tokens: data.layerChips.summary).
     swatches: [],
     pinNeeds: [],

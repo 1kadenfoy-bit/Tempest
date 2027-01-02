@@ -7,6 +7,7 @@ import type { LayerSlots } from '../contract';
 export const map: LayerSlots = {
   id: 'map',
   title: 'Map',
+  menu: { group: 'overview', place: 1 },
   swatches: [],
   pinNeeds: [],
   saveNeeds: [],

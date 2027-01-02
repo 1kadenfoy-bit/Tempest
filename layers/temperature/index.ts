@@ -340,6 +340,7 @@ export const temperature: LayerSlots = {
   id: 'temperature',
   stationReading: 'air',
   title: 'Temperature',
+  menu: { group: 'weather', place: 3 },
   profile: true,
   ownWater: true,
   swatches: [temperatureGradient()],
