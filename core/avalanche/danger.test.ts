@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DANGER_COLOURS, LEVELS, archiveDates, archivedAt, bulletinAt, firstForecastDay, historyAt, setAt, titleParts, dayAt, pastDays, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type AvalancheData, type Bulletin, type BulletinDay, type ForecastRegion } from './danger';
+import { DANGER_COLOURS, LEVELS, archiveDates, archivedAt, bulletinAt, firstForecastDay, historyAt, setAt, titleParts, dayAt, pastDays, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type AvalancheData, type Bulletin, type BulletinDay, type ForecastRegion, warnedAt, warningInEffect } from './danger';
 
 const day = (date: string, label: string, alp: string, tln: string, btl: string): BulletinDay => ({
   date, label, ratings: { alp: rating(alp), tln: rating(tln), btl: rating(btl) },
@@ -173,5 +173,26 @@ describe('past days from the archive, with their own forecast areas', () => {
     expect(historyAt(-123.5, 49.5, now, data).map((d) => [d.date, d.ratings.alp.value])).toEqual([['2026-12-17', 'high']]);
     expect(historyAt(-122.5, 49.5, now, data).map((d) => [d.date, d.ratings.alp.value])).toEqual([['2026-12-17', 'moderate']]);
     expect(historyAt(-100, 49.5, now, data)).toEqual([]);
+  });
+});
+
+// Kaden, Jan 1 2027: the warning's outline showed on days it was not about.
+describe('a special public avalanche warning', () => {
+  const area: ForecastRegion = { id: 'w', bbox: [-123, 49, -122, 50], geometry: { type: 'Polygon', coordinates: [[[-123, 49], [-122, 49], [-122, 50], [-123, 50], [-123, 49]]] } };
+  const warnings = { areas: [area], issued: new Date('2026-12-23T21:00:00Z'), expiry: new Date('2027-01-04T23:00:00Z') };
+  const data: AvalancheData = { regions: [], bulletins: new Map(), fetchedAt: new Date('2027-01-02T00:00:00Z'), source: 'Avalanche Canada', warnings };
+
+  it('is in effect from its issue to its expiry only', () => {
+    expect(warningInEffect(new Date('2026-12-23T20:00:00Z'), warnings)).toBe(false);
+    expect(warningInEffect(new Date('2027-01-02T04:00:00Z'), warnings)).toBe(true);
+    expect(warningInEffect(new Date('2027-01-04T23:00:00Z'), warnings)).toBe(false);
+    expect(warningInEffect(new Date('2027-01-09T00:00:00Z'), { ...warnings, expiry: null })).toBe(true);
+    expect(warningInEffect(new Date('2027-01-02T04:00:00Z'), { ...warnings, areas: [] })).toBe(false);
+  });
+
+  it('holds for points inside its area, while in effect', () => {
+    expect(warnedAt(-122.5, 49.5, new Date('2027-01-02T04:00:00Z'), data)).toBe(true);
+    expect(warnedAt(-121, 49.5, new Date('2027-01-02T04:00:00Z'), data)).toBe(false);
+    expect(warnedAt(-122.5, 49.5, new Date('2027-01-06T04:00:00Z'), data)).toBe(false);
   });
 });
