@@ -122,9 +122,25 @@ async function spend(weight: number, maxWaitMs = 90_000, forPin = false) {
 /** How long the pin's request may go without an answer before it is sent again beside the first, and how many go in all. */
 const ASK_AGAIN_MS = 2_500;
 const ASKS = 3;
+/**
+ * The map's request is sent once more, and later: it costs far more of the free limit (an answer usually takes 1 to 2 s).
+ * Kaden's check of Jan 2, 2027: one took 15 s, the limit, and the map had no weather for over 20 s.
+ */
+const MAP_ASK = { asks: 2, after: 5_000 };
 
 /**
- * The pin's request, sent again on a new try when no answer has begun after
+ * A request with its whole answer read. An answer can begin and then stop
+ * (seen Jan 2, 2027, from the build machine: the first 16 KB, then nothing),
+ * so one that has only begun does not count as answered.
+ */
+export async function wholeAnswer(send: Promise<Response>): Promise<Response> {
+  const res = await send;
+  const body = await res.arrayBuffer();
+  return new Response(body.byteLength ? body : null, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
+/**
+ * The pin's request, sent again on a new try when no answer is in after
  * ASK_AGAIN_MS; the first answer wins and the others are dropped. Some
  * connections to the point service never open (Dec 30, 2026: 7 of 24 from the
  * build machine hung for 14 s, the rest answered in under half a second), and
@@ -132,7 +148,7 @@ const ASKS = 3;
  * at once. `room`: counts one more request against the free limits, or says
  * there is no room for it. Each try is given up after 15 s.
  */
-export function firstAnswer(send: (init: RequestInit) => Promise<Response>, room: () => Promise<boolean>): Promise<Response> {
+export function firstAnswer(send: (init: RequestInit) => Promise<Response>, room: () => Promise<boolean>, { asks = ASKS, after = ASK_AGAIN_MS } = {}): Promise<Response> {
   return new Promise((resolve, reject) => {
     const tries: AbortController[] = [];
     let waiting = 0, answered = false, timer: ReturnType<typeof setTimeout> | undefined;
@@ -158,7 +174,7 @@ export function firstAnswer(send: (init: RequestInit) => Promise<Response>, room
         clearTimeout(timer);
         reject(err instanceof Error ? err : new Error(String(err)));
       });
-      if (tries.length < ASKS) timer = setTimeout(() => void again(), ASK_AGAIN_MS);
+      if (tries.length < asks) timer = setTimeout(() => void again(), after);
     };
     const again = async () => { if (await room() && !answered) ask(); };
     ask();
@@ -183,8 +199,8 @@ export function cachedFetch(run: Date, maxWaitMs = 90_000, forPin = false): type
     await spend(apiWeight(url), maxWaitMs, forPin);
     // The time limit starts when the request goes, not while it waits for room
     // under the limits (a wait could otherwise use it all up).
-    const res = forPin
-      ? await firstAnswer((more) => fetch(input, { ...init, ...more }), () => spend(apiWeight(url), 0, true).then(() => true, () => false))
+    const res = forPin || maxWaitMs === MAP_MAX_WAIT
+      ? await firstAnswer((more) => wholeAnswer(fetch(input, { ...init, ...more })), () => spend(apiWeight(url), 0, forPin).then(() => true, () => false), forPin ? {} : MAP_ASK)
       : await fetch(input, init?.signal ? { ...init, signal: AbortSignal.timeout(15_000) } : init);
     if (res.ok && cache) {
       void cache.put(key, res.clone()).then(() => prune(cache!, url, runKey)).catch(() => undefined);

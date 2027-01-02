@@ -10,6 +10,8 @@ const PREFS = 'tempest.prefs.v1';
 export interface KeptCheck {
   kind: CheckKind;
   started: string;
+  /** The app's build, to match a check to its changes (an installed app opens its kept copy first). */
+  build: string;
   findings: Finding[];
   /** What it was doing when this was written. */
   doing: string;

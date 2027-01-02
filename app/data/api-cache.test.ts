@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiWeight, firstAnswer, waitFor } from './api-cache';
+import { apiWeight, firstAnswer, waitFor, wholeAnswer } from './api-cache';
 
 describe('the API’s free limits', () => {
   it('weighs a request as Open-Meteo counts it', () => {
@@ -82,6 +82,20 @@ describe('the pin’s request, asked again when no answer begins', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await got;
     expect(sent).toHaveLength(1);
+  });
+  it('does not take an answer that began and then stopped for an answer', async () => {
+    const sent: RequestInit[] = [];
+    const send = (init: RequestInit) => {
+      const n = sent.push(init);
+      const body = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"a":')); if (n > 1) { c.enqueue(new TextEncoder().encode('1}')); c.close(); } } });
+      return wholeAnswer(Promise.resolve(new Response(body, { status: 200 })));
+    };
+    const got = firstAnswer(send, yes, { asks: 2, after: 5_000 });
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(sent).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await (await got).json()).toEqual({ a: 1 });
+    expect(sent).toHaveLength(2);
   });
   it('passes a dropped connection on at once', async () => {
     const send = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));

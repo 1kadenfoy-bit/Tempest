@@ -187,6 +187,11 @@ see what merely looks wrong, or a believable wrong forecast.
   Tides and Waves go on reading later hours for half a minute. They did count
   at first: Kaden's first check (Jan 1) called Waves broken for it, and waited
   15 s on each layer without a ready mark.
+- **The tour's parts are judged too** (since Jan 2): a flight or a layer switch whose
+  weather never came is called so. The full check of Jan 2 noted "no weather
+  drawn within 20 s" by the 180° line, and still said fine.
+- **The file names the app's build.** An installed app opens the copy it kept and
+  takes the new version the next time, so a check can be of the version before.
 - **A server that failed** is listed apart from what the app did wrong.
 - **Nothing is saved:** the choices, pin, time and view go back, also at the
   next opening after a crash (`check-kept.ts`).
