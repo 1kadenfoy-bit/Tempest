@@ -3,6 +3,7 @@
 // box, and the map's fonts and icons. Several areas are kept side by side. Everything goes through the normal adapters into the store
 // on the device; reading it back uses the same path as live data.
 import type { StyleSpecification } from 'maplibre-gl';
+import { readHours } from '../../adapters/openmeteo-maps/hours';
 import { source, stepFileUrl, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { readNativeBox, type NativeBox } from '../../render/openmeteo-starter';
 import { cellCentres, coveringRanges, readBoxFast } from '../../render/openmeteo-starter/om-reader';
@@ -71,6 +72,8 @@ const API_SAVE_MAX = 2200;
  * same, and is still quicker than the files.
  */
 const SAVE_MAX_WAIT = 300_000;
+/** From this many hours on, the files that keep a model's hours together are less to read than the files by hour (a dozen downloads a variable and file, against about one a variable and hour; Jan 2, 2027). */
+const TOGETHER_FROM = 24;
 /** Places per request: about 450 units each with a profile's 50 values, under the per-minute limit. */
 const API_CHUNK = 90;
 
@@ -243,15 +246,19 @@ async function saveAreaInner(opts: SaveOptions, written: string[], id: string): 
     const { nx, ny } = req;
     // Both readers cover the same model cells (the box plus the same margin).
     const ranges = coveringRanges(run.model, bbox);
-    // Profiles and wind: the point API when the box is small enough, else the map files hour by hour.
+    // Profiles and wind: the point API when the box is small enough.
     const fromApi = plain.length ? await plainFromApi(run, times, plain, ranges).catch((err) => { console.warn('saving from the map files', err); return null; }) : null;
     if (fromApi) for (const v of plain) steps[v] = fromApi[v]!;
-    const filePlain = fromApi ? [] : plain;
+    // The rest from the map files: those that keep a model's hours together, or hour by hour, which is less to read for a few hours.
+    const rest = fromApi ? amounts : variables;
+    const together = times.length < TOGETHER_FROM ? null : await readHours(run, times, rest.filter((v) => run.variables.includes(v)), ranges);
+    for (const [v, got] of Object.entries(together ?? {})) steps[v] = got;
+    const byHour = rest.filter((v) => !together?.[v]), fileAmounts = byHour.filter((v) => amounts.includes(v)), filePlain = byHour.filter((v) => !amounts.includes(v));
     await pool(times.map((t, i) => ({ t, i })), 6, async ({ t, i }) => {
       const url = stepFileUrl(run.model, run.referenceTime, t);
-      if (amounts.length) {
-        const box = await readNativeBox(run.model, url, amounts, bbox, 1);
-        for (const v of amounts) steps[v]![i] = box.values[v] ?? new Float32Array(0);
+      if (fileAmounts.length) {
+        const box = await readNativeBox(run.model, url, fileAmounts, bbox, 1);
+        for (const v of fileAmounts) steps[v]![i] = box.values[v] ?? new Float32Array(0);
       }
       if (filePlain.length) {
         const box = await readBoxFast(run.model, url, filePlain, ranges);

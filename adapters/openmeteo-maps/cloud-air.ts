@@ -7,10 +7,11 @@
 import type { AirLevel } from '../../core/clouds/clouds';
 import { boxOverGround, type AirBox } from '../../core/clouds/volume';
 import { CLOUD_LEVELS, type CloudLevel, type CloudVariable, type VariableName } from '../../core/vocabulary';
-import { cellAtPlace, coveringRanges, GROUND, readBoxFast, readGround, readPointFast, readWideBox } from '../../render/openmeteo-starter/om-reader';
+import { cellAtPlace, coveringRanges, GROUND, readBoxFast, readGround, readWideBox } from '../../render/openmeteo-starter/om-reader';
 import type { NativeBox } from '../../render/openmeteo-starter';
 import { regridAsync } from '../../render/openmeteo-starter/regrid';
 import { fetchApiSeries } from '../openmeteo-api/point-series';
+import { readPoint } from './hours';
 import { groundFileUrl, stepFileUrl, type RunMetadata } from './run-metadata';
 
 const TEMPERATURE_AT: readonly CloudLevel[] = [1000, 925, 850, 700, 600, 500, 400, 300, 200];
@@ -121,9 +122,9 @@ export async function fetchCloudPointApi(run: RunMetadata, times: Date[], lat: n
   return got;
 }
 
-/** The same from the run's map files, a file per step. */
+/** The same from the run's map files. */
 export async function fetchCloudPointFiles(run: RunMetadata, times: Date[], lat: number, lon: number): Promise<PointAir> {
   const vars = cloudVariables(run);
   if (!vars.length) throw new Error(`${run.model}: no humidity by height`);
-  return pointAir(await readPointFast(run.model, times.map((t) => stepFileUrl(run.model, run.referenceTime, t)), [...vars, ...nearGround(run)], lat, lon), times.length);
+  return pointAir(await readPoint(run, times, [...vars, ...nearGround(run)], lat, lon), times.length);
 }

@@ -181,6 +181,9 @@ class KeptBackend extends OmHttpBackend {
 
   private get fields() { return this as unknown as Fields; }
 
+  /** When the file was written (ms), once it is open; not a number when the server does not say. */
+  get writtenAt(): number { return Date.parse(this.fields.lastModified ?? ''); }
+
   private get id() {
     const { fileSize, eTag, lastModified } = this.fields;
     return { url: this.address, tag: eTag ?? lastModified ?? '', size: fileSize ?? 0, eTag, lastModified };
@@ -268,7 +271,7 @@ class KeptBackend extends OmHttpBackend {
 
 /** The library's pool, giving files that keep what they read (its own pool makes its own readers). */
 export class KeptPool extends OmHttpBackendPool {
-  private readers = new Map<string, OmHttpBackend>();
+  private readers = new Map<string, KeptBackend>();
   constructor(private options: { backendOptions: { retries: number; timeoutMs: number }; maxBackends: number }) { super(options); }
 
   override backend(url: string): OmHttpBackend {
@@ -279,6 +282,9 @@ export class KeptPool extends OmHttpBackendPool {
     if (this.readers.size > this.options.maxBackends) this.readers.delete(this.readers.keys().next().value!);
     return b;
   }
+
+  /** When an opened file was written (ms); not a number when that is not known. */
+  writtenAt(url: string): number { return this.readers.get(url)?.writtenAt ?? NaN; }
 
   override clear(): void { this.readers.clear(); }
 }

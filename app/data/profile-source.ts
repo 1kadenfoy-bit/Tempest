@@ -4,6 +4,7 @@
 // which one answered; every value keeps its label.
 import { ApiLimitError, OutsideModelError, fetchApiSeries, limitResets } from '../../adapters/openmeteo-api/point-series';
 import { HeldBackError, MAP_MAX_WAIT, cachedFetch, clockNow } from './api-cache';
+import { readHoursAt } from '../../adapters/openmeteo-maps/hours';
 import { stepFileUrl, type RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import { MODELS } from '../../adapters/openmeteo-maps/point-series';
 import { areaContains, type SavedArea } from '../../core/offline/saved-area';
@@ -54,21 +55,30 @@ const sampleStep = (boxes: StepBoxes, v: string, lat: number, lon: number): numb
 /** The two parts a wind is stored as in the US and European models' files ("wind_speed_850hPa": "wind_u_component_850hPa" and v). */
 const windNames = (v: string) => { const at = v.replace(/^wind_(speed|direction)_/, ''); return [`wind_u_component_${at}`, `wind_v_component_${at}`] as const; };
 
-/** Variables of one step's map file, over some cells or at some places (`from`), as the point service names and measures them (wind parts become speed and direction). */
-async function readStep(run: RunMetadata, t: Date, vars: readonly string[], from: { ranges: { start: number; end: number }[] } | { places: readonly { lat: number; lon: number }[] }): Promise<NativeBox | PlaceValues> {
+/** What to read from a model's file for `vars`, and those of them that are made from wind parts. */
+function inFile(run: RunMetadata, vars: readonly string[]): { read: string[]; fromParts: string[] } {
   const has = new Set(run.variables);
   const fromParts = vars.filter((v) => !has.has(v) && /^wind_(speed|direction)_/.test(v) && windNames(v).every((x) => has.has(x)));
-  const read = [...new Set([...vars.filter((v) => has.has(v)), ...fromParts.flatMap(windNames)])];
-  const url = stepFileUrl(run.model, run.referenceTime, t);
-  const box = 'ranges' in from ? await readBoxFast(run.model, url, read, from.ranges)
-    : { at: new Map(from.places.map((p, i) => [placeKey(p.lat, p.lon), i])), values: await readPlaces(run.model, url, read, from.places) };
+  return { read: [...new Set([...vars.filter((v) => has.has(v)), ...fromParts.flatMap(windNames)])], fromParts };
+}
+
+/** Wind parts become speed and direction, as the point service names and measures them. */
+function addWinds(values: Record<string, Float32Array>, fromParts: readonly string[]): void {
   for (const v of fromParts) {
-    const [u, w] = windNames(v).map((x) => box.values[x]!) as [Float32Array, Float32Array];
+    const [u, w] = windNames(v).map((x) => values[x]!) as [Float32Array, Float32Array];
     const parts = windParts({ wind_u_component_10m: u, wind_v_component_10m: w });
     if (!parts) continue;
-    box.values[v] = v.startsWith('wind_speed_') ? parts.speed : parts.u.map((x, i) => fromDirection(x, parts.v[i]!));
-    roundLikePointApi(v, box.values[v]!);
+    values[v] = v.startsWith('wind_speed_') ? parts.speed : parts.u.map((x, i) => fromDirection(x, parts.v[i]!));
+    roundLikePointApi(v, values[v]!);
   }
+}
+
+/** Variables of one step's map file, over some cells or at some places (`from`). */
+async function readStep(run: RunMetadata, t: Date, vars: readonly string[], from: { ranges: { start: number; end: number }[] } | { places: readonly { lat: number; lon: number }[] }): Promise<NativeBox | PlaceValues> {
+  const { read, fromParts } = inFile(run, vars), url = stepFileUrl(run.model, run.referenceTime, t);
+  const box = 'ranges' in from ? await readBoxFast(run.model, url, read, from.ranges)
+    : { at: new Map(from.places.map((p, i) => [placeKey(p.lat, p.lon), i])), values: await readPlaces(run.model, url, read, from.places) };
+  addWinds(box.values, fromParts);
   return box;
 }
 
@@ -457,17 +467,19 @@ export class ProfileSource {
     return null;
   }
 
-  /** One step's values from the map files: from the run's own files, and what those lack from its surface files. */
-  private async stepBoxes(run: RunMetadata, t: Date, vars: readonly VariableName[], places: readonly { lat: number; lon: number }[]): Promise<StepBoxes> {
+  /** Which run's files hold which of `vars` at `times`: the run's own, and its surface files for what those lack. */
+  private filesFor(run: RunMetadata, times: readonly Date[], vars: readonly VariableName[]): { run: RunMetadata; vars: readonly VariableName[] }[] {
     const surface = this.surfaceOf(run);
     const rest = vars.filter((v) => !LEVEL_VALUE.test(v) && !run.variables.includes(v));
     const twoFiles = !!surface && surface.model !== run.model && rest.length > 0
-      && surface.referenceTime.getTime() === run.referenceTime.getTime() && surface.validTimes.some((x) => x.getTime() === t.getTime());
+      && surface.referenceTime.getTime() === run.referenceTime.getTime() && times.every((t) => surface.validTimes.some((x) => x.getTime() === t.getTime()));
+    return twoFiles ? [{ run, vars: vars.filter((v) => !rest.includes(v)) }, { run: surface, vars: rest }] : [{ run, vars }];
+  }
+
+  /** One step's values from the map files: from the run's own files, and what those lack from its surface files. */
+  private async stepBoxes(run: RunMetadata, t: Date, vars: readonly VariableName[], places: readonly { lat: number; lon: number }[]): Promise<StepBoxes> {
     const from = (model: string) => (closeTogether(places) ? { ranges: coveringRanges(model, placesBox(places), 0.03) } : { places });
-    return Promise.all([
-      readStep(run, t, twoFiles ? vars.filter((v) => !rest.includes(v)) : vars, from(run.model)),
-      ...(twoFiles ? [readStep(surface, t, rest, from(surface.model))] : []),
-    ]);
+    return Promise.all(this.filesFor(run, [t], vars).map((f) => readStep(f.run, t, f.vars, from(f.run.model))));
   }
 
   private async fileBox(run: RunMetadata, t: Date, places: readonly { lat: number; lon: number }[], vars: VariableName[]): Promise<StepBoxes | null> {
@@ -503,7 +515,7 @@ export class ProfileSource {
     });
   }
 
-  /** The slow path: one file per hour, the cursor's hours first, reported as they arrive. */
+  /** The pin's hours from the map files; one file per hour, reported as they arrive, only where nothing better is to be had. */
   private async fileSeries(run: RunMetadata, lat: number, lon: number, onPartial: ((s: PointSeries) => void) | undefined, vars: readonly VariableName[], times: readonly Date[] = run.validTimes): Promise<PointSeries> {
     const values = Object.fromEntries(vars.map((v) => [v, new Array<number>(times.length).fill(NaN)])) as PointSeries['values'];
     const series: PointSeries = {
@@ -511,7 +523,19 @@ export class ProfileSource {
       lat, lon, times: [...times], stepHours: 1, values,
     };
     const snapshot = (): PointSeries => ({ ...series, values: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [...v]])) });
-    // Nearest hours to now first, so the readout fills in early.
+    // All hours at once, from the files that keep them together: some hundred downloads, not some two thousand.
+    const whole = await Promise.all(this.filesFor(run, times, vars).map(async (f) => {
+      const { read, fromParts } = inFile(f.run, f.vars), got = await readHoursAt(f.run, times, read, lat, lon);
+      if (!got) return null;
+      const own = Object.fromEntries(Object.entries(got).map(([v, x]) => [v, Float32Array.from(x)]));
+      addWinds(own, fromParts);
+      return own;
+    }));
+    if (whole.every((x) => x !== null)) {
+      for (const own of whole) for (const v of vars) if (own[v]) values[v] = [...own[v]];
+      return snapshot();
+    }
+    // Else hour by hour, the nearest to now first, so the readout fills in early.
     const now = Date.now();
     const order = times.map((t, i) => ({ i, d: Math.abs(t.getTime() - now) })).sort((a, b) => a.d - b.d).map((x) => x.i);
     let next = 0;
