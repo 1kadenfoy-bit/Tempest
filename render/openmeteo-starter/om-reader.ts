@@ -74,6 +74,16 @@ export function roundLikePointApi(variable: string, values: Float32Array): void 
   for (let i = 0; i < values.length; i++) values[i] = Math.round(values[i]! * f) / f;
 }
 
+/**
+ * A file's values in the app's units, in place. The files keep wind in m/s; the
+ * app's vocabulary is km/h (checked Nov 17 against the point service, which
+ * answers in km/h).
+ */
+function toAppUnits(variable: string, values: Float32Array): void {
+  if (/^wind_(speed|gusts)_/.test(variable)) for (let i = 0; i < values.length; i++) values[i]! *= 3.6;
+  roundLikePointApi(variable, values);
+}
+
 /** Run tasks with at most `limit` in flight. */
 async function limited<T>(tasks: (() => Promise<T>)[], limit = PARALLEL): Promise<T[]> {
   const out = new Array<T>(tasks.length);
@@ -119,10 +129,7 @@ async function readOne(model: string, url: string, root: OmFileReader, variable:
   try {
     // The reader makes this array for this read alone, so it is changed in place, not copied.
     const out = await readField(model, url, child, ranges);
-    // The files keep wind in m/s; the app's vocabulary is km/h (checked Nov 17
-    // against the point service, which answers in km/h).
-    if (/^wind_(speed|gusts)_/.test(variable)) for (let i = 0; i < out.length; i++) out[i]! *= 3.6;
-    roundLikePointApi(variable, out);
+    toAppUnits(variable, out);
     return out;
   } finally {
     child.dispose();
@@ -142,6 +149,16 @@ export async function readBoxFast(model: string, fileUrl: string, variables: str
     variables.forEach((v, i) => { values[v] = got[i]!; });
   });
   return { model, ranges, values };
+}
+
+/** The one cell of a model nearest to a place, as `nearest` finds it among those around; null outside the model's grid. */
+export function placeCell(model: string, lat: number, lon: number): { start: number; end: number }[] | null {
+  const ranges = coveringRanges(model, [lon, lat, lon, lat], 0.03), [rows, columns] = ranges;
+  const wide = columns!.end - columns!.start, cells = Math.max(0, rows!.end - rows!.start) * Math.max(0, wide);
+  const at = cells ? GridFactory.create(domainFor(model).grid, ranges).getInterpolatedValue(Float32Array.from({ length: cells }, (_, k) => k), lat, lon, 'nearest') : NaN;
+  if (!Number.isInteger(at)) return null;
+  const y = rows!.start + Math.floor(at / wide), x = columns!.start + (at % wide);
+  return [{ start: y, end: y + 1 }, { start: x, end: x + 1 }];
 }
 
 /** What the ground files hold for sea. */
@@ -225,6 +242,32 @@ export async function readPointFast(model: string, fileUrls: string[], variables
       out[v]![i] = src && src.length ? grid.getInterpolatedValue(src, lat, lon, 'nearest') : NaN;
     }
   }), 4);
+  return out;
+}
+
+/** A stretch of a file that keeps a model's hours together: its steps `from` up to `to`, which are the wanted ones from `at` on. */
+export interface HoursPart { url: string; from: number; to: number; at: number }
+
+/**
+ * Several variables over the same model cells for `count` steps, from files
+ * that keep a model's hours together, one variable a file ([y, x, time]):
+ * each variable's steps, in the cell order, units and rounding of readBoxFast.
+ * Needs a few small downloads a variable, where the files by hour take two for
+ * every variable and hour. `written`: told when each file was written.
+ */
+export async function readHoursBox(model: string, parts: (variable: string) => readonly HoursPart[], count: number, variables: readonly string[], ranges: { start: number; end: number }[], written: (at: number) => void): Promise<Record<string, Float32Array[]>> {
+  const cells = ranges.reduce((n, r) => n * (r.end - r.start), 1), blocks = cells > 400 ? wideCache : cache;
+  const out: Record<string, Float32Array[]> = {};
+  await limited(variables.map((v) => async () => {
+    const steps = Array.from({ length: count }, () => new Float32Array(cells).fill(NaN));
+    await Promise.all(parts(v).map((p) => pool.withReader(p.url, blocks, async (root) => {
+      written(pool.writtenAt(p.url));
+      const n = p.to - p.from, got = (await root.read({ type: OmDataType.FloatArray, ranges: [...ranges, { start: p.from, end: p.to }] })) as Float32Array;
+      toAppUnits(v, got);
+      for (let i = 0; i < n; i++) { const to = steps[p.at + i]!; for (let c = 0; c < cells; c++) to[c] = got[c * n + i]!; }
+    })));
+    out[v] = steps;
+  }));
   return out;
 }
 

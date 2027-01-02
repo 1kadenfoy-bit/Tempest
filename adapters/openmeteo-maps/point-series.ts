@@ -1,8 +1,8 @@
 // The pin's series from the same map files the map draws, so map and tap
-// agree. Reads only the bytes around the point from each step's file.
-import { isAmount, type PointSeries, type VariableName } from '../../core/vocabulary';
-import { readPointFast } from '../../render/openmeteo-starter/om-reader';
-import { source, stepFileUrl, type RunMetadata } from './run-metadata';
+// agree. Reads only the bytes around the point.
+import { type PointSeries, type VariableName } from '../../core/vocabulary';
+import { readHoursAt, readPoint } from './hours';
+import { source, type RunMetadata } from './run-metadata';
 
 /** Grid spacing of the models this adapter offers. */
 export const MODELS: Record<string, { label: string; gridKm: number }> = {
@@ -12,18 +12,14 @@ export const MODELS: Record<string, { label: string; gridKm: number }> = {
 
 export async function fetchPointSeries(run: RunMetadata, variables: VariableName[], lat: number, lon: number): Promise<PointSeries> {
   // The run's first file is the analysis, with no accumulated amounts yet.
-  const times = run.validTimes.slice(1);
-  const urls = times.map((t) => stepFileUrl(run.model, run.referenceTime, t));
-  // Stored as hourly rates; with hourly steps that equals the amount per
-  // step, the vocabulary's unit. Small parallel reads (the library's 64 kB
-  // blocks cost 15 MB for one point's 48 hours; measured Nov 17).
-  const values = await readPointFast(run.model, urls, variables, lat, lon);
-  // Rates back to amounts per step: a 3-hour step (longer models) holds three hours' worth.
-  const steps = times.map((t, i) => (t.getTime() - (i ? times[i - 1]! : run.validTimes[0]!).getTime()) / 3_600_000);
-  for (const v of variables) {
-    if (!isAmount(v) || !values[v]) continue;
-    values[v] = values[v]!.map((x, i) => x * (steps[i] ?? 1));
-  }
+  const steps = run.validTimes.slice(1), start = run.validTimes[0]!.getTime(), last = steps.at(-1)!.getTime();
+  // A long model's later steps hold three hours or more: every hour its own amount where the files have it, as the point service gives.
+  const hours = Array.from({ length: Math.round((last - start) / 3_600_000) }, (_, k) => new Date(start + (k + 1) * 3_600_000));
+  const byHour = steps.length < hours.length ? await readHoursAt(run, hours, variables, lat, lon) : null;
+  const times = byHour ? hours : steps;
+  // The files by hour hold what fell since the step before, in full (checked Jan 2, 2027: until then a three-hour
+  // step was taken for an hourly rate, and rain past GDPS's 84th hour came out three times too high).
+  const values = byHour ?? await readPoint(run, steps, variables, lat, lon);
   return {
     label: {
       source: source.id,
