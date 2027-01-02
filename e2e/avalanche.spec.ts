@@ -1,5 +1,6 @@
 // Area: weather
 import { readFileSync } from 'node:fs';
+import { DANGER_COLOURS } from '../core/avalanche/danger';
 import { expect, test, type BrowserContext, type Page, pickLayer, reportDir } from './fixtures';
 
 /** The time the page sees: the recorded set's moment, or now with WEATHER=live. */
@@ -355,9 +356,11 @@ test('avalanche: conditions reports, fatal incidents and a warning area, as on A
   await context.route('**/incidents-api.avalanche.ca/v1/public/en/incidents/current-season', (r) => r.fulfill(json(fixture('incidents-2026-12-18.json'))));
   await context.route('**/mountainconditions.ca/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' }, body: PHOTO }));
   await pickAvalanche(page);
-  // The warned area, outlined in Avalanche Canada's red.
+  // The warned area, outlined and named. Not in red since Jan 1 2027: Kaden read it as a High rating ("red when there is no red forecasted").
   await expect(page.locator('body')).toHaveAttribute('data-avalanche-warnings', '1');
   expect(await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.getLayoutProperty('avy-spaw-line', 'visibility'))).toBe('visible');
+  const line = await page.evaluate(() => (window as unknown as { tempestMap: import('maplibre-gl').Map }).tempestMap.getPaintProperty('avy-spaw-line', 'line-color') as string);
+  expect(Object.values(DANGER_COLOURS).concat('#FF0000')).not.toContain(line.toUpperCase());
   // The reports' age is counted from the page's clock (the recorded weather's day): pick 30 days so the list shows.
   await page.click('#sheet-handle');
   await expect(page.locator('#sheet')).toHaveAttribute('data-state', 'up');

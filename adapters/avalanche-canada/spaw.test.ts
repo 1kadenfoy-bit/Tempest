@@ -1,6 +1,6 @@
 // Area: weather
 import { describe, expect, it } from 'vitest';
-import { parseSpawAreas, spawAreasUrl, spawExpiry, spawProductsUrl } from './spaw';
+import { parseSpawAreas, spawAreasUrl, spawProductsUrl, spawTimes } from './spaw';
 
 describe('Special Public Avalanche Warnings', () => {
   it('asks Avalanche Canada’s warning areas and products', () => {
@@ -15,10 +15,11 @@ describe('Special Public Avalanche Warnings', () => {
       .toEqual([{ id: 'spaw-0', geometry: square }]);
   });
 
-  it('reads the expiry where the product gives one, and nothing from null', () => {
-    expect(spawExpiry(null)).toBeNull();
-    expect(spawExpiry({ expiryDateTime: '2026-12-20T01:00:00Z' })).toEqual(new Date('2026-12-20T01:00:00Z'));
-    expect(spawExpiry([{ expiryDateTime: 1797728400000 }])).toEqual(new Date(1797728400000));
-    expect(spawExpiry({ title: 'x' })).toBeNull();
+  it('reads when the warning was issued and expires (the product of Jan 2, 2027), and nothing from null', () => {
+    expect(spawTimes(null)).toEqual({ issued: null, expiry: null });
+    expect(spawTimes({ issueDateTime: '2026-12-23T21:00:00.000Z', expiryDateTime: '2027-01-04T23:00:00.000Z' }))
+      .toEqual({ issued: new Date('2026-12-23T21:00:00Z'), expiry: new Date('2027-01-04T23:00:00Z') });
+    expect(spawTimes([{ expiryDateTime: 1797728400000 }])).toEqual({ issued: null, expiry: new Date(1797728400000) });
+    expect(spawTimes({ title: 'x' })).toEqual({ issued: null, expiry: null });
   });
 });
