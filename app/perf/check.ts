@@ -115,7 +115,7 @@ async function run(S: AppState, kind: CheckKind): Promise<void> {
   if (!timed) { timed = true; timeFrames(S.map); }
   stopwatch.on = true;
   const began = clockNow();
-  const kept: KeptCheck = { kind, started: new Date().toISOString(), findings: [], doing: 'starting', done: false, calls: 0, before: choicesNow(), result: null };
+  const kept: KeptCheck = { kind, started: new Date().toISOString(), findings: [], build: (import.meta.env.VITE_BUILD_COMMIT as string | undefined) ?? 'unknown', doing: 'starting', done: false, calls: 0, before: choicesNow(), result: null };
   const keep = () => { kept.calls = Math.round(callsSince(began)); keepCheck(kept); };
   keep();
 
@@ -222,7 +222,13 @@ function judgePart(r: StepResult, threw: string[], sources: string[]): Finding {
   if (r.data.leftOut) return { feature, verdict: 'skipped', said: [String(r.data.leftOut)] };
   // "Draw" and the feature parts redraw the map on purpose, so only the tour's own movement is judged for speed.
   const f = r.group === 'Features' ? undefined : r.frames;
-  return judge(feature, { wrong: r.error ? [scrub(r.error)] : [], errors: threw, sources, readyMs: null, fps: f && f.mapDraws > 5 ? f.fps : null, worstMs: f?.worstMs ?? 0, interrupted: !!r.interruptedSeconds });
+  const wrong = [
+    ...(r.error ? [scrub(r.error)] : []),
+    // A flight notes how long its weather took; none at all (null) is a fault, though nothing threw.
+    ...('weatherMs' in r.data && r.data.weatherMs === null ? ['no weather on the map 20 s after arriving'] : []),
+    ...((r.data.switches as { layer: string; readyMs: number | null }[] | undefined) ?? []).filter((x) => x.readyMs === null).map((x) => `${x.layer}: not on the map in 15 s`),
+  ];
+  return judge(feature, { wrong, errors: threw, sources: (r.said ?? []).some((x) => /forecast service is busy/.test(x)) ? [...new Set([...sources, 'the forecast service'])] : sources, readyMs: null, fps: f && f.mapDraws > 5 ? f.fps : null, worstMs: f?.worstMs ?? 0, interrupted: !!r.interruptedSeconds });
 }
 
 /** Back from Find, Trips or a trip to the map. */
