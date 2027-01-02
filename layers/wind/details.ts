@@ -60,7 +60,7 @@ function heightTime(ctx: DetailContext, ground: (i: number) => number): Card | n
   });
   const [min, max] = WIND_RANGE;
   return {
-    kind: 'height-time', title: 'Height × time', times: bins.map((b) => b.start), binHours, heights: g.heights, cursor: ctx.cursor,
+    kind: 'height-time', title: 'Height × time', times: bins.map((b) => b.start), binHours, heights: g.heights, air: !!ctx.bands.flat, cursor: ctx.cursor,
     cells, pinRow: g.pinRow, arrows,
     legend: { gradient: windGradient(), unit: unitLabel('speed'), ticks: [0, 10, 25, 40, 60].map((x) => ({ at: (x - min) / (max - min), text: x === 60 ? `${formatSpeed(x, false)}+` : formatSpeed(x, false) })) },
   };

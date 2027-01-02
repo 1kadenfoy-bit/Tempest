@@ -346,7 +346,7 @@ export interface MethodPart {
 export interface Stat { label: string; value: string; unit?: string | undefined; sub?: string | undefined }
 
 /** The elevation bands, as the shell gives them (approximate until agreed). */
-export interface BandsInfo { valleyTop: number; alpineBottom: number; approximate: boolean; region: string }
+export interface BandsInfo { valleyTop: number; alpineBottom: number; approximate: boolean; region: string; /** Where there are no mountains near: the real lowest and highest ground around (m). */ flat?: { low: number; high: number } | null }
 
 /** A button beside a card's title that opens a menu; picking sets the layer's setting `key`. */
 export interface Picker { key: string; title: string; value: string; label: string; options: { value: string; label: string; note: string }[]; note: string }
@@ -411,6 +411,8 @@ export type Card =
        */
       kind: 'height-time'; title: string; meta?: string | undefined;
       times: Date[]; binHours: number; heights: number[]; cursor: Date;
+      /** No mountains here: the rows are heights in the air, not a peak and a valley. */
+      air?: boolean | undefined;
       /** cells[row][column], rows from the lowest height up. */
       cells: { color: string; text: string; /** Written on the cell where it fits (surf). */ say?: string | undefined }[][];
       /** The pin's row; −1 for none. */

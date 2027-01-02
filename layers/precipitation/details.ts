@@ -1,6 +1,7 @@
 // Precipitation details (v8 15-PrecipUp, 16-PrecipScroll) and settings (17).
 // Amounts and type come from the pin's model cell; the snow line and the
 // freezing level from the same hour's profile (wet-bulb 1.0 °C and 0 °C).
+import { flatHeights } from '../../core/elevation/grid';
 import { rampColor } from '../../core/color/ramp';
 import { ratioFor, shareAtHeight, totalAtHeight, type SnowRatio } from '../../core/precip/by-elevation';
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';
@@ -69,8 +70,11 @@ function heightBars(ctx: DetailContext, bands: BandsInfo): Card | null {
   if (!bins.length) return null;
   const ratio = ratioSetting(ctx);
   const you = Math.max(0, ctx.pin.elevation ?? 0);
-  const youBand = you < bands.valleyTop ? 'Base' : you >= bands.alpineBottom ? 'Alpine' : 'Mid';
-  const heights: Record<string, number> = {
+  const flat = ctx.bands.flat ? flatHeights(you, ctx.bands.flat.low, ctx.bands.flat.high) : null;
+  // Level land: every height there has the same weather as the pin.
+  if (ctx.bands.flat && !flat) return null;
+  const youBand = flat ? (['Alpine', 'Mid', 'Base'] as const)[flat.pinRow] : you < bands.valleyTop ? 'Base' : you >= bands.alpineBottom ? 'Alpine' : 'Mid';
+  const heights: Record<string, number> = flat ? { Alpine: flat.heights[0], Mid: flat.heights[1], Base: flat.heights[2] } : {
     Alpine: youBand === 'Alpine' ? you : bands.alpineBottom + 300,
     Mid: youBand === 'Mid' ? you : Math.round((bands.valleyTop + bands.alpineBottom) / 2),
     Base: youBand === 'Base' ? you : Math.round(bands.valleyTop / 2),

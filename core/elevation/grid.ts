@@ -17,3 +17,16 @@ export function gridHeights(pin: number, valleyTop: number, alpineBottom: number
   const pinRow = Math.min(rows - 1, Math.max(0, Math.round((pin - lo) / step)));
   return { heights, pinRow };
 }
+
+/** Less than this between the lowest and the highest ground (m): one height says it all. */
+const LEVEL = 100;
+/** A pin this close to the highest or the lowest ground stands on it (m). */
+const ON_IT = 25;
+/** The three heights weather is compared at where there are no mountains: the real highest ground around, the lowest, and the pin or the middle between them. Null where the land is level. */
+export function flatHeights(pin: number, low: number, high: number): { heights: [peak: number, mid: number, base: number]; pinRow: number } | null {
+  const top = Math.max(high, pin), bottom = Math.min(low, pin);
+  if (top - bottom < LEVEL) return null;
+  const pinRow = pin >= top - ON_IT ? 0 : pin <= bottom + ON_IT ? 2 : 1, heights: [number, number, number] = [Math.round(top), Math.round((top + bottom) / 2), Math.round(bottom)];
+  heights[pinRow] = pin;
+  return { heights, pinRow };
+}

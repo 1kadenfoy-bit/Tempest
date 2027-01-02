@@ -178,7 +178,7 @@ export function renderHeightTime(c: Extract<Card, { kind: 'height-time' }>, star
       ctx.fillText(formatElevation(c.heights[r]!), 0, y + 7);
     };
     const mid = Math.round((rows - 1) / 2);
-    const marks = new Map<number, string>([[rows - 1, 'Peak'], [0, 'Valley']]);
+    const marks = new Map<number, string>([[rows - 1, c.air ? 'High up' : 'Peak'], [0, c.air ? 'Low' : 'Valley']]);
     if (Math.abs(c.pinRow - mid) > 1) marks.set(mid, 'Mid');
     marks.set(c.pinRow, 'Pin');
     // Rows that are not heights each have their name.
