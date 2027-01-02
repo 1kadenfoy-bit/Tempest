@@ -254,6 +254,7 @@ function along(route: RouteInUse): AlongChart | null {
 export const clouds: LayerSlots = {
   id,
   title: 'Clouds',
+  menu: { group: 'weather', place: 5 },
   ownData: true,
   picksModel: true,
   ownWater: true,

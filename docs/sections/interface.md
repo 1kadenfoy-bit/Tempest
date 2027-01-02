@@ -16,7 +16,7 @@ The exact list is `interface` in `docs/sections/sections.json`.
 
 | Area | Files |
 | --- | --- |
-| Layer pill and its swipe, Layers window, model and source menus, run age, legend row | `app/shell/top-bar.ts`, `layer-menu.ts`, `model-menu.ts`, `map-source.ts` (the status line of the pages with no weather: the map's) |
+| Layer pill and its swipe, Layers window, model and source menus, run age, legend row | `app/shell/top-bar.ts`, `layer-menu.ts`, `layer-groups.ts` (the window's groups and the swipe's order), `model-menu.ts`, `map-source.ts` (the status line of the pages with no weather: the map's) |
 | The way between the map, Find and Trips (what the last two show is Maps') | `app/shell/pages.ts` |
 | How it's calculated: the button and the page | `app/shell/method.ts`; each area's words are in its own `method.ts` |
 | Card, scrubber, chart frame, Now and Play | `app/shell/sheet.ts`, `scrubber.ts` |

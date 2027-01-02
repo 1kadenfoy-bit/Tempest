@@ -36,7 +36,7 @@ the old wording moves to "Changed".
 
 ## The Map panel
 
-11. The Map options panel has Overlays (toggles): trails, huts and campsites; peaks; contour lines; small roads; ski resorts; boundaries; weather stations; rain/snow line; freezing line. Light, buildings and clouds: day/night sync, 3D buildings, clouds. Ground, on Find, Trips and the plain Map layer only: Terrain or Satellite (one at a time). (Nov 22, 2026; Dec 22; Dec 23)
+11. The Map options panel's switches are in five groups since Jan 1, 2027 (Interface rule 8). Ground, on Find, Trips and the plain Map layer only: Terrain or Satellite (one at a time). (Nov 22, 2026; Dec 22; Dec 23)
 12. Day and night with shadows: the sun lights the terrain and the map darkens at night, following the time scrubber. (Nov 20, 2026; the cast shadows are done, see rule 20)
 13. The rain/snow line and freezing line hold still when zooming, like contour lines (built Dec 22: Weather rule 20). (Nov 20, 2026)
 39. The satellite picture covers the whole world, as sharp as the free source allows (about 10 m a pixel), and is offered on Find, Trips and the plain Map layer only, where no weather covers the map. (Dec 22, 2026; Dec 23, Dec 24)

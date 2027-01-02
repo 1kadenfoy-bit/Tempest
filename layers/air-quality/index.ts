@@ -326,6 +326,7 @@ export const airQuality: LayerSlots = {
   ownWater: true,
   ownHours: true,
   title,
+  menu: { group: 'weather', place: 7 },
   swatches: [airGradient()],
   pinNeeds: [],
   // Online only: GeoMet asks not to be bulk-copied, and the fires are kept on the phone by themselves.

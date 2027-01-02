@@ -6,6 +6,9 @@ import type { PointSeries, VariableName } from '../core/vocabulary';
 import type { StationReading } from '../core/stations/stations';
 import type { RouteInUse } from '../core/routes/weather';
 
+/** The groups of the Layers window. */
+export type MenuGroup = 'overview' | 'snow' | 'weather' | 'water';
+
 /** What the shell knows about the pin when it asks a layer. */
 export interface PinData {
   series: PointSeries | null;
@@ -298,6 +301,11 @@ export interface LayerSlots extends DetailSlots {
    * for the layer fills the card; the time cursor stays the one for the app.
    */
   ownCard?: boolean | undefined;
+  /**
+   * Where the layer stands in the Layers window: its group, and its place in
+   * it. A swipe on the layer pill follows the same order (app/shell/layer-groups.ts).
+   */
+  menu?: { group: MenuGroup; place: number } | undefined;
   /**
    * What the map's weather stations show on this layer (Kaden, Dec 26 2026):
    * only those that measure it are on the map, with its value. 'any': all of
