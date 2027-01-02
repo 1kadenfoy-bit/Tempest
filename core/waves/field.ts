@@ -14,6 +14,8 @@ export interface Filled extends WaveGrid {
   off: Int16Array; km: number;
   /** Boxes where this model alone speaks: water it does not reach there is an inlet, not another model's sea. */
   alone?: readonly (readonly [number, number, number, number])[] | undefined;
+  /** It stands in for a grid on its way and may end inside the picture: towards its edge it gives way to the next one. */
+  standIn?: boolean | undefined;
 }
 
 const RAD = Math.PI / 180;
@@ -62,6 +64,14 @@ export function read(g: Filled, lon: number, lat: number, out: Sample): boolean 
   if (c < 0.01) return false;
   out.h = h / c; out.t = t / c; out.e = ue / c; out.n = un / c; out.km = (off / c) * g.km;
   return true;
+}
+
+/** The share of a grid along each edge over which a stand-in gives way. */
+const GIVES_WAY = 0.15;
+/** How much of a stand-in's waves count at a place, 0 at its edge to 1. */
+function standing({ bbox: [w, s, e, n] }: Filled, lon: number, lat: number): number {
+  const x = (lon - 360 * Math.floor((lon - w) / 360) - w) / (e - w), y = (lat - s) / (n - s), k = Math.min(1, Math.max(0, Math.min(x, 1 - x, y, 1 - y) / GIVES_WAY));
+  return k * k * (3 - 2 * k);
 }
 
 /** Up to here from a model's own water its waves stand (km), and from there to the second they give way to the wind's. */
@@ -127,15 +137,25 @@ export function squareAt({ bbox: [w, s, e, n], nx, ny }: WavePicture, lon: numbe
  */
 export function compose(bbox: readonly [number, number, number, number], nx: number, ny: number, models: readonly Filled[], lakes: { openings: Openings; winds: (lon: number, lat: number) => (Wind | null)[] } | null, before: WavePicture | null = null): WavePicture {
   const size = nx * ny, h = new Float32Array(size).fill(NaN), t = new Float32Array(size), e = new Float32Array(size), n = new Float32Array(size), cover = new Float32Array(size);
-  const got: Sample = { h: 0, t: 0, e: 0, n: 0, km: 0 };
+  const got: Sample = { h: 0, t: 0, e: 0, n: 0, km: 0 }, under: Sample = { ...got };
   for (let j = 0; j < ny; j++) {
     const lat = bbox[1] + ((j + 0.5) / ny) * (bbox[3] - bbox[1]);
     for (let i = 0; i < nx; i++) {
       const lon = bbox[0] + ((i + 0.5) / nx) * (bbox[2] - bbox[0]), k = j * nx + i, isFresh = !!lakes?.openings.fresh[k] && !greatLakes(lon, lat);
       let share = 0;
-      if (!isFresh) for (const m of models) {
-        if (read(m, lon, lat, got)) { share = modelShare(got.km, m.km); break; }
-        if (m.alone?.some(([w, s, x, y]) => lon > w && lon < x && lat > s && lat < y)) break;
+      if (!isFresh) {
+        // The first model that reaches the place speaks; a stand-in near its edge shares it with the next ones.
+        let left = 1, h0 = 0, t0 = 0, e0 = 0, n0 = 0;
+        for (const m of models) {
+          if (read(m, lon, lat, under)) {
+            if (left === 1) share = modelShare(under.km, m.km);
+            const mine = left * (m.standIn ? standing(m, lon, lat) : 1);
+            h0 += mine * under.h; t0 += mine * under.t; e0 += mine * under.e; n0 += mine * under.n; left -= mine;
+            if (left < 0.01) break;
+          } else if (left === 1 && m.alone?.some(([w, s, x, y]) => lon > w && lon < x && lat > s && lat < y)) break;
+        }
+        const sum = 1 - left;
+        if (sum > 0) { got.h = h0 / sum; got.t = t0 / sum; got.e = e0 / sum; got.n = n0 / sum; } else share = 0;
       }
       const place = lakes?.openings.at[k] ?? -1, sea = share < 1 && place >= 0 ? madeByWind(lakes!.winds(lon, lat), lakes!.openings.open.subarray(place * WAYS, (place + 1) * WAYS)) : null;
       // A coast the model just misses keeps its waves until the wind's are known.
