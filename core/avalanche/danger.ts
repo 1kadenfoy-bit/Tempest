@@ -338,13 +338,18 @@ export interface AvalancheData {
    * answered.
    */
   archive?: Map<string, BulletinSet> | undefined;
-  /** Special Public Avalanche Warnings in effect: the warned areas as issued, and when the warning expires where it says. */
-  warnings?: { areas: ForecastRegion[]; expiry: Date | null } | undefined;
+  /** Special Public Avalanche Warnings: the warned areas as issued, and when the warning was issued and expires where it says. */
+  warnings?: { areas: ForecastRegion[]; issued: Date | null; expiry: Date | null } | undefined;
 }
 
-/** Whether a point lies in an area under a Special Public Avalanche Warning. */
-export function warnedAt(lon: number, lat: number, d: AvalancheData | null = held): boolean {
-  return !!d?.warnings?.areas.some((a) => regionContains(a, lon, lat));
+/** Whether the Special Public Avalanche Warning is in effect at a time: from its issue to its expiry, where it gives them. */
+export function warningInEffect(t: Date, w = held?.warnings): boolean {
+  return !!w?.areas.length && (!w.issued || t >= w.issued) && (!w.expiry || t < w.expiry);
+}
+
+/** Whether a point lies in an area under a Special Public Avalanche Warning at a time. */
+export function warnedAt(lon: number, lat: number, t: Date, d: AvalancheData | null = held): boolean {
+  return warningInEffect(t, d?.warnings) && !!d?.warnings?.areas.some((a) => regionContains(a, lon, lat));
 }
 
 /** One day's forecast areas and bulletins (by area id). */

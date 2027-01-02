@@ -5,11 +5,13 @@
 // - GET https://api.avalanche.ca/spaw/en/areas answers a GeoJSON
 //   FeatureCollection of the warned areas (empty while no warning is in
 //   effect, as on Dec 18), no key, Access-Control-Allow-Origin: *. Avalanche
-//   Canada's map draws these areas with a red outline.
+//   Canada's map draws these areas with a red outline. The app's own outline
+//   is neutral and labelled: its regions are already outlined in their danger
+//   colours, where red means High (Kaden, Jan 1 2027).
 // - GET https://api.avalanche.ca/spaw/en/products answers null while no
-//   warning is in effect. Its shape could not be seen; Avalanche Canada's
-//   page reads expiryDateTime from it ("In effect" or "Expired"). The app
-//   shows only the areas, whether one holds the pin, and the warning's own
+//   warning is in effect, else one product (read Jan 2, 2027, with a warning
+//   on): issueDateTime, expiryDateTime, specialProductType and the message. The
+//   app shows only the areas, whether one holds the pin, and the warning's own
 //   page (https://avalanche.ca/spaw); it never words the warning itself.
 import { arr, obj, str } from '../read-json';
 import { CANADA } from '../../core/sources/areas';
@@ -35,8 +37,6 @@ export const source = {
 export const spawAreasUrl = () => `${source.baseUrl}/areas`;
 export const spawProductsUrl = () => `${source.baseUrl}/products`;
 export const SPAW_PAGE = 'https://avalanche.ca/spaw';
-/** Avalanche Canada's own outline colour for a warned area (its map's "red"). */
-export const SPAW_COLOUR = '#FF0000';
 
 export interface SpawArea {
   id: string;
@@ -53,10 +53,14 @@ export function parseSpawAreas(json: unknown): SpawArea[] {
   });
 }
 
-/** When the warning expires, where the product gives it (expiryDateTime); null when none is in effect or it gives none. */
-export function spawExpiry(json: unknown): Date | null {
+/**
+ * When the warning was issued and when it expires, where the product says (the
+ * earliest and the latest, if there are several); null when none is in effect
+ * or it does not say.
+ */
+export function spawTimes(json: unknown): { issued: Date | null; expiry: Date | null } {
   const list = Array.isArray(json) ? json : json ? [json] : [];
-  const times = list.map((p) => new Date(str(obj(p).expiryDateTime) || (typeof obj(p).expiryDateTime === 'number' ? Number(obj(p).expiryDateTime) : NaN)))
-    .filter((t) => !Number.isNaN(t.getTime()));
-  return times.length ? new Date(Math.max(...times.map((t) => t.getTime()))) : null;
+  const times = (key: string) => list.map((p) => obj(p)[key]).map((v) => new Date(typeof v === 'number' ? v : str(v) || NaN).getTime()).filter((t) => !Number.isNaN(t));
+  const issued = times('issueDateTime'), expiry = times('expiryDateTime');
+  return { issued: issued.length ? new Date(Math.min(...issued)) : null, expiry: expiry.length ? new Date(Math.max(...expiry)) : null };
 }

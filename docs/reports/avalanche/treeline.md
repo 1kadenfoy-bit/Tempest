@@ -9,7 +9,7 @@ Avalanche Canada's glossary defines the bands by trees, not heights: below treel
 `tools/build-treeline.mjs` reads ESA WorldCover's 2021 tree cover (10 m, read at 40 m) and the map's own ground heights (Mapterhorn, zoom 10), inside Avalanche Canada's forecast areas. For every cell of about 5 by 4.5 km and each way a slope faces (north, east, south, west), from the ground nearby:
 
 - **Treeline starts** at the forest top: the highest 50 m step still half or more forest.
-- **Alpine starts** at the tree limit: the highest step still with a tenth or more trees.
+- **Alpine starts** at the tree limit: the highest step still with a tenth or more trees (since Jan 1, 2027: the first step from the forest top up with under 12%; see the end).
 
 Both are found from the summits down, so avalanche paths and cutblocks low on a mountain do not count. Each needs open ground above it (50 m for the forest top, 100 m for the tree limit), so a ski area's cleared runs or a bare summit knob on a forested mountain do not make an alpine: the first build called the top of Mt Seymour alpine from its ski runs. The app blends the cells smoothly and, on the map, uses each slope's own direction. The result is `public/avalanche/treeline.json` (18,682 cells, 520 kB, kept on the phone with the app).
 
@@ -87,3 +87,31 @@ Winter pictures were not made: the service that finds clear winter Sentinel-2 sc
 - The tree map is from 2021. Newer burns and cutblocks near the tops can pull a forest top down.
 - A cell is about 5 km across. Within it, the heights change only with the direction a slope faces.
 - The pin, the route chart and the table use the same heights as the map. The pin uses the direction of its own slope.
+
+## Alpine too high in some areas (Jan 1, 2027)
+
+Kaden: the alpine colour starts higher on the map than the alpine likely does in some areas. Checked against a second BC source, the province's ecosystem zones (BEC, whose alpine and parkland zones are drawn by ecologists), over 12 areas of about 70 by 90 km. Four causes, all in `tools/build-treeline.mjs`:
+
+- **Steep coast peaks** (the Lions, Brunswick, Sky Pilot) read as bush to their summits, and their heights were then kept above every summit: no alpine or treeline at all.
+- **Open country with no forest** (the Alaska Range, parts of the Yukon) was treated as forest to the summits, so bare mountains were painted below treeline up to 3,000 m.
+- **A few shaded summit pixels** that read as trees pushed the tree limit to the top of the mountain (the Cariboos near McBride: 2,220 m, now 1,940 m).
+- **The limit was the highest step** with a tenth of trees, a long thin tail where many mountains are pooled.
+
+Share of the province's alpine painted alpine, and share of what is painted alpine that the province calls alpine:
+
+| Area | Found, before | Found, now | Right, before | Right, now |
+| --- | --- | --- | --- | --- |
+| Sea to Sky | 86% | 89% | 73% | 71% |
+| North Shore and Howe Sound | 78% | 86% | 80% | 75% |
+| Duffey | 74% | 80% | 63% | 61% |
+| Rogers Pass | 100% | 100% | 56% | 53% |
+| Kootenay Pass | 93% | 100% | 27% | 18% |
+| Rockies (Banff, Kootenay) | 98% | 99% | 37% | 36% |
+| Coquihalla | 2% | 34% | 2% | 14% |
+| Cariboos | 85% | 92% | 62% | 59% |
+| Shames | 95% | 96% | 60% | 56% |
+| Smithers | 92% | 95% | 77% | 72% |
+| Vancouver Island | 30% | 77% | 56% | 55% |
+| Flathead | 97% | 99% | 37% | 25% |
+
+In the dry interior the province draws its alpine some 150 to 200 m above where the satellite sees the trees end. The ground painted alpine there is open (2 to 6% trees), which is Avalanche Canada's definition, so it stays. The least sure places are low, mostly forested mountains (the Coquihalla, Kootenay Pass).

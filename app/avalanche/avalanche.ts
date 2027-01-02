@@ -18,7 +18,7 @@ import './avalanche.css';
 import { onScreen } from '../map/on-screen';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
-  DANGER_COLOURS, archiveDates, avalancheData, firstForecastDay, localDate, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAt, setAvalancheData,
+  DANGER_COLOURS, archiveDates, avalancheData, firstForecastDay, localDate, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAt, setAvalancheData, warningInEffect, regionContains,
   type BandChoice, type Bulletin, type BulletinSet, type FieldReport, type ForecastRegion,
 } from '../../core/avalanche/danger';
 import { formatDateTime, formatRelative, formatWhen } from '../../core/units/format';
@@ -27,7 +27,7 @@ import { parseSubmissions, photoAt, source as minSource, submissionsUrl } from '
 import { mcrUrl, parseReports, source as mcrSource } from '../../adapters/avalanche-canada/mcr';
 import { incidentsUrl, parseIncidents, source as incidentSource } from '../../adapters/avalanche-canada/incidents';
 import { issuedHtml } from './html';
-import { SPAW_COLOUR, parseSpawAreas, spawAreasUrl, spawExpiry, spawProductsUrl } from '../../adapters/avalanche-canada/spaw';
+import { parseSpawAreas, spawAreasUrl, spawProductsUrl, spawTimes } from '../../adapters/avalanche-canada/spaw';
 import { areaContains, boxOfBounds, touches, type Area, type Ring } from '../../core/sources/area';
 import { setCoverageBorder } from '../map/source-border';
 import { failureReason, fetchKept, fetchKeptBytes, keptAnswer } from '../data/kept-fetch';
@@ -52,6 +52,9 @@ const MCR_GLYPH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="
 // A fatal incident's pin: a neutral circle with an exclamation mark, as Avalanche Canada marks them apart from reports.
 const INCIDENT_GLYPH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>';
 const PIN_GLYPH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h7l3.5 3.5V20H7z"/><path d="M10 11h5M10 14.5h5"/></svg>';
+
+/** The Special Public Avalanche Warning's outline and its name. */
+const WARNING_LAYERS = ['avy-spaw-casing', 'avy-spaw-line', 'avy-spaw-label'];
 
 export interface AvalancheOptions {
   theme(): Theme;
@@ -112,7 +115,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   /** Avalanche Canada's regions, bulletins and archive, as last read. */
   let ca: { regions: ForecastRegion[]; bulletins: Map<string, Bulletin>; fetchedAt: Date; archive?: Map<string, BulletinSet> | undefined } | null = null;
   /** Avalanche Canada's Special Public Avalanche Warnings in effect, as last read. */
-  let warned: { areas: ForecastRegion[]; expiry: Date | null } | null = null;
+  let warned: { areas: ForecastRegion[]; issued: Date | null; expiry: Date | null } | null = null;
   /** The US centres' forecasts (avalanche.org). */
   const us = setupUs(() => { publish(); drawRegions(); opts.onData(); paint(); });
 
@@ -243,7 +246,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
 
   /**
    * Special Public Avalanche Warnings (Dec 18, 2026): the warned areas, drawn
-   * with Avalanche Canada's red outline, and the warning's expiry. Asked with
+   * with a labelled neutral outline, and the warning's issue and expiry. Asked with
    * the bulletins (one small answer; the warning too while one is in effect),
    * kept for use without signal.
    */
@@ -252,14 +255,16 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
       const a = online() ? await fetchKept(spawAreasUrl(), 'avalanche-spaw-areas') : await keptAnswer('avalanche-spaw-areas');
       if (!a) return;
       const areas: ForecastRegion[] = parseSpawAreas(a.json).map((x) => ({ id: x.id, geometry: x.geometry, bbox: bboxOf(x.geometry) }));
-      // The warning itself (for its expiry) is asked only while an area is warned: most days none is.
+      // The warning itself (for its times) is asked only while an area is warned: most days none is.
       const p = !areas.length ? null : online() ? await fetchKept(spawProductsUrl(), 'avalanche-spaw-products') : await keptAnswer('avalanche-spaw-products');
-      warned = { areas, expiry: p ? spawExpiry(p.json) : null };
+      warned = { areas, ...spawTimes(p?.json) };
       publish();
       const src = map.getSource('avy-spaw') as maplibregl.GeoJSONSource | undefined;
       src?.setData({ type: 'FeatureCollection', features: areas.map((x) => ({ type: 'Feature' as const, properties: {}, geometry: x.geometry })) });
+      (map.getSource('avy-spaw-names') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: areas.flatMap(edgeNames) });
       document.body.dataset.avalancheWarnings = String(areas.length);
       opts.onData();
+      paint();
     } catch (err) {
       console.warn('no avalanche warnings', err);
     }
@@ -394,7 +399,10 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     const d = avalancheData();
     if (!layersAdded) return;
     const vis = active ? 'visible' : 'none';
-    for (const id of ['avy-fill', 'avy-casing', 'avy-line', 'avy-spaw-line']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+    for (const id of ['avy-fill', 'avy-casing', 'avy-line']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+    // The warning only while it is in effect at the cursor's time.
+    const warning = active && cursor && warningInEffect(cursor) ? 'visible' : 'none';
+    for (const id of WARNING_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', warning);
     // With terrain ratings on, the danger colour fades as the zones come in, so
     // the zones read clearly; the region outlines keep their danger colour.
     const bySlope = slopesOf(opts.settings());
@@ -444,9 +452,21 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
       id: 'avy-line', type: 'line', source: 'avy-regions', layout: { visibility: 'none', 'line-join': 'round' },
       paint: { 'line-color': edgeMatch(colorToken('ink-2', t)) as never, 'line-width': 3, 'line-offset': -2.2 },
     }, lineBefore);
-    // Special Public Avalanche Warnings: Avalanche Canada's red outline round each warned area.
+    // Special Public Avalanche Warnings: a dark dashed line round each warned area, named along it. Never a danger
+    // colour: Avalanche Canada's red read as a High rating on the regions' own outlines (Kaden, Jan 1 2027).
     map.addSource('avy-spaw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'avy-spaw-line', type: 'line', source: 'avy-spaw', layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': SPAW_COLOUR, 'line-width': 3 } }, lineBefore);
+    map.addLayer({ id: 'avy-spaw-casing', type: 'line', source: 'avy-spaw', layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': colorToken('surface', t), 'line-width': 5 } }, lineBefore);
+    map.addLayer({ id: 'avy-spaw-line', type: 'line', source: 'avy-spaw', layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': colorToken('ink', t), 'line-width': 2.5, 'line-dasharray': [3, 1.5] } }, lineBefore);
+    // Its name beside the line on the warned side, level so it reads on any bend; the map keeps the names apart.
+    map.addSource('avy-spaw-names', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({
+      id: 'avy-spaw-label', type: 'symbol', source: 'avy-spaw-names',
+      layout: {
+        visibility: 'none', 'text-field': 'Special avalanche warning', 'text-size': 12, 'text-font': ['Noto Sans Regular'],
+        'text-anchor': ['get', 'anchor'] as never, 'text-offset': ['get', 'offset'] as never, 'text-padding': 40,
+      },
+      paint: { 'text-color': colorToken('ink', t), 'text-halo-color': colorToken('surface', t), 'text-halo-width': 2 },
+    });
     layersAdded = true;
     ates.addLayers(lineBefore);
     drawRegions();
@@ -457,6 +477,10 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     if (!layersAdded) return;
     map.setPaintProperty('avy-casing', 'line-color', colorToken('surface', t));
     map.setPaintProperty('avy-line', 'line-color', edgeMatch(colorToken('ink-2', t)) as never);
+    map.setPaintProperty('avy-spaw-casing', 'line-color', colorToken('surface', t));
+    map.setPaintProperty('avy-spaw-line', 'line-color', colorToken('ink', t));
+    map.setPaintProperty('avy-spaw-label', 'text-color', colorToken('ink', t));
+    map.setPaintProperty('avy-spaw-label', 'text-halo-color', colorToken('surface', t));
     ates.recolour(t);
   }
 
@@ -689,6 +713,26 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
   const retry = () => { reports = null; us.retry(); if (canadaHere()) void loadForecasts(true); void us.load(boxOfBounds(onScreen(map)), avalanchePin(), online()); void loadReports(); ates.retry(); };
   const needsRetry = () => !avalancheData() || showingKept || us.data().kept;
   return { addLayers, update, /** The pin stands somewhere else: a US zone's full forecast is asked for the pin's own zone. */ pinMoved: () => { if (active) loadAll(); }, tapped, recolour, ageLine, retry, needsRetry, /** The past days again, where they did not come. */ history: () => { void loadHistory(); }, /** The bulletins only (the forecast summary window's strip), without showing the layer. */ load: () => { loadAll(); }, atesLegend: (doc: Document) => (atesOn() ? ates.legend(doc) : null), refresh: () => { loadAll(); if (touches(minSource.area, boxOfBounds(onScreen(map)))) void loadReports(); paint(); }, close: closePanel };
+}
+
+/** Where an area's name may stand along its outline, about every 0.1 degree, each with the anchor that puts it inside the area. */
+function edgeNames(area: ForecastRegion) {
+  const g = area.geometry, step = 0.08;
+  const sides = [['left', step, 0], ['right', -step, 0], ['top', 0, -step], ['bottom', 0, step]] as const;
+  const out: { type: 'Feature'; properties: { anchor: string; offset: [number, number] }; geometry: { type: 'Point'; coordinates: [number, number] } }[] = [];
+  for (const poly of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) {
+    let far = Infinity, last: number[] | null = null;
+    for (const p of poly[0] ?? []) {
+      if (last) far += Math.hypot(p[0]! - last[0]!, p[1]! - last[1]!);
+      last = p;
+      if (far < 0.1) continue;
+      const side = sides.find(([, dx, dy]) => regionContains(area, p[0]! + dx, p[1]! + dy));
+      if (!side) continue;
+      out.push({ type: 'Feature', properties: { anchor: side[0], offset: [Math.sign(side[1]) * 0.6, -Math.sign(side[2]) * 0.6] }, geometry: { type: 'Point', coordinates: [p[0]!, p[1]!] } });
+      far = 0;
+    }
+  }
+  return out;
 }
 
 /** A polygon's bounding box, [west, south, east, north]. */

@@ -14,15 +14,16 @@
 // neighbours):
 //   forest top  the highest 50 m step of ground that is still mostly forest
 //               (half or more of it tree-covered): where treeline begins;
-//   tree limit  the highest step that still has a tenth or more of trees:
-//               above it is the alpine.
-// Both are found from the top of the mountains down, so avalanche paths,
-// cutblocks and meadows low down never count as treeline or alpine, and each
-// needs open ground above it (50 m for the forest top, 100 m for the tree
-// limit), so a ski area's runs or a bare summit knob do not make an alpine. Where the
-// ground nearby is forested to the summits, or never reaches the trees' limit,
-// the height is taken from the nearest cells that have one, and kept above the
-// highest ground there, so ground forested to its summits stays below treeline. The bands stay fixed through the winter, as
+//   tree limit  the first step at or above the forest top with under an eighth trees:
+//               the alpine starts there.
+// The forest top is found from the top of the mountains down, so avalanche paths,
+// cutblocks and meadows low down never count as treeline or alpine; the tree
+// limit from the forest top up, so a few shaded summit pixels that read as
+// trees do not push the alpine above the peaks. Each needs open ground above it
+// (50 m for the forest top, 100 m for the tree limit), so a ski area's runs or a
+// bare summit knob do not make an alpine. Where the ground nearby is forested to
+// the summits, never reaches the trees' limit, or has no forest at all, the
+// height is that of the nearest cells that have one. The bands stay fixed through the winter, as
 // Avalanche Canada's do: snow burying the trees is not counted.
 //
 // Sources:
@@ -58,7 +59,7 @@ const BIN = 50, BINS = 90; // 50 m steps up to 4,500 m (Colorado's treeline is n
 const STEP = 20; // the file's heights, in 20 m steps in one byte (up to 5,080 m)
 const ASPECTS = 5; // north, east, south, west, all
 const MIN_STEP = 150; // ground samples a 50 m step needs before it counts (about 0.4 km² at 50 m)
-const FOREST = 0.5, TREES = 0.1;
+const FOREST = 0.5, TREES = 0.12;
 const Z = 10, TILE = 512;
 const WC_LEVEL = 2; // the overview at 4× the 10 m pixels: 40 m
 const WC = (lat, lon) => {
@@ -302,23 +303,27 @@ function edges(counts) {
   for (let b = top; b >= 0; b--) {
     const f = frac(b);
     if (f === null) continue;
-    if (trees === ABOVE && f >= TREES) trees = (b + 1) * BIN;
     if (f >= FOREST) { forest = (b + 1) * BIN; break; }
   }
+  if (forest !== ABOVE) for (let b = forest / BIN; b <= top; b++) {
+    const f = frac(b);
+    if (f !== null && f < TREES) { trees = b * BIN; break; }
+  }
+  // No step is half forest at all: open country, not trees to the summits. The heights come from the cells nearby, with nothing to stay above.
+  else return { forest: NONE, trees: NONE, top: NONE };
   // An edge counts only with enough open ground above it: a step for the forest
   // top, two (100 m) for the tree limit. A ski area's cleared runs or a rocky
   // summit knob on a forested mountain is not the alpine.
   const above = (edge) => { let n = 0; for (let b = edge / BIN; b <= top; b++) if (counts[b * 2] + counts[b * 2 + 1] >= MIN_STEP) n++; return n; };
   if (forest !== ABOVE && above(forest) < 1) forest = ABOVE;
   if (trees !== ABOVE && above(trees) < 2) trees = ABOVE;
-  if (trees !== ABOVE && forest !== ABOVE && trees < forest) trees = forest;
   // ABOVE: the trees reach the highest ground here, so the edge is above every summit nearby, even the small ones too few to count.
   return { forest, trees, top: (summit + 1) * BIN };
 }
 
 const cells = [...index.keys()].map((k) => k.split(',').map(Number));
 const result = new Map(); // key -> [aspect][forest, trees] (m), NaN unknown
-const floors = new Map();
+const tops = new Map();
 for (const [r, c] of cells) {
   const out = [], low = [];
   for (let a = 0; a < ASPECTS; a++) {
@@ -335,13 +340,14 @@ for (const [r, c] of cells) {
     low.push([e.forest === ABOVE ? e.top : 0, e.trees === ABOVE ? e.top : 0]);
   }
   result.set(cellKey(r, c), out);
-  floors.set(cellKey(r, c), low);
+  tops.set(cellKey(r, c), low);
 }
 
-// Fill the unknowns from the nearest known cells (inverse distance, rings out to 8 cells), kept above the floors.
+// Fill the unknowns from the nearest known cells (inverse distance, rings out to 8 cells). Not kept above the cell's own
+// summits (as until Jan 1 2027): steep coast peaks read as bush to the top, and the Lions then had no alpine at all.
 const filled = new Map();
 for (const [r, c] of cells) {
-  const own = result.get(cellKey(r, c)), low = floors.get(cellKey(r, c));
+  const own = result.get(cellKey(r, c)), low = tops.get(cellKey(r, c));
   const vals = own.map((v) => v.slice());
   for (let a = 0; a < ASPECTS; a++) for (let e = 0; e < 2; e++) {
     if (!Number.isNaN(vals[a][e])) continue;
@@ -358,7 +364,7 @@ for (const [r, c] of cells) {
     // An aspect with no answer falls back to all aspects together.
     if (sw === 0 && a < 4) vals[a][e] = NaN;
     // With no neighbour that has one, trees to the summits keep the edge just above them.
-    else vals[a][e] = sw ? Math.max(sv / sw, low[a][e]) : low[a][e] > 0 ? low[a][e] : NaN;
+    else vals[a][e] = sw ? sv / sw : low[a][e] > 0 ? low[a][e] : NaN;
   }
   for (let a = 0; a < 4; a++) for (let e = 0; e < 2; e++) if (Number.isNaN(vals[a][e])) vals[a][e] = vals[4][e];
   for (let a = 0; a < ASPECTS; a++) if (vals[a][1] < vals[a][0]) vals[a][1] = vals[a][0];
