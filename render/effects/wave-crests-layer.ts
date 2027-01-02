@@ -6,7 +6,7 @@
 // drawn stronger. The movement is worked out on the graphics chip, so a frame
 // costs the page nothing; hidden or on a page out of sight, no frame is asked for.
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
-import { crestLength, crestRun, type Crest } from '../../core/waves/crests';
+import { CREST_FADE, crestLength, crestRun, type Crest } from '../../core/waves/crests';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { GLOBE_UNIFORMS, VariantPrograms, globeVertex, isGlobe, metresPerUnitAt, scaleZ, setGlobeUniforms } from '../globe';
 import { linkProgram, type Uniforms } from '../webgl';
@@ -14,8 +14,8 @@ import { FrameTimer, SLOW_MS, motionRests, motionSeconds, type RestingClock } fr
 
 /** Points along a crest. */
 const POINTS = 11;
-/** Numbers a crest: place (2), height above the sea, way (2), wave height, period, phase, half length, strength left, room to run. */
-const FLOATS = 11;
+/** Numbers a crest: place (2), height above the sea, way (2), wave height, period, phase, half length, strength left, room to run, the zoom its lattice belongs to. */
+const FLOATS = 12;
 /** How much faster than life the crests come round: at life's pace the map would seem to stand still. */
 const FASTER = 3;
 
@@ -23,7 +23,8 @@ const BODY = `layout(location = 0) in vec2 a_on;      // along the crest -1 to 1
 layout(location = 1) in vec3 a_at;      // from u_origin (mercator), and metres up
 layout(location = 2) in vec2 a_way;
 layout(location = 3) in vec4 a_sea;     // height (m), period (s), phase, half length (points)
-layout(location = 4) in vec2 a_shore;   // strength left and room to run, shares
+layout(location = 4) in vec3 a_shore;   // strength left and room to run, shares; the zoom its lattice belongs to
+uniform float u_zoom;
 uniform vec2 u_origin;
 uniform float u_px;                     // mercator units a point
 uniform float u_up;                     // metres clear of the water
@@ -41,8 +42,13 @@ void main() {
   v_half = wide * 0.5;
   v_across = a_on.y * (v_half + 0.8);
   vec2 p = a_way * ((life - 0.5) * (${crestRun(0).toFixed(1)} + t * ${(crestRun(1) - crestRun(0)).toFixed(2)}) * a_shore.y + bend * (1.0 - s * s)) + side * len * s + out_ * v_across;
-  v_alpha = u_show * a_shore.x * sin(life * 3.14159265) * min(0.95, 0.45 + h * 0.12) * (1.0 - 0.55 * pow(abs(s), 4.0));
+  // Its lattice gives way to the next half zoom's.
+  float mine = smoothstep(${(-CREST_FADE).toFixed(2)}, 0.0, u_zoom - a_shore.z) * (1.0 - smoothstep(${(0.5 - CREST_FADE).toFixed(2)}, 0.5, u_zoom - a_shore.z));
+  v_alpha = mine * u_show * a_shore.x * sin(life * 3.14159265) * min(0.95, 0.45 + h * 0.12) * (1.0 - 0.55 * pow(abs(s), 4.0));
   gl_Position = projectTileFor3D(u_origin + a_at.xy + p * u_px, a_at.z + u_up);
+  // Tested against the ground as if it stood higher: the map's water is not level, and it cut the lines into dashes.
+  vec4 high = projectTileFor3D(u_origin + a_at.xy + p * u_px, a_at.z + u_up * 8.0);
+  gl_Position.z = high.z / high.w * gl_Position.w;
 }`;
 
 const FRAG = `#version 300 es
@@ -71,9 +77,12 @@ export class WaveCrestsLayer implements CustomLayerInterface {
   private data = new Float32Array(0);
   private origin: [number, number] = [0, 0];
   private count = 0;
+  /** Each crest's start and pace (lives a second), and the time last drawn. */
+  private lives = new Map<string, { start: number; pace: number }>();
+  private seconds = 0;
   private stale = false;
   private visible = false;
-  private show = 1;
+  private show: () => number = () => 1;
   private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
   /** Waves are slow, and the map is redrawn with them. */
   private readonly timer = new FrameTimer(this.again);
@@ -92,19 +101,22 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     this.count = crests.length;
     this.data = new Float32Array(crests.length * FLOATS);
     if (crests[0]) this.origin = [crests[0].x, crests[0].y];
-    crests.forEach((c, i) => this.data.set([c.x - this.origin[0], c.y - this.origin[1], up(c), c.dx, c.dy, c.h, c.t, c.phase, crestLength(c.t), c.left, c.room], i * FLOATS));
+    // A crest that was there goes on from where it was, whatever its new period: by the phase alone it would jump.
+    const now = this.seconds, was = this.lives, starts = crests.map((c) => { const q = was.get(c.id), pace = FASTER / Math.max(c.t, 1.5); return q ? (((q.start + now * (q.pace - pace)) % 1) + 1) % 1 : c.phase; });
+    this.lives = new Map(crests.map((c, i) => [c.id, { start: starts[i]!, pace: FASTER / Math.max(c.t, 1.5) }]));
+    crests.forEach((c, i) => this.data.set([c.x - this.origin[0], c.y - this.origin[1], up(c), c.dx, c.dy, c.h, c.t, starts[i]!, crestLength(c.t), c.left, c.room, c.level], i * FLOATS));
     this.stale = true;
     this.map?.triggerRepaint();
   }
   get size(): number { return this.count; }
   setVisible(on: boolean): void { if (on === this.visible) return; this.visible = on; if (on) this.clock?.wake(); this.map?.triggerRepaint(); }
-  /** How strongly they show, 0 to 1: they give way to the sea drawn in 3D close in. */
-  setShow(k: number): void { this.show = k; }
+  /** How strongly they show, 0 to 1, asked at every picture: they give way to the sea drawn in 3D close in. */
+  setShow(k: () => number): void { this.show = k; }
 
   onAdd(map: MapLibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     const g = gl as WebGL2RenderingContext;
     this.map = map; this.gl = g;
-    this.programs = new VariantPrograms((sd) => linkProgram(g, globeVertex(sd, BODY), FRAG, [...GLOBE_UNIFORMS, 'u_origin', 'u_px', 'u_up', 'u_time', 'u_show'], 'wave crests'), (p) => g.deleteProgram(p.program));
+    this.programs = new VariantPrograms((sd) => linkProgram(g, globeVertex(sd, BODY), FRAG, [...GLOBE_UNIFORMS, 'u_origin', 'u_px', 'u_up', 'u_time', 'u_show', 'u_zoom'], 'wave crests'), (p) => g.deleteProgram(p.program));
     this.vao = g.createVertexArray();
     this.buffers = [g.createBuffer()!, g.createBuffer()!];
     const strip = new Float32Array(POINTS * 4);
@@ -114,7 +126,7 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     g.bufferData(g.ARRAY_BUFFER, strip, g.STATIC_DRAW);
     g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     g.bindBuffer(g.ARRAY_BUFFER, this.buffers[1]!);
-    [[1, 3, 0], [2, 2, 3], [3, 4, 5], [4, 2, 9]].forEach(([at, size, from]) => { g.enableVertexAttribArray(at!); g.vertexAttribPointer(at!, size!, g.FLOAT, false, FLOATS * 4, from! * 4); g.vertexAttribDivisor(at!, 1); });
+    [[1, 3, 0], [2, 2, 3], [3, 4, 5], [4, 3, 9]].forEach(([at, size, from]) => { g.enableVertexAttribArray(at!); g.vertexAttribPointer(at!, size!, g.FLOAT, false, FLOATS * 4, from! * 4); g.vertexAttribDivisor(at!, 1); });
     g.bindVertexArray(null);
     this.stale = true;
     document.addEventListener('visibilitychange', this.again);
@@ -131,7 +143,9 @@ export class WaveCrestsLayer implements CustomLayerInterface {
 
   render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     const g = this.gl, map = this.map;
-    if (!g || !map || !this.programs || !this.visible || !this.count || this.show <= 0) return;
+    if (!g || !map || !this.programs || !this.visible || !this.count) return;
+    const show = this.show();
+    if (show <= 0) return;
     const { program, loc } = this.programs.get(options.shaderData), { lng, lat } = map.getCenter(), px = 1 / (512 * 2 ** map.getZoom()), unit = metresPerUnitAt(lat);
     g.useProgram(program);
     if (isGlobe(options)) setGlobeUniforms(g, loc, options.defaultProjectionData, unit);
@@ -145,8 +159,10 @@ export class WaveCrestsLayer implements CustomLayerInterface {
     g.uniform1f(loc.u_px!, px);
     g.uniform1f(loc.u_up!, 1.5 * px * metresPerUnitAt(Math.abs(mercY(lat) - this.origin[1]) < 0.1 ? lat : 0));
     const rests = this.clock?.tick();
-    g.uniform1f(loc.u_time!, this.still ? 0 : (rests ? rests.seconds : motionSeconds()) % 3600);
-    g.uniform1f(loc.u_show!, this.show);
+    this.seconds = this.still ? 0 : (rests ? rests.seconds : motionSeconds()) % 3600;
+    g.uniform1f(loc.u_time!, this.seconds);
+    g.uniform1f(loc.u_show!, show);
+    g.uniform1f(loc.u_zoom!, map.getZoom());
     g.bindVertexArray(this.vao);
     if (this.stale) { g.bindBuffer(g.ARRAY_BUFFER, this.buffers[1]!); g.bufferData(g.ARRAY_BUFFER, this.data, g.DYNAMIC_DRAW); this.stale = false; }
     g.enable(g.BLEND);

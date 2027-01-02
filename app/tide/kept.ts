@@ -14,6 +14,8 @@ export class Kept<T> {
 
   /** What is held now, however old. */
   held(key: string): T | null { return this.entries.get(key)?.value ?? null; }
+  /** Everything held now, newest asked for last, with its key. */
+  *all(): Generator<[string, T]> { for (const [k, e] of this.entries) if (e.value !== null) yield [k, e.value]; }
   /** Whether it is held and still fresh. */
   has(key: string): boolean { const e = this.entries.get(key); return !!e && e.value !== null && Date.now() - e.at < this.freshMs; }
 

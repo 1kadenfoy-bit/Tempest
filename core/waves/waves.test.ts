@@ -1,6 +1,6 @@
 // Area: weather
 import { describe, expect, it } from 'vitest';
-import { crestsOver } from './crests';
+import { crestsOver, levelsAt } from './crests';
 import { blurred, drawnSea, wavelength } from './drawn';
 import { carryIn, compose, measure, modelShare, type Lakes, type WaveGrid } from './field';
 import { along, grown, joined, madeByWind, nearestWet, openWater, WAYS, type WaterGrid } from './growth';
@@ -83,6 +83,14 @@ describe('the picture of a view', () => {
     expect(p.h[55]).toBeGreaterThan(0.1); expect(p.h[55]).toBeLessThan(3);
     expect(p.e[55]).toBeGreaterThan(0.8);
   });
+  // Kaden, Jan 1 2027: "The waves also are buggy when zooming in and out".
+  it('lets a grid held from before stand in, and give way towards its edge to the next', () => {
+    const old = { ...carryIn(grid(() => 2), 0), standIn: true }, world = { ...carryIn(grid(() => 6), 0), bbox: [-140, 40, -120, 60] as const };
+    const p = compose([-131, 47, -128, 50], 30, 30, [old, world], null), at = (i: number) => p.h[15 * 30 + i]!;
+    expect(at(15)).toBeCloseTo(2); expect(at(2)).toBeCloseTo(6);
+    for (let i = 1; i < 30; i++) expect(Math.abs(at(i) - at(i - 1)), `no edge at ${i}`).toBeLessThan(3.2);
+    expect(at(10)).toBeGreaterThan(2); expect(at(10)).toBeLessThan(6);
+  });
   // Kaden, Dec 27 2026: "waves and tides shore lines don’t match to the land very well".
   it('carries the waves over the shore, for the map’s own shoreline to cut', () => {
     const half = Uint8Array.from({ length: 4096 }, (_, k) => (k % 64 < 32 ? 255 : 0)), y = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2, box = [-130, 48, -129, 49] as const;
@@ -130,6 +138,26 @@ describe('what is drawn', () => {
     expect(calm.stretch).toBeGreaterThan(5);
     expect((2 * Math.PI) / calm.waves[3]!).toBeCloseTo(1.5);
     expect(steep(calm, 0.1, 1.5)).toBeLessThan(steep(rough, 0.8, 3) / 2);
+  });
+  // Kaden, Jan 1 2027: "The waves also are buggy when zooming in and out".
+  it('has the same short waves just before and just after any zoom, none of them stretched', () => {
+    const lake = [{ h: 0.3, t: 2.5, from: 300 }], real = wavelength(2.5);
+    let was = drawnSea(lake, real * 2);
+    for (let z = 0.02; z < 3; z += 0.02) {
+      const now = drawnSea(lake, real * 2 * 2 ** z);
+      now.ids.forEach((id, i) => {
+        const k = was.ids.indexOf(id), h = now.waves[i * 4 + 2]!;
+        if (!id) return;
+        if (k < 0) expect(h, 'a new length starts from nothing').toBeLessThan(0.01);
+        else { expect(now.waves[i * 4]).toBe(was.waves[k * 4]); expect(Math.abs(h - was.waves[k * 4 + 2]!)).toBeLessThan(0.01); }
+      });
+      was = now;
+    }
+  });
+  it('lets one lattice of crests give way to the next, and never leaves a zoom without one', () => {
+    expect(levelsAt(9.1)).toEqual([9]); expect(levelsAt(9.4)).toEqual([9, 9.5]); expect(levelsAt(9.5)).toEqual([9.5]);
+    const sea = { h: 3, t: 10, e: 1, n: 0 }, ids = (z: number) => crestsOver([0.15, 0.34, 0.16, 0.36], z, () => sea).map((c) => c.id), before = new Set(ids(7.45)), after = ids(7.52);
+    expect(after.length).toBeGreaterThan(20); expect(after.every((k) => before.has(k))).toBe(true);
   });
   it('blurs a shore evenly and keeps the middle', () => {
     const d = new Uint8Array(400).map((_, k) => (k % 20 < 10 ? 0 : 255)), b = blurred(d, 20, 20, 3);
