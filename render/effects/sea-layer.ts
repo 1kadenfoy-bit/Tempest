@@ -19,6 +19,9 @@ export const REACH = 1100;
 /** The ground the waves are counted from is moved when the map is this far from it (m), to keep the numbers exact. */
 const FAR = 20_000;
 
+/** How long it takes to fade in once its shore is known (ms). */
+const ARRIVE_MS = 350;
+
 /** Where the map's ground stands up to this far over the water's level (m), the sea is still drawn: its water is not level, and it changes as finer ground loads. */
 const OVER_GROUND = 6;
 
@@ -57,7 +60,7 @@ void main() {
     float turns = length(w.xy);
     vec2 way = w.xy + turns * (one ? v_turn.xz : v_turn.yw);
     // A wave too short for the sheet's points is left to the light.
-    float a = w.z * u_larger * (one ? v_bend.z : v_bend.w) * smoothstep(2.5, 5.0, 6.2832 / max(length(way), turns) / gap), f = dot(w.xy, p) + turns * (one ? v_bend.x : v_bend.y) - w.w * u_time + u_start[i];
+    float a = w.z * u_larger * (one ? v_bend.z : v_bend.w) * smoothstep(2.5, 5.0, 6.2832 / max(length(way), turns) / gap), f = dot(w.xy, p) + turns * (one ? v_bend.x : v_bend.y) + u_start[i];
     z += a * cos(f);
     off -= way / max(length(way), 1e-6) * a * sin(f) * 0.8;
     sum += a;
@@ -87,7 +90,8 @@ out vec4 outColor;
 uniform vec4 u_w[${PARTS}];
 uniform float u_start[${PARTS}];
 uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough, u_soft, u_glass;
-uniform vec3 u_shore_at, u_colour, u_light, u_eye;
+uniform vec3 u_shore_at, u_tint_at, u_flat, u_light, u_eye;
+uniform sampler2D u_tint;
 uniform vec4 u_night;
 uniform vec2 u_bend_of;
 uniform vec2 u_way, u_from;             // the way the waves go; the middle from the ground the waves are counted from (m)
@@ -102,6 +106,8 @@ void main() {
   vec4 s = texture(u_shore, (v_p - u_shore_at.xy) / u_shore_at.z * 0.5 + 0.5);
   float a = smoothstep(0.4, 0.6, s.r) * v_fade * u_show;
   if (a < 0.004) discard;
+  vec4 tint = texture(u_tint, (v_p - u_tint_at.xy) / u_tint_at.z * 0.5 + 0.5);
+  vec3 u_colour = u_flat * (1.0 - tint.a) + tint.rgb;
   float shore = clamp((s.b - 0.5) * 2.0, 0.0, 1.0), edge = clamp((s.g - 0.5) * 2.0, 0.0, 1.0), lift = mix(0.12, 1.0, smoothstep(0.0, 0.5, shore));
   float px = max(length(dFdx(v_p)), length(dFdy(v_p))), z = 0.0, sum = 0.0;
   vec2 g = vec2(0.0);
@@ -110,7 +116,7 @@ void main() {
     bool one = float(i) < u_bend_of.x;
     float turns = length(w.xy), high = w.z * (one ? v_bend.z : v_bend.w);
     vec2 way = w.xy + turns * (one ? v_turn.xz : v_turn.yw);
-    float ok = 1.0 - smoothstep(0.14, 0.36, length(way) * px / 6.2832), f = dot(w.xy, v_p) + turns * (one ? v_bend.x : v_bend.y) - w.w * u_time + u_start[i];
+    float ok = 1.0 - smoothstep(0.14, 0.36, length(way) * px / 6.2832), f = dot(w.xy, v_p) + turns * (one ? v_bend.x : v_bend.y) + u_start[i];
     // Bunched up at the shore they are no steeper than a wave can stand.
     g -= way * min(1.0, 1.5 * turns / max(length(way), 1e-6)) * high * u_larger * sin(f) * ok;
     z += high * cos(f) * ok;
@@ -168,9 +174,13 @@ void main() {
 export type SeaBend = ShoreField;
 /** The water the sheet lies on: a picture round a place (red: water; green and blue: the same, blurred, for how near the shore is). */
 export interface SeaShore { x: number; y: number; /** Half its side (mercator). */ half: number; size: number; data: Uint8Array; /** The water's level (m). */ level: number }
+/** The water's colours over a box round a place (Web Mercator), from north to south; red, green and blue times alpha, alpha 0 where none is known. */
+export interface SeaTint { x: number; y: number; half: number; size: number; data: Uint8Array }
 export interface SeaLook {
   /** The layer's colour for this height, 0 to 1. */
   colour: readonly [number, number, number];
+  /** The colours round about: the sea has the layer's own colour at every place, as the map has it from further out. Without them, `colour` all over. */
+  tint?: SeaTint | undefined;
   /** How far light and shade give way to the colour, 0 to 1. */
   soft?: number | undefined;
   /** Draw the waves' light and shade alone, over the colours the water already has. */
@@ -190,7 +200,7 @@ export function eyeOf(m: ArrayLike<number>): [number, number, number] {
   return [0, 1, 2].map((c) => det(r.map((x) => x.slice(0, 3).map((v, j) => (j === c ? x[3]! : v)))) / all) as [number, number, number];
 }
 
-const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_soft', 'u_glass', 'u_colour', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
+const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_soft', 'u_glass', 'u_flat', 'u_tint', 'u_tint_at', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
 
 export class SeaLayer implements CustomLayerInterface {
   readonly id = 'wave-sea';
@@ -206,12 +216,17 @@ export class SeaLayer implements CustomLayerInterface {
   private bend: SeaBend | null = null;
   private bendTexture: WebGLTexture | null = null;
   private bendStale = true;
+  private tintTexture: WebGLTexture | null = null;
+  private tintDrawn: SeaTint | null | undefined;
   private count = 0;
   private shore: SeaShore | null = null;
   private stale = false;
   private sea: DrawnSea | null = null;
   private look: SeaLook = { colour: [0.2, 0.4, 0.8], wind: 0, light: [-0.45, 0.4, 0.8], night: [0, 0, 0], nightShare: 0 };
   private from: [number, number] | null = null;
+  /** Where each wave stands now: its phase at a place (Web Mercator), carried on from picture to picture, and the time of the last one (s). */
+  private at: { phase: Float64Array; x: number; y: number } | null = null;
+  private seconds = 0;
   private show = 0;
   private again = () => { if (!document.hidden) this.map?.triggerRepaint(); };
   /** Waves are slow, and the map is redrawn with them. */
@@ -226,12 +241,37 @@ export class SeaLayer implements CustomLayerInterface {
   /** The clock they move by when they come to rest with the map; null: they go on by themselves. */
   setClock(c: RestingClock | null): void { if (c === this.clock) return; this.clock = c; this.map?.triggerRepaint(); }
 
-  setShore(s: SeaShore | null): void { if (s) this.clock?.wake(); this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
+  setShore(s: SeaShore | null): void { if (s) this.clock?.wake(); if (s && !this.shore) this.came = 0; this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
   /** How the shore turns and calms the waves; null: open sea. */
   setBend(b: SeaBend | null): void { this.bend = b; this.bendStale = true; this.map?.triggerRepaint(); }
-  setSea(sea: DrawnSea | null, look: SeaLook): void { this.sea = sea; this.look = look; this.map?.triggerRepaint(); }
+  setSea(sea: DrawnSea | null, look: SeaLook): void {
+    const was = this.sea;
+    this.look = look;
+    this.map?.triggerRepaint();
+    if (sea === was) return;
+    this.sea = sea;
+    if (!sea || !was || !this.at || !this.map) { this.at = null; return; }
+    // Other waves at another place or hour: each goes on from where it stood in the middle of the map. Counted from
+    // far off or long ago, a slightly longer wave would stand somewhere else altogether, and the sea would reshuffle.
+    this.carry(was);
+    const before = this.at, phase = Float64Array.from(sea.starts);
+    sea.ids.forEach((id, i) => { const k = was.ids.indexOf(id); if (id && k >= 0) phase[i] = before.phase[k]!; });
+    this.at = { ...before, phase };
+  }
+  /** Counts the waves' phases from the middle of the map. */
+  private carry(sea: DrawnSea): void {
+    const c = this.map!.getCenter(), x = mercX(c.lng), y = mercY(c.lat), metre = 1 / metresPerUnitAt(c.lat), turn = 2 * Math.PI;
+    if (!this.at) { this.at = { phase: Float64Array.from(sea.starts), x, y }; return; }
+    const at = this.at, e = (x - at.x) / metre, s = (y - at.y) / metre;
+    for (let i = 0; i < PARTS; i++) { const k = at.phase[i]! + sea.waves[i * 4]! * e + sea.waves[i * 4 + 1]! * s; at.phase[i] = k - turn * Math.floor(k / turn); }
+    at.x = x; at.y = y;
+  }
   /** How strongly it shows, 0 to 1. */
   setShow(k: number): void { if (k === this.show) return; this.show = k; this.map?.triggerRepaint(); }
+  /** When it was first drawn with a shore; 0: not yet. It fades in from then. */
+  private came = 0;
+  /** How much of it is there, 0 to 1: nothing before its shore is known. What it takes the place of stays until then. */
+  get there(): number { return this.shore && this.sea && this.came ? Math.min(1, Math.max(0, (performance.now() - this.came) / ARRIVE_MS)) : 0; }
   /** Whether a sea is on the map now. */
   get showing(): boolean { return this.show > 0 && !!this.sea && !!this.shore; }
 
@@ -265,8 +305,9 @@ export class SeaLayer implements CustomLayerInterface {
     this.timer.stop();
     document.removeEventListener('visibilitychange', this.again);
     const g = this.gl;
-    if (g) { g.deleteProgram(this.program); g.deleteVertexArray(this.vao); g.deleteTexture(this.texture); g.deleteTexture(this.bendTexture); for (const b of this.buffers) g.deleteBuffer(b); }
-    this.map = this.gl = this.program = this.vao = this.texture = this.bendTexture = null;
+    if (g) { g.deleteProgram(this.program); g.deleteVertexArray(this.vao); g.deleteTexture(this.texture); g.deleteTexture(this.bendTexture); g.deleteTexture(this.tintTexture); for (const b of this.buffers) g.deleteBuffer(b); }
+    this.map = this.gl = this.program = this.vao = this.texture = this.bendTexture = this.tintTexture = null;
+    this.tintDrawn = undefined;
     this.buffers = [];
     this.stale = this.bendStale = true;
   }
@@ -275,6 +316,10 @@ export class SeaLayer implements CustomLayerInterface {
     const g = this.gl, map = this.map, shore = this.shore, sea = this.sea, look = this.look;
     if (!g || !map || !shore || !sea || this.show <= 0) return;
     if (!this.program) this.make(g);
+    // It comes in moving, however long the phone took over its first picture (by then the clock may have run out).
+    if (!this.came) { this.came = performance.now(); this.clock?.wake(); }
+    const there = this.there;
+    if (there < 1) map.triggerRepaint();
     const { lng, lat } = map.getCenter(), x = mercX(lng), y = mercY(lat), metre = 1 / metresPerUnitAt(lat), reach = REACH * metresPerPoint(map.getZoom(), lat);
     if (!this.from || Math.hypot(x - this.from[0], y - this.from[1]) > FAR * metre) this.from = [x, y];
     const from = [(x - this.from[0]) / metre, (y - this.from[1]) / metre] as const;
@@ -284,14 +329,17 @@ export class SeaLayer implements CustomLayerInterface {
       own[r] = m[r]! * metre; own[4 + r] = m[4 + r]! * metre; own[8 + r] = m[8 + r]! * metre;
       own[12 + r] = m[12 + r]! + m[r]! * x + m[4 + r]! * y + m[8 + r]! * shore.level * metre;
     }
-    const l = this.loc, turn = 2 * Math.PI, starts = sea.starts.map((s, i) => { const k = s + sea.waves[i * 4]! * from[0] + sea.waves[i * 4 + 1]! * from[1]; return k - turn * Math.floor(k / turn); });
+    const l = this.loc;
+    this.carry(sea);
     const w0 = sea.waves[0]!, w1 = sea.waves[1]!, long = Math.hypot(w0, w1) || 1;
     g.useProgram(this.program);
     g.uniformMatrix4fv(l.u_matrix!, false, new Float32Array(own));
     g.uniform4fv(l.u_w!, sea.waves);
-    g.uniform1fv(l.u_start!, starts);
-    const rests = this.clock?.tick();
-    g.uniform1f(l.u_time!, this.still ? 0 : (rests ? rests.seconds : motionSeconds()) % 3600);
+    const rests = this.clock?.tick(), seconds = this.still ? 0 : rests ? rests.seconds : motionSeconds(), passed = Math.min(1, Math.max(0, seconds - this.seconds)), phase = this.at!.phase;
+    this.seconds = seconds;
+    for (let i = 0; i < PARTS; i++) phase[i]! -= sea.waves[i * 4 + 3]! * passed;
+    g.uniform1fv(l.u_start!, Float32Array.from(phase));
+    g.uniform1f(l.u_time!, seconds % 3600);
     g.uniform1f(l.u_larger!, sea.larger);
     g.uniform1f(l.u_stretch!, sea.stretch);
     g.uniform1f(l.u_reach!, reach);
@@ -300,8 +348,8 @@ export class SeaLayer implements CustomLayerInterface {
     g.uniform1f(l.u_rough!, sea.rough);
     g.uniform1f(l.u_soft!, look.soft ?? 0);
     g.uniform1f(l.u_glass!, look.glass ? 1 : 0);
-    g.uniform1f(l.u_show!, this.show);
-    g.uniform3f(l.u_colour!, ...look.colour);
+    g.uniform1f(l.u_show!, this.show * there);
+    g.uniform3f(l.u_flat!, ...look.colour);
     g.uniform3f(l.u_light!, look.light[0], -look.light[1], look.light[2]);
     g.uniform3f(l.u_eye!, ...eyeOf(own));
     g.uniform4f(l.u_night!, ...look.night, look.nightShare);
@@ -333,6 +381,20 @@ export class SeaLayer implements CustomLayerInterface {
     }
     g.uniform1i(l.u_bend!, 1);
     g.uniform2f(l.u_bend_of!, sea.first, this.bend ? (2 * shore.half) / metre / this.bend.size : 0);
+    const tint = look.tint ?? null;
+    g.activeTexture(g.TEXTURE2);
+    this.tintTexture ??= g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, this.tintTexture);
+    if (this.tintDrawn !== tint) {
+      this.tintDrawn = tint;
+      g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, tint?.size ?? 1, tint?.size ?? 1, 0, g.RGBA, g.UNSIGNED_BYTE, tint?.data ?? new Uint8Array(4));
+      for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.LINEAR);
+      for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
+    }
+    g.uniform1i(l.u_tint!, 2);
+    g.uniform3f(l.u_tint_at!, tint ? (tint.x - x) / metre : 0, tint ? (tint.y - y) / metre : 0, tint ? tint.half / metre : 1);
     g.activeTexture(g.TEXTURE0);
     g.enable(g.DEPTH_TEST);
     g.depthFunc(g.LEQUAL);

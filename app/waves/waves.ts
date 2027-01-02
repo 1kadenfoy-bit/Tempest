@@ -5,9 +5,12 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { RunMetadata } from '../../adapters/openmeteo-maps/run-metadata';
 import type { BBox } from '../../core/geo/grid-request';
-import { latOf, lonOf, mercX, mercY } from '../../core/geo/mercator';
+import { latOf, lonOf, mercX, mercY, metresPerPoint } from '../../core/geo/mercator';
+import { metresPerUnitAt } from '../../render/globe';
+import type { SeaTint } from '../../render/effects/sea-layer';
+import { waveRgb } from '../../core/waves/colours';
 import { ageText, runAgeHours } from '../../core/time/run-age';
-import { crestsOver } from '../../core/waves/crests';
+import { crestsOver, levelsAt } from '../../core/waves/crests';
 import { compose, greatLakes, measure, modelShare, read, squareAt, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
 import { HOURS_BACK } from '../../core/waves/growth';
 import { swellHeight } from '../../core/waves/sea';
@@ -54,6 +57,8 @@ const READ_AHEAD = 8;
 const LEAST_BOX = 0.2;
 /** Places looked at along each side of the screen for water. */
 const LOOKS = 40;
+/** Places the 3D sea's colours are taken at along each side, and how far from the middle (points). */
+const TINTS = 40, TINT_REACH = 1500;
 const SETTLE_MS = 250, SHAPE_MS = 80, MOVING_MS = 250, PIN_AGAIN_MS = 60_000;
 /** The pin's own waves are the ones drawn in 3D this near to it (km). */
 const PIN_NEAR_KM = 12;
@@ -71,7 +76,7 @@ const breathe = () => new Promise<void>((r) => { setTimeout(r, 0); });
 export interface WavesHost { wet?(x: number, y: number): boolean | null; colourAt(lon: number, lat: number): readonly number[] | null; calm?: boolean; /** How far light and shade give way to the colours, 0 to 1. */ soft?(): number }
 
 /** The waves of the map's own look are there from this zoom: further out they would be a pattern, not waves. */
-const LOOK_FROM = 8;
+const LOOK_FROM = 8, LOOK_FADE = 0.4;
 /** How strongly their crests show. */
 const LOOK_SHOW = 0.7;
 /** How far light and shade give way: to a layer's colours, so that they can still be read, and on the map's own water. */
@@ -167,14 +172,16 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (!active || !cursor) return;
     if (tooFar() || !anyWater()) { away(); return; }
     const t = stepOf(cursor), box = boxOf(flat()), { nx, ny } = sizeOf(box), zoom = map.getZoom(), asked = wanted(box, t);
-    const models = asked.map(src.heldGrid).filter((g): g is Filled => g !== null), missing = models.length < asked.length || !asked.length;
+    const held = asked.map(src.heldGrid), missing = held.some((g) => !g) || !asked.length;
+    // What is on its way is stood in for by the same forecast over the boxes seen before, then by the whole earth's.
+    const models = asked.flatMap((a, i) => { const g = held[i]; return g ? [g] : src.heldNear(a).map((n) => ({ ...n, standIn: true })); }), near = models.filter((g) => g.standIn).map((g) => g.bbox.join()).join(';');
     const world = missing ? src.heldGrid(src.wholeAsk(part(), globalStep(t))) : null;
     if (world) models.push(world);
     const runs = opts.windRuns(...middle(box)), open = openings && openings.key.startsWith(box.join(',')) ? openings : null;
     const grids = open ? back(t).map((h) => src.heldWind(runs, box, zoom, h)) : [], hourly = Array.from({ length: HOURS_BACK }, (_, k) => grids[calm() ? 0 : Math.round(k / 3)] ?? null);
     const windy = open && grids[0] ? { openings: open.got, winds: (lon: number, lat: number) => hourly.map((g) => src.windOf(g, lon, lat)) } : null;
     if (!models.length && !windy) { if (!picture) { fill.setFields([]); document.body.dataset.wavesMap = 'none'; } stand(); return; }
-    const key = `${box.join(',')}|${t}|${part()}|${asked.map((a, i) => (src.heldGrid(a) ? i : '-')).join('')}|${world ? 'w' : ''}|${open?.key}|${grids.filter(Boolean).length}`;
+    const key = `${box.join(',')}|${t}|${part()}|${asked.map((a, i) => (src.heldGrid(a) ? i : '-')).join('')}|${near}|${world ? 'w' : ''}|${open?.key}|${grids.filter(Boolean).length}`;
     if (picture?.key !== key) {
       // A new box: the wind's waves on lakes and inlets take a moment to work out, and the last picture's stand in until then.
       const hour = `${t}|${part()}`;
@@ -207,10 +214,22 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
   /** No waves for this view. */
   function away() { crests.setVisible(false); here3d = null; close.update(null); drawnAt = performance.now(); }
   let here3d: SeaHere | null = null;
+  crests.setShow(() => (here3d ? 1 - close.share() * close.layer.there : 1) * (calm() ? LOOK_SHOW * Math.min(1, Math.max(0, (map.getZoom() - LOOK_FROM) / LOOK_FADE)) : 1));
   /** The 3D sea and the crests seen from a distance give way to each other as the map comes closer. */
-  function lean() { crests.setShow((here3d ? 1 - close.share() : 1) * (calm() ? LOOK_SHOW : 1)); close.update(active ? here3d : null); }
+  function lean() { close.update(active ? here3d : null); }
+  /** The colours of the water round the middle, for the 3D sea: the host's, or the waves' heights'. */
+  function tintHere(): SeaTint | undefined {
+    if (calm() || !picture) return undefined;
+    const c = map.getCenter(), x = mercX(c.lng), y = mercY(c.lat), half = ((TINT_REACH * metresPerPoint(map.getZoom(), c.lat)) / metresPerUnitAt(c.lat)), data = new Uint8Array(TINTS * TINTS * 4);
+    for (let j = 0; j < TINTS; j++) for (let i = 0; i < TINTS; i++) {
+      const lon = lonOf(x + (((i + 0.5) / TINTS) * 2 - 1) * half), lat = latOf(y + (((j + 0.5) / TINTS) * 2 - 1) * half), s = host ? null : wavesAt(lon, lat), rgb = host ? host.colourAt(lon, lat) : s && waveRgb(s.h);
+      if (rgb) data.set([rgb[0]!, rgb[1]!, rgb[2]!, 255], (j * TINTS + i) * 4);
+    }
+    return { x, y, half, size: TINTS, data };
+  }
   /** The sea at the middle of the map: the pin's own waves when it stands near, else the map's. */
-  function seaHere(): SeaHere | null {
+  function seaHere(): SeaHere | null { const s = seaAt(); return s && { ...s, tint: tintHere() }; }
+  function seaAt(): SeaHere | null {
     const c = map.getCenter(), t = cursor ? stepOf(cursor) : 0, st = waveState(), p = opts.pin(), swell = part() === 'swell';
     const runs = opts.windRuns(...middle(boxOf(flat()))), w = src.windOf(src.heldWind(runs, boxOf(flat()), map.getZoom(), t), c.lng, c.lat) ?? st.winds.get(t), wind = w ? Math.hypot(w.u, w.v) : 0;
     const near = p && Math.hypot(p.lat - c.lat, (p.lon - c.lng) * Math.cos((c.lat * Math.PI) / 180)) * 111.2 < PIN_NEAR_KM ? st.hours.find((h) => h.time === t) : undefined;
@@ -225,10 +244,13 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     }
     return null;
   }
+  /** The lattices of the crests on the map now. */
+  let stood = '';
   /** The crests over the view, on the water as the map has it. */
   function stand() {
-    if (close.share() === 1 && (here3d = seaHere())) { lean(); drawnAt = performance.now(); return; }
+    if (close.share() === 1 && close.layer.there === 1 && (here3d = seaHere())) { lean(); drawnAt = performance.now(); return; }
     const [w, s, e, n] = flat(), raised = !!map.getTerrain();
+    stood = levelsAt(map.getZoom()).join();
     const list = crestsOver([mercX(w), mercY(Math.min(84, n)), mercX(e), mercY(Math.max(-80, s))], map.getZoom(), (x, y) => (isWater(x, y) ? wavesAt(lonOf(x), latOf(y)) : null), isWater);
     crests.set(list, (c) => (raised ? map.queryTerrainElevation([lonOf(c.x), latOf(c.y)]) ?? 0 : 0));
     crests.setVisible(active && list.length > 0);
@@ -301,6 +323,8 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     opts.onData();
     await Promise.all([world, loadLakes(box, t, here)]);
     if (!here()) return;
+    // The country round about, in wider squares: a pinch out finds its waves there.
+    if (!far && !calm()) { const [w, s, e, n] = box, x = e - w, y = n - s; void Promise.all(wanted([w - x, Math.max(-80, s - y), e + x, Math.min(84, n + y)], t).map((a) => src.grid(src.coarse(a)))); }
     // Close in, the wind draws the white caps.
     if (close.share() > 0) { await src.windGrid(opts.windRuns(...middle(box)), box, map.getZoom(), t); if (!here()) return; stand(); }
     document.body.dataset.wavesReady = String(t);
@@ -339,7 +363,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     if (!host || calm()) water.moving(flat(), map.getZoom());
     if (here3d || close.share() > 0) lean();
     // A view that leaves the picture gets the next one in the same frame, or its edges would show no waves for a moment.
-    if (performance.now() - drawnAt > MOVING_MS || leaves(flat())) draw();
+    if (performance.now() - drawnAt > MOVING_MS || leaves(flat()) || ((close.share() < 1 || close.layer.there < 1) && stood !== levelsAt(map.getZoom()).join())) draw();
   });
   map.on('moveend', () => { if (active) { draw(); shapeSoon(); } });
 
