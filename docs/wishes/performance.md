@@ -37,6 +37,7 @@ the old wording moves to "Changed".
 
 19. A temporary button, not in the way, lets a friend make comments on the screen, to report bugs and give feedback. A report holds everything needed to look into it, and goes to a place Claude can read. (Dec 31, 2026)
 20. Reports go straight to a private GitHub repository, with the key in the private link sent to the friend ("Lets do this method"). (Dec 31, 2026)
+21. The map draws at most 60 pictures a second while it is moved, to spare the battery ("Yes, limit it to 60", on a card we offered). (Jan 2, 2027)
 
 ## Changed
 

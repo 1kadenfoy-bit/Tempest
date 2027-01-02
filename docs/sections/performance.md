@@ -229,6 +229,17 @@ the screen; a tap on the picture puts a numbered dot with a comment.
   `back.ts`, `sections.json`); the check keeps `picture.ts`, `watch.ts` and
   `scrub`. Then Kaden deletes the key and the private repository.
 
+## At most 60 pictures a second (Jan 2, 2027)
+
+On a 120 Hz phone the map drew up to 120 pictures a second while it was moved.
+Kaden's third recording (22 minutes, 8% of the battery) had 37,296 pictures,
+92% of them while touching it; the limit would have dropped about a quarter of
+those drawn in the moves it kept. Kaden chose the limit
+(`docs/wishes/performance.md`, rule 21): `app/map/frame-cap.ts` draws every
+second refresh there. Screens of 60 and 90 Hz keep their own rate. So since
+that day a recording from a 120 Hz phone shows 60 at best, not 120. What it
+saves on the phone is not measured.
+
 ## Left alone (Dec 31)
 
 `node tools/perf/rest.mjs` leaves each layer alone in 3D and counts the map's

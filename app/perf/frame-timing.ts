@@ -8,6 +8,7 @@
 // does not report it. It shows here only where the main processor has to wait
 // for the chip (until Dec 11, the glow's copy of each frame; "Frame: glow" now).
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { capFrames } from '../map/frame-cap';
 import { stopwatch } from '../../core/perf/stopwatch';
 
 type Fn = (...args: never[]) => unknown;
@@ -100,5 +101,7 @@ export function timeFrames(map: MapLibreMap): { whole: boolean; drawing: boolean
     if (layer.type === 'custom') wrapCustom(layer.id, layer);
     return add(layer, before);
   }) as unknown as Fn;
+  // Around the timing, so a refresh the limit lets go is not timed as a picture.
+  capFrames(map);
   return { whole, drawing };
 }

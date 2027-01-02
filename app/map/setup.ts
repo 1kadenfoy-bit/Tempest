@@ -5,6 +5,7 @@
 // shared state in app/state.ts.
 import type { LngLatLike, Map as MapLibreMap } from 'maplibre-gl';
 import { S, app, $ } from '../state';
+import { capFrames } from './frame-cap';
 import { crashedAt, noteView } from './last-view';
 import { maplibregl } from './maplibre';
 import { applyMapSettings, mapSettings } from './map-settings';
@@ -69,6 +70,7 @@ export function createMap(): MapLibreMap {
   maxTileCacheZoomLevels: 2,
   dragRotate: false,
 });
+capFrames(map);
 map.touchZoomRotate.disableRotation();
 map.touchPitch.disable();
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
