@@ -154,6 +154,15 @@ describe('what is drawn', () => {
       was = now;
     }
   });
+  it('gives the lines along the waves the highest train’s own wave, at every length drawn', () => {
+    const own = (s: ReturnType<typeof drawnSea>, i: number) => (Math.atan2(s.waves[i * 4]!, -s.waves[i * 4 + 1]!) * 180) / Math.PI;
+    const sea = [{ h: 1, t: 5, from: 200 }, { h: 3, t: 12, from: 270 }];
+    for (const least of [20, 300, 600]) {
+      const s = drawnSea(sea, least), [a, much, b, rest] = s.lead;
+      for (const i of rest ? [a, b] : [a]) { expect(own(s, i)).toBeCloseTo(90); expect((2 * Math.PI) / s.waves[i * 4 + 3]!).toBeCloseTo(12); }
+      expect(Math.hypot(much, rest)).toBeCloseTo(1);
+    }
+  });
   it('lets one lattice of crests give way to the next, and never leaves a zoom without one', () => {
     expect(levelsAt(9.1)).toEqual([9]); expect(levelsAt(9.4)).toEqual([9, 9.5]); expect(levelsAt(9.5)).toEqual([9.5]);
     const sea = { h: 3, t: 10, e: 1, n: 0 }, ids = (z: number) => crestsOver([0.15, 0.34, 0.16, 0.36], z, () => sea).map((c) => c.id), before = new Set(ids(7.45)), after = ids(7.52);

@@ -89,11 +89,12 @@ in vec4 v_bend, v_turn;
 out vec4 outColor;
 uniform vec4 u_w[${PARTS}];
 uniform float u_start[${PARTS}];
-uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough, u_soft, u_glass;
+uniform float u_time, u_larger, u_reach, u_wind, u_stretch, u_show, u_rough, u_soft, u_glass, u_dpr;
 uniform vec3 u_shore_at, u_tint_at, u_flat, u_light, u_eye;
 uniform sampler2D u_tint;
 uniform vec4 u_night;
 uniform vec2 u_bend_of;
+uniform vec4 u_lead;                    // the waves the lines follow: which, and how much of it shows, twice
 uniform vec2 u_way, u_from;             // the way the waves go; the middle from the ground the waves are counted from (m)
 uniform sampler2D u_shore;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -102,6 +103,13 @@ float noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+// Lines along the wave whose turn here is f, w points wide at most: about 5 to 11 points apart, a new one fading in
+// between each two as they draw apart, so that none jumps as the map comes closer.
+float lines(float f, vec2 way, vec2 dx, vec2 dy, float w) {
+  float full = 6.2832 / max(length(vec2(dot(way, dx), dot(way, dy))), 1e-5), fit = max(log2(full / (5.5 * u_dpr)), 0.0), k = floor(fit), gap = full / exp2(k), h = f / 6.2832 * exp2(k) + 0.5;
+  float one = abs(fract(h) - 0.5) * gap, two = abs(fract(h * 2.0 - 0.5) - 0.5) * gap * 0.5;
+  return max(1.0 - smoothstep(w - 0.5, w + 0.5, one), (1.0 - smoothstep(w - 0.5, w + 0.5, two)) * smoothstep(0.3, 1.0, fit - k)) * smoothstep(2.5, 5.0, full / u_dpr);
+}
 void main() {
   vec4 s = texture(u_shore, (v_p - u_shore_at.xy) / u_shore_at.z * 0.5 + 0.5);
   float a = smoothstep(0.4, 0.6, s.r) * v_fade * u_show;
@@ -109,8 +117,9 @@ void main() {
   vec4 tint = texture(u_tint, (v_p - u_tint_at.xy) / u_tint_at.z * 0.5 + 0.5);
   vec3 u_colour = u_flat * (1.0 - tint.a) + tint.rgb;
   float shore = clamp((s.b - 0.5) * 2.0, 0.0, 1.0), edge = clamp((s.g - 0.5) * 2.0, 0.0, 1.0), lift = mix(0.12, 1.0, smoothstep(0.0, 0.5, shore));
-  float px = max(length(dFdx(v_p)), length(dFdy(v_p))), z = 0.0, sum = 0.0;
-  vec2 g = vec2(0.0);
+  vec2 dx = dFdx(v_p), dy = dFdy(v_p);
+  float px = max(length(dx), length(dy)), f0 = 0.0, f1 = 0.0, z = 0.0, sum = 0.0;
+  vec2 g = vec2(0.0), way0 = vec2(0.0), way1 = vec2(0.0);
   for (int i = 0; i < ${PARTS}; i++) {
     vec4 w = u_w[i];
     bool one = float(i) < u_bend_of.x;
@@ -121,51 +130,48 @@ void main() {
     g -= way * min(1.0, 1.5 * turns / max(length(way), 1e-6)) * high * u_larger * sin(f) * ok;
     z += high * cos(f) * ok;
     sum += w.z * w.z;
+    if (float(i) == u_lead.x) { f0 = f; way0 = way; }
+    if (float(i) == u_lead.z) { f1 = f; way1 = way; }
   }
-  // Chop too small to lift the sheet only breaks up the light.
   vec2 side = vec2(-u_way.y, u_way.x), on = vec2(dot(v_p + u_from, u_way), dot(v_p + u_from, side)) / u_stretch;
-  float chop = 0.02 + 0.04 * u_rough + 0.16 * u_wind;
-  for (int i = 0; i < 4; i++) {
-    float L = 22.0 / pow(2.1, float(i)), ok = 1.0 - smoothstep(0.1, 0.34, px / u_stretch / L);
-    if (ok <= 0.0) break;
-    vec2 y = mat2(0.96, 0.28, -0.28, 0.96) * (on * vec2(1.0, 0.45) - vec2(u_time * (1.5 + 0.1 * L), 0.0)) / L * 2.0 + float(i) * 17.3;
-    float n0 = noise(y);
-    g += (u_way * (noise(y + vec2(0.35, 0.0)) - n0) + side * 0.5 * (noise(y + vec2(0.0, 0.35)) - n0)) / 0.35 * chop * ok;
-  }
+  float rms = sqrt(sum * 0.5) + 1e-4, up = clamp(0.5 + 0.5 * z / (1.75 * rms), 0.0, 1.0), left = smoothstep(0.1, 0.6, u_bend_of.x > 7.5 ? v_bend.z : max(v_bend.z, v_bend.w));
   g *= lift;
-  vec3 n = normalize(vec3(-g, 1.0)), e = normalize(u_eye - v_at);
-  float up = clamp(0.5 + 0.5 * z / (1.75 * sqrt(sum * 0.5) + 1e-4), 0.0, 1.0), face = dot(g, -u_way);
-  // The water: dark in the troughs, the layer's own colour on the slopes, light showing through the thin tops.
-  vec3 c = mix(u_colour * mix(vec3(0.8, 0.86, 0.92), vec3(0.34, 0.36, 0.46), u_rough), u_colour, smoothstep(0.05, 0.8, up));
-  float lit = dot(n, u_light), glance = pow(1.0 - max(dot(n, e), 0.0), 4.0);
-  // Flat water has the layer's own colour whatever the sun's height, so it matches the map's and the card's.
-  c *= clamp(1.0 + 0.95 * (lit - u_light.z), 0.25, 1.5);
-  c += mix(u_colour, vec3(0.75, 0.95, 1.0), 0.45) * 0.42 * u_rough * smoothstep(0.62, 1.0, up) * clamp(0.35 + face * 3.0, 0.0, 1.0);
-  c = mix(c, mix(u_colour, vec3(0.84, 0.91, 0.98), 0.7), clamp(glance, 0.0, 1.0) * 0.5 * max(0.0, n.z));
-  c += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, normalize(u_light + e)), 0.0), 220.0) * 0.7 * (1.0 - u_night.a);
+  float lit = dot(normalize(vec3(-g, 1.0)), u_light);
+  // The water: a little deeper in the troughs, and the layer's own colour elsewhere.
+  vec3 c = u_colour * mix(vec3(0.84, 0.88, 0.93), vec3(1.13, 1.12, 1.07), mix(0.6, up, u_rough)) * clamp(1.0 + 0.45 * (lit - u_light.z), 0.82, 1.18);
   // On another layer's colours the light stays gentle, so that they can still be read.
   c = mix(c, u_colour, u_soft);
-  // White caps where the wind breaks the crests, their foam trailing down the back; surf where the bottom does.
+  // In the troughs, fine lines along the waves, as on an engraved sea chart: they bend with the waves round the shore.
+  float low = 1.0 - smoothstep(0.25, 0.72, up), w = 1.15 * low * u_dpr * mix(0.6, 1.0, u_rough);
+  float ink = max(lines(f0, way0, dx, dy, w) * u_lead.y, lines(f1, way1, dx, dy, w) * u_lead.w) * smoothstep(0.0, 0.25, low);
+  c = mix(c, u_colour * vec3(0.30, 0.34, 0.48), ink * mix(0.35, 0.66, low) * mix(0.3, 1.0, left) * (1.0 - 0.5 * u_soft));
+  // On the crests, most on the side towards the sun, sparkles that come and go: two sizes of squares, one spark in each, the finer giving way to the wider.
+  float spark = 0.0, fit = log2(px * 2.3 * u_dpr), k = floor(fit);
+  for (int j = 0; j < 2; j++) {
+    float cell = exp2(k + float(j) + 1.0);
+    vec2 m = (v_p + u_from) / cell, id = floor(m), e = (fract(m) - 0.25 - 0.5 * vec2(hash(id + 3.1), hash(id + 7.7))) * cell / px;
+    float seed = hash(id + 11.3), glow = pow(0.5 + 0.5 * sin(u_time * (1.6 + 2.0 * seed) + seed * 40.0), 3.0), r = 1.35 * u_dpr * mix(0.5, 1.0, glow);
+    float here = smoothstep(0.5, 1.0, up * 0.75 + clamp(0.5 - dot(g, u_light.xy) * 2.5, 0.0, 1.0) * 0.45) * step(0.2, seed);
+    spark = max(spark, (1.0 - smoothstep(r - 0.7, r + 0.5, length(e))) * glow * here * (j == 0 ? 1.0 - fit + k : fit - k));
+  }
+  // White caps where the wind breaks the crests; along the shore as much white as the waves are high.
   vec2 q = on - vec2(u_time * 1.2, 0.0);
-  float broad = noise(q * vec2(0.012, 0.007) + 7.0), grain = noise(q * vec2(0.10, 0.05)) * 0.5 + noise(q * vec2(0.32, 0.2)) * 0.3 + noise(q * 0.9) * 0.2;
-  float want = u_wind * smoothstep(0.42, 0.78, broad), top = smoothstep(0.74, 0.96, up);
-  float caps = smoothstep(0.62 - 0.22 * want, 0.74 - 0.2 * want, grain * top + 0.12 * top) * want, trail = smoothstep(0.63, 0.78, grain) * smoothstep(0.35, 0.8, up) * want * 0.35;
-  float left = smoothstep(0.1, 0.6, u_bend_of.x > 7.5 ? v_bend.z : max(v_bend.z, v_bend.w));
-  float surf = left * (1.0 - smoothstep(0.3, 0.9, shore)) * smoothstep(0.6, 0.78, up * 0.72 + grain * 0.4), wash = mix(0.35, 1.0, left) * (1.0 - smoothstep(0.02, 0.45, edge)) * smoothstep(0.32, 0.6, grain + 0.2 * up);
-  float foam = clamp(max(caps, trail) + surf * 0.95 + wash * 0.85, 0.0, 1.0) * (1.0 - smoothstep(4.0, 20.0, px / u_stretch) * 0.5);
-  vec3 white = vec3(0.94, 0.97, 1.0) * clamp(0.55 + 0.5 * lit, 0.5, 1.0);
+  float grain = noise(q * vec2(0.10, 0.05)) * 0.5 + noise(q * vec2(0.32, 0.2)) * 0.3 + mix(0.5, noise(q * 0.9), 1.0 - smoothstep(0.3, 1.0, px / u_stretch)) * 0.2;
+  float caps = smoothstep(0.75, 1.0, up + 0.5 * (grain - 0.5)) * u_wind * 0.6, wash = (1.0 - smoothstep(0.02, 0.45, edge)) * mix(0.2, 0.8, smoothstep(0.25, 1.2, rms * 2.83)) * smoothstep(0.34, 0.62, grain + 0.2 * up) * left;
+  float foam = max(max(caps, wash), min(1.0, spark * 1.6) * mix(0.5, 1.0, u_rough) * (1.0 - u_night.a));
+  vec3 white = vec3(0.95, 0.98, 1.0) * clamp(0.72 + 0.35 * lit, 0.6, 1.0);
   if (u_glass > 0.5) {
     // Only the light and shade of the waves, over whatever colours the water has there already.
     const vec3 EYE = vec3(0.299, 0.587, 0.114);
     float flat_ = dot(u_colour, EYE), here = dot(c, EYE), dim = 1.0 - 0.75 * u_night.a;
-    float shade = clamp(1.0 - here / flat_, 0.0, 0.6), light = clamp((here - flat_) / (1.0 - flat_), 0.0, 0.8) * dim, spray = foam * 0.8 * dim;
-    vec4 glass = vec4(vec3(0.02, 0.07, 0.15) * shade, shade) + vec4(vec3(0.9, 0.96, 1.0) * light, light);
+    float shade = clamp((1.0 - here / flat_) * 0.8, 0.0, 0.5), light = clamp((here - flat_) / (1.0 - flat_), 0.0, 0.8) * dim, spray = foam * 0.75 * dim;
+    vec4 glass = vec4(vec3(0.02, 0.10, 0.22) * shade, shade) + vec4(vec3(0.9, 0.96, 1.0) * light, light);
     outColor = mix(glass, vec4(white, 1.0), spray) * a;
     return;
   }
   c = mix(c, white, foam);
   // Far off it goes into the haze, and at night into the dark.
-  c = mix(c, vec3(0.8, 0.87, 0.93), smoothstep(0.35, 1.0, length(v_p) / u_reach) * 0.35);
+  c = mix(c, vec3(0.8, 0.87, 0.93), smoothstep(0.35, 1.0, length(v_p) / u_reach) * 0.22);
   c = mix(c, u_night.rgb, u_night.a);
   outColor = vec4(clamp(c, 0.0, 1.0) * a, a);
 }`;
@@ -200,7 +206,10 @@ export function eyeOf(m: ArrayLike<number>): [number, number, number] {
   return [0, 1, 2].map((c) => det(r.map((x) => x.slice(0, 3).map((v, j) => (j === c ? x[3]! : v)))) / all) as [number, number, number];
 }
 
-const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_soft', 'u_glass', 'u_flat', 'u_tint', 'u_tint_at', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
+/** The sheet stands this much lower than the waves worked out: their shape shows by its lines and sparkles more than by light and shade. */
+const LOWER = 0.6;
+
+const UNIFORMS = ['u_matrix', 'u_w', 'u_start', 'u_time', 'u_larger', 'u_reach', 'u_shore_at', 'u_shore', 'u_wind', 'u_stretch', 'u_show', 'u_rough', 'u_soft', 'u_glass', 'u_dpr', 'u_lead', 'u_flat', 'u_tint', 'u_tint_at', 'u_light', 'u_eye', 'u_night', 'u_way', 'u_from', 'u_bend', 'u_bend_of'];
 
 export class SeaLayer implements CustomLayerInterface {
   readonly id = 'wave-sea';
@@ -340,7 +349,9 @@ export class SeaLayer implements CustomLayerInterface {
     for (let i = 0; i < PARTS; i++) phase[i]! -= sea.waves[i * 4 + 3]! * passed;
     g.uniform1fv(l.u_start!, Float32Array.from(phase));
     g.uniform1f(l.u_time!, seconds % 3600);
-    g.uniform1f(l.u_larger!, sea.larger);
+    g.uniform1f(l.u_larger!, sea.larger * LOWER);
+    g.uniform1f(l.u_dpr!, map.getPixelRatio());
+    g.uniform4f(l.u_lead!, ...sea.lead);
     g.uniform1f(l.u_stretch!, sea.stretch);
     g.uniform1f(l.u_reach!, reach);
     g.uniform3f(l.u_shore_at!, (shore.x - x) / metre, (shore.y - y) / metre, shore.half / metre);

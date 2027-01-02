@@ -31,6 +31,8 @@ export interface DrawnSea {
   stretch: number; larger: number;
   /** How many of them belong to the highest train; the rest to the second. */
   first: number;
+  /** The highest train's own wave at the lengths drawn now: which of `waves` it is and how much of it shows, twice. Lines drawn along the waves follow it. */
+  lead: readonly [number, number, number, number];
   /** How rough it looks: near 0 a calm lake, 1 from waves of about half a metre. */
   rough: number;
 }
@@ -47,21 +49,23 @@ export function drawnSea(trains: readonly DrawnTrain[], least: number): DrawnSea
   const waves = new Float32Array(PARTS * 4), starts = new Float32Array(PARTS), ids = new Int32Array(PARTS);
   for (let i = 0; i < PARTS; i++) waves[i * 4] = 1e-3;
   const tr = trains.filter((q) => q.h > 0 && q.t > 0).sort((a, b) => b.h - a.h).slice(0, 2);
-  if (!tr.length) return { waves, starts, ids, stretch: 1, larger: LARGER, first: PARTS, rough: 0 };
+  if (!tr.length) return { waves, starts, ids, stretch: 1, larger: LARGER, first: PARTS, lead: [0, 0, 0, 0], rough: 0 };
   const height = Math.hypot(...tr.map((q) => q.h)), long = wavelength(tr[0]!.t), stretch = Math.min(MOST_STRETCH, Math.max(1, least / long));
   const rough = Math.min(1, height / ROUGH) ** 0.7, larger = Math.min(LARGER * stretch, (STEEPEST * rough * long * stretch) / height), each = PARTS / tr.length;
   const step = Math.floor(Math.log2(stretch)), on = (Math.log2(stretch) - step) * (Math.PI / 2), lengths = on > 0 ? [[step, Math.cos(on)], [step + 1, Math.sin(on)]] as const : [[step, 1]] as const;
+  // Long waves keep closer to their way than short ones, whose crests are short too.
   tr.forEach((q, j) => {
+    const spread = q.t > 8 ? 0.45 : 0.8;
     const kinds = Math.floor(each / lengths.length), share = Array.from({ length: kinds }, (_, i) => SHARE[i % 7]! * (i > 6 ? 0.55 : 1)), sum = Math.hypot(...share);
     lengths.forEach(([octave, there], m) => { for (let i = 0; i < kinds; i++) {
-      const o = j * each + m * kinds + i, period = q.t * LONG[i % 7]! * (i > 6 ? 0.62 : 1), way = ((q.from + 180 + SPREAD[i % 7]! * (i > 6 ? -1.3 : 1)) * Math.PI) / 180;
+      const o = j * each + m * kinds + i, period = q.t * LONG[i % 7]! * (i > 6 ? 0.62 : 1), way = ((q.from + 180 + spread * SPREAD[i % 7]! * (i > 6 ? -1.3 : 1)) * Math.PI) / 180;
       const pace = (2 * Math.PI) / period, k = (pace * pace) / G / 2 ** octave;
       waves.set([Math.sin(way) * k, -Math.cos(way) * k, ((q.h / 4) * Math.SQRT2 * share[i]! * there) / sum, pace], o * 4);
       ids[o] = 1 + i + 16 * (octave + 16 * j);
       starts[o] = (ids[o]! * 2.39996 * 7) % (2 * Math.PI);
     } });
   });
-  return { waves, starts, ids, stretch, larger, first: each, rough };
+  return { waves, starts, ids, stretch, larger, first: each, lead: [0, lengths[0]![1], lengths.length > 1 ? Math.floor(each / 2) : 0, lengths[1]?.[1] ?? 0], rough };
 }
 
 /** `data` blurred by about `radius` squares: three passes of a running mean each way. */
