@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setTimeZone, timeZone } from '../../core/units/format';
 import type { PointSeries } from '../../core/vocabulary';
-import { DAYS, dayOf, daysCard, daysFrom, mainFall, skyForm, weatherTiles, type DaysInput, type Falls } from './days';
+import { DAYS, dayOf, daysCard, daysFrom, mainFall, skyAtStep, skyForm, weatherTiles, type DaysInput, type Falls } from './days';
 
 let was = '';
 beforeAll(() => { was = timeZone(); setTimeZone('Etc/GMT+8'); });
@@ -89,6 +89,12 @@ describe('the strip of days', () => {
     expect(days[1]).toMatchObject({ fall: null, dry: '0' });
     expect(days[3]).toMatchObject({ hi: '–', lo: '', sky: null, fall: null, dry: '' });
   });
+  it('says where the forecast ends within a day, and never calls the rest of it dry', () => {
+    const x = input(), short = { ...x, cursor: new Date(MIDNIGHT.getTime() + 30 * H), series: { times: x.series.times.slice(0, 34), values: { precipitation: [] } } as unknown as PointSeries };
+    expect(daysCard(short).days.slice(0, 3).map((d) => d.until)).toEqual(['', 'to 10 AM', '']);
+    expect(daysCard(short).days[1]!.sky).toBeNull();
+    expect(weatherTiles(short).find((t) => t.title === 'Rain and snow')).toMatchObject({ value: '0', note: 'Dry to 10 AM' });
+  });
   it('draws nothing falling that fell before now', () => {
     // Snow until 2 PM, none after.
     const falls = (from: Date): Falls => { const wet = from < new Date('2026-12-10T22:00:00Z'); return { rainMm: 0, snowCm: wet ? 2 : 0, snowMm: wet ? 2 : 0, mixedMm: 0 }; };
@@ -97,6 +103,15 @@ describe('the strip of days', () => {
   it('has the day of the time looked at chosen', () => {
     expect(daysCard(input({ cursor: new Date('2026-12-11T20:00:00Z') })).days.map((d) => d.current).indexOf(true)).toBe(1);
   });
+});
+
+it('does not call the sky clear for a pin above the air it reads', () => {
+  // Mt Rainier's top said "0 %, You are clear" inside a 5 km thick cloud (Jan 1, 2027).
+  const levels = [1000, 850, 700, 600], heights = [100, 1450, 3000, 4200];
+  const values = Object.fromEntries(levels.flatMap((l, k) => [[`temperature_${l}hPa`, [-k * 5]], [`geopotential_height_${l}hPa`, [heights[k]!]], [`relative_humidity_${l}hPa`, [30]]]));
+  const s = { times: [MIDNIGHT], values } as unknown as PointSeries;
+  expect(skyAtStep(s, 0, 2000, 900)).toMatchObject({ cover: 0, inside: false });
+  expect(skyAtStep(s, 0, 4332, 900)).toBeNull();
 });
 
 describe('the tiles', () => {

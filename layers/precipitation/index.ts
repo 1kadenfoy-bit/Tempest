@@ -11,6 +11,7 @@ import { formatElevation } from '../../core/units/format';
 import { precipDetails, precipFooter, precipInView, settings, settingsNote } from './details';
 import type { Bars, ColourScale, Fact, Hero, LayerSlots, PinData } from '../contract';
 import { timeBins } from '../../core/time/bins';
+import { hoursKnown, hoursOfStep } from '../../core/time/window';
 import { observedAt, withObserved, type Observed } from './observed';
 import { precipColour, precipGradient, precipRamp, PRECIP_TYPES } from '../../core/precip/colours';
 import { fallAt, stepsAround, type RouteInUse } from '../../core/routes/weather';
@@ -63,8 +64,7 @@ export function readoutValue(s: PointSeries | null, i: number, ground = 0, ratio
   const { p } = series(s);
   const mm = p[i];
   if (mm === undefined || Number.isNaN(mm)) return '–';
-  if (mm < PRECIP_CUTOFF) return 'Dry';
-  return rateTag(mm / s.stepHours, pinShare(s, i, ground), ratioFor(ratio, s, i, ground) ?? PLAIN_RATIO).text;
+  return rateTag(mm / hoursOfStep(s, i), pinShare(s, i, ground), ratioFor(ratio, s, i, ground) ?? PLAIN_RATIO).text;
 }
 
 /** What falls at the pin between two times, by the layer's own rules: what was observed where it covers the hours, then the forecast. */
@@ -108,8 +108,6 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   const { p } = series(s);
   const span = end.getTime() - start.getTime();
   const x = (t: number) => ((t - start.getTime()) / span) * w;
-  const barW = (s.stepHours * 3_600_000 / span) * w;
-  const gap = barW > 4 ? 1 : 0;
   const top = 4;
   // Observed totals: grey bars at their hourly rate, in place of the model's bars.
   const ink3 = getComputedStyle(ctx.canvas).getPropertyValue('--ink-3').trim();
@@ -126,11 +124,11 @@ export function drawChart(ctx: CanvasRenderingContext2D, w: number, h: number, s
   s.times.forEach((time, i) => {
     const mm = p[i];
     const right = x(time.getTime());
-    const left = right - barW;
+    const hours = hoursOfStep(s, i), barW = (hours * 3_600_000 / span) * w, left = right - barW, gap = barW > 4 ? 1 : 0;
     if (right < 0 || left > w) return;
     if (observedAt(time, observed)) return;
-    if (mm === undefined || !(mm >= PRECIP_CUTOFF)) return;
-    const rate = mm / s.stepHours;
+    if (mm === undefined || !(mm / hours >= PRECIP_CUTOFF)) return;
+    const rate = mm / hours;
     const bh = Math.max(2, Math.min(1, rate / 6) * (h - top));
     const kind: PrecipType = typeFromShare(pinShare(s, i, ground));
     const [r, g, b] = rampColor(precipRamp(kind), Math.max(rate, 0.5));
@@ -163,7 +161,7 @@ export function bars(pin: PinData, start: Date, end: Date, binHours: number, rat
   if (!bins.length) return null;
   return {
     bins, min: 0, max: Math.max(binHours, ...bins.map((b) => b.hi).filter(Number.isFinite)) * 1.05,
-    caption: `Each bar: what falls in ${formatSpan(binHours)} · snow cm, rain mm · colour = type`,
+    caption: `Each bar: what falls in ${formatSpan(binHours)} · snow ${unitLabel('snow')}, rain ${unitLabel('rain')} · colour = type`,
   };
 }
 
@@ -177,8 +175,10 @@ export function facts(pin: PinData, i: number, ratio: SnowRatio = DEFAULT_RATIO)
   const t = precipTotals(s.times, p, w, t0, new Date(t0.getTime() + 24 * 3_600_000), (k) => ratioFor(ratio, s, k, ground) ?? PLAIN_RATIO, (k) => pinShare(s, k, ground));
   const parts = [t.snowCm >= 0.5 ? formatCm(t.snowCm) : '', t.rainMm >= PRECIP_CUTOFF ? formatMm(t.rainMm) : ''].filter(Boolean);
   const sl = pin.series ? snowLines(pin.series)[i] : null;
+  const reach = hoursKnown(s.times, (k) => Number.isFinite(p[k]), t0.getTime());
   return [
-    { label: 'Next 24 h', value: parts.length ? parts.join(' · ') : 'Dry' },
+    // Where the forecast ends sooner, the hours it has: never "Dry" for hours nobody forecast.
+    { label: `Next ${reach || 24} h`, value: parts.length ? parts.join(' · ') : reach ? 'Dry' : '–' },
     { label: 'Snow line', value: sl !== undefined && sl !== null && Number.isFinite(sl) ? formatElevation(Math.max(0, Math.round(sl / 50) * 50)) : '–' },
   ];
 }
@@ -188,8 +188,8 @@ export function hero(pin: PinData, i: number, ratio: SnowRatio = DEFAULT_RATIO):
   const s = pin.series;
   const mm = s?.values.precipitation?.[i];
   if (!s || mm === undefined || !Number.isFinite(mm)) return null;
-  const rate = mm / s.stepHours;
-  if (mm < PRECIP_CUTOFF) return { value: '0', unit: unitLabel('rate'), chip: { text: 'Dry', color: 'var(--ink-2)' } };
+  const rate = mm / hoursOfStep(s, i);
+  if (rate < PRECIP_CUTOFF) return { value: '0', unit: unitLabel('rate'), chip: { text: 'Dry', color: 'var(--ink-2)' } };
   const ground = Math.max(0, pin.elevation ?? 0);
   const kind = typeFromShare(pinShare(s, i, ground));
   const name = kind[0]!.toUpperCase() + kind.slice(1);
@@ -256,7 +256,7 @@ function along(pin: PinData, route: RouteInUse): AlongChart | null {
   return {
     value: top <= 0 ? formatMm(0) : snowFrom !== null ? `snow above ${formatElevation(Math.round(snowFrom / 50) * 50)}` : 'rain',
     bars,
-    caption: 'What falls in the 3 h around you · snow cm, rain mm',
+    caption: `What falls in the 3 h around you · snow ${unitLabel('snow')}, rain ${unitLabel('rain')}`,
   };
 }
 
@@ -282,7 +282,7 @@ export const precipitation: LayerSlots = {
     return {
       value: readoutValue(s, i, ground, chosenRatio(set)),
       extra: sl !== undefined && sl !== null ? `snow line ${formatElevation(Math.round(sl / 10) * 10)}` : undefined,
-      color: s && mm !== undefined && Number.isFinite(mm) ? rateTag(mm / s.stepHours, pinShare(s, i, ground), PLAIN_RATIO).color : undefined,
+      color: s && mm !== undefined && Number.isFinite(mm) ? rateTag(mm / hoursOfStep(s, i), pinShare(s, i, ground), PLAIN_RATIO).color : undefined,
     };
   },
   // The second number is the snow part, in the same mm/h of water.

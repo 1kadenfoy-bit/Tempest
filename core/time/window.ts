@@ -38,7 +38,32 @@ export function dayStart(t: Date, timeZone: string = placeZone()): Date {
   const parts = dtf('en-CA', timeZone, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t);
   const get = (k: string) => Number(parts.find((p) => p.type === k)?.value);
   const sinceMidnight = (get('hour') * 60 + get('minute')) * 60_000 + t.getUTCSeconds() * 1000 + t.getUTCMilliseconds();
-  return new Date(t.getTime() - sinceMidnight);
+  const start = new Date(t.getTime() - sinceMidnight);
+  // The clocks may have changed since midnight: the hour this lands on says by how much.
+  const hour = Number(dtf('en-CA', timeZone, { hour: '2-digit', hourCycle: 'h23' }).formatToParts(start).find((p) => p.type === 'hour')?.value);
+  return hour === 0 ? start : new Date(start.getTime() + (hour > 12 ? 24 - hour : -hour) * H);
+}
+
+/** Longest step a forecast has (h): a longer way between two times is a stretch that is missing. */
+const LONGEST_STEP = 6;
+
+/** The hours a series' step lasts: the gap before it, as a series can go from hourly to 3-hourly steps, and an amount is for its whole step. */
+export function hoursOfStep(s: { times: readonly Date[]; stepHours: number }, i: number): number {
+  const gap = i > 0 && i < s.times.length ? (s.times[i]!.getTime() - s.times[i - 1]!.getTime()) / H : NaN;
+  return gap > 0 && gap <= LONGEST_STEP ? gap : s.stepHours;
+}
+
+/** Hours after `t0` (ms) a forecast goes on without a gap, at most `most`: totals and highs say how far they reach. */
+export function hoursKnown(times: readonly Date[], known: (i: number) => boolean, t0: number, most = 24): number {
+  let last = t0;
+  for (let i = 0; i < times.length; i++) {
+    const t = times[i]!.getTime();
+    if (t <= t0) continue;
+    if (!known(i) || t - last > LONGEST_STEP * H) break;
+    last = t;
+    if (t >= t0 + most * H) return most;
+  }
+  return Math.min(most, Math.floor((last - t0) / H));
 }
 
 /**

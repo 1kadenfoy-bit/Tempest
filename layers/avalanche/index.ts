@@ -4,7 +4,7 @@
 // issuer's: nothing here re-scores, recolours or summarises them. There is no
 // v8 design for this layer; it is built from the template's existing parts.
 import {
-  BANDS, DANGER_COLOURS, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, warnedAt, plainName, ratingLabel, shownAt, titleParts,
+  BANDS, DANGER_COLOURS, archivedAt, bandName, LEVELS, avalancheData, inkOn, avalancheFailed, avalancheOutside, avalanchePin, bulletinAt, dayAt, historyAt, localDate, warnedAt, plainName, ratingLabel, shownAt, titleParts,
   type Band, type BandChoice, type Bulletin, type BulletinDay, type DangerValue, type Rating,
 } from '../../core/avalanche/danger';
 import { bandAtHeight, bandHeightsFor, bandHeightsSource } from '../../core/avalanche/slopes';
@@ -90,6 +90,16 @@ const pastHere = (b: Bulletin): BulletinDay[] => {
   return p ? historyAt(p.lon, p.lat, b) : [];
 };
 
+/**
+ * The bulletin a day's ratings come from: a past day's is the one issued for
+ * it, not the newest (in the evening today's ratings are yesterday's bulletin,
+ * the newest one starts tomorrow).
+ */
+function issuedFor(b: Bulletin, t: Date): Bulletin {
+  const p = avalanchePin(), d = dayAt(b, t, pastHere(b));
+  return (p && d.kind === 'day' && d.index < 0 && archivedAt(p.lon, p.lat, d.day.date)) || b;
+}
+
 /** The readout at the pin: the region's rating for the cursor's day, with the band it comes from. */
 export function readout(t: Date | null, s: Record<string, string | boolean>): Readout {
   const data = avalancheData();
@@ -169,7 +179,7 @@ export function summary(cursor: Date, s: Record<string, string | boolean>): Wind
   const shown = shownAt(b, cursor, bandChoice(s), pastHere(b));
   return {
     kind: 'whole',
-    lines: [shown ? ratingLabel(shown.rating) : 'No forecast for this day', `Issued ${formatDateTime(b.issued, b.timeZone)}`],
+    lines: [shown ? ratingLabel(shown.rating) : 'No forecast for this day', `Issued ${formatDateTime(issuedFor(b, cursor).issued, b.timeZone)}`],
     label: b.owner,
   };
 }
@@ -248,7 +258,7 @@ export function facts(pin: PinData): Fact[] {
   const band = pinBand(pin);
   return [
     { label: 'Your band', value: band ? bandName(b, band) : '–' },
-    { label: 'Problems', value: b.problems.length ? b.problems.map((x) => x.name).join(', ') : 'None listed' },
+    { label: 'Problems', value: b.problems.length ? b.problems.map((x) => x.name).join(', ') : b.detailed === false ? (at(currentCursor())?.date ? 'In the full bulletin' : '…') : 'None listed' },
   ];
 }
 
@@ -259,7 +269,8 @@ export function peek(ctx: DetailContext): Card | null {
   const d = dayAt(b, ctx.cursor, pastHere(b));
   const table = dangerTable(b, d.kind === 'day' ? d.day.date : null);
   if (!table || table.kind !== 'danger-table') return null;
-  return { ...table, title: '', meta: undefined, hint: pastHere(b).length ? 'tap a day for its bulletin' : undefined, note: `${b.owner} · issued ${formatDateTime(b.issued, b.timeZone)} · valid to ${formatDateTime(b.validUntil, b.timeZone)}` };
+  const from = issuedFor(b, ctx.cursor);
+  return { ...table, title: '', meta: undefined, hint: pastHere(b).length ? 'tap a day for its bulletin' : undefined, note: `${from.owner} · issued ${formatDateTime(from.issued, from.timeZone)} · valid to ${formatDateTime(from.validUntil, from.timeZone)}` };
 }
 
 /**

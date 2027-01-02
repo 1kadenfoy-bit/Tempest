@@ -13,6 +13,7 @@ import { groundText } from '../../core/routes/ground';
 import { grades, PACE_LABEL, POINT_KINDS, POINT_LABEL, type Pace } from '../../core/routes/route';
 import { degreesOf, sampleAt, weatherThere, type AtPoint } from '../../core/routes/day';
 import { FLAGS, notesOf } from '../../core/routes/hike-files';
+import { hoursOfStep } from '../../core/time/window';
 import type { LightAlong } from '../../core/routes/light';
 import { fallAt, stepAt } from '../../core/routes/weather';
 import { MAX_NAME, MAX_NOTE } from '../../core/routes/saved';
@@ -91,12 +92,12 @@ function cellsFor(v: TripView, look: DayLook, i: number, t: Date, at: AtPoint | 
   }
   if (!at) return [slope];
   const s = v.weather!.series, k = stepAt(s, new Date(v.start.getTime() + v.route.hours[i]! * HOUR)), f = fallAt(s, k, v.route.samples[i]!.e);
-  const falling = Number.isFinite(f.mm) && f.mm / Math.max(1, s.stepHours) >= 0.1;
+  const falling = Number.isFinite(f.mm) && f.mm / hoursOfStep(s, k) >= 0.1;
   const out = [
     cell('Feels like', formatDegrees(at.feels, false), '', tempColour(at.feels)),
     cell(`Wind, ${compass(at.dir)}`, formatSpeed(at.wind, false), unitLabel('speed'), windColour(at.wind)),
   ];
-  if (look === 'precipitation') out.push(falling ? cell(f.share > 0.5 ? 'Snowing' : 'Raining', f.share > 0.5 ? formatCm(f.snowCm) : formatMm(f.rainMm), '', precipColour(f.type, f.mm / Math.max(1, s.stepHours))) : cell('Rain', formatMm(0), '', null));
+  if (look === 'precipitation') out.push(falling ? cell(f.share > 0.5 ? 'Snowing' : 'Raining', f.share > 0.5 ? formatCm(f.snowCm) : formatMm(f.rainMm), '', precipColour(f.type, f.mm / hoursOfStep(s, k))) : cell('Rain', formatMm(0), '', null));
   else if (at.inCloud !== null) out.push(at.inCloud ? cell('Cloud', 'In it', '', cloudColour(true)) : cell('Cloud base', at.cloudBase === null ? 'None' : formatElevationNumber(at.cloudBase), at.cloudBase === null ? '' : unitLabel('elevation'), cloudColour(false)));
   out.push(slope);
   return out;

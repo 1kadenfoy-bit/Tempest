@@ -477,6 +477,8 @@ export type Card =
         hi: string; lo: string;
         /** What falls that day, on its colour; null for nothing, when `dry` stands there. */
         fall: { text: string; color: string } | null; dry: string;
+        /** Where the forecast ends within the day, the hour it ends ("to 10 AM"), in place of the picture: the numbers are for those hours alone. */
+        until: string;
       }[];
     }
   | {

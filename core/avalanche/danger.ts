@@ -418,11 +418,14 @@ export function setAt(t: Date | null | undefined, d: AvalancheData | null = held
  */
 export function historyAt(lon: number, lat: number, current: Bulletin, d: AvalancheData | null = held, keep = 3): BulletinDay[] {
   if (!d?.archive?.size) return [];
-  const archived = [...d.archive].map(([date, set]) => {
-    const region = regionAt(set.regions, lon, lat);
-    return { date, bulletin: region ? set.bulletins.get(region.id) : undefined };
-  });
+  const archived = [...d.archive.keys()].map((date) => ({ date, bulletin: archivedAt(lon, lat, date, d) }));
   return pastDays(current, archived, keep);
+}
+
+/** The archived bulletin that held for a point on a calendar date ("2026-12-16"), from the forecast area that held the point that day. */
+export function archivedAt(lon: number, lat: number, date: string, d: AvalancheData | null = held): Bulletin | null {
+  const set = d?.archive?.get(date), region = set && regionAt(set.regions, lon, lat);
+  return (region && set.bulletins.get(region.id)) ?? null;
 }
 
 /**

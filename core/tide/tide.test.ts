@@ -23,6 +23,11 @@ describe('tide stations', () => {
     expect(() => readStations(new ArrayBuffer(4))).toThrow();
     expect(() => readStations(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength - 10))).toThrow('cut short');
   });
+  it('has none on the Great Lakes, whose gauges show no tide, and keeps the St. Lawrence below Montréal', () => {
+    // Toronto said "High 12:40 AM, 0.4 m" (Jan 1, 2027).
+    expect(nearestStation(all, 43.64, -79.38)!.km).toBeGreaterThan(300);
+    expect(nearestStation(all, 46.81, -71.2)!.km).toBeLessThan(20);
+  });
   it('finds stations across the 180° line', () => {
     const near = nearestStation(all, -16.8, 179.99)!;
     expect(near.km).toBeLessThan(400);

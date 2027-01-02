@@ -14,7 +14,7 @@ import { temperature } from '../../layers/temperature';
 import { avalanche } from '../../layers/avalanche';
 import { airQuality } from '../../layers/air-quality';
 import { sun } from '../../layers/sun';
-import { loadObserved, modelSeries, pinGroundNow, pinTimelineNow, stitch, STOPPED_STATUS, busyWords } from '../data/forecast';
+import { cameWhole, loadObserved, modelSeries, pinGroundNow, pinTimelineNow, stitch, STOPPED_STATUS, busyWords } from '../data/forecast';
 import { retryDelay } from '../../core/time/retry';
 import { needsSeries, unionNeeds } from './choice';
 import { groundNear } from '../map/elevation';
@@ -105,7 +105,7 @@ export async function loadSummarySeries() {
   if (mine !== summarySeq) return;
   summarySeries = stitch(parts);
   // Kept only when whole; a stretch that did not come is asked for again while the window is open.
-  if (parts.every(Boolean)) { if (summarySeries) S.store.put(key, summarySeries); summaryRetry.tries = 0; }
+  if (parts.every(cameWhole)) { if (summarySeries) S.store.put(key, summarySeries); summaryRetry.tries = 0; }
   else if (!S.usingSaved) retrySummary(key);
   refreshSummary();
 }

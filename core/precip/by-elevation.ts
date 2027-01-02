@@ -7,6 +7,7 @@ import type { PointSeries } from '../vocabulary';
 import { moistProfileAt } from '../temperature/profile';
 import { kucheraRatio, wetBulbAt } from '../temperature/wet-bulb';
 import { PRECIP_CUTOFF, shareFromWetBulb, typeFromShare } from './type';
+import { hoursOfStep } from '../time/window';
 
 export type SnowRatio = '7:1' | 'kuchera' | '10:1';
 
@@ -46,9 +47,9 @@ export function totalAtHeight(s: PointSeries, z: number, start: Date, end: Date,
   s.times.forEach((t, i) => {
     if (t <= start || t > end) return;
     const mm = s.values.precipitation?.[i] ?? NaN;
-    if (!(mm >= PRECIP_CUTOFF * s.stepHours)) return;
+    if (!(mm >= PRECIP_CUTOFF * hoursOfStep(s, i))) return;
     const share = shareAtHeight(s, i, z);
-    if (share === null) { out.complete = false; out.unknownHours += s.stepHours; return; }
+    if (share === null) { out.complete = false; out.unknownHours += hoursOfStep(s, i); return; }
     const kind = typeFromShare(share);
     const snow = kind === 'snow' ? mm : kind === 'rain' ? 0 : mm * share;
     out.rainMm += mm - snow;

@@ -5,6 +5,7 @@ import { rampColor } from '../../core/color/ramp';
 import { ratioFor, shareAtHeight, totalAtHeight, type SnowRatio } from '../../core/precip/by-elevation';
 import { PRECIP_CUTOFF, snowShare, typeFromShare, type PrecipType } from '../../core/precip/type';
 import { timeBins } from '../../core/time/bins';
+import { hoursOfStep } from '../../core/time/window';
 import { formatCmNumber, formatElevation, formatElevationNumber, formatMmNumber, formatRate, formatTempOneDecimal, unitLabel } from '../../core/units/format';
 import { SNOW_WET_BULB } from '../../core/temperature/wet-bulb';
 import type { BandsInfo, Card, DetailContext, Setting, ViewSample } from '../contract';
@@ -28,7 +29,7 @@ const ratioSetting = (ctx: DetailContext) => (ctx.settings.ratio as SnowRatio | 
 function typeAt(ctx: DetailContext, k: number) {
   const s = ctx.pin.series!;
   const p = s.values.precipitation?.[k] ?? NaN;
-  if (!(p >= PRECIP_CUTOFF * s.stepHours)) return 'dry';
+  if (!(p >= PRECIP_CUTOFF * hoursOfStep(s, k))) return 'dry';
   const z = Math.max(0, ctx.pin.elevation ?? 0);
   return typeFromShare(shareAtHeight(s, k, z) ?? snowShare(p, s.values.snowfall_water_equivalent?.[k] ?? 0));
 }

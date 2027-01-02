@@ -10,6 +10,7 @@ import { ageText, formatRunAge, runAgeHours } from '../../core/time/run-age';
 import { segmentAt } from '../../core/time/timeline';
 import type { Hero } from '../../layers/contract';
 import { MODELS as REGISTRY, modelForMapModel, type ModelId } from '../../adapters/openmeteo-maps/models';
+import { bulletinAt } from '../../core/avalanche/danger';
 import { avalanche } from '../../layers/avalanche';
 import { tide } from '../../layers/tide';
 import { waves } from '../../layers/waves';
@@ -163,7 +164,7 @@ export function showLayer() {
 /** The source of a layer that has one of its own, not a forecast model; null for the rest. */
 function ownSource(): string | null {
   if (S.active.frames) return 'ECCC radar';
-  if (S.active.id === 'avalanche') return AVALANCHE_SOURCES[0]!.label;
+  if (S.active.id === 'avalanche') { const p = S.pin?.get(); return p && bulletinAt(p.lng, p.lat)?.bulletin?.areaId.startsWith('us-') ? 'avalanche.org' : AVALANCHE_SOURCES[0]!.label; }
   if (S.active.id === airQuality.id) return S.air.short();
   if (S.active === tide) return S.tide.short();
   if (S.active === waves) return S.waves.short();
@@ -206,6 +207,7 @@ export function renderRunAge() {
     // Avalanche: the pin's bulletin and its age, not a model run.
     const pinNow = S.pin!.get()!;
     const a = S.avy.ageLine(pinNow.lng, pinNow.lat);
+    nameSource(ownSource()!);
     // The source button names Avalanche Canada, so the line keeps the age.
     $('run-age').textContent = a.text.replace(`${AVALANCHE_SOURCES[0]!.label} · issued `, 'Issued ');
     $('run-age').dataset.stale = String(a.stale);

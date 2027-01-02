@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DANGER_COLOURS, LEVELS, archiveDates, bulletinAt, firstForecastDay, historyAt, setAt, titleParts, dayAt, pastDays, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type AvalancheData, type Bulletin, type BulletinDay, type ForecastRegion } from './danger';
+import { DANGER_COLOURS, LEVELS, archiveDates, archivedAt, bulletinAt, firstForecastDay, historyAt, setAt, titleParts, dayAt, pastDays, highest, inkOn, localDate, mapValue, rating, ratingFor, ratingLabel, regionContains, seasonal, shownAt, type AvalancheData, type Bulletin, type BulletinDay, type ForecastRegion } from './danger';
 
 const day = (date: string, label: string, alp: string, tln: string, btl: string): BulletinDay => ({
   date, label, ratings: { alp: rating(alp), tln: rating(tln), btl: rating(btl) },
@@ -161,6 +161,12 @@ describe('past days from the archive, with their own forecast areas', () => {
     expect(here?.bulletin?.problems.map((x) => x.name)).toEqual(['Storm Slab']);
     expect(dayAt(here!.bulletin!, thursdayEvening)).toMatchObject({ kind: 'day', day: { ratings: { alp: { value: 'high' } } } });
     expect(bulletinAt(-123.5, 49.5, data)?.region.id).toBe('both');
+  });
+
+  it('knows which bulletin a past day came from', () => {
+    expect(archivedAt(-123.5, 49.5, '2026-12-17', data)).toBe(west);
+    expect(archivedAt(-123.5, 49.5, '2026-12-16', data)).toBeNull();
+    expect(archivedAt(-100, 49.5, '2026-12-17', data)).toBeNull();
   });
 
   it('takes each past day from the area that held the point that day', () => {

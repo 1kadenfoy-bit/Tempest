@@ -9,6 +9,7 @@ import { cloudState, hoursInCloud, pinSkies, skyIndexAt, type PinSky } from '../
 import { ALONG_BIN_M, stretches } from '../../core/routes/along';
 import type { RouteInUse } from '../../core/routes/weather';
 import { timeBins } from '../../core/time/bins';
+import { hoursKnown } from '../../core/time/window';
 import { formatDistance, formatElevation, formatElevationNumber, formatPercent, formatTimeRange } from '../../core/units/format';
 import type { AlongChart, Bars, Card, DetailContext, Fact, Hero, LayerSlots, Picker, Readout, Setting, WindowSummary } from '../contract';
 import { method, sources } from './method';
@@ -144,10 +145,10 @@ function facts(): Fact[] {
   const { skies, sky } = now();
   const t = cloudState().cursor;
   if (!sky || !t) return [];
-  const h = hoursInCloud(skies, t, 24);
+  const h = hoursInCloud(skies, t, 24), reach = hoursKnown(skies.map((s) => s.time), () => true, sky.time.getTime());
   return [
     { label: 'Lowest cloud', value: sky.decks[0] ? range(sky.decks[0]) : 'None' },
-    { label: 'Pin in cloud, next 24 h', value: h === 1 ? '1 hour' : `${h} hours` },
+    { label: `Pin in cloud, next ${reach || 24} h`, value: h === 1 ? '1 hour' : `${h} hours` },
   ];
 }
 

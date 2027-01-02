@@ -7,12 +7,20 @@ export class TimeCursor {
   private listeners = new Set<CursorListener>();
   private steps: Date[] = [];
   private i = -1;
+  /** Whether the cursor stands at the step nearest now: it then goes on with the clock, until it is moved elsewhere. */
+  private live = true;
 
-  /** Model steps the cursor can stop on (the chosen model's range). */
-  setSteps(steps: Date[], keepNear?: Date): void {
+  /**
+   * Model steps the cursor can stop on (the chosen model's range). It stays at
+   * `keepNear`, or where it stood; a cursor standing at now takes the new steps'
+   * own now, so a layer with a step every 3 hours does not leave it behind.
+   */
+  setSteps(steps: Date[], keepNear?: Date, now = new Date()): void {
+    const stays = !keepNear || keepNear.getTime() === this.time?.getTime();
+    const target = stays ? (this.live ? now : this.time ?? now) : keepNear;
     this.steps = steps;
-    const target = keepNear ?? this.time ?? new Date();
     this.i = steps.length ? nearestIndex(steps, target) : -1;
+    if (steps.length) this.live = this.i === nearestIndex(steps, now);
     this.emit();
   }
 
@@ -31,6 +39,7 @@ export class TimeCursor {
 
   setIndex(i: number): void {
     const next = Math.min(this.steps.length - 1, Math.max(0, Math.round(i)));
+    if (this.steps.length) this.live = next === nearestIndex(this.steps, new Date());
     if (next === this.i) return;
     this.i = next;
     this.emit();
@@ -45,6 +54,14 @@ export class TimeCursor {
 
   now(now = new Date()): void {
     this.setTime(now);
+    this.live = true;
+  }
+
+  /** The clock has gone on (or the phone was away): a cursor standing at now goes with it. True when it moved. */
+  follow(now = new Date()): boolean {
+    const before = this.i;
+    if (this.live) this.now(now);
+    return this.i !== before;
   }
 
   subscribe(fn: CursorListener): () => void {

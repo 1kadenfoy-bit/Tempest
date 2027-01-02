@@ -29,8 +29,12 @@ export function readStations(buf: ArrayBuffer): TideStations {
     k += count;
     return { name, lat, lon, middle: middle / 100, waves: { which, size, delay } };
   });
-  return { names: head.waves, list };
+  return { names: head.waves, list: list.filter((s) => !tideless(s.lon, s.lat)) };
 }
+
+/** The Great Lakes and the St. Lawrence above Montréal: their gauges' few centimetres of moon are lost in what wind and weather do, so there is no tide to show. */
+const TIDELESS = [[-92.5, 41, -75.8, 49.1], [-75.8, 44.2, -74.6, 45.2]] as const;
+const tideless = (lon: number, lat: number): boolean => TIDELESS.some(([w, s, e, n]) => lon >= w && lon <= e && lat >= s && lat <= n);
 
 /** Kilometres between two places near each other. */
 export function kmBetween(aLat: number, aLon: number, bLat: number, bLon: number): number {

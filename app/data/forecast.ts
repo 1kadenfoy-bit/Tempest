@@ -697,6 +697,8 @@ const NEAR_HOURS = 48;
 
 /** A model's part of the pin's series that holds only the map files' amounts while the service did not answer. */
 const partialSeries = new WeakSet<PointSeries>();
+/** Whether a model's part came with all that was asked for. */
+export const cameWhole = (s: PointSeries | null): boolean => !!s && !partialSeries.has(s);
 
 /** `base` with `top`'s values wherever `top` has that time (same place). */
 export function overlay(base: PointSeries, top: PointSeries): PointSeries {
@@ -850,7 +852,7 @@ export async function loadSeries() {
     S.series = stitch(parts);
     // Kept only when whole: a stretch that did not come is asked for again
     // (parts already read come from memory), never remembered as missing.
-    const whole = parts.every((x) => x && !partialSeries.has(x));
+    const whole = parts.every(cameWhole);
     document.body.dataset.seriesComplete = String(whole);
     if (whole) { if (S.series) S.store.put(key, S.series); clearTimeout(seriesRetry.timer); seriesRetry = { timer: 0, key: '', tries: 0, stopped: false }; }
     else if (!S.usingSaved) retrySeries(key);

@@ -68,7 +68,7 @@ import { closePanel } from './shell/panel';
 import { setupPages } from './shell/pages';
 import { setupViewport } from './shell/viewport';
 import { setupBack } from './shell/back';
-import { AVALANCHE_SOURCES, renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb, syncMapSwitch } from './shell/top-bar';
+import { renderLegend, renderRunAge, setupTopBar, showLayer, syncAtesThumb, syncCloudsThumb, syncMapSwitch } from './shell/top-bar';
 import { renderDetails, scheduleDetails } from './shell/details';
 import { mapTheme, mapThemeChanged } from './map/map-theme';
 import { startAppSettings } from './settings/app-settings';
@@ -205,7 +205,9 @@ if (leftTime) {
   const stop = S.cursor.subscribe((c) => { if (c.last && c.last >= leftTime!) { stop(); c.setTime(leftTime!); } });
 }
 S.scrubber = setupScrubber(S.cursor, S.prefs.windowHours, (h) => { S.prefs.windowHours = h; savePrefs(S.prefs); scheduleDetails(); }, () => stepShown());
-setInterval(() => { if (document.visibilityState === 'visible') S.scrubber.refresh(); }, 30_000);
+/** The clock has gone on: a time bar standing at now goes with it, and the words beside the time are read again. */
+const clockWentOn = () => { if (!S.cursor.follow()) S.scrubber.refresh(); };
+setInterval(() => { if (document.visibilityState === 'visible') clockWentOn(); }, 30_000);
 // The air quality layer's fill, pin values, AQHI and fires (online only; fires kept on the phone).
 S.air = setupAir(S.map, {
   theme: () => mapTheme(),
@@ -417,7 +419,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && !savedOnlyActi
 // Radar: ECCC adds a frame every 6 minutes; ask again once one is due, while it is on screen.
 setInterval(() => { if (document.visibilityState === 'visible' && S.active.frames) { void loadRadarFrames(); renderRunAge(); S.scrubber.refresh(); } }, 60_000);
 addEventListener('online', () => void loadRadarFrames(true));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderRunAge(); void loadRun(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { clockWentOn(); renderRunAge(); void loadRun(); } });
 
 // Pin
 let lastPlace = '';
@@ -516,7 +518,7 @@ const routesPart = setupRoutes({
         const r = day.kind === 'day' ? day.day.ratings[bandAtHeight(heights, z)] : day.kind === 'seasonal' ? day.rating : null;
         return r ? { words: plainName(r), colour: DANGER_COLOURS[r.value], level: LEVELS[r.value] ?? null } : null;
       },
-      note: (z) => `${bandName(b, bandAtHeight(heights, z))}, ${AVALANCHE_SOURCES[0].label}`,
+      note: (z) => `${bandName(b, bandAtHeight(heights, z))}, ${b.owner}`,
     };
   },
   uv: { read: () => void S.sun.forSummary(), at: (t, height) => uvAtHeight(sunState(), t, height) },

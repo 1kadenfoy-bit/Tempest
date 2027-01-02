@@ -10,7 +10,7 @@ import { grades } from '../../core/routes/route';
 import { fallAt, stepAt, tempAt, windAt } from '../../core/routes/weather';
 import { sampleAt } from '../../core/routes/day';
 import { formatClock, formatDegrees, formatElevation, formatHourOfDay, formatSpeed } from '../../core/units/format';
-import { dayStart } from '../../core/time/window';
+import { dayStart, hoursOfStep } from '../../core/time/window';
 import tokens from '../../design/tokens.json';
 import { canvasBox, canvasFont, css, el } from '../shell/dom';
 import { smoothLine, type Point } from '../shell/smooth';
@@ -69,7 +69,7 @@ function colourAt(v: TripView, look: DayLook): (z: number, t: number) => Rgb | n
   return (z, t) => {
     const i = stepAt(s, new Date(t));
     if (i < 0) return null;
-    const f = fallAt(s, i, z), rate = f.mm / Math.max(1, s.stepHours);
+    const f = fallAt(s, i, z), rate = f.mm / hoursOfStep(s, i);
     return Number.isFinite(rate) && rate >= 0.1 ? rgb(precipColour(f.type, rate)) : null;
   };
 }
