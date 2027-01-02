@@ -10,6 +10,7 @@ import { wetBulb, wetBulbAt } from '../temperature/wet-bulb';
 import { shareFromWetBulb } from '../precip/type';
 import { terrainWind, toUV, windProfileAt } from '../wind/wind';
 import { sunPosition } from '../sun/astro';
+import { hoursOfStep } from '../time/window';
 import { T, TERMS } from './budget';
 
 /** Melt by warm air (mm of water an hour for each °C) and by sunlight (mm for each W/m² taken in), above 1 °C (Pellicciotti and others 2005). */
@@ -50,10 +51,7 @@ export interface Sunshine { times: Date[]; shortwave: number[] }
 
 /** The hours each step of a series lasts. */
 export function stepHours(s: PointSeries): Float32Array {
-  return Float32Array.from(s.times, (t, i) => {
-    const gap = i ? (t.getTime() - s.times[i - 1]!.getTime()) / HOUR : s.stepHours;
-    return gap > 0 && gap <= 6 ? gap : s.stepHours;
-  });
+  return Float32Array.from(s.times, (_, i) => hoursOfStep(s, i));
 }
 
 /** Sunlight on flat ground at each step (W/m²), from the forecast where it has the hour, else half a clear sky's. */

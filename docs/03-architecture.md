@@ -200,6 +200,7 @@ Every layer is one folder that fills the same template; the shell does the rest.
 ### Time and animation
 
 - **One time cursor for the whole app.** Each layer shows its nearest real step and says which step that is.
+  A cursor standing at now follows the clock while the app is open and when it comes back to the screen; a time chosen by hand stays.
 
 - **Each layer reports its range.** The scrubber spans a week; beyond the chosen model's last hour it greys out and the cursor stops. Long-range models scroll past the week.
 

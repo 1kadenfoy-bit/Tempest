@@ -15,6 +15,7 @@ import { formatDegrees, formatElevation, formatSpan, formatTemp, formatTempNumbe
 import { PROFILE_RH_VARIABLES, PROFILE_VARIABLES, WIND_LEVEL_VARIABLES, type PointSeries, type VariableName } from '../../core/vocabulary';
 import type { Bars, Fact, Hero, LayerSlots, PinData, WindowSummary } from '../contract';
 import { timeBins } from '../../core/time/bins';
+import { hoursKnown } from '../../core/time/window';
 import { TEMP_RANGE, temperatureGradient, temperatureRamp } from './fill';
 import { settings, settingsNote, temperatureDetails, temperatureInView, type PinValues as TempPinValues } from './details';
 import { method, sources } from './method';
@@ -269,7 +270,7 @@ function facts(pin: PinData, i: number): Fact[] {
   const next = v.temp.filter((t, k) => Number.isFinite(t) && v.times[k]!.getTime() > t0 && v.times[k]!.getTime() <= t0 + 24 * 3_600_000);
   const fl = v.freezing[i];
   return [
-    { label: 'Next 24 h', value: next.length ? `${formatDegrees(Math.max(...next), false)} / ${formatDegrees(Math.min(...next), false)}` : '–' },
+    { label: `Next ${hoursKnown(v.times, (k) => Number.isFinite(v.temp[k]), t0) || 24} h`, value: next.length ? `${formatDegrees(Math.max(...next), false)} / ${formatDegrees(Math.min(...next), false)}` : '–' },
     { label: 'Freezing level', value: fl !== null && fl !== undefined && Number.isFinite(fl) ? formatElevation(Math.max(0, Math.round(fl / 50) * 50)) : '–' },
   ];
 }

@@ -469,3 +469,30 @@ test.describe('shell pixels (map hidden)', () => {
     await expect(page).toHaveScreenshot('shell-up.png', { ...l, clip, maxDiffPixelRatio: 0.03 });
   });
 });
+
+// Found Jan 1, 2027: an app left in the background came back on the hour it was left at, with its old numbers.
+test('back on the screen hours later, the time and the numbers are the present ones; a time chosen by hand stays', async ({ page }) => {
+  await page.goto(HOME);
+  await ready(page);
+  const hour = () => page.evaluate(() => document.querySelector('#cursor-time')!.textContent);
+  const later = async (hours: number) => {
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.setFixedTime(new Date(now + hours * 3_600_000));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  };
+  const before = await hour();
+  await later(3);
+  await expect(page.locator('#cursor-time')).not.toHaveText(before!);
+  await expect(page.locator('#cursor-note')).toHaveText('now');
+  // Moved on by hand: it stays there.
+  const at = await hour(), chart = (await page.locator('#chart').boundingBox())!;
+  await page.mouse.move(chart.x + 250, chart.y + chart.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(chart.x + 130, chart.y + chart.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('#cursor-time')).not.toHaveText(at!);
+  const chosen = await hour();
+  await later(2);
+  await page.waitForTimeout(500);
+  await expect(page.locator('#cursor-time')).toHaveText(chosen!);
+});

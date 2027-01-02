@@ -21,7 +21,7 @@ import {
   DANGER_COLOURS, archiveDates, avalancheData, firstForecastDay, localDate, avalanchePin, setAvalancheOutside, bulletinAt, mapValue, setAt, setAvalancheData,
   type BandChoice, type Bulletin, type BulletinSet, type FieldReport, type ForecastRegion,
 } from '../../core/avalanche/danger';
-import { formatRelative, formatWhen } from '../../core/units/format';
+import { formatDateTime, formatRelative, formatWhen } from '../../core/units/format';
 import { areasUrl, parseAreas, parseProducts, productsUrl, source as forecastSource } from '../../adapters/avalanche-canada/forecasts';
 import { parseSubmissions, photoAt, source as minSource, submissionsUrl } from '../../adapters/avalanche-canada/min';
 import { mcrUrl, parseReports, source as mcrSource } from '../../adapters/avalanche-canada/mcr';
@@ -682,7 +682,7 @@ export function setupAvalanche(map: MapLibreMap, opts: AvalancheOptions) {
     const now = new Date();
     if (!b) return { text: `${d.source} · fetched ${formatWhen(d.fetchedAt, now)}`, stale: false };
     const expired = b.validUntil < now;
-    return { text: `${b.owner} · issued ${formatRelative(b.issued, now)}${expired ? ' · expired' : ''}`, stale: expired };
+    return { text: `${b.owner} · issued ${b.issued > now ? `for ${formatDateTime(b.issued, b.timeZone)}` : formatRelative(b.issued, now)}${expired ? ' · expired' : ''}`, stale: expired };
   }
 
   /** Ask again now (a tap on the top bar's line after a failure). */

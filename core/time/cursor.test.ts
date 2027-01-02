@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TimeCursor } from './cursor';
-import { dayStart, weekRange, windowRange } from './window';
+import { dayStart, hoursKnown, hoursOfStep, weekRange, windowRange } from './window';
 import { precipTotals } from '../precip/totals';
 
 const steps = Array.from({ length: 48 }, (_, i) => new Date(Date.UTC(2026, 10, 15, 13 + i)));
@@ -27,7 +27,62 @@ describe('time cursor', () => {
   });
 });
 
+describe('a cursor standing at now', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 10, 15, h));
+  const now = new Date('2026-11-15T15:20:00Z');
+  it('goes on with the clock: an app opened again hours later shows the present, not the old hour', () => {
+    const c = new TimeCursor();
+    c.setSteps(steps, now, now);
+    expect(c.follow(new Date('2026-11-15T20:10:00Z'))).toBe(true);
+    expect(c.time).toEqual(at(20));
+    // New hours from a new run: still now.
+    c.setSteps(steps.slice(3), c.time, new Date('2026-11-15T22:10:00Z'));
+    expect(c.time).toEqual(at(22));
+  });
+  it('comes back to now from a layer with a step every 3 hours', () => {
+    const c = new TimeCursor();
+    c.setSteps(steps, now, now);
+    const coarse = steps.filter((_, k) => k % 3 === 0); // 13, 16, 19 UTC ...
+    c.setSteps(coarse, c.time, now);
+    expect(c.time).toEqual(at(16));
+    c.setSteps(steps, c.time, now);
+    expect(c.time).toEqual(at(15));
+  });
+  it('stays where it was moved', () => {
+    const c = new TimeCursor();
+    c.setSteps(steps, now, now);
+    c.setTime(at(30));
+    expect(c.follow(new Date('2026-11-15T20:10:00Z'))).toBe(false);
+    c.setSteps(steps.slice(2), c.time, new Date('2026-11-15T20:10:00Z'));
+    expect(c.time).toEqual(at(30));
+  });
+});
+
+describe('how far a forecast reaches', () => {
+  const t0 = steps[0]!.getTime();
+  it('is the whole day, or the hours before its end, a missing value or a missing stretch', () => {
+    const all = () => true;
+    expect(hoursKnown(steps, all, t0)).toBe(24);
+    expect(hoursKnown(steps.slice(0, 17), all, t0)).toBe(16);
+    expect(hoursKnown(steps, (i) => i !== 6, t0)).toBe(5);
+    expect(hoursKnown([...steps.slice(0, 4), ...steps.slice(20)], all, t0)).toBe(3);
+    // Steps of 3 hours that pass the day's end are enough.
+    expect(hoursKnown(steps.filter((_, k) => k % 3 === 1), all, t0)).toBe(24);
+    expect(hoursKnown([], all, t0)).toBe(0);
+  });
+  it('gives each step its own length', () => {
+    const s = { times: [steps[0]!, steps[1]!, steps[4]!, steps[40]!], stepHours: 1 };
+    expect([0, 1, 2, 3].map((i) => hoursOfStep(s, i))).toEqual([1, 1, 3, 1]);
+  });
+});
+
 describe('window and week', () => {
+  it('finds midnight on the days the clocks change', () => {
+    // Toronto: back an hour at 2 AM on Nov 1, 2026 (midnight still UTC-4), forward on Mar 14, 2027 (midnight still UTC-5).
+    expect(dayStart(new Date('2026-11-01T17:00:00Z'), 'America/Toronto').toISOString()).toBe('2026-11-01T04:00:00.000Z');
+    expect(dayStart(new Date('2027-03-14T17:00:00Z'), 'America/Toronto').toISOString()).toBe('2027-03-14T05:00:00.000Z');
+    expect(dayStart(new Date('2027-03-14T05:30:00Z'), 'America/Toronto').toISOString()).toBe('2027-03-14T05:00:00.000Z');
+  });
   it('centres the window on the cursor', () => {
     const r = windowRange(new Date('2026-11-15T12:00:00Z'), 48);
     expect(r.start.toISOString()).toBe('2026-11-14T12:00:00.000Z');

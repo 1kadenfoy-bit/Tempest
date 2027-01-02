@@ -52,9 +52,10 @@ export const renderDays = kept<DaysCard>((c) => {
     const b = el('button', 'day');
     b.dataset.at = d.at.toISOString();
     b.setAttribute('aria-pressed', String(d.current));
-    b.setAttribute('aria-label', `${d.name}: ${[d.sky && WORDS[d.sky], d.lo ? `${d.lo} to ${d.hi}` : 'no forecast', d.fall?.text].filter(Boolean).join(', ')}`);
+    b.setAttribute('aria-label', `${d.name}: ${[d.until, d.sky && WORDS[d.sky], d.lo ? `${d.lo} to ${d.hi}` : 'no forecast', d.fall?.text].filter(Boolean).join(', ')}`);
     const sky = el('span', 'day-sky');
     if (d.sky) sky.innerHTML = skyIcon(d.sky, d.fall?.color || CLOUD_COLORS.high);
+    else sky.textContent = d.until;
     const fall = el('span', 'day-fall', d.fall?.text ?? d.dry);
     if (d.fall?.color) { fall.style.setProperty('--at', d.fall.color); fall.dataset.ink = inkOn(d.fall.color); }
     b.append(el('span', 'day-weekday', d.name), sky, el('span', 'day-hi', d.hi), el('span', 'day-lo', d.lo), fall);

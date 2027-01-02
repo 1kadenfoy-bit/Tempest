@@ -7,7 +7,7 @@ import { CLOUD_COLORS, decksOf, inCloud, skyCover } from '../../core/clouds/clou
 import { sunAltitude } from '../../core/sun/astro';
 import { cloudColumn } from '../../core/routes/day';
 import { freezingLevels } from '../../core/temperature/profile';
-import { dayStart } from '../../core/time/window';
+import { dayStart, hoursKnown } from '../../core/time/window';
 import { compass } from '../../core/wind/wind';
 import type { PinWind } from '../../core/wind/at-pin';
 import { formatCm, formatCmNumber, formatDayLabel, formatDegrees, formatElevationNumber, formatHourOfDay, formatMm, formatMmNumber, formatPercent, formatSpeed, unitLabel } from '../../core/units/format';
@@ -39,7 +39,8 @@ const LEAST = { fall: 14, wind: 60, freezing: 2400 };
 /** The sky over the pin at `ground` metres at step i, from the humidity by height as the Clouds layer reads it, over the model's own ground; null where there is no humidity. */
 export function skyAtStep(s: PointSeries, i: number, ground: number, modelGround: number | null): { cover: number; inside: boolean } | null {
   const col = cloudColumn(s, i, modelGround);
-  if (!col) return null;
+  // A pin higher than the air read here (about 4 km): nothing is known of its sky, which is not a clear one.
+  if (!col?.length || ground > Math.max(...col.map((l) => l.z))) return null;
   const decks = decksOf(col, ground);
   return { cover: skyCover(decks).total, inside: inCloud(decks, ground) };
 }
@@ -137,16 +138,22 @@ function daySky(x: DaysInput, d: Day): Sky | null {
   return skyForm(cover.length ? mean(cover) : null, lit.length > 0, m ? (fall.mixedMm > water / 2 ? 'mixed' : m.kind) : null);
 }
 
+/** Whether the forecast has hours of a day, and where it ends within it ("to 10 AM"; empty for a whole day). */
+function reachOf(x: DaysInput, d: Day): { known: boolean; until: string } {
+  const whole = (d.end.getTime() - d.from.getTime()) / H, reach = hoursKnown(x.series.times, (i) => finite(x.air.temp[i]), d.from.getTime(), whole);
+  return { known: reach > 0, until: reach > 0 && reach < whole ? `to ${hourName(new Date(d.from.getTime() + reach * H))}` : '' };
+}
+
 /** The strip of days. A day the forecast does not reach has no numbers. */
 export function daysCard(x: DaysInput): DaysCard {
   return {
     kind: 'days',
     days: daysFrom(x.now).map((d) => {
       const temps = stepsIn(x, d.from, d.end).map((i) => x.air.temp[i]!).filter(finite);
-      const label = formatDayLabel(d.at, x.now), known = temps.length > 0, fall = known ? mainFall(x.falls(d.from, d.end)) : null;
+      const label = formatDayLabel(d.at, x.now), { known, until } = reachOf(x, d), fall = known ? mainFall(x.falls(d.from, d.end)) : null;
       const chosen = x.cursor >= d.start && x.cursor < d.end;
       return {
-        at: d.at, name: label.split(' ')[0]!, current: chosen, sky: known ? daySky(x, d) : null,
+        at: d.at, name: label.split(' ')[0]!, current: chosen, sky: known && !until ? daySky(x, d) : null, until,
         hi: known ? formatDegrees(most(temps), false) : '–', lo: known ? formatDegrees(least(temps), false) : '',
         fall: fall ? { text: fall.text, color: hardest(x, d) ?? '' } : null, dry: known ? '0' : '',
       };
@@ -184,7 +191,7 @@ export function weatherTiles(x: DaysInput): Tile[] {
   const kind = fall?.kind === 'snow' ? 'Snow' : 'Rain';
   out.push({
     layer: 'precipitation', title: 'Rain and snow',
-    ...(!temps.length ? none : fall ? { value: fall.value, unit: fall.unit, note: fall.other || (starts && starts.from > d.from ? `${kind} from ${hourName(starts.from)}` : kind) } : { value: '0', unit: unitLabel('rain'), note: 'Dry' }),
+    ...(!temps.length ? none : fall ? { value: fall.value, unit: fall.unit, note: fall.other || (starts && starts.from > d.from ? `${kind} from ${hourName(starts.from)}` : kind) } : { value: '0', unit: unitLabel('rain'), note: `Dry ${reachOf(x, d).until}`.trim() }),
     strip: slots.map((b, k) => { const w = wet(k); return { size: w ? Math.min(1, w.hi / wettest) : 0, color: w && w.hi > 0 ? w.colorHi : '', past: b.to <= x.now }; }),
   });
 

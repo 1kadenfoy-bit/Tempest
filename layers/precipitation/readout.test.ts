@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { precipColour } from '../../core/precip/colours';
 import type { PointSeries } from '../../core/vocabulary';
 import type { PinData } from '../contract';
-import { hero, precipitation, rateTag } from './index';
+import { facts, hero, precipitation, rateTag } from './index';
 
 // Kaden, Dec 24 2026: snow in cm/h on the map ("They should be cm/hr"), rain and mixed in mm/h. Snow was in mm/h of water.
 it('names a rate by what falls, in the map\'s own colour, and calls next to nothing dry', () => {
@@ -24,4 +24,19 @@ it('says the same amount of snow on the pin, on a peak\'s tag and on the card, w
     expect(precipitation.tag!({ value: 9.5, second: 9.5, kuchera: 12 }, { ratio }).text).toBe(`${cm} cm/h snow`);
   }
   expect(precipitation.tag!({ value: 9.5, second: 9.5, kuchera: 12 }, { ratio: 'kuchera' }).text).toBe('11 cm/h snow');
+});
+
+it('never calls the hours after a short forecast dry: it says how many it has', () => {
+  // HRRR most hours of the day: 18 hours and no more (found Jan 1, 2027).
+  const times = Array.from({ length: 17 }, (_, k) => new Date(k * 3_600_000)), none = times.map(() => 0);
+  const pin = (n: number): PinData => ({ series: { times: times.slice(0, n), stepHours: 1, values: { precipitation: none.slice(0, n), snowfall_water_equivalent: none.slice(0, n) } } as unknown as PointSeries, elevation: 948 });
+  expect(facts(pin(17), 0)[0]).toEqual({ label: 'Next 16 h', value: 'Dry' });
+  expect(facts(pin(1), 0)[0]).toEqual({ label: 'Next 24 h', value: '–' });
+});
+
+it('reads a 3-hour step as three hours, in a forecast that begins hour by hour', () => {
+  const s = { times: [0, 1, 4].map((h) => new Date(h * 3_600_000)), stepHours: 1, values: { precipitation: [6, 6, 6], snowfall_water_equivalent: [0, 0, 0] } } as unknown as PointSeries;
+  const pin: PinData = { series: s, elevation: 10 };
+  expect([1, 2].map((i) => precipitation.readout(pin, i, {}).value)).toEqual(['6.0 mm/h rain', '2.0 mm/h rain']);
+  expect(hero(pin, 2)!.value).toBe('2.0');
 });
