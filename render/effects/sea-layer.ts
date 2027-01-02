@@ -241,7 +241,7 @@ export class SeaLayer implements CustomLayerInterface {
   /** The clock they move by when they come to rest with the map; null: they go on by themselves. */
   setClock(c: RestingClock | null): void { if (c === this.clock) return; this.clock = c; this.map?.triggerRepaint(); }
 
-  setShore(s: SeaShore | null): void { if (s) this.clock?.wake(); if (s && !this.shore) this.came = performance.now(); this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
+  setShore(s: SeaShore | null): void { if (s) this.clock?.wake(); if (s && !this.shore) this.came = 0; this.shore = s; this.stale = true; this.map?.triggerRepaint(); }
   /** How the shore turns and calms the waves; null: open sea. */
   setBend(b: SeaBend | null): void { this.bend = b; this.bendStale = true; this.map?.triggerRepaint(); }
   setSea(sea: DrawnSea | null, look: SeaLook): void {
@@ -268,10 +268,10 @@ export class SeaLayer implements CustomLayerInterface {
   }
   /** How strongly it shows, 0 to 1. */
   setShow(k: number): void { if (k === this.show) return; this.show = k; this.map?.triggerRepaint(); }
-  /** When its first shore came: it fades in from then. */
+  /** When it was first drawn with a shore; 0: not yet. It fades in from then. */
   private came = 0;
   /** How much of it is there, 0 to 1: nothing before its shore is known. What it takes the place of stays until then. */
-  get there(): number { return this.shore && this.sea ? Math.min(1, Math.max(0, (performance.now() - this.came) / ARRIVE_MS)) : 0; }
+  get there(): number { return this.shore && this.sea && this.came ? Math.min(1, Math.max(0, (performance.now() - this.came) / ARRIVE_MS)) : 0; }
   /** Whether a sea is on the map now. */
   get showing(): boolean { return this.show > 0 && !!this.sea && !!this.shore; }
 
@@ -316,6 +316,8 @@ export class SeaLayer implements CustomLayerInterface {
     const g = this.gl, map = this.map, shore = this.shore, sea = this.sea, look = this.look;
     if (!g || !map || !shore || !sea || this.show <= 0) return;
     if (!this.program) this.make(g);
+    // It comes in moving, however long the phone took over its first picture (by then the clock may have run out).
+    if (!this.came) { this.came = performance.now(); this.clock?.wake(); }
     const there = this.there;
     if (there < 1) map.triggerRepaint();
     const { lng, lat } = map.getCenter(), x = mercX(lng), y = mercY(lat), metre = 1 / metresPerUnitAt(lat), reach = REACH * metresPerPoint(map.getZoom(), lat);
