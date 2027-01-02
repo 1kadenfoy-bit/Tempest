@@ -10,6 +10,7 @@ import { metresPerUnitAt } from '../../render/globe';
 import type { SeaTint } from '../../render/effects/sea-layer';
 import { waveRgb } from '../../core/waves/colours';
 import { ageText, runAgeHours } from '../../core/time/run-age';
+import { showRipples } from '../map/water';
 import { crestsOver, levelsAt } from '../../core/waves/crests';
 import { compose, greatLakes, measure, modelShare, read, squareAt, type Filled, type Openings, type Sample, type WavePicture } from '../../core/waves/field';
 import { HOURS_BACK } from '../../core/waves/growth';
@@ -376,6 +377,7 @@ export function setupWaves(map: MapLibreMap, opts: WavesOptions) {
     const was = active;
     active = isActive;
     cursor = t;
+    if (was !== active) showRipples(map, !active);
     if (!active) {
       if (was) { shaped = null; clearTimeout(timer); settled(); clearTimeout(shapeTimer); ++seq; loading = ''; line = ''; picture = null; fill.setFields([]); fill.setShapes(null); crests.setVisible(false); here3d = null; close.update(null); close.forget(); }
       return;

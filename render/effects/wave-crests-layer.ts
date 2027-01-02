@@ -18,6 +18,10 @@ const POINTS = 11;
 const FLOATS = 12;
 /** How much faster than life the crests come round: at life's pace the map would seem to stand still. */
 const FASTER = 3;
+/** How much longer than its forecast length a crest is drawn, and how far it reaches before and behind (points): room for its lines and sparkles. */
+const LONGER = 2.3, HALF = 8.8;
+/** So much larger, they need more room: this share of them stays away. */
+const AWAY = 0.42;
 
 const BODY = `layout(location = 0) in vec2 a_on;      // along the crest -1 to 1, and its side
 layout(location = 1) in vec3 a_at;      // from u_origin (mercator), and metres up
@@ -31,20 +35,22 @@ uniform float u_up;                     // metres clear of the water
 uniform float u_time;
 uniform float u_show;
 out float v_alpha;
-out float v_across;
-out float v_half;
+out vec2 v_at;                          // points along the crest and across it, forwards
+out float v_s;
+out float v_seed;
 void main() {
-  float h = a_sea.x, t = a_sea.y, len = a_sea.w, s = a_on.x;
+  float h = a_sea.x, t = a_sea.y, len = a_sea.w * ${LONGER.toFixed(1)}, s = a_on.x;
   float life = fract(a_sea.z + u_time * ${FASTER.toFixed(1)} / max(t, 1.5));
-  float bend = len * 0.24, wide = min(2.4, 1.1 + h * 0.16);
+  float bend = len * 0.1;
   vec2 side = vec2(-a_way.y, a_way.x);
   vec2 out_ = normalize(a_way * len + side * 2.0 * bend * s);
-  v_half = wide * 0.5;
-  v_across = a_on.y * (v_half + 0.8);
-  vec2 p = a_way * ((life - 0.5) * (${crestRun(0).toFixed(1)} + t * ${(crestRun(1) - crestRun(0)).toFixed(2)}) * a_shore.y + bend * (1.0 - s * s)) + side * len * s + out_ * v_across;
+  v_s = s;
+  v_seed = a_sea.z;
+  v_at = vec2(len * s, a_on.y * ${HALF.toFixed(1)});
+  vec2 p = a_way * ((life - 0.5) * (${crestRun(0).toFixed(1)} + t * ${(crestRun(1) - crestRun(0)).toFixed(2)}) * a_shore.y + bend * (1.0 - s * s)) + side * len * s + out_ * v_at.y;
   // Its lattice gives way to the next half zoom's.
   float mine = smoothstep(${(-CREST_FADE).toFixed(2)}, 0.0, u_zoom - a_shore.z) * (1.0 - smoothstep(${(0.5 - CREST_FADE).toFixed(2)}, 0.5, u_zoom - a_shore.z));
-  v_alpha = mine * u_show * a_shore.x * sin(life * 3.14159265) * min(0.95, 0.45 + h * 0.12) * (1.0 - 0.55 * pow(abs(s), 4.0));
+  v_alpha = mine * u_show * a_shore.x * sin(life * 3.14159265) * min(0.95, 0.45 + h * 0.12) * (1.0 - 0.55 * pow(abs(s), 4.0)) * step(${AWAY.toFixed(2)}, fract(a_sea.z * 91.7));
   gl_Position = projectTileFor3D(u_origin + a_at.xy + p * u_px, a_at.z + u_up);
   // Tested against the ground as if it stood higher: the map's water is not level, and it cut the lines into dashes.
   vec4 high = projectTileFor3D(u_origin + a_at.xy + p * u_px, a_at.z + u_up * 8.0);
@@ -52,15 +58,22 @@ void main() {
 }`;
 
 const FRAG = `#version 300 es
-precision mediump float;
-in float v_alpha;
-in float v_across;
-in float v_half;
+precision highp float;
+in float v_alpha, v_s, v_seed;
+in vec2 v_at;
+uniform float u_time;
 out vec4 outColor;
 void main() {
-  float a = v_alpha * clamp(v_half + 0.5 - abs(v_across), 0.0, 1.0);
-  if (a < 0.004) discard;
-  outColor = vec4(a);
+  if (v_alpha <= 0.0) discard;
+  // Three fine dark lines in the trough, and sparkles on the crest before it, as the sea close in has them.
+  float y = v_at.y, taper = 1.0 - v_s * v_s, line = abs(fract((y + 5.0) / 4.0 + 0.5) - 0.5) * 4.0;
+  float ink = (1.0 - smoothstep(0.1, 0.9, line)) * step(-7.0, y) * step(y, 1.0) * smoothstep(0.0, 0.4, taper - abs(y + 3.0) * 0.075) * 0.62;
+  vec2 m = v_at / 3.0, id = floor(m);
+  float seed = fract(sin(dot(id, vec2(12.9, 78.2)) + v_seed * 91.0) * 43758.5), glow = pow(0.5 + 0.5 * sin(u_time * (1.6 + 2.0 * seed) + seed * 40.0), 2.0);
+  float spark = min(1.0, (1.0 - smoothstep(0.22, 0.47, length(m - id - 0.5))) * step(0.4, seed) * glow * taper * max(0.0, 1.0 - abs(y - 3.0) / 4.0) * 2.6);
+  vec4 c = (vec4(vec3(0.02, 0.07, 0.25) * ink, ink) * (1.0 - spark) + vec4(vec3(0.95, 0.98, 1.0) * spark, spark)) * v_alpha;
+  if (c.a < 0.004) discard;
+  outColor = c;
 }`;
 
 interface Program { program: WebGLProgram; loc: Uniforms }

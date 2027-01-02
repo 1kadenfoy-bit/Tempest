@@ -4,8 +4,8 @@
 // polygons, so it works over the Terrain colours and over the satellite picture.
 //
 // Nothing here moves at rest: the ripples and sparkles are still patterns, brighter or
-// fainter with the sun's height. (Moving waves can come later, only while the map moves
-// or water is on screen, if Kaden wants them.) The glint stays on water and is kept
+// fainter with the sun's height. (The moving waves are app/waves; where
+// they draw the water, these patterns are put away.) The glint stays on water and is kept
 // soft, so it never washes out the map or its labels (rule 17). All hues are proposals.
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Theme } from '../theme/tokens';
@@ -82,6 +82,10 @@ export function waterLayers(theme: Theme): import('maplibre-gl').LayerSpecificat
   ] as unknown as import('maplibre-gl').LayerSpecification[];
 }
 
+/** The still ripples and sparkles on the water: put away while the waves (app/waves) draw the water's surface themselves. */
+export function showRipples(map: MapLibreMap, on: boolean): void {
+  for (const id of [WATER_LAYERS.waves, WATER_LAYERS.glint]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+}
 
 /**
  * The water's colour and shine for the sun's height (null: no sun, the plain day look).

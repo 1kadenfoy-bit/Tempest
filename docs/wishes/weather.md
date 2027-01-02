@@ -97,6 +97,7 @@ the old wording moves to "Changed".
 54. (Dec 27) **Rivers have a flow between and beyond the gauges**: "You can estimate its flow along that river based on the gauge. Up until there is a fork in the river. But if one of the forks also has a gauge you should be able to deduce the other one", with the distance from the gauge shown, as it "lets you know it's less accurate". An estimate never looks like a measurement (our reading). All of Canada and the US since Dec 31.
 56. (Dec 31) **The precipitation by height graphs work with every model that gives temperatures by height**, not HRDPS alone (Kaden: "The precip by height graphs only seem to work with hrps"). Since Jan 1, 2027 (rule 58) ECMWF IFS and HRDPS West have them too. Hours whose temperatures have not loaded are blank, never 0 (our reading).
 59. (Jan 1, 2027) **The waves hold still under a pinch**: zooming in or out, no wave jumps to another place, none vanishes before the next look is there, and the water keeps its colour (Kaden: "The waves also are buggy when zooming in and out. That's a area that needs work").
+60. (Jan 1, 2027) **How the waves look: a sunlit sea with a sea chart's lines**: fine dark lines along the waves in the troughs, sparkles on the crests, white caps when it is windy; the same from a distance, where each crest is a few lines and sparkles (Kaden: "The wave visuals aren't good right now. They will need to be reworked"; then, of eight looks: "Do a combo of 5 and 6").
 
 ## Changed
 
