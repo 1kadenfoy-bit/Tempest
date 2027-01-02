@@ -12,7 +12,9 @@ import type { PointSeries } from '../vocabulary';
 import { PROFILE_LEVELS } from '../vocabulary';
 import { isComplete, moistProfileAt, profileAt } from '../temperature/profile';
 import { sampleProfile } from '../temperature/toposcale';
-import { kucheraRatio, wetBulbAt } from '../temperature/wet-bulb';
+import { wetBulbAt } from '../temperature/wet-bulb';
+import { ratioFor, type SnowRatio } from '../precip/by-elevation';
+import { hoursOfStep } from '../time/window';
 import { shareFromWetBulb, typeFromShare, type PrecipType } from '../precip/type';
 import { terrainWind, windProfileAt } from '../wind/wind';
 
@@ -73,27 +75,42 @@ export function windAt(s: PointSeries, i: number, z: number, ground: number): { 
 
 /**
  * What falls at height z in step i: water (mm), its snow share from the
- * wet-bulb at z, the type, and the snow depth (cm) at the Kuchera ratio. Where
+ * wet-bulb at z, the type, and the snow depth (cm) at the chosen ratio (Kuchera). Where
  * the column has no humidity, the model's own snow share.
  */
-export function fallAt(s: PointSeries, i: number, z: number): { mm: number; share: number; type: PrecipType; snowCm: number; rainMm: number } {
+export function fallAt(s: PointSeries, i: number, z: number, setting: SnowRatio = 'kuchera'): { mm: number; share: number; type: PrecipType; snowCm: number; rainMm: number } {
   const mm = s.values.precipitation?.[i] ?? NaN;
   if (!Number.isFinite(mm)) return { mm: NaN, share: NaN, type: 'rain', snowCm: NaN, rainMm: NaN };
   const p = moistProfileAt(s.values, i);
   const swe = s.values.snowfall_water_equivalent?.[i];
   const share = p ? shareFromWetBulb(wetBulbAt(p, z)) : mm > 0 && swe !== undefined && Number.isFinite(swe) ? Math.min(1, Math.max(0, swe / mm)) : 0;
-  const ratio = p ? kucheraRatio(p, z) : 10;
+  const ratio = ratioFor(setting, s, i, z) ?? 10;
   return { mm, share, type: typeFromShare(share), snowCm: (mm * share * ratio) / 10, rainMm: mm * (1 - share) };
 }
 
-/** The steps within `hours` around t (at least the step holding t). */
-export function stepsAround(s: PointSeries, t: Date, hours: number): number[] {
-  const i = stepAt(s, t);
-  if (i < 0) return [];
-  const half = (hours * 3_600_000) / 2;
-  const out = s.times.flatMap((x, k) => (Math.abs(x.getTime() - t.getTime()) <= half ? [k] : []));
-  return out.length ? out : [i];
+/** The step whose rain and snow fall at t: amounts are for the hours before a step's time, so it is the first one not before t. −1 outside the series. */
+export function fallStepAt(s: PointSeries, t: Date): number {
+  const i = s.times.findIndex((x) => x >= t);
+  return i >= 0 && s.times[i]!.getTime() - t.getTime() < hoursOfStep(s, i) * 3_600_000 ? i : -1;
 }
+
+/** What falls at height z between two times: each step gives the share of it that lies between them. NaN where the forecast has none of it. */
+export function fallsWithin(s: PointSeries, z: number, from: Date, to: Date, setting?: SnowRatio): { mm: number; share: number; snowCm: number; rainMm: number } {
+  let mm = 0, snow = 0, snowCm = 0, rainMm = 0, seen = false;
+  s.times.forEach((x, i) => {
+    const long = hoursOfStep(s, i) * 3_600_000, end = x.getTime(), part = (Math.min(end, to.getTime()) - Math.max(end - long, from.getTime())) / long;
+    if (part <= 0) return;
+    const f = fallAt(s, i, z, setting);
+    if (!Number.isFinite(f.mm)) return;
+    seen = true;
+    mm += f.mm * part; snow += f.mm * f.share * part; snowCm += f.snowCm * part; rainMm += f.rainMm * part;
+  });
+  return seen ? { mm, share: mm > 0 ? snow / mm : 0, snowCm, rainMm } : { mm: NaN, share: NaN, snowCm: NaN, rainMm: NaN };
+}
+
+/** What falls at height z in the `hours` around t. */
+export const fallsAround = (s: PointSeries, z: number, t: Date, hours: number, setting?: SnowRatio) =>
+  fallsWithin(s, z, new Date(t.getTime() - hours * 1_800_000), new Date(t.getTime() + hours * 1_800_000), setting);
 
 /** Each key point's weather tile (Kaden, Round 5 board): temperature, snow and wind, and a watch line when it matters. */
 export interface PointWeather {
@@ -128,11 +145,7 @@ export function pointWeather(s: PointSeries, z: number, t: Date, ground: number,
   if (i < 0) return null;
   const temp = tempAt(s, i, z);
   const w = windAt(s, i, z, ground);
-  let snowCm = 0, rainMm = 0;
-  for (const k of stepsAround(s, t, 3)) {
-    const f = fallAt(s, k, z);
-    if (Number.isFinite(f.mm)) { snowCm += f.snowCm; rainMm += f.rainMm; }
-  }
+  const f = fallsAround(s, z, t, 3), snowCm = Number.isFinite(f.mm) ? f.snowCm : 0, rainMm = Number.isFinite(f.mm) ? f.rainMm : 0;
   // One watch line, the most serious first.
   const watch = ctx.danger !== null && ctx.danger >= 4 ? `Avalanche danger ${ctx.danger}`
     : Number.isFinite(w.gust) && w.gust >= GUST_WATCH ? `Gusts ${Math.round(w.gust)} km/h`

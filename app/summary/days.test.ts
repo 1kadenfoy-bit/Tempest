@@ -114,6 +114,12 @@ it('does not call the sky clear for a pin above the air it reads', () => {
   expect(skyAtStep(s, 0, 4332, 900)).toBeNull();
 });
 
+it('calls a trace a trace, not dry', () => {
+  const rain = (x: DaysInput) => weatherTiles(x).find((t) => t.title === 'Rain and snow');
+  expect(rain(input({ falls: () => ({ rainMm: 0, snowCm: 0.3, snowMm: 0.3, mixedMm: 0 }) }))).toMatchObject({ value: '0', note: 'A trace of snow' });
+  expect(rain(input({ falls: () => ({ rainMm: 0, snowCm: 0, snowMm: 0, mixedMm: 0 }) }))).toMatchObject({ value: '0', note: 'Dry' });
+});
+
 describe('the tiles', () => {
   const tile = (title: string, x = input()) => weatherTiles(x).find((t) => t.title === title)!;
   it('say the strongest hour with its gust, and when the snow starts', () => {

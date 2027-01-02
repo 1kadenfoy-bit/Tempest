@@ -11,6 +11,7 @@
 // are the same. Where the worker cannot give a tile (its download failed, as
 // offline where only the page reaches the saved copies), it is read here as
 // before.
+import type { GroundRange } from '../../core/elevation/bands';
 import { pixelAt, terrariumElevation } from '../../core/geo/terrain';
 import { mercX, mercY } from '../../core/geo/mercator';
 import { terrainSource } from './terrain-source';
@@ -218,4 +219,31 @@ export async function closeHeights(z: number, tiles: readonly { x: number; y: nu
     if (a === null || b === null || c === null || d === null) return a ?? b ?? c ?? d;
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
   };
+}
+
+/** How far round a place its ground is looked at for mountains (km), and the zoom it is read at: a height about every 200 m, one to four pieces. */
+const AROUND_KM = 25, AROUND_Z = 9;
+let around: { key: string; range: GroundRange | null } | null = null;
+/** The lowest and highest ground around a place, when it has been read. */
+export const groundAround = (lng: number, lat: number): GroundRange | null => (around?.key === placeKey(lng, lat) ? around.range : null);
+const placeKey = (lng: number, lat: number) => `${lng.toFixed(4)},${lat.toFixed(4)}`;
+
+/** Reads the ground around a place once; `done` when it is in. A piece that does not come leaves it unknown, never flat. */
+export async function readGroundAround(lng: number, lat: number, done: () => void): Promise<void> {
+  const key = placeKey(lng, lat);
+  if (around?.key === key) return;
+  const mine = (around = { key, range: null as GroundRange | null }), dLat = AROUND_KM / 111.32, dLng = dLat / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+  const a = pixelAt(lng - dLng, lat + dLat, AROUND_Z, SIZE), b = pixelAt(lng + dLng, lat - dLat, AROUND_Z, SIZE), jobs: Promise<[number, number]>[] = [];
+  for (let y = a.y; y <= b.y; y++) for (let x = a.x; x <= b.x; x++) jobs.push(tileHeights(AROUND_Z, x, y).then((h) => {
+    if (!h) return [0, 0];
+    let low = Infinity, high = 0;
+    const x0 = x === a.x ? a.px : 0, x1 = x === b.x ? b.px : SIZE - 1, y0 = y === a.y ? a.py : 0, y1 = y === b.y ? b.py : SIZE - 1;
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const z = Math.max(0, h.data[j * h.width + i]!); if (z < low) low = z; if (z > high) high = z; }
+    return [low, high];
+  }));
+  try {
+    const got = await Promise.all(jobs);
+    mine.range = { low: Math.min(...got.map((g) => g[0])), high: Math.max(...got.map((g) => g[1])) };
+    if (around === mine) done();
+  } catch { if (around === mine) around = null; }
 }

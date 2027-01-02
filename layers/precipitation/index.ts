@@ -14,7 +14,7 @@ import { timeBins } from '../../core/time/bins';
 import { hoursKnown, hoursOfStep } from '../../core/time/window';
 import { observedAt, withObserved, type Observed } from './observed';
 import { precipColour, precipGradient, precipRamp, PRECIP_TYPES } from '../../core/precip/colours';
-import { fallAt, stepsAround, type RouteInUse } from '../../core/routes/weather';
+import { fallsAround, type RouteInUse } from '../../core/routes/weather';
 import { stretches } from '../../core/routes/along';
 import type { AlongChart } from '../contract';
 import { method, sources } from './method';
@@ -173,7 +173,7 @@ export function facts(pin: PinData, i: number, ratio: SnowRatio = DEFAULT_RATIO)
   const { p, w } = series(s);
   const t0 = s.times[i]!;
   const t = precipTotals(s.times, p, w, t0, new Date(t0.getTime() + 24 * 3_600_000), (k) => ratioFor(ratio, s, k, ground) ?? PLAIN_RATIO, (k) => pinShare(s, k, ground));
-  const parts = [t.snowCm >= 0.5 ? formatCm(t.snowCm) : '', t.rainMm >= PRECIP_CUTOFF ? formatMm(t.rainMm) : ''].filter(Boolean);
+  const parts = [t.snowMm >= PRECIP_CUTOFF ? formatCm(t.snowCm) : '', t.rainMm >= PRECIP_CUTOFF ? formatMm(t.rainMm) : ''].filter(Boolean);
   const sl = pin.series ? snowLines(pin.series)[i] : null;
   const reach = hoursKnown(s.times, (k) => Number.isFinite(p[k]), t0.getTime());
   return [
@@ -231,20 +231,16 @@ const gradient = precipGradient;
  * around when the walker is there, the most on each stretch; snow in cm, rain
  * and mixed in mm, coloured by type.
  */
-function along(pin: PinData, route: RouteInUse): AlongChart | null {
+function along(pin: PinData, route: RouteInUse, ratio: SnowRatio): AlongChart | null {
   const s = pin.series;
   if (!s) return null;
   let snowFrom: number | null = null;
   const bars = stretches(route).map((x) => {
     let best = { amount: 0, mm: 0, type: 'rain' as PrecipType, label: '' };
     for (const p of x.points) {
-      let snowCm = 0, rainMm = 0, mm = 0, share = 0, n = 0;
-      for (const k of stepsAround(s, p.t, 3)) {
-        const f = fallAt(s, k, p.e);
-        if (!Number.isFinite(f.mm)) continue;
-        snowCm += f.snowCm; rainMm += f.rainMm; mm += f.mm; share += f.share; n++;
-      }
-      const type = typeFromShare(n ? share / n : 0);
+      const { mm, share, snowCm, rainMm } = fallsAround(s, p.e, p.t, 3, ratio);
+      if (!Number.isFinite(mm)) continue;
+      const type = typeFromShare(share);
       const amount = type === 'snow' ? snowCm : mm;
       if (type === 'snow' && mm >= PRECIP_CUTOFF && (snowFrom === null || p.e < snowFrom)) snowFrom = p.e;
       if (amount > best.amount) best = { amount, mm, type, label: type === 'snow' ? formatCmNumber(snowCm) : formatMmNumber(rainMm + (type === 'mixed' ? snowCm / 10 : 0)) };
@@ -298,7 +294,7 @@ export const precipitation: LayerSlots = {
     beforeNote: pin.observed?.some((o) => o.end > start && o.end.getTime() - o.hours * 3_600_000 < cursor.getTime()) ? 'observed' : undefined,
   }),
   drawChart: (ctx, w, h, pin, start, end) => drawChart(ctx, w, h, pin.series, start, end, Math.max(0, pin.elevation ?? 0), pin.observed),
-  along: (pin, route) => along(pin, route),
+  along: (pin, route, set) => along(pin, route, chosenRatio(set)),
   bars: (pin, start, end, binHours, set) => bars(pin, start, end, binHours, chosenRatio(set)),
   hero: (pin, i, set) => hero(pin, i, chosenRatio(set)),
   facts: (pin, i, _start, _end, set) => facts(pin, i, chosenRatio(set)),

@@ -6,7 +6,8 @@
 import { sidesOnScreen } from '../map/source-border';
 import { S, app, $ } from '../state';
 import type { Card, DetailContext } from '../../layers/contract';
-import { bandsAt } from '../../core/elevation/bands';
+import { groundAround, readGroundAround } from '../map/elevation';
+import { bandsAt, flatGround } from '../../core/elevation/bands';
 import { cardRange } from '../../core/time/window';
 import { routeInUse } from '../../core/routes/weather';
 import { formatRunAge, runTooOld } from '../../core/time/run-age';
@@ -38,7 +39,8 @@ function renderDetailsUntimed() {
   const t = S.cursor.time;
   const p = S.pin?.get();
   if (!box || !t || !p) return;
-  const bands = bandsAt(p.lat, p.lng);
+  const typical = bandsAt(p.lat, p.lng), bands = { ...typical, flat: flatGround(typical, groundAround(p.lng, p.lat)) };
+  void readGroundAround(p.lng, p.lat, scheduleDetails);
   const { start, end } = cardRange(t, S.scrubber.windowHours, S.scrubber.lookback);
   const ctx: DetailContext = { pin: app.pinData(), index: app.seriesIndex(), cursor: t, start, end, now: new Date(), bands, settings: app.settingsFor(S.active), binHours: S.scrubber.binHours };
   const nodes: HTMLElement[] = [];

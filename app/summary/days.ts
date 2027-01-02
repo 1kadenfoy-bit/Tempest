@@ -6,6 +6,7 @@
 import { CLOUD_COLORS, decksOf, inCloud, skyCover } from '../../core/clouds/clouds';
 import { sunAltitude } from '../../core/sun/astro';
 import { cloudColumn } from '../../core/routes/day';
+import { PRECIP_CUTOFF } from '../../core/precip/type';
 import { freezingLevels } from '../../core/temperature/profile';
 import { dayStart, hoursKnown } from '../../core/time/window';
 import { compass } from '../../core/wind/wind';
@@ -29,7 +30,7 @@ const PARTLY = 0.32;
 const MOSTLY = 0.88;
 /** The sun's upper edge meets the horizon, with the air's bending of light, at this height (degrees). */
 const HORIZON = -0.833;
-/** Less than this over a day is dry: as on the Precipitation layer, half a millimetre of rain or half a centimetre of snow. */
+/** Less than this over a day is no more than a trace: half a millimetre of rain or half a centimetre of snow. */
 const SOME = 0.5;
 /** On a day at least this warm the feels-like shown is the highest, not the lowest (°C). */
 const WARM = 20;
@@ -98,7 +99,7 @@ export function daysFrom(now: Date): Day[] {
   return out;
 }
 
-/** The snow or the rain, whichever is more water, and the other where it counts too; null for a dry day. */
+/** The snow or the rain, whichever is more water, and the other where it counts too; null for a dry day or a trace. */
 export function mainFall(f: Falls): { kind: 'snow' | 'rain'; value: string; unit: string; text: string; other: string } | null {
   const snow = f.snowCm >= SOME, rain = f.rainMm >= SOME;
   if (!snow && !rain) return null;
@@ -184,14 +185,14 @@ export function weatherTiles(x: DaysInput): Tile[] {
     strip: strip(averages(x.air.temp), x.temperatureColour, warmth.length ? least(warmth) - 2.5 : 0, warmth.length ? most(warmth) + 0.5 : 1),
   });
 
-  const fall = mainFall(x.falls(d.from, d.end)), bins = x.fallBars(d.start, d.end, BAR)?.bins ?? [];
+  const falls = x.falls(d.from, d.end), fall = mainFall(falls), bins = x.fallBars(d.start, d.end, BAR)?.bins ?? [];
   const wettest = Math.max(LEAST.fall, ...(x.fallBars(days[0]!.start, days.at(-1)!.end, BAR)?.bins ?? []).map((b) => b.hi).filter(finite));
   const wet = (k: number) => { const b = bins.find((q) => q.start.getTime() === slots[k]!.from.getTime()); return b && finite(b.hi) ? b : null; };
   const starts = fall ? slots.find((b, k) => b.to > d.from && (wet(k)?.hi ?? 0) > 0) : undefined;
   const kind = fall?.kind === 'snow' ? 'Snow' : 'Rain';
   out.push({
     layer: 'precipitation', title: 'Rain and snow',
-    ...(!temps.length ? none : fall ? { value: fall.value, unit: fall.unit, note: fall.other || (starts && starts.from > d.from ? `${kind} from ${hourName(starts.from)}` : kind) } : { value: '0', unit: unitLabel('rain'), note: `Dry ${reachOf(x, d).until}`.trim() }),
+    ...(!temps.length ? none : fall ? { value: fall.value, unit: fall.unit, note: fall.other || (starts && starts.from > d.from ? `${kind} from ${hourName(starts.from)}` : kind) } : { value: '0', unit: unitLabel('rain'), note: `${falls.rainMm + falls.snowMm < PRECIP_CUTOFF ? 'Dry' : falls.snowMm > falls.rainMm ? 'A trace of snow' : 'A trace of rain'} ${reachOf(x, d).until}`.trim() }),
     strip: slots.map((b, k) => { const w = wet(k); return { size: w ? Math.min(1, w.hi / wettest) : 0, color: w && w.hi > 0 ? w.colorHi : '', past: b.to <= x.now }; }),
   });
 
@@ -209,7 +210,7 @@ export function weatherTiles(x: DaysInput): Tile[] {
   out.push({
     // The freezing level is on the Temperature layer.
     layer: 'temperature', title: 'Freezing level',
-    ...(heights.length ? { value: round50(low), unit: unitLabel('elevation'), note: high < x.ground ? `${whole} below you` : low > x.ground ? `${whole} above you` : `Up to ${round50(high)} ${unitLabel('elevation')}` } : none),
+    ...(heights.length ? { value: round50(low), unit: unitLabel('elevation'), note: high === 0 ? 'Freezing down to sea level' : high < x.ground ? `${whole} below you` : low > x.ground ? `${whole} above you` : `Up to ${round50(high)} ${unitLabel('elevation')}` } : none),
     // The colours of a little above and a little below zero.
     strip: strip(averages(freezing.map((z) => (finite(z) ? Math.max(0, z) : null))), (z) => x.temperatureColour(z > x.ground ? 3 : -5), 0, Math.max(LEAST.freezing, ...over(week, freezing))),
   });
@@ -218,7 +219,7 @@ export function weatherTiles(x: DaysInput): Tile[] {
   const light = skies.filter((v) => v.up), cover = (light.length ? light : skies).map((v) => v.cover), inside = skies.length ? skies.filter((v) => v.inside).length / skies.length : 0;
   out.push({
     layer: 'clouds', title: 'Clouds',
-    ...(cover.length ? { value: formatPercent(mean(cover) * 100).replace(/\s*%$/, ''), unit: '%', note: inside > 0.66 ? 'You are in cloud' : inside > 0.15 ? 'In cloud at times' : 'You are clear' } : none),
+    ...(cover.length ? { value: formatPercent(mean(cover) * 100).replace(/\s*%$/, ''), unit: '%', note: inside > 0.66 ? 'You are in cloud' : inside > 0.15 ? 'In cloud at times' : 'Not in cloud' } : none),
     strip: strip((k) => { const got = slots[k]!.idx.flatMap((i) => skyAt(x, i)?.cover ?? []); return got.length ? mean(got) : null; }, (v) => (v >= MOSTLY ? CLOUD_COLORS.high : CLOUD_COLORS.mid), 0, 1),
   });
   return out;

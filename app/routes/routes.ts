@@ -47,7 +47,7 @@ import { followTrail, placesIn, streamsIn, trailUnder } from './pick';
 import { say } from './said';
 import { drawTrip } from './trip-page';
 import { drawTrips } from './trips-view';
-import type { DangerAt, DayView, DrawView, FilterView, FindView, HikeCard, HikeId, MineView, PageCalls, PageView, TripRoute, TripRow, TripsView, TripView, ValueTag } from './views';
+import type { DangerAt, DayView, DrawView, FilterView, FindView, HikeCard, HikeId, MineView, PageCalls, PageView, TripRoute, TripRow, TripsView, TripView, TripWeather, ValueTag } from './views';
 
 /** "How it's calculated", the same page from Find, Trips and a trip. */
 const HOW = { ...routesLayer, title: 'Hikes and trips' };
@@ -147,10 +147,10 @@ export function setupRoutes(opts: {
   /** Puts the app's pin on the trip's high point, where its forecast is read. */
   pinTo: (at: { lng: number; lat: number; name: string }) => void;
   /** The forecast at the pin (null until it is in), the model's ground there, and why there is none. */
-  weather: () => { series: PointSeries; ground: number } | null;
+  weather: () => TripWeather | null;
   waiting: () => string;
   /** The forecast at another place, for the next trip's picture; null when it does not come. */
-  weatherAt: (lng: number, lat: number, height: number) => Promise<{ series: PointSeries; ground: number } | null>;
+  weatherAt: (lng: number, lat: number, height: number) => Promise<TripWeather | null>;
   /** Avalanche danger at a place as issued, by height and time; null where nobody rates it. */
   danger: (lng: number, lat: number) => { at: DangerAt; note: (height: number) => string } | null;
   /** The UV index on the trip: asks for it, and reads what is in. */
@@ -361,7 +361,7 @@ export function setupRoutes(opts: {
     }
     if (!ahead.got) return [];
     const walk: Walk = { samples, hours: hoursAlong(samples, h.activity, h.plan.pace), start: new Date(midnightOf(h.plan.day).getTime() + h.plan.start * 60_000) };
-    const d = tripDay(ahead.got.series, walk, ahead.got.ground);
+    const d = tripDay(ahead.got.series, walk, ahead.got.ground, ahead.got.ratio);
     if (!d) return [];
     return [
       { text: formatDegrees(d.at.feels, false), colour: tempColour(d.at.feels), label: 'Feels like at the high point' },
@@ -423,7 +423,7 @@ export function setupRoutes(opts: {
     const hi = r.samples[highPoint(r.samples)]!;
     return ids.map((id) => {
       const start = startOn(id), walk: Walk = { samples: r.samples, hours: r.hours, start };
-      return { id, name: shortDay(id), start, day: w && tripDay(w.series, walk, w.ground), danger: danger(hi.e, new Date(start.getTime() + r.hours[highPoint(r.samples)]! * HOUR)) };
+      return { id, name: shortDay(id), start, day: w && tripDay(w.series, walk, w.ground, w.ratio), danger: danger(hi.e, new Date(start.getTime() + r.hours[highPoint(r.samples)]! * HOUR)) };
     });
   }
 

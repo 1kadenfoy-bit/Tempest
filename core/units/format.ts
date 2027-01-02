@@ -54,10 +54,11 @@ const upToOne = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 });
 const upToTwo = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 });
 const upToThree = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 3 });
 
+const SHORE_NOISE_M = 3;
 /** "1,180" or "3,871": a height's number in the shown unit, whole. */
 export function formatElevationNumber(metres: number, u: UnitSystem = current): string {
-  // A hair under the sea's level is 0, not −0.
-  return intl.format(Math.round(elevationValue(metres, u)) || 0);
+  // The height data's noise along a shore (a metre or two under the sea) is the sea's level; lower land has a real minus sign.
+  return intl.format(metres < 0 && metres > -SHORE_NOISE_M ? 0 : Math.round(elevationValue(metres, u)) || 0).replace('-', '−');
 }
 
 /** "1,180 m" or "3,871 ft". Rounds to the metre (or foot). */
@@ -278,7 +279,7 @@ export function formatSnowRateRange(lo: number, hi: number, u: UnitSystem = curr
 
 /** Rain's number: "12", "0.4" below 1 mm; inches "0.47", "1.2" from 1 in. `whole` rounds metric to the mm (tables). */
 export function formatMmNumber(mm: number, u: UnitSystem = current, whole = false): string {
-  if (u === 'metric') return (whole || !(mm < 1 && mm > 0)) ? intl.format(Math.round(mm)) : oneDecimal.format(mm);
+  if (u === 'metric') return (whole || !(mm < 0.95 && mm > 0)) ? intl.format(Math.round(mm)) : oneDecimal.format(mm);
   const v = mmToIn(mm);
   return v < 1 ? twoDecimals.format(v) : oneDecimal.format(v);
 }
@@ -292,7 +293,7 @@ export function formatMm(mm: number, u: UnitSystem = current): string {
 export function formatCmNumber(cm: number, u: UnitSystem = current, whole = false): string {
   const v = u === 'imperial' ? cmToIn(cm) : cm;
   if (u === 'metric' && whole) return intl.format(Math.round(v));
-  return v < 1 && v > 0 ? oneDecimal.format(v) : intl.format(Math.round(v));
+  return v < 0.95 && v > 0 ? oneDecimal.format(v) : intl.format(Math.round(v));
 }
 
 /** A change in snow depth, whole, with its sign: "+22", "−4", "0". */

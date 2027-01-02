@@ -54,6 +54,15 @@ export function bandsAt(lat: number, lon: number): Bands {
   return { region: r.name, valleyTop: r.treeline - VALLEY_BELOW_TREELINE, alpineBottom: r.treeline, approximate: true };
 }
 
+/** The real lowest and highest ground around a place (m). */
+export interface GroundRange { low: number; high: number }
+
+/**
+ * The ground around a place where it has no mountains: nothing near it reaches the region's treeline, so the bands'
+ * typical heights are not there. Null among mountains, or while the ground is not known.
+ */
+export const flatGround = (b: Bands, ground: GroundRange | null): GroundRange | null => (ground && ground.high < b.alpineBottom ? ground : null);
+
 export type BandName = 'Valley' | 'Mid' | 'Alpine';
 
 export function bandOf(b: Bands, elevation: number): BandName {
